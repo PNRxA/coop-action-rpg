@@ -85,7 +85,10 @@ pub use store::{
 /// v30: deeds (docs/DEEDS.md): `GameEvent::DeedDone` (world-wide);
 /// friendly duels (docs/DUELS.md): `GameEvent::Duel` (`duel.rs`; to its `to` alone in any zone,
 /// else the sender's zone), `PlayerProfile::{duels, duels_won}`.
-pub const PROTOCOL_VERSION: u16 = 30;
+/// v31: zones are simulated by the server (docs/SIMULATION.md): `GameEvent::{Hit, Lure, Visits}` for the
+/// zone alone, `PlayerId::ZONE`, `PlayerState::flags`, `EntityState::aggro`; `HitResolved` with `seq` 0
+/// is harm over time.
+pub const PROTOCOL_VERSION: u16 = 31;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

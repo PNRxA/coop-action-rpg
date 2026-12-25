@@ -93,6 +93,7 @@ fn enemy(e: u32, n: u64) -> EntityState {
         } else {
             [0; 8]
         },
+        aggro: false,
     }
 }
 

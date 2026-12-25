@@ -97,7 +97,7 @@ mod tests {
     fn the_handshake_changes_only_with_the_version() {
         use sha2::Digest;
         const PINNED: (u16, &str) = (
-            30,
+            31,
             "de92f2d8ec5b590e3b6fdd7ab9c857399590e916479df1da224fed76e7d77d04",
         );
         let key = PlayerKey([3; 32]);
@@ -171,7 +171,85 @@ mod tests {
             aim: 0b10_1010,
             glow: 72,
             wisp: Some([-120, 45]),
+            flags: crate::state_flags::AIR | crate::state_flags::LURES,
         }
+    }
+
+    #[test]
+    fn simulated_zone_messages_roundtrip() {
+        let hit = crate::Hit {
+            seq: 1,
+            entity: EntityId(7),
+            damage: 41,
+            crit: true,
+            knockback: [120.0, -40.5],
+            hold_ms: 90,
+            shooter: Some(crate::Shooter {
+                from: [12.0, 240.0],
+                stagger_pct: 40,
+            }),
+            status: Some(crate::HitStatus {
+                status: 2,
+                secs: 3.5,
+                power: -1,
+                stacks: 2,
+            }),
+            limn: Some(crate::Limn {
+                secs: 6.0,
+                more: 20,
+            }),
+            strikes: true,
+        };
+        let plain = crate::Hit {
+            shooter: None,
+            status: None,
+            limn: None,
+            strikes: false,
+            ..hit
+        };
+        for h in [hit, plain] {
+            roundtrip(ClientMsg::Event(GameEvent::Hit(h)));
+        }
+        // (Dozens a second from everybody in a fight.)
+        assert!(encode(&GameEvent::Hit(plain)).unwrap().len() <= 24);
+        roundtrip(GameEvent::Lure {
+            pos: [64.0, 128.0],
+            radius: 160.0,
+            secs: 4.0,
+            small: true,
+        });
+        let v = crate::Visitor {
+            novice: true,
+            spared: true,
+            windups: 1.4,
+        };
+        roundtrip(GameEvent::Visits(v));
+        roundtrip(crate::Visitor::default());
+        roundtrip(crate::ShotSnap {
+            seq: u32::MAX,
+            owner: EntityId(900),
+            kind: 4,
+            pos: [1.0, 2.0],
+            vel: [-3.0, 4.0],
+            delay: 0.5,
+            age: 1.25,
+        });
+        roundtrip(crate::EventSnap {
+            slot: 1_888_888,
+            kind: 2,
+            progress: 3,
+            goal: 9,
+            participants: 2,
+            done: true,
+        });
+        roundtrip(ServerMsg::Event {
+            from: PlayerId::ZONE,
+            event: GameEvent::EnemyScale { players: 2 },
+        });
+        roundtrip(EntityState {
+            aggro: true,
+            ..Default::default()
+        });
     }
 
     #[test]

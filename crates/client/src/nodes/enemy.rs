@@ -1330,6 +1330,7 @@ impl EnemyNode {
             status: self.statuses.mask(),
             status_secs,
             status_power,
+            aggro: self.brain.aggro,
         }
     }
 

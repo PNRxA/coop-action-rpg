@@ -1330,6 +1330,13 @@ impl Hub {
                 {
                     return;
                 }
+                // (For whoever simulates the zone, and nobody else.)
+                if matches!(
+                    event,
+                    GameEvent::Hit(_) | GameEvent::Lure { .. } | GameEvent::Visits(_)
+                ) {
+                    return;
+                }
                 if let GameEvent::PropChanged { id, state } = &event {
                     // Remembered for newcomers (bounded; ids are level-defined).
                     let z = world

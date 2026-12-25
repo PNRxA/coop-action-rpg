@@ -5,7 +5,7 @@
 
 use std::collections::HashSet;
 
-use coop_protocol::{AnimState, Appearance, EntityId, PlayerState};
+use coop_protocol::{AnimState, Appearance, EntityId, PlayerState, state_flags};
 use godot::classes::{CharacterBody2D, CollisionShape2D, RectangleShape2D, ShaderMaterial};
 use godot::prelude::*;
 
@@ -608,6 +608,8 @@ impl PlayerAvatar {
                 let d = w - self.feet();
                 [d.x, d.y].map(|v| v.clamp(-2000.0, 2000.0) as i16)
             }),
+            // (Being spared and luring foes are the session's to say.)
+            flags: if self.airborne() { state_flags::AIR } else { 0 },
         }
     }
 }
