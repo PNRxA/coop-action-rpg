@@ -193,6 +193,7 @@ named|300|core|named gear solo: every weapon's and armour piece's effect goes of
 dusk|300|core|a darker world alone: strays, Smouldering and Warding elites and their fire, the dark that falls at a boss and the piece it brings, the three dark pieces at work, a fall that costs a weak character nothing
 dusk-coop|240|core|a darker world on a server: only its founder sets it, everyone inside hears, whoever is too weak is told before they are let in, and it is still dark after a restart
 foe-falls|180|core|foes stay in the zone: Stonehorns charging at the open shaft stop at its rim; one that falls in is brought back for both players, by the next authority too, and is no kill
+foe-physics|900||our own foe bodies (logic/body.rs, terrain.rs) beside the engine's in every zone: the same single steps, and every kind of foe chasing the same player for 40 s on both sides, end up in the same places
 named-coop|300||named gear between friends: the Night Door's shell reaches a friend and its keeper takes a part of a friend's blow; both see each other's pieces at work and know them from then on
 mini-kill|300||a first win over a mini-boss whose reward is a title, the game killed before, between and after its two saves: a win that counts always has its title, and is paid once
 sounding|1100||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
@@ -2081,6 +2082,14 @@ stage_foe-falls() {
   ! grep "\[combat\] kill e=" "$D/a.log" "$D/b.log" || fail "it counted as a kill"
   [ "$(cat "$D/a.log" "$D/b.log" | grep -c "\[foe\] .* brought home")" -eq 2 ] || fail "somebody was brought back more than once"
   for x in solo a b; do no_errors "$D/$x.log" || fail "errors in $x"; done
+}
+
+stage_foe-physics() {
+  gd --quit-after 400000 -- --foe-physics --profile=foe-physics >"$D/p.log" 2>&1
+  grep -E "^\[physics\] (kind|steps)=" "$D/p.log"
+  ! grep -q "^\[physics\] FAILED" "$D/p.log" || { grep -E "^\[physics\].*(parts at|gates differ| step size=)" "$D/p.log" | tail -30; fail "our bodies go another way than the engine's"; }
+  grep -q "^\[physics\] ok" "$D/p.log" || fail "it did not come to an end"
+  no_errors "$D/p.log" || fail "errors in the run"
 }
 
 stage_named-coop() {

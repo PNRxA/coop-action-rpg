@@ -280,6 +280,20 @@ all the same is put back at its home by the zone's authority at once (bosses aft
 that can't walk home and has nobody to fight after 20 s (40 s in sight). It keeps its health and is no kill,
 comes back beside a player who stands there, and shows the puff of a foe that appears. Tests: `tests_keep.rs`, smoke stage `foe-falls`.
 
+**A foe's body** (`logic/foe.rs`): speed asked for, gravity, blows, rims and the zone's edges are one function for
+whoever slides the box: the engine's `CharacterBody2D`, or `logic/body.rs` in a `logic/terrain.rs` where there is no
+engine. Those go the engine's way step by step (margin 0.08, four slides, snapping, one-way ledges, riding what
+moves). Where they differ:
+
+- Rock is asked by cell, and nothing catches where two cells meet. The engine joins the tiles of 16 x 16 cells and
+  cuts that into convex pieces; at their seams it now and then sees a wall that isn't there.
+- Whoever is inside rock gets out at its nearest side; the engine pushes out of its pieces. Squeezed between two
+  sides (as high as its passage, in a gate that shuts) the engine's tree
+  decides which has the last word; here it is always the same, and there is a floor under it.
+- A shaking ledge doesn't move to and fro.
+
+`--foe-physics` compares the two in every zone ([DEVELOPMENT.md](DEVELOPMENT.md#test-hooks)).
+
 **Hit-stop** never pauses the game: it freezes the local attacker's avatar and the struck enemy
 (on the authority that delays its simulation; elsewhere only the display) for 55–110 ms, and other
 clients freeze the remote attacker's puppet cosmetically.
