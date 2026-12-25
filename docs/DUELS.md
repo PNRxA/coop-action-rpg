@@ -23,7 +23,8 @@ Asking each other is a yes; the rules are then those of whoever came into the wo
 **The fight.** Two lantern posts and a line of chalk mark the ring: up to nine tiles to each side of the two, ending at walls and
 three tiles before a drop or a way out. Both go to their places (after 8 s it begins wherever they stand), 3, 2, 1, and a bell.
 The strip at the top shows both lights and the rounds won, as pale lilac bars with notches, or five flames in a duel to hits: a
-look of its own, so nobody takes it for health. The nameplates and the player frame show the light in place of health too, for
+look of its own, so nobody takes it for health. (With a larger UI it stands between the player frame and
+the party list, the lights under the names.) The nameplates and the player frame show the light in place of health too, for
 everybody in the zone.
 
 - **Everything one can fight with works**: slashes, charged swings, bouncing off the other's head, arrows, bolts and stones, wisps,

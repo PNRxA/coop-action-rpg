@@ -44,8 +44,8 @@ def post(s, f):
     s.stamp(LANTERN, 14, 14, key)
     # The pennant, on the ring's outer side.
     dip = (0, 1, 2, 1)[f]
-    s.put(s.poly([(8, 13), (0, 15 + dip), (3, 18 + dip), (1, 21 + dip), (8, 21)]), CLOTH[3])
-    s.put(s.poly([(8, 18), (3, 19 + dip), (1, 21 + dip), (8, 21)]), CLOTH[2])
+    s.put(s.poly([(8, 13), (2, 15 + dip), (4, 18 + dip), (2, 21 + dip), (8, 21)]), CLOTH[3])
+    s.put(s.poly([(8, 18), (4, 19 + dip), (2, 21 + dip), (8, 21)]), CLOTH[2])
     s.outline(INK)
 
 
