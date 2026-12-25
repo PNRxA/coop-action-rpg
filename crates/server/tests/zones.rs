@@ -1096,7 +1096,10 @@ fn nothing_is_lost_on_loading(dir: &Path) {
         let mut zones = Vec::new();
         for z in &l.zones {
             let name = format!("z-{}", z.zone);
-            let old = on_disk(dir, world, &format!("zones/{name}"));
+            let mut old = on_disk(dir, world, &format!("zones/{name}"));
+            // The one field that goes on purpose: from when players' games ran the zones. No released game ever
+            // put anything into it.
+            old.as_object_mut().unwrap().remove("memos");
             all_there(&name, &old, &as_json(z));
             zones.push(name + ".json");
         }
