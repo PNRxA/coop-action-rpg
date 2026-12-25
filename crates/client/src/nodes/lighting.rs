@@ -553,7 +553,7 @@ pub struct Lighting {
     air: Option<super::atmosphere::Air>,
     glows: Vec<crate::logic::atmosphere::Glow>,
     pub(super) bodies: Vec<(V2, V2)>,
-    pub(super) clear: Vec<(V2, f32)>,
+    pub(super) clear: Vec<(V2, f32, f32)>,
     /// What front shapes must not cover, besides that; how solid the secret walls are; whether the view
     /// shows more than its 640x360 (zoomed out); the chests opened.
     pub(super) seen: Vec<V2>,

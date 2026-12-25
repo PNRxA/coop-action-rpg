@@ -2807,7 +2807,13 @@ impl Game {
         l.walls.extend(s.zone.secrets.solid());
         l.seen.extend(s.rpg.pickups.iter().map(|p| p.body.pos));
         l.seen.extend(s.quests.light_spots());
-        l.seen.extend(s.enc.shots.iter().map(|shot| shot.p.pos));
+        for shot in s.enc.shots.iter() {
+            let p = &shot.p;
+            l.seen.push(p.pos);
+            // (Those still hanging in the air as well. Less than all: no black hole in bright air.)
+            l.clear
+                .push((p.pos, 34.0 + p.size.x.max(p.size.y) * 0.5, 0.9));
+        }
         for t in trial_lights.into_iter().chain(lodge_lights).chain(beacon) {
             l.push(t);
         }
@@ -2819,13 +2825,13 @@ impl Game {
             }
             l.push(lamp);
             l.bodies.push((p.feet(), p.velocity()));
-            l.clear.push((p.feet() - V2::new(0.0, 16.0), 46.0));
+            l.clear.push((p.feet() - V2::new(0.0, 16.0), 46.0, 1.0));
         }
         for (id, r) in &s.remotes {
             let r = r.bind();
             l.push(lighting::lantern(gv(r.feet()), id.0 as f32 * 3.7));
             l.bodies.push((r.feet(), V2::ZERO));
-            l.clear.push((r.feet() - V2::new(0.0, 16.0), 40.0));
+            l.clear.push((r.feet() - V2::new(0.0, 16.0), 40.0, 1.0));
         }
         // Glowing companions (cosmetic) carry a small light of their own colour.
         let pets = s.player.bind().companion_light().into_iter().chain(
@@ -2844,7 +2850,7 @@ impl Game {
         }
         // NPCs carry a small warm lamp, so the people you talk to read in the dark.
         for p in s.quests.light_spots() {
-            l.clear.push((p - V2::new(0.0, 16.0), 36.0));
+            l.clear.push((p - V2::new(0.0, 16.0), 36.0, 1.0));
             l.push(
                 lighting::Source::new(
                     gv(p + V2::new(0.0, -16.0)),
@@ -2864,8 +2870,7 @@ impl Game {
             );
         }
         // Projectiles glow (enemy fire warm, deflected shots green).
-        for (pos, half, friendly) in s.enc.shots.glows() {
-            l.clear.push((pos, 26.0 + half));
+        for (pos, friendly) in s.enc.shots.glows() {
             let color = if friendly {
                 Color::from_rgba(0.6, 1.0, 0.7, 1.0)
             } else {
@@ -2887,7 +2892,7 @@ impl Game {
                 let body = e.hurtbox();
                 l.bodies.push((e.feet(), V2::ZERO));
                 let room = body.size.x.max(body.size.y) * 0.5 + 32.0;
-                l.clear.push((body.pos + body.size * 0.5, room));
+                l.clear.push((body.pos + body.size * 0.5, room, 1.0));
             }
             if e.is_boss() {
                 use crate::logic::enemy_ai::{beacon, scales};

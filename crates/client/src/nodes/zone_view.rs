@@ -595,14 +595,17 @@ impl Backdrop {
 
     /// The region's air before the far scenery (`nodes/atmosphere.rs`); `time`: by its clock.
     pub fn set_haze(&mut self, haze: super::atmosphere::Haze, time: f32) {
+        if haze != self.haze {
+            self.make_haze(haze);
+        }
         if haze.shimmer > 0.0 {
             for m in &mut self.far {
                 m.set_shader_parameter("time", &time.to_variant());
             }
         }
-        if haze == self.haze {
-            return;
-        }
+    }
+
+    fn make_haze(&mut self, haze: super::atmosphere::Haze) {
         self.haze = haze;
         self.far.clear();
         let (tone, amount) = (haze.tone, haze.amount);
