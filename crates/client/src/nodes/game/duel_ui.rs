@@ -442,7 +442,7 @@ impl Game {
                 }
             }
             _ => {
-                let secs = a.left.ceil();
+                let secs = ui.board.left_of(who).ceil();
                 let text = match a.phase {
                     duel::COUNTING => format!("{secs:.0}"),
                     duel::FIGHTING => format!("Round {}", a.ends.len() + 1),

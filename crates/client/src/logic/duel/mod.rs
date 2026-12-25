@@ -43,6 +43,26 @@ pub const SILENCE_SECS: f32 = 6.0;
 /// How it stands is said again this often.
 pub const SAY_EVERY: f32 = 1.0;
 
+/// How long "Go" stays over the ring, and how long of that it fades.
+const GO_SECS: f32 = 0.9;
+const GO_FADE: f32 = 0.25;
+
+/// The sign over the middle of the ring in a phase (its number) with `left` seconds to go: which (0 to
+/// 2: 3, 2, 1; 3: Go), and how solid. The same for the two and for all who watch.
+pub fn sign(phase: u8, left: f32) -> Option<(u32, f32)> {
+    match phase {
+        COUNTING | RESTING if left > 0.0 => {
+            let n = left.ceil().min(3.0) as u32;
+            Some((3 - n, 1.0))
+        }
+        FIGHTING => {
+            let more = GO_SECS - (ROUND_SECS - left);
+            (more > 0.0).then_some((3, (more / GO_FADE).min(1.0)))
+        }
+        _ => None,
+    }
+}
+
 /// What a light shows: 0..=100, never 0 while there is some.
 pub fn shown(light: u16) -> u16 {
     light.min(FULL).div_ceil(FULL / 100)
