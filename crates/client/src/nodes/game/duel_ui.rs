@@ -448,15 +448,16 @@ impl Game {
     // -----------------------------------------------------------------------------------------
 
     pub(super) fn duel_hud(&mut self, s: &mut Session) {
+        let under = s.coop.wev.tracker_bottom().or(s.trials.tracker_bottom());
         if let Some(v) = super::ui_tour::fake(|f| f.duel.clone()) {
-            s.coop.duel.hud.set(Some(v));
+            s.coop.duel.hud.set(Some(v), under);
             return;
         }
         let covered = !s.rpg.hud.is_visible() || s.quests.dialogue_open();
         let v = Self::duel_in_view(s)
             .filter(|_| !covered)
             .and_then(|who| self.duel_strip(s, who));
-        s.coop.duel.hud.set(v);
+        s.coop.duel.hud.set(v, under);
     }
 
     fn duel_strip(&self, s: &Session, who: PlayerId) -> Option<View> {
