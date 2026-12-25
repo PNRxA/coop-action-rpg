@@ -477,6 +477,9 @@ impl Game {
 
     /// Something happened that may count.
     pub(super) fn challenges_deed(&mut self, s: &mut Session, d: &Deed) {
+        if s.coop.duel.on() {
+            return;
+        }
         self.deeds_on(s, d);
         if !self.challenges_ready(s) {
             return;

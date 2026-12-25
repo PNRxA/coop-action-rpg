@@ -830,6 +830,26 @@ impl Game {
         );
         self.choice_row(
             body,
+            "requests",
+            "Requests from players",
+            match (g.trade_requests, g.duel_requests) {
+                (true, true) => "Trades and duels",
+                (true, false) => "Only trades",
+                (false, true) => "Only duels",
+                (false, false) => "None",
+            },
+            |_, d| {
+                prefs::update(|s| {
+                    let all = [(true, true), (true, false), (false, true), (false, false)];
+                    let g = &mut s.gameplay;
+                    let now = (g.trade_requests, g.duel_requests);
+                    let i = all.iter().position(|x| *x == now).unwrap_or(0) as i32;
+                    (g.trade_requests, g.duel_requests) = all[(i + d).rem_euclid(4) as usize];
+                });
+            },
+        );
+        self.choice_row(
+            body,
             "prompts",
             "Button prompts",
             g.prompts.label(),

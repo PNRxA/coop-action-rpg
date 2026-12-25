@@ -32,6 +32,7 @@ pub mod deeds;
 pub mod detail;
 pub mod dev;
 pub mod display;
+pub mod duel;
 pub mod dusk;
 pub mod econ;
 pub mod enemy_ai;

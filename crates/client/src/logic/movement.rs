@@ -343,6 +343,11 @@ impl Controller {
         self.air_dashes_left = self.air_dashes_left.max(1);
     }
 
+    /// Untouchable by a blink.
+    pub fn is_ghost(&self) -> bool {
+        self.ghost_t > 0.0
+    }
+
     pub fn is_dashing(&self) -> bool {
         self.dash_t > 0.0
     }
@@ -894,6 +899,20 @@ impl Controller {
         self.impulse_t = 0.0;
         self.plunge_t = 0.0;
         true
+    }
+
+    /// A blow in a friendly duel (`logic/duel`, which has judged whether it lands): thrown back like
+    /// by any hit, and safe for `safe` seconds only.
+    pub fn duel_hurt(&mut self, from_x: f32, my_x: f32, vel: &mut V2, knock: f32, safe: f32) {
+        let was = self.dash_safe_t;
+        (self.invuln_t, self.ghost_t, self.dash_t, self.dash_safe_t) = (0.0, 0.0, 0.0, 0.0);
+        if self.hurt_scaled(from_x, my_x, vel, knock) {
+            // (A light blow lets go of one sooner.)
+            self.hurt_t *= knock.clamp(0.5, 1.0);
+            self.invuln_t = safe;
+        } else {
+            self.dash_safe_t = was;
+        }
     }
 
     pub fn kill(&mut self) {

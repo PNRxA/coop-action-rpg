@@ -34,6 +34,9 @@ mod cosmetics_test;
 mod creator;
 mod deeds;
 mod dressing;
+mod duel;
+mod duel_bot;
+mod duel_ui;
 mod dusk;
 mod econ;
 mod econ_selftest;
@@ -430,6 +433,7 @@ impl INode for Game {
     fn exit_tree(&mut self) {
         self.challenges_quit();
         if let Some(mut s) = self.session.take() {
+            self.duel_broken(&mut s);
             // (What a mini-boss still holds of ours comes back before we save.)
             self.minis_zone_reset(&mut s);
             self.lodging_session_ends(&mut s);
@@ -1033,6 +1037,7 @@ impl Game {
                 .hud
                 .status_bottom()
                 .map_or(top, |b| top.max(b + 2.0));
+            let top = s.coop.duel.hud.bottom().map_or(top, |b| top.max(b + 2.0));
             // (A level-up from a quest's reward used to lie over the speaker's lines.)
             let top = s.quests.dialogue_bottom().map_or(top, |b| top.max(b + 2.0));
             s.skills.toasts.set_top(top);
@@ -1505,6 +1510,7 @@ impl Game {
     }
 
     fn end_session(&mut self, mut s: Session) {
+        self.duel_broken(&mut s);
         if let Some(mut c) = self.captions.take() {
             c.free();
         }
@@ -1602,6 +1608,7 @@ impl Game {
         let input = self.combat_input(s, input, dt);
         let input = self.kit_input(s, input, dt);
         let input = self.quest_input(s, input);
+        let input = self.duel_bot_input(s, input, dt);
         // Test hook `--wait-for-party=N`: hold still until N players share the zone.
         let input = if self.opts.bot && self.party_missing(s) {
             MoveInput::default()
@@ -1624,6 +1631,8 @@ impl Game {
             .map(|(id, e)| (*id, e.bind().hurtbox()))
             .chain(s.enc.shots.strike_boxes())
             .collect();
+        // (In a duel our blade is for one alone.)
+        let boxes = s.duel_bodies().unwrap_or(boxes);
         self.assist_before_player(s, &input, &boxes);
         let out = s.player.bind_mut().tick(dt, &input, &boxes);
         // Relic waves, class specials, plunges.
@@ -1859,6 +1868,7 @@ impl Game {
 
     /// The connection is gone: we go on alone, where we are.
     fn go_offline(&mut self, s: &mut Session) {
+        self.duel_broken(s);
         s.net = None;
         s.store = Default::default();
         s.my_id = None;
@@ -1934,6 +1944,7 @@ impl Game {
                     // (Their steps reach us in any zone: one lost on the way through a door
                     // left the other side waiting.)
                     | GameEvent::Trade { .. }
+                    | GameEvent::Duel { to: Some(_), .. }
             ),
             _ => false,
         };
@@ -2032,6 +2043,7 @@ impl Game {
                 self.ranged_on_player_left(s, id);
                 self.magic_on_player_left(s, id);
                 self.coop_on_player_left(s, id);
+                self.duel_on_player_left(s, id, elsewhere.is_none());
                 self.music_on_player_left(s, id);
                 s.toast(match elsewhere {
                     Some(z) => format!("{name} went to {z}"),
@@ -2101,6 +2113,7 @@ impl Game {
             ServerMsg::AuthorityChanged { authority } => {
                 s.authority = Some(authority);
                 godot_print!("[net] authority -> #{}", authority.0);
+                Self::duel_say_again(s);
                 if Some(authority) == s.my_id {
                     for e in s.enemies.values_mut() {
                         e.bind_mut().take_over();
@@ -2185,6 +2198,7 @@ impl Game {
             GameEvent::Lodging { to, msg } => self.lodging_handle_event(s, from, to, msg),
             GameEvent::Companion { act } => self.companion_on_event(s, from, act),
             GameEvent::Music { msg, .. } => self.music_on_event(s, from, msg),
+            GameEvent::Duel { to, msg } => self.duel_on_event(s, from, to, msg),
             GameEvent::Dev { line } => self.dev_on_net(s, from, &line),
             ev @ (GameEvent::Gathering { .. }
             | GameEvent::Gathered { .. }

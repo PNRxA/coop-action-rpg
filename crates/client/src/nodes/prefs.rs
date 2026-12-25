@@ -511,6 +511,14 @@ pub fn rumble(weak: f32, strong: f32, secs: f32) {
     }
 }
 
+pub fn trade_requests() -> bool {
+    with(|s| s.gameplay.trade_requests)
+}
+
+pub fn duel_requests() -> bool {
+    with(|s| s.gameplay.duel_requests)
+}
+
 pub fn chat_bubbles() -> bool {
     with(|s| s.gameplay.chat_bubbles)
 }

@@ -28,6 +28,7 @@ key Left             # 1.0 -> 0.5
 wait 0.2
 key Down             # Damage numbers
 key Down             # Chat bubbles
+key Down             # Requests from players
 key Down             # Button prompts
 key Down             # Quest tracker
 wait 0.2

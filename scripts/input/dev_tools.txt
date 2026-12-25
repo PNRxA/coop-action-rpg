@@ -254,6 +254,7 @@ key Down
 key Down
 key Down
 key Down
+key Down
 key Enter
 wait 0.3
 focus

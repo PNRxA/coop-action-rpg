@@ -779,6 +779,7 @@ impl Game {
         } else {
             "(start)".to_owned()
         };
+        self.duel_leaves_zone(s);
         s.zone.close_overlay();
         // (Moved within the zone, the places of its last sounds still hold.)
         if from != id {
@@ -2335,8 +2336,12 @@ impl Game {
                 .zone
                 .zone()
                 .exit_for_feet(feet)
-                .map(|e| (e.target_zone.clone(), e.target_exit));
-            if let Some((to, d)) = hit {
+                .map(|e| (e.target_zone.clone(), e.target_exit, e.side));
+            // (Knocked down a shaft beside the ring, a duellist is out of the round, not of the zone.)
+            let hit = hit.filter(|(.., side)| {
+                *side != crate::logic::zone::Side::Bottom || !self.duel_fell(s)
+            });
+            if let Some((to, d, _)) = hit {
                 if let Some(r) = &mut s.zone.route {
                     r.next += 1;
                     r.stuck_t = 0.0;

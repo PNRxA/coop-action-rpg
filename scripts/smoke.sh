@@ -273,6 +273,12 @@ kept-world|300|core|the server keeps the world: a lever pulled and foes felled a
 kept-boss|240||the server killed in the middle of a boss fight: the next visitor finds the arena open and the boss whole, not a sealed door or a half-fought boss
 kept-off|120||--no-store: a world is gone when its last player leaves, as before
 kept-full-disk|180||a player whose request the server never took down comes back while the disk refuses: told so and promised nothing; when the disk takes writes again the client asks again by itself and it is carried out once
+duel|300|core|a friendly duel between two bots while a third watches: asked, accepted, best of three to the last light; the loser and the winner agree on the score, the watcher reads it, and health, kindle, quiver, bag, coins and XP of both are what they were
+duel-styles|400||duels between the styles: a bow, a focus and a blade with abilities against a blade, each side's log agrees on every blow; blows are taken, dodged and deflected
+duel-refused|240|core|no duel when requests are off (the asker reads so and no card is shown), when the other says no or doesn't answer in time, while they are in one already, in a trial, in a boss's arena
+duel-leaves|300|core|walking out of the zone and giving up lose the duel; a killed client, a frozen one and a lost server break it off for the other at once, who has everything back; the killed one's save is what it was
+duel-authority|300|core|the zone's authority leaves in the middle of a duel of two others, one of whom takes the zone over: the duel goes on to its end; somebody who comes in late knows the ring and the score
+duel-input|240|core|real keys, then a gamepad: Up beside a friend, the menu, the rules changed, asking; the card answered; the bag stays shut meanwhile; given up in the pause menu
 old-client|60|core|a client of the version before (its Hello ends earlier) is told which side must update, and so is one of a version to come
 "
 STAGE_GROUPS="core nightly full export perf measure"
@@ -5493,6 +5499,278 @@ stage_coop-party() {
   CA=$(echo "$TA" | grep -o "coins [0-9]*->[0-9]*" | cut -d'>' -f2)
   [ "$(coins_of party-a)" = "$CA" ] || fail "Alpha's save does not hold the traded coins ($CA, not $(coins_of party-a))"
   for l in pa pb; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+# --- Friendly duels (docs/DUELS.md) ---------------------------------------------------------------
+# What a duel must not change is logged before and after it in the same words.
+duel_whole() { # log name
+  local n b a
+  n=$(grep -c "\[duel\] before: " "$1")
+  [ "$n" -ge 1 ] || fail "$2 was never in a duel"
+  [ "$(grep -c "\[duel\] after: " "$1")" = "$n" ] || fail "$2 was not given everything back"
+  b=$(grep -o "\[duel\] before: .*" "$1" | sed 's/.*before: //')
+  a=$(grep -o "\[duel\] after: .*" "$1" | sed 's/.*after: //')
+  [ "$a" = "$b" ] || fail "the duel changed $2: before [$b], after [$a]"
+}
+duel_client() { # log name world duel-test flags...
+  local log=$1 name=$2 world=$3 words=$4
+  shift 4
+  gd --quit-after 200000 -- --connect="$URL" --world="$world" --zone=hub --name="$name" --bot --route= --duel-test="$words" --profile="$world-$name" "$@" >"$log" 2>&1 &
+}
+
+stage_duel() {
+  start_server
+  duel_client "$D/a.log" Alpha duel ask,with:Bravo,light,three
+  local A=$!
+  wait_log "$D/a.log" "zone welcome: zone=hub" || fail "Alpha did not get in"
+  gd --quit-after 200000 -- --connect="$URL" --world=duel --zone=hub --name=Charlie --bot --route= --profile=duel-c >"$D/c.log" 2>&1 &
+  local C=$!
+  wait_log "$D/c.log" "zone welcome: zone=hub" || fail "Charlie did not get in"
+  duel_client "$D/b.log" Bravo duel accept
+  local B=$!
+  for l in a b; do
+    wait_log "$D/$l.log" "\[duel\] over: " 1200 || fail "the duel never ended for $l: $(grep "\[duel\]" "$D/$l.log" | tail -2)"
+  done
+  wait_log "$D/c.log" "\[duel\] news: .* \(beat\|are even\)" 50 || fail "Charlie did not read how it ended"
+  sleep 1
+  stop_client "$A"; stop_client "$B"; stop_client "$C"
+  grep -q "\[duel\] asking " "$D/a.log" || fail "Alpha did not ask"
+  grep -q "\[duel\] accepted #" "$D/b.log" || fail "Bravo did not accept"
+  grep -q "\[duel\] news: .* fight a duel" "$D/c.log" || fail "Charlie did not read that it began"
+  # Both say the same, the other way round.
+  local EA EB
+  EA=$(grep -o "\[duel\] over: .*" "$D/a.log" | awk '{print $3, $4}')
+  EB=$(grep -o "\[duel\] over: .*" "$D/b.log" | awk '{print $3, $4}')
+  echo "   Alpha: $EA, Bravo: $EB; $(grep -c "\[duel\] round over" "$D/a.log") rounds; Charlie: $(grep -o "news: .*" "$D/c.log" | tail -1)"
+  local S=${EA#* }
+  case "$EA/$EB" in
+    "Won $S/Lost ${S#*-}-${S%-*}" | "Lost $S/Won ${S#*-}-${S%-*}" | "Drawn $S/Drawn $S") ;;
+    *) fail "they don't agree how it ended" ;;
+  esac
+  duel_whole "$D/a.log" Alpha
+  duel_whole "$D/b.log" Bravo
+  # It left a tally and nothing else.
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  for n in Alpha Bravo; do
+    grep -rqs '"fought": 1' "$UD/characters_duel-$n/" || fail "$n's save has no tally"
+  done
+  ! grep -q "\[combat\] hurt\|\[skills\] kill\|\[combat\] downed" "$D/a.log" "$D/b.log" || fail "somebody was really hurt"
+  for l in a b c; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_duel-styles() {
+  start_server
+  local w flags words n rounds
+  # (Each against a blade: "how the other one fights|what the first one wields".)
+  for w in "bow|accept,one,deflect|--weapon=bow" "wisplamp|accept,one,dodge|--weapon=wisplamp" "censer|accept,one|--weapon=censer" \
+           "arts|accept,one|--weapon=hammer --learn-all --bar=cinder_bolt,rootquake,gyre_cut"; do
+    n=${w%%|*}; words=${w#*|}; flags=${words#*|}; words=${words%%|*}
+    # (An ability needs the time to come round and hit.)
+    rounds=one; [ "$n" = arts ] && rounds=three
+    # shellcheck disable=SC2086
+    duel_client "$D/$n-a.log" Alpha "st-$n" ask,light,$rounds $flags
+    local A=$!
+    wait_log "$D/$n-a.log" "zone welcome: zone=hub" || fail "$n: Alpha did not get in"
+    duel_client "$D/$n-b.log" Bravo "st-$n" "$words" --weapon=short_blade
+    local B=$!
+    for l in a b; do
+      wait_log "$D/$n-$l.log" "\[duel\] over: " 900 || fail "$n: no end for $l: $(grep "\[duel\]" "$D/$n-$l.log" | tail -2)"
+    done
+    sleep 1
+    stop_client "$A"; stop_client "$B"
+    duel_whole "$D/$n-a.log" "$n: Alpha"
+    duel_whole "$D/$n-b.log" "$n: Bravo"
+    no_errors "$D/$n-a.log" && no_errors "$D/$n-b.log" || fail "errors with $n"
+    # What the one who was struck said is what the other heard.
+    [ "$(grep -oE "their blow seq=[0-9]+ .*: (Taken|Dodged|Deflected) cost=[0-9]+ light=[0-9]+" "$D/$n-b.log" | sed 's/their blow \(seq=[0-9]*\) .*: /\1 /')" = \
+      "$(grep -oE "our blow seq=[0-9]+: (Taken|Dodged|Deflected) cost=[0-9]+ light=[0-9]+" "$D/$n-a.log" | sed 's/our blow \(seq=[0-9]*\): /\1 /')" ] || fail "$n: the two don't agree on the blows"
+    echo "   $n: $(grep -o "\[duel\] over: .*" "$D/$n-a.log"), $(grep -c "their blow" "$D/$n-b.log") blows by Alpha, $(grep -c "their blow" "$D/$n-a.log") by Bravo"
+  done
+  grep -q "their blow seq=.* shot: Taken" "$D/bow-b.log" || fail "no arrow hit"
+  grep -q "their blow seq=.* shot: Deflected" "$D/bow-b.log" || fail "no arrow was deflected"
+  grep -q "their blow seq=.* cast: Taken" "$D/wisplamp-b.log" || fail "no wisp struck"
+  grep -q "their blow seq=.*: Dodged" "$D/wisplamp-b.log" || fail "nothing was dodged"
+  grep -q "their blow seq=.* burning ground: Taken" "$D/censer-b.log" || fail "burning ground bit nobody"
+  grep -q "their blow seq=.* ability: Taken" "$D/arts-b.log" || fail "no ability hit"
+  grep -q "their blow seq=.* heavy: Taken\|their blow seq=.* special: Taken" "$D/arts-b.log" || echo "   (no heavy blow landed)"
+}
+
+stage_duel-refused() {
+  start_server
+  settings_for ref-off-Bravo '{"access":{"asked":true},"gameplay":{"duel_requests":false}}'
+  duel_client "$D/off-a.log" Alpha ref-off ask
+  local A=$!
+  wait_log "$D/off-a.log" "zone welcome: zone=hub" || fail "Alpha did not get in"
+  duel_client "$D/off-b.log" Bravo ref-off accept
+  local B=$!
+  wait_log "$D/off-a.log" "Bravo doesn't take duels just now" || fail "Alpha did not read that Bravo takes no duels"
+  stop_client "$A"; stop_client "$B"
+  ! grep -q "\[duel\] card up" "$D/off-b.log" || fail "a card came up although requests are off"
+  # Declined; and once more while the other one is in a duel.
+  duel_client "$D/no-a.log" Alpha ref-no ask
+  A=$!
+  wait_log "$D/no-a.log" "zone welcome: zone=hub" || fail "Alpha did not get in again"
+  duel_client "$D/no-b.log" Bravo ref-no no
+  B=$!
+  wait_log "$D/no-a.log" "Bravo doesn't want to duel now" || fail "Alpha did not read the no"
+  grep -q "\[duel\] card up" "$D/no-b.log" || fail "no card came up"
+  stop_client "$A"; stop_client "$B"
+  duel_client "$D/busy-b.log" Bravo ref-busy accept,meek
+  B=$!
+  wait_log "$D/busy-b.log" "zone welcome: zone=hub" || fail "Bravo did not get in"
+  duel_client "$D/busy-a.log" Alpha ref-busy ask,meek
+  A=$!
+  wait_log "$D/busy-a.log" "\[duel\] with Bravo#" || fail "no duel to disturb"
+  duel_client "$D/busy-c.log" Charlie ref-busy ask,with:Bravo
+  local C=$!
+  wait_log "$D/busy-c.log" "is in a duel already" || fail "Charlie could ask somebody who fights"
+  stop_client "$A"; stop_client "$B"; stop_client "$C"
+  # Where there are none.
+  local z why
+  for z in "trial-l-1-5-0|No duels in a trial" "shardcrown_arena|Not under the eyes of a boss"; do
+    why=${z#*|}; z=${z%%|*}
+    duel_client "$D/$z-a.log" Alpha "ref-$z" ask "--zone=$z" --invulnerable
+    A=$!
+    wait_log "$D/$z-a.log" "zone welcome: zone=$z" || fail "Alpha did not get to $z"
+    duel_client "$D/$z-b.log" Bravo "ref-$z" accept "--zone=$z" --invulnerable
+    B=$!
+    wait_log "$D/$z-a.log" "\[duel\] test: not here: $why" || fail "$z: nothing kept them from it"
+    stop_client "$A"; stop_client "$B"
+    ! grep -q "\[duel\] asking" "$D/$z-a.log" || fail "a duel was asked for in $z"
+  done
+  for l in "$D"/*.log; do [ "$l" = "$D/server.log" ] || no_errors "$l" || fail "errors in $l"; done
+}
+
+stage_duel-leaves() {
+  start_server
+  local A B n
+  pair() { # world, words for Alpha, for Bravo
+    n=$1
+    duel_client "$D/$n-a.log" Alpha "lv-$n" "$2"
+    A=$!
+    wait_log "$D/$n-a.log" "zone welcome: zone=hub" || fail "$n: Alpha did not get in"
+    duel_client "$D/$n-b.log" Bravo "lv-$n" "$3"
+    B=$!
+  }
+  ended() { # log what: how it ended there
+    wait_log "$1" "\[duel\] over: $2" "${3:-600}" || fail "$n: not \"$2\" but $(grep "\[duel\] over" "$1" || echo nothing)"
+  }
+  pair walk ask,meek accept,meek,leave:2
+  ended "$D/walk-b.log" Lost; ended "$D/walk-a.log" Won 50
+  wait_log "$D/walk-b.log" "entered mossgate_walk" || fail "Bravo did not get out"
+  stop_client "$A"; stop_client "$B"
+  duel_whole "$D/walk-a.log" Alpha; duel_whole "$D/walk-b.log" "Bravo, who left"
+  pair up ask,meek,giveup:2 accept,meek
+  ended "$D/up-a.log" Lost; ended "$D/up-b.log" Won 50
+  stop_client "$A"; stop_client "$B"
+  duel_whole "$D/up-a.log" "Alpha, who gave up"; duel_whole "$D/up-b.log" Bravo
+  # Killed in the middle of it.
+  pair kill ask accept
+  wait_log "$D/kill-b.log" "\[duel\] their blow seq=.*Taken" 600 || fail "no blow landed"
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  stop_client "$B" KILL
+  ended "$D/kill-a.log" "Off(Gone)" 100
+  duel_whole "$D/kill-a.log" "Alpha, whose friend was gone"
+  grep -rqs '"fought"' "$UD/characters_lv-kill-Alpha/" && fail "a duel that was broken off counts"
+  stop_client "$A"
+  # What was killed comes back as it was: the same as before the duel, by its own words.
+  duel_client "$D/kill-b2.log" Bravo lv-kill accept
+  B=$!
+  duel_client "$D/kill-a2.log" Alpha lv-kill ask,meek
+  A=$!
+  wait_log "$D/kill-b2.log" "\[duel\] before: " 600 || fail "Bravo did not come back"
+  stop_client "$A"; stop_client "$B"
+  # (But for the XP: what the last seconds before any crash taught is not on disk yet.)
+  [ "$(grep -o "before: .*" "$D/kill-b.log" | sed 's/ xp=.*//')" = "$(grep -o "before: .*" "$D/kill-b2.log" | head -1 | sed 's/ xp=.*//')" ] ||
+    fail "the killed one's character changed: $(grep -o "before: .*" "$D/kill-b.log") / $(grep -o "before: .*" "$D/kill-b2.log" | head -1)"
+  # Frozen, then the server gone.
+  pair ice ask accept,meek
+  wait_log "$D/ice-b.log" "\[duel\] begin" 600 || fail "no duel to freeze"
+  local c P
+  P=$(pgrep -P "$B" | head -1)
+  for c in "$B" $P; do kill -STOP "$c"; done
+  ended "$D/ice-a.log" "Off(Silent)" 100
+  for c in "$B" $P; do kill -CONT "$c"; done
+  ended "$D/ice-b.log" "Off" 100
+  duel_whole "$D/ice-a.log" Alpha; duel_whole "$D/ice-b.log" "Bravo, who froze"
+  stop_client "$A"; stop_client "$B"
+  pair cut ask,meek accept,meek
+  wait_log "$D/cut-b.log" "\[duel\] begin" 600 || fail "no duel to cut"
+  wait_log "$D/cut-a.log" "\[duel\] begin" 50 || fail "no duel to cut"
+  kill -KILL "$SERVER_PID"
+  ended "$D/cut-a.log" "Off(Gone)" 200; ended "$D/cut-b.log" "Off(Gone)" 200
+  stop_client "$A"; stop_client "$B"
+  duel_whole "$D/cut-a.log" Alpha; duel_whole "$D/cut-b.log" Bravo
+  for n in walk-a walk-b up-a up-b kill-a kill-b2 ice-a ice-b; do no_errors "$D/$n.log" || fail "errors in $n"; done
+}
+
+stage_duel-authority() {
+  start_server
+  gd --quit-after 200000 -- --connect="$URL" --world=au --zone=hub --name=Charlie --bot --route= --profile=au-c >"$D/c.log" 2>&1 &
+  local C=$!
+  wait_log "$D/c.log" "zone welcome: zone=hub" || fail "Charlie did not get in"
+  duel_client "$D/a.log" Alpha au ask,with:Bravo,light,three
+  local A=$!
+  wait_log "$D/a.log" "zone welcome: zone=hub" || fail "Alpha did not get in"
+  duel_client "$D/b.log" Bravo au accept
+  local B=$!
+  # The first round is over, the second one on.
+  wait_log "$D/a.log" "\[duel\] round over" 900 || fail "no round was finished"
+  wait_log "$D/a.log" "\[duel\] begin round=1" 100 || fail "no second round"
+  stop_client "$C"
+  wait_log "$D/a.log" "authority -> #$(wid "$D/a.log")" 100 || fail "Alpha did not take the zone over"
+  gd --quit-after 200000 -- --connect="$URL" --world=au --zone=hub --name=Delta --bot --route= --profile=au-d >"$D/d.log" 2>&1 &
+  local E=$!
+  wait_log "$D/d.log" "\[duel\] seen: .* ring=[0-9]*\.\.[0-9]* .*score=\(1-0\|0-1\|0-0\)" 200 || fail "Delta does not know the ring and the score"
+  for l in a b; do
+    wait_log "$D/$l.log" "\[duel\] over: \(Won\|Lost\|Drawn\)" 1200 || fail "$l: the duel did not go on to its end: $(grep "\[duel\] over" "$D/$l.log")"
+  done
+  wait_log "$D/d.log" "\[duel\] news: .* \(beat\|are even\)" 50 || fail "Delta did not read how it ended"
+  sleep 1
+  stop_client "$A"; stop_client "$B"; stop_client "$E"
+  echo "   $(grep -o "seen: .*" "$D/d.log" | head -1); $(grep -o "news: .*" "$D/d.log" | tail -1)"
+  duel_whole "$D/a.log" Alpha; duel_whole "$D/b.log" Bravo
+  for l in a b c d; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_duel-input() {
+  start_server
+  # (Between the still and the camp-fire: nothing else there wants Up.)
+  local L="$D/keys.log" A B AT=("--console=waitfor welcome; goto 1000 400")
+  gd --quit-after 30000 -- --connect="$URL" --world=di --zone=hub --name=Pat "${AT[@]}" --speech-log --input-script="$ROOT/scripts/input/duel_keys.txt" --profile=di-a >"$L" 2>&1 &
+  A=$!
+  wait_log "$L" "zone welcome: zone=hub" || fail "Pat did not get in"
+  duel_client "$D/b.log" Bravo di accept,meek "${AT[@]}"
+  B=$!
+  wait_log "$L" "\[input\] done" 600 || fail "the keyboard's script did not finish"
+  wait "$A"
+  stop_client "$B"
+  grep -q "\[interact\] Player" "$L" || fail "Up beside Bravo did nothing"
+  grep -q "\[input\] focus: .*'Trade'" "$L" || fail "Trade was not in focus first"
+  grep -q "\[input\] focus: .*Friendly duel" "$L" || fail "S did not move the focus"
+  grep -q "\[duel\] rules: first to 12 hits" "$L" || fail "the goal did not change"
+  grep -q "\[duel\] asking Bravo#[0-9]*: first to 12 hits, best of 3, even footing" "$L" || fail "not asked by the rules as they were left: $(grep "\[duel\] asking" "$L")"
+  grep -q "No rummaging in a duel\|No tonics in a duel" "$L" || fail "the bag or a tonic was to be had in a duel"
+  ! grep -q "\[ui\] menu opened" "$L" || fail "the bag opened in a duel"
+  grep -q "\[duel\] over: Lost" "$L" || fail "giving up in the pause menu did not lose it"
+  grep -q "\[speech\] .*Even footing" "$L" || fail "the rules were not read aloud"
+  ! grep "unnamed focusable control" "$L" || fail "a control without a name"
+  no_errors "$L" || fail "errors in Pat's keyboard run"
+  L="$D/pad.log"
+  gd --quit-after 30000 -- --connect="$URL" --world=di --zone=hub --name=Pat "${AT[@]}" --input-script="$ROOT/scripts/input/duel_pad.txt" --profile=di-a >"$L" 2>&1 &
+  A=$!
+  wait_log "$L" "zone welcome: zone=hub" || fail "Pat did not get in again"
+  duel_client "$D/b2.log" Bravo di ask,hits,one,meek "${AT[@]}"
+  B=$!
+  wait_log "$L" "\[input\] done" 600 || fail "the gamepad's script did not finish"
+  wait "$A"
+  stop_client "$B"
+  grep -q "\[duel\] card up (keys=true)" "$L" || fail "the card never took keys"
+  grep -q "\[duel\] accepted #" "$L" || fail "(A) did not accept"
+  grep -q "\[duel\] over: Lost" "$L" || fail "the gamepad did not give up"
+  grep -q "\[duel\] rules: " "$L" || fail "the D-pad changed no rule"
+  no_errors "$L" || fail "errors in Pat's gamepad run"
+  no_errors "$D/b.log" && no_errors "$D/b2.log" || fail "errors in Bravo"
 }
 
 stage_coop-travel() {

@@ -8,6 +8,7 @@
 
 pub mod appearance;
 pub mod codec;
+pub mod duel;
 pub mod items;
 pub mod market;
 pub mod messages;
@@ -18,6 +19,7 @@ pub use appearance::{
     APPEARANCE_FORMAT, Appearance, MAX_COMPANION_NAME, PartRef, Rgba8, Slot, Style,
 };
 pub use codec::{CodecError, decode, encode, hello_version};
+pub use duel::{DUEL_MAX_ROUNDS, DuelMsg, DuelRing, DuelRules, DuelSnap};
 pub use items::{EquipSlot, ItemId, ItemInstance, Rarity, Stats};
 pub use messages::{
     AnimState, ClientMsg, DuskRefusal, EnemyAi, EntityId, EntityState, GameEvent, GearInfo,
@@ -79,7 +81,9 @@ pub use store::{
 /// v29: darker worlds (docs/DUSK.md): `Identity::dusk`, `Welcome::dusk`, `RejectReason::Darker`,
 /// `ClientMsg::{SetDusk, Fighting}`, `ServerMsg::{Dusk, DuskRefused}`; items 1730-1732, elite kinds 4 and
 /// 5, projectile 68.
-/// v30: deeds (docs/DEEDS.md): `GameEvent::DeedDone` (world-wide).
+/// v30: deeds (docs/DEEDS.md): `GameEvent::DeedDone` (world-wide);
+/// friendly duels (docs/DUELS.md): `GameEvent::Duel` (`duel.rs`; to its `to` alone in any zone,
+/// else the sender's zone), `PlayerProfile::{duels, duels_won}`.
 pub const PROTOCOL_VERSION: u16 = 30;
 
 /// Default TCP port the relay server listens on.

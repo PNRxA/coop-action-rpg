@@ -253,6 +253,64 @@ mod tests {
         });
         // Deeds (v30).
         roundtrip(GameEvent::DeedDone { deed: 1, step: 5 });
+        // Friendly duels (v30).
+        let (rules, ring) = (
+            DuelRules {
+                hits: true,
+                best_of: 3,
+                even: false,
+            },
+            DuelRing {
+                x0: 96.0,
+                x1: 384.5,
+                y: 240.0,
+            },
+        );
+        for msg in [
+            DuelMsg::Ask {
+                id: u32::MAX,
+                rules,
+            },
+            DuelMsg::Accept { id: 7, ring },
+            DuelMsg::Decline { id: 7, why: 2 },
+            DuelMsg::Withdraw { id: 7 },
+            DuelMsg::State(DuelSnap {
+                id: 7,
+                foe: PlayerId(2),
+                rules,
+                ring,
+                phase: 3,
+                left: 81.5,
+                light: 640,
+                ends: vec![0, 1000, 350],
+                gave_up: true,
+                might: 81_000,
+            }),
+            DuelMsg::Off { id: 7, why: 1 },
+            DuelMsg::Blow {
+                id: 7,
+                round: 1,
+                seq: 40,
+                kind: 2,
+                weight: 95,
+                from: [120.0, 230.5],
+                knock: 130,
+            },
+            DuelMsg::Met {
+                id: 7,
+                seq: 40,
+                how: 1,
+                cost: 95,
+                light: 545,
+            },
+        ] {
+            for to in [None, Some(PlayerId(9))] {
+                roundtrip(GameEvent::Duel {
+                    to,
+                    msg: msg.clone(),
+                });
+            }
+        }
         // Developer tools (v17).
         roundtrip(GameEvent::Dev {
             line: "spawn crawler 3".into(),
@@ -638,6 +696,8 @@ mod tests {
             }],
             total_level: 210,
             top_skills: vec![(3, 31), (11, 22)],
+            duels: 9,
+            duels_won: 4,
         })));
         roundtrip(ClientMsg::Event(GameEvent::HazardTriggered {
             id: "cinder_gate/crumble3".into(),

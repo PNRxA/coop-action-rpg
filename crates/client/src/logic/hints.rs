@@ -202,7 +202,7 @@ pub const HINTS: &[Hint] = &[
         "player_near",
         "Together",
         "Another player",
-        "{move_up} next to them: trade. {ping}: ping (hold for the wheel). {emote}: emote. {party}: party window and travel.",
+        "{move_up} next to them: trade or a duel. {ping}: ping (hold for the wheel). {emote}: emote. {party}: party window and travel.",
         true,
     ),
     h(

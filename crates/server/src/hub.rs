@@ -27,10 +27,10 @@ use std::time::{Duration, Instant};
 
 use coop_protocol::secure::{HostProof, Role, Transcript};
 use coop_protocol::{
-    Appearance, ClientMsg, DuskRefusal, EnemyAi, EntityId, EntityState, GameEvent, LodgingLayout,
-    MarketSale, PartyMember, Place, PlayerId, PlayerInfo, PublicId, RejectReason, ServerMsg,
-    StoreInfo, StoreReq, StoreState, Welcome, WorldPage, ZoneMemo, ZoneWelcome, is_run_zone,
-    normalize_zone,
+    Appearance, ClientMsg, DuelMsg, DuskRefusal, EnemyAi, EntityId, EntityState, GameEvent,
+    LodgingLayout, MarketSale, PartyMember, Place, PlayerId, PlayerInfo, PublicId, RejectReason,
+    ServerMsg, StoreInfo, StoreReq, StoreState, Welcome, WorldPage, ZoneMemo, ZoneWelcome,
+    is_run_zone, normalize_zone,
 };
 use tokio_tungstenite::tungstenite::Bytes;
 use tracing::{debug, info, warn};
@@ -719,6 +719,11 @@ fn cause_of(event: &GameEvent) -> Cause {
         | GameEvent::ProjectileGone { .. }
         | GameEvent::TrialState(_)
         | GameEvent::WorldEventState { .. } => Cause::Answer,
+        // What became of the other fighter's blow, and how a duel stands after it.
+        GameEvent::Duel {
+            msg: DuelMsg::Met { .. } | DuelMsg::State(_),
+            ..
+        } => Cause::Answer,
         _ => Cause::Own,
     }
 }
@@ -1369,6 +1374,7 @@ impl Hub {
                     GameEvent::Trade { to, .. } => Some(*to),
                     GameEvent::Lodging { to: Some(to), .. } => Some(*to),
                     GameEvent::Music { to: Some(to), .. } => Some(*to),
+                    GameEvent::Duel { to: Some(to), .. } => Some(*to),
                     _ => None,
                 };
                 if let Some(to) = direct {

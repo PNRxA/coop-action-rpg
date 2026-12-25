@@ -249,7 +249,16 @@ impl RangedSession {
         self.fx.bind_mut().impact("shot_hit", row, pos, dir);
     }
 
-    /// The developer cheat `infinite`: never empty.
+    pub(super) fn shooter(&self) -> &Shooter {
+        &self.shooter
+    }
+
+    pub(super) fn set_shooter(&mut self, s: Shooter) {
+        self.shooter = s;
+        self.shooter.let_down();
+    }
+
+    /// The developer cheat `infinite`: never empty. (Nor at the start of a duel's round.)
     pub(super) fn refill(&mut self) {
         let q = &mut self.shooter.quiver;
         q.give(q.cap);
@@ -500,9 +509,9 @@ impl Game {
         };
         let tune = Tune::new(
             class,
-            &self.character.combat(),
+            &self.combat_now(s),
             slow,
-            s.combat.tuning.combat.attack_buffer * prefs::timing(),
+            s.combat.tuning.combat.attack_buffer * s.timing(),
         );
         let r = &mut s.ranged;
         r.since += dt;
@@ -679,6 +688,18 @@ impl Game {
                     })
             })
             .collect();
+        // (In a duel there is one to aim at.)
+        let targets = match s.duel_bodies() {
+            None => targets,
+            Some(b) => b
+                .iter()
+                .map(|(id, r)| Target {
+                    id: id.0,
+                    center: r.center(),
+                    vel: s.opponent_speed(),
+                })
+                .collect(),
+        };
         let gates = s.zone.props.iter().flat_map(|p| p.closed_gate_rects());
         let solids = s
             .level
@@ -966,6 +987,9 @@ impl Game {
                     .then(|| (*id, e.hurtbox()))
             }));
             strikes.extend(s.enc.shots.strike_boxes());
+            if let Some(b) = s.duel_bodies() {
+                foes = b;
+            }
         }
         let mut near = std::mem::take(&mut s.ranged.near);
         let mut shots = std::mem::take(&mut s.ranged.shots);
@@ -1046,8 +1070,7 @@ impl Game {
             if l.hits.borrow().contains(id) {
                 continue;
             }
-            let alive = s.enemies.get(id).is_some_and(|e| e.bind().alive());
-            if !alive {
+            if s.living(*id).is_none() {
                 continue;
             }
             l.hits.borrow_mut().push(*id);
@@ -1067,8 +1090,45 @@ impl Game {
         None
     }
 
+    /// One of our shots meets the opponent of a duel.
+    fn ranged_duel_hit(&mut self, s: &mut Session, l: &Live, push: V2) {
+        use crate::logic::duel::weights::Kind;
+        let f = &l.f;
+        let share = s.ranged.def().map_or(100, |d| {
+            ranged::damage_pct(&d, l.draw, l.fleet, l.reach, f.travelled, f.bounces)
+        });
+        let kind = match f {
+            Flight { shard: true, .. } => Kind::Shard,
+            Flight { full: true, .. } => Kind::FullShot,
+            _ => Kind::Shot,
+        };
+        let from = f.pos - push.normalized() * 20.0;
+        self.duel_weapon(s, kind, share as f32 / 100.0, from, f.pos);
+        // (A stone that found them off a wall comes back, as always.)
+        let back = s.ranged.def().map_or(0, |d| d.bounce_refund);
+        if f.bounces > 0 && !f.shard {
+            s.ranged.shooter.quiver.give(back);
+        }
+    }
+
+    /// What of ours is in the air ends where it is (a duel begins, or a round of it).
+    pub(super) fn ranged_spend(&mut self, s: &mut Session) {
+        let shots = std::mem::take(&mut s.ranged.shots);
+        for l in shots {
+            if l.mine {
+                self.ranged_end(s, &l, End::Spent);
+            } else {
+                s.ranged.shots.push(l);
+            }
+        }
+    }
+
     /// One of our shots hits a foe, pushing it along `push`. False: a guard turned it.
     fn ranged_hit(&mut self, s: &mut Session, l: &Live, eid: EntityId, push: V2) -> bool {
+        if eid == super::duel::OPPONENT {
+            self.ranged_duel_hit(s, l, push);
+            return true;
+        }
         let me = s.player.bind().feet();
         let (Some(def), Some((center, feet))) = (
             s.ranged.def(),
@@ -1302,6 +1362,7 @@ impl Game {
         if l.mine {
             let me = s.player.bind().feet();
             let radius = kit().special(l.f.class).radius.max(8.0);
+            let one = s.duel_bodies();
             let caught: Vec<(EntityId, V2)> = s
                 .enemies
                 .iter()
@@ -1314,6 +1375,16 @@ impl Game {
                     .then(|| (*id, hb.center() - at))
                 })
                 .collect();
+            let caught = match one {
+                None => caught,
+                Some(b) => b
+                    .into_iter()
+                    .filter(|(id, hb)| {
+                        !l.hits.borrow().contains(id) && ability::circle_hits_rect(at, radius, hb)
+                    })
+                    .map(|(id, hb)| (id, hb.center() - at))
+                    .collect(),
+            };
             for (id, away) in caught {
                 l.hits.borrow_mut().push(id);
                 self.ranged_hit(s, l, id, away);
