@@ -950,6 +950,15 @@ impl EnemyNode {
         self.telegraph_len = secs.max(0.01);
     }
 
+    /// How long the warning that still shows was said to be (s); 0: none does.
+    pub fn warned(&self) -> f32 {
+        if self.telegraph_t > 0.0 {
+            self.telegraph_len
+        } else {
+            0.0
+        }
+    }
+
     /// Factor on the wind-ups of foes here, as the zone has them (assist option).
     pub fn set_windups(&mut self, mul: f32) {
         self.brain.windup_mul = mul;

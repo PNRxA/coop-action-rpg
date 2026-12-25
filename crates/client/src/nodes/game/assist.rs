@@ -30,7 +30,7 @@ pub(super) fn shares() -> Shares {
 struct Seen {
     attack: AttackId,
     at: f32,
-    /// The length it was given (on a puppet: what was left when it was first seen).
+    /// The length it was given.
     set: f32,
     others: usize,
 }
@@ -115,7 +115,7 @@ impl Game {
                     let seen = Seen {
                         attack: n,
                         at: s.time,
-                        set: b.t,
+                        set: b.t.max(e.warned()),
                         others: s.remotes.len(),
                     };
                     open.insert(*id, seen);
