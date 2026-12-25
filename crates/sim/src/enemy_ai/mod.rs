@@ -449,6 +449,18 @@ impl Cue {
             _ => return None,
         })
     }
+
+    /// For the log.
+    pub fn name(self) -> &'static str {
+        match self {
+            Cue::Intro => "intro",
+            Cue::Phase => "phase",
+            Cue::Stagger => "stagger",
+            Cue::Summon => "summon",
+            Cue::Reset => "reset",
+            Cue::WallStun => "wall-stun",
+        }
+    }
 }
 
 /// What the enemy perceives this tick.

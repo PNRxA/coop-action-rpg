@@ -12,6 +12,8 @@ use coop_protocol::{ClientMsg, EntityId, EntityState, GameEvent};
 use godot::classes::Engine;
 use godot::prelude::*;
 
+use coop_sim::zone_sim::dev::{CORPSE_SECS, FIRST_ID, IDS, MAX_ALIVE, NEAR};
+
 use super::{Command, Out, Tone, say};
 use crate::logic::coop::scaled_max_hp;
 use crate::logic::dev::names::Named;
@@ -26,22 +28,11 @@ use crate::logic::world_events::EventKind;
 use crate::nodes::enemy::{EnemyNode, SpawnInfo};
 use crate::nodes::game::{Game, Session, econ, travel, trials};
 
-/// Entity ids of spawned enemies (the zone's spawners count up from 0, world events use 900 on).
-const FIRST_ID: u32 = 5000;
-const IDS: u32 = 1000;
-/// Most spawned enemies in a zone at once.
-const MAX_ALIVE: usize = 200;
-/// A fallen one's node goes after this long (its death is over, its reward paid).
-const CORPSE_SECS: f32 = 10.0;
-/// `kill near` reaches this far (pixels).
-const NEAR: f32 = 240.0;
 /// `kill` keeps hitting this long (shields, friends' authority answering), this often.
 const KILL_SECS: f32 = 3.0;
 const KILL_EVERY: f32 = 0.25;
 
-pub(in crate::nodes::game) fn is_dev_enemy(id: EntityId) -> bool {
-    (FIRST_ID..FIRST_ID + IDS).contains(&id.0)
-}
+pub(in crate::nodes::game) use coop_sim::zone_sim::dev::is_dev as is_dev_enemy;
 
 pub(super) const COMMANDS: &[Command] = &[
     Command::session(

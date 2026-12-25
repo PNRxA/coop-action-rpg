@@ -1,6 +1,35 @@
 //! The mark a focus's hits leave on a foe, as it rides on a hit (docs/MAGIC.md).
 
+use std::sync::OnceLock;
+
+use serde::Deserialize;
+
 use super::coop::HitStatus;
+
+/// The mark a focus's hits leave (`statuses.json` `limned`: how much more the blow does).
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct LimnDef {
+    pub secs: f32,
+    /// A foe whose light was struck out can't be limned again for this long.
+    pub again_secs: f32,
+}
+
+/// Its numbers (`magic.json`, which has the focuses' own besides).
+pub fn limn_def() -> &'static LimnDef {
+    #[derive(Deserialize)]
+    struct File {
+        limn: LimnDef,
+    }
+    static DEF: OnceLock<LimnDef> = OnceLock::new();
+    DEF.get_or_init(|| {
+        let text = include_str!("../../../godot/data/magic.json");
+        let f: File = serde_json::from_str(text).expect("magic.json is valid");
+        f.limn
+    })
+}
+
+/// `GameEvent::FocusLit::how` of a light that a blow struck out.
+pub const STRUCK: u8 = 5;
 
 /// Flags in the status byte of a hit (`EntityHitStatus::status`): it limns the foe / it strikes
 /// its light out. The low bits are the status it carries itself, [`NO_STATUS`] for none.

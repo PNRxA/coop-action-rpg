@@ -110,17 +110,6 @@ fn the_name(name: &str, sentence_start: bool) -> String {
     format!("{} {bare}", if sentence_start { "The" } else { "the" })
 }
 
-fn cue_name(c: Cue) -> &'static str {
-    match c {
-        Cue::Intro => "intro",
-        Cue::Phase => "phase",
-        Cue::Stagger => "stagger",
-        Cue::Summon => "summon",
-        Cue::Reset => "reset",
-        Cue::WallStun => "wall-stun",
-    }
-}
-
 /// Two death reports of the same enemy within this many seconds are one kill.
 const DUPLICATE_DEATH_SECS: f32 = 5.0;
 
@@ -801,7 +790,7 @@ impl Game {
                     .unwrap_or_else(|| ev::BOSS_ROAR.to_owned()),
             )
         };
-        godot_print!("[boss] {} {arg} e={} ({name})", cue_name(cue), eid.0);
+        godot_print!("[boss] {} {arg} e={} ({name})", cue.name(), eid.0);
         match cue {
             // Only those near it notice a mini-boss wake, reel or settle; nobody else is in this
             // fight.

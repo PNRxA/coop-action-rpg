@@ -378,27 +378,7 @@ impl Area {
     }
 }
 
-/// Lure decoy: enemies near it chase it until it gutters out (then it bursts).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Decoy {
-    pub pos: V2,
-    pub secs: f32,
-    pub radius: f32,
-    /// Bosses and mini-bosses don't fall for it.
-    pub small: bool,
-}
-
-impl Decoy {
-    pub fn step(&mut self, dt: f32) -> bool {
-        self.secs -= dt;
-        self.secs > 0.0
-    }
-
-    /// The decoy pulls this enemy (by its position).
-    pub fn pulls(&self, enemy: V2) -> bool {
-        (enemy - self.pos).length() <= self.radius
-    }
-}
+pub use coop_sim::lure::Decoy;
 
 pub fn circle_hits_rect(c: V2, r: f32, rect: &Rect) -> bool {
     (rect.nearest(c) - c).length() <= r

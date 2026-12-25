@@ -39,7 +39,7 @@ pub const HOMESICK_PCT: i32 = 45;
 /// How fast the arbalest loads by itself, percent of the usual.
 pub const REPAIRS_PCT: i32 = 60;
 pub const KNOCK_PCT: i32 = 35;
-pub const COME_RADIUS: f32 = 96.0;
+pub use coop_sim::lure::COME_RADIUS;
 pub const HAND_DOWN: f32 = 128.0;
 pub const HEARTH_WARD: i32 = 20;
 pub const HEARTH_HEAL: i32 = 2;

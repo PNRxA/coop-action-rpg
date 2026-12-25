@@ -204,6 +204,15 @@ impl StatusSet {
 
     /// Advances timers; returns the damage-over-time that fell due and what expired.
     pub fn tick(&mut self, dt: f32) -> StatusTick {
+        let mut dot = 0;
+        let mut out = self.tick_each(dt, |_, harm| dot = harm.saturating_add(dot));
+        out.dot = dot;
+        out
+    }
+
+    /// [`Self::tick`] that shows `harm` the damage of each status (its wire id) by itself, for who
+    /// has to know whose it is. `dot` stays 0.
+    pub fn tick_each(&mut self, dt: f32, mut harm: impl FnMut(u8, i32)) -> StatusTick {
         let mut out = StatusTick::default();
         for s in &mut self.list {
             let live = dt.min(s.secs);
@@ -212,7 +221,7 @@ impl StatusSet {
                 s.tick_t += live;
                 while s.tick_t >= s.tick - 1e-4 {
                     s.tick_t -= s.tick;
-                    out.dot += s.power * i32::from(s.stacks);
+                    harm(s.num, s.power.saturating_mul(i32::from(s.stacks)));
                 }
             }
             if s.secs <= 0.0 {
@@ -250,6 +259,23 @@ impl StatusSet {
     /// Replication mask: bit `num` set for each active status.
     pub fn mask(&self) -> u16 {
         self.list.iter().fold(0, |m, s| m | (1 << (s.num & 15)))
+    }
+
+    /// Whether somebody who applies status `num` at `power` has the say about its strength: it is
+    /// new, or no weaker than what was there.
+    pub fn outdone(&self, num: u8, power: i32) -> bool {
+        self.list
+            .iter()
+            .find(|s| s.num == num)
+            .is_none_or(|s| power >= s.power)
+    }
+
+    /// `secs` have gone by with nobody there to see what it did.
+    pub fn outlast(&mut self, secs: f32) {
+        for s in &mut self.list {
+            s.secs -= secs;
+        }
+        self.list.retain(|s| s.secs > 0.0);
     }
 
     /// Movement / action speed multiplier (chill slows, haste quickens).

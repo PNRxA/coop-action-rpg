@@ -56,17 +56,7 @@ impl EnemyTick {
     }
 }
 
-/// How an enemy spawner was set up (from the zone file + level).
-#[derive(Debug, Clone, Copy, Default)]
-pub struct SpawnInfo {
-    pub level: u16,
-    /// Feet position while hanging from the ceiling found above the spawner (droppers).
-    pub ceiling: Option<V2>,
-    pub forced_elite: bool,
-    pub summon_only: bool,
-    /// Percent of its harm (0: all of it).
-    pub harm_pct: i32,
-}
+pub use coop_sim::zone_sim::SpawnInfo;
 
 /// After a boss's death row ends, its last frame stays this long (s from the death), then the
 /// heap fades away over the next moment.

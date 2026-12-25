@@ -21,7 +21,7 @@ pub const FIRST_MINI_KIND: u8 = 32;
 
 /// Shots of one player's in the air at once, and of all together. Whoever simulates a zone fires
 /// for all of its foes: some forty, each with a volley of a handful at most, and a boss's rain.
-const MOST_OF_ONE: usize = 512;
+pub const MOST_OF_ONE: usize = 512;
 const MOST: usize = 2048;
 
 /// Whether another shot of `from`'s may fly, with these `(sender, seq)` in the air.
@@ -112,6 +112,11 @@ impl Projectile {
     /// Advances by `dt` against level geometry (`solids`: walls/floors; one-way platforms are
     /// not included, projectiles fly through them).
     pub fn step(&mut self, dt: f32, solids: &[Rect]) -> Step {
+        self.step_through(dt, |probe| solids.iter().any(|s| s.intersects(probe)))
+    }
+
+    /// The same where `solid` says whether there is rock in a box.
+    pub fn step_through(&mut self, dt: f32, solid: impl Fn(&Rect) -> bool) -> Step {
         if self.delay > 0.0 {
             self.delay -= dt;
             if self.delay > 0.0 {
@@ -145,7 +150,7 @@ impl Projectile {
                 r.size.y * 0.5,
             )
         };
-        if solids.iter().any(|s| s.intersects(&probe)) {
+        if solid(&probe) {
             Step::HitSolid
         } else {
             Step::Flying

@@ -40,14 +40,6 @@ pub struct GlowDef {
     pub special_floor_pct: f32,
 }
 
-/// The mark a focus's hits leave (`statuses.json` `limned`: how much more the blow does).
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
-pub struct LimnDef {
-    pub secs: f32,
-    /// A foe whose light was struck out can't be limned again for this long.
-    pub again_secs: f32,
-}
-
 /// One family.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Deserialize)]
 #[serde(default)]

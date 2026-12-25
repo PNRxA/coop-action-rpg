@@ -3366,17 +3366,6 @@ fn route_input(s: &mut Session, dt: f32) -> MoveInput {
     }
 }
 
-/// What the helpers of the zone's boss do, percent of their usual harm. (From the level files and the
-/// roster alone: every client, who judges its own hurts, has the same.)
-fn helper_harm(zone: &ZoneDef) -> i32 {
-    let kinds = zone.enemy_spawns().into_iter().map(|(k, _)| k);
-    kinds
-        .filter_map(|k| enemy_kind_id(&k))
-        .map(crate::logic::enemy_ai::enemy_def)
-        .find(|d| d.is_boss())
-        .map_or(100, |d| d.ai.boss.helper_harm_pct)
-}
-
 /// The foe of one of the zone's spawners, as `kind` (its own, or a rare one standing in for it).
 pub(super) fn spawner_enemy(
     zone: &ZoneDef,
@@ -3387,19 +3376,9 @@ pub(super) fn spawner_enemy(
     spawn: &crate::logic::zone::EnemySpawn,
     home: V2,
 ) -> Gd<EnemyNode> {
-    let def = crate::logic::enemy_ai::enemy_def(kind);
-    let ceiling = (def.archetype == crate::logic::enemy_ai::Archetype::Dropper)
-        .then(|| zone.ceiling_above(home, def.ai.ceiling_search, def.size[1]))
-        .flatten();
     let mut e = EnemyNode::new_alloc();
     root.add_child(&e);
-    let info = SpawnInfo {
-        level,
-        ceiling,
-        forced_elite: spawn.elite,
-        summon_only: spawn.summon,
-        harm_pct: if spawn.summon { helper_harm(zone) } else { 0 },
-    };
+    let info = SpawnInfo::of(zone, spawn, kind, home, level);
     e.bind_mut().setup(id, kind, home, info);
     e.bind_mut().set_bounds(16.0, zone.pixel_size().x - 16.0);
     e
@@ -3418,7 +3397,12 @@ mod tests {
         let w = crate::logic::world::WorldDef::load_dir(&dir).unwrap();
         for z in w.zones.values() {
             let want = if z.id == "false_harbour" { 45 } else { 100 };
-            assert_eq!(helper_harm(z), want, "{}", z.id);
+            let spawn = crate::logic::zone::EnemySpawn {
+                summon: true,
+                ..crate::logic::zone::EnemySpawn::new("inkcuttle")
+            };
+            let info = SpawnInfo::of(z, &spawn, 1, V2::ZERO, 1);
+            assert_eq!(info.harm_pct, want, "{}", z.id);
         }
         let kind = enemy_kind_id("inkcuttle").unwrap();
         let mut b = EnemyBrain::new(enemy_def(kind), V2::ZERO, 58);
