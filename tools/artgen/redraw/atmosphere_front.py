@@ -65,7 +65,7 @@ def grow(m):
 
 class Strip:
     def __init__(self, biome, h):
-        self.h = h
+        self.h, self.hangs = h, h != BOTTOM
         self.tone = [hx(c) for c in TONES[biome]]
         self.a = np.zeros((h, W, 4), np.uint8)
         self.y, self.x = np.mgrid[0:h, 0:W]
@@ -137,8 +137,8 @@ class Strip:
         """The low edge a cluster grows out of: (x, thickness) points, thin at both ends."""
         if round:
             pts = [(x, max(t, 0)) for x, t in curve(pts, steps=6)]
-        base = -4 if self.h == TOP else self.h + 4
-        at = (lambda t: t) if self.h == TOP else (lambda t: self.h - t)
+        base = -4 if self.hangs else self.h + 4
+        at = (lambda t: t) if self.hangs else (lambda t: self.h - t)
         p = [(x, at(t)) for x, t in pts]
         m = self.poly((pts[0][0], base), *p, (pts[-1][0], base))
         self.paint(m, None, rim, ph)
@@ -285,7 +285,7 @@ def ruins_bottom(c):
 def shard(c, x, y, tilt, ln, w, ph=0.0, split=0.12, broken=False, part=True):
     """A long prism from (x, y), tilt in degrees off straight down (top) or straight up (bottom).
     Two flat faces meet in a ridge; the right one is lit, its long edge carries the rim."""
-    s = 1 if c.h == TOP else -1
+    s = 1 if c.hangs else -1
     t = math.radians(tilt)
     ax = np.array([sin(t), s * cos(t)])
     nr = np.array([cos(t), -s * sin(t)])
@@ -482,7 +482,7 @@ def cloth(c, x, y, ln, w, blow, ph=0.0, tails=2, slack=6):
 
 def horn(c, x, y, ln, w, bend, ph=0.0, rings=3):
     """Stone worn to a horn by the wind: thick foot, long tapering bow, a few cut rings."""
-    s = 1 if c.h == TOP else -1
+    s = 1 if c.hangs else -1
     pts = [(x, y - s * 6, w), (x + bend * 0.04, y + s * ln * 0.3, w * 0.80), (x + bend * 0.34, y + s * ln * 0.66, w * 0.48), (x + bend, y + s * ln, 1.6)]
     m = c.limb(*pts, rim=0.6, ph=ph, lit=0.36, part=True)
     p = curve(pts, steps=12)
