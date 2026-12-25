@@ -489,6 +489,10 @@ jobs:
           path: packages
           skip-decompress: true
 
+      # GitHub's list of artifacts can lack the one uploaded a moment ago: ours is here anyway.
+      - name: Take the game's zip from here
+        run: cp dist/coop-action-rpg-macos-universal.zip packages/
+
       - name: Check both macOS zips
         run: python3 scripts/release.py packages packages macos
 
