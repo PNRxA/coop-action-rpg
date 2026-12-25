@@ -4,14 +4,17 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use coop_protocol::{EntityState, PlayerId, PlayerState, ServerMsg, Visitor, ZoneWelcome};
+use coop_protocol::{
+    EntityState, GameEvent, PlayerId, PlayerState, ServerMsg, Visitor, ZoneWelcome,
+};
+use coop_sim::content::Content;
 use tokio_tungstenite::tungstenite::Bytes;
 use tracing::warn;
 
 use super::{Member, World, Worlds, Zone, frame, with};
 use crate::interest;
 use crate::outbox::{Cause, Sender};
-use crate::zones::{Live, News, Stands, To};
+use crate::zones::{self, Live, News, Pool, Stands, To};
 
 /// What the state a zone has in the hub is.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -165,6 +168,24 @@ impl World {
         self.kick(flooders);
     }
 
+    /// Nothing simulates `zone` until everybody has left it. No gate stays shut on anybody there: nothing
+    /// would open it any more.
+    pub(super) fn let_be(&mut self, zone: &str, content: &Content) {
+        let Some(z) = self.zones.get_mut(zone) else {
+            return;
+        };
+        z.live = None;
+        z.only_relay = true;
+        z.shots.clear();
+        for id in zones::open_gates(content, zone, &mut z.props) {
+            let opened = GameEvent::PropChanged { id, state: 1 };
+            if let Some(b) = zones::event_from(PlayerId::ZONE, opened) {
+                self.broadcast_zone(zone, None, &b);
+            }
+        }
+        self.let_in(zone, |_| true);
+    }
+
     /// Hands somebody in a zone its foes: those near them, as far as `states` has news of them.
     fn show(
         m: &mut Member,
@@ -281,19 +302,16 @@ pub(crate) fn hand_out(worlds: &Worlds, live: &Arc<Live>, turn_of: u64, news: Ne
 }
 
 /// Zone `live` can't be simulated: from here on its players are only passed on to each other.
-pub(crate) fn only_relay(worlds: &Worlds, live: &Arc<Live>, turn_of: u64) {
-    with(worlds, |worlds| {
+pub(crate) fn only_relay(pool: &Pool, live: &Arc<Live>, turn_of: u64) {
+    with(&pool.worlds, |worlds| {
         let Some(world) = worlds.get_mut(&live.world) else {
             return;
         };
-        let Some(zone) = find(world, live, turn_of) else {
+        if find(world, live, turn_of).is_none() {
             return;
-        };
+        }
         warn!(world = %live.world, zone = %live.zone, "nobody simulates this zone until everybody has left it");
-        zone.live = None;
-        zone.only_relay = true;
-        zone.shots.clear();
-        world.let_in(&live.zone, |_| true);
+        world.let_be(&live.zone, &pool.content);
         if world.in_zone(&live.zone).next().is_none()
             && let Some(z) = world.zones.get_mut(&live.zone)
         {
@@ -305,4 +323,135 @@ pub(crate) fn only_relay(worlds: &Worlds, live: &Arc<Live>, turn_of: u64) {
 /// Takes a zone from the thread that has it: nothing that one still says is heard.
 pub(crate) fn taken_back(worlds: &Worlds, live: &Live) {
     with(worlds, |_| live.turn_of.fetch_add(1, Ordering::AcqRel));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{DoorKind, Hub, Newcomer};
+    use super::*;
+    use crate::outbox::Outbox;
+    use crate::zones::Trip;
+    use coop_protocol::{Appearance, ClientMsg, LEVELS};
+    use std::time::{Duration, Instant};
+
+    const FIELD: &str = "rootwound";
+    const FOREVER: Trip = Trip::Hang(Duration::from_secs(3600));
+
+    fn join(hub: &Hub) -> (PlayerId, Arc<Outbox>) {
+        let who = Newcomer {
+            name: "P".into(),
+            appearance: Appearance::default(),
+            key_hash: None,
+            character: 0,
+            transcript: None,
+            door: DoorKind::Open,
+            dusk: 0,
+        };
+        let outbox = Arc::new(Outbox::default());
+        let id = hub.join("w", who, outbox.clone(), None, None).unwrap();
+        (id, outbox)
+    }
+
+    fn go(hub: &Hub, id: PlayerId, zone: &str) {
+        let (zone, visitor) = (zone.to_owned(), Visitor::default());
+        hub.handle("w", id, ClientMsg::SetZone { zone, visitor });
+    }
+
+    fn says(hub: &Hub, id: PlayerId, ev: GameEvent) {
+        hub.handle("w", id, ClientMsg::Event(ev));
+    }
+
+    /// Looks at zone `name`.
+    fn see<R>(hub: &Hub, name: &str, f: impl FnOnce(&Zone) -> R) -> R {
+        hub.with_worlds(|w| f(&w["w"].zones[name]))
+    }
+
+    #[track_caller]
+    fn wait(what: &str, mut done: impl FnMut() -> bool) {
+        let end = Instant::now() + Duration::from_secs(20);
+        while !done() {
+            assert!(Instant::now() < end, "never came: {what}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// Until `id` has got their welcome.
+    #[track_caller]
+    fn is_in(hub: &Hub, id: PlayerId) {
+        wait("the welcome", || {
+            hub.with_worlds(|w| w["w"].members[&id].arriving.is_none())
+        });
+    }
+
+    /// `id` goes to `zone`, whose next step never ends, until that thread is given up.
+    #[track_caller]
+    fn hangs(hub: &Hub, id: PlayerId, zone: &str) {
+        let before = hub.pool.hanging();
+        hub.control.trip_zone(zone, FOREVER);
+        go(hub, id, zone);
+        given_up(hub, before + 1);
+    }
+
+    #[track_caller]
+    fn given_up(hub: &Hub, threads: usize) {
+        wait("the thread is given up", || {
+            std::thread::sleep(Duration::from_millis(100));
+            hub.watch();
+            hub.pool.hanging() >= threads
+        });
+    }
+
+    /// However many threads hang for good: zones run and people get in.
+    #[test]
+    fn zones_that_hang_never_take_the_last_thread() {
+        let hub = Hub::new(None);
+        let (a, _) = join(&hub);
+        let (b, _) = join(&hub);
+        go(&hub, b, FIELD);
+        for zone in LEVELS.iter().filter(|z| **z != FIELD).take(12) {
+            hangs(&hub, a, zone);
+            is_in(&hub, a);
+        }
+        assert!(hub.pool.hanging() >= 12);
+        go(&hub, a, "hub");
+        is_in(&hub, a);
+        assert!(see(&hub, "hub", |z| z.live.is_some()));
+        // The one that ran all the while still hears.
+        says(&hub, b, GameEvent::WorldRested);
+        let heard = || {
+            see(&hub, FIELD, |z| {
+                !z.live.as_ref().unwrap().is_told_something()
+            })
+        };
+        wait("somebody listens", heard);
+    }
+
+    /// A zone that hangs whenever somebody comes costs two threads, not two for each visit. When one has
+    /// come back it is tried again.
+    #[test]
+    fn a_zone_known_to_hang_costs_no_more_threads() {
+        let hub = Hub::new(None);
+        let (a, _) = join(&hub);
+        let (b, _) = join(&hub);
+        go(&hub, b, FIELD);
+        hangs(&hub, a, "hub");
+        // (Begun anew, it hangs again: for a while.)
+        hub.control
+            .trip_zone("hub", Trip::Hang(Duration::from_secs(8)));
+        given_up(&hub, 2);
+        is_in(&hub, a);
+        for _ in 0..3 {
+            go(&hub, a, FIELD);
+            wait("it is put down", || see(&hub, "hub", |z| !z.only_relay));
+            go(&hub, a, "hub");
+            is_in(&hub, a);
+            assert!(see(&hub, "hub", |z| z.only_relay && z.live.is_none()));
+        }
+        assert_eq!(hub.pool.hanging(), 2);
+        wait("it comes back", || hub.pool.hanging() == 1);
+        go(&hub, a, FIELD);
+        go(&hub, a, "hub");
+        is_in(&hub, a);
+        assert!(see(&hub, "hub", |z| z.live.is_some()));
+    }
 }

@@ -827,9 +827,14 @@ async fn a_zone_that_panics_falls_alone() {
     let (by, seq) = (b.id, b.hit(id, 100).await);
     a.until("an answer", 5.0, |a| !a.answers(by, seq).is_empty())
         .await;
-    // Not even so.
+    // Not even so. The boss had shut them in again: nobody is left who could let them out later.
+    let shut = |(_, e): &(PlayerId, GameEvent)| matches!(e, GameEvent::PropChanged { id, state: 2 } if *id == gate);
+    b.until("the gate shuts", 10.0, |b| b.heard.iter().any(shut))
+        .await;
+    b.heard.clear();
     s.control.trip_zone(ARENA, Trip::Panic(5));
-    b.plays(0.5).await;
+    b.until("the gate opens", 5.0, |b| b.heard.iter().any(open))
+        .await;
     let ping = GameEvent::Ping {
         pos: [0.0; 2],
         kind: 2,
@@ -839,6 +844,7 @@ async fn a_zone_that_panics_falls_alone() {
         .await;
     let (e, z) = Player::at(&s, "E", ARENA, at).await;
     assert_eq!(z.players.len(), 2);
+    assert!(z.props.contains(&(gate.clone(), 1)));
     // The zone next door ran all the while.
     c.plays(0.5).await;
     let seq = c.hit(4, 5).await;

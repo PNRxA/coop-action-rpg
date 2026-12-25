@@ -45,14 +45,18 @@ sim.states(full) -> Vec<EntityState> ; sim.kept() -> Kept   // snapshot; what th
 
 ## The server
 
-- Connections push into the zone's inbox, under the lock of its world. Worker threads (up to four, one for each core) take a
+- Connections push into the zone's inbox, under the lock of its world. Worker threads (one for each core, but at least two and at most four) take a
   zone that is due, tick it without holding any world's lock, then take the lock briefly to hand out what happened. Nobody occupies
   a zone: no thread wakes.
 - **Asleep**: the last player leaves, the zone is put down as `Kept` (what docs/WORLD_STORE.md writes to the disk, same format). Who
   comes next wakes it from there, after a restart too.
 - **A zone that panics** is made again from its last published snapshot; three times within a minute, and it starts afresh; if that
-  falls too, nobody simulates it until everybody has left (players still see each other there). The other zones
-  never notice. **One that is slow** loses time (it catches up five steps at most) and holds one worker, not the server.
+  falls too, nobody simulates it until everybody has left (players still see each other there, and every gate but a trial's is open: nothing
+  would open it any more). The other zones never notice. **One that is slow** loses time (it catches up five steps at most) and holds one
+  worker, not the server.
+- **A zone that hangs** in one step for three to four seconds has its thread given up and starts afresh on another; if it hangs again, nobody simulates
+  it either. The given-up threads may never end: while two hang in one zone, it isn't simulated for whoever comes back to it. However many
+  hang, two more are at work for the other zones.
 - `ZoneWelcome` has everything for the first frame: foes, gates, shots in the air, the trial's and the event's state, the scaling.
 - What only a zone may say (`zones::meant_for`: hits' outcomes, deaths, telegraphs, shots of foes, trial and event states...) is passed on
   from no player. Blows, decoys and requests to a trial go to the zone alone.

@@ -1,4 +1,4 @@
-//! Runs the zones that have players in them: one [`ZoneSim`] each, on up to four threads of their own.
+//! Runs the zones that have players in them: one [`ZoneSim`] each, on two to four threads of their own.
 //!
 //! Three locks, never held together but in this order: the hub's, then a zone's inbox or the queue.
 //! - **In**: the hub, which routes under its lock anyway, puts what a player says into the zone's
@@ -12,7 +12,7 @@
 //! A zone that panics falls alone ([`Falls`]). One that hangs keeps its thread; the zone gets a new one
 //! ([`Pool::watch`]).
 
-use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BinaryHeap, HashMap, HashSet, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -33,8 +33,10 @@ use crate::hub::Worlds;
 use crate::hub::live::{self, Begin, Origin};
 use crate::limits::Rarely;
 
-/// Threads at most (and never more than the machine has cores).
+/// Threads: one for each core, but no more than this...
 const THREADS: usize = 4;
+/// ...and no fewer: while one hangs, the other has the zones that don't.
+const LEAST_THREADS: usize = 2;
 /// Steps a second, and how many of them are made up for at once. What is later than that is left out: the
 /// zone goes on from now.
 const STEPS_PER_SEC: u64 = 60;
@@ -59,8 +61,10 @@ const FALLS: usize = 3;
 const FALLS_WITHIN: Duration = Duration::from_secs(60);
 /// Looks (one a second) at a thread that is still at the same turn before it is given up.
 const HANGS: u32 = 3;
-/// Threads given up before no more are started in their place: each may go on using a core.
+/// Threads that hang at once before only [`LEAST_THREADS`] are at work besides: each may go on using a core.
 const LOST_THREADS: usize = 8;
+/// Threads that hang in one zone before it isn't simulated until one of them comes back.
+const LOST_EACH: usize = 2;
 /// What a zone was last told, for the log when it can't be taken up.
 const LAST_WORDS: usize = 64;
 
@@ -421,7 +425,7 @@ impl Run {
         );
         let Some(mut sim) = sim else {
             // (Not as a rule: `is_simulated` said there was one.)
-            live::only_relay(&pool.worlds, &self.live, self.turn_of);
+            live::only_relay(pool, &self.live, self.turn_of);
             return None;
         };
         if self.way == Way::AsItIs && origin == Origin::Going {
@@ -475,7 +479,7 @@ impl Run {
         };
         if self.sim.is_none() {
             if self.way == Way::Relay {
-                live::only_relay(&pool.worlds, &self.live, self.turn_of);
+                live::only_relay(pool, &self.live, self.turn_of);
                 return After::Over;
             }
             self.sim = self.make(pool, &mut news);
@@ -571,15 +575,28 @@ impl Run {
     }
 }
 
+/// Opens every gate of a zone but a trial's. Which weren't open.
+pub(crate) fn open_gates(
+    content: &Content,
+    zone: &str,
+    props: &mut BTreeMap<String, u8>,
+) -> Vec<String> {
+    let mut opened = Vec::new();
+    for o in content.zone(zone).iter().flat_map(|z| &z.objects) {
+        if matches!(&o.kind, ObjKind::Gate(t) if !matches!(t, GateTrigger::Trial(_)))
+            && props.insert(o.id.clone(), 1) != Some(1)
+        {
+            opened.push(o.id.clone());
+        }
+    }
+    opened
+}
+
 /// A zone nothing can be taken up from but this: the zone's own dead are dead, everybody else is whole and at
 /// home, and no gate shuts anybody in.
 fn anew(content: &Content, zone: &str, was: &Kept) -> Kept {
     let mut props = was.props.clone();
-    for o in content.zone(zone).iter().flat_map(|z| &z.objects) {
-        if matches!(&o.kind, ObjKind::Gate(t) if !matches!(t, GateTrigger::Trial(_))) {
-            props.insert(o.id.clone(), 1);
-        }
-    }
+    open_gates(content, zone, &mut props);
     let dead = |e: &&EntityState| {
         e.hp <= 0 && !dev::is_dev(e.id) && !coop_sim::world_events::is_pool(e.id)
     };
@@ -603,6 +620,11 @@ fn anew(content: &Content, zone: &str, was: &Kept) -> Kept {
 }
 
 // ---- The threads -------------------------------------------------------------------------------------------
+
+/// Threads for a machine with so many cores.
+fn threads(cores: usize) -> usize {
+    cores.clamp(LEAST_THREADS, THREADS)
+}
 
 struct Job(Box<Run>);
 
@@ -645,7 +667,18 @@ struct Worker {
 #[derive(Default)]
 struct Crew {
     here: Vec<Watched>,
-    lost: usize,
+    /// Given up and not back yet, and the zone each hangs in.
+    lost: Vec<(Arc<Worker>, Arc<Live>)>,
+}
+
+impl Crew {
+    /// As many threads as may hang in this zone do.
+    fn has_enough_of(&self, world: &str, zone: &str) -> bool {
+        let lost = self.lost.iter();
+        lost.filter(|(_, l)| l.world == world && l.zone == zone)
+            .count()
+            >= LOST_EACH
+    }
 }
 
 struct Watched {
@@ -717,12 +750,12 @@ struct Took {
 pub(crate) struct Pool {
     pub content: Arc<Content>,
     hooks: Hooks,
-    worlds: Arc<Worlds>,
+    pub worlds: Arc<Worlds>,
     trips: Arc<Trips>,
     queue: Mutex<Queue>,
     work: Condvar,
     crew: Mutex<Crew>,
-    /// As many as there may be.
+    /// As many as there should be.
     threads: usize,
     late: Mutex<Rarely>,
     took: Mutex<Took>,
@@ -744,21 +777,25 @@ impl Pool {
             queue: Mutex::default(),
             work: Condvar::new(),
             crew: Mutex::default(),
-            threads: cores.min(THREADS),
+            threads: threads(cores),
             late: Mutex::default(),
             took: Mutex::default(),
         })
     }
 
-    /// A zone somebody comes into who is its first. `None`: there is no thread to run it.
+    /// A zone somebody comes into who is its first. `None`: it can't run.
     pub fn start(self: &Arc<Self>, world: &str, zone: &str, due: Instant) -> Option<Arc<Live>> {
         {
             let mut crew = lock(&self.crew);
-            // (All at the first zone. They cost nothing while they wait.)
-            while crew.here.len() < self.threads && crew.lost < LOST_THREADS {
-                let Some(w) = self.hire() else { break };
-                crew.here.push(w);
+            if crew.has_enough_of(world, zone) {
+                error!(
+                    world,
+                    zone, "threads still hang in this zone; it is only passed on"
+                );
+                return None;
             }
+            // (All at the first zone. They cost nothing while they wait.)
+            self.fill(&mut crew);
             if crew.here.is_empty() {
                 error!(zone, "no thread to run a zone on; it is only passed on");
                 return None;
@@ -773,6 +810,16 @@ impl Pool {
         });
         self.put(Run::new(live.clone(), Way::AsItIs, due));
         Some(live)
+    }
+
+    /// Starts the threads that are missing. (Never none, whatever hangs: the other zones need them.)
+    fn fill(self: &Arc<Self>, crew: &mut Crew) {
+        let many = crew.lost.len() >= LOST_THREADS;
+        let threads = if many { LEAST_THREADS } else { self.threads };
+        while crew.here.len() < threads {
+            let Some(w) = self.hire() else { break };
+            crew.here.push(w);
+        }
     }
 
     fn hire(self: &Arc<Self>) -> Option<Watched> {
@@ -791,7 +838,7 @@ impl Pool {
         }
     }
 
-    fn work(self: &Arc<Self>, me: &Worker) {
+    fn work(self: &Arc<Self>, me: &Arc<Worker>) {
         while let Some(mut run) = self.next() {
             *lock(&me.at) = Some(run.live.clone());
             me.turns.fetch_add(1, Ordering::AcqRel);
@@ -809,6 +856,9 @@ impl Pool {
                 _ => drop(catch_unwind(AssertUnwindSafe(|| drop(run)))),
             }
             if me.lost.load(Ordering::Acquire) {
+                // (It has a successor.)
+                let mut crew = lock(&self.crew);
+                crew.lost.retain(|(w, _)| !Arc::ptr_eq(w, me));
                 return;
             }
         }
@@ -878,9 +928,11 @@ impl Pool {
     pub fn watch(self: &Arc<Self>) {
         self.tell();
         let mut hanging = Vec::new();
+        let waiting = !lock(&self.queue).jobs.is_empty();
         {
             let mut crew = lock(&self.crew);
-            crew.here.retain_mut(|w| {
+            let Crew { here, lost } = &mut *crew;
+            here.retain_mut(|w| {
                 let turn = w.worker.turns.load(Ordering::Acquire);
                 let at = lock(&w.worker.at).clone();
                 let Some(live) = at.filter(|_| w.seen.0 == turn) else {
@@ -893,23 +945,34 @@ impl Pool {
                     return true;
                 }
                 w.worker.lost.store(true, Ordering::Release);
-                hanging.push(live);
+                lost.push((w.worker.clone(), live.clone()));
+                hanging.push((live, false));
                 false
             });
-            crew.lost += hanging.len();
-            while !hanging.is_empty() && crew.here.len() < self.threads && crew.lost < LOST_THREADS
-            {
-                let Some(w) = self.hire() else { break };
-                crew.here.push(w);
+            for (live, enough) in &mut hanging {
+                *enough = crew.has_enough_of(&live.world, &live.zone);
+            }
+            // (Also when a thread couldn't be started before.)
+            if waiting || !hanging.is_empty() {
+                self.fill(&mut crew);
             }
         }
-        for live in hanging {
+        for (live, enough) in hanging {
             let now = Instant::now();
-            let way = lock(&live.falls).another(now, true);
+            let way = match lock(&live.falls).another(now, true) {
+                _ if enough => Way::Relay,
+                way => way,
+            };
             error!(world = %live.world, zone = %live.zone, ?way, "a zone hangs; its thread is given up");
             live::taken_back(&self.worlds, &live);
             self.put(Run::new(live, way, now));
         }
+    }
+
+    /// Threads given up and not back yet.
+    #[cfg(test)]
+    pub fn hanging(&self) -> usize {
+        lock(&self.crew).lost.len()
     }
 
     /// Wakes every thread to end. One that hangs is not waited for.
@@ -1077,6 +1140,11 @@ mod tests {
         let mut f = Falls::default();
         assert_eq!(f.another(t, true), Way::Anew);
         assert_eq!(f.another(t + s(9), true), Way::Relay);
+    }
+
+    #[test]
+    fn a_small_machine_has_a_thread_to_spare() {
+        assert_eq!([0, 1, 2, 3, 4, 64].map(threads), [2, 2, 2, 3, 4, 4]);
     }
 
     #[test]

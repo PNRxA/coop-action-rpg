@@ -1234,6 +1234,7 @@ impl Hub {
             .entry(zone.to_owned())
             .or_insert_with(Zone::unvisited);
         let left = z.emptied_at.take();
+        let mut let_be = false;
         if z.live.is_none() && !z.only_relay && zones::is_simulated(&self.pool.content, zone) {
             let secs = left.map(|t| store::now_ms().saturating_sub(t).max(1) as f32 / 1000.0);
             if !kept && secs.is_some_and(|s| s > ZONE_MEMORY.as_secs_f32()) {
@@ -1250,12 +1251,14 @@ impl Hub {
                 let due = m.next_zone.clamp(now, now + 5 * ZONE_EVERY);
                 m.next_zone = due + ZONE_EVERY;
                 z.live = self.pool.start(world_code, zone, due);
+                let_be = z.live.is_none();
             }
         }
         let live = z.live.clone();
         world.entered_zone(zone, id);
         match live {
             Some(live) => live.push(In::Enters(id, visitor, visit)),
+            None if let_be => world.let_be(zone, &self.pool.content),
             None => world.let_in(zone, |v| v == visit),
         }
         self.note_company(world, world_code, id, zone);

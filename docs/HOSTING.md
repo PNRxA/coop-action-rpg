@@ -41,7 +41,7 @@ Built with one more feature, the server can also be joined by a code, without an
   player for parties of 1-8, ~23 KB/s in a 30-player crowd in one zone, and about 5 KB/s from each, packet headers included.
   `--plain-relay` (`COOP_PLAIN_RELAY`) turns the savings off for comparisons.
 - **Load:** each zone with players in it costs well under 1% of a core for one or two players, about 2% for eight
-  ([numbers](#what-it-costs)). Zones nobody is in cost nothing. They run on up to four threads, one per core. If the
+  ([numbers](#what-it-costs)). Zones nobody is in cost nothing. They run on two to four threads, one per core. If the
   machine can't keep up, foes get slower than the clock and the log says `zones can't keep up`, at most every 30 s.
 - **A zone that breaks** (a bug) breaks alone: it is made again where it was, and if that fails again and again its foes start over. The log has
   `a zone panicked` or `a zone hangs`, and everything needed to find out why: please send it with a report.
