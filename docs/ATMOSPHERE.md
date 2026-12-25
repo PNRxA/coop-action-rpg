@@ -45,6 +45,7 @@ Lighting off there is none.
 ([DEVTOOLS.md](DEVTOOLS.md)). Strengths of a region are 0 to 1; a test holds them to gentle ones.
 What limits them is the contrast: the mood comes from where nobody plays. The heat of the Cinderworks stands at its limit
 (at 0.56 a Slagworm and crumbling ledges are lost in the glow).
+Numbers don't see everything: look at the pictures as well, for dark holes round things in bright air above all.
 
 Lamps are `[x, y, "hang" | "stand"]` in cells: `hang` from what is above the cell, `stand` on what is below. They
 stand where a person would have put them, on the way that leads on: turnings, landings, exits, beside

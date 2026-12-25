@@ -326,16 +326,16 @@ effects to turn down.
 
 ## The air between the lamps
 
-[ATMOSPHERE.md](ATMOSPHERE.md). Release build, two runs of each on a quiet machine; windowed = software GL, where only the
+[ATMOSPHERE.md](ATMOSPHERE.md). Release build, two runs (Reduced: one) on a quiet machine; windowed = software GL, where only the
 order means anything (`PERF_EXTRA=--atmosphere=off scripts/perf.sh hub-idle w-hub-idle ...`):
 
 | scene | | Off | Reduced | Full |
 |---|---|---|---|---|
-| hub idle, windowed | frame ms | 22-27 | 24-26 | 29-30 |
-| hub, 30 players, windowed | frame ms | 32-33 | 35 | 40-44 |
-| combat (22 foes), windowed | frame ms | 23 | 26 | 31-35 |
-| hub, 30 players, windowed | game tick ms | 2.4 | 2.8-3.0 | 2.9-3.6 |
-| hub, 30 players, windowed | draw calls, nodes | 476, 844 | 481, 856 | 485, 860 |
+| hub idle, windowed | frame ms | 20-21 | 24 | 30 |
+| hub, 30 players, windowed | frame ms | 30-32 | 37 | 41 |
+| combat (22 foes), windowed | frame ms | 23-25 | 27 | 32 |
+| hub, 30 players, windowed | game tick ms | 2.0-2.2 | 3.2 | 3.1 |
+| hub, 30 players, windowed | draw calls, nodes | 476, 844 | 482, 858 | 486, 862 |
 | any, headless | tick, nodes, allocations | as without it | the same | the same |
 
 The first draft, with six passes that each worked out every lamp for every pixel, took twice the frame of Off. What a GPU
