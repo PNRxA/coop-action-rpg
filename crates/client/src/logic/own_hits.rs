@@ -22,7 +22,8 @@ pub struct Sent {
 pub struct OwnHits {
     /// By their numbers, unless one overtook another.
     sent: Vec<Sent>,
-    down: Vec<EntityId>,
+    /// Which, and since when.
+    down: Vec<(EntityId, f64)>,
     /// Foes that went down by our count so far, and how many of them got up again.
     downs: u32,
     wrong: u32,
@@ -59,21 +60,21 @@ impl OwnHits {
     }
 
     /// Whether `foe`, with `hp` by the zone's last word, goes down by our count now.
-    pub fn fells(&mut self, foe: EntityId, hp: i32) -> bool {
+    pub fn fells(&mut self, foe: EntityId, hp: i32, now: f64) -> bool {
         if hp <= 0 || self.is_down(foe) || self.worth_on(foe) < hp {
             return false;
         }
-        self.down.push(foe);
+        self.down.push((foe, now));
         self.downs += 1;
         true
     }
 
     pub fn is_down(&self, foe: EntityId) -> bool {
-        self.down.contains(&foe)
+        self.down.iter().any(|d| d.0 == foe)
     }
 
-    /// The foes that are down by our count.
-    pub fn downed(&self) -> Vec<EntityId> {
+    /// The foes that are down by our count, and since when.
+    pub fn downed(&self) -> Vec<(EntityId, f64)> {
         self.down.clone()
     }
 
@@ -84,7 +85,7 @@ impl OwnHits {
         if !right && self.worth_on(foe) >= hp {
             return None;
         }
-        self.down.retain(|d| *d != foe);
+        self.down.retain(|d| d.0 != foe);
         self.wrong += u32::from(!right);
         Some(right)
     }
@@ -134,11 +135,11 @@ mod tests {
     fn a_foe_falls_by_our_count_and_the_zone_agrees() {
         let mut o = OwnHits::default();
         o.sent(hit(1, FOE), 5, 0.0);
-        assert!(!o.fells(FOE, 9));
+        assert!(!o.fells(FOE, 9, 0.0));
         o.sent(hit(2, EntityId(4)), 50, 0.0);
-        assert!(!o.fells(FOE, 9), "another one's");
+        assert!(!o.fells(FOE, 9, 0.0), "another one's");
         o.sent(hit(3, FOE), 5, 0.1);
-        assert!(o.fells(FOE, 9) && !o.fells(FOE, 9));
+        assert!(o.fells(FOE, 9, 0.0) && !o.fells(FOE, 9, 0.0));
         // The first answer: 4 left, and one more hit of 5 on its way.
         o.answered(1);
         assert_eq!(o.settles(FOE, 4), None);
@@ -152,14 +153,14 @@ mod tests {
     fn it_gets_up_if_the_zone_knows_better() {
         let mut o = OwnHits::default();
         o.sent(hit(1, FOE), 5, 0.0);
-        assert!(o.fells(FOE, 5));
+        assert!(o.fells(FOE, 5, 0.0));
         // A shield took it.
         o.answered(1);
         assert_eq!(o.settles(FOE, 5), Some(false));
         assert_eq!(o.wrong_downs(), (1, 1));
         // Nobody answers at all.
         o.sent(hit(2, FOE), 5, 1.0);
-        assert!(o.fells(FOE, 5));
+        assert!(o.fells(FOE, 5, 0.0));
         o.expire(3.0, 4.0);
         assert_eq!(o.settles(FOE, 5), None);
         o.expire(5.5, 4.0);
@@ -188,7 +189,7 @@ mod tests {
             o.sent(hit(seq, FOE), 1, 0.0);
         }
         o.answered(1);
-        assert!(o.fells(FOE, 2));
+        assert!(o.fells(FOE, 2, 0.0));
         let seqs: Vec<u32> = o.take().iter().map(|h| h.seq).collect();
         assert_eq!(seqs, [2, 3]);
         assert!(o.is_empty() && !o.is_down(FOE));

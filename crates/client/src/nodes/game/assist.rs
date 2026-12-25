@@ -115,7 +115,7 @@ impl Game {
                     let seen = Seen {
                         attack: n,
                         at: s.time,
-                        set: b.t.max(e.warned()),
+                        set: b.t.max(e.warned().0),
                         others: s.remotes.len(),
                     };
                     open.insert(*id, seen);

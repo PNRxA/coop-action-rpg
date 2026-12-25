@@ -597,6 +597,9 @@ impl Game {
         knock: V2,
         status: Option<HitStatus>,
     ) {
+        if let Some(e) = s.enemies.get(&eid) {
+            super::feel::hits(eid, &e.bind(), knock, super::now_secs());
+        }
         let hold = s.combat.held.take().filter(|(e, _)| *e == eid);
         // Co-op synergies (Kindred Strike) see every hit of ours first.
         let own = status.and_then(|st| magic::split_status(st.status).0);
@@ -676,13 +679,16 @@ impl Game {
             return;
         };
         let (worth, push) = e.bind().foresee(blow, hit.strikes, spent);
+        let worth = worth.saturating_mul(self.opts.overcount.unwrap_or(1));
         e.bind_mut().nudge(push);
+        e.bind_mut().set_spent(spent.saturating_add(worth));
         s.combat.own.sent(*hit, worth, super::now_secs());
         let (hp, feet, center, color) = {
             let e = e.bind();
             (e.told_hp(), e.feet(), e.center(), e.body_color())
         };
-        if s.combat.own.fells(eid, hp) {
+        if s.combat.own.fells(eid, hp, super::now_secs()) {
+            super::feel::down(eid);
             e.bind_mut().fall_ahead();
             self.enemy_death_feedback(s, feet, center, color, true);
         }
@@ -692,7 +698,10 @@ impl Game {
     fn own_hits_tick(&mut self, s: &mut Session, now: f64) {
         let ttl = f64::from(s.combat.tuning.coop.hit_ledger_ttl);
         s.combat.own.expire(now, ttl);
-        for eid in s.combat.own.downed() {
+        for (id, e) in &mut s.enemies {
+            e.bind_mut().set_spent(s.combat.own.worth_on(*id));
+        }
+        for (eid, since) in s.combat.own.downed() {
             let Some(e) = s.enemies.get_mut(&eid) else {
                 s.combat.own.settles(eid, 0);
                 continue;
@@ -706,7 +715,11 @@ impl Game {
             if s.combat.own.settles(eid, hp) == Some(false) {
                 e.bind_mut().get_up(now);
                 let (n, of) = s.combat.own.wrong_downs();
-                godot_print!("[feel] wrong down e={} n={n} of {of}", eid.0);
+                let after = now - since;
+                godot_print!(
+                    "[feel] wrong down e={} n={n} of {of} after {after:.2} s",
+                    eid.0
+                );
             }
         }
     }

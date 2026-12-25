@@ -125,6 +125,9 @@ pub struct LaunchOptions {
     pub soak_hop: Option<f32>,
     /// Testing: log how smoothly remote players move on screen every 5 s (`[interp]`).
     pub interp_log: bool,
+    /// Testing: our own count takes every blow of ours for so many times what it does, so that foes go down by
+    /// it which the zone knows to stand.
+    pub overcount: Option<i32>,
     /// Testing: `.0` seconds into the session the game stands still for `.1` (its main thread is blocked, as
     /// when somebody drags the window).
     pub block_after: Option<(f32, f32)>,
@@ -263,6 +266,7 @@ impl LaunchOptions {
                 }
                 "--shot-storm" => o.shot_storm = val.and_then(|v| v.parse().ok()),
                 "--interp-log" => o.interp_log = true,
+                "--overcount" => o.overcount = val.and_then(|v| v.parse().ok()),
                 "--block-after" => {
                     o.block_after = val.and_then(|v| {
                         let (t, secs) = v.split_once(':')?;

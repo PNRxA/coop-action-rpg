@@ -250,27 +250,50 @@ impl Game {
         now: f64,
         first: bool,
     ) {
-        use crate::logic::audio::ev;
         let told = if s.online() { Told::Late } else { Told::Now };
         s.local.watch.hears(now);
         for st in states {
             self.dev_adopt_enemy(s, st);
             self.rare_adopt(s, st);
-            let Some(e) = s.enemies.get_mut(&st.id) else {
-                continue;
-            };
-            let t = e.bind_mut().apply_state(now, st, told);
-            if first || !(t.returned || t.respawned) {
+            let kept = |e: &mut Gd<EnemyNode>| e.bind_mut().keeps_state(now, st);
+            if !first && told == Told::Late && s.enemies.get_mut(&st.id).is_some_and(kept) {
                 continue;
             }
-            let feet = e.bind().feet();
-            s.combat.fx.bind_mut().enemy_spawn(feet);
-            if t.respawned {
-                // Its next death is a new kill.
-                s.combat.rewarded.remove(&st.id);
-                self.forget_hits(s, Some(st.id));
-                crate::nodes::audio::play_at(ev::ENEMY_SPAWNED, feet);
+            self.zone_shows(s, st, now, first);
+        }
+    }
+
+    /// Every frame: what was kept back, for a strike must not come before its warning was long enough on the
+    /// screen (`logic/warned.rs`).
+    pub(super) fn zone_kept(&mut self, s: &mut Session, now: f64) {
+        Self::enc_shots_due(s, now, false);
+        let ids: Vec<EntityId> = s.enemies.keys().copied().collect();
+        for id in ids {
+            let due = |s: &mut Session| s.enemies.get_mut(&id)?.bind_mut().due_state(now);
+            while let Some(st) = due(s) {
+                self.zone_shows(s, &st, now, false);
             }
+        }
+    }
+
+    /// A foe shows how it stands.
+    fn zone_shows(&mut self, s: &mut Session, st: &EntityState, now: f64, first: bool) {
+        use crate::logic::audio::ev;
+        let told = if s.online() { Told::Late } else { Told::Now };
+        let Some(e) = s.enemies.get_mut(&st.id) else {
+            return;
+        };
+        let t = e.bind_mut().apply_state(now, st, told);
+        if first || !(t.returned || t.respawned) {
+            return;
+        }
+        let feet = e.bind().feet();
+        s.combat.fx.bind_mut().enemy_spawn(feet);
+        if t.respawned {
+            // Its next death is a new kill.
+            s.combat.rewarded.remove(&st.id);
+            self.forget_hits(s, Some(st.id));
+            crate::nodes::audio::play_at(ev::ENEMY_SPAWNED, feet);
         }
     }
 
@@ -304,6 +327,7 @@ impl Game {
         // (A tick that broke off in the middle of it leaves no trace.)
         s.local.settling = false;
         if s.online() {
+            self.zone_kept(s, now);
             return;
         }
         let (me, st, clock) = (s.me(), s.my_state(), self.zone_clock(s));
@@ -471,6 +495,7 @@ impl Game {
             t
         });
         let event: Option<EventSnap> = s.coop.wev.snap();
+        Self::enc_shots_due(s, 0.0, true);
         let shots = s.enc.shots.snaps(PlayerId::ZONE);
         let from = From::Going {
             kept: &kept,

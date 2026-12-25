@@ -101,6 +101,7 @@ impl Game {
             return;
         }
         s.enc.shots.clear();
+        s.enc.kept_shots.clear();
         self.rare_all_anew(s);
         s.combat.rewarded.clear();
         self.forget_hits(s, None);

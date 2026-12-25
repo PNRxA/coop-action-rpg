@@ -800,6 +800,7 @@ impl Game {
             r.queue_free();
         }
         s.enc.shots.clear();
+        s.enc.kept_shots.clear();
         s.combat.fx.set_visible(true);
         if let Some(phase) = self.contrast.fights.pop() {
             return self.contrast_wake(s, phase);

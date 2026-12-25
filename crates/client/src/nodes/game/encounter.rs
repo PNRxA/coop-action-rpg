@@ -33,6 +33,8 @@ const PLAYER_OWNED: EntityId = EntityId(u32::MAX);
 
 pub(super) struct Encounter {
     pub shots: ProjectileLayer,
+    /// Shots that go only then, for their warning came late.
+    pub kept_shots: Vec<(f64, ShotSnap)>,
     pub(super) hud: BossHud,
     shot_seq: u32,
     /// A boss fight runs in this zone (music, bleed-out hold, HUD).
@@ -63,6 +65,7 @@ impl Encounter {
     pub fn new(world_root: &mut Gd<Node2D>) -> Self {
         Self {
             shots: ProjectileLayer::new(world_root),
+            kept_shots: Vec::new(),
             hud: BossHud::new(world_root),
             shot_seq: 0,
             boss_active: false,
@@ -82,6 +85,7 @@ impl Encounter {
 
     pub fn free(&mut self) {
         self.shots.clear();
+        self.kept_shots.clear();
         for (_, mut l) in std::mem::take(&mut self.threads) {
             l.queue_free();
         }
@@ -142,6 +146,19 @@ impl Game {
         s.enc
             .shots
             .spawn(key, x.owner, x.kind, pos, vel, x.delay, damage, &s.level);
+    }
+
+    /// Kept shots whose time has come fly. `all`: they all do.
+    pub(super) fn enc_shots_due(s: &mut Session, now: f64, all: bool) {
+        let mut i = 0;
+        while i < s.enc.kept_shots.len() {
+            if all || s.enc.kept_shots[i].0 <= now {
+                let (_, shot) = s.enc.kept_shots.remove(i);
+                Self::enc_shot(s, PlayerId::ZONE, &shot);
+            } else {
+                i += 1;
+            }
+        }
     }
 
     /// The shots that were in the air when we came into the zone.
@@ -400,7 +417,7 @@ impl Game {
                 ..
             } => {
                 if let Some(e) = s.enemies.get_mut(&entity) {
-                    e.bind_mut().telegraph(secs);
+                    e.bind_mut().telegraph(crate::nodes::now_secs(), secs);
                 }
                 Self::enc_telegraph_sound(s, entity, AttackId::from_u8(attack));
             }
@@ -421,12 +438,21 @@ impl Game {
                     delay,
                     age: 0.0,
                 };
-                Self::enc_shot(s, from, &shot);
+                let now = crate::nodes::now_secs();
+                let of = s.enemies.get(&owner).filter(|_| s.online());
+                match of.map_or(0.0, |e| e.bind().shot_waits(now)) {
+                    // (Its warning came late: `logic/warned.rs`.)
+                    wait if wait > 0.0 => s.enc.kept_shots.push((now + wait, shot)),
+                    _ => Self::enc_shot(s, from, &shot),
+                }
                 if kind == crate::logic::enemy_ai::projectile_id("dusk_fall") {
                     audio::play(ev::ENEMY_ATTACK);
                 }
             }
             GameEvent::ProjectileGone { by, seq, struck } => {
+                if by == PlayerId::ZONE {
+                    s.enc.kept_shots.retain(|k| k.1.seq != seq);
+                }
                 if let Some(at) = s.enc.shots.remove(&(by, seq))
                     && struck
                 {
@@ -783,7 +809,7 @@ impl Game {
             let b = e.brain();
             (
                 b.fight_active(),
-                b.hp,
+                e.bar_hp(),
                 b.max_hp,
                 b.phase,
                 b.def.name.clone(),
@@ -981,6 +1007,7 @@ impl Game {
     /// We left the zone: its projectiles and fight belong to it.
     pub(super) fn enc_zone_reset(&mut self, s: &mut Session) {
         s.enc.shots.clear();
+        s.enc.kept_shots.clear();
         self.deeds_zone_reset();
         self.minis_zone_reset(s);
         s.enc.logged_state = false;

@@ -20,6 +20,7 @@ mod coop_trade;
 mod custody;
 mod dev;
 mod encounter;
+mod feel;
 mod kit;
 mod kit_menu;
 mod local;
@@ -1696,6 +1697,7 @@ impl Game {
         // 5b. Projectiles, elites, the boss fight.
         let span = perf::span(Sys::Encounter);
         self.enc_tick(s, dt);
+        feel::frame(s, now);
         self.minis_tick(s, dt);
         self.ranged_tick(s, dt);
         self.magic_tick(s, dt);

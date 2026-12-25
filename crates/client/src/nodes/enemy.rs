@@ -41,6 +41,7 @@ use crate::logic::magic::brighter;
 use crate::logic::math::{Rect, V2};
 use crate::logic::rules;
 use crate::logic::telegraph_look::{self, Options, Tell, look};
+use crate::logic::warned::Warned;
 
 /// After a reliable HP update, snapshot HP is ignored for this long (seconds).
 const HP_LOCK: f64 = 0.4;
@@ -149,6 +150,9 @@ pub struct EnemyNode {
     nudge: (V2, f32),
     stop: HitStop,
     hp_lock_until: f64,
+    spent: i32,
+    /// Keeps its strikes from coming too soon after their warning.
+    warned: Warned,
     /// Animation from the latest snapshot.
     snap_anim: AnimState,
     /// Remaining telegraph flash (seconds).
@@ -888,6 +892,7 @@ impl EnemyNode {
     pub fn fall_ahead(&mut self) {
         if self.alive() && self.ahead.is_none() {
             self.ahead = Some(self.state());
+            self.warned.clear();
             self.brain.mark_dead();
             self.refresh_bar();
         }
@@ -906,6 +911,26 @@ impl EnemyNode {
         self.refresh_bar();
     }
 
+    /// The zone says how it stands. True: that shows later ([`Self::due_state`]), for its strike came too soon
+    /// after the warning.
+    pub fn keeps_state(&mut self, now: f64, s: &EntityState) -> bool {
+        self.ahead.is_none() && self.warned.keeps(now, s)
+    }
+
+    /// The next state it kept back, once its time has come.
+    pub fn due_state(&mut self, now: f64) -> Option<EntityState> {
+        self.warned.due(now)
+    }
+
+    /// How long a shot it has fired waits, likewise (s).
+    pub fn shot_waits(&self, now: f64) -> f64 {
+        if self.alive() {
+            self.warned.shot_waits(now)
+        } else {
+            0.0
+        }
+    }
+
     /// The zone's verdict on a hit (reliable). Returns true if it died now.
     pub fn apply_resolved(&mut self, now: f64, hp: i32, max_hp: i32, killed: bool) -> bool {
         let was_alive = self.brain.alive();
@@ -920,6 +945,7 @@ impl EnemyNode {
             return false;
         }
         if dead {
+            self.warned.clear();
             self.brain.mark_dead();
         } else {
             self.brain.hp = hp;
@@ -945,17 +971,41 @@ impl EnemyNode {
     }
 
     /// Shows an attack's telegraph (`EnemyTelegraph`).
-    pub fn telegraph(&mut self, secs: f32) {
+    pub fn telegraph(&mut self, now: f64, secs: f32) {
+        self.warned.warns(now, secs);
         self.telegraph_t = secs;
         self.telegraph_len = secs.max(0.01);
     }
 
-    /// How long the warning that still shows was said to be (s); 0: none does.
-    pub fn warned(&self) -> f32 {
+    /// Where its picture stands (its feet), with the push of a blow of ours.
+    pub fn drawn(&self) -> V2 {
+        let off = self
+            .visual
+            .as_ref()
+            .map_or(V2::ZERO, |v| lv(v.get_position()));
+        self.feet() + off
+    }
+
+    /// The health its bar shows: what our blows take that nobody has answered yet is off it already.
+    pub fn bar_hp(&self) -> i32 {
+        (self.brain.hp - self.spent).max(0)
+    }
+
+    /// What our unanswered blows take from it.
+    pub fn set_spent(&mut self, spent: i32) {
+        if self.spent != spent {
+            self.bar_t = if spent > self.spent { 3.0 } else { self.bar_t };
+            self.spent = spent;
+            self.refresh_bar();
+        }
+    }
+
+    /// How long the warning that still shows was said to be, and what is left of it (s); 0: none does.
+    pub fn warned(&self) -> (f32, f32) {
         if self.telegraph_t > 0.0 {
-            self.telegraph_len
+            (self.telegraph_len, self.telegraph_t)
         } else {
-            0.0
+            (0.0, 0.0)
         }
     }
 
@@ -1050,7 +1100,7 @@ impl EnemyNode {
             self.brain.restore(&s.ai);
             if self.brain.winding_up() && !was_windup && self.telegraph_t <= 0.0 {
                 // Missed the telegraph event (late joiner): show the rest of it.
-                self.telegraph(self.brain.t);
+                self.telegraph(now, self.brain.t);
             }
         }
         self.brain.facing = s.facing;
@@ -1160,7 +1210,7 @@ impl EnemyNode {
     }
 
     fn refresh_bar(&mut self) {
-        let frac = (self.brain.hp as f32 / self.brain.max_hp.max(1) as f32).clamp(0.0, 1.0);
+        let frac = (self.bar_hp() as f32 / self.brain.max_hp.max(1) as f32).clamp(0.0, 1.0);
         if let Some(f) = &mut self.bar_fill {
             f.set_scale(Vector2::new(frac.max(0.001), 1.0));
         }

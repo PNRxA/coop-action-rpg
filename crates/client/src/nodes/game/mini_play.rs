@@ -85,7 +85,7 @@ impl Game {
             })
             .map(|(id, e)| {
                 let e = e.bind();
-                (*id, e.brain().def, e.hp(), e.max_hp())
+                (*id, e.brain().def, e.bar_hp(), e.max_hp())
             })
             .next();
         if let Some((id, ..)) = fight

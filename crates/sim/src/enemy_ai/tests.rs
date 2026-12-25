@@ -1237,3 +1237,50 @@ fn an_exposed_enemy_takes_the_next_hit() {
         assert_eq!(hit, HitResult::Killed, "{}", def.key);
     }
 }
+
+/// Whoever shows a warning may be told so: nothing of the attack comes before the time it was said to take.
+#[test]
+fn no_strike_comes_before_its_warning_is_over() {
+    let mut early = std::collections::BTreeSet::new();
+    let mut warnings = 0;
+    for k in &catalog().kinds {
+        for hp in [100, 60, 30] {
+            for x in [30.0, 70.0, 140.0, 230.0] {
+                let mut b = EnemyBrain::new(enemy_def(k.id), V2::ZERO, 1);
+                b.expose();
+                b.hp = (b.max_hp * hp / 100).max(1);
+                let mut s = Sim::at(V2::ZERO);
+                let mut until: Option<(f32, AttackId)> = None;
+                for f in 0..3600 {
+                    let t = f as f32 * DT;
+                    let at = V2::new(s.pos.x + if f / 600 % 2 == 0 { x } else { -x }, 0.0);
+                    for ev in s.step(&mut b, &[at], 2) {
+                        let warned = until.filter(|(u, _)| t < u - 1.5 * DT);
+                        match (ev, warned) {
+                            (BrainEvent::Telegraph { attack, secs, .. }, _) => {
+                                warnings += 1;
+                                until = Some((t + secs, attack));
+                            }
+                            (BrainEvent::Fire { .. }, Some((u, a))) => {
+                                early.insert(format!(
+                                    "{} {} fires {:.2} early",
+                                    k.key,
+                                    a.name(),
+                                    u - t
+                                ));
+                            }
+                            _ => {}
+                        }
+                    }
+                    if matches!(b.mode, Mode::Attack | Mode::Fall)
+                        && let Some((u, a)) = until.filter(|(u, a)| t < u - 1.5 * DT && *a == b.n)
+                    {
+                        early.insert(format!("{} {} strikes {:.2} early", k.key, a.name(), u - t));
+                    }
+                }
+            }
+        }
+    }
+    assert!(warnings > 3000, "{warnings}");
+    assert!(early.is_empty(), "{early:#?}");
+}
