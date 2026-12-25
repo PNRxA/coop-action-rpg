@@ -547,3 +547,13 @@ fn a_blow_on_a_shot_may_come_a_little_late() {
         assert!(!s.z.shot_waits(seq));
     }
 }
+
+#[test]
+fn rounds_begin_to_the_right() {
+    let mut s = level_with(has(Archetype::Crawler));
+    let id = s.kind(Archetype::Crawler);
+    s.enters(1, V2::new(-4000.0, -4000.0));
+    let from = s.foe(id).feet();
+    s.plays(0.5);
+    assert!(s.foe(id).feet().x > from.x, "{:?}", s.foe(id).feet());
+}

@@ -275,6 +275,9 @@ impl ZoneSim {
             }
         }
         z.arena_look();
+        if !matches!(s.from, From::Going { .. }) {
+            z.foes.values_mut().for_each(|f| f.turns = true);
+        }
         z.roll_new(s.first.novice);
         z.trial_new(trial);
         Some(z)

@@ -86,6 +86,9 @@ pub struct Foe {
     /// It fell here (and wasn't dead already when the zone was taken up).
     pub(super) seen: bool,
     keep: Keep,
+    /// It stands there since the zone began: whoever has rounds to go turns first, and begins them to the
+    /// right.
+    pub(super) turns: bool,
     /// Between these it stays.
     limits: (f32, f32),
 }
@@ -125,6 +128,7 @@ impl Foe {
             hold: HitStop::default(),
             dead_t: 0.0,
             keep: Keep::default(),
+            turns: false,
             limits,
         }
     }
@@ -194,6 +198,7 @@ impl Foe {
         let alive = self.brain.alive();
         let (pos, mut vel) = (self.body.feet, self.body.vel);
         let on_floor = self.body.on_floor;
+        let turns = std::mem::take(&mut self.turns);
         let mut slide = InTerrain {
             body: &mut self.body,
             terrain,
@@ -206,7 +211,7 @@ impl Foe {
             on_floor,
             wall: slide.body.wall,
             on_ceiling: slide.body.on_ceiling,
-            ledge: on_floor && alive && foe::ledge_ahead(&slide, &self.brain),
+            ledge: on_floor && alive && (turns || foe::ledge_ahead(&slide, &self.brain)),
             ..s.sense
         };
         if let Some(why) = self.keep.tick(&self.brain, &s.bounds, &sense) {
