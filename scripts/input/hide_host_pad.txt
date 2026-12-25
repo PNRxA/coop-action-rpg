@@ -13,6 +13,8 @@ pad 0                # Host online
 waitfor Whoever has the code can see your IP address
 wait 0.3
 focus                # Start hosting
+pad 11               # (Developer tools)
+wait 0.2
 pad 11
 wait 0.2
 focus                # Hide my IP address
@@ -20,6 +22,8 @@ pad 0
 waitfor Only the online server can see your IP address.
 wait 0.3
 check host_hidden
+pad 12
+wait 0.2
 pad 12
 wait 0.2
 focus                # Start hosting
