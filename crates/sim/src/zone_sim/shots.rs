@@ -2,6 +2,7 @@
 //! own player; the zone knows of them for whoever comes in, and for foes that count theirs.
 
 use super::ZoneSim;
+use super::people::place;
 use crate::enemy_ai::champion;
 use crate::enemy_ai::defs::Own;
 use crate::enemy_ai::{projectile_def, projectile_id};
@@ -12,6 +13,9 @@ use coop_protocol::{EntityId, GameEvent, PlayerId, ShotSnap};
 
 /// Steps of the count between two seconds of the clock ([`Shots::new`]).
 const A_SECOND: u32 = 1024;
+
+/// A shot that is brought up to its age flies there in steps of this length (s).
+const STEP: f32 = 1.0 / 60.0;
 
 struct Shot {
     seq: u32,
@@ -28,7 +32,13 @@ pub struct Shots {
     seq: u32,
     /// By their numbers.
     list: Vec<Shot>,
+    /// Those that ended a moment ago: whose, which kind, and how long yet a blow on one counts. (To whoever
+    /// is far off by wire it was still in the air when they struck it.)
+    over: Vec<(u32, EntityId, u8, f32)>,
 }
+
+/// How long that is (s).
+const LATE: f32 = 0.5;
 
 /// Rock anywhere in the box.
 fn rock(zone: &ZoneDef, r: &Rect) -> bool {
@@ -50,6 +60,7 @@ impl Shots {
         Self {
             seq: (unix as u32).wrapping_mul(A_SECOND),
             list: Vec::new(),
+            over: Vec::new(),
         }
     }
 
@@ -66,8 +77,40 @@ impl Shots {
         self.list.iter().map(snap).collect()
     }
 
+    /// Those that were in the air when somebody else ran the zone.
+    pub fn resume(&mut self, snaps: &[ShotSnap]) {
+        for s in snaps.iter().take(MOST_OF_ONE) {
+            let sound = [s.vel[0], s.vel[1], s.delay, s.age]
+                .iter()
+                .all(|v| v.is_finite());
+            let (Some(def), Some(pos)) = (projectile_def(s.kind), place(s.pos)) else {
+                continue;
+            };
+            if !sound || self.list.iter().any(|x| x.seq == s.seq) {
+                continue;
+            }
+            let (vel, delay) = (V2::from_arr(s.vel), s.delay.max(0.0));
+            let mut p = Projectile::new(def, pos, vel, delay);
+            // (Through rock: they have come this far. What flies on meets it with the next step.)
+            let age = s.age.clamp(0.0, delay + def.life);
+            let steps = (age / STEP).round() as u32;
+            if (0..steps).all(|_| p.step_through(STEP, |_| false) == Step::Flying) {
+                self.list.push(Shot {
+                    seq: s.seq,
+                    owner: s.owner,
+                    p,
+                    pos,
+                    vel,
+                    delay,
+                    age,
+                });
+            }
+        }
+    }
+
     pub fn clear(&mut self) {
         self.list.clear();
+        self.over.clear();
     }
 }
 
@@ -109,26 +152,47 @@ impl ZoneSim {
             // (Thrown back by a player: their games see to those.)
             return;
         }
-        let Some(i) = self.shots.list.iter().position(|s| s.seq == seq) else {
+        let z = &mut self.shots;
+        let (owner, kind) = if let Some(i) = z.list.iter().position(|s| s.seq == seq) {
+            let s = z.list.remove(i);
+            (s.owner, s.p.kind)
+        } else if let Some(i) = z.over.iter().position(|(n, ..)| *n == seq) {
+            let (_, owner, kind, _) = z.over.remove(i);
+            (owner, kind)
+        } else {
             return;
         };
-        let s = self.shots.list.remove(i);
         if struck
-            && let Some(f) = self.foes.get_mut(&s.owner)
-            && let Some(d) = projectile_def(s.p.kind)
+            && let Some(f) = self.foes.get_mut(&owner)
+            && let Some(d) = projectile_def(kind)
         {
             champion::struck(&mut f.brain, &d.key);
         }
+    }
+
+    /// A blow on shot `seq`, which is over, would still count.
+    #[cfg(test)]
+    pub(super) fn shot_waits(&self, seq: u32) -> bool {
+        self.shots.over.iter().any(|(n, ..)| *n == seq)
     }
 
     pub(super) fn shots_tick(&mut self, dt: f32) {
         // Closed gates stop shots like walls (a sealed arena's shockwaves stay inside it).
         let gates = self.terrain.closed_gate_rects();
         let zone = &self.zone;
+        let over = &mut self.shots.over;
+        over.retain_mut(|(.., left)| {
+            *left -= dt;
+            *left > 0.0
+        });
         self.shots.list.retain_mut(|s| {
             s.age += dt;
             let solid = |r: &Rect| rock(zone, r) || gates.iter().any(|g| g.intersects(r));
-            s.p.step_through(dt, solid) == Step::Flying
+            let flies = s.p.step_through(dt, solid) == Step::Flying;
+            if !flies {
+                over.push((s.seq, s.owner, s.p.kind, LATE));
+            }
+            flies
         });
     }
 

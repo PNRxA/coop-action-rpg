@@ -1657,14 +1657,18 @@ impl EnemyBrain {
         }
     }
 
-    /// Starts a telegraphed attack.
-    fn begin_windup(&mut self, attack: AttackId, secs: f32, aim: V2) {
+    fn stretch_of(&self, attack: AttackId) -> f32 {
         // (Two are no strikes, and what is drawn or heard of them is made to their length: a
         // blinker folding away, and the Counterpoise's tell, whose clunk is the arena going.)
-        self.stretch = match attack {
+        match attack {
             AttackId::Step | AttackId::Tip => 1.0,
             _ => self.windup_mul,
-        };
+        }
+    }
+
+    /// Starts a telegraphed attack.
+    fn begin_windup(&mut self, attack: AttackId, secs: f32, aim: V2) {
+        self.stretch = self.stretch_of(attack);
         let secs = secs * self.stretch;
         self.mode = Mode::Windup;
         self.n = attack;
@@ -1756,12 +1760,13 @@ impl EnemyBrain {
 
     /// Puppet: adopt the authority's state (also what a new authority continues from).
     pub fn restore(&mut self, ai: &EnemyAi) {
-        self.stretch = 1.0;
         self.mode = Mode::from_u8(ai.mode);
         self.t = ai.t;
         self.cd = ai.cd;
         self.aim = V2::from_arr(ai.aim);
         self.n = AttackId::from_u8(ai.n);
+        // (By `windup_mul`: 1 unless whoever shows it knows better.)
+        self.stretch = self.stretch_of(self.n);
         self.k = ai.k;
         self.r = ai.r;
         self.phase = ai.phase;

@@ -299,3 +299,28 @@ fn developers_have_their_way_with_the_zone() {
     let boss = b.first(|f| f.is_boss());
     assert_eq!(b.foe(boss).brain.phase, 2);
 }
+
+#[test]
+fn a_boss_has_one_helper_of_each_kind_called() {
+    let mut s = Stage::fresh("sough_arena");
+    let spawn = s.z.zone.spawn;
+    s.enters(1, spawn);
+    let asleep = |s: &Stage| {
+        let own = s.z.foes.values().filter(|f| f.brain.summon_only);
+        let kinds = own.map(|f| (f.brain.def.id, f.alive()));
+        kinds.collect::<std::collections::BTreeSet<_>>()
+    };
+    let kinds: Vec<u16> = asleep(&s).iter().map(|(k, _)| *k).collect();
+    assert!(!kinds.is_empty());
+    s.hears(
+        1,
+        GameEvent::Dev {
+            line: "helpers".into(),
+        },
+    );
+    let up =
+        s.z.foes
+            .values()
+            .filter(|f| f.brain.summon_only && f.alive());
+    assert_eq!(up.count(), kinds.len());
+}

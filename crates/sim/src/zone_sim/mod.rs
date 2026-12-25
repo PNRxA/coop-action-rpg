@@ -394,6 +394,11 @@ impl ZoneSim {
         self.person_state(id, st);
     }
 
+    /// A zone that goes on in the middle ([`From::Going`]): the shots that were in the air.
+    pub fn resume_shots(&mut self, shots: &[ShotSnap]) {
+        self.shots.resume(shots);
+    }
+
     /// Shots of its foes that are in the air.
     pub fn shots(&self) -> Vec<ShotSnap> {
         self.shots.snaps()
