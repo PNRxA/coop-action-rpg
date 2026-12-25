@@ -574,7 +574,7 @@ mod tests {
         ob.with(|i| assert!(i.reliable_bytes < 512 * 1024, "{}", i.reliable_bytes));
     }
 
-    /// What friends see of all this: nothing. A hundred in one zone, its authority answering
+    /// What friends see of all this: nothing. A hundred in one zone, somebody's game answering
     /// every blow, for a fast line, one of 1 Mbit/s, and a dead one.
     #[test]
     fn a_hundred_friends_lose_nothing() {
@@ -602,7 +602,7 @@ mod tests {
     }
 
     /// Many connections of one visitor, each below the rate: the slow line they fill keeps
-    /// what the friends and the authority say, and nobody is blamed.
+    /// what the friends say, and nobody is blamed.
     #[test]
     fn many_small_floods_cost_nobody_the_connection() {
         let evil = (10..43).map(|n| talks(n, Cause::Own, 14, 8000));

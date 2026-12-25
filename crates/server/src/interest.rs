@@ -253,7 +253,7 @@ mod tests {
         let first = entities_for_member(&live, &stored, v, &mut seen).unwrap();
         assert_eq!(first.iter().map(|e| e.id.0).collect::<Vec<_>>(), vec![0]);
         // The recipient teleports next to the dead one: it gets the remembered (dead) state
-        // with the next snapshot even though the authority left it out.
+        // with the next snapshot even though that one leaves it out.
         let v = Some([3050.0, 100.0]);
         let next = entities_for_member(&live, &stored, v, &mut seen).unwrap();
         let mut ids: Vec<u32> = next.iter().map(|e| e.id.0).collect();
