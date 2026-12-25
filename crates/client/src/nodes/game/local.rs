@@ -317,10 +317,9 @@ impl Game {
             z.states(true)
         };
         // (Who has just come may have done something already.)
-        for st in &states {
-            self.dev_adopt_enemy(s, st);
-            self.rare_adopt(s, st);
-        }
+        let new = (states.iter().copied()).filter(|st| !s.enemies.contains_key(&st.id));
+        let new: Vec<EntityState> = new.collect();
+        self.zone_states(s, &new, now, false);
         self.zone_settles(s);
         self.zone_states(s, &states, now, false);
     }

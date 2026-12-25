@@ -1643,12 +1643,15 @@ impl Game {
                 }
             }
             GameEvent::EnemyScale { players } => {
-                s.combat.scale_players = u32::from(players).max(1);
-                let n = s.combat.scale_players;
+                let n = u32::from(players).max(1);
+                let was = std::mem::replace(&mut s.combat.scale_players, n);
                 for e in s.enemies.values_mut() {
+                    // (By as much as the others, whatever made it tougher than its kind.)
                     let base = e.bind().base_max_hp();
-                    let max = scaled_max_hp(base, n, &s.combat.tuning.coop);
-                    e.bind_mut().set_display_max(max);
+                    let of = |n| i64::from(scaled_max_hp(base, n, &s.combat.tuning.coop).max(1));
+                    let max = i64::from(e.bind().max_hp()) * of(n) / of(was);
+                    e.bind_mut()
+                        .set_display_max(max.clamp(1, i64::from(i32::MAX)) as i32);
                 }
                 if s.online() {
                     godot_print!("[combat] the zone scaled enemies for {n} players");

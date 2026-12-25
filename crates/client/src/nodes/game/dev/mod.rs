@@ -417,6 +417,10 @@ impl Game {
         }
         let shared = self.session.as_ref();
         self.dev.shut = shared.is_some_and(|s| s.online.target.is_some() && !s.dev_let);
+        if shared.is_some_and(|s| s.net.is_some() && s.my_id.is_none()) {
+            // (On our way in: the server hasn't said yet. A script waits for it.)
+            return;
+        }
         let on = self.dev_enabled();
         if std::mem::replace(&mut self.dev.was_on, on) && !on {
             self.dev_switched_off();

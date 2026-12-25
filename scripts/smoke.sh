@@ -2284,7 +2284,7 @@ PY
 
 stage_mini-kept() {
   local C=(--world=minikept --zone=rootwound --bot --invulnerable) A E HP
-  SIM="--rare=mosswink --mini=tangle" start_server --allow-dev
+  SIM="--rare=mosswink" start_server --allow-dev
   gd --quit-after 40000 -- --connect="$URL" "${C[@]}" --rare=mosswink --pilot=competent --pilot-level=5 --pilot-mini --pilot-mini-near --name=Alpha --profile=mk-a >"$D/a1.log" 2>&1 &
   A=$!
   wait_log "$D/server.log" "\[rare\] mosswink stands in at e=" 300 || fail "no rare foe was rolled"
@@ -2294,20 +2294,20 @@ stage_mini-kept() {
   kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
   stop_client "$A"
   grep -q "\[mini\] beat" "$D/a1.log" && fail "it fell before the server did"
-  SIM="--rare=mosswink --mini=tangle" start_server --allow-dev
+  SIM="--rare=mosswink" start_server --allow-dev
   gd --quit-after 900 -- --connect="$URL" "${C[@]}" --route= --name=Bravo --profile=mk-b >"$D/b1.log" 2>&1
   grep -q "\[zone\] memory: " "$D/server.log" || fail "no zone memory after the restart"
   grep -q "\[rare\] e=$E is a mosswink (seen)" "$D/b1.log" || fail "the rare foe at e=$E is gone"
   [ "$(grep -c "\[rare\] .* stands in" "$D/server.log")" = 1 ] || fail "rolled again"
   HP=$(grep -o "e920:[0-9]*/[0-9]*:[A-Za-z]*" "$D/b1.log" | tail -1)
   [[ "$HP" =~ ^e920:([0-9]+)/([0-9]+):Idle$ ]] && [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ] || fail "the mini-boss is not whole and asleep: $HP"
-  gd --quit-after 40000 -- --connect="$URL" "${C[@]}" --fight --hit-mul=30 --mini=tangle --route= --name=Alpha --profile=mk-a --console="waitfor welcome; wait 2; kill; wait 3; echo finished" >"$D/a2.log" 2>&1 &
+  gd --quit-after 40000 -- --connect="$URL" "${C[@]}" --fight --hit-mul=30 --route= --name=Alpha --profile=mk-a --console="waitfor welcome; goto 1112 208; wait 2; kill; wait 3; echo finished" >"$D/a2.log" 2>&1 &
   A=$!
   wait_log "$D/a2.log" "\[mini\] beat tangle e=920 first=true" 300 || fail "Alpha did not win"
   sleep 3
   kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
   stop_client "$A"
-  SIM="--rare=mosswink --mini=tangle" start_server --allow-dev
+  SIM="--rare=mosswink" start_server --allow-dev
   gd --quit-after 900 -- --connect="$URL" "${C[@]}" --route= --name=Alpha --profile=mk-a >"$D/a3.log" 2>&1
   ! grep -q "e920:[1-9][0-9]*/" "$D/a3.log" || fail "the beaten mini-boss came back with the restart"
   ! grep -q "\[mini\] beat" "$D/a3.log" || fail "paid twice"
