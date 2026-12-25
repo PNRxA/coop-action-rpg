@@ -44,6 +44,8 @@ pub struct InterpBuffer {
     gaps: VecDeque<f64>,
     last_push: Option<(f64, V2)>,
     last_sample_t: Option<f64>,
+    /// Where a foe is shown.
+    shown: Option<V2>,
 }
 
 impl Default for InterpBuffer {
@@ -58,6 +60,7 @@ impl Default for InterpBuffer {
             gaps: VecDeque::with_capacity(12),
             last_push: None,
             last_sample_t: None,
+            shown: None,
         }
     }
 }
@@ -150,6 +153,7 @@ impl InterpBuffer {
     pub fn reset(&mut self, t: f64, pos: V2) {
         self.samples.clear();
         self.last_push = None;
+        self.shown = None;
         self.push(t, pos, V2::ZERO);
     }
 
@@ -182,6 +186,26 @@ impl InterpBuffer {
 
     /// Position to display at local time `now`.
     pub fn sample(&mut self, now: f64) -> Option<V2> {
+        let secs = self.last_sample_t.map_or(0.0, |l| (now - l).max(0.0)) as f32;
+        let to = self.place(now)?;
+        if !self.last_counts {
+            return Some(to);
+        }
+        // (It went on another way than was guessed while nothing came: there it goes, fast, and doesn't hop.)
+        const CATCHES_UP: f32 = 1200.0;
+        let from = self.shown.unwrap_or(to);
+        let (way, most) = (to - from, CATCHES_UP * secs);
+        let far = way.length();
+        let at = if far > most {
+            from + way * (most / far)
+        } else {
+            to
+        };
+        self.shown = Some(at);
+        Some(at)
+    }
+
+    fn place(&mut self, now: f64) -> Option<V2> {
         if self.adaptive || self.last_counts {
             let dt = self
                 .last_sample_t
@@ -396,6 +420,27 @@ mod tests {
             // Set down somewhere else.
             assert!(b.leaps(10.0, x(10.0) + V2::new(200.0, 0.0)));
         }
+    }
+
+    /// It was thrown up as its snapshots stopped, and lies on the floor when the next one comes.
+    #[test]
+    fn a_wrong_guess_is_put_right_without_a_hop() {
+        let mut b = InterpBuffer::steady();
+        b.push(0.0, V2::ZERO, V2::new(0.0, -400.0));
+        let (mut was, mut worst) = (V2::ZERO, 0.0_f32);
+        for frame in 0..60 {
+            let now = f64::from(frame) / 60.0;
+            if frame == 15 {
+                b.push(now, V2::ZERO, V2::ZERO);
+            }
+            let p = b.sample(now).unwrap();
+            worst = worst.max((p - was).length());
+            was = p;
+        }
+        assert!(worst < 21.0, "{worst} px in a frame");
+        assert_eq!(was, V2::ZERO);
+        b.reset(1.0, V2::new(500.0, 0.0));
+        assert_eq!(b.sample(1.0), Some(V2::new(500.0, 0.0)), "set down there");
     }
 
     #[test]
