@@ -9,7 +9,7 @@
 //! A roused foe sees further ([`EnemyBrain::sight`]), chases faster and shrugs off the flinch of
 //! further far shots; shooters and casters reach further ([`EnemyBrain::reach`]). Its stage is
 //! `phase` on the wire, the seconds left are `meter` (tenths), both unused by ordinary foes
-//! otherwise, so puppets show it and a new authority continues it:
+//! otherwise, so puppets show it and a zone made again continues it:
 //!
 //! - [`HUNT`]: its own brain chases; toward a shooter who isn't level it walks below him.
 //! - [`LEAP`]: springs up to his ledge or over a gap (`Windup` with a telegraph, `Attack`).
@@ -114,7 +114,7 @@ impl EnemyBrain {
         }
     }
 
-    /// Applies a hit (authority) by someone with a ranged weapon at `from`: like
+    /// Applies a hit by someone with a ranged weapon at `from`: like
     /// [`Self::take_hit_from`] up close; a far one rouses it.
     pub fn take_shot(&mut self, damage: i32, knock: V2, feet: V2, from: V2) -> HitResult {
         if !self.far_from(feet, from) {

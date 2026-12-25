@@ -45,7 +45,7 @@ fight bot, respawning foes) and `combat-elite`; `ranged-storm` (the same fight w
 96 shots of all three ranged families in the air throughout, `--shot-storm=96`); `boss1..3`; `event` (a vigil world event);
 `sounding` (a dive measured from fathom ~5 on, with a voted modifier); `zone-hop` (the exit
 tour through all 54 links); `net-crowd30` (one game client among 30 relayed players, the
-`crowd` example); `net-coop8` (eight real clients fighting: the authority P1 and a viewer P8);
+`crowd` example); `net-coop8` (eight real clients fighting: P1, who came first, and P8);
 `combat-magic`, `town-band` and `boss5-party` ([With everything on](#with-everything-on));
 `w-*` are the windowed variants. Each run prints one `[perf-summary] {json}` line and writes
 `summary.json` (frame time avg/p50/p95/p99/max, per-system ms, allocations, draw calls,
@@ -185,9 +185,9 @@ not the game:
   the door until Bravo is in the zone (`--wait-for-party=2`), and Bravo starts once Alpha's
   welcome is logged.
 - `world-event-hunt` ("the quarry did not roam"): judged from one client's status samples (a
-  slow client could take them all inside one 18 s roam leg). The authority now logs each roam
+  slow client could take them all inside one 18 s roam leg). The zone logs each roam
   leg it sets (`[event] quarry roams leg=...`); the stage requires two different targets and
-  takes the quarry's positions from all three clients.
+  takes the quarry's positions from all the clients.
 - `world-event-hunt` again ("why=time": 728 of 1029 damage in its 150 s): the window follows the
   wall clock, the fight slows down with the machine, and the escort, which keeps coming, draws
   the bots' blows. The window is now 600 s, and the stage picks the schedule's period so that a

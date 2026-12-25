@@ -308,7 +308,7 @@ impl Hooks for Listen {
             return None;
         }
         if b.meter == 1 {
-            // (A new authority goes on from here.)
+            // (Made again, the zone goes on from here.)
             b.mini.a = b.mini.a.max(CUP);
         }
         let was = b.mini.a;
@@ -682,7 +682,7 @@ impl Hooks for Dark {
         if shown <= 0.0 {
             return None;
         }
-        // (A new authority goes on from what is shown.)
+        // (Made again, the zone goes on from what is shown.)
         if b.mini.a <= 0.0 {
             b.mini.a = shown;
         }

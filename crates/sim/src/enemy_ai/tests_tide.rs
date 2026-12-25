@@ -738,7 +738,7 @@ fn a_new_authority_continues_mid_beam_and_mid_surge() {
         for _ in 0..30 {
             w.step(&mut b, &[t]);
         }
-        // What the wire carries is all a puppet (and the next authority) needs.
+        // What the wire carries is all a puppet (and the zone made again) needs.
         let mut p = boss();
         p.restore(&b.wire());
         p.facing = b.facing;
@@ -752,7 +752,7 @@ fn a_new_authority_continues_mid_beam_and_mid_surge() {
         wb.pos = w.pos;
         wb.step(&mut b, &[t]);
         assert!((q.t - b.t).abs() < 1e-4);
-        // The new authority ends the move like the old one would have.
+        // The new simulation ends the move like the old one would have.
         let mut wp = World::arena();
         wp.pos = w.pos;
         let ev = wp.until(&mut p, &[t], 9.0, |b| b.mode == Mode::Recover);

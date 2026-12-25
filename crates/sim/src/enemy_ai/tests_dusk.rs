@@ -971,7 +971,7 @@ fn it_dies_tipped_on_a_puppet_too() {
     assert_eq!(last, 0.0);
 }
 
-/// A new authority every other tick, all the way through every attack: nothing gets stuck, the
+/// A zone made again every other tick, all the way through every attack: nothing gets stuck, the
 /// same shots leave.
 #[test]
 fn every_attack_survives_hand_overs() {

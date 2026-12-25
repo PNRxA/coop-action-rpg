@@ -1,4 +1,4 @@
-//! Snapshot interpolation for remote puppets (players and non-authority enemies).
+//! Snapshot interpolation for remote puppets (other players, and the zone's foes).
 //!
 //! Snapshots are stamped with local receive time; the puppet is rendered `delay` seconds in the
 //! past so there are usually two samples to blend between. If samples run out we extrapolate a

@@ -92,7 +92,7 @@ that).
 | `--party-shots=DIR` | Screenshots of the party HUD, pings, Party window, trade window, travel channel. |
 | `--perf-log` | Session tick times every 5 s. Online sessions also log `[net] traffic` every 10 s. |
 | `--enter-zone-after=40:rootwound` | Bot changes to a zone after N seconds. |
-| `--zone-hop-after=12` | Walk out through the zone's first exit after N seconds (once); with `--wait-for-party` counted from when the party is there, as `--hold-hits-after` and `--pull-levers-after` are. |
+| `--zone-hop-after=12` | Walk out through the zone's first exit after N seconds (once); with `--wait-for-party` counted from when the party is there, as `--pull-levers-after` is. |
 | `--pull-levers-after=5` | Pull every lever in the zone after N seconds (once). |
 | `--kit-bot` | Bot casts its bar, Hearthmend and charged heavies. |
 | `--skill-bot` | Bot buys skill-tree nodes. |
@@ -337,8 +337,8 @@ To see which are slow: `RUSTC_BOOTSTRAP=1 cargo test -p coop-client --lib -- -Zu
 Save compatibility: `cargo test -p coop-client --test save_compat` loads the golden saves of
 seven older builds, release 0.1.0 among them (`crates/client/tests/fixtures/saves/`, how they were made in its README).
 
-Wind-ups: every client logs `[pose] e=<id> k=<kind> authority|puppet <attack>: row <row> <clip>`
-once per wind-up; the `boss*` and `kind-*` stages fail if one rests in an idle or walk row.
+Wind-ups: every client logs `[pose] e=<id> k=<kind> now|late <attack>: row <row> <clip>`
+once per wind-up (`now`: from its own simulation, `late`: from the server, shown a little in the past); the `boss*` and `kind-*` stages fail if one rests in an idle or walk row.
 
 Other checks: `cargo test -p coop-client --lib reach` walks every zone with the real movement
 controller (no double jump, no wall jump) and fails if an exit, chest, shrine, waypoint, lever,

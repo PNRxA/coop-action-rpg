@@ -95,12 +95,12 @@ What it is for and how it looks to players: [HOST_ONLINE.md](HOST_ONLINE.md).
 
 TCP is reliable and ordered, so "unreliable" traffic is emulated by **coalescing**:
 
-- **Reliable** (joins/leaves, events, appearance, authority changes): queued in order, never
+- **Reliable** (joins/leaves, events, appearance): queued in order, never
   dropped. Each remembers whose doing it is. When a client's backlog exceeds 32768 frames or
   8 MiB, those who flooded it (more than 1000 frames or 64 KiB a second each since it last took
   something) are disconnected and their frames dropped. If nobody did alone but all of them together
   were over that rate, the frames of the largest senders are dropped, but not those of the zone's
-  authority, and nobody is disconnected; otherwise the client itself is (a dead line).
+  simulation, and nobody is disconnected; otherwise the client itself is (a dead line).
   Answers a game gives by itself, and frames for one player (`outbox::Cause::Answer`: `HitResolved`,
   trades, lodgings...), never get their sender disconnected, or whoever asks a thousand times a second
   could have them thrown out: over the rate they are left out for that recipient. A new event that others can
@@ -114,11 +114,11 @@ TCP is reliable and ordered, so "unreliable" traffic is emulated by **coalescing
   frames in each write batch, so e.g. a `PlayerJoined` always precedes that player's first state.
 
 What arrives at a client is cut to size first ([WORLD_STORE.md](WORLD_STORE.md#what-a-client-accepts)).
-The client mirrors this: reliable messages go through an unbounded queue; own state and entity
-snapshots go through `tokio::sync::watch` channels (latest-wins).
+The client mirrors this: reliable messages go through an unbounded queue; own state goes
+through a `tokio::sync::watch` channel (latest-wins).
 
-Send rates: player state 20 Hz, entity snapshot 15 Hz (authority only). Remote characters and
-non-authority enemies are rendered ~100 ms in the past and interpolated
+Send rates: player state 20 Hz, the zone's snapshot of its foes 15 Hz. Remote characters and
+the server's foes are rendered ~100 ms in the past and interpolated
 (`logic::interp::InterpBuffer`), with short extrapolation when packets are late.
 
 ## Worlds and drop-in
@@ -129,9 +129,8 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
   with `--no-store` it is dropped when the last player leaves.
 - On join the server, under one lock:
   1. assigns a fresh `PlayerId` (monotonic, never reused while the server runs);
-  2. sends the newcomer `Welcome { your_id, world, authority, players, entities }`, where `players`
-     holds each present player's name, appearance and **last reported state**, and `entities` is
-     the last enemy snapshot from the authority, so the newcomer sees everyone in place on the
+  2. sends the newcomer `Welcome { your_id, world, players, .. }`, where `players`
+     holds each present player's name, appearance and **last reported state**, so the newcomer sees everyone in place on the
      first frame;
   3. broadcasts `PlayerJoined` to everyone else.
 - Leaving (clean `Leave`, socket drop, or a minute without even the answer to a ping): the player is removed, any undelivered snapshot from
@@ -142,31 +141,34 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 - **Zones inside a world** (protocol v3). The game world is split into zones
   (`godot/levels/*.zone`). One connection per player: after `Hello` the client sends
   `SetZone { zone }` (and again on every exit). The server keeps each member's zone, relays
-  zone-scoped traffic (snapshots, events, joins/leaves, appearance) only inside the zone, keeps
-  an enemy authority, the last entity snapshot and shared prop states **per zone**, answers
+  zone-scoped traffic (snapshots, events, joins/leaves, appearance) only inside the zone, simulates every zone
+  somebody is in ([SIMULATION.md](SIMULATION.md)), keeps the foes and shared prop states **per zone**, answers
   `SetZone` with `ZoneWelcome`, and broadcasts the world roster (`Party`) to every zone. A
   client starts in zone `""`, so a v3 client that never sends `SetZone` sees the world as one
   zone. Details: [LEVELS.md](LEVELS.md#co-op).
 
-## Authority model
+## Who decides what
 
-| Thing | Simulated by | Replicated how |
+**The zone** is its simulation (`coop_sim::zone_sim::ZoneSim`): the server runs it for everybody, and the game itself when there is no
+server ([SIMULATION.md](SIMULATION.md)). What it says comes from `PlayerId::ZONE`.
+
+| Thing | Decided by | Told how |
 | --- | --- | --- |
 | Your character (movement, HP, i-frames, downed/death/respawn) | you | `State` (latest-wins; `AnimState::Downed`) + events below |
 | Your appearance / equipment visuals | you | `SetAppearance` (reliable) |
-| Enemies / world entities | the zone's **authority** client | `EntityStates` (latest-wins) |
+| Enemies / world entities | the zone | `EntityStates` (latest-wins) |
 | Swings | attacker | `Event::AttackStarted` (dir, weapon class) |
-| Damage to enemies | attacker detects the hit, authority applies it | `Event::EntityHit` → authority → `Event::HitResolved` |
-| Enemy deaths | authority | `HitResolved { killed, kill_no }` + `Event::EntityDied` (rewards) |
-| Enemy HP/damage scaling | authority | `Event::EnemyScale { players }` |
-| Enemy AI state (mode, timers, aim, boss phase/pattern/stagger), elite, shield | authority | `EntityStates` (`EntityState::ai/elite/shield/max_hp`, v4) |
-| Enemy attacks (telegraph) | authority | `Event::EnemyTelegraph` (v4; `EnemyAttack` before) |
-| Players' shots (bow, arbalest, sling) | the shooter alone tests them against foes; every client flies them | `Event::ShotLoosed`; `Event::ShotEnded` from the shooter; hits as `EntityHit` ([RANGED.md](RANGED.md)) |
-| Players' casts (wisplamp, spindle, censer) | the caster alone tests them against foes; every client flies needles and coals and sees friends' wisps | `Event::FocusCast`, `Event::FocusLit`, `PlayerState::{glow, wisp}`; hits as `EntityHit` ([MAGIC.md](MAGIC.md)) |
-| A limned foe's light | caster's and striker's hits say so (flags in the status byte), authority decides | `EntityHitStatus::status`, `EntityState::status` |
-| Enemy projectiles | authority fires, every client simulates | `Event::ProjectileFired`; `Event::ProjectileGone` from whoever struck/was hit by it |
-| Boss moments (intro, phase, stagger, summon, reset) | authority | `Event::EnemyCue` |
-| Boss arena gate | authority (follows the fight) | `Event::PropChanged` state 2 sealed / 1 open |
+| Damage to enemies | attacker detects the hit, the zone applies it | `Event::Hit` → the zone → `Event::HitResolved` |
+| Enemy deaths | the zone | `HitResolved { killed, kill_no }` + `Event::EntityDied` (rewards) |
+| Enemy HP/damage scaling | the zone | `Event::EnemyScale { players }` |
+| Enemy AI state (mode, timers, aim, boss phase/pattern/stagger), elite, shield | the zone | `EntityStates` (`EntityState::ai/elite/shield/max_hp`, v4) |
+| Enemy attacks (telegraph) | the zone | `Event::EnemyTelegraph` |
+| Players' shots (bow, arbalest, sling) | the shooter alone tests them against foes; every client flies them | `Event::ShotLoosed`; `Event::ShotEnded` from the shooter; hits as `Hit` ([RANGED.md](RANGED.md)) |
+| Players' casts (wisplamp, spindle, censer) | the caster alone tests them against foes; every client flies needles and coals and sees friends' wisps | `Event::FocusCast`, `Event::FocusLit`, `PlayerState::{glow, wisp}`; hits as `Hit` ([MAGIC.md](MAGIC.md)) |
+| A limned foe's light | caster's and striker's hits say so (flags in the status byte), the zone decides | `Hit::status`, `EntityState::status` |
+| Enemy projectiles | the zone fires, everybody flies them | `Event::ProjectileFired`, those in the air in `ZoneWelcome::shots`; `Event::ProjectileGone` from whoever struck/was hit by it |
+| Boss moments (intro, phase, stagger, summon, reset) | the zone | `Event::EnemyCue` |
+| Boss arena gate | the zone (follows the fight) | `Event::PropChanged` state 2 sealed / 1 open |
 | Boss defeated flag, first-kill reward | each participant, locally (character save) | — |
 | Damage to players | each victim, locally, from what they see | `Event::PlayerHurt` (cosmetic for others) |
 | Downed / death / respawn / revive | the victim | `PlayerDowned`, `PlayerDied`, `PlayerRespawned`, `PlayerRevived`; reviver sends `Reviving`, `ReviveRequest` |
@@ -181,88 +183,71 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Resource nodes (harvest state, respawn, rich roll), gathering checks, crafting, buffs | each player, locally (every player has their own copy of each node) | `Gathering`, `Gathered` (v9, cosmetic: animation, loot pop) |
 | Camp-fire feasts | each player in range applies it to itself (victim-authoritative) | `CampFeast` (v9) |
 | Chests, checkpoints | each player, locally (a chest opens once per player) | — |
-| Gates, levers ("zone cleared") | whoever opens them first | `Event::PropChanged` (stored per zone, in `ZoneWelcome`) |
+| Levers, secrets | whoever opens them first | `Event::PropChanged` (stored per zone, in `ZoneWelcome`) |
+| Gates (levers, "zone cleared", rooms, trials) | the zone | `Event::PropChanged` (the same) |
 | Which foes of a zone are elites (its elite seed) | the server gives every zone a seed | `ZoneWelcome::seed` (stored with the zone; a rest gives empty zones another) |
-| Zone memory (an empty zone's enemies) | the last authority's snapshot, kept by the server | `ZoneWelcome { entities, empty_secs }` (v7) |
+| Zone memory (an empty zone's enemies) | the zone, put down when the last player leaves ([WORLD_STORE.md](WORLD_STORE.md)) | `ZoneWelcome { entities, props, .. }` |
 | Crumbling ledges | whoever stands on one | `Event::HazardTriggered { id }` (v7, not stored) |
 | Steam vents, moving platforms, conveyors | nobody (wall clock / static) | — |
-| Rest (world's dead enemies return) | the player resting; each zone's authority returns its own, out of the players' sight | `Event::WorldRested` (v7, world-wide; the server forgets empty zones' snapshots) |
+| Rest (world's dead enemies return) | the player resting; each zone returns its own, out of the players' sight | `Event::WorldRested` (world-wide; the server forgets the foes of empty zones) |
 | Waypoints lit, world progress | each player, locally (world progress file) | — |
 | Quests, story flags, rescued NPCs, dialogue choices | each player, locally (character save `quests`) | — |
 | Quest kill objectives | every client counts the kills it sees in its zone | `EntityDied` (existing) |
 | Talking to an NPC | the talker (the world never pauses) | `Event::Talking { active }` (v9, cosmetic bubble) |
 | Zone presence | the server (from `SetZone`) | `ServerMsg::Party` to the whole world |
 | Ability casts (telegraph + effect visuals) | caster | `Event::AbilityCast` (v5); everyone replays it cosmetically |
-| Ability / special hits on enemies | caster detects, authority applies | `EntityHit`, or `EntityHitStatus` with a status (v5) → `HitResolved` |
-| Statuses on enemies (DoT, chill, stagger) | the zone's authority | `EntityState::status` mask (v5); DoT ticks are the authority's own hits |
+| Ability / special hits on enemies | caster detects, the zone applies | `Hit`, with its status → `HitResolved` |
+| Statuses on enemies (DoT, chill, stagger) | the zone | `EntityState::status` mask (v5); DoT ticks are the zone's own hits |
 | Statuses on players, Kindle, Hearthmend | each player, locally | `PlayerState::status` mask (v5); `AbilityCast`/`AbilityCancelled` for the channel |
 | Party heals / buffs | each receiving player applies them to itself | `Event::SupportPulse` → `Event::PlayerHealed` (v5) |
-| Lure decoys | whoever simulates the enemies honours them | from `AbilityCast` |
+| Lure decoys | the zone honours them | `Event::Lure`, once for each |
 | Ping wheel (here / help / loot / danger) | anyone | `Event::Ping { kind }` (kinds 3/4 in v13) |
 | Trades | in a world the server keeps: the server swaps both halves (v22, [COOP.md](COOP.md#trading)). Else each side moves only its own items: escrow in its saved journal when both are ready on the same offers, takes its half once the peer is prepared too; resolved after a dropped connection | `Event::Trade { to, step }` (v13; `Prepared` / `Sync` and delivery to `to` in any zone, v14; `ReadyByServer`, `StoreOp::Trade`, v22) |
 | Friendly duels ([DUELS.md](DUELS.md)) | each fighter's own light and what becomes of a blow: the victim; a round: both, from both sides' last word | `Event::Duel` (v30): asking and answers to the other one in any zone, `State` / `Blow` / `Met` / `Off` in the zone |
 | The market (listings, sales, coins waiting), the friends' chest and its log | the server ([MARKET.md](MARKET.md)) | requests `ClientMsg::Store`; `ServerMsg::{Market, MarketNews, Shelf, ChestLog}` (v23) |
 | World event schedule | nobody: a function of the server clock (`Welcome::server_time`) | — |
-| World event progress (waves, the hunt elite) | the zone's authority | `Event::WorldEventState` (v13), gatherers' `WorldEventPoints` |
+| World event progress (waves, the hunt elite) | the zone | `Event::WorldEventState` (v13), `ZoneWelcome::event`, gatherers' `WorldEventPoints` |
 | World event contribution and rewards | each player, locally (paid once per event, saved) | — |
 | Kindle (party list) | each player | `PlayerState::kindle` (v13) |
-| Lantern Trial run (phase, clocks, the lantern's bearer, plates, tether waves, falls) | the trial zone's authority | `Event::TrialState` (v15); requests `Event::TrialAct`; world-wide `Event::TrialNotice` |
+| Lantern Trial run (phase, clocks, the lantern's bearer, plates, tether waves, falls) | the trial's zone | `Event::TrialState` (v15), `ZoneWelcome::trial`; requests `Event::TrialAct`; world-wide `Event::TrialNotice` |
 | Trial score, records, rewards | each player, locally (paid once per run, saved) | — |
 | Notes, the instrument in hand, the zone's beat | the player; the newest beat wins | `Event::Music` (v21) |
 | A lodging's layout, door, guest book | its owner (character save) | `Event::Lodging` (v16): `Layout` to knockers, arrivals and the room; `Knock` / `Note` / `Admire` to the owner in any zone |
 
-- The server makes the **first player in a zone its authority**. When the authority leaves the
-  zone (walks into another zone or leaves the world), the **oldest remaining player in the
-  zone** (lowest id) becomes authority and the zone gets `AuthorityChanged`. The new authority
-  simply starts simulating enemies from the state it was displaying, so the hand-over is
-  seamless.
-- The server only relays `EntityStates` from the current authority. That is routing, not
-  validation: it stops a client that just lost authority from fighting the new one.
-- Offline/solo play, and a client that loses its connection, act as their own authority, so the
-  game keeps running when the connection drops ("drop-out" is seamless locally too).
-- Instant feedback: a non-authority client flashes an enemy locally on hit and recoils/pogos
-  immediately; only the HP change waits for the authority (~1 RTT).
+- **A player is only a player**: whoever leaves, lags, freezes or crashes takes nothing with them but themselves.
+- **One path in the game**: `Game::handle_event` for what happens and `Game::zone_states` for the foes, whether the server says it or
+  our own simulation (`nodes/game/local.rs`). A foe on the screen (`nodes/enemy.rs`) decides nothing.
+- **A lost connection**: our own simulation goes on from what is on the screen, with our unanswered hits.
+- **Instant feedback**: our own hit is felt at once, see below.
 
-## Shared combat (protocol v2)
+## Shared combat
 
-All combat events are ordinary reliable `GameEvent`s (appended in v2), relayed inside the
-sender's zone; the server does not interpret them — `crates/server/tests/relay.rs` checks the
-delivery order this design relies on, including an authority walking into another zone). Client side: `nodes/game/combat.rs` (glue) and `logic/coop.rs` (pure, unit-tested).
+All combat events are ordinary reliable `GameEvent`s. Client side: `nodes/game/combat.rs` (glue), `logic/coop.rs` and `logic/own_hits.rs`
+(pure, unit-tested); the zone's side: `crates/sim/src/zone_sim/hits.rs`.
 
 **Swings and hits.** A swing sends `AttackStarted { dir, weapon }`; every client draws the arc
 and plays the swing positionally. When a swing overlaps an enemy, the attacker computes damage
 from its own RPG stats (Attack × weapon class, crit, buffs) and knockback (tuning × weapon
-class), shows the hit at once (flash, hit-stop, sparks, number, sound, shake), and:
+class), shows the hit at once (flash, hit-stop, sparks, number, sound, shake, a push on the foe) and sends `Hit { seq, entity, damage,
+knock, .. }`: what only the attacker knows. `seq` counts one's own hits.
 
-- if it is the authority: applies it directly;
-- otherwise: sends `EntityHit { seq, entity, damage, crit, knockback }` (`seq` is per attacker)
-  and records it in its **hit ledger**.
+The zone applies each `(attacker, seq)` at most once and says `HitResolved { attacker, seq, entity, applied, damage, crit, knockback, hp,
+max_hp, killed, kill_no }` for every hit it heard (also ignored ones, `applied: false`). That message is the HP update (snapshot HP is
+ignored for 0.4 s after it so a stale latest-wins snapshot can't roll the bar back), the cosmetic trigger for the others, the kill
+announcement, and the answer to the attacker.
 
-The authority applies each `(attacker, seq)` at most once and broadcasts
-`HitResolved { attacker, seq, entity, applied, damage, crit, knockback, hp, max_hp, killed,
-kill_no }` for every hit it processes (also ignored ones, `applied: false`). That message is the
-HP update (applied immediately on puppets; snapshot HP is ignored for 0.4 s after it so a stale
-latest-wins snapshot can't roll the bar back), the cosmetic trigger on other clients, the kill
-announcement, and the **acknowledgement**: every client removes `(attacker, seq)` from its ledger.
+**Until the answer** a hit of ours is in the list of the unanswered (`OwnHits`). What they take off by the zone's own rules
+(`foe::struck` on a copy) is taken off the bar already. A foe that would be down by that goes down at once: harmless and untouchable. If
+the answer says otherwise it gets up again (`[feel] wrong down` in the log). XP, loot and quests wait for the zone's `EntityDied`. A hit
+nobody answers is dropped after a while (`OwnHits::expire`: the zone may have lost a tick, docs/SIMULATION.md).
 
-**Kills** are numbered per entity by the authority (`kill_no` 1, 2, ...); every client records the
-numbers it has seen (`KillBook`), so a kill is counted once everywhere, and a new authority
-continues the sequence. `EntityDied` is still sent for the RPG layer's shared XP and loot.
-
-**Migration hand-over.** Every non-authority client keeps the hits it sent or saw until they are
-acknowledged. Reliable messages from one sender are delivered in order, and the server queues a
-leaving authority's last messages before `PlayerLeft`/`AuthorityChanged` (it processes the
-socket's frames before the disconnect). So when a client becomes authority, its ledger holds
-exactly the hits the old authority never processed: it replays them (oldest first) — nothing
-lost, nothing applied twice (the applied-set guards duplicates). Enemies keep their displayed
-position, replicated velocity, HP and, if dead, whether a rest called them back (and a boss's
-rematch countdown), so nothing teleports, resets or comes back early. A client that loses its
-connection does the same and continues solo.
+**Kills** are numbered per entity by the zone (`kill_no` 1, 2, ...); every client records the numbers it has seen (`KillBook`), so a kill
+is counted once everywhere.
 
 **Scaling.** Enemy max HP and contact damage scale with the number of players in the zone
 (`scaled_max_hp` / `scaled_damage`, +60% HP and +20% damage per extra player by default, capped at
-8 players). The authority re-evaluates whenever someone enters/leaves the zone (and after taking over), rescales each
-enemy keeping its HP fraction, and announces `EnemyScale { players }`; other clients use it for
+8 players). The zone re-evaluates whenever someone enters or leaves, rescales each
+enemy keeping its HP fraction, and announces `EnemyScale { players }` (newcomers: `ZoneWelcome::scale`); clients use it for
 health bars and for the damage they apply to themselves.
 
 **Players are victim-authoritative.** Each client checks its own character against the enemies it
@@ -277,7 +262,7 @@ it gets up where it lay, wherever its last shrine is (`coop::life_travels`).
 
 **Foes stay in their zone** (`crates/sim/src/enemy_ai/keep.rs`). Exits in the floor are open shafts. No foe on foot
 gets over one, by its legs or by a blow, unless its own leap comes down on a floor beyond. Whoever is outside
-all the same is put back at its home by the zone's authority at once (bosses after 2 s), and an ordinary foe
+all the same is put back at its home by the zone at once (bosses after 2 s), and an ordinary foe
 that can't walk home and has nobody to fight after 20 s (40 s in sight). It keeps its health and is no kill,
 comes back beside a player who stands there, and shows the puff of a foe that appears. Tests: `tests_keep.rs`, smoke stage `foe-falls`.
 
@@ -296,38 +281,36 @@ moves). Where they differ:
 `--foe-physics` compares the two in every zone ([DEVELOPMENT.md](DEVELOPMENT.md#test-hooks)).
 
 **Hit-stop** never pauses the game: it freezes the local attacker's avatar and the struck enemy
-(on the authority that delays its simulation; elsewhere only the display) for 55–110 ms, and other
-clients freeze the remote attacker's puppet cosmetically.
+for 55–110 ms (the foe's simulation too: `Hit::hold_ms`), and other clients freeze the remote attacker
+cosmetically.
 
 ## Enemy roster and boss fights (protocol v4)
 
 Enemy kinds are data (`godot/data/enemies.json`: stats, AI archetype + parameters, hurtbox,
 sprite feet, damage, XP, loot rolls, sounds; projectile kinds; elite and level scaling) and
 each archetype is a small state machine in `crates/sim/src/enemy_ai/` (crawler,
-flyer, turret, brute, dropper, boss; unit-tested without Godot). Only the zone's authority
+flyer, turret, brute, dropper, boss; unit-tested without Godot). Only the zone's simulation
 ticks them; the **whole state machine is in the snapshot** (`EntityState::ai`: mode, time
 left, cooldown, locked aim, attack id, counters, boss phase/pattern position/stagger meter),
-so puppets animate and telegraph from it and a client that takes over authority simply
-continues it — a hand-over mid-windup, mid-charge or mid-boss-phase doesn't reset anything.
+so the screens animate and telegraph from it, and a zone made again (after a lost connection, a restart) simply
+continues it: mid-windup, mid-charge or mid-boss-phase, nothing is reset.
 Ordinary foes use `phase` and `meter` for being roused by a far shot (stage, tenths of a second
 left; `enemy_ai/rouse.rs`, [RANGED.md](RANGED.md)).
 
 - **Telegraphs**: every attack starts with a windup (>= 0.35 s; the boss's slam 0.9 s plus
   its arm raise) shown as a red pulse, a warning mark and a shiver, plus the boss's ground
   warning. `EnemyTelegraph` starts it at once on other screens.
-- **Projectiles** (glob, orb, shockwave, falling shard, blast, slam area): the authority sends
+- **Projectiles** (glob, orb, shockwave, falling shard, blast, slam area): the zone sends
   `ProjectileFired { seq, owner, kind, pos, vel, delay }`; every client runs the same flight
   (`crates/sim/src/projectile.rs`). Each client checks only its own character (victim-authoritative,
   like contact damage) and announces `ProjectileGone` when one hits it; any player can strike
   a strikable one down with a slash (down-slashes pogo off it), and a slash early in its swing
   (`tuning.json` `combat.parry_window`) deflects it: the deflected shot is the deflector's
-  (`kind | 0x80`, harmless to players) and its hits go through the normal `EntityHit` path.
-- **Elites**: rolled by the zone's authority on every (re)spawn (`defs::elite_roll`: the zone's
+  (`kind | 0x80`, harmless to players) and its hits go through the normal `Hit` path.
+- **Elites**: rolled by the zone on every (re)spawn (`defs::elite_roll`: the zone's
   elite seed, its own seed, spawner and life count; chance grows with the player count; `elite`
-  spawners always). Nobody else rolls: the outcome is replicated in `EntityState::elite` and kept
-  in the relay's snapshot of the zone. A new authority rolls only enemies nobody ever told it
-  about (`EnemyNode::known`: the last one left before its first snapshot, or the connection was
-  lost). Bigger, tougher, one modifier (shield hits, faster, a fused death blast), better loot
+  spawners always). Nobody else rolls: the outcome is in `EntityState::elite` and kept with the zone (it is rolled again only for a foe
+  nothing is known of). Bigger, tougher, one modifier (shield hits, faster, a fused death blast), better loot
   through the economy's kill hooks.
 - **Elite seed**: one number per zone. On a server it comes from the seed the server keeps with
   the zone (`ZoneWelcome::seed`, `defs::online_elite_seed`): the same for everyone in it and across
@@ -337,7 +320,7 @@ left; `enemy_ai/rouse.rs`, [RANGED.md](RANGED.md)).
   `--elite-seed=0` means it online too. Run zones (trials, Sounding) always roll with 0: they are the
   same for everybody.
 - **Boss** (`archetype: boss`): dormant until a living player is in range, then intro (roar,
-  boss music, the arena's `gate boss` seals: the authority sends `PropChanged` state 2 and
+  boss music, the arena's `gate boss` seals: the zone sends `PropChanged` state 2 and
   newcomers get it in `ZoneWelcome`, a player outside is pulled in), phases at HP thresholds
   (faster, longer patterns: slam + shockwaves, orb volley, summons of the arena's dormant
   minions, falling shards), stagger after enough hits, `EnemyCue` for every moment. HP
@@ -353,25 +336,25 @@ left; `enemy_ai/rouse.rs`, [RANGED.md](RANGED.md)).
   (tolls a ring), *jetter* (ink bolts; jets away once per spit, leaving a cloud), *duelist* (a
   sweep to jump, an overhead to step back from; the Ferrymaster also throws his lamp) and
   *mender* (a chant any hit breaks heals its allies: `BrainEvent::Heal`, applied by the
-  authority, never to bosses or other choirs). Melee swings are boxes in the roster
+  zone, never to bosses or other choirs). Melee swings are boxes in the roster
   (`EnemyBrain::strike`) that each client checks against its own player from the replicated
   state, like the body.
 - **The Falselight** (`style: "beacon"`, `enemy_ai/beacon.rs`): its beam (`beacon::beam`) and
   the flood of its harbour (`beacon::flood`, `Game::enc_boss_flood`) are functions of the
   replicated boss state. Every client draws the beam and checks its own player (once per
-  sweep, i-frames count); puppets run the boss's timer on between snapshots so both stay
+  sweep, i-frames count); the screens run the boss's timer on between snapshots so both stay
   smooth. A stagger, a phase change or its death in the middle of a surge lets the water run
   off instead of vanishing.
 - **Plumbless kinds** (act 6; no new messages): *leaper*, *sniper*, *blinker*, *bearer*, *crusher*,
   *splicer*. The kinds that look around get the terrain in `Sense::footing` (lines of sight, places to
   stand, closed gates). A splicer carries its friend's entity id in `aim`; every client marks tied
-  foes from that (`Game::enc_links`), the authority takes the damage off. A lodehulk's pull
+  foes from that (`Game::enc_links`), the zone takes the damage off. A lodehulk's pull
   (`crusher::weight_near`) is asked for by each client for its own player. Sounds of landings, shots
   and snaps come from changes of the replicated state (`enemy_ai/cues.rs`).
 - **The Counterpoise** (`style: "scales"`, `enemy_ai/scales.rs`): how far it tips the arena
   (`scales::tilt`, `Game::enc_boss_tilt`) is a function of the replicated state like the flood. Its open
   eye is a weak spot the attacker's client tests (`EnemyBrain::weak_spot`): the bonus is in the
-  damage it sends, since the authority doesn't know where on a body a hit landed.
+  damage it sends, since the zone doesn't know where on a body a hit landed.
 
 ## Abilities, relics and statuses (protocol v5)
 
@@ -384,20 +367,18 @@ drawing `nodes/kit_fx.rs`, the small HUD `nodes/ability_hud.rs`.
 
 - **Casts** are announced with `AbilityCast { ability, pos, dir, windup }` when the telegraph
   starts. The caster simulates the effect (projectiles, areas, blink, decoy) and detects hits
-  against the enemies it displays; each hit goes through the normal ledger path, as
-  `EntityHitStatus` when it carries a status (`PendingHit::status` is replayed with it after
-  an authority migration). Everyone else replays the effect cosmetically from the event.
+  against the enemies it displays; each hit is a `Hit` like any other, with its status. Everyone else replays the effect cosmetically from the event.
   Weapon specials (charged heavies) and the full-HP relic wave use the same event (ids 200+
   and 199). Hearthmend is `AbilityCast { ability: 0, windup: channel }`, broken by
   `AbilityCancelled`. Named gear ([NAMED_GEAR.md](NAMED_GEAR.md)) shows by the same event, ids 100-139
   (`logic/named/fight.rs`, `sign`); what a friend wears is known from their profile (`GearInfo::def`), and what
   their pieces do for us our own client works out from that.
-- **Statuses on enemies** live on the zone's authority (`EnemyNode::statuses`): it applies the
+- **Statuses on enemies** live in the zone (`zone_sim/hits.rs`): it applies the
   status from the hit, slows chilled enemies' simulation, freezes staggered ones (bosses are
   immune to stagger and resist durations), and applies damage over time as its own hits
   (`HitResolved` like any hit, so HP stays consistent everywhere). Others see the
   `EntityState::status` mask; since protocol v11 the snapshot also carries each status's
-  remaining time and strength (`status_secs`, `status_power`), so a new authority continues
+  remaining time and strength (`status_secs`, `status_power`), so a zone made again continues
   them where they were.
 - **Statuses on players**, Kindle and Hearthmend are victim-local like HP; the mask rides on
   `PlayerState::status`. Enemy attacks listed in `statuses.json` `enemy_sources` inflict
@@ -406,28 +387,24 @@ drawing `nodes/kit_fx.rs`, the small HUD `nodes/ability_hud.rs`.
   buffs itself and sends `SupportPulse { pos, radius, heal_pct, status… }`; every client whose
   own character is within `radius` applies it to itself and announces `PlayerHealed { amount,
   hp, by }` (green number on every screen).
-- **Lures**: the decoy from an `AbilityCast` is honoured by whichever client simulates the
-  enemies (enemies within its radius target it instead of players).
+- **Lures**: the caster's client tells the zone of a decoy once (`Event::Lure`); foes within its radius target it instead of players.
 - **Relics** are items (`700 + num`, Lorestones `800 + num`, movement unlocks `851/852`) and
   only change the wearer's own numbers (damage, kindle, cooldowns, shells, revive speed...).
 ## World round 2 (protocol v7)
 
-- **Zone memory**: `ZoneWelcome` gained `empty_secs` (how long the zone sat empty). The server
-  no longer clears a zone's entity snapshot when its last player leaves; it records when it
-  emptied and hands both to the next player in (who becomes the authority). Enemy snapshots of
+- **Zone memory**: a zone is put down when its last player leaves, and taken up again for the next. States of
   dead enemies carry the countdown of those that have one in `EnemyAi::t` (bosses, `--respawn`;
   negative: none, dead until a rest) and in `EnemyAi::k` whether a rest called them back
-  ([LEVELS.md](LEVELS.md)). This is the only server change besides relaying the two new
-  events.
+  ([LEVELS.md](LEVELS.md)).
 - **New events** (appended): `HazardTriggered { id }` (relayed in the zone, not stored) and
   `WorldRested` (relayed to the whole world like chat; on receipt the server drops the
-  snapshots of zones nobody is in and marks the fallen in the others as called back).
+  foes of zones nobody is in, and the others call their fallen back).
 - **Second boss** (`archetype: boss` with `ai.boss.style: "wraith"`): same framework (dormant,
   intro, phases at HP thresholds, stagger, wipe reset, player scaling, arena gate, `EnemyCue`s,
-  replicated AI state so a hand-over mid-dash or mid-dive continues), its own move set in
+  replicated AI state), its own move set in
   `crates/sim/src/enemy_ai/wraith.rs`; it flies during leaps/perches (`Drive::fly`).
 - **New archetypes**: `guard` (blocks side hits from the front: `EnemyBrain::blocks(knock)`
-  uses the hit's knockback direction, so the attacker's prediction and the authority's verdict
+  uses the hit's knockback direction, so the attacker's prediction and the zone's verdict
   agree; a blocked hit is `HitResolved { applied: true }` with unchanged HP), `burrower`
   (untouchable while under the floor: hits are `Ignored`), `lobber`, `swarm`.
 
@@ -482,15 +459,15 @@ Godot objects are only touched on the main thread. `NetClient::connect` spawns a
 thread running a current-thread tokio runtime for the socket. The game thread:
 
 - drains `NetEvent`s with a non-blocking `poll()` at the start of every physics tick;
-- sends via channel handles (`send`, `send_state`, `send_entities`).
+- sends via channel handles (`send`, `send_state`).
 
 Dropping the `NetClient` sends `Leave` and ends the network thread.
 
 ## Game loop (client)
 
 `Game` (root node of `scenes/main.tscn`) owns everything and runs one ordered pass per physics
-tick (60 Hz): network events → input → local player (`PlayerAvatar::tick`) → hits/damage → enemies
-(simulate if authority, else puppet) → remote puppets → outgoing snapshots → HUD. Having a single
+tick (60 Hz): network events → input → local player (`PlayerAvatar::tick`) → hits/damage → the zone
+(`zone_tick`: our own simulation, if there is no server) → foes as they are shown → remote players → what we say of ourselves → HUD. Having a single
 driver avoids cross-node borrow conflicts in gdext and keeps ordering explicit.
 
 Pure logic lives in `crates/client/src/logic/` (movement state machine, combat rects,
@@ -580,13 +557,11 @@ Party HUD, pings, travel to player, trading, world events and synergies are clie
 [COOP.md](COOP.md). The relay changed in three routing-only ways (`crates/server/src/interest.rs`):
 player states go at full rate only between players near each other (far: 5 Hz, unchanged: 2 Hz
 keep-alive; vitals at once), each recipient gets only the enemies near it, and the snapshots of
-one flush go out as one `ServerMsg::Bundle`. The authority sends dead / dormant enemies only in
-every 15th enemy snapshot, so the relay merges snapshots by id into its zone memory.
+one flush go out as one `ServerMsg::Bundle`. The zone sends dead / dormant enemies only in
+every 15th snapshot.
 `--plain-relay` turns the first three off for measurements.
 
-Protocol v14 closes the gaps partial snapshots opened (still routing only): a zone's new
-authority first gets the whole remembered zone as a reliable `EntityStates` (before
-`AuthorityChanged`), a recipient gets the remembered state of any enemy that comes into its
+A recipient gets the state of any enemy that comes into its
 range (dead / dormant ones between full snapshots included), and `GameEvent::Trade` goes to its
 `to` alone in any zone of the world (journaled trades are resolved wherever the two meet).
 Remote players interpolate with an adaptive delay that follows the 5 / 20 Hz rates
@@ -594,8 +569,7 @@ Remote players interpolate with an adaptive delay that follows the 5 / 20 Hz rat
 
 ## Lantern Trials (protocol v15)
 
-Three events were appended: `TrialState(TrialSnap)` (the run's state from the trial zone's
-authority), `TrialAct { act, arg, pos }` (a player's request to it) and `TrialNotice { zone,
+Three events were appended: `TrialState(TrialSnap)` (the run's state from the trial's zone), `TrialAct { act, arg, pos }` (a player's request to it) and `TrialNotice { zone,
 kind, phase, players }`, which the relay passes to the whole world like chat (the only relay
 change: routing). Runs are instanced zones built from their id like the Sounding's rooms; see
 [TRIALS.md](TRIALS.md#co-op-and-the-netcode-protocol-v15).
@@ -610,9 +584,8 @@ authority for the layout, and receivers validate every layout. See
 
 ## Developer tools (protocol v17)
 
-One event was appended: `Dev { line }`, a console command for the zone's enemy authority or for
-everyone in the sender's zone. The relay routes it like any zone event. Receivers accept one short
-line, only of the world commands, and only with their developer tools on. See
+`Dev { line }` is a console command for the zone, and its answer to whoever sent it. The server passes a player's on only if they
+may use the tools (`Welcome::dev`, `ServerMsg::DevTools`), and says who uses them (`ServerMsg::DevUsed`). See
 [DEVTOOLS.md](DEVTOOLS.md#playing-with-friends).
 
 ## Magic (protocol v24)

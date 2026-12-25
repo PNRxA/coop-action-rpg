@@ -50,7 +50,6 @@ pub fn bot_args(l: &Launch, p: &Plan, n: u32, log: Option<&Path>) -> Vec<String>
     a.push(format!("--zone={}", p.zone));
     a.push(format!("--name={}", bot_name(n)));
     a.push(format!("--profile=devbot{n}"));
-    // (Its dev tools stay on: as the zone's authority it runs the lines you send there.)
     a.push("--dev-bot".into());
     let more: &[String] = &match p.kind.as_str() {
         "pilot" => vec![

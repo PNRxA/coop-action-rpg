@@ -561,19 +561,14 @@ each zone, steps into each exit and checks it arrives in the named zone, standin
 - **One connection, zones inside the world** (protocol v3). The client joins the world with
   `Hello` and immediately sends `ClientMsg::SetZone { zone }`; walking through an exit sends
   another `SetZone` (fade only, no reconnect). The server tracks every member's zone and answers
-  with `ServerMsg::ZoneWelcome { zone, authority, players, entities, props }`. Player/entity
+  with `ServerMsg::ZoneWelcome { zone, players, entities, props, .. }`. Player/entity
   snapshots, gameplay events, joins/leaves and appearance changes only reach players in the
   same zone. Until the `ZoneWelcome` arrives the client drops zone-scoped messages still in
   flight from the zone it left (entity ids repeat across zones).
-- **Per-zone enemy authority.** The first player to enter a zone simulates its enemies; when
-  they leave the zone (another zone, or the world) the oldest remaining player in it takes over
-  with `AuthorityChanged`, exactly like the world-level migration (their last messages are
-  delivered first, un-acknowledged hits are replayed). Enemy HP/damage scale with the number of
+- **The zone simulates itself** on the server ([SIMULATION.md](SIMULATION.md)). Enemy HP/damage scale with the number of
   players *in the zone*.
-- **Zone memory** (protocol v7). A zone nobody is in keeps the last enemy snapshot its
-  authority sent, and the server notes when it emptied (kept for good; an hour with `--no-store`). The next
-  player in becomes its authority and gets both in `ZoneWelcome { entities, empty_secs }`: it
-  continues from the snapshot — wounded enemies stay wounded, the dead stay dead. Offline,
+- **Zone memory** (protocol v7). A zone nobody is in is kept as it was left (for good; an hour with `--no-store`), and goes on
+  from there for the next player in — wounded enemies stay wounded, the dead stay dead. Offline,
   the same memory is kept locally per zone, for the session. It is all still so
   after everyone has left and after a restart of the server ([WORLD_STORE.md](WORLD_STORE.md)). Gates
   and levers persist too (shared prop state, below); chests stay per player for the session. A boss
@@ -583,21 +578,20 @@ each zone, steps into each exit and checks it arrives in the named zone, standin
 - **Who comes back, and when.** Regular enemies have no timer: they stay dead until someone
   **rests** at a shrine or waypoint (dying, zone changes and empty zones don't count). A rest
   sends `GameEvent::WorldRested` to the whole world. The server forgets the snapshots of empty
-  zones, so they start fresh. In an occupied zone every client marks the fallen as called back
-  and the zone's authority returns them (`crates/sim/src/rest.rs`): if the player who rested is alone
+  zones, so they start fresh. An occupied zone marks its fallen as called back
+  and returns them (`crates/sim/src/rest.rs`): if the player who rested is alone
   there, all at once; else each one as soon as its home is outside every player's possible view
   (screen, camera look-ahead and 96 px around, clamped to the zone like the camera). Downed and
   dead players count as looking. Homes in sight from everywhere in a small zone (all of Ivy
   Cistern) wait until the zone has emptied: whoever enters next finds them back. The mark rides
-  in the snapshot (`EnemyAi::k` = `EnemyAi::RESTED` while dead; the server sets it in its copy
-  too), so it survives a hand-over.
+  in the snapshot (`EnemyAi::k` = `EnemyAi::RESTED` while dead), so it outlives the zone's simulation.
 - **What has its own rule.** Bosses: `respawn` in `enemies.json` (30 s; only bosses may have it),
   then dormant in the arena; a rest doesn't hurry them in an occupied arena. Boss and piper
   minions, world-event creatures, Tethered Hall foes and the dev menu's `spawn`: woken only by
   their owner, never by a rest. Sounding and trial rooms: the fallen stay down (Pack Hunters:
   25 s), and a rest elsewhere in the world changes nothing in there. `--respawn=<s>` (test hook):
   regular enemies get a timer, sent as `EnemyAi::t` while dead (negative: none) and running on
-  while the zone is empty (`empty_secs` is subtracted).
+  while the zone is empty.
 - **What a rest leaves alone.** Resource nodes (own timers per player), chests (one per player and
   session), levers and lit shrines, things lying on the floor. A gate once open stays open (alone: for the session),
   room gates too, though the room's foes return: a rest never shuts anyone in. Pots and crates are whole
@@ -607,8 +601,8 @@ each zone, steps into each exit and checks it arrives in the named zone, standin
   are listed with their zone), the world map and the shrine's *travel to ally*. Chat is
   world-wide.
 - **Shared prop state**: levers and gates (including "zone cleared" gates) are shared per zone:
-  when one opens locally the client sends `GameEvent::PropChanged { id, state: 1 }`; the server
-  relays it in the zone and remembers it for good, and newcomers get the zone's
+  whoever pulls a lever sends `GameEvent::PropChanged { id, state: 1 }`; the zone opens its gates by itself. The server
+  tells everybody in the zone and remembers it for good, and newcomers get the zone's
   states in their `ZoneWelcome`. Chests (and loot) stay per player; pots/crates, shrines and
   signs are local.
 - Hazards (spikes) use the same victim-authoritative damage path as enemy hits (defence,

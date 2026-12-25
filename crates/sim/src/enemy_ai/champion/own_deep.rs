@@ -227,7 +227,7 @@ impl Hooks for Tide {
     }
     fn tick(&self, b: &mut EnemyBrain, s: &Sense, _foes: &[V2]) -> Option<Drive> {
         let k = s.water.unwrap_or_else(|| {
-            // (A new authority goes on from the middle of the flood it finds.)
+            // (Made again, the zone goes on from the middle of the flood it finds.)
             if b.mini.a == 0.0 && b.meter >= LOW {
                 b.mini.a = HIGH_AT * TURN;
             }

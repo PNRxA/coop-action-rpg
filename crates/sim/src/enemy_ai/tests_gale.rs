@@ -380,7 +380,7 @@ fn soughmother_inhale_pulls_and_a_new_authority_continues_mid_move() {
         "toward her mouth"
     );
     // Hand-over: a puppet restored from the wire is inhaling too (every client pulls its own
-    // player), and continues the move as the new authority.
+    // player), and goes on with the move in a zone made again.
     let mut p = sough();
     p.hp = b.hp;
     p.restore(&b.wire());

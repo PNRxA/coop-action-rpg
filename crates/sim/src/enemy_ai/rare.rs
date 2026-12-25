@@ -236,7 +236,7 @@ fn flee(b: &mut EnemyBrain, s: &Sense) -> Drive {
         b.sight().max(b.def.aggro * if running { 1.5 } else { 1.0 }),
     );
     if running && near.is_some() {
-        // (A new authority goes on from what the wire says.)
+        // (Made again, the zone goes on from what the wire says.)
         b.mini.a = b.mini.a.max(f32::from(b.meter) / 10.0) + s.dt;
         b.meter = (b.mini.a * 10.0).min(250.0) as u8;
         if b.mini.a >= PATIENCE {

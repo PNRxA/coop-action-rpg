@@ -7,7 +7,7 @@
 //!   in a hop a blow gave it (in the air a brain sees no ledge, [`Sense::ledge`]). Only a leap of its
 //!   own that comes down on a floor beyond goes on. (Struck in the middle of that it may still fall in.)
 //! - [`Keep`]: whoever is outside all the same, or somewhere it can't walk home from with nobody to
-//!   fight, is put back at its home by the zone's authority. It keeps its health; nobody killed it.
+//!   fight, is put back at its home by the zone's simulation. It keeps its health; nobody killed it.
 
 use super::footing::Footing;
 use super::{Archetype, EnemyBrain, Mode, Sense};
@@ -177,7 +177,7 @@ pub fn brink(z: &Bounds, feet: V2, vel: V2, size: V2, legs: Legs, dt: f32) -> Op
     Some(if vx * dir > 0.0 { vx } else { 0.0 })
 }
 
-/// How long a foe has been outside, or without a way home (authority; a new one starts over).
+/// How long a foe has been outside, or without a way home (simulation; a new one starts over).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Keep {
     out_t: f32,

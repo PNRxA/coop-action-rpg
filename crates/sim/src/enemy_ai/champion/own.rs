@@ -9,7 +9,7 @@ use super::super::pose::Clip;
 use super::super::{Drive, EnemyBrain, Mode, Sense};
 use super::{Danger, Posture, own_deep, own_early, own_middle};
 
-/// The hooks. `b.meter`, `b.spot` and (authority only) `b.mini.{a, b, spots}` are free for them; what
+/// The hooks. `b.meter`, `b.spot` and (simulation only) `b.mini.{a, b, spots}` are free for them; what
 /// a puppet needs to draw or to test its own player must come from the replicated fields.
 pub(super) trait Hooks: Sync {
     /// It has just woken.

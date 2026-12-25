@@ -1,9 +1,9 @@
 //! Enemy brains: one small state machine per AI archetype (crawler, flyer, turret, brute,
 //! dropper, boss), driven by the data-driven roster in [`defs`] (`godot/data/enemies.json`).
 //!
-//! Only the zone's enemy authority runs [`EnemyBrain::tick`]; everyone else restores the
+//! Only the zone's simulation runs [`EnemyBrain::tick`]; everyone else restores the
 //! replicated state ([`EnemyBrain::restore`] from `EntityState::ai`) to animate and telegraph.
-//! Because the whole state machine is in that wire state, a client that takes over authority
+//! Because the whole state machine is in that wire state, a zone that is made again
 //! continues each fight where it was (mid-windup, mid-charge, boss phase and pattern).
 //!
 //! The brain never touches the engine: the Godot node feeds it a [`Sense`] (position, contacts,
@@ -664,7 +664,7 @@ pub struct EnemyBrain {
     /// Mini-bosses: which move comes next, and the place of something of theirs that stays.
     pub w: u8,
     pub spot: Option<V2>,
-    /// Mini-bosses (authority only): how long until each move may be used again, and what their own
+    /// Mini-bosses (simulation only): how long until each move may be used again, and what their own
     /// thing keeps count of between ticks.
     pub mini: champion::Local,
     /// Seconds it stays roused by a far shot ([`rouse`]; ordinary foes: replicated in `meter`,
@@ -675,7 +675,7 @@ pub struct EnemyBrain {
     /// What the next hit counts towards a boss's stagger, percent of a blow (a bow's arrows are
     /// light: `ranged.json` `stagger_pct`); back to 100 after it.
     pub blow_pct: u8,
-    /// Percent of a hit in the stagger meter beyond its whole ones (authority only).
+    /// Percent of a hit in the stagger meter beyond its whole ones (simulation only).
     meter_part: u16,
     /// Chasing speed multiplier this tick (1 unless roused by someone far).
     haste: f32,
@@ -691,7 +691,7 @@ pub struct EnemyBrain {
     pub forced_elite: bool,
     /// Lives so far (seeds the elite roll of each respawn).
     pub lives: u32,
-    /// Factor on the wind-ups that start from now on (`logic/assist.rs`; authority only, 1 with
+    /// Factor on the wind-ups that start from now on (`logic/assist.rs`; simulation only, 1 with
     /// anybody else in the zone).
     pub windup_mul: f32,
     /// The factor the current wind-up started with.
@@ -707,7 +707,7 @@ pub struct EnemyBrain {
     flash_t: f32,
     lonely_t: f32,
     /// Where it patrols since it couldn't get home from where it went: (the home that was, x).
-    /// Not replicated: a new authority finds out the same way.
+    /// Not replicated: a zone made again finds out the same way.
     post: Option<(V2, f32)>,
 }
 
@@ -866,7 +866,7 @@ impl EnemyBrain {
             }
     }
 
-    /// Sets the elite modifier (authority on spawn, puppets from snapshots). Returns true if it
+    /// Sets the elite modifier (simulation on spawn, puppets from snapshots). Returns true if it
     /// changed (the caller re-applies player scaling via [`Self::rescale`]).
     pub fn set_elite(&mut self, e: Elite) -> bool {
         if self.def.is_boss()
@@ -947,7 +947,7 @@ impl EnemyBrain {
         self.flash_t > 0.0
     }
 
-    /// Local cosmetic hit flash (also used on non-authority clients for instant feedback).
+    /// Local cosmetic hit flash (also used on the players' screens for instant feedback).
     pub fn flash(&mut self) {
         self.flash_t = 0.12;
     }
@@ -1015,7 +1015,7 @@ impl EnemyBrain {
 
     /// An open weak spot (the scales boss's eye while its arena is tipped): its box, and what a
     /// slash on it and a shot through it are worth, percent. The attacker's client looks and puts it in the hit's damage
-    /// (the authority doesn't know where on the body a hit landed).
+    /// (the zone doesn't know where on the body a hit landed).
     pub fn weak_spot(&self, feet: V2) -> Option<(Rect, [i32; 2])> {
         let bp = &self.def.ai.boss;
         scales::eye_box(self, feet).map(|r| (r, [bp.eye_pct, bp.eye_shot_pct]))
@@ -1190,7 +1190,7 @@ impl EnemyBrain {
         (dmg > 0).then_some((dmg, knock))
     }
 
-    /// Applies a hit (authority) with no direction (see [`Self::take_hit_from`]).
+    /// Applies a hit with no direction (see [`Self::take_hit_from`]).
     pub fn take_hit(&mut self, damage: i32) -> HitResult {
         self.take_hit_from(damage, V2::ZERO)
     }
@@ -1248,7 +1248,7 @@ impl EnemyBrain {
         self.def.archetype == Archetype::Warden && self.alive() && self.r == 1
     }
 
-    /// Applies a hit (authority). `knock` is the knockback the attacker gave it (its direction
+    /// Applies a hit. `knock` is the knockback the attacker gave it (its direction
     /// tells which side the hit came from).
     pub fn take_hit_from(&mut self, damage: i32, knock: V2) -> HitResult {
         self.land_hit(damage, knock, false)
@@ -1407,8 +1407,8 @@ impl EnemyBrain {
         };
     }
 
-    /// Puppet: the authority reported this enemy dead. Starts the local countdown (if its kind
-    /// has one) so a client that later takes over authority keeps to the same schedule.
+    /// Puppet: the zone reported this enemy dead. Starts the local countdown (if its kind
+    /// has one) so a zone made again keeps to the same schedule.
     pub fn mark_dead(&mut self) {
         if self.alive() {
             self.keep_arena();
@@ -1564,7 +1564,7 @@ impl EnemyBrain {
         self.clock += dt;
     }
 
-    /// Advances the brain (authority). Comes back at home when its timer (if any) runs out.
+    /// Advances the brain. Comes back at home when its timer (if any) runs out.
     pub fn tick(&mut self, s: &Sense) -> Drive {
         let dt = s.dt;
         self.players = s.players.max(1);
@@ -1734,7 +1734,7 @@ impl EnemyBrain {
             mode: self.mode as u8,
             // A dead enemy has no state machine running: `t` carries its countdown (negative:
             // none, it stays dead until a rest) and `k` whether a rest called it back, so a
-            // later authority (or the zone's retained snapshot) continues the same way.
+            // later simulation (or the zone's retained snapshot) continues the same way.
             t: if self.alive() {
                 self.t
             } else if self.respawn_t.is_finite() {
@@ -1758,7 +1758,7 @@ impl EnemyBrain {
         }
     }
 
-    /// Puppet: adopt the authority's state (also what a new authority continues from).
+    /// Puppet: adopt the zone's state (also what a zone made again continues from).
     pub fn restore(&mut self, ai: &EnemyAi) {
         self.mode = Mode::from_u8(ai.mode);
         self.t = ai.t;

@@ -61,9 +61,8 @@ message changes: otherwise two builds in one dive stand in different rooms.
 - Depth: foes +5% HP and +2.5% damage per fathom (from fathom 2), up to fathom 40; Deep
   Pressure doubles the slopes. Modifiers multiply on top.
 - More players: the usual co-op scaling (HP per player in the zone, more elites, boss-style
-  summon counts), recomputed as people drop in and out. Everything is applied by every client
-  from the room id (`enemy_ai::set_room_rules`), so authority hand-over and late joiners need
-  nothing new.
+  summon counts), recomputed as people drop in and out. Everything follows from the room id (`rules::Rules`), for the zone and on every screen,
+  so late joiners need nothing new.
 
 ## Rewards (no power creep)
 
@@ -82,7 +81,7 @@ message changes: otherwise two builds in one dive stand in different rooms.
 
 ## Co-op and the netcode
 
-- No protocol change: the room id is the zone id. Zone authority, hand-over, zone memory (a
+- No protocol change: the room id is the zone id. Zone memory (a
   half-cleared room stays half-cleared for whoever comes back), interest management and
   travel-to-ally work as for any zone. Sounding rooms are never world-event zones.
 - Landing votes travel as shared prop state (`GameEvent::PropChanged`): each voter's pick under

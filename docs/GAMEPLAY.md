@@ -416,7 +416,7 @@ tables to the rule.
   (the roof gives: debris on marked spots around everyone, still falling as her next move winds
   up). Standing under her is not safe. Same boss framework as the others (intro, sealed gate,
   stagger, co-op
-  scaling, late join, hand-over, first-kill reward, rematch); her own theme.
+  scaling, late join, first-kill reward, rematch); her own theme.
 - **The Falselight** (the False Harbour, the Slackwater): a hermit leviathan wearing a drowned
   lighthouse. Pincer (a raised claw, then a lunging snap), Beam (a thin line to a locked point,
   then a bright beam that sweeps away from the boss: run in under it or dash through), Barnacles
@@ -452,7 +452,7 @@ tables to the rule.
   leaving flames on the floor, leaps above you and dives onto a marked spot (fire waves both
   ways), fans ember bolts, springs onto the walls to shoot down; phase 3 dashes back and forth.
   Same framework as the Colossus (boss bar, intro, sealed gate, co-op scaling, late join,
-  authority hand-over, first-kill reward, rematch) and its own theme.
+  first-kill reward, rematch) and its own theme.
 - A fall in a solo boss fight respawns you at the shrine outside the sealed gate; enemies in a
   sealed arena don't see players outside it, so the fight resets and the gate opens (it used to
   stay sealed, the boss keeping its HP and hitting you through the gate). Enemy shots stop at

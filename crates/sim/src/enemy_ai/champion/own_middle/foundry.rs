@@ -63,7 +63,7 @@ impl Hooks for Pressure {
     }
 }
 
-/// The Slagwife. `r`: pools still in her ladle (set as she lifts it); `mini.spots` (authority): the
+/// The Slagwife. `r`: pools still in her ladle (set as she lifts it); `mini.spots` (simulation): the
 /// pools that lie there, as (x, seconds left).
 pub(super) struct Pools;
 

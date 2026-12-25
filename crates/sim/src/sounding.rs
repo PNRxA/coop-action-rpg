@@ -9,9 +9,8 @@
 //! modifiers onto the rest of the run (riskier, and each one raises the fathom reward).
 //!
 //! Everything about a room is a pure function of its id, `sounding-<week>-<run>-<depth>-<mods>`
-//! (hex), so the netcode needs nothing new: the id *is* the zone (zone authority, hand-over,
-//! zone memory, late joiners, travel-to-ally all work as for any zone), a friend dropping in
-//! mid-run lands in the same room with the same rules, and the whole week shares one seed: the
+//! (hex), so the netcode needs nothing new: the id *is* the zone (zone memory, late joiners,
+//! travel-to-ally all work as for any zone), a friend dropping in mid-run lands in the same room with the same rules, and the whole week shares one seed: the
 //! room order and the vote offers are the same for everyone that week (server clock). A landing's
 //! vote travels as shared prop state (`GameEvent::PropChanged`): each voter's pick under
 //! `sounding/vote/<player>` and the first descender's tally under [`DECISION_PROP`], so everyone

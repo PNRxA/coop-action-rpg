@@ -403,7 +403,7 @@ fn blows_from_windward_ring_off_the_weathercock() {
     for w in turns.windows(2) {
         assert!((w[1] - w[0] - 5.0).abs() < 0.12, "{turns:?}");
     }
-    // A new authority keeps to the time.
+    // A zone made again keeps to the time.
     let left = wind(&r.b).unwrap().1;
     r.b = r.puppet();
     let was = wind(&r.b).unwrap().0;

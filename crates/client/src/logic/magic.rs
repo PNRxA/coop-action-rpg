@@ -797,7 +797,7 @@ pub enum Lit {
     Turned,
     /// A smoulder went out.
     Out,
-    /// The authority: the light on a limned foe was struck out.
+    /// The light on a limned foe was struck out.
     Struck,
 }
 

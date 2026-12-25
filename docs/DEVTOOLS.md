@@ -198,34 +198,39 @@ Smoke stages: `dev-debug`, `dev-net`.
 
 Every command has a co-op scope (`help <command>` and the list below say which):
 
-- **local**: only you and your own character. Travel, `kill`, `open` and `week` are local; what they
+- **local**: only you and your own character. Travel and `week` are local; what they
   cause (kills, pulled levers) reaches friends the way it does when you play.
-- **the zone's authority runs it**: one client simulates a zone's enemies. Typed anywhere else, the
-  line goes to the zone and that client runs it; its console shows who asked.
-- **every client in the zone runs it**.
+- **for everybody in the zone**: the zone's simulation runs it ([SIMULATION.md](SIMULATION.md)): the server, or alone your own game. Its
+  answer comes back to your console.
 - **only while nobody else is in your zone**.
 
-A client only takes lines for world commands of the second and third kind, one command at a time,
-at most 200 characters and 32 waiting. They don't wait for that client's own scripts, and are
-dropped if it has left the zone meanwhile. Anything else a friend's client sends is dropped with
-`[dev] ignored a line from #n`: no line touches your character's items, skills or save. With
-developer tools off (Settings -> Gameplay, or `--no-dev-tools`) all lines are dropped. So `spawn`,
-`freeze`, `put`, `phase` and events need the tools on where the enemies run.
+**Who may use them.** In a world with others the developer tools are off for everybody until the server says otherwise: all of
+them, also those that only change your own character (F1 menu, console, god mode, flight, time scale, travel). A server started
+with `--allow-dev` lets everybody. Whoever hosts from the game has the switch *Developer tools: Off / Only me / Everyone*, on the
+page to start hosting and in the hosting window; it is remembered with that world ([HOST_ONLINE.md](HOST_ONLINE.md)). F1 or the
+console key while they are off: the host is shown the switch, a guest reads one line. When they are taken away everything they did to you ends
+at once. A lost connection is no way in: what was off in that world stays off until you leave it. Alone they are there as ever
+(Settings -> Gameplay, or `--no-dev-tools`, turns them off).
+
+Everybody in the world reads one dim line when somebody uses them (`ServerMsg::DevUsed`, once in five minutes for each).
+
+The server takes one command at a time, at most 200 characters, and only those of the second kind; anything else a changed game
+sends does nothing. No line touches anybody else's character, items, skills or save.
 
 What each world command does with friends about:
 
 | Command | Decision |
 | --- | --- |
-| `spawn` | The authority spawns them where *you* stand or point. Everyone sees them, tools on or off: they travel in the usual enemy snapshots. Late joiners, the next authority and someone who leaves and comes back get the ones still alive. At most 200 at once; XP and loot for all, as for any kill. They never respawn (`respawn` doesn't wake them). A ceiling hanger has no ceiling and prowls. |
+| `spawn` | The zone spawns them where *you* stand or point. Everyone sees them, tools on or off: they travel in the usual enemy snapshots. Late joiners and someone who leaves and comes back get the ones still alive. At most 200 at once; XP and loot for all, as for any kill. They never respawn (`respawn` doesn't wake them). A ceiling hanger has no ceiling and prowls. |
 | `spawn` a boss | Fights anywhere, without gate and minions. Beating it gives loot, but doesn't count as beating the boss (trophies, first-victory spoils). |
-| `kill` | Your own hits, so everyone is credited as usual. Running the enemies yourself, shields and burrows don't help them; otherwise a burrowed one may get away, and `kill` says so. |
-| `freeze` | Holds while the same client runs the enemies and stays in the zone. A new authority lets them move again. |
-| `phase`, `respawn` | On the authority; cues, banners and health bars follow for everyone. |
-| `boss` | You travel. A beaten boss is woken on whoever runs the arena (their tools must be on). |
-| `event` | All clients in the zone replace their schedule by one event with the same kind, zone and start second, so they share its progress. The authority repeats the line for whoever comes in. It is paid once per character, like a real one, then the schedule returns and the record of it goes: real events' records stay as they were, and a scheduled event you were in goes on with what you had done. Friends in other zones don't hear of it. |
-| `event ... advance` | A quarter of the goal, credited to everyone present. |
-| `trial` | A new run, open to friends as always. Its rules (`solo`, `party`) hold while you run its enemies; after a hand-over they go by the number of players. |
-| `trialtime` | On the authority; the others follow with its next state (within 2 s). |
+| `kill` | Hits of yours, so everyone is credited as usual. Shields and burrows don't help them. |
+| `freeze` | Holds until somebody ends it, or everybody has left the zone. |
+| `phase`, `respawn` | Cues, banners and health bars follow for everyone. |
+| `boss` | You travel. A beaten boss is woken. |
+| `event` | All clients in the zone replace their schedule by one event with the same kind, zone and start second, so they share its progress. Whoever comes in is told with the zone. It is paid once per character, like a real one, then the schedule returns and the record of it goes: real events' records stay as they were, and a scheduled event you were in goes on with what you had done. Friends in other zones don't hear of it. |
+| `event ... advance` | A quarter of the goal, credited to you. |
+| `trial` | A new run, open to friends as always. Its rules (`solo`, `party`) hold for that run. |
+| `trialtime` | Everybody follows with the zone's next word (within 2 s). |
 | `week` | Only you see the other week. A trial or dive you open then can be joined as usual. |
 | `timescale` | Refused in company, and back to normal the moment somebody comes in, you meet somebody, or the game ends. |
 | `pause`, `step` | Solo only, even if you are alone online: a paused client would not hear its server, nor who joins it. |
@@ -238,8 +243,8 @@ character gets up, a trial's lantern is set down.
 
 1. A `Command` in the `COMMANDS` of the fitting file in `nodes/game/dev/`: its `Spec` (name,
    arguments, one line of help, co-op scope) beside the function that runs it. Checking the
-   arguments, completion, `help`, the backup before a cheat and sending the line to the zone's
-   authority follow from the `Spec`.
+   arguments, completion, `help`, the backup before a cheat and sending the line to the
+   zone follow from the `Spec`.
 2. Rules worth a test go in a plain function in `logic/dev/`. A new kind of name (what an argument
    can be) is a `Domain` filled in that file's `names()` from the game's data.
 3. For the menu, a row in `logic/dev/menu_<tab>.rs` with the command line it runs. A test checks

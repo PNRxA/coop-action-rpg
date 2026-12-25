@@ -114,45 +114,37 @@ Gloamwalker Coat (45), together the Seal-Bearer set. They can't be earned any ot
 - **Instances**: a run's zone id is `trial-<kind>-<run>-<level>-<mods>` (hex; kind `l`, `p`,
   `k`). Every client builds the room from its id and the hand-made base room
   (`logic::trials::build_run`, deterministic), exactly like the Sounding's rooms; it is never
-  saved as the last zone and not on the map. Zone authority, hand-over, zone memory, interest
+  saved as the last zone and not on the map. Zone memory, interest
   management and travel-to-ally work as for any zone. The run number mixes the time, the
-  opener's id and a per-session counter, so a run never reuses a zone the relay remembers.
-- **The run's state** (`logic::trials::Run`) belongs to the zone's **authority**: the phase and
+  opener's id and a per-session counter, so a run never reuses a zone the server remembers.
+- **The run's state** (`logic::trials::Run`) belongs to the **zone's simulation**: the phase and
   countdown, run time, falls, the most players seen, the lantern's bearer / resting place /
   flame, the plate latches and open locks, the tether wave, its windows and cleared tethers,
-  the misses. It travels as `GameEvent::TrialState(TrialSnap)` every 2 s, on every change and
-  when someone enters the zone. Other clients extrapolate the clocks between states and take
-  what they hear (`Run::merge`: the authority's clock and state win, the phase never goes
-  back, done stays done, counts only go up).
+  the misses. It travels as `GameEvent::TrialState(TrialSnap)` every 2 s, and on every
+  change; whoever comes in has it in `ZoneWelcome::trial`. The screens run the clocks on between states.
 - **Requests**: ringing the bell, taking, setting down and delivering the lantern, and the
-  bearer being hit are `GameEvent::TrialAct { act, arg, pos }` to the authority (the authority
-  applies its own directly). A request the state doesn't show after 1.5 s is repeated (the
-  authority may have left in between); requests are idempotent.
-- **Plates** are decided by the authority from where it sees every player standing (its own
-  feet and the remote puppets), so a player who disconnects simply stops holding a plate.
+  bearer being hit are `GameEvent::TrialAct { act, arg, pos }` to the zone.
+  A request the state doesn't show after 1.5 s is repeated; requests are idempotent.
+- **Plates** are decided by the zone from where it sees every player standing, so a player who disconnects simply stops holding a plate.
 - **Tethers** are dormant `summon` spawners of the hall (sorted into four bands by x); the
-  authority wakes a wave's tethers and raises a fallen member when its window runs out; the
-  wave plan is a pure function of the wave and the party size it was built for (in the state),
-  so a new authority continues the same wave.
+  zone wakes a wave's tethers and raises a fallen member when its window runs out; the
+  wave plan is a pure function of the wave and the party size it was built for (in the state).
 - **The lantern**: the bearer's own client drops it when it goes down (`TrialAct` drop) and
-  reports its hits. If the bearer leaves the zone or its client dies, the authority sees the
-  bearer gone from the zone and drops the lantern where it last saw them; if the bearer *was*
-  the authority, the new authority does the same from its own last sight of them.
+  reports its hits. If the bearer leaves the zone or its client dies, the zone drops the
+  lantern where it last saw them.
 - **Gates** (`gate trial=<n>`: 0 the start gate, n lock n) open from the run's state; opening
   is also shared prop state, so a late joiner's `ZoneWelcome` already has them open.
-- **Falls**: every client counts the downs it sees in the zone (`PlayerDowned`, or a death
-  without one); the authority's count goes into the state, and a new authority continues from
-  the larger of its own count and the last state it heard.
-- **Notices**: the authority sends `GameEvent::TrialNotice { zone, kind, phase, players }` on
+- **Falls**: the zone counts the downs it hears of (`PlayerDowned`, or a death without one).
+- **Notices**: the zone sends `GameEvent::TrialNotice { zone, kind, phase, players }` on
   every phase change, when the world roster changes (someone joins the world or moves) and
-  every 15 s while open; the relay passes it to the whole world, like chat. The board lists
+  every 15 s while open; the server passes it to the whole world, like chat. The board lists
   runs from the roster (players in trial zones) and the notices.
-- **Abandoned runs**: run ids are never reused, so a trial zone the relay remembers as left
+- **Abandoned runs**: run ids are never reused, so a trial zone the server remembers as left
   empty (its gates opened or foes felled) with nobody in it is a run everyone left mid-way. Its
   state left with the last player: whoever comes in by that id (a stale link, a reconnect
   after everyone left) is sent back to the Trial Gate with "That trial run was abandoned", not
-  shown a lobby with the old gates and foes (`Game::trials_on_welcome`).
-- **Late joiners** get the state from the authority on arrival; a joiner mid-run plays on
+  shown a lobby with the old gates and foes (`ZoneWelcome::stale`, `Game::trials_on_welcome`).
+- **Late joiners** get the state on arrival; a joiner mid-run plays on
   (more plate holders, tether size from the next wave, a defender for the bearer).
 - Rewards and records are each client's own, from the same final state (`Run::outcome`).
 - Everything works the same at 1, 2, 4 and 8 players; more players also mean the usual enemy
@@ -344,18 +336,18 @@ Every room has its spawn and bell left of a one-tile doorway with the start gate
 ## Tests
 
 - `cargo test -p coop-sim trials` (what needs the movement controller or a save: `-p coop-client trial`): run ids, the featured trial, party scaling, the rooms
-  (mechanics, reachable without movement unlocks, deterministic builds), state round trip and
-  merge, the lantern (take, dim, drop, a vanished bearer, deliver), plates
-  (latches, misses, solo timing, the last lock), tethers (rise, clear, every wave, a new
-  authority continuing), scores and ranks, rewards paid once and in full once a day, records
+  (mechanics, reachable without movement unlocks, deterministic builds), state round trip,
+  the lantern (take, dim, drop, a vanished bearer, deliver), plates
+  (latches, misses, solo timing, the last lock), tethers (rise, clear, every wave, a zone
+  made again), scores and ranks, rewards paid once and in full once a day, records
   as a defaulted save field; `exploits::trial_rewards_pay_once_and_stay_modest`;
   `cosmetic_catalog::the_trial_shop_sells_exclusive_priced_pieces`; the relay test
   `trial_notices_are_world_wide_and_trial_state_stays_in_the_zone`.
 - Smoke stages: `trials-solo` (core: all three solo from the gate, a shop purchase),
   `trials-repeat` (featured bonus once, a repeat pays seals only, records survive a restart),
   `trials-lantern-coop`, `trials-plates-coop`, `trials-linked-coop` (two players, joined from
-  the board), `trials-latejoin` (a third joins a running hall), `trials-handover` (the bearer's
-  client dies mid-carry, then the authority's while carrying), `trials-eight` (eight players).
+  the board), `trials-latejoin` (a third joins a running hall), `gone-trial` (the bearer's
+  client dies mid-carry, then the next one's freezes), `trials-eight` (eight players).
 - `trials-week` (the week turns mid-run, the featured bonus is still paid), `trials-abandon`
   (an abandoned run's id entered again), `trials-pilot-lantern` (two human-like pilots without
   teamwork: gloom damage and hits on the bearer dimming the flame, seen on both clients, no

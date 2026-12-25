@@ -3,8 +3,8 @@
 //!
 //! A trial is opened at the Trial Gate in Lanternrest. Every run is an instance: its own zone
 //! id, `trial-<kind>-<run>-<level>-<mods>` (hex), built on demand from a hand-made room in
-//! `godot/levels/trials/` (exactly like the Sounding builds its rooms), so zone authority,
-//! hand-over, zone memory, late joiners and travel-to-ally work as for any zone. Three kinds,
+//! `godot/levels/trials/` (exactly like the Sounding builds its rooms), so zone memory, late joiners
+//! and travel-to-ally work as for any zone. Three kinds,
 //! each with one cooperation mechanic that scales with the party and has a solo variant:
 //!
 //! - **Gloam Crossing** ([`TrialKind::Lantern`]): carry a lantern through the gloom to the far
@@ -19,8 +19,8 @@
 //!   of a tether within the window ([`link_window`]) or the fallen rise again. Tethers grow with
 //!   the party ([`link_size`]).
 //!
-//! The run's shared state ([`Run`]) is owned by the trial zone's authority and replicated as
-//! `GameEvent::TrialState` (protocol v15); players ask the authority with `GameEvent::TrialAct`
+//! The run's shared state ([`Run`]) is kept by the trial zone's simulation and told as
+//! `GameEvent::TrialState`; players ask it with `GameEvent::TrialAct`
 //! and the hub hears `GameEvent::TrialNotice`. Score, rank, rewards and records are computed by
 //! every client for itself from the same final state ([`Outcome`]), paid once per run
 //! ([`TrialSave::record`]). The weekly featured trial reuses the Sounding's modifiers and week.
@@ -43,15 +43,12 @@ pub const LEVELS_DIR: &str = "res://levels/trials";
 pub const COUNTDOWN: f32 = 4.0;
 /// Highest level a trial runs at (the story's top).
 pub const MAX_LEVEL: u16 = 50;
-/// The authority repeats the trial state this often (late joiners, a new authority).
+/// The zone repeats the trial state this often.
 pub const STATE_EVERY: f32 = 2.0;
 /// The world hears again that a run is open this often.
 pub const NOTICE_EVERY: f32 = 15.0;
 /// To be paid, a player must have been in the run at least this long (or the whole run).
 pub const MIN_PRESENT: f32 = 45.0;
-/// No trial can be run in less than this (seconds): two bots that nothing hurts carry the lantern
-/// past every foe in 14.
-pub const SHORTEST: f32 = 5.0;
 
 /// The trial kinds. Append only: the number is on the wire and in run ids.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -462,7 +459,7 @@ pub fn dim(flame: u8, fell: bool) -> u8 {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Run state (owned by the zone's authority, replicated as `TrialSnap`)
+// Run state (kept by the zone, told as `TrialSnap`)
 // ---------------------------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -490,7 +487,7 @@ impl Phase {
     }
 }
 
-/// Requests to the authority (`GameEvent::TrialAct::act`).
+/// Requests to the zone (`GameEvent::TrialAct::act`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Act {
     /// Ring the bell: start the countdown.
@@ -628,29 +625,6 @@ impl Run {
         })
     }
 
-    /// Whether a state somebody sends is taken over. The authority's is. Another player's (sent
-    /// to a new authority) only by who knows nothing yet or is behind: it may be a little old.
-    pub fn believes(&self, other: &Run, unsynced: bool, from_authority: bool) -> bool {
-        unsynced || from_authority || other.phase > self.phase
-    }
-
-    /// Merges a state heard from the authority into ours. The authority's state wins (its
-    /// clock is the run's clock, even when ours ran ahead between states), except that the
-    /// phase never goes back (a stale message from an earlier phase is ignored; done stays
-    /// done) and the counts (falls, most players, misses) only go up.
-    pub fn merge(&mut self, other: &Run) {
-        if other.kind != self.kind || other.phase < self.phase {
-            return;
-        }
-        let falls = self.falls.max(other.falls);
-        let party = self.party.max(other.party);
-        let misses = self.misses.max(other.misses);
-        *self = other.clone();
-        self.falls = falls;
-        self.party = party;
-        self.misses = misses;
-    }
-
     /// The run's bonus, 0..=100.
     pub fn bonus(&self) -> u8 {
         match self.kind {
@@ -690,7 +664,7 @@ impl Run {
         }
     }
 
-    /// Authority: advances the clocks (countdown, run time, latches, tether windows).
+    /// Advances the clocks (countdown, run time, latches, tether windows).
     /// Returns true when the countdown just ended.
     pub fn tick(&mut self, dt: f32) -> bool {
         match self.phase {
@@ -708,7 +682,7 @@ impl Run {
         false
     }
 
-    /// Authority: "begin" was rung.
+    /// "Begin" was rung.
     pub fn begin(&mut self) -> bool {
         if self.phase != Phase::Lobby {
             return false;
@@ -730,7 +704,7 @@ impl Run {
     }
 }
 
-// ---- The lantern (authority side) ----------------------------------------------------------
+// ---- The lantern ---------------------------------------------------------------------------
 
 /// What a lantern request did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -743,7 +717,7 @@ pub enum LanternEvent {
 }
 
 impl Run {
-    /// Authority: applies a lantern request from `who` standing at `pos`. `altar`: where the
+    /// Applies a lantern request from `who` standing at `pos`. `altar`: where the
     /// lantern goes.
     pub fn lantern_act(
         &mut self,
@@ -798,7 +772,7 @@ impl Run {
         }
     }
 
-    /// Authority: the bearer is no longer in the zone (left, disconnected): the lantern drops
+    /// The bearer is no longer in the zone (left, disconnected): the lantern drops
     /// where they were last seen.
     pub fn bearer_gone(&mut self, last_seen: V2) -> bool {
         if self.carrier.take().is_some() {
@@ -818,7 +792,7 @@ impl Run {
     }
 }
 
-// ---- Plates (authority side) ----------------------------------------------------------------
+// ---- Plates ---------------------------------------------------------------------------------
 
 /// A pressure plate of the Twinlock Vault: its lock (1-based) and where it is.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -860,7 +834,7 @@ pub struct PlatesTick {
 }
 
 impl Run {
-    /// Authority: plate latches from who stands where (`pressed[i]` for plate `i`), with a
+    /// Plate latches from who stands where (`pressed[i]` for plate `i`), with a
     /// latch of `latch` seconds; opens every lock whose plates all hold.
     pub fn plates_tick(
         &mut self,
@@ -946,7 +920,7 @@ impl Run {
     }
 }
 
-// ---- Tethers (authority side) ---------------------------------------------------------------
+// ---- Tethers --------------------------------------------------------------------------------
 
 /// What a tether tick did.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -963,7 +937,7 @@ pub struct LinkTick {
 }
 
 impl Run {
-    /// Authority: the Tethered Hall. `tethers`: this wave's tethers (from [`wave_tethers`] with
+    /// The Tethered Hall. `tethers`: this wave's tethers (from [`wave_tethers`] with
     /// `self.size`); `alive(e)`: is entity index `e` standing; `players`: in the zone now.
     pub fn link_tick(
         &mut self,
@@ -1082,18 +1056,6 @@ pub struct Outcome {
     /// 0..=100.
     pub bonus: u8,
     pub party: u8,
-}
-
-/// The time of a run whose clock another player kept (`theirs`), for somebody who was there for
-/// `present` seconds of it by their own. Theirs counts, as for everybody: a slow machine, or one
-/// that stood still for a moment, counts fewer seconds than passed. Only one that says hardly
-/// anything did is not believed, since a record of no time at all would stand for good.
-pub fn told_secs(theirs: f32, present: f32) -> f32 {
-    if theirs < present * 0.5 {
-        present - 2.0
-    } else {
-        theirs
-    }
 }
 
 impl Outcome {
@@ -1558,21 +1520,7 @@ mod tests {
     }
 
     #[test]
-    fn a_new_authority_that_came_late_is_told_of_the_run() {
-        let lobby = Run::new(TrialKind::Plates, V2::new(10.0, 20.0));
-        let mut running = lobby.clone();
-        running.phase = Phase::Running;
-        // It had begun afresh already.
-        assert!(lobby.believes(&running, false, false));
-        assert!(lobby.believes(&running, true, false));
-        // One who knows the run keeps their own: what others send may be a little old.
-        assert!(!running.believes(&running, false, false));
-        assert!(!running.believes(&lobby, false, false));
-        assert!(running.believes(&running, false, true), "the authority's");
-    }
-
-    #[test]
-    fn snapshots_round_trip_and_merge_forward() {
+    fn snapshots_round_trip() {
         let mut r = Run::new(TrialKind::Plates, V2::new(10.0, 20.0));
         r.phase = Phase::Running;
         r.secs = 42.5;
@@ -1584,27 +1532,6 @@ mod tests {
         assert_eq!(back.timers, vec![0.0, 1.25, 7.0]);
         assert_eq!(back.secs, r.secs);
         assert_eq!(back.open, r.open);
-        // The authority's clock wins (ours may have run ahead); counts only go up.
-        let mut mine = back.clone();
-        mine.secs = 50.0;
-        mine.falls = 3;
-        let mut stale = back.clone();
-        stale.secs = 20.0;
-        stale.falls = 1;
-        stale.party = 6;
-        mine.merge(&stale);
-        assert_eq!((mine.secs, mine.falls, mine.party), (20.0, 3, 6));
-        // A message from an earlier phase never takes the run back.
-        let mut lobby = back.clone();
-        lobby.phase = Phase::Lobby;
-        mine.merge(&lobby);
-        assert_eq!(mine.phase, Phase::Running);
-        let mut done = back.clone();
-        done.phase = Phase::Done;
-        mine.merge(&done);
-        assert_eq!(mine.phase, Phase::Done);
-        mine.merge(&stale);
-        assert_eq!(mine.phase, Phase::Done, "done stays done");
         assert!(
             Run::from_snap(&TrialSnap {
                 kind: 9,
@@ -1786,7 +1713,7 @@ mod tests {
         assert_eq!(waves, link_waves(2) as usize);
         assert_eq!(r.phase, Phase::Done);
         assert_eq!(r.bonus(), 85);
-        // A new authority continues the wave from the snapshot.
+        // Made again, the zone continues the wave from the snapshot.
         let mut a = running(TrialKind::Linked);
         for _ in 0..120 {
             a.link_tick(&slots, &|_| true, 3, dt);
@@ -1903,24 +1830,5 @@ mod tests {
         assert_eq!(clock(0.0), "0:00");
         assert_eq!(clock(61.4), "1:01");
         assert_eq!(clock(-3.0), "0:00");
-    }
-
-    #[test]
-    fn the_time_of_a_run_is_what_its_host_says_unless_that_is_absurd() {
-        // A host who lost 28 s to a slow machine: their time, as in their own results.
-        assert_eq!(told_secs(300.0, 328.0), 300.0);
-        assert_eq!(told_secs(300.0, 12.0), 300.0, "a late joiner");
-        assert_eq!(told_secs(170.0, 330.0), 170.0);
-        let of = |secs| Outcome {
-            kind: TrialKind::Plates,
-            secs,
-            falls: 0,
-            bonus: 100,
-            party: 2,
-        };
-        let (host, friend) = (of(300.0), of(told_secs(300.0, 328.0)));
-        assert_eq!((host.score(), host.rank()), (friend.score(), friend.rank()));
-        // A clock that stands still.
-        assert_eq!(told_secs(0.0, 330.0), 328.0);
     }
 }

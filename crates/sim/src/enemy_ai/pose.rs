@@ -1,6 +1,6 @@
 //! Which sheet row and which of its frames an enemy shows: a wind-up holds its drawn
 //! anticipation pose until the strike, and the strike goes on from there instead of playing the
-//! anticipation again. A pure function of the replicated brain state, so the authority and the
+//! anticipation again. A pure function of the replicated brain state, so the zone and the
 //! puppets show the same.
 //!
 //! Most sheets have a wind-up row of its own (played once, its last frame held). The others
@@ -430,7 +430,7 @@ mod tests {
         }
     }
 
-    /// A puppet (state from the wire) shows what the authority shows.
+    /// A puppet (state from the wire) shows what the zone shows.
     #[test]
     fn puppets_show_the_same_pose() {
         for k in &catalog().kinds {

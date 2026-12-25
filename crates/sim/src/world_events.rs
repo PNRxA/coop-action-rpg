@@ -5,7 +5,7 @@
 //!   the local clock solo) one event runs. Its kind, zone and start offset are a pure function
 //!   of the slot number, so every client on every world of a server agrees without messages,
 //!   and the announcement ("in a minute", "now") is local.
-//! - **Running it**: only while players are in the event's zone; that zone's enemy authority
+//! - **Running it**: only while players are in the event's zone; that zone's simulation
 //!   runs it (waves, the elite, progress) and shares its state (`GameEvent::WorldEventState`,
 //!   protocol v13). Everyone else, and a client that takes over, continues from that state.
 //! - **Progress only goes up** and nothing a player does can fail an event for others: it ends
@@ -404,14 +404,6 @@ impl Progress {
         false
     }
 
-    /// Takes over a state heard from the authority, keeping whichever is further along.
-    pub fn merge(&mut self, other: Progress) {
-        self.progress = self.progress.max(other.progress);
-        self.goal = self.goal.max(other.goal);
-        self.participants = self.participants.max(other.participants);
-        self.done |= other.done;
-    }
-
     pub fn fraction(&self) -> f32 {
         if self.goal == 0 {
             0.0
@@ -545,7 +537,7 @@ pub struct Site {
 }
 
 /// Seconds the hunt's quarry heads for each roam point (deterministic on the server clock,
-/// so a new authority sends it the same way).
+/// so a zone made again sends it the same way).
 pub const ROAM_SECS: u64 = 18;
 
 /// The roam point the quarry heads for at server time `now`.
@@ -1075,14 +1067,6 @@ mod tests {
         assert_eq!(p.goal, 20);
         p.grow(EventKind::Vigil, 1); // someone left: goal stays
         assert_eq!(p.goal, 20);
-        // A stale state from a previous authority can't roll progress back.
-        p.merge(Progress {
-            progress: 2,
-            goal: 10,
-            participants: 1,
-            done: false,
-        });
-        assert_eq!((p.progress, p.goal, p.participants), (4, 20, 3));
         assert!(p.add(100));
         assert!(p.done && p.progress == 20);
         assert!(!p.add(1), "finishing only happens once");

@@ -1221,7 +1221,7 @@ pub fn online_elite_seed(zone_seed: u64) -> u32 {
 }
 
 /// The number behind one (re)spawn's elite roll: the zone's elite seed (0 adds nothing), the
-/// zone's own seed, the spawner and its life count. Only the zone's authority rolls; everyone
+/// zone's own seed, the spawner and its life count. Only the zone's simulation rolls; everyone
 /// else is told (`EntityState::elite`).
 pub fn elite_roll(elite_seed: u32, zone: u32, spawner: u32, lives: u32) -> u32 {
     let fixed = mix(zone ^ spawner.wrapping_mul(0x9e37_79b9) ^ lives.wrapping_mul(0x85eb_ca6b));

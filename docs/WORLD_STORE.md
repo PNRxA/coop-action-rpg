@@ -11,7 +11,7 @@ the handshake `crates/protocol/src/secure.rs`; client `logic/custody.rs`, `logic
 
 ## What is stored
 
-Every row of the table in [ARCHITECTURE.md](ARCHITECTURE.md#authority-model):
+Every row of the table in [ARCHITECTURE.md](ARCHITECTURE.md#who-decides-what):
 
 | State | Stored by the server? |
 | --- | --- |

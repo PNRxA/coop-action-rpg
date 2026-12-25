@@ -53,7 +53,8 @@ one or two in it, 2% for one with eight. `Serving::content` gives the server the
 **Developer tools** are off for everybody, the host too, until the game says otherwise: `Control::set_dev_tools(DevTools::Off | HostOnly | Everyone)`,
 at any time and from any thread. The host is whoever came by the own door (so the developers' `bots` count as the host). Whom a change concerns is told at once
 (`Welcome::dev`, `ServerMsg::DevTools`); the server refuses commands for a zone from everybody else, and tells everybody who uses the tools
-(`ServerMsg::DevUsed`, once in five minutes for each). It remembers nothing of this: the game does, with the world.
+(`ServerMsg::DevUsed`, once in five minutes for each). It remembers nothing of this: the game does, with the world (`dev_tools` in `hosted.json`; the page to start hosting shows it and can change it before anybody
+is in). The world begins with *Off*. `--host-dev=off|host|everyone` sets it for tests.
 
 **No door is for web pages.** A page in any browser may connect to ports of its own computer: to both doors at the host's, and at a guest's to the
 port their tunnel begins at. A browser always sends the header `Origin` with that, and our game never does. So both doors, and the one for codes of a dedicated
@@ -112,8 +113,8 @@ worlds has asked for one, or for a password (`code#password` as everywhere). The
 
 **The host's window**, from the last row of the Party window (closing it leads back there): the code at 16 px, *Copy code*,
 *Hide code* (`****-****` in window, row and feed, for streams; copying gives it all the same; also in the settings, to be set before the first code is there), *New code* with its question, who is in with way and ping, *Remove*,
-*Close to new guests*, *Friends at most* while nobody is in, *Stop hosting* with its question. *Guests may use developer
-commands* is there only for a host who has the developer tools on. Going online never holds up the host. The row of the Party window says how it stands while that is open.
+*Close to new guests*, *Friends at most* while nobody is in, *Stop hosting* with its question. *Developer tools: Off / Only me /
+Everyone* goes on to the next at each press, and counts at once; F1 while they are off leads the host here. Going online never holds up the host. The row of the Party window says how it stands while that is open.
 
 | Lilypad says | Window | Feed, once |
 | --- | --- | --- |

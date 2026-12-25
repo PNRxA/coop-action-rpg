@@ -1,10 +1,10 @@
 //! Resting and the fallen: regular enemies stay dead until someone in the world rests
 //! (`GameEvent::WorldRested`), then come back where no player in the zone can see it happen.
 //!
-//! The zone's authority decides (like everything about enemies): each tick, an enemy a rest
+//! The zone's simulation decides (like everything about enemies): each tick, an enemy a rest
 //! called back ([`EnemyBrain::rest_pending`]) returns once its home is outside every player's
-//! view. The pending mark rides in the enemy snapshot (`EnemyAi::RESTED`), so it survives an
-//! authority hand-over; a zone that empties brings its pending enemies back for whoever enters
+//! view. The pending mark rides in the enemy snapshot (`EnemyAi::RESTED`), so it
+//! outlives the simulation; a zone that empties brings its pending enemies back for whoever enters
 //! next.
 //!
 //! [`EnemyBrain::rest_pending`]: super::enemy_ai::EnemyBrain::rest_pending

@@ -410,7 +410,7 @@ fn the_snuffer_darkens_the_hall_until_struck_three_times() {
     b.take_hit_from(1, SIDE);
     assert_eq!((dark_left(&b), b.mode), (0.0, Mode::Stunned));
 
-    // Left alone it lasts five seconds, for a new authority too.
+    // Left alone it lasts five seconds, for a zone made again too.
     let mut b = awake("snuffer");
     at_own(&mut b, t, 2.0);
     let mut c = puppet(&b);

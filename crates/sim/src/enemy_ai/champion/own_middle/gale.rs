@@ -155,7 +155,7 @@ impl Hooks for Tether {
 }
 
 /// The Weathercock. `meter`: bit 7 set: the wind blows to the right; the rest: tenths of a second
-/// until it turns. `mini.a` (authority): the part of a tenth.
+/// until it turns. `mini.a` (simulation): the part of a tenth.
 pub(super) struct Vane;
 
 /// The wind turns this often (tenths of a second).
@@ -340,7 +340,7 @@ impl Hooks for Banner {
     }
 }
 
-/// The Held Breath. `meter`: how full it is, percent; `mini.a` (authority): the part of one.
+/// The Held Breath. `meter`: how full it is, percent; `mini.a` (simulation): the part of one.
 pub(super) struct Breath;
 
 /// Percent a second it takes in.
@@ -405,7 +405,7 @@ impl Hooks for Breath {
 }
 
 /// Saint Nobody. `meter`: low half: hands that float round it; high half: hands lost for good.
-/// `r`: hands of this throw still to go. `mini.a` (authority) 1: it has knelt and not made a move since;
+/// `r`: hands of this throw still to go. `mini.a` (simulation) 1: it has knelt and not made a move since;
 /// till then it doesn't let go of its last hand, so it gets one in between any two kneels.
 pub(super) struct Hands;
 

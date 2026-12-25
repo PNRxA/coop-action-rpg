@@ -4,7 +4,7 @@
 //!   keeps its distance when it is alone.
 //! - **Splice**: whirls its thread (`Windup`), then ties it to that foe (`Attack`). While the line
 //!   holds (`r` = 1, the friend's entity id in `aim`: [`link`]) every hit on that foe does only
-//!   [`TIED_PCT`] %. Each client works out who is tied from this replicated state, the authority
+//!   [`TIED_PCT`] %. Each client works out who is tied from this replicated state, the zone
 //!   applies it ([`EnemyBrain::tied`]).
 //! - **Any** hit on the splicer (one an elite's shield absorbs too), or more than `snap_range` px
 //!   between the two, snaps it: it stands there tangled (`Recover`). Bosses and other splicers are

@@ -59,7 +59,7 @@ const WAVE_SPEED: f32 = 150.0;
 /// A leaper steers this fast at most.
 const MAX_VX: f32 = 320.0;
 
-/// What only the authority keeps between ticks (a new one starts afresh).
+/// What only the zone keeps between ticks (a new one starts afresh).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Local {
     /// Seconds until each move may be used again.

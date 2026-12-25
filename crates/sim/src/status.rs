@@ -1,7 +1,7 @@
 //! Status effects on players and enemies: burn, chill, poison, stagger, shielded, haste.
 //!
-//! A [`StatusSet`] is owned by whoever simulates the bearer (the local player's own client; an
-//! enemy's zone authority). Others only see the replicated bit mask (`PlayerState::status`,
+//! A [`StatusSet`] is owned by whoever simulates the bearer (the local player's own client; the
+//! zone for its foes). Others only see the replicated bit mask (`PlayerState::status`,
 //! `EntityState::status`) and draw icons/tints from it ([`StatusSet::from_mask`]).
 
 use std::collections::BTreeMap;
@@ -365,7 +365,7 @@ impl StatusSet {
                 (Some(&t), Some(&p)) if t > 0 => (f32::from(t) / 10.0, i32::from(p)),
                 _ => (tail_secs, dot_power),
             };
-            // Durations are already boss-scaled on the old authority.
+            // Durations are already boss-scaled.
             s.apply(def, t, p, false);
         }
         s
@@ -495,7 +495,7 @@ mod tests {
 
     #[test]
     fn wire_round_trip_keeps_durations_and_power() {
-        // Regression: a new authority used to restart enemy statuses as 1 s tails.
+        // Regression: a zone made again used to restart enemy statuses as 1 s tails.
         let mut s = StatusSet::default();
         s.apply(def(StatusKind::Burn), 6.0, 3, false);
         s.apply(def(StatusKind::Poison), 8.0, 2, false);

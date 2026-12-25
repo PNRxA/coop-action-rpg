@@ -59,7 +59,7 @@ pub struct Answers {
 }
 
 impl Answers {
-    /// Blows of one player we settle as a zone's authority. A whirl among forty foes is 400 in
+    /// Blows of one player we settle as a zone's simulation. A whirl among forty foes is 400 in
     /// half a second, and nobody goes on like that; the server minds a sender from 1000 messages a
     /// second on.
     pub const fn hits() -> Self {

@@ -175,7 +175,7 @@ pub fn place_near(zone: &ZoneDef, from: V2) -> Option<V2> {
 
 /// Which spawner's foe is a rare one this time, and which: `spots` are the candidates (entity ids of
 /// ordinary foes that stand on a floor), `biome` the zone's. `seed` must differ from session to
-/// session and from rest to rest. Only the zone's authority rolls; the others see the kind.
+/// session and from rest to rest. Only the zone rolls; the players see the kind.
 pub fn rare_roll(seed: u32, spots: &[u32], biome: &str) -> Option<(u32, &'static EnemyDef)> {
     let kinds: Vec<&EnemyDef> = catalog()
         .kinds

@@ -3,7 +3,7 @@
 //! what an ability leaves in the world (projectiles, areas, the lure decoy).
 //!
 //! The caster's client simulates its effects and detects their hits on the enemies it displays;
-//! the hits go through the normal enemy-hit path (`EntityHit` / `EntityHitStatus` → authority →
+//! the hits go through the normal enemy-hit path (`GameEvent::Hit` → the zone →
 //! `HitResolved`). Other clients replay the same effects cosmetically from `AbilityCast`.
 
 use std::collections::{BTreeMap, BTreeSet};

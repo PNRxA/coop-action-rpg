@@ -1,6 +1,6 @@
 //! Enemy projectiles (globs, orbs, shockwaves, falling shards, blasts): pure flight math.
 //!
-//! The zone's enemy authority fires a projectile (`GameEvent::ProjectileFired`) and every client
+//! The zone fires a projectile (`GameEvent::ProjectileFired`) and every client
 //! simulates it from the same initial conditions, so nothing else needs replicating. Each client
 //! checks its own character against projectiles (victim-authoritative damage) and anyone can
 //! strike a strikable one down with a slash (`GameEvent::ProjectileGone`).

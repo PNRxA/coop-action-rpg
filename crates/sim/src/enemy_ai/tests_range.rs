@@ -317,7 +317,7 @@ fn a_leap_is_telegraphed_and_survives_a_hand_over() {
         w.step(&mut b, &[from]);
         if b.phase == LEAP {
             wind += u32::from(b.mode == Mode::Windup);
-            // A new authority every other tick.
+            // A zone made again every other tick.
             let mut next = brain("shellgrub");
             next.facing = b.facing;
             next.restore(&b.wire());

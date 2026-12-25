@@ -99,14 +99,14 @@ crits times Max HP behind Defence: four times both make a blow worth twice as mu
   blow that looked good now and then being dodged.
 - **A round is decided by two words.** Whoever's round is over (light out, too long outside, time up, or the other one says it is
   over) says the light they have left, and has no more to lose in it. Both hear both words and work out the result alike. Two who put each other out
-  at once both say 0: drawn. There is no referee, so nothing hangs on the zone's authority.
+  at once both say 0: drawn. There is no referee.
 - **`State`** carries everything (rules, ring, phase, light, all words so far, the strength of the character). Each says theirs on
-  every change, once a second, when somebody comes in and when the zone's authority changes. Watchers and late joiners build ring, strip and the
+  every change, once a second and when somebody comes in. Watchers and late joiners build ring, strip and the
   feed's lines from it alone (`logic/duel/watch.rs`).
 - Nothing heard for 6 s breaks a duel off.
 - One side can miss an end that the other one had (a connection that dies with the last word on it): then one tally has the duel and the other doesn't. Both winning
   is impossible, whatever is late, lost or cut off (`logic/duel/tests.rs`).
-- **Foes** don't look at duellists: the zone's authority leaves out whoever is in a duel by the word of both, as long as they are at the
+- **Foes** don't look at duellists: the zone leaves out whoever is in a duel (`PlayerState::flags`, SPARED), as long as they are at the
   ring (three tiles around it): a duel is no way past them. If something real hurts one
   all the same, that is real and the duel is off.
 
@@ -136,7 +136,7 @@ The tally is `Character::duels`, a defaulted field. The one function that leaves
   or is cut after any of the first 90; the ring in made-up levels and in the hub; judging; asking; watchers; the weights.
 - `cargo test -p coop-server --test relay duels`: who gets which message.
 - Smoke stages: `duel` (best of three, a watcher, everything as before), `duel-styles` (bow, focuses, abilities against a blade; both logs agree on
-  every blow), `duel-refused`, `duel-leaves` (walks out, gives up, killed, frozen, server gone), `duel-authority`, `duel-input` (real keys and
+  every blow), `duel-refused`, `duel-leaves` (walks out, gives up, killed, frozen, server gone), `duel-goes-on`, `duel-input` (real keys and
   a gamepad). The menu, the rules, the card and the strip are in the UI tour.
 - `--duel-test=ask,with:Bryn,light,three` and `--duel-test=accept` make two bots fight ([DEVELOPMENT.md](DEVELOPMENT.md#bots-and-self-tests));
   every step is logged as `[duel] ...`.

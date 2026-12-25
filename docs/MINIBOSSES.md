@@ -28,9 +28,9 @@ lodgings), and three rare creatures per biome.
   is never the best way to earn (`a_repeat_mini_boss_is_no_farm`).
 - They stand on the map from the first time a character has met (struck) one: a mark, greyed and ticked once beaten. The pointer over it says
   its name; the legend's first line names the one of the zone one is in, Left / Right goes on to the next, and at a waypoint it is the chosen place's.
-- **Rare foes** stand in for an ordinary one. The zone's authority rolls when it starts the zone afresh (a new session, or after a rest) and
+- **Rare foes** stand in for an ordinary one. The zone rolls when it starts afresh (a new session, or after a rest) and
   when a rest brings an ordinary foe back: at most one rare in a zone. What it is travels in the snapshot (`EntityState::kind`), so late
-  joiners and a new authority have the same. It glints, and makes a sound of its own every few seconds.
+  joiners have the same. It glints, and makes a sound of its own every few seconds.
   - *flee*: runs from whoever comes near, faster than a run but not than a dash, along the floor and up ledges; it tires. After 25 s in
     sight it is gone (no reward).
   - *hide*: looks like scenery; opens up now and then to peek and shuts when someone looks its way close by; only open it can be hurt

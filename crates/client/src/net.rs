@@ -16,8 +16,8 @@ use std::time::{Duration, Instant};
 
 use coop_protocol::secure::{Channel, Joining, checked};
 use coop_protocol::{
-    Binding, ClientMsg, EntityState, PROTOCOL_VERSION, PlayerKey, PlayerState, ServerMsg, decode,
-    encode, normalize_player_name, normalize_world_code,
+    Binding, ClientMsg, PROTOCOL_VERSION, PlayerKey, PlayerState, ServerMsg, decode, encode,
+    normalize_player_name, normalize_world_code,
 };
 use futures_util::{SinkExt, StreamExt};
 use tokio::sync::{mpsc as tmpsc, watch};
@@ -121,7 +121,6 @@ pub fn conditions() -> Conditions {
 enum Outgoing {
     Msg(Box<ClientMsg>),
     State(PlayerState),
-    Entities(Vec<EntityState>),
 }
 
 /// Both directions of a connection under simulated conditions (game thread).
@@ -267,7 +266,6 @@ impl Inbox {
 pub struct NetClient {
     reliable: tmpsc::UnboundedSender<ClientMsg>,
     state: watch::Sender<Option<PlayerState>>,
-    entities: watch::Sender<Option<Vec<EntityState>>>,
     events: mpsc::Receiver<Costed>,
     unread: Arc<AtomicUsize>,
     /// Joined by code: the server is asked for signs of life.
@@ -304,7 +302,6 @@ impl NetClient {
         let by_code = matches!(opening, Opening::Ask { .. });
         let (reliable_tx, reliable_rx) = tmpsc::unbounded_channel();
         let (state_tx, state_rx) = watch::channel(None);
-        let (entities_tx, entities_rx) = watch::channel(None);
         let (event_tx, event_rx) = mpsc::channel();
         let unread = Arc::new(AtomicUsize::new(0));
         let heard = Arc::new(Heard::new());
@@ -328,8 +325,7 @@ impl NetClient {
                         return;
                     }
                 };
-                let reason =
-                    rt.block_on(run(url, opening, reliable_rx, state_rx, entities_rx, inbox));
+                let reason = rt.block_on(run(url, opening, reliable_rx, state_rx, inbox));
                 let _ = event_tx.send((0, NetEvent::Disconnected(reason)));
             });
         let (thread, events) = match spawn {
@@ -344,7 +340,6 @@ impl NetClient {
         Self {
             reliable: reliable_tx,
             state: state_tx,
-            entities: entities_tx,
             events,
             unread,
             heard,
@@ -374,11 +369,6 @@ impl NetClient {
         self.outgoing(Class::Latest(0), Outgoing::State(state));
     }
 
-    /// Publishes entity snapshot (latest-wins). Only relayed if we are the authority.
-    pub fn send_entities(&self, states: Vec<EntityState>) {
-        self.outgoing(Class::Latest(1), Outgoing::Entities(states));
-    }
-
     fn outgoing(&self, class: Class, out: Outgoing) {
         let c = conditions();
         if c.off() && self.sim.borrow().is_none() {
@@ -395,18 +385,13 @@ impl NetClient {
             Outgoing::Msg(m) => {
                 if matches!(*m, ClientMsg::SetZone { .. }) {
                     // What was said last of the old zone and is not sent yet never is: sent after
-                    // this, the server would take it for the new one (where we stand, and the
-                    // health of its foes).
+                    // this, the server would take it for the new one (where we stand).
                     let _ = self.state.send(None);
-                    let _ = self.entities.send(None);
                 }
                 let _ = self.reliable.send(*m);
             }
             Outgoing::State(s) => {
                 let _ = self.state.send(Some(s));
-            }
-            Outgoing::Entities(e) => {
-                let _ = self.entities.send(Some(e));
             }
         }
     }
@@ -534,7 +519,6 @@ async fn run(
     opening: Opening,
     mut reliable: tmpsc::UnboundedReceiver<ClientMsg>,
     mut state: watch::Receiver<Option<PlayerState>>,
-    mut entities: watch::Receiver<Option<Vec<EntityState>>>,
     inbox: Inbox,
 ) -> String {
     install_tls_provider();
@@ -760,11 +744,6 @@ async fn run(
                 let s = *state.borrow_and_update();
                 if let Some(s) = s { send!(ClientMsg::State(s)); }
             }
-            changed = entities.changed() => {
-                if changed.is_err() { return "client dropped".into(); }
-                let e = entities.borrow_and_update().clone();
-                if let Some(e) = e { send!(ClientMsg::EntityStates(e)); }
-            }
         }
     }
 }
@@ -944,12 +923,10 @@ mod tests {
     fn nothing_of_the_old_zone_is_sent_after_leaving_it() {
         let (reliable, mut sent) = tmpsc::unbounded_channel();
         let (state, state_rx) = watch::channel(None);
-        let (entities, entities_rx) = watch::channel(None);
         let (_events_tx, events) = mpsc::channel();
         let c = NetClient {
             reliable,
             state,
-            entities,
             events,
             unread: Default::default(),
             heard: None,
@@ -957,14 +934,13 @@ mod tests {
             sim: RefCell::default(),
         };
         c.hand_over(Outgoing::State(PlayerState::default()));
-        c.hand_over(Outgoing::Entities(Vec::new()));
         c.hand_over(Outgoing::Msg(Box::new(ClientMsg::Clock { sent: 1.0 })));
-        assert!(state_rx.borrow().is_some() && entities_rx.borrow().is_some());
+        assert!(state_rx.borrow().is_some());
         c.hand_over(Outgoing::Msg(Box::new(ClientMsg::SetZone {
             zone: "a".into(),
             visitor: Default::default(),
         })));
-        assert!(state_rx.borrow().is_none() && entities_rx.borrow().is_none());
+        assert!(state_rx.borrow().is_none());
         c.hand_over(Outgoing::State(PlayerState::default()));
         assert!(state_rx.borrow().is_some(), "the new zone's are");
         assert!(matches!(sent.try_recv(), Ok(ClientMsg::Clock { .. })));

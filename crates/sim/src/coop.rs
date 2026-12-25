@@ -39,9 +39,9 @@ pub fn rescale_hp(hp: i32, old_max: i32, new_max: i32) -> i32 {
 
 pub use coop_protocol::HitStatus;
 
-/// Kill numbering per entity. The authority numbers each death of an entity (1, 2, ...); every
+/// Kill numbering per entity. The zone numbers each death of an entity (1, 2, ...); every
 /// client records the numbers it has seen, so a kill is counted exactly once everywhere and a
-/// new authority continues the sequence.
+/// zone made again continues the sequence.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct KillBook {
     last: HashMap<EntityId, u32>,
@@ -57,7 +57,7 @@ impl KillBook {
         n
     }
 
-    /// Any client: records a kill reported by the authority. Returns false for a duplicate.
+    /// Any client: records a kill reported by the zone. Returns false for a duplicate.
     pub fn observe(&mut self, entity: EntityId, kill_no: u32) -> bool {
         let last = self.last.entry(entity).or_insert(0);
         if kill_no <= *last {
@@ -228,7 +228,7 @@ mod tests {
         assert!(!peer.observe(e, 1), "duplicate");
         assert!(peer.observe(e, 2));
         assert_eq!(peer.total, 2);
-        // A peer that becomes authority continues the numbering.
+        // A zone made again continues the numbering.
         assert_eq!(peer.next(e), 3);
     }
 

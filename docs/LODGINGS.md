@@ -181,8 +181,8 @@ characters show what they already did. Up at the board lists them with their pla
 - A room is an instanced zone, `lodge-p<16 hex>` after who its owner is to the world (`PublicId`:
   the same on every visit), or `lodge-<player id, hex>` for a player without an identity (solo:
   `lodge-0`), built from `levels/lodgings/lodge.zone` on every client, like the Sounding's rooms
-  and trial runs: not in the world graph, never saved as the last zone, not on the map. Zone
-  authority and interest management work as for any zone (there are no enemies).
+  and trial runs: not in the world graph, never saved as the last zone, not on the map.
+  Interest management works as for any zone (there are no enemies).
 
 ## Economy (no new grind, nothing to resell)
 

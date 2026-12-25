@@ -363,7 +363,7 @@ fn driplurk_knocked_off_its_ceiling_falls() {
 
 #[test]
 fn wire_round_trip_continues_the_fight_on_a_new_authority() {
-    // Mid-windup hand-over: the new authority's lunge comes on the same schedule.
+    // Mid-windup hand-over: after it the lunge comes on the same schedule.
     let mut a = brain("shellgrub");
     let mut sim = Sim::at(V2::ZERO);
     let target = [V2::new(30.0, 0.0)];
@@ -1115,7 +1115,7 @@ fn dead_and_called_back_survive_hand_over_and_zone_memory() {
     assert!(!a.alive());
     let w = a.wire();
     assert!(w.t < 0.0 && w.k == 0, "no countdown on the wire: {w:?}");
-    // The next authority, after the zone sat empty for far longer than the old timer.
+    // Made again after the zone sat empty for far longer than the old timer.
     let mut b = adopt("anvilback", &w);
     let empty = 50.0 * 60.0;
     b.set_respawn_in((b.respawn_in() - empty).max(0.0));
@@ -1125,7 +1125,7 @@ fn dead_and_called_back_survive_hand_over_and_zone_memory() {
     // A puppet counts nothing down either.
     b.tick_puppet(1000.0);
     assert!(b.respawn_in().is_infinite());
-    // Called back but not returned yet: the next authority knows, through two hand-overs.
+    // Called back but not returned yet: the zone made again knows, through two hand-overs.
     b.rest();
     let w = b.wire();
     assert_eq!(w.k, EnemyAi::RESTED);
