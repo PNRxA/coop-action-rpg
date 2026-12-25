@@ -726,15 +726,35 @@ pub enum Trip {
 #[derive(Default)]
 pub(crate) struct Trips {
     any: AtomicBool,
-    list: Mutex<Vec<(String, Trip)>>,
+    list: Mutex<Vec<Tripped>>,
+}
+
+struct Tripped {
+    /// The zone's name, or how it begins and a `*`.
+    zone: String,
+    trip: Trip,
+    /// Steps before that.
+    after: u32,
+}
+
+impl Tripped {
+    fn is(&self, zone: &str) -> bool {
+        let start = self.zone.strip_suffix('*');
+        start.map_or(self.zone == zone, |s| zone.starts_with(s))
+    }
 }
 
 impl Trips {
-    pub fn set(&self, zone: &str, trip: Trip) {
+    pub fn set(&self, zone: &str, trip: Trip, after: Duration) {
         let mut list = lock(&self.list);
-        list.retain(|(z, _)| z != zone);
+        list.retain(|t| t.zone != zone);
         if trip != Trip::Panic(0) {
-            list.push((zone.to_owned(), trip));
+            let after = after.as_secs_f64() * STEPS_PER_SEC as f64;
+            list.push(Tripped {
+                zone: zone.to_owned(),
+                trip,
+                after: after as u32,
+            });
         }
         self.any.store(true, Ordering::Release);
     }
@@ -744,15 +764,19 @@ impl Trips {
             return;
         }
         let mut list = lock(&self.list);
-        let Some(n) = list.iter().position(|(z, _)| z == zone) else {
+        let Some(n) = list.iter().position(|t| t.is(zone)) else {
             return;
         };
-        let trip = list[n].1;
+        if list[n].after > 0 {
+            list[n].after -= 1;
+            return;
+        }
+        let trip = list[n].trip;
         match trip {
             Trip::Panic(1) | Trip::Hang(_) => {
                 list.swap_remove(n);
             }
-            Trip::Panic(left) => list[n].1 = Trip::Panic(left.saturating_sub(1)),
+            Trip::Panic(left) => list[n].trip = Trip::Panic(left.saturating_sub(1)),
             Trip::Slow(_) => {}
         }
         drop(list);
