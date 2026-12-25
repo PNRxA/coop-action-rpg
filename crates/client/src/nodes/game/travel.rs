@@ -2813,11 +2813,9 @@ impl Game {
         for shot in s.enc.shots.iter() {
             let p = &shot.p;
             l.seen.push(p.pos);
-            // (Those still hanging in the air as well. Less than all: no black hole in bright air.)
-            l.clear.push(Clear {
-                most: 0.9,
-                ..Clear::new(p.pos, p.size * 0.5, 34.0 + p.size.x.max(p.size.y) * 0.5)
-            });
+            // (Those still hanging in the air as well.)
+            let room = 34.0 + p.size.x.max(p.size.y) * 0.5;
+            l.clear.push(Clear::aloft(p.pos, p.size * 0.5, room));
         }
         for t in trial_lights.into_iter().chain(lodge_lights).chain(beacon) {
             l.push(t);
@@ -2900,7 +2898,11 @@ impl Game {
                 l.bodies.push((e.feet(), V2::ZERO));
                 let room = body.size.x.max(body.size.y) * 0.5 + 32.0;
                 let half = body.size * 0.5;
-                l.clear.push(Clear::new(body.pos + half, half, room));
+                l.clear.push(if b.def.flies() {
+                    Clear::aloft(body.pos + half, half, room)
+                } else {
+                    Clear::new(body.pos + half, half, room)
+                });
             }
             if e.is_boss() {
                 use crate::logic::enemy_ai::{beacon, scales};
