@@ -98,7 +98,7 @@ mod tests {
         use sha2::Digest;
         const PINNED: (u16, &str) = (
             31,
-            "de92f2d8ec5b590e3b6fdd7ab9c857399590e916479df1da224fed76e7d77d04",
+            "54c7056172da93ffdb4194c0f8aa55042ab8b0adc5f6fbe12d9f7bab5a0ec38c",
         );
         let key = PlayerKey([3; 32]);
         let t = Transcript::of(b"hello", b"prove");
@@ -145,6 +145,7 @@ mod tests {
                     world: Some(HostKey([2; 32]).sign(secure::Role::World, &t)),
                 })),
                 dusk: 2,
+                dev: false,
             })),
         ] {
             let f = f.unwrap();
@@ -846,6 +847,7 @@ mod tests {
                 })
             }),
             dusk: 3,
+            dev: false,
         }));
         roundtrip(ServerMsg::Rejected(RejectReason::WrongWay));
         roundtrip(ServerMsg::Rejected(RejectReason::VersionMismatch {
@@ -939,7 +941,10 @@ mod tests {
                 event,
             });
         }
-        roundtrip(ClientMsg::SetZone { zone: "hub".into() });
+        roundtrip(ClientMsg::SetZone {
+            zone: "hub".into(),
+            visitor: Default::default(),
+        });
         roundtrip(ServerMsg::ZoneWelcome(ZoneWelcome {
             zone: "hub".into(),
             authority: PlayerId(3),
@@ -953,6 +958,11 @@ mod tests {
                 value: vec![1, 2],
                 until_rest: true,
             }],
+            scale: 1,
+            shots: vec![],
+            trial: None,
+            event: None,
+            stale: false,
         }));
         roundtrip(ServerMsg::Party {
             members: vec![PartyMember {

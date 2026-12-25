@@ -1106,6 +1106,7 @@ impl Hub {
                 who: who_here.player,
                 proof,
                 dusk,
+                dev: false,
             });
             if let Some(b) = frame(&welcome) {
                 outbox.push_reliable(b);
@@ -1184,6 +1185,11 @@ impl Hub {
             empty_secs,
             seed: z.seed,
             memos: z.memos.clone(),
+            scale: 1,
+            shots: vec![],
+            trial: None,
+            event: None,
+            stale: false,
         });
         if let Some(b) = frame(&welcome) {
             outbox.reset_states_then_push(b);
@@ -1427,7 +1433,10 @@ impl Hub {
                     world.pass_on_in(&zone, from, Cause::Own, &b);
                 }
             }
-            ClientMsg::SetZone { zone: to } => {
+            ClientMsg::SetZone {
+                zone: to,
+                visitor: _,
+            } => {
                 let to = normalize_zone(&to);
                 self.set_zone(world, world_code, from, &to);
             }
@@ -1443,6 +1452,7 @@ impl Hub {
             ClientMsg::Store(req) => self.store_request(world, world_code, from, req),
             ClientMsg::StoreConfirm { ids } => self.store_confirm(world, world_code, from, ids),
             ClientMsg::StoreLook { place, watch } => Self::look(world, from, place, watch),
+            ClientMsg::DevUsed => {}
             ClientMsg::ZoneMemo(memo) => Self::memo(world, from, &zone, memo),
             ClientMsg::KeepLodging(layout) => self.keep_lodging(world, world_code, from, layout),
             ClientMsg::KnockStored { owner } => Self::knock_stored(world, from, owner),
@@ -2008,7 +2018,14 @@ mod tests {
         };
         let go = |id, zone: &str| {
             let zone = zone.to_owned();
-            hub.handle("w", id, ClientMsg::SetZone { zone });
+            hub.handle(
+                "w",
+                id,
+                ClientMsg::SetZone {
+                    zone,
+                    visitor: Default::default(),
+                },
+            );
         };
         let (friend, outbox) = join();
         go(friend, "hub");

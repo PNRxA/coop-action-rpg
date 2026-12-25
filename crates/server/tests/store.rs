@@ -126,6 +126,7 @@ impl Client {
                 who: PublicId::NONE,
                 proof: None,
                 dusk: 0,
+                dev: false,
             },
             channel: None,
         };
@@ -223,7 +224,11 @@ impl Client {
     }
 
     async fn enter(&mut self, zone: &str) -> ZoneWelcome {
-        self.send(ClientMsg::SetZone { zone: zone.into() }).await;
+        self.send(ClientMsg::SetZone {
+            zone: zone.into(),
+            visitor: Default::default(),
+        })
+        .await;
         self.until(|m| match m {
             ServerMsg::ZoneWelcome(z) if z.zone == zone => Some(z),
             _ => None,
@@ -1109,7 +1114,11 @@ async fn a_key_heard_elsewhere_opens_nothing() {
     .await;
     let j = Joining::new(hello, secret(1)).unwrap();
     turned_away(&s, j.hello().to_vec(), |_| {
-        encode(&ClientMsg::SetZone { zone: "hub".into() }).unwrap()
+        encode(&ClientMsg::SetZone {
+            zone: "hub".into(),
+            visitor: Default::default(),
+        })
+        .unwrap()
     })
     .await;
     let mut a = Client::join(&s, 2).await;

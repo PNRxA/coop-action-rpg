@@ -975,6 +975,15 @@ pub struct ZoneWelcome {
     pub seed: u64,
     /// What the zone's authorities asked the server to remember ([`crate::ClientMsg::ZoneMemo`]).
     pub memos: Vec<ZoneMemo>,
+    // ---- Protocol v31: the server simulates the zones ----
+    /// How many players its foes are scaled for.
+    pub scale: u8,
+    /// Shots of foes in the air.
+    pub shots: Vec<ShotSnap>,
+    pub trial: Option<TrialSnap>,
+    pub event: Option<EventSnap>,
+    /// An abandoned trial: it can't go on.
+    pub stale: bool,
 }
 
 /// Server's answer to a successful `Hello`.
@@ -1005,6 +1014,9 @@ pub struct Welcome {
     // ---- After protocol v28: darker worlds (docs/DUSK.md) ----
     /// How dark this world is, 0 (as usual) to [`crate::store::MAX_DUSK`].
     pub dusk: u8,
+    // ---- Protocol v31 ----
+    /// You may use the developer tools here (`ServerMsg::DevTools` when that changes).
+    pub dev: bool,
 }
 
 /// Why a world stays as dark as it is ([`ServerMsg::DuskRefused`]). Append only.
@@ -1072,7 +1084,7 @@ pub enum ClientMsg {
     // ---- Protocol v3 ----
     /// Move to another zone of the same world on this connection (in-place; no reconnect).
     /// Answered with `ServerMsg::ZoneWelcome`. Clients start in zone `""`.
-    SetZone { zone: String },
+    SetZone { zone: String, visitor: Visitor },
     // ---- Protocol v21 ----
     /// Asks for the server's clock (`ServerMsg::Clock`); `sent` comes back untouched.
     Clock { sent: f64 },
@@ -1123,6 +1135,10 @@ pub enum ClientMsg {
     SetDusk { step: u8 },
     /// The sender is in a fight now, or no longer. Sent when it changes.
     Fighting(bool),
+    // ---- Protocol v31 ----
+    /// The sender used the developer tools in a way that only touches their own character. (Commands
+    /// for the zone are `GameEvent::Dev`; the server sees those itself.)
+    DevUsed,
 }
 
 /// Server → client.
@@ -1236,6 +1252,16 @@ pub enum ServerMsg {
         by: String,
     },
     DuskRefused(DuskRefusal),
+    // ---- Protocol v31 ----
+    /// You may use the developer tools in this world from now on, or no longer.
+    DevTools {
+        allowed: bool,
+    },
+    /// Somebody uses the developer tools. Once for each player and a while.
+    DevUsed {
+        id: PlayerId,
+        name: String,
+    },
 }
 
 impl ClientMsg {

@@ -954,6 +954,7 @@ impl Game {
             godot_print!("[net] SetZone -> '{id}'");
             s.send(ClientMsg::SetZone {
                 zone: wire_zone(id),
+                visitor: Default::default(),
             });
             s.zone.awaiting_welcome = true;
             (s.zone.seed, s.zone.memos) = Default::default();

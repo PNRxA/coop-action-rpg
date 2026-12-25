@@ -155,6 +155,7 @@ async fn main() -> anyhow::Result<()> {
             };
             let zone = ClientMsg::SetZone {
                 zone: "rootwound".into(),
+                visitor: Default::default(),
             };
             // The hello, the proof the server asks for, the zone.
             let joining = Joining::new(hello, key).unwrap();

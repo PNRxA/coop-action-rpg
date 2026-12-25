@@ -419,6 +419,11 @@ fn a_zone_is_entered_with_bad_floats_in_it() {
             empty_secs,
             seed: 1,
             memos: Vec::new(),
+            scale: 1,
+            shots: vec![],
+            trial: None,
+            event: None,
+            stale: false,
         })
     };
     for (said, taken) in [(f32::NAN, 0.0), (-1.0, 0.0), (90.0, 90.0), (3e8, FAR)] {

@@ -73,7 +73,10 @@ async fn cycle(url: &str, i: u64, how: u64, linger: Duration, fails: &AtomicU64)
         let mut out = Vec::new();
         if n.is_multiple_of(20) {
             let z = ZONES[((i + n / 20) % ZONES.len() as u64) as usize];
-            out.push(ClientMsg::SetZone { zone: z.into() });
+            out.push(ClientMsg::SetZone {
+                zone: z.into(),
+                visitor: Default::default(),
+            });
         }
         out.push(ClientMsg::State(PlayerState {
             pos: [(n % 300) as f32, 100.0],

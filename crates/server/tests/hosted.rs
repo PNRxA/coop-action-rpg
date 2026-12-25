@@ -732,7 +732,10 @@ async fn stopping_waits_for_nobody() {
     let s = Hosted::new("stop").await;
     let mut host = s.host().await;
     let zone = "mossgate_walk";
-    let enter = || ClientMsg::SetZone { zone: zone.into() };
+    let enter = || ClientMsg::SetZone {
+        zone: zone.into(),
+        visitor: Default::default(),
+    };
     host.send(enter()).await;
     let _silent = TcpStream::connect(s.door).await.unwrap();
     let _no_hello = connect(s.door).await.unwrap();

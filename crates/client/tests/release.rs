@@ -152,7 +152,10 @@ fn a_world_hosted_with_the_first_release_goes_on() {
     });
     assert_eq!((market.goods.len(), market.goods[0].price), (1, 900));
     let enter_zone = |net: &NetClient, zone: &str| {
-        net.send(ClientMsg::SetZone { zone: zone.into() });
+        net.send(ClientMsg::SetZone {
+            zone: zone.into(),
+            visitor: Default::default(),
+        });
         until(net, "the zone", |m| match m {
             ServerMsg::ZoneWelcome(z) if z.zone == zone => Some(z.clone()),
             _ => None,

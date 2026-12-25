@@ -2101,6 +2101,8 @@ impl Game {
             | ServerMsg::Shelf { .. }
             | ServerMsg::StoreChanged(_)
             | ServerMsg::ZoneMemo(_)
+            | ServerMsg::DevTools { .. }
+            | ServerMsg::DevUsed { .. }
             | ServerMsg::StoredLodging { .. }
             | ServerMsg::WorldPage(_)
             | ServerMsg::Market(_)

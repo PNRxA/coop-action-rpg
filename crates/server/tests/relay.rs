@@ -301,7 +301,11 @@ async fn the_reason_arrives_though_the_client_goes_on_talking() {
     })
     .await;
     tokio::time::sleep(Duration::from_millis(100)).await;
-    c.send(ClientMsg::SetZone { zone: "hub".into() }).await;
+    c.send(ClientMsg::SetZone {
+        zone: "hub".into(),
+        visitor: Default::default(),
+    })
+    .await;
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(matches!(c.recv().await, ServerMsg::Rejected(_)));
     while let Some(m) = c.ws.next().await {
@@ -534,7 +538,11 @@ fn ping(kind: u8) -> GameEvent {
 }
 
 async fn set_zone(c: &mut TestClient, zone: &str) -> ZoneWelcome {
-    c.send(ClientMsg::SetZone { zone: zone.into() }).await;
+    c.send(ClientMsg::SetZone {
+        zone: zone.into(),
+        visitor: Default::default(),
+    })
+    .await;
     match c
         .recv_until(|m| matches!(m, ServerMsg::ZoneWelcome(_)))
         .await

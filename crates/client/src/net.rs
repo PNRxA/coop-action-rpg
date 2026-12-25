@@ -962,6 +962,7 @@ mod tests {
         assert!(state_rx.borrow().is_some() && entities_rx.borrow().is_some());
         c.hand_over(Outgoing::Msg(Box::new(ClientMsg::SetZone {
             zone: "a".into(),
+            visitor: Default::default(),
         })));
         assert!(state_rx.borrow().is_none() && entities_rx.borrow().is_none());
         c.hand_over(Outgoing::State(PlayerState::default()));

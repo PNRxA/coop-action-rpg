@@ -646,6 +646,7 @@ mod tests {
             who: Default::default(),
             proof: proof.map(Box::new),
             dusk: 0,
+            dev: false,
         })
     }
 
