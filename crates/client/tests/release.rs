@@ -165,9 +165,13 @@ fn a_world_hosted_with_the_first_release_goes_on() {
     };
     let z = enter_zone(&net, "rootwound");
     assert_eq!(z.props, [("rootwound/lever0".to_owned(), 1)]);
-    let mut foes: Vec<(u32, i32)> = z.entities.iter().map(|e| (e.id.0, e.hp)).collect();
-    foes.sort_unstable();
-    assert_eq!(foes, [(1, 0), (3, 153)]);
+    // The one that had fallen lies there, the others stand. (From 900 on: helpers of an event, which sleep.)
+    let fallen = |z: &ZoneWelcome| {
+        let foes = z.entities.iter().filter(|e| e.id.0 < 900);
+        let down = foes.clone().filter(|e| e.hp <= 0).map(|e| e.id.0);
+        (foes.count(), down.collect::<Vec<u32>>())
+    };
+    assert_eq!(fallen(&z), (7, vec![1]));
     // Its founder may let it get dark, though nobody asked whether she was one then.
     enter_zone(&net, "hub");
     net.send(ClientMsg::SetDusk { step: 1 });
@@ -187,7 +191,7 @@ fn a_world_hosted_with_the_first_release_goes_on() {
     assert_eq!(said.unwrap().dusk, 1);
     // The foes began anew; the lever stays pulled.
     let z = enter_zone(&net, "rootwound");
-    assert_eq!((z.entities.len(), z.props.len()), (0, 1));
+    assert_eq!((fallen(&z), z.props.len()), ((7, vec![]), 1));
     drop(net);
     stop(h);
     std::fs::remove_dir_all(&dir).ok();

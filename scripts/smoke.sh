@@ -444,7 +444,8 @@ as_the_zone_says() { # log...
     grep -oE "\[combat\] (hit|kill) e=.* auth=zone" "$l" | sort >"$l.saw"
     [ -s "$l.saw" ] || { echo "$(basename "$l") saw no blow at all"; return 1; }
     sort -u "$l.saw" | comm -13 "$D/zone.said" - | grep . && { echo "$(basename "$l") saw what never happened"; return 1; }
-    uniq -d "$l.saw" | grep . && { echo "$(basename "$l") saw it twice"; return 1; }
+    # (Number 0: what a status takes, which may be the same again in the foe's next life.)
+    uniq -d "$l.saw" | grep -v "by=#[0-9]*:0 " | grep . && { echo "$(basename "$l") saw it twice"; return 1; }
   done
   return 0
 }
@@ -6115,7 +6116,7 @@ stage_world-event-hunt() {
   for l in hb hc; do
     ev_ok "$D/$l.log" hunt || fail "$l: the hunt did not reach its goal / pay ($(grep "\[event\] finished" "$D/$l.log" | tail -1))"
   done
-  [ "$(grep -c "\[event\] hunt quarry e=900" "$D/server.log")" = 1 ] || fail "there was a second quarry"
+  [ "$(grep -c "\[event\] spawned e=900 " "$D/server.log")" = 1 ] || fail "there was a second quarry"
   for l in hb hc; do [ "$(rewards "$D/$l.log")" = 1 ] || fail "$l was paid $(rewards "$D/$l.log") times"; done
   grep "\[event\] reward" "$D/hb.log" "$D/hc.log" | sed 's/^.*\/\(h[bc]\).log:/   \1: /'
   # The quarry roams its ground (not parked at the beacon): the zone sets it new roam
