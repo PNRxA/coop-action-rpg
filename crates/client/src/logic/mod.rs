@@ -80,6 +80,7 @@ pub mod online_page;
 pub mod options;
 pub mod osk;
 pub mod outfit;
+pub mod own_hits;
 pub mod paperdoll;
 pub mod party;
 pub mod perf;

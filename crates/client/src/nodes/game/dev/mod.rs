@@ -1,5 +1,5 @@
 //! Developer tools in the game: the command table, running commands, the queue behind scripts,
-//! and lines from other players' consoles. The dev menu and the console (`ui.rs`) only submit
+//! and what the zone answers to its commands. The dev menu and the console (`ui.rs`) only submit
 //! command lines here. The engine-free part is `logic/dev/`; docs: docs/DEVTOOLS.md.
 //!
 //! **Adding a command:** one [`Command`] in a file's `COMMANDS` (its [`Spec`] and the function
@@ -31,9 +31,10 @@ pub(super) use world::is_dev_enemy;
 
 use super::{Game, Session};
 use crate::logic::dev::menu::View;
-use crate::logic::dev::parse::{self, MAX_NET_LINE};
+use crate::logic::dev::parse;
 use crate::logic::dev::store::ConsoleStore;
 use crate::logic::dev::{Args, Cheats, Names, Scope, Spec};
+use crate::logic::online::Target;
 
 /// What a command says: lines for the console, or an error that says what was expected.
 pub(super) type Out = Result<Vec<String>, String>;
@@ -50,12 +51,14 @@ pub(super) enum Run {
     Session(fn(&mut Game, &mut Session, &Args) -> Out),
 }
 
+pub(super) type Forward = fn(&Session, &Args) -> Option<String>;
+
 pub(super) struct Command {
     pub spec: Spec,
     pub run: Run,
-    /// For a line sent to other clients ([`Scope::Authority`] / [`Scope::Zone`]): writes what
-    /// they can't know (where we stand, our cursor) into it. `None`: the line as typed.
-    pub forward: Option<fn(&Session, &Args) -> String>,
+    /// For a line the zone runs ([`Scope::Zone`]): writes what it can't know (our cursor) into it, or
+    /// (`None`) doesn't send it. Without this, the line as typed.
+    pub forward: Option<Forward>,
 }
 
 impl Command {
@@ -73,7 +76,11 @@ impl Command {
             forward: None,
         }
     }
-    pub const fn forward(mut self, f: fn(&Session, &Args) -> String) -> Self {
+    /// The zone does it all: nothing is left to do here.
+    pub const fn zone(spec: Spec) -> Self {
+        Self::session(spec.scope(Scope::Zone), |_, _, _| Ok(Vec::new()))
+    }
+    pub const fn forward(mut self, f: Forward) -> Self {
         self.forward = Some(f);
         self
     }
@@ -114,8 +121,6 @@ pub(super) enum Origin {
     Script,
     /// A key bound with `bind`.
     Bind,
-    /// Another player's console.
-    Net(PlayerId),
 }
 
 struct Job {
@@ -133,14 +138,6 @@ impl Job {
             expanded: false,
         }
     }
-}
-
-/// A line of another player's console. It doesn't wait for our own scripts, and only counts in
-/// the zone it was sent in.
-struct NetJob {
-    line: String,
-    from: PlayerId,
-    zone: String,
 }
 
 /// Replaces the aliases of the command that is next. Only then: the commands before it in the
@@ -189,8 +186,8 @@ pub(super) struct LogLine {
 
 /// Lines the console keeps for scrolling back.
 const LOG_LINES: usize = 600;
-/// Commands from other players waiting at once (more are dropped).
-const NET_QUEUE: usize = 32;
+/// We tell the server that we use the tools at most this often (s).
+const USED_EVERY: f64 = 10.0;
 
 /// The developer tools' state (`Game::dev`).
 #[derive(Default)]
@@ -198,10 +195,13 @@ pub(super) struct DevState {
     pub cheats: Cheats,
     /// `--no-dev-tools`.
     pub forced_off: bool,
+    /// The world we are in doesn't let us use them. (One whose connection is lost is still that world.)
+    shut: bool,
     /// The tools were on last tick.
     was_on: bool,
     queue: VecDeque<Job>,
-    net_queue: VecDeque<NetJob>,
+    /// When we last told the server that we use the tools.
+    used_at: Option<f64>,
     pub wait: Option<Wait>,
     /// How long a script has waited for a session to start.
     starting: f32,
@@ -264,9 +264,53 @@ impl DevState {
 }
 
 impl Game {
-    /// Settings -> Developer tools, unless `--no-dev-tools`.
+    /// Settings -> Developer tools, unless `--no-dev-tools`; and in a shared world only if whoever runs it
+    /// lets us.
     pub(super) fn dev_enabled(&self) -> bool {
-        !self.dev.forced_off && crate::nodes::prefs::dev_tools()
+        !self.dev.forced_off && crate::nodes::prefs::dev_tools() && !self.dev.shut
+    }
+
+    /// Whether we could let ourselves: the world is ours, and hosted from this game.
+    pub(super) fn dev_ours_to_let(&self) -> bool {
+        let s = self.session.as_ref();
+        s.is_some_and(|s| s.online() && matches!(s.online.target, Some(Target::Own)))
+    }
+
+    /// Why they are off, for whoever wants to use them.
+    pub(super) fn dev_why_off(&self) -> &'static str {
+        if self.dev.forced_off || !crate::nodes::prefs::dev_tools() {
+            "developer tools are off (Settings -> Gameplay -> Developer tools)"
+        } else if self.dev_ours_to_let() {
+            "developer tools are off in this world (Pause -> Your world -> Developer tools)"
+        } else {
+            "whoever runs this world has the developer tools off"
+        }
+    }
+
+    /// The server says whether we may use them here.
+    pub(in crate::nodes::game) fn dev_on_let(&mut self, s: &mut Session, on: bool) {
+        if std::mem::replace(&mut s.dev_let, on) != on {
+            let what = if on { "on" } else { "off" };
+            godot_print!("[dev] the server has the tools {what} for us");
+            s.toast(if on {
+                "You may use the developer tools in this world now"
+            } else {
+                "The developer tools are off in this world now"
+            });
+        }
+    }
+
+    /// Somebody in the world uses them.
+    pub(in crate::nodes::game) fn dev_on_used(
+        &mut self,
+        s: &mut Session,
+        id: PlayerId,
+        name: &str,
+    ) {
+        let who = if Some(id) == s.my_id { "You" } else { name };
+        let text = format!("{who} used the developer tools");
+        godot_print!("[dev] {text}");
+        s.rpg.hud.push(&text, crate::nodes::theme::dim());
     }
 
     /// At start-up: what the console remembers, launch scripts, the key listener.
@@ -366,6 +410,8 @@ impl Game {
         if self.dev.forced_off {
             return;
         }
+        let shared = self.session.as_ref();
+        self.dev.shut = shared.is_some_and(|s| s.online.target.is_some() && !s.dev_let);
         let on = self.dev_enabled();
         if std::mem::replace(&mut self.dev.was_on, on) && !on {
             self.dev_switched_off();
@@ -374,7 +420,6 @@ impl Game {
         self.dev_ui_tick(dt);
         self.dev_debug_tick(dt);
         self.dev_net_tick(dt);
-        self.dev_net_lines();
         // A script can't hold up the frame: a bounded number of commands per tick.
         for _ in 0..50 {
             expand_front(&mut self.dev.queue, &self.dev.store.aliases);
@@ -393,7 +438,6 @@ impl Game {
     fn dev_switched_off(&mut self) {
         self.dev_close();
         self.dev.queue.clear();
-        self.dev.net_queue.clear();
         self.dev.wait = None;
         self.dev.steps = 0;
         self.dev_world_off();
@@ -407,32 +451,6 @@ impl Game {
         }
         self.session = s;
         godot_print!("[dev] switched off: cheats and views are off too");
-    }
-
-    /// Runs what other players' consoles sent, as soon as we are in the zone.
-    fn dev_net_lines(&mut self) {
-        if self.dev.net_queue.is_empty() || self.dev.save.restart.is_some() {
-            return;
-        }
-        for _ in 0..NET_QUEUE {
-            let Some(s) = &self.session else {
-                return;
-            };
-            if s.zone.fade_active()
-                || s.zone.awaiting_welcome
-                || self.rpg.quit_requested
-                || s.my_id.is_none()
-            {
-                return;
-            }
-            let here = s.zone.zone_id.clone();
-            let Some(job) = self.dev.net_queue.pop_front() else {
-                return;
-            };
-            if job.zone == here {
-                self.dev_run(&job.line, Origin::Net(job.from));
-            }
-        }
     }
 
     /// May the next queued command run (nothing waited for, no zone change under way)?
@@ -501,9 +519,7 @@ impl Game {
     }
 
     fn dev_run(&mut self, line: &str, origin: Origin) {
-        if !matches!(origin, Origin::Net(_)) {
-            self.dev.print(Tone::Input, line);
-        }
+        self.dev.print(Tone::Input, line);
         match self.dev_try(line, origin) {
             Ok(lines) => {
                 for l in lines {
@@ -514,9 +530,9 @@ impl Game {
         }
     }
 
-    fn dev_try(&mut self, line: &str, origin: Origin) -> Out {
+    fn dev_try(&mut self, line: &str, _origin: Origin) -> Out {
         if !self.dev_enabled() {
-            return Err("developer tools are off (Settings -> Gameplay -> Developer tools)".into());
+            return Err(self.dev_why_off().to_owned());
         }
         let words = parse::words(line);
         let Some(first) = words.first() else {
@@ -550,30 +566,20 @@ impl Game {
         }
         let names = self.dev_names();
         let args = parse::check(spec, line, &names)?;
-        let from_net = matches!(origin, Origin::Net(_));
-        if let Some(s) = &self.session {
-            let others = !s.remotes.is_empty();
-            match spec.scope {
-                Scope::Alone if others => {
-                    return Err(format!(
-                        "{}: only while nobody else is in your zone (it would put you out of step)",
-                        spec.name
-                    ));
-                }
-                Scope::Authority if !s.is_authority() => {
-                    if from_net {
-                        return Ok(Vec::new());
-                    }
-                    let who = s.authority.map_or_else(|| "?".into(), |a| s.remote_name(a));
-                    Self::dev_send(s, cmd, line, &args);
-                    return say(format!("sent to {who}, who runs this zone's enemies"));
-                }
-                Scope::Zone if !from_net && others => Self::dev_send(s, cmd, line, &args),
-                _ => {}
-            }
+        if let Some(s) = &self.session
+            && spec.scope == Scope::Alone
+            && !s.remotes.is_empty()
+        {
+            return Err(format!(
+                "{}: only while nobody else is in your zone (it would put you out of step)",
+                spec.name
+            ));
         }
-        if spec.cheat && !from_net {
+        if spec.cheat {
             self.dev_backup_once()?;
+        }
+        if spec.cheat && spec.scope != Scope::Zone {
+            self.dev_tells_use();
         }
         match cmd.run {
             Run::Game(f) => f(self, &args),
@@ -581,39 +587,51 @@ impl Game {
                 let Some(mut s) = self.session.take() else {
                     return Err(format!("{}: needs a running game", spec.name));
                 };
-                let out = f(self, &mut s, &args);
+                let mut out = f(self, &mut s, &args);
+                if out.is_ok() && spec.scope == Scope::Zone {
+                    let to_zone = match cmd.forward {
+                        Some(f) => f(&s, &args),
+                        None => Some(line.to_owned()),
+                    };
+                    if let Some(line) = to_zone {
+                        self.dev_asks_zone(&mut s, line);
+                    }
+                    if s.zone.awaiting_welcome {
+                        out = Err(format!("{}: wait until you are in the zone", spec.name));
+                    }
+                }
                 self.session = Some(s);
                 out
             }
         }
     }
 
-    fn dev_send(s: &Session, cmd: &Command, line: &str, args: &Args) {
-        let line = cmd.forward.map_or_else(|| line.to_owned(), |f| f(s, args));
+    /// A command for whoever simulates the zone.
+    pub(in crate::nodes::game) fn dev_asks_zone(&mut self, s: &mut Session, line: String) {
         s.send(ClientMsg::Event(GameEvent::Dev { line }));
+        self.zone_settles(s);
     }
 
-    /// A line from another player's console (`GameEvent::Dev`). Only commands about the zone's
-    /// enemies and events are accepted: nothing a friend sends touches our character or save.
-    pub(super) fn dev_on_net(&mut self, s: &Session, from: PlayerId, line: &str) {
-        let ok = line.len() <= MAX_NET_LINE
-            && self.dev.net_queue.len() < NET_QUEUE
-            && parse::split_commands(line).len() == 1
-            && parse::words(line)
-                .first()
-                .and_then(|w| find(&w.text))
-                .is_some_and(|c| c.spec.scope.from_network());
-        if !ok || !self.dev_enabled() {
-            godot_print!("[dev] ignored a line from #{}", from.0);
+    /// What became of a command of ours in the zone. (An answer that begins with a command's name says
+    /// what was wrong with it.)
+    pub(in crate::nodes::game) fn dev_told(&mut self, line: &str) {
+        let wrong = line
+            .split_once(':')
+            .is_some_and(|(w, _)| find(w).is_some_and(|c| c.spec.scope == Scope::Zone));
+        let tone = if wrong { Tone::Error } else { Tone::Output };
+        self.dev.print(tone, line);
+    }
+
+    /// The others in a shared world hear that we use the tools.
+    fn dev_tells_use(&mut self) {
+        let Some(s) = self.session.as_ref().filter(|s| s.online()) else {
             return;
+        };
+        let now = crate::nodes::now_secs();
+        if self.dev.used_at.is_none_or(|t| now - t >= USED_EVERY) {
+            s.send(ClientMsg::DevUsed);
+            self.dev.used_at = Some(now);
         }
-        let who = s.remote_name(from);
-        self.dev.print(Tone::Output, format!("{who}: {line}"));
-        self.dev.net_queue.push_back(NetJob {
-            line: line.to_owned(),
-            from,
-            zone: s.zone.zone_id.clone(),
-        });
     }
 
     /// The first cheat on a character makes a backup of its save; without one, no cheat.
@@ -658,18 +676,12 @@ impl Game {
         self.dev_character_tick(s, dt);
     }
 
-    /// Someone entered our zone.
-    pub(super) fn dev_on_player_joined(&mut self, s: &mut Session) {
-        self.dev_world_joined(s);
-    }
-
     /// The session ended: what belonged to it goes.
     pub(super) fn dev_session_ended(&mut self) {
         self.dev_world_ended();
         self.dev_debug_ended();
         self.dev.cheats = Cheats::default();
         self.dev_net_ended();
-        self.dev.net_queue.clear();
         self.dev.steps = 0;
     }
 }
@@ -707,14 +719,12 @@ mod tests {
     }
 
     #[test]
-    fn commands_from_the_network_never_touch_a_character() {
-        for c in commands().filter(|c| c.spec.scope.from_network()) {
-            assert_eq!(
-                c.spec.section,
-                crate::logic::dev::Section::World,
-                "{}: only world commands may be run by other clients",
-                c.spec.name
-            );
+    fn what_the_zone_runs_the_zone_knows() {
+        let src = include_str!("../../../../../sim/src/zone_sim/dev.rs");
+        for c in commands().filter(|c| c.spec.scope == Scope::Zone) {
+            assert_eq!(c.spec.section, crate::logic::dev::Section::World);
+            let arm = format!("\"{}\"", c.spec.name);
+            assert!(src.contains(&arm), "{}: no such command there", c.spec.name);
         }
     }
 

@@ -347,7 +347,7 @@ fn boss(g: &mut Game, a: &Args) -> Out {
     go(g, |g, s| {
         if s.zone.zone_id == z.id {
             put(s, feet);
-            super::world::wake_boss(s, kind);
+            g.dev_wake_boss(s, kind);
         } else {
             g.dev.world.wake = Some((z.id.clone(), kind));
             g.start_travel(s, &z.id, Arrival::Pos(feet));
@@ -386,8 +386,8 @@ fn trial(g: &mut Game, a: &Args) -> Out {
             .map_or(0, |x| x.bit()),
     };
     let rules = match a.str("rules") {
-        Some("solo") => Some(1),
-        Some("party") => Some(2),
+        Some("solo") => Some("solo"),
+        Some("party") => Some("party"),
         _ => None,
     };
     go(g, |g, s| {
@@ -397,7 +397,7 @@ fn trial(g: &mut Game, a: &Args) -> Out {
             "{} opened{}: `trial_begin` rings the bell",
             kind.name(),
             match rules {
-                Some(1) => " with the rules for one player",
+                Some("solo") => " with the rules for one player",
                 Some(_) => " with the rules for two players",
                 None => "",
             }

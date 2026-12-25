@@ -123,10 +123,10 @@ pub fn dash_safe(dash_time: f32, again: f32, timing: f32) -> f32 {
     (dash_time * timing).min(again - DASH_GAP).max(dash_time)
 }
 
-/// Factor on foes' wind-ups this tick. Only this player may notice: somebody else in the zone,
-/// or somebody else simulating the foes, means the usual length.
-pub fn windups(option: f32, authority: bool, others_here: usize) -> f32 {
-    if authority && others_here == 0 {
+/// Factor on foes' wind-ups. Only this player may notice: with somebody else in the zone they have the
+/// usual length.
+pub fn windups(option: f32, others_here: usize) -> f32 {
+    if others_here == 0 {
         option.clamp(1.0, 2.0)
     } else {
         1.0
@@ -279,11 +279,10 @@ mod tests {
     #[test]
     fn windups_are_longer_only_alone() {
         for w in WINDUPS {
-            assert_eq!(windups(f(w), true, 0), f(w));
-            assert_eq!(windups(f(w), true, 1), 1.0, "somebody arrived");
-            assert_eq!(windups(f(w), false, 0), 1.0, "not ours to simulate");
+            assert_eq!(windups(f(w), 0), f(w));
+            assert_eq!(windups(f(w), 1), 1.0, "somebody arrived");
         }
-        assert_eq!(windups(1.0, true, 0), 1.0);
+        assert_eq!(windups(1.0, 0), 1.0);
     }
 
     #[test]
@@ -325,7 +324,7 @@ mod tests {
         // The wind-up of a foe Ann simulates, in seconds, with `others` in the zone.
         let measure = |others: usize| {
             let mut b = EnemyBrain::new(def, V2::ZERO, 5);
-            b.windup_mul = windups(1.5, true, others);
+            b.windup_mul = windups(1.5, others);
             let bobs = [V2::new(60.0, 0.0)];
             let (mut t, mut secs) = (0.0, 0.0);
             while t < 20.0 {

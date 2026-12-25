@@ -634,10 +634,9 @@ impl Game {
         };
         let damage = self.test_hit_mul(damage.max(1));
         if let Some(e) = s.enemies.get_mut(&eid) {
-            let mut e = e.bind_mut();
-            e.flash();
-            e.freeze(0.04);
+            e.bind_mut().flash();
         }
+        s.hold_foe(eid, 0.04);
         audio::play_at(ev::HIT, center);
         let fb = s.combat.tuning.feedback.clone();
         let shown = self.coop_kindred_preview(s, eid, damage);
@@ -937,16 +936,14 @@ impl Game {
         }
         let feet = s.player.bind().feet();
         godot_print!("[named] the stand-in takes over");
-        s.kit.add_decoy(
-            s.me(),
-            Decoy {
-                pos: feet,
-                secs: fight::STANDIN_SECS,
-                radius: fight::STANDIN_RADIUS,
-                small: true,
-            },
-            sign::STANDIN,
-        );
+        let decoy = Decoy {
+            pos: feet,
+            secs: fight::STANDIN_SECS,
+            radius: fight::STANDIN_RADIUS,
+            small: true,
+        };
+        s.send(ClientMsg::Event(super::kit::lure(&decoy)));
+        s.kit.add_decoy(s.me(), decoy, sign::STANDIN);
         Self::named_say(s, sign::STANDIN, feet, [1.0, 0.0]);
     }
 
@@ -1197,33 +1194,6 @@ impl Game {
             }
         }
         s.kit.loose = out;
-    }
-
-    /// Lures of named pieces for the foes' simulation: every wisp of a Come-Along, ours and friends'.
-    pub(super) fn named_lures(s: &Session) -> Vec<Decoy> {
-        let lure = |pos| Decoy {
-            pos,
-            secs: 1.0,
-            radius: fight::COME_RADIUS,
-            small: true,
-        };
-        let mut out = Vec::new();
-        if s.named.worn.has(Power::ComeAlong) {
-            out.extend(s.player.bind().wisp.map(lure));
-        }
-        for (id, r) in &s.remotes {
-            let r = r.bind();
-            let wisp = r
-                .last_state()
-                .and_then(|st| st.wisp)
-                .map(|w| r.feet() + V2::new(f32::from(w[0]), f32::from(w[1])));
-            if let Some(at) = wisp
-                && Self::named_of_friend(s, *id).has(Power::ComeAlong)
-            {
-                out.push(lure(at));
-            }
-        }
-        out
     }
 
     // -----------------------------------------------------------------------------------------

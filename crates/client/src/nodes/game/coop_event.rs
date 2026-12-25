@@ -3,17 +3,15 @@
 //! - Every client reads the same schedule from the server's clock and announces the next
 //!   event itself ("in a minute", "has begun", where), and shows a tracker line.
 //! - Zones that can host the Vigil / Hunt get a pool of dormant extra copies of their own
-//!   creatures (ids [`POOL_BASE`]..), built identically on every client, so the authority can
-//!   wake them like boss minions and every puppet, late joiner and new authority already
-//!   has them.
-//! - The zone's authority runs the event (waves, the elite, progress) and sends
-//!   `WorldEventState` every couple of seconds and on every change; gathering progress
-//!   (Glowfall) comes from each gatherer as `WorldEventPoints`.
+//!   creatures (ids [`POOL_BASE`]..), built identically on every client.
+//! - The zone runs the event (waves, the quarry, progress) and sends `WorldEventState` every couple
+//!   of seconds and on every change; it hears of what is gathered (Glowfall) from each gatherer as
+//!   `WorldEventPoints`.
 //! - Each player tracks their own contribution and pays themselves at the end.
 //!
 //! Test hook `--world-event=<kind>[@zone][:period]` (see `ScheduleCfg::from_flag`).
 
-use coop_protocol::{ClientMsg, EntityId, GameEvent, PlayerId};
+use coop_protocol::{ClientMsg, EntityId, EventSnap, GameEvent};
 use godot::classes::{CanvasLayer, ColorRect, Control, Label, Os, PanelContainer, VBoxContainer};
 use godot::prelude::*;
 
@@ -21,8 +19,7 @@ use super::{Game, Session};
 use crate::logic::enemy_ai::Elite;
 use crate::logic::math::V2;
 use crate::logic::world_events::{
-    self as we, Contribution, EventKind, POOL_BASE, POOL_SIZE, Progress, SPAWN_EVERY, STATE_EVERY,
-    ScheduleCfg, When,
+    self as we, Contribution, EventKind, POOL_BASE, Progress, STATE_EVERY, ScheduleCfg, When,
 };
 use crate::nodes::audio;
 use crate::nodes::enemy::{EnemyNode, SpawnInfo};
@@ -34,18 +31,19 @@ use crate::nodes::sheet_sprite::PROPS_MANIFEST;
 /// The results panel stays up this long (any confirm / back closes it sooner).
 const RESULTS_SECS: f32 = 9.0;
 
+/// The zone has said nothing of a running event for this long (s): it is over.
+const QUIET: f32 = 3.0 * STATE_EVERY;
+
 struct Active {
     slot: u64,
     kind: EventKind,
     progress: Progress,
     mine: Contribution,
     finished: bool,
-    state_t: f32,
-    spawn_t: f32,
-    next_pool: u32,
     glowfall: bool,
-    /// Heard any state from an authority (or are one).
+    /// Heard how it stands from the zone, and how long ago (s).
     synced: bool,
+    heard_t: f32,
     /// We left the event's zone (it still pays at the end from what we did).
     away: bool,
     /// The goal was reached: pay out after this grace (s), so the kill that ended it (its
@@ -71,8 +69,6 @@ pub(super) struct EventSession {
     pub(super) beacon: Option<(Gd<Node2D>, SheetSprite)>,
     /// Pool id of the hunt's quarry (a mobile creature).
     quarry: Option<EntityId>,
-    /// The quarry's current roam leg (server clock / `ROAM_SECS`), for the log.
-    roam_leg: Option<u64>,
     results: Option<(Gd<Control>, f32)>,
     cfg: ScheduleCfg,
     /// (slot, stage) last announced: 1 = soon, 2 = begun.
@@ -107,8 +103,6 @@ pub(super) struct DevEvent {
     last: u64,
     /// Seconds since it was finished.
     done_t: f32,
-    /// The start second last written into a line for the other clients (ours must match).
-    pub line_at: std::cell::Cell<u64>,
 }
 
 impl EventSession {
@@ -176,7 +170,6 @@ impl EventSession {
             site: None,
             beacon: None,
             quarry: None,
-            roam_leg: None,
             results: None,
             cfg,
             announced: (u64::MAX, 0),
@@ -192,7 +185,25 @@ impl EventSession {
 }
 
 impl EventSession {
-    /// The results panel is up (it takes confirm / back to close).
+    /// The schedule is a test's or the developer tools'.
+    pub(super) fn own_schedule(&self) -> bool {
+        self.cfg != ScheduleCfg::default()
+    }
+
+    /// How the event here stands, for a zone that goes on from it.
+    pub(super) fn snap(&self) -> Option<EventSnap> {
+        let a = self.active.as_ref().filter(|a| !a.away && a.synced)?;
+        let short = |n: u32| n.min(u32::from(u16::MAX)) as u16;
+        Some(EventSnap {
+            slot: a.slot,
+            kind: a.kind.num(),
+            progress: short(a.progress.progress),
+            goal: short(a.progress.goal),
+            participants: short(a.progress.participants),
+            done: a.progress.done,
+        })
+    }
+
     /// Fades the tracker out while a menu or window covers the HUD (it sits on its own layer
     /// and used to peek over the character menu).
     pub fn set_covered(&mut self, covered: bool) {
@@ -274,6 +285,18 @@ enum TrackerKey {
     },
 }
 
+/// The same as what the zone says when it changes.
+pub(super) fn state_of(e: &EventSnap) -> GameEvent {
+    GameEvent::WorldEventState {
+        slot: e.slot,
+        kind: e.kind,
+        progress: e.progress,
+        goal: e.goal,
+        participants: e.participants,
+        done: e.done,
+    }
+}
+
 fn fmt_secs(s: u64) -> String {
     format!("{}:{:02}", s / 60, s % 60)
 }
@@ -332,7 +355,6 @@ impl Game {
         if pool.is_empty() {
             return;
         }
-        let w = zone.pixel_size().x;
         for (i, (kind, home)) in (0..).zip(pool) {
             let mut e = EnemyNode::new_alloc();
             root.add_child(&e);
@@ -349,7 +371,6 @@ impl Game {
                     harm_pct: 0,
                 },
             );
-            e.bind_mut().set_bounds(16.0, w - 16.0);
             s.enemies.insert(eid, e);
         }
         s.coop.wev.quarry = Some(EntityId(POOL_BASE));
@@ -369,7 +390,7 @@ impl Game {
         let when = ev.when(now, &s.coop.wev.cfg);
         // News of events is for those who can get there: not during the tutorial, and alone only
         // of zones one has been to. (A test's own schedule is always told.)
-        let own = s.coop.wev.cfg != ScheduleCfg::default();
+        let own = s.coop.wev.own_schedule();
         let learning = self
             .character
             .quests
@@ -455,11 +476,9 @@ impl Game {
                     progress: Progress::new(ev.kind, players),
                     mine,
                     finished: false,
-                    state_t: STATE_EVERY,
-                    spawn_t: 0.0,
-                    next_pool: 0,
                     glowfall: false,
-                    synced: s.is_authority(),
+                    synced: false,
+                    heard_t: 0.0,
                     away: false,
                     finish_in: None,
                 });
@@ -470,6 +489,7 @@ impl Game {
                     a.away = false;
                     godot_print!("[event] back in the event zone (slot={})", a.slot);
                 }
+                a.heard_t += dt;
                 if !a.finished {
                     a.mine.tick(dt);
                 }
@@ -488,9 +508,6 @@ impl Game {
                 }
                 self.prof_glowfall(s, true);
                 godot_print!("[event] glowfall: nodes replenished and rich");
-            }
-            if s.is_authority() {
-                self.wev_authority(s, dt, players);
             }
         } else if let Some(a) = &s.coop.wev.active {
             // Time ran out, or we left the zone.
@@ -514,7 +531,6 @@ impl Game {
                 if let Some(a) = &mut s.coop.wev.active {
                     a.away = true;
                     a.glowfall = false;
-                    // Another zone's authority must not keep running it.
                     a.synced = false;
                 }
                 self.character
@@ -522,26 +538,6 @@ impl Game {
                     .events
                     .remember(key(&s.coop.wev.cfg, slot), mine);
                 self.save_character();
-            }
-        }
-        // The authority puts away event creatures when no event runs here.
-        if s.is_authority()
-            && s.coop
-                .wev
-                .active
-                .as_ref()
-                .is_none_or(|a| a.finished || a.away)
-        {
-            let alive: Vec<EntityId> = s
-                .enemies
-                .iter()
-                .filter(|(id, e)| is_pool(**id) && e.bind().alive())
-                .map(|(id, _)| *id)
-                .collect();
-            for id in alive {
-                if let Some(e) = s.enemies.get_mut(&id) {
-                    e.bind_mut().despawn();
-                }
             }
         }
         // Tracker panel, beacon, results.
@@ -631,14 +627,14 @@ impl Game {
                 .filter(|a| !a.finished && !a.away)
             {
                 godot_print!(
-                    "[event] status slot={} {}/{} participants={} points={:.0} present={:.0}s auth={}",
+                    "[event] status slot={} {}/{} participants={} points={:.0} present={:.0}s by={}",
                     a.slot,
                     a.progress.progress,
                     a.progress.goal,
                     a.progress.participants,
                     a.mine.points,
                     a.mine.present,
-                    s.is_authority()
+                    s.zone_by()
                 );
             }
         }
@@ -1033,219 +1029,44 @@ impl Game {
         }
     }
 
-    /// The authority runs the event: scaling, spawns, the hunt elite, sharing the state.
-    fn wev_authority(&mut self, s: &mut Session, dt: f32, players: u32) {
-        let Some(a) = &mut s.coop.wev.active else {
+    /// How the event here stands, by the zone's word.
+    pub(super) fn wev_on_state(&mut self, s: &mut Session, e: &EventSnap) {
+        let Some(kind) = EventKind::from_num(e.kind) else {
             return;
         };
-        if a.finished {
-            return;
-        }
-        let before = a.progress;
-        a.progress.grow(a.kind, players);
-        a.synced = true;
-        let kind = a.kind;
-        let want = kind.concurrent(a.progress.participants);
-        let pool: Vec<EntityId> = (0..POOL_SIZE)
-            .map(|i| EntityId(POOL_BASE + i))
-            .filter(|id| s.enemies.contains_key(id))
-            .collect();
-        let alive = pool
-            .iter()
-            .filter(|id| s.enemies.get(id).is_some_and(|e| e.bind().alive()))
-            .count() as u32;
-        a.spawn_t -= dt;
-        let left = a.progress.goal.saturating_sub(a.progress.progress);
-        let spawn = match kind {
-            // (No more than are still needed, unless nothing has fallen for a while: one stuck
-            // out of reach must not stall the vigil.)
-            EventKind::Vigil => {
-                alive < want && (alive < left || a.spawn_t <= -15.0) && a.spawn_t <= 0.0
-            }
-            EventKind::Hunt => alive < want && a.spawn_t <= 0.0,
-            EventKind::Rush => false,
-        };
-        if spawn && !pool.is_empty() {
-            a.spawn_t = SPAWN_EVERY;
-            let n = pool.len() as u32;
-            let quarry = s.coop.wev.quarry;
-            // The hunt starts with its quarry; then the next dormant one, round robin.
-            let pick = if kind == EventKind::Hunt
-                && let Some(q) = quarry
-                && s.enemies.get(&q).is_some_and(|e| !e.bind().alive())
-                && a.progress.progress == 0
-            {
-                Some(q)
-            } else {
-                (0..n)
-                    .map(|k| pool[((a.next_pool + k) % n) as usize])
-                    .find(|id| {
-                        Some(*id) != quarry.filter(|_| kind == EventKind::Hunt)
-                            && s.enemies.get(id).is_some_and(|e| !e.bind().alive())
-                    })
-            };
-            if let Some(id) = pick {
-                a.next_pool = (id.0 - POOL_BASE + 1) % n;
-                let k = a.next_pool as usize;
-                // On the event ground: at its ends, so they walk in to the beacon.
-                let at = s.coop.wev.site.as_ref().map(|site| {
-                    if kind == EventKind::Hunt && Some(id) == quarry {
-                        site.beacon
-                    } else {
-                        site.spawns[k % site.spawns.len()]
-                    }
-                });
-                if let Some(e) = s.enemies.get_mut(&id) {
-                    let kind = e.bind().brain().def.archetype;
-                    let home = e.bind().brain().home;
-                    let pos = at.map_or(home, |p| we::over_floor(kind, p));
-                    e.bind_mut().activate(pos);
-                    let feet = e.bind().feet();
-                    s.combat.fx.bind_mut().enemy_spawn(feet);
-                    audio::play_at(crate::logic::audio::ev::ENEMY_SPAWNED, feet);
-                }
-                godot_print!("[event] spawned e={}", id.0);
-            }
-        }
-        // Converge: vigil creatures head for the beacon, the hunt's quarry roams the event
-        // ground (on the server clock, so a new authority continues the same way) with its
-        // escort around it. Homes aren't replicated: the authority sets them every tick.
-        if let Some(site) = s.coop.wev.site.clone() {
-            let quarry = s.coop.wev.quarry;
-            let quarry_feet = quarry
-                .and_then(|q| s.enemies.get(&q))
-                .filter(|e| e.bind().alive())
-                .map(|e| e.bind().feet());
-            let now = super::econ::server_now();
-            if kind == EventKind::Hunt && quarry_feet.is_some() {
-                let leg = now / we::ROAM_SECS;
-                if s.coop.wev.roam_leg != Some(leg) {
-                    s.coop.wev.roam_leg = Some(leg);
-                    let t = we::roam_target(&site, now);
-                    godot_print!("[event] quarry roams leg={leg} to x={:.0}", t.x);
-                }
-            }
-            for id in &pool {
-                let Some(e) = s.enemies.get_mut(id) else {
-                    continue;
-                };
-                if !e.bind().alive() {
-                    continue;
-                }
-                let is = e.bind().brain().def.archetype;
-                let target = match kind {
-                    EventKind::Hunt if Some(*id) == quarry => we::roam_target(&site, now),
-                    EventKind::Hunt => quarry_feet.unwrap_or(site.beacon),
-                    _ => site.beacon,
-                };
-                e.bind_mut().set_home(we::over_floor(is, target));
-            }
-        }
-        // The hunt's quarry: a shielded elite five times as tough.
-        if kind == EventKind::Hunt
-            && let Some(q) = s.coop.wev.quarry
-            && let Some(e) = s.enemies.get_mut(&q)
-            && e.bind().alive()
-            && e.bind().elite() == Elite::None
-        {
-            e.bind_mut().set_elite(Elite::Shielded);
-            let base = e.bind().base_max_hp();
-            let players = s.combat.scale_players.max(1);
-            let max = crate::logic::coop::scaled_max_hp(base, players, &s.combat.tuning.coop);
-            let max = (max as f32 * kind.elite_hp_mul()) as i32;
-            e.bind_mut().rescale(max);
-            godot_print!("[event] hunt quarry e={} hp={max}", q.0);
+        // An event of the developer tools is numbered by the second it began; it runs in place of the
+        // schedule's for everybody here.
+        let ours = s.coop.wev.sched.as_ref().is_some_and(|x| x.slot == e.slot);
+        let now = super::econ::server_now();
+        let begun = e.slot <= now + 1 && now.saturating_sub(e.slot) < kind.duration();
+        if !ours && begun && !e.done && kind.zones().contains(&s.zone.zone_id.as_str()) {
+            let zone = s.zone.zone_id.clone();
+            self.wev_dev_start(s, kind, &zone, e.slot);
         }
         let Some(a) = &mut s.coop.wev.active else {
             return;
         };
-        a.state_t += dt;
-        if a.state_t >= STATE_EVERY || a.progress != before {
-            a.state_t = 0.0;
-            Self::wev_send_state(s);
-        }
-    }
-
-    fn wev_send_state(s: &Session) {
-        let Some(a) = &s.coop.wev.active else { return };
-        s.send(ClientMsg::Event(GameEvent::WorldEventState {
-            slot: a.slot,
-            kind: a.kind.num(),
-            progress: a.progress.progress.min(u32::from(u16::MAX)) as u16,
-            goal: a.progress.goal.min(u32::from(u16::MAX)) as u16,
-            participants: a.progress.participants.min(u32::from(u16::MAX)) as u16,
-            done: a.progress.done,
-        }));
-    }
-
-    /// Someone entered the zone: the authority shares the state at once.
-    pub(super) fn wev_on_player_joined(&mut self, s: &mut Session) {
-        if s.is_authority() && s.coop.wev.active.as_ref().is_some_and(|a| !a.away) {
-            Self::wev_send_state(s);
-        }
-    }
-
-    /// Someone else runs the zone now: they hear how far the event is, in case they came too late
-    /// to know. (Whoever is further along is right: `Progress::merge`.)
-    pub(super) fn wev_on_new_authority(&mut self, s: &mut Session) {
-        if (s.coop.wev.active.as_ref()).is_some_and(|a| !a.away && a.synced) {
-            Self::wev_send_state(s);
-        }
-    }
-
-    /// The authority's state.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn wev_on_state(
-        &mut self,
-        s: &mut Session,
-        from: PlayerId,
-        slot: u64,
-        kind: u8,
-        progress: u16,
-        goal: u16,
-        participants: u16,
-        done: bool,
-    ) {
-        let Some(a) = &mut s.coop.wev.active else {
-            return;
-        };
-        if a.slot != slot || Some(a.kind.num()) != Some(kind) || a.away {
+        if a.slot != e.slot || a.kind != kind || a.away {
             return;
         }
         let first = !a.synced;
         a.synced = true;
-        a.progress.merge(Progress {
-            progress: u32::from(progress),
-            goal: u32::from(goal),
-            participants: u32::from(participants),
-            done,
-        });
+        a.heard_t = 0.0;
+        a.progress = Progress {
+            progress: u32::from(e.progress),
+            goal: u32::from(e.goal).max(1),
+            participants: u32::from(e.participants).max(1),
+            done: e.done,
+        };
         if first {
             godot_print!(
-                "[event] state from #{}: {progress}/{goal} participants={participants}",
-                from.0
+                "[event] state: {}/{} participants={}",
+                e.progress,
+                e.goal,
+                e.participants
             );
         }
         if a.progress.done && !a.finished {
-            self.wev_finish(s, "goal");
-        }
-    }
-
-    /// A gatherer's progress (Glowfall), added by the authority.
-    pub(super) fn wev_on_points(&mut self, s: &mut Session, from: PlayerId, slot: u64, n: u16) {
-        if !s.is_authority() {
-            return;
-        }
-        let Some(a) = &mut s.coop.wev.active else {
-            return;
-        };
-        if a.slot != slot || a.finished || a.away {
-            return;
-        }
-        godot_print!("[event] +{n} from #{}", from.0);
-        let done = a.progress.add(u32::from(n));
-        Self::wev_send_state(s);
-        if done {
             self.wev_finish(s, "goal");
         }
     }
@@ -1269,38 +1090,8 @@ impl Game {
         godot_print!("[event] kill e={} mine={touched}", eid.0);
     }
 
-    /// The authority saw a kill (`enc_on_kill`): event progress.
-    pub(super) fn wev_authority_kill(&mut self, s: &mut Session, eid: EntityId) {
-        if !is_pool(eid) {
-            return;
-        }
-        let elite = s
-            .enemies
-            .get(&eid)
-            .is_some_and(|e| e.bind().elite() != Elite::None);
-        let Some(a) = &mut s.coop.wev.active else {
-            return;
-        };
-        if a.finished || a.away {
-            return;
-        }
-        let counts = match a.kind {
-            EventKind::Vigil => true,
-            EventKind::Hunt => elite,
-            EventKind::Rush => false,
-        };
-        if counts {
-            let done = a.progress.add(1);
-            Self::wev_send_state(s);
-            if done {
-                self.wev_finish(s, "goal");
-            }
-        }
-    }
-
     /// Items we gathered (Glowfall progress and our contribution).
     pub(super) fn wev_on_gathered(&mut self, s: &mut Session, n: u32) {
-        let auth = s.is_authority();
         let Some(a) = &mut s.coop.wev.active else {
             return;
         };
@@ -1309,18 +1100,11 @@ impl Game {
         }
         a.mine.gather(n);
         let slot = a.slot;
-        if auth {
-            let done = a.progress.add(n);
-            Self::wev_send_state(s);
-            if done {
-                self.wev_finish(s, "goal");
-            }
-        } else {
-            s.send(ClientMsg::Event(GameEvent::WorldEventPoints {
-                slot,
-                amount: n.min(u32::from(u16::MAX)) as u16,
-            }));
-        }
+        s.send(ClientMsg::Event(GameEvent::WorldEventPoints {
+            slot,
+            amount: n.min(u32::from(u16::MAX)) as u16,
+        }));
+        self.zone_settles(s);
     }
 
     /// We revived someone (counts for the event).
@@ -1425,9 +1209,8 @@ impl Game {
         }
     }
 
-    /// A quarter of the goal, as if everyone here had done it. `None`: no event runs here.
-    pub(super) fn wev_dev_advance(&mut self, s: &mut Session) -> Option<Progress> {
-        let auth = s.is_authority();
+    /// A quarter of the goal as our doing. (The zone counts it by itself.) `None`: no event runs here.
+    pub(super) fn wev_dev_advance(s: &mut Session) -> Option<()> {
         let a = s.coop.wev.active.as_mut()?;
         if a.finished || a.away {
             return None;
@@ -1437,14 +1220,7 @@ impl Game {
             EventKind::Rush => a.mine.gather(n),
             _ => (0..n).for_each(|_| a.mine.kill()),
         }
-        if auth {
-            let done = a.progress.add(n);
-            Self::wev_send_state(s);
-            if done {
-                self.wev_finish(s, "goal");
-            }
-        }
-        s.coop.wev.active.as_ref().map(|a| a.progress)
+        Some(())
     }
 
     /// Per tick: once the dev event is over (or its results were up a while), the schedule
@@ -1453,6 +1229,11 @@ impl Game {
         let Some(start) = s.coop.wev.dev.saved.as_ref().and(s.coop.wev.cfg.once) else {
             return;
         };
+        // Somebody else ended it: the zone says no more of it.
+        let quiet = |a: &Active| a.synced && !a.away && !a.finished && a.heard_t > QUIET;
+        if s.coop.wev.active.as_ref().is_some_and(quiet) {
+            Self::wev_dev_end(s);
+        }
         let cfg = &s.coop.wev.cfg;
         let dur = cfg.forced_kind.map_or(0, |k| cfg.duration(k));
         let over = super::econ::server_now() >= start + dur;

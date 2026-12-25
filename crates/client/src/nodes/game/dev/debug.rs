@@ -98,7 +98,7 @@ pub(super) const COMMANDS: &[Command] = &[
         shot,
     ),
     Command::game(
-        Spec::new("where", Section::Debug, "Prints zone, position, tile, authority and build")
+        Spec::new("where", Section::Debug, "Prints zone, position, tile, who runs the zone and build")
             .harmless()
             .anywhere(),
         where_cmd,
@@ -311,19 +311,12 @@ fn where_cmd(g: &mut Game, _: &Args) -> Out {
             (feet.x / crate::logic::zone::TILE).floor(),
             ((feet.y - 0.5) / crate::logic::zone::TILE).floor()
         ));
-        out.push(match (&s.net, s.authority) {
-            (None, _) => "solo: this client runs the enemies".into(),
-            (Some(_), Some(a)) if s.is_authority() => {
-                format!(
-                    "online in '{}' as #{}: you run the enemies",
-                    s.world_code, a.0
-                )
-            }
-            (Some(_), a) => format!(
-                "online in '{}' as #{}: {} runs the enemies",
+        out.push(match &s.net {
+            None => "solo: this game runs the zone".into(),
+            Some(_) => format!(
+                "online in '{}' as #{}: the server runs the zone",
                 s.world_code,
-                s.my_id.map_or(0, |i| i.0),
-                a.map_or_else(|| "nobody yet".into(), |a| s.remote_name(a))
+                s.my_id.map_or(0, |i| i.0)
             ),
         });
     }
@@ -637,7 +630,6 @@ impl Game {
 
     /// The end of the session's tick: everything is where this frame shows it.
     pub(in crate::nodes::game) fn dev_debug_session(&mut self, s: &mut Session) {
-        self.dev.debug.view.watch_authority(s);
         if self.dev.debug.view.layers.any() {
             self.dev_debug_draw(s);
         }

@@ -84,7 +84,7 @@ impl Game {
     }
 
     /// `--assist-log`: how long each wind-up really was on this screen (with every hit-stop in
-    /// it) and how long it was set to be, authority or not.
+    /// it) and how long it was set to be.
     pub(super) fn assist_log(&self, s: &Session) {
         WINDUPS.with_borrow_mut(|open| {
             let Some(open) = open else { return };

@@ -192,7 +192,6 @@ fn party_row(i: u32, name: &str, elsewhere: Option<&str>) -> PartyEntry {
         downed: i == 3,
         dead: false,
         is_me: false,
-        authority: i == 1,
         elsewhere: elsewhere.map(str::to_owned),
         kindle: elsewhere.is_none().then_some(0.3 + 0.1 * i as f32),
         bearing: if elsewhere.is_none() {

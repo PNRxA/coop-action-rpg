@@ -145,10 +145,6 @@ pub struct PropCtx<'a> {
     pub target: Option<usize>,
     /// Scripted bots open chests just by standing next to them.
     pub auto_open: bool,
-    /// Zone has enemies and all of them are currently down.
-    pub enemies_cleared: bool,
-    /// Spawn point and alive flag of every enemy (room gates), dormant boss minions excluded.
-    pub enemies: &'a [(V2, bool)],
     /// A screenshot tour shows the whole zone: draw every basin, however far.
     pub wide_view: bool,
     /// The zone boss's flood, 0..1 (`flood` basins).
@@ -865,6 +861,33 @@ impl ZoneProps {
         self.boss_gates().iter().any(|(g, _)| g == id)
     }
 
+    /// A lock of a trial, which follows the run.
+    pub fn is_trial_gate(&self, id: &str) -> bool {
+        self.props.iter().any(|p| {
+            let trial = matches!(
+                p.kind,
+                Kind::Gate {
+                    trigger: GateTrigger::Trial(_),
+                    ..
+                }
+            );
+            trial && p.id == id
+        })
+    }
+
+    /// Levers that are pulled and gates that are open for good (not a boss's, not a trial's).
+    pub fn opened(&self) -> Vec<String> {
+        let for_good = |p: &&Prop| match &p.kind {
+            Kind::Lever { .. } => true,
+            Kind::Gate { trigger, .. } => {
+                !matches!(trigger, GateTrigger::Boss | GateTrigger::Trial(_))
+            }
+            _ => false,
+        };
+        let open = self.props.iter().filter(|p| p.done).filter(for_good);
+        open.map(|p| p.id.clone()).collect()
+    }
+
     /// Seals (`true`) or opens the boss arena gates. Returns true if anything changed.
     pub fn set_boss_gates(&mut self, sealed: bool) -> bool {
         let mut changed = false;
@@ -1357,26 +1380,8 @@ impl ZoneProps {
                         s.play("on");
                     }
                 }
-                Kind::Gate { trigger, .. } => {
-                    if !p.done && *trigger == GateTrigger::Clear && ctx.enemies_cleared {
-                        p.done = true;
-                    }
-                    let latch = matches!(trigger, GateTrigger::RoomLatch(_));
-                    if let GateTrigger::Room(tiles) | GateTrigger::RoomLatch(tiles) = trigger
-                        && !p.done
-                        && (crate::logic::zone::room_cleared(p.pos, *tiles, ctx.enemies)
-                            || (latch
-                                && ctx.player_alive
-                                && crate::logic::zone::latch_opens(
-                                    p.pos,
-                                    ctx.player_feet,
-                                    *tiles,
-                                    ctx.enemies,
-                                )))
-                    {
-                        p.done = true;
-                    }
-                }
+                // (The zone says when one opens; a lever's opens below.)
+                Kind::Gate { .. } => {}
                 Kind::Breakable { anim } => {
                     let body = Rect::from_feet(p.pos, 14.0, 16.0);
                     if !p.done && blows.breaks(&body) {

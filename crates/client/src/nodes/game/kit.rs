@@ -5,13 +5,13 @@
 //! Network model (docs/ARCHITECTURE.md, "Abilities, relics and statuses"):
 //! - a cast is announced with `AbilityCast` (telegraph, then everyone replays the effect
 //!   cosmetically); only the caster's client detects its hits, which go through the normal
-//!   enemy-hit path (`EntityHit` / `EntityHitStatus` → authority → `HitResolved`);
-//! - statuses on enemies live on the zone's authority (`EntityState::status` mask for others);
-//!   damage over time is applied by the authority as its own hits;
+//!   enemy-hit path (`Hit` → the zone → `HitResolved`);
+//! - statuses on enemies live in the zone (`EntityState::status` shows them), and so does their damage
+//!   over time;
 //! - support abilities are victim-authoritative: `SupportPulse` → each player in range heals /
 //!   buffs themselves → `PlayerHealed`; statuses on players are replicated in
 //!   `PlayerState::status`;
-//! - the lure's decoy is honoured by whichever client simulates the enemies.
+//! - the lure's decoy is told to the zone, whose enemies go for it (`GameEvent::Lure`).
 
 use std::collections::BTreeMap;
 
@@ -368,9 +368,19 @@ impl KitSession {
         self.fx_back.queue_free();
     }
 
-    /// Decoys that pull enemies (any player's), for the enemy simulation.
+    /// Decoys that stand here, any player's.
     pub(super) fn decoys(&self) -> Vec<Decoy> {
         self.decoys.iter().map(|d| d.decoy).collect()
+    }
+}
+
+/// What the zone hears of a decoy: foes near it go for it.
+pub(super) fn lure(d: &Decoy) -> GameEvent {
+    GameEvent::Lure {
+        pos: d.pos.arr(),
+        radius: d.radius,
+        secs: d.secs,
+        small: d.small,
     }
 }
 
@@ -1093,9 +1103,6 @@ impl Game {
         self.kit_mend_tick(s, dt);
         self.kit_effects(s, dt);
         self.kit_player_status(s, dt);
-        if s.is_authority() {
-            self.kit_enemy_status(s, dt);
-        }
         self.kit_watch_remote(s);
         self.kit_draw(s, dt);
         self.kit_hud(s);
@@ -1182,6 +1189,7 @@ impl Game {
         }
         if let Some(d) = e.decoy.take() {
             let me = s.me();
+            s.send(ClientMsg::Event(lure(&d)));
             s.kit.decoys.push(LiveDecoy {
                 owner: me,
                 decoy: d,
@@ -1255,7 +1263,7 @@ impl Game {
         }
     }
 
-    /// Someone else's cast goes off: replay it cosmetically (decoys also pull enemies here).
+    /// Someone else's cast goes off: replay it cosmetically.
     fn kit_execute_remote(&mut self, s: &mut Session, who: PlayerId, num: u8, pos: V2, dir: f32) {
         let feet = s.remotes.get(&who).map_or(pos, |r| r.bind().feet());
         let cosmetic = Caster {
@@ -1551,10 +1559,9 @@ impl Game {
         );
         s.kit.kindle.gain(gain);
         if let Some(e) = s.enemies.get_mut(&eid) {
-            let mut e = e.bind_mut();
-            e.flash();
-            e.freeze(0.04);
+            e.bind_mut().flash();
         }
+        s.hold_foe(eid, 0.04);
         audio::play(ev::HIT);
         let fb = s.combat.tuning.feedback.clone();
         let shown = self.coop_kindred_preview(s, eid, damage);
@@ -1700,92 +1707,7 @@ impl Game {
         }
     }
 
-    /// Authority: statuses on enemies (damage over time as our own hits, expiry logs).
-    fn kit_enemy_status(&mut self, s: &mut Session, dt: f32) {
-        let mut dots = Vec::new();
-        for (id, e) in s.enemies.iter_mut() {
-            let mut e = e.bind_mut();
-            if !e.alive() {
-                e.statuses.clear();
-                continue;
-            }
-            let t = e.statuses.tick(dt);
-            if t.dot > 0 {
-                dots.push((*id, t.dot));
-            }
-            for num in t.expired {
-                godot_print!("[effect] e={} -{}", id.0, status_id(num));
-            }
-        }
-        for (id, dot) in dots {
-            let dot = self.test_hit_mul(dot);
-            godot_print!("[effect] dot e={} dmg={dot}", id.0);
-            let center = s.enemies.get(&id).map(|e| e.bind().center());
-            if let Some(c) = center {
-                let fb = s.combat.tuning.feedback.clone();
-                s.combat.fx.bind_mut().damage_number(
-                    c - V2::new(0.0, 10.0),
-                    dot,
-                    false,
-                    false,
-                    fb.damage_number_life * 0.7,
-                    fb.damage_number_rise,
-                );
-            }
-            self.damage_enemy(s, id, dot, V2::ZERO);
-        }
-    }
-
-    /// Authority: a hit carried a status — apply it to the enemy.
-    pub(super) fn kit_apply_enemy_status(
-        &mut self,
-        s: &mut Session,
-        eid: EntityId,
-        st: HitStatus,
-        attacker: PlayerId,
-    ) {
-        let Some(e) = s.enemies.get_mut(&eid) else {
-            return;
-        };
-        let mut e = e.bind_mut();
-        if !e.alive() {
-            return;
-        }
-        let boss = e.is_boss();
-        let mut fresh = false;
-        for _ in 0..st.stacks.max(1) {
-            fresh |= e.statuses.apply_num(st.status, st.secs, st.power, boss);
-        }
-        let stagger = kit()
-            .status_by_num(st.status)
-            .is_some_and(|d| d.kind == StatusKind::Stagger);
-        if stagger && !boss {
-            e.freeze(st.secs);
-        }
-        let at = e.feet();
-        drop(e);
-        if fresh && let Some(d) = kit().status_by_num(st.status) {
-            let sound = match d.kind {
-                StatusKind::Burn => Some("status_burn_tick"),
-                StatusKind::Poison => Some("status_poison_tick"),
-                StatusKind::Chill => Some("status_chill_apply"),
-                StatusKind::Stagger => Some("status_stagger"),
-                _ => None,
-            };
-            if let Some(sound) = sound {
-                audio::play_at(sound, at);
-            }
-        }
-        godot_print!(
-            "[effect] e={} +{} by #{}{}",
-            eid.0,
-            status_id(st.status),
-            attacker.0,
-            if fresh { "" } else { " (refresh)" }
-        );
-    }
-
-    /// Logs status changes seen on remote players and puppet enemies (smoke tests, debugging).
+    /// Status changes seen on other players and on foes: their log, and a foe's sound.
     fn kit_watch_remote(&mut self, s: &mut Session) {
         for (id, r) in &s.remotes {
             let r = r.bind();
@@ -1803,17 +1725,25 @@ impl Game {
                 }
             }
         }
-        if !s.is_authority() {
-            for (id, e) in &s.enemies {
-                let mask = e.bind().status_mask();
-                let prev = s.kit.enemy_masks.insert(*id, mask).unwrap_or(0);
-                if mask != prev {
-                    let added: Vec<&str> =
-                        mask_statuses(mask & !prev).map(|d| d.id.as_str()).collect();
-                    if !added.is_empty() {
-                        godot_print!("[effect] seen e={} +{}", id.0, added.join(","));
-                    }
-                }
+        for (id, e) in &s.enemies {
+            let mask = e.bind().status_mask();
+            let prev = s.kit.enemy_masks.insert(*id, mask).unwrap_or(0);
+            if mask & !prev == 0 {
+                continue;
+            }
+            let added: Vec<&str> = mask_statuses(mask & !prev).map(|d| d.id.as_str()).collect();
+            if s.online() {
+                godot_print!("[effect] seen e={} +{}", id.0, added.join(","));
+            }
+            for d in mask_statuses(mask & !prev) {
+                let sound = match d.kind {
+                    StatusKind::Burn => "status_burn_tick",
+                    StatusKind::Poison => "status_poison_tick",
+                    StatusKind::Chill => "status_chill_apply",
+                    StatusKind::Stagger => "status_stagger",
+                    _ => continue,
+                };
+                audio::play_at(sound, e.bind().feet());
             }
         }
     }
@@ -2052,7 +1982,6 @@ impl Game {
                 };
                 godot_print!("[ability] #{} healed +{amount}{by} hp={hp}", from.0);
             }
-            GameEvent::EntityHitStatus { .. } => {}
             _ => {}
         }
     }

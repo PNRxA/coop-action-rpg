@@ -975,7 +975,7 @@ impl Game {
         }
     }
 
-    /// Somebody came in, or the zone has a new authority: how it stands, once more.
+    /// Somebody came in: how it stands, once more.
     pub(super) fn duel_say_again(s: &mut Session) {
         if let Some(d) = &mut s.coop.duel.live {
             d.say_again();

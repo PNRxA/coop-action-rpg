@@ -1399,7 +1399,7 @@ impl Game {
     }
 
     /// A bomb lands ahead of the player: damage + status to every enemy in its radius (the
-    /// normal hit path: the authority applies them).
+    /// normal hit path: the zone applies them).
     fn prof_throw(&mut self, s: &mut Session, id: DefId, fine: bool) {
         let Some(c) = prof().consumable(id) else {
             return;

@@ -3,9 +3,9 @@
 //! "travel to ally", party presence, and the scripted route bot / screenshot tour used by tests.
 //!
 //! Co-op (protocol v3): one connection per player. Walking into another zone sends
-//! `ClientMsg::SetZone`; the server moves us inside the world (zone-scoped traffic, per-zone
-//! enemy authority) and answers with `ServerMsg::ZoneWelcome` (who is there, the authority's
-//! last enemy snapshot, shared prop states). Until that welcome arrives, zone-scoped messages
+//! `ClientMsg::SetZone`; the server moves us inside the world (zone-scoped traffic, a simulation of
+//! each zone) and answers with `ServerMsg::ZoneWelcome` (who is there, and how the zone stands:
+//! foes, props, shots, a trial, an event). Until that welcome arrives, zone-scoped messages
 //! still in flight from the old zone are dropped. The world-wide `ServerMsg::Party` roster
 //! (everyone's zone) feeds the party list, the world map and the shrine's "travel to ally".
 //! Gates and levers are shared per zone (`GameEvent::PropChanged`); chests stay per player.
@@ -19,12 +19,11 @@ use coop_protocol::{ClientMsg, EntityId, GameEvent, PartyMember, PlayerId, ZoneW
 use godot::classes::control::LayoutPreset;
 use godot::classes::{
     CanvasLayer, CharacterBody2D, ColorRect, Control, DirAccess, DisplayServer, FileAccess, Input,
-    Label, Node2D, Os, PanelContainer, ProjectSettings, Time, VBoxContainer,
+    Label, Node2D, Os, PanelContainer, ProjectSettings, VBoxContainer,
 };
 use godot::prelude::*;
 
 use super::{Game, Session};
-use crate::logic::enemy_ai::defs::online_elite_seed;
 use crate::logic::inbound;
 use crate::logic::level::Level;
 use crate::logic::math::V2;
@@ -262,10 +261,10 @@ pub(super) struct ZoneFlow {
     pub prompt: Option<&'static str>,
     /// Props this player used this session (local, not replicated; see `nodes/props.rs`).
     used: HashSet<String>,
-    /// What the server keeps about this zone besides its foes and props: the seed of its
-    /// population (`ZoneWelcome::seed`; 0 alone) and its memos ([`Game::zone_memo`]).
+    /// The seed of the zone's population (`ZoneWelcome::seed`; 0 alone).
     pub(super) seed: u64,
-    pub(super) memos: Vec<coop_protocol::ZoneMemo>,
+    /// How its props stand, as everybody was told: opened gates, pulled levers, votes on a landing.
+    pub(super) told: BTreeMap<String, u8>,
     pub(super) progress: WorldProgress,
     progress_path: PathBuf,
     pub events: Gd<ZoneEvents>,
@@ -302,9 +301,6 @@ pub(super) struct ZoneFlow {
     travel_to_ally: bool,
     hop_after: Option<f32>,
     levers_after: Option<f32>,
-    /// Solo zone memory: the enemy snapshot each zone was left with, when (session time), and
-    /// the zone's elite seed.
-    memory: BTreeMap<String, (Vec<coop_protocol::EntityState>, f32, Option<u32>)>,
     /// Waiting to join a party member after arriving in their zone.
     join_ally: Option<JoinAlly<PlayerId>>,
     /// `--waypoint-tour=a,b`: zones to fast-travel to in order (test hook).
@@ -424,11 +420,6 @@ pub(super) fn progress_path(character_save: &std::path::Path) -> PathBuf {
 }
 
 impl ZoneFlow {
-    /// Alone: what other zones were left like is no longer true.
-    pub(super) fn forget_zones(&mut self) {
-        self.memory.retain(|z, _| coop_protocol::is_run_zone(z));
-    }
-
     /// Loads the world and picks the entry zone (command line, then the save, then the start).
     pub fn new(world_root: &mut Gd<Node2D>, code: &str, character_save: &std::path::Path) -> Self {
         let mut world = world_def();
@@ -522,7 +513,7 @@ impl ZoneFlow {
             prompt: None,
             used: HashSet::new(),
             seed: 0,
-            memos: Vec::new(),
+            told: BTreeMap::new(),
             progress,
             progress_path: path,
             events,
@@ -554,7 +545,6 @@ impl ZoneFlow {
             travel_to_ally: args.travel_to_ally,
             hop_after: args.hop_after,
             levers_after: args.levers_after,
-            memory: BTreeMap::new(),
             join_ally: None,
             waypoint_tour: args.waypoint_tour.map(|z| (z, 2.0)),
             rest_after: args.rest_after,
@@ -772,10 +762,8 @@ impl Game {
         self.sounding_entered(s, id);
         self.trials_entered(s, id);
         self.lodging_entered(s, id);
-        let prev_for_memory = s.zone.zone_id.clone();
-        let prev = std::mem::replace(&mut s.zone.zone_id, id.to_owned());
         let from = if s.zone.root.is_some() {
-            prev
+            s.zone.zone_id.clone()
         } else {
             "(start)".to_owned()
         };
@@ -785,17 +773,8 @@ impl Game {
         if from != id {
             crate::nodes::sound_signs::clear();
         }
-        // Solo zone memory: remember what the zone we leave looked like (online, the server
-        // keeps the authority's last snapshot instead).
-        if s.net.is_none() && s.zone.root.is_some() && !s.enemies.is_empty() {
-            let snap: Vec<coop_protocol::EntityState> =
-                s.enemies.values().map(|e| e.bind().state()).collect();
-            s.zone.memory.insert(
-                prev_for_memory.clone(),
-                (snap, s.time, s.enc.zone_elite_seed),
-            );
-        }
-        s.enc.zone_elite_seed = None;
+        self.zone_leaves(s);
+        id.clone_into(&mut s.zone.zone_id);
 
         // Tear down the previous zone (its enemies are children of the zone root).
         // Out of the tree at once: freed at the end of the tick only, its rock still pushed the
@@ -814,10 +793,11 @@ impl Game {
         }
         s.rpg.clear_pickups();
         s.zone.shared.clear();
+        s.zone.told.clear();
         s.zone.wind_logged = 0;
         s.zone.wet = Wet::default();
         s.zone.felt = Felt::default();
-        // Ledger, kill numbers, scaling, revive state belong to the zone we left.
+        // Hits, kill numbers, scaling, revive state belong to the zone we left.
         self.combat_zone_reset(s);
 
         let mut root = Node2D::new_alloc();
@@ -909,17 +889,6 @@ impl Game {
         // Entity ids restart per zone: forget recent kills, and who hit whom.
         s.combat.rewarded.clear();
         self.forget_hits(s, None);
-        if s.net.is_none() {
-            // Solo: we simulate this zone, from what we left it as if we were here recently
-            // (online: on our `ZoneWelcome`).
-            if let Some((snap, left, seed)) = s.zone.memory.remove(id) {
-                s.enc.zone_elite_seed = seed;
-                let empty = (s.time - left).max(0.0);
-                self.zone_memory_apply(s, &snap, empty);
-            }
-            self.enc_roll_elites(s);
-        }
-
         let shrine_or_spawn = zone.shrine().map_or(zone.spawn, |o| o.feet());
         let feet = match &arrival {
             Arrival::Exit(d) => zone.exit(*d).map_or(zone.spawn, |e| e.arrival),
@@ -952,19 +921,21 @@ impl Game {
         self.music_new_zone(s);
         if announce && s.net.is_some() {
             godot_print!("[net] SetZone -> '{id}'");
+            let visitor = self.visits_anew(s);
             s.send(ClientMsg::SetZone {
                 zone: wire_zone(id),
-                visitor: Default::default(),
+                visitor,
             });
             s.zone.awaiting_welcome = true;
-            (s.zone.seed, s.zone.memos) = Default::default();
-            s.authority = None;
+            s.zone.seed = 0;
             s.state_timer = 0.0;
-            s.entity_timer = 0.0;
             // Test hook `--slow-zone=MS`: a slow machine, whose first state here comes late.
             if let Some(ms) = crate::nodes::arg_value("--slow-zone").and_then(|v| v.parse().ok()) {
                 std::thread::sleep(std::time::Duration::from_millis(ms));
             }
+        }
+        if s.net.is_none() {
+            self.zone_enters(s, id);
         }
 
         let room = crate::logic::sounding::is_room(id)
@@ -1040,7 +1011,7 @@ impl Game {
             .emit(&GString::from(id));
     }
 
-    /// Our `ZoneWelcome`: who is in the zone, its authority, enemies and shared props.
+    /// Our `ZoneWelcome`: who is in the zone, and how it stands.
     pub(super) fn on_zone_welcome(&mut self, s: &mut Session, zw: ZoneWelcome, now: f64) {
         if zw.zone != wire_zone(&s.zone.zone_id) {
             // An answer to an earlier SetZone (we moved on again); the right one follows.
@@ -1053,53 +1024,37 @@ impl Game {
             .map(|p| format!("{}#{}", p.name, p.id.0))
             .collect();
         godot_print!(
-            "[net] zone welcome: zone={} authority={} present=[{}] entities={} props={}",
+            "[net] zone welcome: zone={} present=[{}] entities={} props={} shots={} scale={}",
             zw.zone,
-            zw.authority.0,
             names.join(", "),
             zw.entities.len(),
-            zw.props.len()
+            zw.props.len(),
+            zw.shots.len(),
+            zw.scale
         );
-        s.authority = Some(zw.authority);
         s.zone.seed = zw.seed;
-        s.zone.memos = zw.memos;
-        s.enc.zone_elite_seed = Some(match self.opts.elite_seed {
-            Some(0) => 0,
-            _ => online_elite_seed(zw.seed),
-        });
-        let alone = zw.players.is_empty();
         for p in zw.players {
             self.spawn_remote(s, p, now);
         }
         // Travel to a party member: stand next to them. (Before the shared props: a boss fight
         // under way can be joined.)
         self.join_ally_look(s, 0.0);
-        if Some(zw.authority) == s.my_id {
-            // We simulate this zone: enemies continue from what the last authority left (zone
-            // memory: the dead stay dead until someone rests).
-            if !zw.entities.is_empty() {
-                self.zone_memory_apply(s, &zw.entities, zw.empty_secs);
-                // Their health may be that of foes for a party that left all at once: scale
-                // them anew for who is here (the next tick does).
-                s.combat.scale_players = 0;
-            }
-            // (A fresh zone: all its elites.)
-            self.enc_roll_elites(s);
-            for e in s.enemies.values_mut() {
-                e.bind_mut().take_over();
-            }
-            self.combat_on_authority(s);
-        } else {
-            self.combat_apply_entity_states(s, &zw.entities, now);
-            Self::enc_log_elites(s, "told");
-        }
-        let stale =
-            zw.empty_secs > 0.0 && (!zw.props.is_empty() || zw.entities.iter().any(|e| e.hp <= 0));
+        s.combat.scale_players = u32::from(zw.scale).max(1);
+        self.zone_states(s, &zw.entities, now, true);
+        Self::enc_log_elites(s, "told");
+        Self::enc_shots_told(s, &zw.shots);
         for (id, state) in zw.props {
             self.apply_shared_prop(s, &id, state);
         }
+        if let Some(t) = zw.trial {
+            self.handle_event(s, PlayerId::ZONE, GameEvent::TrialState(t));
+        }
+        if let Some(e) = zw.event {
+            self.handle_event(s, PlayerId::ZONE, super::coop_event::state_of(&e));
+        }
+        self.zone_arrived(s);
         // A trial run everyone left mid-way is over: not a lobby with its old gates and foes.
-        self.trials_on_welcome(s, alone, stale, zw.empty_secs);
+        self.trials_on_welcome(s, zw.stale);
     }
 
     /// Who travelled to an ally stands next to them as soon as it is known where that is. An ally
@@ -1142,23 +1097,6 @@ impl Game {
         }
     }
 
-    /// As the zone's authority: something about this zone the next one must know (docs/
-    /// WORLD_STORE.md). An empty value forgets the key.
-    #[allow(dead_code)] // (For features that need it; the server side is tested.)
-    pub(super) fn zone_memo(s: &mut Session, memo: coop_protocol::ZoneMemo) {
-        if s.is_authority() {
-            s.send(ClientMsg::ZoneMemo(memo.clone()));
-            Self::zone_memo_heard(s, memo);
-        }
-    }
-
-    pub(super) fn zone_memo_heard(s: &mut Session, memo: coop_protocol::ZoneMemo) {
-        s.zone.memos.retain(|m| m.key != memo.key);
-        if !memo.value.is_empty() && s.zone.memos.len() < inbound::MAX_ENTRIES {
-            s.zone.memos.push(memo);
-        }
-    }
-
     /// The world roster changed (`ServerMsg::Party`).
     pub(super) fn on_party(&mut self, s: &mut Session, members: Vec<PartyMember>) {
         let mut next = BTreeMap::new();
@@ -1185,15 +1123,19 @@ impl Game {
         (!m.zone.is_empty() && m.zone != s.zone.zone_id).then(|| zone_label(s, &m.zone))
     }
 
-    /// A shared prop (gate/lever) changed locally: tell the zone once.
+    /// We pulled a lever: tell the zone once. (What its gates do is the zone's business.)
     fn share_prop(&mut self, s: &mut Session, id: String) {
-        if s.net.is_some() && s.zone.shared.insert(id.clone()) {
+        if s.zone.shared.insert(id.clone()) {
+            s.zone.told.insert(id.clone(), 1);
             s.send(ClientMsg::Event(GameEvent::PropChanged { id, state: 1 }));
         }
     }
 
     /// Someone in our zone opened a gate / pulled a lever (or it was already so on arrival).
     pub(super) fn apply_shared_prop(&mut self, s: &mut Session, id: &str, state: u8) {
+        if s.zone.told.len() < inbound::MAX_ENTRIES || s.zone.told.contains_key(id) {
+            s.zone.told.insert(id.to_owned(), state);
+        }
         if self.sounding_prop(s, id, state) {
             return;
         }
@@ -1214,7 +1156,9 @@ impl Game {
             .is_some_and(|p| p.set_shared(id, &mut used));
         s.zone.used = used;
         if changed {
-            godot_print!("[zone] shared prop {id} opened by the party");
+            if s.online() {
+                godot_print!("[zone] shared prop {id} opened by the party");
+            }
             // A lever an ally pulled counts for everyone in the zone.
             if id.contains("/lever") {
                 s.quests.push(crate::logic::quests::QuestEvent::Discover {
@@ -1768,187 +1712,23 @@ impl Game {
             "[rest] {who} rested {}",
             if at.is_some() { "near us" } else { "far away" }
         );
-        self.zone_rest(s, false);
+        // (Zones we go into alone are drawn anew.)
+        s.enc.rests = s.enc.rests.wrapping_add(1);
     }
 
     /// Rest: heal, and every fallen regular enemy in the world comes back, where other players
-    /// are only out of their sight (online: `WorldRested` to the whole world; the server
-    /// forgets empty zones' snapshots). The only thing that brings them back in ordinary play.
+    /// are only out of their sight (`WorldRested`, to the whole world; the foes of empty zones
+    /// are forgotten). The only thing that brings them back in ordinary play.
     pub(super) fn world_rest(&mut self, s: &mut Session) {
         self.rest_moment(s);
-        s.zone.memory.retain(|z, _| coop_protocol::is_run_zone(z));
-        self.zone_rest(s, true);
+        s.local.forget_foes();
+        s.enc.rests = s.enc.rests.wrapping_add(1);
         s.send(ClientMsg::Event(GameEvent::WorldRested));
         s.quests.push(crate::logic::quests::QuestEvent::Action(
             crate::logic::quests::data::Action::Rest,
         ));
         self.companion_deed(s, crate::logic::companion::Deed::Rest);
         godot_print!("[zone] rested: the world's enemies return");
-    }
-
-    /// Someone rested (or we did): the zone's fallen regular enemies are called back. Every
-    /// client marks them (whoever is the authority next knows); the authority returns them:
-    /// all at once if it is our own rest (`mine`) and nobody else is here, else out of
-    /// everyone's sight ([`Self::zone_return_rested`]).
-    pub(super) fn zone_rest(&mut self, s: &mut Session, mine: bool) {
-        // Those it brings back here roll anew (their next life). The zones nobody is in are
-        // forgotten with their elite seeds: who enters one draws from this count.
-        s.enc.rests = s.enc.rests.wrapping_add(1);
-        let mut n = 0;
-        for e in s.enemies.values_mut() {
-            n += usize::from(e.bind_mut().rest());
-        }
-        if !s.is_authority() {
-            return;
-        }
-        self.rare_rested(s);
-        // The next snapshot is a complete one: it carries the marks.
-        s.entity_sends = 0;
-        let hidden = if mine && s.remotes.is_empty() {
-            self.zone_raise(s)
-        } else {
-            self.zone_return_rested(s)
-        };
-        godot_print!(
-            "[zone] {n} fallen enemies return in {}: {hidden} now, {} once out of sight",
-            s.zone.zone_id,
-            n - hidden
-        );
-    }
-
-    /// Authority: every fallen regular enemy of the zone returns on the next tick, in sight or
-    /// not. Returns how many.
-    pub(super) fn zone_raise(&mut self, s: &mut Session) -> usize {
-        s.enemies
-            .values_mut()
-            .map(|e| usize::from(e.bind_mut().return_now()))
-            .sum()
-    }
-
-    /// Authority: enemies a rest called back return once no player here can see their home
-    /// (`logic/rest.rs`). Returns how many do on the next tick.
-    pub(super) fn zone_return_rested(&mut self, s: &mut Session) -> usize {
-        let homes: Vec<(EntityId, V2)> = s
-            .enemies
-            .iter()
-            .filter(|(_, e)| {
-                let e = e.bind();
-                // (Not one already on its way.)
-                e.brain().rest_pending() && e.brain().respawn_in() > 0.0
-            })
-            .map(|(id, e)| (*id, e.bind().brain().home))
-            .collect();
-        if homes.is_empty() {
-            return 0;
-        }
-        // Everyone, downed and dead players too: they still have a screen.
-        let mut players = vec![Some(s.player.bind().feet())];
-        players.extend(s.remotes.values().map(|r| {
-            let r = r.bind();
-            r.has_state().then(|| r.feet())
-        }));
-        let size = s.zone.zone().pixel_size();
-        let cam = &s.combat.tuning.camera;
-        let mut n = 0;
-        for (id, home) in homes {
-            if crate::logic::rest::out_of_sight(home, players.iter().copied(), size, cam)
-                && let Some(e) = s.enemies.get_mut(&id)
-            {
-                e.bind_mut().return_now();
-                n += 1;
-                let near = players
-                    .iter()
-                    .flatten()
-                    .map(|p| (*p - home).length())
-                    .fold(f32::INFINITY, f32::min);
-                godot_print!(
-                    "[zone] e={} returns out of sight (nearest player {near:.0} px)",
-                    id.0
-                );
-            }
-        }
-        n
-    }
-
-    /// Zone memory: start simulating from a snapshot the zone was left with `empty_secs` ago.
-    /// The dead stay dead (a countdown from `--respawn`, a boss's rematch or the room's rules
-    /// kept running meanwhile), except those a rest called back: nobody was here to see them.
-    pub(super) fn zone_memory_apply(
-        &mut self,
-        s: &mut Session,
-        snap: &[coop_protocol::EntityState],
-        empty_secs: f32,
-    ) {
-        let now = Time::singleton().get_ticks_msec() as f64 / 1000.0;
-        let (mut dead, mut back) = (0, 0);
-        let mut abandoned = false;
-        for st in snap {
-            self.dev_adopt_enemy(s, st);
-            self.rare_adopt(s, st);
-            if let Some(e) = s.enemies.get_mut(&st.id) {
-                let mut e = e.bind_mut();
-                if e.kind() != st.kind {
-                    // The level has changed since (a newer game): not this foe's state. (It is
-                    // rolled like a new one.)
-                    continue;
-                }
-                e.apply_state(now, st);
-                // A fight nobody was here for is over: mini-bosses sleep again, rare foes are calm.
-                if e.alive() && crate::logic::minis::starts_over(e.brain().def) {
-                    let max = e.base_max_hp();
-                    e.start_over(crate::logic::coop::scaled_max_hp(
-                        max,
-                        s.combat.scale_players.max(1),
-                        &s.combat.tuning.coop,
-                    ));
-                }
-                // The zone's own foes are back at their homes. An event's creature has none:
-                // what it was built with is any spawner's place, a ledge nobody can climb
-                // perhaps. It is where it was left.
-                if super::coop_event::is_pool(st.id) && e.alive() {
-                    let at = V2::from_arr(st.pos);
-                    if at.x.is_finite() && at.y.is_finite() {
-                        e.stand_at(at);
-                        godot_print!(
-                            "[zone] event creature e={} where it was left: ({:.0},{:.0})",
-                            st.id.0,
-                            at.x,
-                            at.y
-                        );
-                    }
-                }
-                if e.brain().rest_pending() {
-                    e.return_now();
-                    back += 1;
-                } else if !e.alive() {
-                    let left = e.brain().respawn_in();
-                    // (Infinite: stays so.)
-                    e.set_respawn_in((left - empty_secs).max(0.0));
-                    // (Dormant minions and event creatures aren't fallen.)
-                    dead += usize::from(!e.brain().summon_only);
-                } else if e.left_alone(empty_secs) {
-                    godot_print!("[boss] the fight nobody was left in is over: e={}", st.id.0);
-                    abandoned = true;
-                }
-            }
-        }
-        if abandoned {
-            Self::enc_clear_minions(s);
-        }
-        godot_print!(
-            "[zone] memory: {} enemies, {dead} still down, {back} back from a rest (empty {:.0}s)",
-            snap.len(),
-            empty_secs
-        );
-        // Back in a cleared zone a quest still wants foes of: say how to get them back.
-        let kinds: std::collections::BTreeSet<&'static str> = s
-            .enemies
-            .values()
-            .filter(|e| !e.bind().alive() && !e.bind().is_boss())
-            .map(|e| e.bind().kind_key())
-            .collect();
-        // (At the next look: this runs before the player stands in the zone.)
-        s.quests.arrived = kinds.into_iter().collect();
     }
 
     /// Another player in our zone set off a hazard (`HazardTriggered`).
@@ -2352,24 +2132,6 @@ impl Game {
         }
 
         // Props.
-        let enemies_cleared = !s.enemies.is_empty()
-            && s.enemies.values().all(|e| {
-                let e = e.bind();
-                !e.alive() || crate::logic::minis::optional(e.id.0, e.brain().def)
-            });
-        let enemy_homes: Vec<(V2, bool)> = s
-            .enemies
-            .values()
-            .filter(|e| {
-                let e = e.bind();
-                // (No gate waits for them.)
-                !e.brain().summon_only && !crate::logic::minis::optional(e.id.0, e.brain().def)
-            })
-            .map(|e| {
-                let e = e.bind();
-                (e.brain().home, e.alive())
-            })
-            .collect();
         // The interaction arbiter (`game/interact.rs`) picked at most one prop for Up.
         let target = s.interact.of(crate::logic::interact::Source::Prop);
         let interact = target.is_some_and(|i| {
@@ -2379,14 +2141,8 @@ impl Game {
         let mut used = std::mem::take(&mut s.zone.used);
         let shots = std::mem::take(&mut s.ranged.swept);
         let flood = self.enc_boss_flood(s);
-        // The shared clock everything that cycles runs on. A bot playing alone uses the
-        // session's own time instead: under `--fixed-fps` a frame budget then means the same
-        // tides, platforms and gusts on any machine.
-        let clock = if self.opts.bot && s.net.is_none() {
-            f64::from(s.time)
-        } else {
-            super::econ::cycle_clock()
-        };
+        // The shared clock everything that cycles runs on.
+        let clock = self.cycle_of(s);
         s.zone.clock = clock;
         let tilt = self.enc_boss_tilt(s);
         let (events, prompt) = match &mut s.zone.props {
@@ -2401,8 +2157,6 @@ impl Game {
                 interact,
                 target,
                 auto_open: self.opts.bot,
-                enemies_cleared,
-                enemies: &enemy_homes,
                 wide_view: s.zone.tour.is_some(),
                 flood,
                 tilt,
@@ -2611,9 +2365,7 @@ impl Game {
             }
             PropEvent::HazardTriggered { id } => {
                 self.deeds_ledge(s);
-                if s.net.is_some() {
-                    s.send(ClientMsg::Event(GameEvent::HazardTriggered { id }));
-                }
+                s.send(ClientMsg::Event(GameEvent::HazardTriggered { id }));
             }
             PropEvent::HazardSound { event, pos } => {
                 crate::nodes::audio::play_at(event, pos);
@@ -2722,7 +2474,11 @@ impl Game {
                 s.zone.overlay = Some(Overlay::Sign(root, feet));
             }
             PropEvent::GateOpened { id } => {
-                godot_print!("[zone] gate opened: {id}");
+                // (Our own simulation has said so, but of a boss's gate and a trial's.)
+                let waits = |p: &ZoneProps| p.is_boss_gate(&id) || p.is_trial_gate(&id);
+                if s.online() || s.zone.props.as_ref().is_some_and(waits) {
+                    godot_print!("[zone] gate opened: {id}");
+                }
                 let at = s.zone.props.as_ref().and_then(|p| p.pos_of(&id));
                 crate::nodes::captions::tell("a gate opens", at, crate::logic::sounds::Rank::Small);
                 if s.zone.props.as_ref().is_some_and(|p| p.is_boss_gate(&id)) {
@@ -2731,7 +2487,6 @@ impl Game {
                 }
                 let x = crate::logic::skills::skills().xp.gate;
                 self.skills_flat(s, crate::logic::skills::xp::ids::WAYFARING, x);
-                self.share_prop(s, id);
             }
             PropEvent::LeverPulled { id } => {
                 godot_print!("[zone] lever pulled: {id}");
@@ -3381,7 +3136,6 @@ pub(super) fn spawner_enemy(
     root.add_child(&e);
     let info = SpawnInfo::of(zone, spawn, kind, home, level);
     e.bind_mut().setup(id, kind, home, info);
-    e.bind_mut().set_bounds(16.0, zone.pixel_size().x - 16.0);
     e
 }
 

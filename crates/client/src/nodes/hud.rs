@@ -65,7 +65,7 @@ pub enum NetLine {
         world: String,
         /// Players in the world (all zones), including us.
         players: usize,
-        /// We simulate this zone's enemies.
+        /// It is ours: our game is its server.
         host: bool,
         /// A world hosted from inside a game: its name says whose it is, so it is written out.
         hosted: bool,

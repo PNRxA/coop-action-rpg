@@ -652,7 +652,7 @@ impl Game {
         ids.push(me.0);
         ids.sort_unstable();
         // `--pilot-roles-reversed` (on every client): the last to join takes the first role
-        // (the lantern), so the bearer isn't the zone's authority.
+        // (the lantern).
         if run.opts.reversed {
             ids.reverse();
         }

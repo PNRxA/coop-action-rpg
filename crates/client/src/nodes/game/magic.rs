@@ -18,15 +18,15 @@ use super::ranged::{Scene, right_stick};
 use super::{Game, Session, left_button};
 use crate::logic::audio::ev;
 use crate::logic::coop::{HitStatus, weapon_class, weapon_from_id};
-use crate::logic::enemy_ai::{HitResult, footing::segment_hits};
+use crate::logic::enemy_ai::footing::segment_hits;
 use crate::logic::hands::Body;
 use crate::logic::kit::ability;
 use crate::logic::kit::data::StatusKind;
 use crate::logic::kit::kit;
 use crate::logic::kit::relic::Bonuses;
 use crate::logic::magic::{
-    self, Bolt, BoltStep, Focus, Knot, Lit, MagicDef, STRIKES, Smoulder, THREAD, Trigger, Tune,
-    Wisp, brighter, limning, no_status, split_status, unpack,
+    self, Bolt, BoltStep, Focus, Knot, Lit, MagicDef, Smoulder, THREAD, Trigger, Tune, Wisp,
+    brighter, limning,
 };
 use crate::logic::math::{Rect, V2};
 use crate::logic::movement::MoveInput;
@@ -920,22 +920,6 @@ impl Game {
         s.magic.rest.insert(id, s.time + again);
     }
 
-    /// Authority: where a friend stands whose hit bears a focus's mark, and which focus (burning
-    /// ground bites long after the pose, and looks can be hidden).
-    pub(super) fn magic_caster(
-        &self,
-        s: &Session,
-        id: PlayerId,
-        status: Option<HitStatus>,
-    ) -> Option<(V2, WeaponClass)> {
-        if id == s.me() || !status.is_some_and(|st| split_status(st.status).1) {
-            return None;
-        }
-        let feet = s.remotes.get(&id)?.bind().feet();
-        let class = s.magic.friends.get(&id).and_then(|f| f.class);
-        Some((feet, class.unwrap_or(WeaponClass::Wisplamp)))
-    }
-
     /// Foes that a cast of ours can touch now, and their bodies.
     fn magic_bodies(&self, s: &Session) -> Vec<(EntityId, Rect)> {
         if let Some(b) = s.duel_bodies() {
@@ -1530,11 +1514,10 @@ impl Game {
         self.combat_shot_stop(s, if light { 0.0 } else { stop * 0.3 });
         s.combat.camera.bind_mut().add_trauma(trauma);
         if let Some(e) = s.enemies.get_mut(&eid) {
-            let mut e = e.bind_mut();
-            e.flash();
-            if !light {
-                e.freeze(stop);
-            }
+            e.bind_mut().flash();
+        }
+        if !light {
+            s.hold_foe(eid, stop);
         }
         if !light {
             audio::play_at(ev::CAST_HIT, center);
@@ -1591,99 +1574,26 @@ impl Game {
         more.map_or(damage, |(_, more)| brighter(damage, more))
     }
 
-    /// Any hit of ours but a focus's strikes out the light of a limned foe.
-    pub(super) fn magic_striking(
-        s: &mut Session,
-        eid: EntityId,
-        status: Option<HitStatus>,
-    ) -> Option<HitStatus> {
-        let cast = status.is_some_and(|st| split_status(st.status).1);
+    /// Whether a hit of ours strikes out the light of a limned foe: any but a focus's (`limns`) does.
+    pub(super) fn magic_strikes(&self, s: &mut Session, eid: EntityId, limns: bool) -> bool {
         let lit = s
             .enemies
             .get(&eid)
             .is_some_and(|e| e.bind().limned().is_some());
-        if cast || !lit || Self::named_just_lit(s, eid) {
-            return status;
+        if limns || !lit || Self::named_just_lit(s, eid) {
+            return false;
         }
-        let mut st = status.unwrap_or_else(no_status);
-        st.status |= STRIKES;
-        // (Until the authority says so. It decides about every hit; this is for the numbers.)
-        if !s.is_authority() {
-            Self::magic_rest(s, eid);
-        }
-        Some(st)
+        // (Until the zone says so. It decides about every hit; this is for the numbers.)
+        Self::magic_rest(s, eid);
+        true
     }
 
-    /// Authority: the damage of a hit that strikes out a light, and whether it does.
-    pub(super) fn magic_struck(
-        &self,
-        s: &Session,
-        eid: EntityId,
-        damage: i32,
-        status: Option<HitStatus>,
-    ) -> (i32, bool) {
-        let strikes = status.is_some_and(|st| split_status(st.status).2);
-        let more = s
-            .enemies
-            .get(&eid)
-            .and_then(|e| e.bind().limned())
-            .filter(|_| strikes);
-        match more {
-            Some((_, more)) => (brighter(damage, more), true),
-            None => (damage, false),
-        }
-    }
-
-    /// Authority: the light is out, and stays out for a moment.
-    pub(super) fn magic_strike_out(&mut self, s: &mut Session, eid: EntityId, by: PlayerId) {
-        if let Some(e) = s.enemies.get_mut(&eid) {
-            e.bind_mut().statuses.remove(StatusKind::Limned);
-        }
-        godot_print!("[magic] light of e={} struck out by #{}", eid.0, by.0);
-        if let Some(at) = s.enemies.get(&eid).map(|e| e.bind().center()) {
-            Self::magic_send_lit(s, 0, at, Some(eid), Lit::Struck as u8);
-            self.magic_light_struck(s, eid, at);
-        }
-    }
-
-    /// Authority: limns a foe a cast landed on; what is left of the status is the hit's own.
-    pub(super) fn magic_limn(
-        &mut self,
-        s: &mut Session,
-        eid: EntityId,
-        st: HitStatus,
-        attacker: PlayerId,
-        result: HitResult,
-    ) -> Option<HitStatus> {
-        let (own, limns, _) = split_status(st.status);
-        let (stacks, more) = unpack(st.stacks, limns);
-        let resting = s.magic.rest.get(&eid).is_some_and(|t| *t > s.time);
-        if limns
-            && result == HitResult::Damaged
-            && !resting
-            && let Some(d) = kit().status_by_kind(StatusKind::Limned)
-            && let Some(m) = magic::magic(WeaponClass::Wisplamp)
-            && let Some(e) = s.enemies.get_mut(&eid)
-        {
-            let mut e = e.bind_mut();
-            if e.statuses.apply(d, m.limn.secs, d.magnitude + more, false) {
-                godot_print!("[effect] e={} +limned by #{}", eid.0, attacker.0);
-            }
-        }
-        // (A light is only ever lit by the mark, never sent as a status.)
-        let lit = kit().status_by_kind(StatusKind::Limned).map(|d| d.num);
-        own.filter(|n| Some(*n) != lit).map(|status| HitStatus {
-            status,
-            stacks,
-            ..st
-        })
-    }
-
-    /// Every client, told by the authority: the light on a foe was struck out. One of ours cools
-    /// our focus.
+    /// The zone says that the light on a foe was struck out. One of ours cools our focus.
     fn magic_light_struck(&mut self, s: &mut Session, id: EntityId, at: V2) {
-        // (Every client: whoever takes over the zone keeps it.)
         Self::magic_rest(s, id);
+        if let Some(e) = s.enemies.get_mut(&id) {
+            e.bind_mut().unlight();
+        }
         s.magic.fx.bind_mut().once("limn_strike", "", at);
         audio::play_at(ev::LIMN_STRIKE, at);
         let ours = s.magic.mine.remove(&id).is_some();

@@ -4,11 +4,10 @@
 //!   run number, your Combat level, the featured modifier), join one a party member is in, the
 //!   week's featured trial, your records, the trial shop.
 //! - **A run** is a zone built from its id on demand ([`Game::trials_ensure`]). Its shared state
-//!   ([`Run`]) belongs to the zone's authority: it rings the countdown, runs the mechanic (the
-//!   lantern's bearer, plate latches, tether windows and waves), counts falls, and sends
-//!   `TrialState` every couple of seconds, on every change and when someone enters; others ask
-//!   with `TrialAct`. A new authority continues from the last state it heard; a bearer who left
-//!   (or whose client dropped) leaves the lantern where they were last seen.
+//!   ([`Run`]) is the zone's: it rings the countdown, runs the mechanic (the lantern's bearer, plate
+//!   latches, tether windows and waves), counts falls, and sends `TrialState` every couple of seconds, on
+//!   every change and when someone enters; players ask with `TrialAct`. A bearer who left (or whose client
+//!   dropped) leaves the lantern where they were last seen.
 //! - **Notices** (`TrialNotice`, world-wide) tell the hub which trials are open and how far.
 //! - **Results**: every client scores the final state itself, pays itself once per run (saved),
 //!   and shows the results panel (the world events' presentation).
@@ -31,9 +30,7 @@ use super::{Game, Session};
 use crate::logic::deeds::notes;
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
-use crate::logic::trials::{
-    self as tr, Act, LanternEvent, Outcome, Phase, Plate, Run, RunId, TrialKind,
-};
+use crate::logic::trials::{self as tr, Act, Outcome, Phase, Plate, Run, RunId, TrialKind};
 use crate::logic::zone::{Cell, TILE, ZoneDef};
 use crate::nodes::audio;
 use crate::nodes::bead_line::BeadLine;
@@ -46,7 +43,7 @@ use crate::nodes::theme;
 const RESULTS_SECS: f32 = 12.0;
 /// Runs of others heard of at once.
 const MAX_NOTICES: usize = 1024;
-/// A request to the authority is repeated after this long if the state doesn't show it.
+/// A request to the zone is repeated after this long if the state doesn't show it.
 const RETRY: f32 = 1.5;
 /// Kinship (flat base XP) for co-op moments: a lock opened together, a tether felled
 /// together, every 10 s of escorting the lantern with friends in its light.
@@ -136,12 +133,9 @@ struct Visuals {
 pub(super) struct TrialSession {
     /// The run of the zone we are in (None outside the trials).
     pub room: Option<RunId>,
-    /// Its shared state: ours as authority, else the last heard (extrapolated).
+    /// Its shared state, as last heard (extrapolated).
     pub run: Option<Run>,
     synced: bool,
-    state_t: f32,
-    notice_t: f32,
-    notice_phase: Option<Phase>,
     /// Open trials heard of (zone -> kind, phase, players inside).
     notices: BTreeMap<String, (TrialKind, Phase, u8)>,
     /// Runs opened this session (part of the next run's id).
@@ -154,16 +148,10 @@ pub(super) struct TrialSession {
     day: tr::WeekLock,
     /// The run's end was handled (paid, results shown).
     finished: bool,
-    /// Falls seen in this run (ours and others'): who is down now, how many falls.
-    down: BTreeSet<PlayerId>,
-    falls: u16,
     was_up: bool,
-    last_hp: i32,
     /// `Combat::blows` when last looked at (the bearer's hits dim the flame once each).
     last_blows: u32,
-    /// Where each player in the zone was last seen (a bearer who vanishes drops it there).
-    last_seen: BTreeMap<PlayerId, V2>,
-    /// A request waiting for the authority's state: (act, arg, seconds until a retry).
+    /// A request waiting for the zone's state: (act, arg, seconds until a retry).
     pending: Option<(Act, u32, f32)>,
     /// Gloom: seconds outside the light, damage accumulator.
     gloom_t: f32,
@@ -192,13 +180,20 @@ pub(super) struct TrialSession {
     last_results: Option<Vec<(String, Color)>>,
     log_t: f32,
     bot: TrialBot,
-    /// Developer tools: the next run opened / this run goes by the rules for so many players,
-    /// however many are there (on its authority).
-    pub(super) dev_next_rules: Option<u32>,
-    pub(super) dev_rules: Option<u32>,
+    /// Developer tools: the next run opened goes by these rules (the zone's command `trial_rules`).
+    pub(super) dev_next_rules: Option<&'static str>,
 }
 
 impl TrialSession {
+    /// How the run here stands, for a zone that goes on from it.
+    pub(super) fn snap(&self) -> Option<TrialSnap> {
+        let run = self
+            .run
+            .as_ref()
+            .filter(|_| self.room.is_some() && self.synced);
+        run.map(Run::to_snap)
+    }
+
     /// The tracker goes on a layer with the world event tracker's (7), the results above the
     /// HUD (11), like the world events'.
     pub fn new(parent: &mut Gd<Node2D>) -> Self {
@@ -263,21 +258,14 @@ impl TrialSession {
             room: None,
             run: None,
             synced: false,
-            state_t: 0.0,
-            notice_t: 0.0,
-            notice_phase: None,
             notices: BTreeMap::new(),
             opened_runs: 0,
             present: 0.0,
             week: tr::WeekLock::default(),
             day: tr::WeekLock::default(),
             finished: false,
-            down: BTreeSet::new(),
-            falls: 0,
             was_up: true,
-            last_hp: 0,
             last_blows: 0,
-            last_seen: BTreeMap::new(),
             pending: None,
             gloom_t: 0.0,
             gloom_tick: 0.0,
@@ -300,7 +288,6 @@ impl TrialSession {
             last_results: None,
             log_t: 0.0,
             dev_next_rules: None,
-            dev_rules: None,
             bot: TrialBot {
                 on: has_arg("--trial-bot"),
                 open,
@@ -401,6 +388,11 @@ fn base_room(kind: TrialKind) -> Option<ZoneDef> {
     }
 }
 
+/// The hand-made rooms, as the game has them.
+pub(super) fn base_rooms() -> impl Iterator<Item = ZoneDef> {
+    TrialKind::ALL.into_iter().filter_map(base_room)
+}
+
 /// Builds a trial run's zone from its id (None if it isn't one).
 pub(super) fn build_zone(zone: &str) -> Option<ZoneDef> {
     let r = RunId::parse(zone)?;
@@ -463,17 +455,12 @@ impl Game {
             s.trials.week = tr::WeekLock::default();
             s.trials.day = tr::WeekLock::default();
             s.trials.finished = false;
-            s.trials.falls = 0;
-            s.trials.down.clear();
             s.trials.my_plates.clear();
-            s.trials.notice_phase = None;
             s.trials.close_results();
-            s.trials.dev_rules = s.trials.dev_next_rules.take().filter(|_| room.is_some());
         }
         s.trials.room = room;
         s.trials.pending = None;
         s.trials.gates = 0;
-        s.trials.last_seen.clear();
         s.trials.bot.t = 0.0;
         s.trials.bot.done_t = 0.0;
         s.trials.was_up = true;
@@ -503,37 +490,27 @@ impl Game {
         );
     }
 
-    /// Our `ZoneWelcome` in a trial zone. Run ids are never reused, so a trial zone the relay
-    /// remembers as left empty (`stale`: its gates were opened or foes felled) with nobody in it
-    /// is a run everyone abandoned. Its state left with the last player, so it can't go on: we
-    /// don't show a lobby with its old gates and foes, we go back to the Trial Gate. (A lone
-    /// player whose connection breaks plays the run on, offline; Reconnect is a new session and
+    /// We are in a zone, and it may be a trial that everybody abandoned (`stale`). Run ids are never used
+    /// again, so it can't go on: we don't show a lobby with its old gates and foes, we go back to the Trial
+    /// Gate. (A lone player whose connection breaks plays the run on, offline; Reconnect is a new session and
     /// gives it up.)
-    pub(super) fn trials_on_welcome(
-        &mut self,
-        s: &mut Session,
-        alone: bool,
-        stale: bool,
-        empty: f32,
-    ) {
+    pub(super) fn trials_on_welcome(&mut self, s: &mut Session, stale: bool) {
         let Some(room) = s.trials.room else {
             return;
         };
-        let ours = s
-            .trials
-            .run
-            .as_ref()
-            .is_some_and(|r| r.phase != Phase::Lobby);
-        if !alone || !stale || ours {
-            return;
+        if stale {
+            godot_print!(
+                "[trial] abandoned run {}: back to the Trial Gate",
+                room.zone_id()
+            );
+            s.toast("That trial run was abandoned. Open a new one at the Trial Gate");
+            s.trials.run = None;
+            return self.trials_leave(s);
         }
-        godot_print!(
-            "[trial] abandoned run {} (empty for {empty:.0} s): back to the Trial Gate",
-            room.zone_id()
-        );
-        s.toast("That trial run was abandoned. Open a new one at the Trial Gate");
-        s.trials.run = None;
-        self.trials_leave(s);
+        if let Some(rules) = s.trials.dev_next_rules.take() {
+            let line = format!("trial_rules {rules}");
+            s.send(ClientMsg::Event(GameEvent::Dev { line }));
+        }
     }
 
     /// After the zone is built: the run's props in the world (lantern, altar, plates, tethers).
@@ -759,7 +736,7 @@ impl Game {
         self.show_list_menu(s, &room.title(), opts, 0);
     }
 
-    /// Rings the bell: the authority starts the countdown.
+    /// Rings the bell: the countdown starts.
     pub(super) fn trials_begin(&mut self, s: &mut Session) {
         self.trials_request(s, Act::Begin, 0);
     }
@@ -845,107 +822,19 @@ impl Game {
     // Requests and events
     // -----------------------------------------------------------------------------------------
 
-    /// Asks the authority (or does it, as the authority).
+    /// Asks the zone.
     pub(super) fn trials_request(&mut self, s: &mut Session, act: Act, arg: u32) {
-        let pos = s.player.bind().feet();
-        let me = s.me();
-        if s.is_authority() {
-            self.trials_apply(s, me, act, arg, pos);
-        } else {
-            s.send(ClientMsg::Event(GameEvent::TrialAct {
-                act: act.num(),
-                arg,
-                pos: pos.arr(),
-            }));
-            s.trials.pending = Some((act, arg, RETRY));
-        }
-    }
-
-    /// The authority applies a request from `who`.
-    fn trials_apply(&mut self, s: &mut Session, who: PlayerId, act: Act, arg: u32, pos: V2) {
-        let altar = s.trials.altar;
-        let Some(run) = &mut s.trials.run else {
-            return;
-        };
-        let name = if Some(who) == s.my_id || s.net.is_none() {
-            "me".to_owned()
-        } else {
-            format!("#{}", who.0)
-        };
-        let changed = match act {
-            Act::Begin => {
-                let ok = run.begin();
-                if ok {
-                    godot_print!("[trial] bell rung by {name}: countdown");
-                    audio::play_at(crate::logic::audio::ev::TRIAL_BELL, pos);
-                }
-                ok
-            }
-            _ => match run.lantern_act(who, act, arg, pos, altar) {
-                LanternEvent::Taken(_) => {
-                    godot_print!("[trial] lantern taken by {name}");
-                    audio::play_at(crate::logic::audio::ev::TRIAL_LANTERN, pos);
-                    true
-                }
-                LanternEvent::Dropped => {
-                    godot_print!(
-                        "[trial] lantern set down by {name} at ({:.0},{:.0}) flame {}",
-                        pos.x,
-                        pos.y,
-                        run.flame
-                    );
-                    true
-                }
-                LanternEvent::Dimmed(f) => {
-                    godot_print!("[trial] the bearer was hit: flame {f}");
-                    true
-                }
-                LanternEvent::Delivered => {
-                    godot_print!("[trial] lantern delivered by {name}");
-                    audio::play_at(crate::logic::audio::ev::TRIAL_LANTERN, pos);
-                    true
-                }
-                LanternEvent::Refused => false,
-            },
-        };
-        if changed {
-            Self::trials_send_state(s);
-        }
-    }
-
-    fn trials_send_state(s: &mut Session) {
-        s.trials.state_t = 0.0;
-        if let Some(run) = &s.trials.run {
-            s.send(ClientMsg::Event(GameEvent::TrialState(run.to_snap())));
-        }
-    }
-
-    fn trials_send_notice(s: &mut Session) {
-        let (Some(room), Some(run)) = (s.trials.room, &s.trials.run) else {
-            return;
-        };
-        s.trials.notice_t = 0.0;
-        s.trials.notice_phase = Some(run.phase);
-        let players = (s.remotes.len() + 1).min(255) as u8;
-        s.send(ClientMsg::Event(GameEvent::TrialNotice {
-            zone: room.zone_id(),
-            kind: room.kind.num(),
-            phase: run.phase.num(),
-            players,
-        }));
+        let pos = s.player.bind().feet().arr();
+        s.trials.pending = Some((act, arg, RETRY));
+        let act = act.num();
+        s.send(ClientMsg::Event(GameEvent::TrialAct { act, arg, pos }));
+        self.zone_settles(s);
     }
 
     /// Every trial event (`TrialState`, `TrialAct`, `TrialNotice`).
     pub(super) fn trials_handle_event(&mut self, s: &mut Session, from: PlayerId, ev: GameEvent) {
         match ev {
-            GameEvent::TrialState(snap) => self.trials_on_state(s, from, &snap),
-            GameEvent::TrialAct { act, arg, pos } => {
-                if s.is_authority()
-                    && let Some(act) = Act::from_num(act)
-                {
-                    self.trials_apply(s, from, act, arg, V2::from_arr(pos));
-                }
-            }
+            GameEvent::TrialState(snap) => self.trials_on_state(s, &snap),
             GameEvent::TrialNotice {
                 zone,
                 kind,
@@ -983,7 +872,7 @@ impl Game {
         }
     }
 
-    fn trials_on_state(&mut self, s: &mut Session, from: PlayerId, snap: &TrialSnap) {
+    fn trials_on_state(&mut self, s: &mut Session, snap: &TrialSnap) {
         let Some(heard) = Run::from_snap(snap) else {
             return;
         };
@@ -994,22 +883,19 @@ impl Game {
             return;
         }
         let first = !s.trials.synced;
-        if !run.believes(&heard, first, Some(from) == s.authority) {
-            return;
-        }
         s.trials.synced = true;
-        let before = run.phase;
-        let was = run.clone();
-        run.merge(&heard);
-        // (Counted on from there, should we run it one day.)
-        s.trials.falls = s.trials.falls.max(run.falls);
-        // The authority plays these where it applies them; everyone else hears them from the
-        // state (bell, lantern taken / delivered, a tether felled).
+        let was = std::mem::replace(run, heard);
+        let before = was.phase;
         if !first {
             use crate::logic::audio::ev;
             let bell = tr::bell(s.zone.zone()).unwrap_or(run.item);
             if was.phase == Phase::Lobby && run.phase == Phase::Countdown {
                 audio::play_at(ev::TRIAL_BELL, bell);
+            }
+            if was.phase == Phase::Countdown && run.phase == Phase::Running {
+                audio::play_untold(ev::EVENT_START, None);
+                let main = crate::logic::sounds::Rank::Main;
+                crate::nodes::captions::always("the trial begins", None, main);
             }
             if was.carrier.is_none() && run.carrier.is_some()
                 || run.open & 1 != 0 && was.open & 1 == 0 && run.kind == TrialKind::Lantern
@@ -1028,8 +914,7 @@ impl Game {
         }
         if first {
             godot_print!(
-                "[trial] state from #{}: phase {:?} t={:.1} carrier={:?} open={:#x} falls={}",
-                from.0,
+                "[trial] state: phase {:?} t={:.1} carrier={:?} open={:#x} falls={}",
                 run.phase,
                 run.secs,
                 run.carrier.map(|p| p.0),
@@ -1042,53 +927,11 @@ impl Game {
         }
     }
 
-    /// Someone entered our zone: the authority shares the run at once.
-    pub(super) fn trials_on_player_joined(&mut self, s: &mut Session) {
-        if s.is_authority() && s.trials.room.is_some() {
-            Self::trials_send_state(s);
-        }
-    }
-
-    /// Someone else runs the zone now: they hear how the run stands, in case they came too late
-    /// to know and would start it afresh.
-    pub(super) fn trials_on_new_authority(&mut self, s: &mut Session) {
-        if s.trials.room.is_some() && s.trials.synced {
-            Self::trials_send_state(s);
-        }
-    }
-
-    /// The world roster changed: the authority repeats its notice (late hub arrivals).
+    /// The world roster changed.
     pub(super) fn trials_on_party(&mut self, s: &mut Session) {
-        if s.is_authority() && s.trials.room.is_some() && s.net.is_some() {
-            Self::trials_send_notice(s);
-        }
         // Forget notices of runs nobody is in any more.
         let zones: BTreeSet<String> = s.zone.party.values().map(|m| m.zone.clone()).collect();
         s.trials.notices.retain(|z, _| zones.contains(z));
-    }
-
-    /// Every event in the zone: falls of others.
-    pub(super) fn trials_observe(&mut self, s: &mut Session, from: PlayerId, ev: &GameEvent) {
-        if s.trials.room.is_none() {
-            return;
-        }
-        let running = s
-            .trials
-            .run
-            .as_ref()
-            .is_some_and(|r| r.phase == Phase::Running);
-        match ev {
-            GameEvent::PlayerDowned { .. } | GameEvent::PlayerDied => {
-                if s.trials.down.insert(from) && running {
-                    s.trials.falls = s.trials.falls.saturating_add(1);
-                    godot_print!("[trial] #{} fell (falls {})", from.0, s.trials.falls);
-                }
-            }
-            GameEvent::PlayerRevived { .. } | GameEvent::PlayerRespawned => {
-                s.trials.down.remove(&from);
-            }
-            _ => {}
-        }
     }
 
     // -----------------------------------------------------------------------------------------
@@ -1160,34 +1003,19 @@ impl Game {
         if s.zone.fade_active() {
             return;
         }
-        // Who is where (a bearer who vanishes drops the lantern where last seen).
         let me = s.me();
-        let my_feet = s.player.bind().feet();
-        s.trials.last_seen.insert(me, my_feet);
-        for (id, r) in &s.remotes {
-            let r = r.bind();
-            if r.has_state() {
-                s.trials.last_seen.insert(*id, r.feet());
-            }
-        }
-        // Our own falls, and the bearer's hits.
-        let (alive, hp) = {
+        // The bearer's falls and hits. (Everybody's falls the zone counts by itself.)
+        let alive = {
             let p = s.player.bind();
-            (p.alive() && !p.downed && s.combat.vitals.is_alive(), p.hp)
+            p.alive() && !p.downed && s.combat.vitals.is_alive()
         };
         let running = s
             .trials
             .run
             .as_ref()
             .is_some_and(|r| r.phase == Phase::Running);
-        if s.trials.was_up && !alive {
-            if running {
-                s.trials.falls += 1;
-                godot_print!("[trial] I fell (falls {})", s.trials.falls);
-            }
-            if s.trials.carrying(s.my_id) {
-                self.trials_request(s, Act::Drop, 1);
-            }
+        if s.trials.was_up && !alive && s.trials.carrying(s.my_id) {
+            self.trials_request(s, Act::Drop, 1);
         }
         // One dim per blow: a burn's or poison's ticks and the gloom are not blows (counting
         // every HP loss dimmed the flame four or five times per burning hit, so a carried
@@ -1198,10 +1026,6 @@ impl Game {
         }
         s.trials.last_blows = blows;
         s.trials.was_up = alive;
-        s.trials.last_hp = hp;
-        if let Some(run) = &mut s.trials.run {
-            run.falls = run.falls.max(s.trials.falls);
-        }
         // Present while it runs (paid only with enough of it).
         if running {
             s.trials.present += dt;
@@ -1219,7 +1043,7 @@ impl Game {
             s.trials.week.see(r.phase, week_now());
             s.trials.day.see(r.phase, self.challenges_day());
         }
-        // Retry a request the authority never answered (it may have left meanwhile).
+        // Retry a request the zone never answered.
         if let Some((act, arg, t)) = &mut s.trials.pending {
             *t -= dt;
             let (act, arg, due) = (*act, *arg, *t <= 0.0);
@@ -1236,9 +1060,7 @@ impl Game {
                 self.trials_request(s, act, arg);
             }
         }
-        if s.is_authority() {
-            self.trials_authority(s, room, dt);
-        } else if let Some(run) = &mut s.trials.run {
+        if let Some(run) = &mut s.trials.run {
             // Between states: the clocks run on.
             match run.phase {
                 Phase::Running => run.secs += dt,
@@ -1275,7 +1097,7 @@ impl Game {
             s.trials.log_t = 0.0;
             if let Some(r) = &s.trials.run {
                 godot_print!(
-                    "[trial] status {:?} t={:.1} party={} carrier={:?} flame={} open={:#x} stage={} misses={} falls={} auth={}",
+                    "[trial] status {:?} t={:.1} party={} carrier={:?} flame={} open={:#x} stage={} misses={} falls={} by={}",
                     r.phase,
                     r.secs,
                     r.party,
@@ -1285,149 +1107,9 @@ impl Game {
                     r.stage,
                     r.misses,
                     r.falls,
-                    s.is_authority()
+                    s.zone_by()
                 );
             }
-        }
-    }
-
-    /// The zone's authority runs the trial.
-    fn trials_authority(&mut self, s: &mut Session, room: RunId, dt: f32) {
-        let players = s.trials.dev_rules.unwrap_or(s.remotes.len() as u32 + 1);
-        let me = s.me();
-        let Some(mut run) = s.trials.run.take() else {
-            return;
-        };
-        let before = run.clone();
-        run.see_players(players);
-        let started = run.tick(dt);
-        let mut changed = started;
-        if started {
-            godot_print!("[trial] started: {} with {players} player(s)", room.title());
-            audio::play_untold(crate::logic::audio::ev::EVENT_START, None);
-            let main = crate::logic::sounds::Rank::Main;
-            crate::nodes::captions::always("the trial begins", None, main);
-        }
-        match room.kind {
-            TrialKind::Lantern => {
-                if let Some(c) = run.carrier
-                    && c != me
-                    && !s.remotes.contains_key(&c)
-                {
-                    let at = s.trials.last_seen.get(&c).copied().unwrap_or(run.item);
-                    if run.bearer_gone(at) {
-                        godot_print!(
-                            "[trial] the bearer #{} left: lantern dropped at ({:.0},{:.0})",
-                            c.0,
-                            at.x,
-                            at.y
-                        );
-                        changed = true;
-                    }
-                }
-            }
-            TrialKind::Plates => {
-                let mut feet: Vec<V2> = Vec::new();
-                if s.player.bind().alive() {
-                    feet.push(s.player.bind().feet());
-                }
-                for r in s.remotes.values() {
-                    let r = r.bind();
-                    if r.has_state() && !r.is_downed() {
-                        feet.push(r.feet());
-                    }
-                }
-                let pressed: Vec<bool> = s
-                    .trials
-                    .plates
-                    .iter()
-                    .map(|p| feet.iter().any(|f| tr::on_plate(p.pos, *f)))
-                    .collect();
-                let plates = &s.trials.plates;
-                let latch_of = |lock: u8| {
-                    tr::plate_latch_for(players, plates.iter().filter(|p| p.lock == lock).count())
-                };
-                let t = run.plates_tick_with(plates, &pressed, &latch_of, dt);
-                for lock in &t.opened {
-                    godot_print!("[trial] lock {lock} opened ({players} player(s))");
-                    audio::play(crate::logic::audio::ev::TRIAL_LOCK);
-                }
-                if t.missed > 0 {
-                    godot_print!("[trial] a plate's hold ran out (misses {})", run.misses);
-                }
-                changed |= t.changed;
-            }
-            TrialKind::Linked => {
-                let alive = |e: u32| {
-                    s.enemies
-                        .get(&coop_protocol::EntityId(e))
-                        .is_some_and(|n| n.bind().alive())
-                };
-                let wave = run.stage;
-                let t = run.link_tick(&s.trials.slots, &alive, players, dt);
-                if !t.summon.is_empty() {
-                    godot_print!(
-                        "[trial] wave {}: {} tether(s) of {} ({} foes)",
-                        run.stage,
-                        tr::link_groups(run.stage, u32::from(run.size)),
-                        tr::link_size(u32::from(run.size)),
-                        t.summon.len()
-                    );
-                }
-                for e in &t.summon {
-                    if let Some(n) = s.enemies.get_mut(&coop_protocol::EntityId(*e)) {
-                        let home = n.bind().brain().home;
-                        n.bind_mut().activate(home);
-                        s.combat.fx.bind_mut().enemy_spawn(home);
-                    }
-                }
-                if !t.summon.is_empty() {
-                    audio::play(crate::logic::audio::ev::ENEMY_SPAWNED);
-                }
-                for e in &t.rise {
-                    if let Some(n) = s.enemies.get_mut(&coop_protocol::EntityId(*e)) {
-                        let at = n.bind().feet();
-                        n.bind_mut().activate(at);
-                        s.combat.fx.bind_mut().enemy_spawn(at);
-                    }
-                }
-                if !t.rise.is_empty() {
-                    godot_print!(
-                        "[trial] a tether's window ran out: {} rose (misses {})",
-                        t.rise.len(),
-                        run.misses
-                    );
-                }
-                for g in &t.cleared {
-                    godot_print!("[trial] tether {g} felled (wave {wave})");
-                    audio::play(crate::logic::audio::ev::TRIAL_TETHER_SNAP);
-                }
-                changed |= t.changed;
-            }
-        }
-        if run.phase == Phase::Done && before.phase != Phase::Done {
-            godot_print!(
-                "[trial] finished: {} in {:.1}s falls={} bonus={} party={}",
-                room.title(),
-                run.secs,
-                run.falls,
-                run.bonus(),
-                run.party
-            );
-        }
-        let phase_changed = run.phase != before.phase;
-        s.trials.run = Some(run);
-        s.trials.synced = true;
-        s.trials.state_t += dt;
-        if changed || phase_changed || s.trials.state_t >= tr::STATE_EVERY {
-            Self::trials_send_state(s);
-        }
-        s.trials.notice_t += dt;
-        let phase = s.trials.run.as_ref().map(|r| r.phase);
-        if s.net.is_some()
-            && (s.trials.notice_phase != phase || s.trials.notice_t >= tr::NOTICE_EVERY)
-        {
-            Self::trials_send_notice(s);
         }
     }
 
@@ -1740,11 +1422,7 @@ impl Game {
         let Some(run) = s.trials.run.clone() else {
             return;
         };
-        let mut o: Outcome = run.outcome();
-        if !s.is_authority() {
-            o.secs = tr::told_secs(o.secs, s.trials.present);
-        }
-        let believable = s.is_authority() || o.secs >= tr::SHORTEST;
+        let o: Outcome = run.outcome();
         let need = tr::MIN_PRESENT.min(run.secs * 0.5);
         let mut lines: Vec<(String, Color)> = vec![(
             format!("{} cleared!  {}", room.title(), o.rank().name()),
@@ -1773,7 +1451,7 @@ impl Game {
             o.party,
             s.trials.present
         );
-        if !believable || s.trials.present + 0.5 < need {
+        if s.trials.present + 0.5 < need {
             lines.push((
                 format!(
                     "Score {} (you came in at the very end: no reward)",

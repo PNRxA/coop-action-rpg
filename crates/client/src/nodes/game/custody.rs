@@ -237,7 +237,6 @@ impl Game {
                 layout,
                 reason,
             } => self.lodging_on_stored(s, owner, &name, layout, reason),
-            ServerMsg::ZoneMemo(m) if !s.zone.awaiting_welcome => Self::zone_memo_heard(s, m),
             ServerMsg::WorldPage(page) => {
                 self.market_on_page(&page.players);
                 s.store.page = Some(page);

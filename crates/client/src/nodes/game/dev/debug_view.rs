@@ -203,10 +203,6 @@ pub(super) struct DebugView {
     /// Zones already checked.
     reach: std::collections::BTreeMap<String, ReachView>,
     rates: Rates,
-    /// The zone authority changed this often, and the last ones: (from, to).
-    pub handovers: u32,
-    last_handover: String,
-    authority: Option<coop_protocol::PlayerId>,
 }
 
 struct Pen {
@@ -271,21 +267,6 @@ impl DebugView {
             self.layers = Layers::default();
         }
         self.reach_job = None;
-        self.handovers = 0;
-        self.last_handover.clear();
-        self.authority = None;
-    }
-
-    /// Notes when another client takes over the zone's enemies.
-    pub fn watch_authority(&mut self, s: &Session) {
-        if self.authority == s.authority {
-            return;
-        }
-        if let (Some(a), Some(b)) = (self.authority, s.authority) {
-            self.handovers += 1;
-            self.last_handover = format!("#{}>#{}", a.0, b.0);
-        }
-        self.authority = s.authority;
     }
 
     pub fn checking_reach(&self) -> bool {
@@ -661,17 +642,13 @@ impl Game {
             return;
         }
         let me = s.my_id.map_or_else(|| "?".into(), |i| i.0.to_string());
-        let who = match s.authority {
-            Some(_) if s.is_authority() => "you".to_owned(),
-            Some(a) => format!("{} #{}", s.remote_name(a), a.0),
-            None => "?".into(),
-        };
-        out.push((format!("you #{me}, enemies: {who}"), theme::text()));
-        let mut l = format!("hand-overs {}", d.handovers);
-        if d.handovers > 0 {
-            l.push_str(&format!(" {}", d.last_handover));
-        }
-        out.push((l, theme::text()));
+        out.push((format!("you #{me}"), theme::text()));
+        let (wrong, downs) = s.combat.own.wrong_downs();
+        out.push((
+            format!("hits unanswered {}", s.combat.own.len()),
+            theme::text(),
+        ));
+        out.push((format!("falls taken back {wrong}/{downs}"), theme::text()));
         let sim = crate::net::conditions();
         let ms = ping::rtt_ms().map_or_else(|| "...".into(), |p| format!("{p:.0} ms"));
         out.push((

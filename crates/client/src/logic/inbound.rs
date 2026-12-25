@@ -18,8 +18,8 @@ use coop_protocol::{
     ChestLine, DUEL_MAX_ROUNDS, DuelMsg, EnemyAi, EntityState, GameEvent, Goods, Held,
     LODGING_MAX_NOTE, LODGING_MAX_SHOWN, LODGING_MAX_TEXT, LODGING_MAX_TROPHIES, LodgingLayout,
     LodgingMsg, MAX_NAME_LEN, MAX_WORLD_LEN, MAX_ZONE_LEN, MUSIC_MAX_NOTES, MUSIC_MAX_TUNE,
-    MarketSale, MusicMsg, PartyMember, PlayerInfo, PlayerProfile, PlayerState, ServerMsg,
-    TradeStep, ZoneMemo,
+    MarketSale, MusicMsg, PartyMember, PlayerInfo, PlayerProfile, PlayerState, ServerMsg, ShotSnap,
+    TradeStep, TrialSnap, ZoneMemo,
 };
 
 pub use coop_sim::inbound::{Allowance, Answers, MAX_PEOPLE};
@@ -154,6 +154,19 @@ fn foes(list: &mut Vec<EntityState>) {
     }
 }
 
+/// Shots that are nowhere, or have been in the air for ever, are left out.
+fn shots(list: &mut Vec<ShotSnap>) {
+    cut(list, MAX_ENTRIES);
+    list.retain(|s| near(&s.pos) && near(&s.vel) && s.delay.abs() <= FAR && s.age.abs() <= FAR);
+}
+
+fn run(t: &mut TrialSnap) {
+    cut(&mut t.timers, 256);
+    // (It may stand open for as long as its zone does.)
+    t.secs = within(t.secs, FAR);
+    t.stage_at = within(t.stage_at, FAR);
+}
+
 fn member(m: &mut PartyMember) {
     name(&mut m.name);
     text(&mut m.zone, MAX_ZONE_LEN);
@@ -216,7 +229,7 @@ fn event(e: &mut GameEvent) {
             push(knockback);
             *secs = within(*secs, 600.0);
         }
-        // (The answer itself must arrive: it ends the hit in everybody's ledger.)
+        // (The answer itself must arrive: whoever struck waits for it.)
         GameEvent::HitResolved { knockback, .. } => push(knockback),
         GameEvent::EntityDied { xp, pos, .. } => {
             *xp = (*xp).min(max_kill_xp());
@@ -281,12 +294,8 @@ fn event(e: &mut GameEvent) {
             cut(items, MAX_GOODS_ITEMS + 1);
             items.iter_mut().for_each(item);
         }
-        GameEvent::TrialState(t) => {
-            cut(&mut t.timers, 256);
-            // (A run may stand open for as long as its zone does.)
-            t.secs = within(t.secs, FAR);
-            t.stage_at = within(t.stage_at, FAR);
-        }
+        GameEvent::TrialState(t) => run(t),
+        GameEvent::Dev { line } => text(line, MAX_CHAT),
         GameEvent::TrialNotice { zone, .. } => text(zone, MAX_ZONE_LEN),
         GameEvent::Lodging { msg, .. } => match msg {
             LodgingMsg::Layout(l) => layout(l),
@@ -371,6 +380,10 @@ pub fn tidy(mut msg: ServerMsg) -> Option<ServerMsg> {
             z.empty_secs = within(z.empty_secs, FAR);
             cut(&mut z.props, MAX_ENTRIES);
             z.props.iter_mut().for_each(|(id, _)| text(id, MAX_LABEL));
+            shots(&mut z.shots);
+            if let Some(t) = &mut z.trial {
+                run(t);
+            }
             cut(&mut z.memos, MAX_ENTRIES);
             z.memos.iter_mut().for_each(memo);
         }
@@ -390,6 +403,7 @@ pub fn tidy(mut msg: ServerMsg) -> Option<ServerMsg> {
         }
         ServerMsg::DeliveriesDone { ids } => cut(ids, MAX_ENTRIES),
         ServerMsg::Dusk { by, .. } => name(by),
+        ServerMsg::DevUsed { name: who, .. } => name(who),
         ServerMsg::DuskRefused(coop_protocol::DuskRefusal::Fight { name: who }) => name(who),
         ServerMsg::ZoneMemo(m) => memo(m),
         ServerMsg::StoredLodging {
