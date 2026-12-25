@@ -18,7 +18,7 @@ use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::audio::ev;
-use crate::logic::duel::ask::{ASK_SECS, Asking, Came, No};
+use crate::logic::duel::ask::{Asking, Came, No};
 use crate::logic::duel::watch::{Board, News};
 use crate::logic::duel::weights::{self, Kind};
 use crate::logic::duel::{self, Duel, End, Ev, Ground, How, Stance, Why, ring};
@@ -1273,7 +1273,6 @@ impl Game {
         if s.coop.duel.asking.invited().is_some() {
             self.duel_card_tick(s, dt);
         }
-        let _ = ASK_SECS;
     }
 
     fn duel_live_tick(&mut self, s: &mut Session, dt: f32) {

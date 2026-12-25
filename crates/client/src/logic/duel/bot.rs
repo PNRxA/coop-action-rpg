@@ -208,7 +208,11 @@ impl Bot {
         let lamp = v.class == Some(WeaponClass::Wisplamp);
         // Crowded: past them or away, wherever there is more room.
         if self.cross > 0.0 {
-            input.x = if self.n % 2 == 0 { toward } else { -toward };
+            input.x = if self.n.is_multiple_of(2) {
+                toward
+            } else {
+                -toward
+            };
             input.attack_held = lamp && v.wisp.is_some();
             return input;
         }
@@ -230,7 +234,11 @@ impl Bot {
         if d.x.abs() < 40.0 && self.back <= 0.0 && self.calm <= 0.0 && self.rng.chance(12) {
             self.n = u32::from(room > 70.0);
             (self.cross, self.back) = (0.3, 1.1);
-            input.x = if self.n % 2 == 0 { toward } else { -toward };
+            input.x = if self.n.is_multiple_of(2) {
+                toward
+            } else {
+                -toward
+            };
             input.dash_pressed = true;
             return input;
         }

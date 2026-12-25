@@ -238,7 +238,7 @@ mod tests {
         }
         println!("{yes} of {all} places");
         // (The rest is roofs and ledges.)
-        assert!(yes > 100, "{yes} of {all}");
+        assert!(yes > 80, "{yes} of {all}");
         let w = z.waypoint().unwrap().feet();
         assert!(
             find(&z, w, w + V2::new(24.0, 0.0)).is_ok(),

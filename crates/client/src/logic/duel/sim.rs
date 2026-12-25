@@ -15,7 +15,7 @@ use crate::logic::kit::kit;
 use crate::logic::magic::{self, BoltStep, Focus, MagicDef, Smoulder, Wisp};
 use crate::logic::math::{Rect, V2};
 use crate::logic::movement::{AttackDir, Contacts, Controller, MoveInput};
-use crate::logic::ranged::{self, Flight, RangedDef, STEP, Shooter, Step, Target};
+use crate::logic::ranged::{self, Flight, RangedDef, Shooter, Step, Target};
 use crate::logic::stats::{CombatProfile, StatBlock, WeaponClass};
 
 const DT: f32 = 1.0 / 60.0;
@@ -499,7 +499,6 @@ impl Fighter {
                 });
             }
         }
-        let _ = STEP;
         for (kind, share, from) in blows {
             self.strike(kind, share, from);
         }

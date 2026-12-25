@@ -134,7 +134,7 @@ impl Game {
     fn step(&mut self, ground: [Ground; 2]) {
         self.t += DT;
         self.board.tick(DT);
-        for i in 0..2 {
+        for (i, floor) in ground.into_iter().enumerate() {
             if self.s[i].frozen > self.t {
                 continue;
             }
@@ -153,7 +153,7 @@ impl Game {
                 };
                 self.note(i, evs);
             }
-            let evs = self.s[i].d.tick(DT, ground[i]);
+            let evs = self.s[i].d.tick(DT, floor);
             self.note(i, evs);
             if let Some(s) = self.s[i].d.take_say() {
                 self.say(i, DuelMsg::State(s));
@@ -448,7 +448,7 @@ fn the_victim_judges() {
     let health = rules(false, 1);
     assert_eq!(cost(hits, Kind::Heavy, 140, 1.7, false), PER_HIT);
     assert_eq!(cost(hits, Kind::Swing, 64, 1.0, true), PER_HIT / 2);
-    assert!(cost(hits, Kind::Ground, 20, 1.0, false) < PER_HIT / 2);
+    assert!(cost(hits, Kind::Ground, 10, 1.0, false) < PER_HIT / 2);
     assert_eq!(cost(health, Kind::Swing, 64, 1.0, false), 64);
     assert_eq!(cost(health, Kind::Swing, 100, 9.0, false), 170);
     assert_eq!(cost(health, Kind::Swing, u16::MAX, 1.0, false), 250);

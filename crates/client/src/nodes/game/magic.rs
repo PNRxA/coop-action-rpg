@@ -1972,21 +1972,22 @@ impl Game {
             Some(by) if EntityId(foe) == super::duel::OPPONENT => s.opponent_of(by),
             _ => s.living(EntityId(foe)),
         };
-        let threads = |v: &mut View, from: V2, knots: &[Knot], bright: bool, by| {
-            let mine = by == None;
-            let foes: Vec<(V2, u8)> = magic::knotted(knots)
-                .into_iter()
-                .filter_map(|(foe, n)| Some((centre(foe, by)?, n)))
-                .collect();
-            if !foes.is_empty() {
-                v.tied.push(Tied {
-                    from,
-                    foes,
-                    bright,
-                    mine,
-                });
-            }
-        };
+        let threads =
+            |v: &mut View, from: V2, knots: &[Knot], bright: bool, by: Option<PlayerId>| {
+                let mine = by.is_none();
+                let foes: Vec<(V2, u8)> = magic::knotted(knots)
+                    .into_iter()
+                    .filter_map(|(foe, n)| Some((centre(foe, by)?, n)))
+                    .collect();
+                if !foes.is_empty() {
+                    v.tied.push(Tied {
+                        from,
+                        foes,
+                        bright,
+                        mine,
+                    });
+                }
+            };
         if let Some(def) = m.def() {
             let bright = m.focus.glow.bright(&def.glow);
             let hand = focus_hand(feet, m.aim, facing);
