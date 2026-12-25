@@ -2793,13 +2793,17 @@ impl Game {
                 b.follow(view);
             }
             b.set_tint(tint);
-            b.set_haze(s.zone.lighting.haze());
+            let (haze, time) = s.zone.lighting.haze();
+            b.set_haze(haze, time);
         }
     }
 
     /// Lights for this frame: every player's lantern (local and remote), the boss, and the
     /// boss-phase mood; then the rig assigns its light pool (see `nodes/lighting.rs`).
     fn tick_lighting(&mut self, s: &mut Session, view: Vector2, dt: f32) {
+        use crate::logic::atmosphere::Clear;
+        /// Half of a person.
+        const BODY: V2 = V2::new(9.0, 17.0);
         // Lantern Trials: the lantern and the altar; the gloom darkens the crossing.
         let (trial_lights, gloam) = Self::trials_lights(s);
         let lodge_lights = Self::lodging_lights(s);
@@ -2813,7 +2817,13 @@ impl Game {
         l.walls.extend(s.zone.secrets.solid());
         l.seen.extend(s.rpg.pickups.iter().map(|p| p.body.pos));
         l.seen.extend(s.quests.light_spots());
-        l.seen.extend(s.enc.shots.iter().map(|shot| shot.p.pos));
+        for shot in s.enc.shots.iter() {
+            let p = &shot.p;
+            l.seen.push(p.pos);
+            // (Those still hanging in the air as well.)
+            let room = 34.0 + p.size.x.max(p.size.y) * 0.5;
+            l.clear.push(Clear::aloft(p.pos, p.size * 0.5, room));
+        }
         for t in trial_lights.into_iter().chain(lodge_lights).chain(beacon) {
             l.push(t);
         }
@@ -2825,13 +2835,15 @@ impl Game {
             }
             l.push(lamp);
             l.bodies.push((p.feet(), p.velocity()));
-            l.clear.push((p.feet() - V2::new(0.0, 16.0), 46.0));
+            l.clear
+                .push(Clear::new(p.feet() - V2::new(0.0, 16.0), BODY, 46.0));
         }
         for (id, r) in &s.remotes {
             let r = r.bind();
             l.push(lighting::lantern(gv(r.feet()), id.0 as f32 * 3.7));
             l.bodies.push((r.feet(), V2::ZERO));
-            l.clear.push((r.feet() - V2::new(0.0, 16.0), 40.0));
+            l.clear
+                .push(Clear::new(r.feet() - V2::new(0.0, 16.0), BODY, 40.0));
         }
         // Glowing companions (cosmetic) carry a small light of their own colour.
         let pets = s.player.bind().companion_light().into_iter().chain(
@@ -2850,6 +2862,7 @@ impl Game {
         }
         // NPCs carry a small warm lamp, so the people you talk to read in the dark.
         for p in s.quests.light_spots() {
+            l.clear.push(Clear::new(p - V2::new(0.0, 16.0), BODY, 36.0));
             l.push(
                 lighting::Source::new(
                     gv(p + V2::new(0.0, -16.0)),
@@ -2870,7 +2883,6 @@ impl Game {
         }
         // Projectiles glow (enemy fire warm, deflected shots green).
         for (pos, friendly) in s.enc.shots.glows() {
-            l.clear.push((pos, 30.0));
             let color = if friendly {
                 Color::from_rgba(0.6, 1.0, 0.7, 1.0)
             } else {
@@ -2891,8 +2903,13 @@ impl Game {
             if b.shows_itself() {
                 let body = e.hurtbox();
                 l.bodies.push((e.feet(), V2::ZERO));
-                let room = body.size.x.max(body.size.y) * 0.5 + 26.0;
-                l.clear.push((body.pos + body.size * 0.5, room));
+                let room = body.size.x.max(body.size.y) * 0.5 + 32.0;
+                let half = body.size * 0.5;
+                l.clear.push(if b.def.flies() {
+                    Clear::aloft(body.pos + half, half, room)
+                } else {
+                    Clear::new(body.pos + half, half, room)
+                });
             }
             if e.is_boss() {
                 use crate::logic::enemy_ai::{beacon, scales};
@@ -2937,6 +2954,11 @@ impl Game {
                         .flicker(if light == BossLight::Kiln { 0.1 } else { 0.04 })
                         .tier(1),
                 );
+                // (Nothing stands before its beam, nor before the sign of it.)
+                if let Some(beam) = e.beam() {
+                    let along = (0..=16).map(|i| beam.origin.lerp(beam.end, i as f32 / 16.0));
+                    l.seen.extend(along);
+                }
                 // Its beam lights what it sweeps over.
                 if let Some(beam) = e.beam().filter(|b| b.live) {
                     let mid = beam.origin.lerp(beam.end, 0.55);
@@ -2949,17 +2971,7 @@ impl Game {
                     }
                 }
             } else if matches!(e.kind_key(), "wicklure" | "knelljelly") {
-                // Drowned lights: the lure on its post, the bell as it swells.
-                let k = if b.winding_up() { 0.9 } else { 0.5 };
-                l.push(
-                    lighting::Source::new(
-                        gv(e.center()),
-                        Color::from_rgba(0.88, 1.0, 0.5, 1.0),
-                        k,
-                        lighting::LightSize::Small,
-                    )
-                    .flicker(0.05),
-                );
+                l.push(Self::drowned_light(&e));
             } else if e.kind_key() == "cinderpot" {
                 l.push(
                     lighting::Source::new(
@@ -2983,6 +2995,18 @@ impl Game {
         l.set_mood(mood);
         let props = s.zone.props.as_ref();
         l.update(view, dt, |i| props.is_some_and(|p| p.lit(i)));
+    }
+
+    /// Drowned lights: the lure on its post, the bell as it swells.
+    pub(super) fn drowned_light(e: &crate::nodes::enemy::EnemyNode) -> lighting::Source {
+        let k = if e.brain().winding_up() { 0.9 } else { 0.5 };
+        lighting::Source::new(
+            gv(e.center()),
+            Color::from_rgba(0.88, 1.0, 0.5, 1.0),
+            k,
+            lighting::LightSize::Small,
+        )
+        .flicker(0.05)
     }
 
     fn tick_tour(&mut self, s: &mut Session, dt: f32) {

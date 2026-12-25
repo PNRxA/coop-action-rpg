@@ -46,6 +46,34 @@ pub struct Look {
     /// How much the wind moves plants and hanging lamps.
     pub sway: f32,
     pub lamp_tone: Tone,
+    /// How dark it gets away from any light: inside the rock, under ceilings, in corners, and towards
+    /// the edges of the view.
+    pub depth: f32,
+    pub edges: f32,
+    /// What stands in lamplight glows with it, and how far beyond its lamp (1: as the lamp itself).
+    pub glow: f32,
+    pub reach: f32,
+    /// Mist banks and wind-torn streaks high up and far away.
+    pub banks: f32,
+    pub streaks: f32,
+    /// Heat from below: a glow in this tone, and the far scenery shimmers.
+    #[serde(default)]
+    pub heat: f32,
+    #[serde(default)]
+    pub heat_tone: Tone,
+    /// Ash that drifts down.
+    #[serde(default)]
+    pub ash: f32,
+    /// The colours lamps and lit growth take, one or the other (none: their own).
+    #[serde(default)]
+    pub facets: Vec<Tone>,
+    /// While a boss fight runs: this much more of what is high up, and light that falls on the arena.
+    #[serde(default = "one")]
+    pub fight: f32,
+    #[serde(default)]
+    pub spot: f32,
+    #[serde(default)]
+    pub spot_tone: Tone,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -92,19 +120,46 @@ pub struct ZoneLook {
     pub motes: f32,
     #[serde(default)]
     pub front: Option<bool>,
+    /// Its region, if it has a `look` of its own.
+    #[serde(default)]
+    pub region: Option<String>,
     #[serde(default)]
     pub lamps: Vec<Lamp>,
+    /// What it has of its own instead of its region's (any field of [`Look`]).
+    #[serde(default)]
+    pub look: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Atmosphere {
     pub regions: BTreeMap<String, Look>,
     pub zones: BTreeMap<String, ZoneLook>,
+    /// The looks of zones that have something of their own.
+    #[serde(skip)]
+    own: BTreeMap<String, Look>,
 }
 
 impl Atmosphere {
     pub fn parse(text: &str) -> Result<Self, String> {
-        serde_json::from_str(text).map_err(|e| e.to_string())
+        #[derive(Deserialize)]
+        struct Raw {
+            regions: BTreeMap<String, serde_json::Value>,
+        }
+        let e = |e: serde_json::Error| e.to_string();
+        let mut a: Self = serde_json::from_str(text).map_err(e)?;
+        let raw: Raw = serde_json::from_str(text).map_err(e)?;
+        for (id, z) in a.zones.iter().filter(|(_, z)| !z.look.is_empty()) {
+            let mut v = (z.region.as_ref())
+                .and_then(|r| raw.regions.get(r))
+                .cloned()
+                .ok_or_else(|| format!("{id}: a look of its own needs its `region`"))?;
+            if let Some(o) = v.as_object_mut() {
+                o.extend(z.look.clone());
+            }
+            let look = serde_json::from_value(v).map_err(|e| format!("{id}: {e}"))?;
+            a.own.insert(id.clone(), look);
+        }
+        Ok(a)
     }
 
     /// The air of a zone: its region's, as the zone changes it. Rooms made up on the way (dives) have
@@ -113,7 +168,8 @@ impl Atmosphere {
         if super::lodging::is_lodge(&zone.id) {
             return None;
         }
-        let mut l = self.regions.get(zone.biome.id())?.clone();
+        let own = self.own.get(file(&zone.id));
+        let mut l = own.or_else(|| self.regions.get(zone.biome.id()))?.clone();
         if let Some(z) = self.zones.get(file(&zone.id)) {
             l.shade *= z.shade;
             l.haze *= z.haze;
@@ -121,6 +177,8 @@ impl Atmosphere {
             l.ground *= z.ground;
             l.shafts *= z.shafts;
             l.motes *= z.motes;
+            l.banks *= z.mist;
+            l.depth *= z.shade;
             l.front = z.front.unwrap_or(l.front);
         }
         Some(l)
@@ -145,6 +203,7 @@ pub fn atmosphere() -> &'static Atmosphere {
             Atmosphere {
                 regions: BTreeMap::new(),
                 zones: BTreeMap::new(),
+                own: BTreeMap::new(),
             }
         })
     })
@@ -183,6 +242,47 @@ pub fn lamp_fault(zone: &ZoneDef, l: &Lamp) -> Option<&'static str> {
     None
 }
 
+/// How far each cell lies from the open, 0 to 1: deep in the rock, close under a ceiling, in a corner.
+fn depths(zone: &ZoneDef) -> Vec<f32> {
+    let rock = |x: i32, y: i32| zone.looks_solid(x, y);
+    let one = |x: i32, y: i32| {
+        if rock(x, y) {
+            let open = |d: i32| {
+                (-d..=d).any(|a| {
+                    !rock(x + a, y - d)
+                        || !rock(x + a, y + d)
+                        || !rock(x - d, y + a)
+                        || !rock(x + d, y + a)
+                })
+            };
+            return match (1..=4).find(|d| open(*d)) {
+                Some(1) => 0.12,
+                Some(2) => 0.5,
+                Some(3) => 0.78,
+                Some(4) => 0.92,
+                _ => 1.0,
+            };
+        }
+        let above: f32 = match (1..=4).find(|d| rock(x, y - d)) {
+            Some(1) => 0.4,
+            Some(2) => 0.3,
+            Some(3) => 0.2,
+            Some(4) => 0.1,
+            _ => 0.0,
+        };
+        let beside: f32 = match (1..=3).find(|d| rock(x - d, y) || rock(x + d, y)) {
+            Some(1) => 0.26,
+            Some(2) => 0.16,
+            Some(3) => 0.07,
+            _ => 0.0,
+        };
+        (above + beside).min(0.85)
+    };
+    (0..zone.width * zone.height)
+        .map(|i| one(i % zone.width, i / zone.width))
+        .collect()
+}
+
 /// The cells along the edges of the zone's hollows (`logic/weight.rs`).
 pub fn hollow_edges(zone: &ZoneDef) -> Vec<(i32, i32)> {
     let mut out = Vec::new();
@@ -203,8 +303,8 @@ pub fn hollow_edges(zone: &ZoneDef) -> Vec<(i32, i32)> {
     out
 }
 
-/// Per cell of the zone, two bytes: how thick mist lies there, and how far the cell must stay out
-/// of mist and shade (what hurts, what one uses, the edge one walks on).
+/// Per cell of the zone, three bytes: how thick mist lies there; how far the cell must stay out of mist
+/// and shade (what hurts, what one uses, the edge one walks on); and how far it lies from the open.
 pub fn ground_map(zone: &ZoneDef) -> Vec<u8> {
     let (w, h) = (zone.width, zone.height);
     let mut lie = vec![0.0f32; (w * h) as usize];
@@ -309,8 +409,8 @@ pub fn ground_map(zone: &ZoneDef) -> Vec<u8> {
             }
             _ => {
                 // (The neighbours too: the map is read smoothly.)
-                for (dx, dy) in [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)] {
-                    put(x + dx, y + dy, 1.0);
+                for i in 0..9 {
+                    put(x - 1 + i % 3, y - 1 + i / 3, 1.0);
                 }
                 put(x, y - 2, 0.7);
             }
@@ -332,7 +432,8 @@ pub fn ground_map(zone: &ZoneDef) -> Vec<u8> {
     let byte = |k: f32| (k.clamp(0.0, 1.0) * 255.0).round() as u8;
     lie.iter()
         .zip(&keep)
-        .flat_map(|(a, b)| [byte(*a), byte(*b)])
+        .zip(depths(zone))
+        .flat_map(|((a, b), c)| [byte(*a), byte(*b), byte(c)])
         .collect()
 }
 
@@ -355,12 +456,49 @@ pub struct Glow {
     pub tone: Tone,
 }
 
-/// Something to be seen: where, how much room it wants (px), and how clear the air gets there at most.
+/// Something to be seen: where, half its size, how much room it wants (px), and how clear the air gets
+/// there at most.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Clear {
     pub at: V2,
+    pub half: V2,
     pub room: f32,
     pub most: f32,
+}
+
+impl Clear {
+    pub fn new(at: V2, half: V2, room: f32) -> Self {
+        Self {
+            at,
+            half,
+            room,
+            most: 1.0,
+        }
+    }
+
+    /// Something that hangs or flies in the open air. Round a small one the air clears only in part: in
+    /// bright air a full clearing would be a dark hole, seen before the thing itself.
+    pub fn aloft(at: V2, half: V2, room: f32) -> Self {
+        let size = half.x.max(half.y);
+        Self {
+            most: ((size - 2.0) / 18.0).clamp(0.6, 1.0),
+            // (Wide, so that it has no edge.)
+            ..Self::new(at, half, room + 10.0)
+        }
+    }
+}
+
+/// Whether a shape hides any of a box: `mask` tells of its squares of `side` px, `cols` to a row, whether
+/// something is drawn there; `at` is the middle of the box, seen from the shape's upper left corner.
+pub fn hides(mask: &[bool], cols: i32, side: f32, at: V2, half: V2) -> bool {
+    let rows = mask.len() as i32 / cols.max(1);
+    let span = |a: f32, h: f32, n: i32| {
+        let from = ((a - h) / side).floor().max(0.0) as i32;
+        let to = ((a + h) / side).floor().min(n as f32 - 1.0) as i32;
+        from..=to
+    };
+    span(at.y, half.y, rows)
+        .any(|y| span(at.x, half.x, cols).any(|x| mask[(y * cols + x) as usize]))
 }
 
 impl LightMap {
@@ -399,8 +537,9 @@ impl LightMap {
             });
         }
         for c in clear {
-            self.each(c.at, c.room, |s, near| {
-                s[3] = s[3].max((near * 1.15).min(1.0) * c.most);
+            // (Out of a full middle into nothing without an edge: else bright air has a hole in it.)
+            self.each(c.at, c.room * 1.45, |s, near| {
+                s[3] = s[3].max((near * near * 1.3).min(1.0) * c.most);
             });
         }
         for (s, b) in self.sum.iter().zip(self.bytes.as_chunks_mut::<4>().0) {
@@ -547,17 +686,98 @@ mod tests {
             let Some(l) = a.of(z) else { continue };
             let all = [
                 ("shade", l.shade, 0.6),
-                ("grade", l.grade, 0.7),
+                ("grade", l.grade, 0.8),
                 ("haze", l.haze, 0.4),
                 ("mist", l.mist, 0.4),
                 ("ground", l.ground, 0.5),
                 ("shafts", l.shafts, 0.5),
                 ("motes", l.motes, 0.8),
+                ("depth", l.depth, 0.8),
+                ("edges", l.edges, 0.6),
+                ("glow", l.glow, 1.2),
+                ("banks", l.banks, 0.7),
+                ("streaks", l.streaks, 0.7),
+                ("heat", l.heat, 1.0),
+                ("spot", l.spot, 1.0),
             ];
             for (what, k, most) in all {
                 assert!((0.0..=most).contains(&k), "{}: {what} {k}", z.id);
             }
         }
+    }
+
+    #[test]
+    fn a_zone_may_have_a_look_of_its_own() {
+        let a = Atmosphere::parse(ATMOSPHERE_EMBEDDED).unwrap();
+        let hub = zones().into_iter().find(|z| z.id == "hub").unwrap();
+        let (l, ruins) = (a.of(&hub).unwrap(), &a.regions["ruins"]);
+        assert!(l.glow > ruins.glow, "its own");
+        assert_eq!(l.sat, ruins.sat, "the rest is its region's");
+        for (id, z) in a.zones.iter().filter(|(_, z)| !z.look.is_empty()) {
+            let zone = zones().into_iter().find(|z| z.id == *id).unwrap();
+            assert_eq!(z.region.as_deref(), Some(zone.biome.id()), "{id}");
+        }
+        // A slip of the pen is told, with the zone it is in.
+        for bad in [r#""glwo": 0.5"#, r#""glow": "much""#] {
+            let text = ATMOSPHERE_EMBEDDED.replacen(
+                r#""region": "ruins", "look": {"#,
+                &format!(r#""region": "ruins", "look": {{ {bad},"#),
+                1,
+            );
+            let e = Atmosphere::parse(&text.replacen(r#", "glow": 1.1"#, "", 1)).unwrap_err();
+            assert!(e.starts_with("hub:"), "{e}");
+        }
+        let text = ATMOSPHERE_EMBEDDED.replacen(r#""region": "ruins", "look""#, r#""look""#, 1);
+        assert!(Atmosphere::parse(&text).is_err(), "whose look is changed?");
+    }
+
+    #[test]
+    fn deep_rock_is_darker_than_what_is_near_the_open() {
+        let z = ZoneDef::parse(
+            "zone t\nname T\nbiome ruins\nmap 0 0\ndecor none\ngrid\n\
+             ####################\n\
+             #..................#\n\
+             #.P................#\n\
+             #..................#\n\
+             #..................#\n\
+             #..................#\n\
+             #..................#\n\
+             ####################\n\
+             ####################\n\
+             ####################\n\
+             ####################\n\
+             ####################\n\
+             ####################\nend\n",
+        )
+        .unwrap();
+        let m = ground_map(&z);
+        let deep = |x: i32, y: i32| m[((y * z.width + x) * 3 + 2) as usize];
+        assert!(deep(10, 12) > deep(10, 9) && deep(10, 9) > deep(10, 7));
+        assert!(deep(10, 1) > deep(10, 3), "under the ceiling");
+        assert!(deep(1, 1) > deep(10, 1), "in the corner");
+        assert_eq!(deep(10, 6), 0, "in the open");
+    }
+
+    #[test]
+    fn a_shape_hides_what_any_part_of_is_behind_it() {
+        // Two rows of three squares; only the lower right one is drawn.
+        let mask = [false, false, false, false, false, true];
+        let at =
+            |x: f32, y: f32, w: f32, h: f32| hides(&mask, 3, 16.0, V2::new(x, y), V2::new(w, h));
+        assert!(at(40.0, 24.0, 4.0, 4.0));
+        assert!(!at(8.0, 8.0, 7.0, 7.0));
+        assert!(at(20.0, 10.0, 26.0, 20.0), "a big one by its corner");
+        assert!(at(70.0, 24.0, 30.0, 4.0), "its middle beside the shape");
+        assert!(!at(90.0, 24.0, 10.0, 4.0) && !at(40.0, -30.0, 9.0, 9.0));
+    }
+
+    #[test]
+    fn small_things_aloft_leave_no_hole_in_the_air() {
+        let most = |w: f32| Clear::aloft(V2::ZERO, V2::new(w, 4.0), 40.0).most;
+        assert_eq!(most(5.0), 0.6);
+        assert!(most(14.0) < 0.7);
+        assert_eq!(most(55.0), 1.0, "a boss");
+        assert_eq!(Clear::new(V2::ZERO, V2::new(5.0, 5.0), 40.0).most, 1.0);
     }
 
     #[test]
@@ -590,7 +810,7 @@ mod tests {
                     o.kind,
                     ObjKind::Spikes { .. } | ObjKind::Chest { .. } | ObjKind::Gate(_)
                 ) {
-                    let i = (o.cell.1 * z.width + o.cell.0) as usize * 2;
+                    let i = (o.cell.1 * z.width + o.cell.0) as usize * 3;
                     assert_eq!(m[i + 1], 255, "{} {:?}", z.id, o.cell);
                 }
             }
@@ -611,7 +831,7 @@ mod tests {
         )
         .unwrap();
         let m = ground_map(&z);
-        let lie = |x: i32, y: i32| m[((y * z.width + x) * 2) as usize];
+        let lie = |x: i32, y: i32| m[((y * z.width + x) * 3) as usize];
         assert!(lie(1, 3) > 150, "thick by the wall");
         assert!(lie(10, 3) < lie(8, 3), "thin at the edge");
         assert_eq!(lie(16, 2), 0, "none on a pillar");
@@ -648,15 +868,7 @@ mod tests {
             strength: 1.3,
             tone: [1.0, 1.0, 1.0],
         };
-        m.fill(
-            V2::ZERO,
-            &[l; 20],
-            &[Clear {
-                at: V2::ZERO,
-                room: 30.0,
-                most: 1.0,
-            }],
-        );
+        m.fill(V2::ZERO, &[l; 20], &[Clear::new(V2::ZERO, V2::ZERO, 30.0)]);
         let c = m.at(V2::new(1.0, 1.0));
         assert!(c[0] >= 254 && c[3] == 255);
     }

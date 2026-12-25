@@ -544,8 +544,9 @@ info.append(f"companions: {len(CD.COMPANIONS)} in {CD.COLOURS} colours, {len(CD.
 info.append(f"lodgings: {len(fd['furnishings'])} furnishings, {len(fd['walls'])} walls, {len(fd['floors'])} floors")
 
 # --- the air in front of the play (redraw/atmosphere*.py) ----------------------
-from redraw import atmosphere as AT, atmosphere_front as AF, atmosphere_lamps as AL  # noqa: E402
-sizes = {"mist": AT.MIST, "shafts": (AT.SHAFTS, 2), "insects": (32, 8), "lamps": (32, 32 * len(AL.ORDER)),
+from redraw import atmosphere as AT, atmosphere_frame as AR, atmosphere_front as AF, atmosphere_lamps as AL  # noqa: E402
+sizes = {"mist": AT.MIST, "shafts": (AT.SHAFTS, 2), "insects": (32, 8), "lamps": (32, 32 * len(AL.ORDER)), "mist_banks": AT.BANKS_SIZE,
+         "ash": (24, 8), **{f"frame_{b}": (2 * AR.WIDTH, AR.HEIGHT) for b in TL.BIOMES},
          **{f"front_{b}_{part}": (AF.W, h) for b in TL.BIOMES for part, h in (("top", AF.TOP), ("bottom", AF.BOTTOM))}}
 for name, size in sizes.items():
     a = load(f"atmosphere/{name}.png")
@@ -554,11 +555,11 @@ for name, size in sizes.items():
     if np.any((a[..., 3] > 0) & (a[..., 3] < 255)) or not a[..., 3].any():
         errs.append(f"atmosphere/{name}.png: empty or semi-transparent")
 check_cells("atmosphere/lamps.png", AL.CELL, {(r, c) for r in range(len(AL.ORDER)) for c in range(2)}, edge_ok=("top", "bottom"))
-mist = load("atmosphere/mist.png").astype(int)
-for axis in (0, 1):     # both channels go on over the edge as they do inside
-    step = np.abs(np.diff(mist[..., :2], axis=axis)).max(axis=(0, 1))
-    if (np.abs(mist.take(0, axis)[:, :2] - mist.take(-1, axis)[:, :2]).max(axis=0) > step).any():
-        errs.append(f"atmosphere/mist.png: a seam on axis {axis}")
+for name in ("mist", "mist_banks"):     # both channels go on over the edge as they do inside
+    a = load(f"atmosphere/{name}.png").astype(int)[..., :2]
+    for axis in (0, 1):
+        if (np.abs(a.take(0, axis) - a.take(-1, axis)).max(axis=0) > np.abs(np.diff(a, axis=axis)).max(axis=(0, 1))).any():
+            errs.append(f"atmosphere/{name}.png: a seam on axis {axis}")
 info.append(f"atmosphere: {len(sizes)} textures")
 
 # --- layouts, shared code, reproducibility -------------------------------------
