@@ -1,12 +1,13 @@
 //! Somebody rested: the fallen return (rules: [`crate::rest`]).
 
-use super::ZoneSim;
+use super::{Foe, ZoneSim};
 use crate::rest::out_of_sight;
 use coop_protocol::{EntityId, PlayerId};
 
 impl ZoneSim {
     /// Somebody in the world rested: `by`, in this zone, or (`None`) elsewhere. The zone's fallen are
-    /// called back: all at once if whoever rested is alone here, else out of everybody's sight.
+    /// called back: all at once if whoever rested is alone here, else out of everybody's sight. (Not besides
+    /// [`Self::hears`] of the same `WorldRested`: that is this.)
     pub fn rests(&mut self, by: Option<PlayerId>) {
         // Those it brings back here roll anew.
         self.rests = self.rests.wrapping_add(1);
@@ -16,7 +17,7 @@ impl ZoneSim {
         self.urgent = true;
         let alone = self.people.len() == 1 && by.is_some_and(|by| self.people.contains_key(&by));
         let now = if alone {
-            self.raise()
+            self.raise(|f| f.brain.rest_pending())
         } else {
             self.rest_tick()
         };
@@ -27,10 +28,10 @@ impl ZoneSim {
         ));
     }
 
-    /// Every fallen regular enemy of the zone returns on the next tick, in sight or not. How many.
-    pub(super) fn raise(&mut self) -> usize {
-        let back = |f: &mut super::Foe| usize::from(f.brain.return_now());
-        self.foes.values_mut().map(back).sum()
+    /// Every fallen regular enemy that `is` returns on the next tick, in sight or not. How many.
+    pub(super) fn raise(&mut self, is: impl Fn(&Foe) -> bool) -> usize {
+        let foes = self.foes.values_mut().filter(|f| is(f));
+        foes.map(|f| usize::from(f.brain.return_now())).sum()
     }
 
     /// Enemies a rest called back return once no player here can see their home. How many do now.

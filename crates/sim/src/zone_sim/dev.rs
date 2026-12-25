@@ -195,7 +195,7 @@ impl ZoneSim {
 
     /// The zone's fallen get up, its boss too.
     fn dev_respawn(&mut self) -> String {
-        self.raise();
+        self.raise(|_| true);
         let mut boss = false;
         for (id, f) in &mut self.foes {
             if f.is_boss() && !f.alive() && !is_dev(*id) {

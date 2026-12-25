@@ -102,7 +102,7 @@ impl ZoneSim {
     }
 
     /// The boss of a sealed arena decides which side is inside.
-    fn arena_look(&mut self) {
+    pub(super) fn arena_look(&mut self) {
         let shut = |g: &&Gate| g.trigger == GateTrigger::Boss && !g.open;
         let gate = self.gates.all.iter().find(shut);
         self.gates.sealed = gate.and_then(|g| {
@@ -183,6 +183,7 @@ impl ZoneSim {
     }
 
     /// Gates of a trial that are open, by bit. True if that opened any.
+    #[allow(dead_code)] // (Called by the trial's part.)
     pub(super) fn set_trial_gates(&mut self, open: u32) -> bool {
         let mut any = false;
         for i in 0..self.gates.all.len() {
@@ -196,6 +197,7 @@ impl ZoneSim {
     }
 
     /// Tells the whole world, in the name of somebody in the zone.
+    #[allow(dead_code)] // (Called by the trial's part.)
     pub(super) fn world_say(&mut self, ev: GameEvent) {
         if let Some(id) = self.people.keys().next() {
             self.out.push(super::Out::World(*id, ev));

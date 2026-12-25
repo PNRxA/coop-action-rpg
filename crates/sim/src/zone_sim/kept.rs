@@ -75,7 +75,7 @@ fn sane(s: &EntityState) -> Option<EntityState> {
     let mut s = *s;
     place(s.pos).and(place(s.vel))?;
     for t in [&mut s.ai.t, &mut s.ai.cd] {
-        if !(t.abs() <= LONG) {
+        if t.is_nan() || t.abs() > LONG {
             *t = 0.0;
         }
     }

@@ -208,7 +208,9 @@ pub struct ZoneSim {
     rests: u32,
     dev: dev::Dev,
     dark: dusk::Dark,
+    #[allow(dead_code)] // (Read by the trial's part.)
     trial: Option<trial::Trial>,
+    #[allow(dead_code)] // (Read by the event's part.)
     event: event::Events,
 }
 
@@ -270,6 +272,7 @@ impl ZoneSim {
                 z.resume(kept, scale);
             }
         }
+        z.arena_look();
         z.roll_new(s.first.novice);
         z.trial_new(trial);
         Some(z)
