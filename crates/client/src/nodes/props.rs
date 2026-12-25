@@ -21,6 +21,9 @@ use super::zone_view::z;
 use super::{gv, layers};
 use crate::logic::interact::{Candidate, Source};
 use crate::logic::math::{Rect, V2};
+use crate::logic::terrain::{
+    CRUMBLE_GONE, CRUMBLE_REFORM, CRUMBLE_SHAKE, CrumbleStage, platform_at,
+};
 use crate::logic::zone::{GateTrigger, ObjKind, Station, TILE, ZoneDef, ZoneObject};
 
 const SPIKE_DAMAGE: i32 = 3;
@@ -262,19 +265,6 @@ pub enum PropLight {
     StarJar,
 }
 
-/// Crumbling ledge life cycle.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CrumbleStage {
-    Solid,
-    /// Shaking (the warning), about to give way.
-    Shaking,
-    Gone,
-    Reforming,
-}
-
-const CRUMBLE_SHAKE: f32 = 0.5;
-const CRUMBLE_GONE: f32 = 3.5;
-const CRUMBLE_REFORM: f32 = 0.4;
 const VENT_WARN: f64 = 0.8;
 const VENT_BLAST: f64 = 1.0;
 const VENT_DAMAGE: i32 = 3;
@@ -1410,15 +1400,7 @@ impl ZoneProps {
                     delta,
                     period,
                 } => {
-                    let phase = (ctx.clock % *period) / *period;
-                    // Triangle wave with eased turnarounds.
-                    let tri = if phase < 0.5 {
-                        phase * 2.0
-                    } else {
-                        2.0 - phase * 2.0
-                    };
-                    let eased = (tri * tri * (3.0 - 2.0 * tri)) as f32;
-                    let pos = V2::new(start.x + delta.x * eased, start.y + delta.y * eased);
+                    let pos = platform_at(*start, *delta, *period, ctx.clock);
                     body.set_position(gv(pos).round());
                     p.pos = pos;
                 }
