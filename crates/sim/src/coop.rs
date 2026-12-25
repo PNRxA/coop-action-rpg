@@ -25,7 +25,8 @@ pub fn scaled_damage(base: i32, players: u32, t: &CoopTuning) -> i32 {
     ((base as f32 * mul).round() as i32).max(1)
 }
 
-/// Keeps the HP *fraction* when max HP changes. Living enemies stay alive (≥ 1), dead stay dead.
+/// Keeps the HP *fraction* when max HP changes. Living enemies stay alive (≥ 1), dead stay dead. (To the nearest
+/// point: rounded up, a foe would get better a little each time somebody comes and goes.)
 pub fn rescale_hp(hp: i32, old_max: i32, new_max: i32) -> i32 {
     if hp <= 0 {
         return 0;
@@ -33,7 +34,7 @@ pub fn rescale_hp(hp: i32, old_max: i32, new_max: i32) -> i32 {
     if old_max <= 0 {
         return new_max;
     }
-    let v = (i64::from(hp) * i64::from(new_max) + i64::from(old_max) - 1) / i64::from(old_max);
+    let v = (i64::from(hp) * i64::from(new_max) + i64::from(old_max) / 2) / i64::from(old_max);
     (v as i32).clamp(1, new_max.max(1))
 }
 
@@ -214,6 +215,12 @@ mod tests {
         // Round trip up and down lands close to where it started.
         let up = rescale_hp(17, 24, 38);
         assert!((rescale_hp(up, 38, 24) - 17).abs() <= 1);
+        // And stays there, however often somebody comes and goes.
+        for hp in 1..=306 {
+            let comes_and_goes = |hp, _| rescale_hp(rescale_hp(hp, 306, 191), 191, 306);
+            let after = (0..50).fold(hp, comes_and_goes);
+            assert!((after - hp).abs() <= 1, "{hp} became {after}");
+        }
     }
 
     #[test]
