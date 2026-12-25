@@ -1284,3 +1284,33 @@ fn no_strike_comes_before_its_warning_is_over() {
     assert!(warnings > 3000, "{warnings}");
     assert!(early.is_empty(), "{early:#?}");
 }
+
+/// Whoever strikes a foe that can foil no blow is right to count on it, whatever the foe is doing.
+#[test]
+fn a_foe_that_may_not_foil_a_blow_never_does() {
+    let blows = [
+        V2::new(200.0, -40.0),
+        V2::new(-200.0, -40.0),
+        V2::new(0.0, 220.0),
+        V2::new(0.0, -220.0),
+    ];
+    let mut foiled = std::collections::BTreeSet::new();
+    for k in &catalog().kinds {
+        for hp in [100, 60, 30] {
+            let mut b = EnemyBrain::new(enemy_def(k.id), V2::ZERO, 1);
+            b.expose();
+            b.hp = (b.max_hp * hp / 100).max(1);
+            let mut s = Sim::at(V2::ZERO);
+            for f in 0..3600 {
+                let x = if f / 600 % 2 == 0 { 60.0 } else { -60.0 };
+                s.step(&mut b, &[V2::new(s.pos.x + x, 0.0)], 2);
+                for knock in blows.into_iter().filter(|k| !b.may_foil(*k)) {
+                    if b.untouchable() || b.blocks(knock) {
+                        foiled.insert(format!("{} {:?} {knock:?}", k.key, b.mode));
+                    }
+                }
+            }
+        }
+    }
+    assert!(foiled.is_empty(), "{foiled:#?}");
+}

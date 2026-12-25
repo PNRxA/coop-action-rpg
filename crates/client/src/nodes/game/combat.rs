@@ -675,14 +675,16 @@ impl Game {
     fn hit_ahead(&mut self, s: &mut Session, hit: &Hit, blow: &Blow) {
         let eid = hit.entity;
         let spent = s.combat.own.worth_on(eid);
+        let mended = Self::is_sung_to(s, eid);
         let Some(e) = s.enemies.get_mut(&eid) else {
             return;
         };
+        let sure = !mended && !e.bind().brain().may_foil(blow.knock);
         let (worth, push) = e.bind().foresee(blow, hit.strikes, spent);
         let worth = worth.saturating_mul(self.opts.overcount.unwrap_or(1));
         e.bind_mut().nudge(push);
         e.bind_mut().set_spent(spent.saturating_add(worth));
-        s.combat.own.sent(*hit, worth, super::now_secs());
+        s.combat.own.sent(*hit, worth, sure, super::now_secs());
         let (hp, feet, center, color) = {
             let e = e.bind();
             (e.told_hp(), e.feet(), e.center(), e.body_color())
@@ -692,6 +694,21 @@ impl Game {
             e.bind_mut().fall_ahead();
             self.enemy_death_feedback(s, feet, center, color, true);
         }
+    }
+
+    /// A chant that is about to mend it is under way.
+    fn is_sung_to(s: &Session, eid: EntityId) -> bool {
+        let Some(at) = s.enemies.get(&eid).map(|e| e.bind().feet()) else {
+            return false;
+        };
+        s.enemies.iter().any(|(id, e)| {
+            let e = e.bind();
+            // (Both are drawn a little behind where they stand.)
+            let near = |range| (e.feet() - at).length() <= range + 32.0;
+            *id != eid
+                && e.alive()
+                && crate::logic::enemy_ai::mender::chanting(e.brain()).is_some_and(near)
+        })
     }
 
     /// Foes that are down by our count: do they stay so? And hits nobody will answer any more.

@@ -27,6 +27,7 @@ GODOT="${GODOT:-godot}"
 [ "$BUILD" = 0 ] || cargo build -p coop-client -p coop-server || exit 1
 [ -n "$OUT" ] || OUT="$(mktemp -d "${TMPDIR:-/tmp}/feel.XXXXXX")"
 mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
+rm -f "$OUT"/*.log
 PIDS=()
 trap 'for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null; done' EXIT
 
@@ -62,14 +63,16 @@ case "$WHAT" in
     ;;
   downs)
     # (All of them on a few at a time, so that most have several strike them; one kind blocks, elites have
-    # shields, spitters stand off.)
-    FOES="spawn shellgrub 2; spawn anvilback 1; wait 1.5; spawn shellgrub 1 elite; spawn bloomspitter 1; wait 1.5"
+    # shields, spitters stand off. The next few come when these are down, or soon after: a crowd nobody meets
+    # in the game would tell nothing.)
+    NEXT="wait 1; waitfor clear 3"
+    FOES="spawn shellgrub 2; spawn anvilback 1; $NEXT; spawn shellgrub 1 elite; spawn bloomspitter 1; $NEXT"
     # (And those that make a count wrong: a healer, one that dives under the floor, one that ties others.)
-    FOES+="; spawn shellgrub 2; spawn brinechoir 1; wait 1.5; spawn slagworm 1; spawn shellgrub 1; spawn splicer 1; wait 1.5"
+    FOES+="; spawn shellgrub 2; spawn brinechoir 1; $NEXT; spawn slagworm 1; spawn shellgrub 1; spawn splicer 1; $NEXT"
     ALL="kill; wait 1; $AT; waitfor friend 60; wait $((PLAYERS * 2))"
     for _ in $(seq 200); do ALL+="; $FOES"; done
-    play P1 "$NET" "$ALL" --bot --fight --stay --hit-mul="${MUL:-2}"
-    for i in $(seq 2 "$PLAYERS"); do play "P$i" "$NET" "wait 1" --beside=P1 --bot --fight --stay --hit-mul="${MUL:-2}"; done
+    play P1 "$NET" "$ALL" --bot --fight --stay --hit-mul="${MUL:-5}"
+    for i in $(seq 2 "$PLAYERS"); do play "P$i" "$NET" "wait 1" --beside=P1 --bot --fight --stay --hit-mul="${MUL:-5}"; done
     ;;
 esac
 sleep "$SECS"

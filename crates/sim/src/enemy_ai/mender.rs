@@ -19,6 +19,14 @@ pub fn can_heal(d: &EnemyDef) -> bool {
     !d.is_boss() && !matches!(d.archetype, Mender | Champion | Rare)
 }
 
+/// How far around it a chant mends that it sings now, or has just ended.
+pub fn chanting(b: &EnemyBrain) -> Option<f32> {
+    let sings = b.def.archetype == Archetype::Mender
+        && b.n == AttackId::Chant
+        && matches!(b.mode, Mode::Windup | Mode::Attack);
+    sings.then_some(b.def.ai.heal_range)
+}
+
 pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     let dt = s.dt;
     let def = b.def;

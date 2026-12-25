@@ -2,7 +2,7 @@
 //!
 //! Whoever strikes sees it at once; what came of it is the zone's to say ([`Hit`] → `HitResolved`). A foe
 //! with no more health than our unanswered hits take goes down on our screen, and gets up again should the
-//! zone know better. Nothing is earned by it.
+//! zone know better. Nothing is earned by it. Blows that the foe may yet foil don't count towards that.
 
 use coop_protocol::{EntityId, Hit};
 
@@ -14,6 +14,8 @@ pub struct Sent {
     pub hit: Hit,
     /// What it takes from the foe, as far as we can tell.
     pub worth: i32,
+    /// Nothing the foe does in the next moment can change that.
+    pub sure: bool,
     /// When (s).
     pub at: f64,
 }
@@ -30,8 +32,13 @@ pub struct OwnHits {
 }
 
 impl OwnHits {
-    pub fn sent(&mut self, hit: Hit, worth: i32, at: f64) {
-        self.sent.push(Sent { hit, worth, at });
+    pub fn sent(&mut self, hit: Hit, worth: i32, sure: bool, at: f64) {
+        self.sent.push(Sent {
+            hit,
+            worth,
+            sure,
+            at,
+        });
     }
 
     /// The zone answered `seq`: that one is settled, and what is much older never will be.
@@ -55,13 +62,25 @@ impl OwnHits {
 
     /// What our unanswered hits take from `foe`.
     pub fn worth_on(&self, foe: EntityId) -> i32 {
-        let on = self.sent.iter().filter(|s| s.hit.entity == foe);
-        on.fold(0, |n, s| n.saturating_add(s.worth.max(0)))
+        Self::sum(self.on(foe))
+    }
+
+    /// Of that, what is sure.
+    fn sure_on(&self, foe: EntityId) -> i32 {
+        Self::sum(self.on(foe).filter(|s| s.sure))
+    }
+
+    fn on(&self, foe: EntityId) -> impl Iterator<Item = &Sent> {
+        self.sent.iter().filter(move |s| s.hit.entity == foe)
+    }
+
+    fn sum<'a>(hits: impl Iterator<Item = &'a Sent>) -> i32 {
+        hits.fold(0, |n, s| n.saturating_add(s.worth.max(0)))
     }
 
     /// Whether `foe`, with `hp` by the zone's last word, goes down by our count now.
     pub fn fells(&mut self, foe: EntityId, hp: i32, now: f64) -> bool {
-        if hp <= 0 || self.is_down(foe) || self.worth_on(foe) < hp {
+        if hp <= 0 || self.is_down(foe) || self.sure_on(foe) < hp {
             return false;
         }
         self.down.push((foe, now));
@@ -82,7 +101,7 @@ impl OwnHits {
     /// `Some(false)`, it gets up; `None`, that isn't settled yet.
     pub fn settles(&mut self, foe: EntityId, hp: i32) -> Option<bool> {
         let right = hp <= 0;
-        if !right && self.worth_on(foe) >= hp {
+        if !right && self.sure_on(foe) >= hp {
             return None;
         }
         self.down.retain(|d| d.0 != foe);
@@ -134,11 +153,11 @@ mod tests {
     #[test]
     fn a_foe_falls_by_our_count_and_the_zone_agrees() {
         let mut o = OwnHits::default();
-        o.sent(hit(1, FOE), 5, 0.0);
+        o.sent(hit(1, FOE), 5, true, 0.0);
         assert!(!o.fells(FOE, 9, 0.0));
-        o.sent(hit(2, EntityId(4)), 50, 0.0);
+        o.sent(hit(2, EntityId(4)), 50, true, 0.0);
         assert!(!o.fells(FOE, 9, 0.0), "another one's");
-        o.sent(hit(3, FOE), 5, 0.1);
+        o.sent(hit(3, FOE), 5, true, 0.1);
         assert!(o.fells(FOE, 9, 0.0) && !o.fells(FOE, 9, 0.0));
         // The first answer: 4 left, and one more hit of 5 on its way.
         o.answered(1);
@@ -152,14 +171,14 @@ mod tests {
     #[test]
     fn it_gets_up_if_the_zone_knows_better() {
         let mut o = OwnHits::default();
-        o.sent(hit(1, FOE), 5, 0.0);
+        o.sent(hit(1, FOE), 5, true, 0.0);
         assert!(o.fells(FOE, 5, 0.0));
         // A shield took it.
         o.answered(1);
         assert_eq!(o.settles(FOE, 5), Some(false));
         assert_eq!(o.wrong_downs(), (1, 1));
         // Nobody answers at all.
-        o.sent(hit(2, FOE), 5, 1.0);
+        o.sent(hit(2, FOE), 5, true, 1.0);
         assert!(o.fells(FOE, 5, 0.0));
         o.expire(3.0, 4.0);
         assert_eq!(o.settles(FOE, 5), None);
@@ -169,10 +188,21 @@ mod tests {
     }
 
     #[test]
+    fn a_blow_it_may_foil_shows_but_fells_nobody() {
+        let mut o = OwnHits::default();
+        o.sent(hit(1, FOE), 5, false, 0.0);
+        assert_eq!(o.worth_on(FOE), 5);
+        assert!(!o.fells(FOE, 5, 0.0));
+        o.sent(hit(2, FOE), 5, true, 0.0);
+        assert!(!o.fells(FOE, 9, 0.0));
+        assert!(o.fells(FOE, 5, 0.0));
+    }
+
+    #[test]
     fn a_hit_that_was_passed_over_is_not_waited_for() {
         let mut o = OwnHits::default();
         for seq in 1..=40 {
-            o.sent(hit(seq, FOE), 1, 0.0);
+            o.sent(hit(seq, FOE), 1, true, 0.0);
         }
         // (One that was sent first may be answered first.)
         o.answered(3);
@@ -186,7 +216,7 @@ mod tests {
     fn who_goes_on_alone_settles_them_in_order() {
         let mut o = OwnHits::default();
         for seq in [2, 1, 3] {
-            o.sent(hit(seq, FOE), 1, 0.0);
+            o.sent(hit(seq, FOE), 1, true, 0.0);
         }
         o.answered(1);
         assert!(o.fells(FOE, 2, 0.0));

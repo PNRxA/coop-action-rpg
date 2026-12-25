@@ -1212,6 +1212,20 @@ impl EnemyBrain {
         self.alive() && !self.untouchable()
     }
 
+    /// Whether a blow that pushes it by `knock` may come to nothing because of what it does in the next
+    /// moment: slip away, or turn its guard to it. Whoever strikes sees it a little late, and can't tell.
+    pub fn may_foil(&self, knock: V2) -> bool {
+        let sideways = knock.x.abs() > knock.y.abs();
+        match self.def.archetype {
+            Archetype::Burrower | Archetype::Blinker | Archetype::Champion => true,
+            Archetype::Guard | Archetype::Warden => sideways,
+            Archetype::Roller => knock != V2::ZERO && !roller::from_above(knock),
+            Archetype::Bearer => knock != V2::ZERO && (sideways || knock.y > 0.0),
+            Archetype::Boss => scales::is(self) && knock != V2::ZERO,
+            _ => false,
+        }
+    }
+
     /// Whether a guard's shield turns aside a hit that pushes it by `knock`: a sideways hit
     /// from the side it faces, while its guard is up (not recovering from a bash or stunned).
     /// Up/down slashes (mostly vertical knockback) always get through.
