@@ -10,7 +10,8 @@
       "motes": 0.5, "mote_tone": [0.8, 1.0, 0.5], "rising": false,
       "drips": 0.6, "drip_tone": [0.6, 0.8, 0.9],
       "insects": 0.6, "front": true, "sway": 1.0,
-      "lamp_tone": [1.0, 0.76, 0.42]
+      "lamp_tone": [1.0, 0.76, 0.42],
+      "depth": 0.62, "edges": 0.34, "glow": 0.55, "reach": 1.3, "banks": 0.34, "streaks": 0
     },
     "crystal": {
       "shade": 0.5, "cold": [0.44, 0.44, 0.62],
@@ -21,7 +22,8 @@
       "motes": 0.4, "mote_tone": [1.0, 0.62, 0.92], "rising": false,
       "drips": 0.6, "drip_tone": [0.6, 0.9, 1.0],
       "insects": 0.0, "front": true, "sway": 0.6,
-      "lamp_tone": [0.62, 0.88, 1.0]
+      "lamp_tone": [0.62, 0.88, 1.0],
+      "depth": 0.66, "edges": 0.36, "glow": 0.6, "reach": 1.4, "banks": 0.34, "streaks": 0, "facets": [[0.45, 0.95, 1.0], [0.72, 0.5, 1.0], [1.0, 0.55, 0.82]]
     },
     "foundry": {
       "shade": 0.42, "cold": [0.45, 0.435, 0.59],
@@ -32,18 +34,20 @@
       "motes": 0.5, "mote_tone": [1.0, 0.6, 0.2], "rising": true,
       "drips": 0.0, "drip_tone": [1.0, 0.55, 0.2],
       "insects": 0.0, "front": true, "sway": 0.5,
-      "lamp_tone": [0.78, 0.9, 1.0]
+      "lamp_tone": [0.78, 0.9, 1.0],
+      "depth": 0.62, "edges": 0.32, "glow": 0.6, "reach": 1.3, "banks": 0.3, "streaks": 0, "heat": 0.62, "heat_tone": [0.6, 0.16, 0.05], "ash": 0.7
     },
     "gale": {
       "shade": 0.4, "cold": [0.42, 0.52, 0.66],
       "grade": 0.45, "low": [0.82, 0.99, 1.04], "high": [1.1, 1.04, 0.96], "sat": 1.02,
       "haze": 0.24, "haze_tone": [0.36, 0.45, 0.51],
-      "mist": 0.38, "ground": 0.22, "mist_tone": [0.39, 0.51, 0.545],
+      "mist": 0.35, "ground": 0.22, "mist_tone": [0.38, 0.5, 0.535],
       "shafts": 0.4, "shaft_tone": [0.24, 0.3, 0.3],
       "motes": 0.25, "mote_tone": [1.0, 0.8, 0.85], "rising": false,
       "drips": 0.0, "drip_tone": [0.7, 0.9, 0.95],
       "insects": 0.0, "front": true, "sway": 1.8,
-      "lamp_tone": [0.6, 0.96, 0.92]
+      "lamp_tone": [0.6, 0.96, 0.92],
+      "depth": 0.6, "edges": 0.34, "glow": 0.6, "reach": 1.35, "banks": 0.42, "streaks": 0.26
     },
     "tide": {
       "shade": 0.42, "cold": [0.36, 0.5, 0.52],
@@ -54,7 +58,8 @@
       "motes": 0.3, "mote_tone": [0.85, 1.0, 0.5], "rising": false,
       "drips": 0.8, "drip_tone": [0.7, 0.95, 0.8],
       "insects": 0.4, "front": true, "sway": 0.8,
-      "lamp_tone": [0.88, 1.0, 0.52]
+      "lamp_tone": [0.88, 1.0, 0.52],
+      "depth": 0.6, "edges": 0.32, "glow": 0.55, "reach": 1.3, "banks": 0.34, "streaks": 0
     },
     "dusk": {
       "shade": 0.42, "cold": [0.46, 0.42, 0.66],
@@ -65,7 +70,8 @@
       "motes": 0.2, "mote_tone": [1.0, 0.94, 0.75], "rising": false,
       "drips": 0.0, "drip_tone": [0.8, 0.75, 1.0],
       "insects": 0.0, "front": true, "sway": 0.5,
-      "lamp_tone": [1.0, 0.95, 0.78]
+      "lamp_tone": [1.0, 0.95, 0.78],
+      "depth": 0.58, "edges": 0.34, "glow": 0.55, "reach": 1.35, "banks": 0.36, "streaks": 0
     }
   },
   "zones": {
@@ -75,20 +81,20 @@
     "bellows_shaft": { "lamps": [[21, 78, "stand"], [28, 47, "hang"], [17, 30, "stand"], [25, 17, "hang"], [13, 4, "hang"]] },
     "breathing_hall": { "mist": 0.8, "ground": 0.8, "lamps": [[48, 23, "hang"], [70, 23, "stand"], [95, 24, "hang"]] },
     "chime_spires": { "lamps": [[16, 55, "hang"], [29, 42, "stand"], [9, 30, "stand"], [28, 18, "stand"], [4, 9, "stand"]] },
-    "cinder_gate": { "lamps": [[9, 23, "stand"], [34, 15, "hang"], [58, 18, "stand"]] },
+    "cinder_gate": { "region": "foundry", "look": { "heat": 0.44 }, "lamps": [[9, 23, "stand"], [34, 15, "hang"], [58, 18, "stand"]] },
     "cinder_lift": { "lamps": [[5, 4, "hang"], [22, 4, "hang"], [15, 35, "stand"]] },
     "crucible_hall": { "lamps": [[39, 20, "hang"], [61, 23, "stand"], [93, 26, "hang"]] },
     "echo_pools": { "lamps": [[3, 24, "stand"], [24, 17, "hang"], [38, 21, "hang"], [46, 13, "hang"]] },
     "ember_vault": { "lamps": [[24, 5, "hang"]] },
-    "false_harbour": { "lamps": [[2, 27, "hang"]] },
+    "false_harbour": { "region": "tide", "look": { "banks": 0.46, "fight": 1.35, "spot": 0.45, "spot_tone": [0.24, 0.32, 0.14], "edges": 0.44 }, "lamps": [[2, 27, "hang"]] },
     "gale_stair": { "lamps": [[18, 3, "hang"], [12, 16, "stand"], [20, 32, "stand"]] },
     "geode_hollow": { "lamps": [[24, 4, "hang"], [32, 15, "hang"], [37, 24, "hang"]] },
     "glimmer_hall": { "lamps": [[20, 5, "hang"], [20, 17, "hang"], [34, 24, "stand"], [58, 17, "hang"], [86, 19, "hang"]] },
-    "gloam_crossing": { "haze": 0, "mist": 0, "ground": 0, "shafts": 0, "motes": 0, "front": false },
-    "great_balance": { "lamps": [[14, 8, "stand"], [7, 23, "stand"]] },
-    "hollow_drop": { "shade": 0.5, "haze": 1.6, "lamps": [[10, 5, "hang"], [19, 14, "hang"], [16, 24, "hang"], [23, 37, "hang"], [18, 47, "hang"], [14, 59, "stand"]] },
+    "gloam_crossing": { "shade": 0.5, "haze": 0, "mist": 0, "ground": 0, "shafts": 0, "motes": 0, "front": false },
+    "great_balance": { "region": "dusk", "look": { "glow": 0.3, "streaks": 0.24, "banks": 0.42, "fight": 1.3, "spot": 0.45, "spot_tone": [0.34, 0.28, 0.42], "edges": 0.44 }, "lamps": [[14, 8, "stand"], [7, 23, "stand"]] },
+    "hollow_drop": { "region": "crystal", "look": { "glow": 0.2, "banks": 0.26 }, "shade": 0.5, "haze": 1.6, "lamps": [[10, 5, "hang"], [19, 14, "hang"], [16, 24, "hang"], [23, 37, "hang"], [18, 47, "hang"], [14, 59, "stand"]] },
     "hollow_reliquary": { "lamps": [[2, 13, "stand"], [20, 10, "stand"]] },
-    "hub": { "shade": 0.8, "haze": 0.6, "mist": 0.6, "ground": 0.6, "shafts": 0.65, "lamps": [[2, 24, "stand"], [13, 24, "stand"], [10, 14, "hang"]] },
+    "hub": { "region": "ruins", "look": { "grade": 0.8, "shade": 0.6, "cold": [0.32, 0.36, 0.66], "high": [1.42, 0.98, 0.46], "glow": 1.1, "reach": 1.6, "depth": 0.78, "edges": 0.6, "banks": 0.2, "haze": 0.1, "haze_tone": [0.16, 0.18, 0.36], "mist_tone": [0.3, 0.27, 0.36], "shafts": 0.26, "shaft_tone": [0.4, 0.28, 0.14], "lamp_tone": [1.0, 0.7, 0.34] }, "mist": 0.6, "ground": 0.6, "shafts": 0.65, "lamps": [[2, 24, "stand"], [13, 24, "stand"], [10, 14, "hang"]] },
     "ivy_cistern": { "shade": 0.8, "lamps": [[16, 11, "hang"], [31, 5, "hang"], [40, 10, "hang"]] },
     "lantern_quay": { "lamps": [[4, 13, "hang"], [71, 12, "stand"]] },
     "long_plumb": { "shade": 0.8, "lamps": [[18, 16, "stand"], [31, 31, "stand"], [31, 51, "stand"], [39, 66, "stand"], [95, 96, "stand"], [69, 100, "stand"]] },
@@ -98,17 +104,19 @@
     "prism_chimney": { "lamps": [[20, 7, "hang"], [11, 31, "hang"], [17, 39, "hang"], [9, 51, "hang"]] },
     "riggers_rest": { "lamps": [[6, 8, "stand"], [61, 25, "stand"], [79, 26, "hang"]] },
     "rootwound": { "lamps": [[15, 19, "hang"], [28, 22, "stand"], [50, 18, "hang"], [60, 14, "hang"], [73, 20, "hang"]] },
-    "shardcrown_arena": { "lamps": [[12, 16, "stand"], [42, 16, "stand"], [2, 19, "hang"]] },
+    "shardcrown_arena": { "region": "crystal", "look": { "fight": 1.3, "spot": 0.5, "spot_tone": [0.2, 0.2, 0.42], "depth": 0.72, "edges": 0.46 }, "lamps": [[12, 16, "stand"], [42, 16, "stand"], [2, 19, "hang"]] },
     "slack_lines": { "shade": 0.8, "lamps": [[39, 37, "stand"], [72, 21, "stand"], [62, 36, "stand"], [101, 22, "stand"], [113, 28, "stand"], [102, 44, "stand"]] },
-    "slag_galleries": { "lamps": [[100, 25, "stand"], [62, 20, "hang"], [36, 20, "hang"], [27, 6, "hang"], [5, 25, "hang"]] },
-    "sough_arena": { "lamps": [[4, 6, "hang"], [48, 6, "hang"], [3, 26, "hang"]] },
+    "slag_galleries": { "region": "foundry", "look": { "heat": 0.44 }, "lamps": [[100, 25, "stand"], [62, 20, "hang"], [36, 20, "hang"], [27, 6, "hang"], [5, 25, "hang"]] },
+    "sough_arena": { "region": "gale", "look": { "streaks": 0.42, "banks": 0.42, "shafts": 0.42, "fight": 1.25, "spot": 0.55, "spot_tone": [0.26, 0.36, 0.38], "depth": 0.7, "edges": 0.44 }, "lamps": [[4, 6, "hang"], [48, 6, "hang"], [3, 26, "hang"]] },
     "sunken_belfry": { "lamps": [[16, 43, "stand"], [23, 30, "hang"], [12, 26, "hang"], [20, 17, "hang"], [28, 10, "hang"]] },
+    "tethered_hall": { "lamps": [[4, 14, "hang"], [22, 3, "hang"], [34, 3, "hang"], [46, 3, "hang"], [58, 3, "hang"]] },
     "tidelocks": { "lamps": [[42, 39, "stand"], [22, 26, "stand"]] },
+    "twinlock_vault": { "lamps": [[19, 5, "hang"], [38, 5, "hang"], [60, 5, "hang"], [96, 5, "hang"], [29, 20, "hang"], [51, 20, "hang"], [72, 20, "hang"], [110, 5, "hang"], [129, 5, "hang"], [151, 5, "hang"], [120, 20, "hang"], [142, 20, "hang"], [163, 20, "hang"]] },
     "upside_row": { "lamps": [[14, 42, "stand"], [60, 38, "stand"], [94, 14, "hang"], [113, 30, "hang"]] },
     "weeping_steps": { "lamps": [[28, 7, "hang"], [84, 33, "hang"]] },
     "whisper_nook": { "lamps": [[20, 5, "hang"], [8, 12, "hang"]] },
-    "windbreak_gallery": { "lamps": [[9, 4, "hang"], [8, 19, "stand"], [52, 22, "stand"], [67, 22, "stand"]] },
-    "wraith_arena": { "lamps": [[59, 22, "hang"]] },
+    "windbreak_gallery": { "mist": 0.6, "lamps": [[9, 4, "hang"], [8, 19, "stand"], [52, 22, "stand"], [67, 22, "stand"]] },
+    "wraith_arena": { "region": "foundry", "look": { "glow": 0.42, "heat": 0.36, "ash": 1.0, "fight": 1.3, "spot": 0.24, "spot_tone": [0.42, 0.14, 0.05], "edges": 0.42 }, "lamps": [[59, 22, "hang"]] },
     "wreckers_row": { "lamps": [[30, 29, "stand"], [88, 29, "stand"]] }
   }
 }

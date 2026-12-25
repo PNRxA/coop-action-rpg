@@ -124,6 +124,20 @@ class Air(unittest.TestCase):
         self.assertFalse(shade["ok"])
         self.assertLess(shade["self"], 0.75)
 
+    def test_a_hiding_foe_given_away_is_found(self):
+        there = np.full((90, 160, 3), 40, np.uint8)
+        self.assertIsNone(cc.given_away(there, there.copy(), False))
+        self.assertIn("told", cc.given_away(there, there.copy(), True))
+        gone = there.copy()
+        gone[20:30, 20:30] += 3
+        self.assertIn("100 pixels", cc.given_away(there, gone, False))
+
+    def test_the_difference_is_plain_lab(self):
+        off, on = np.full((90, 160, 3), 0, np.uint8), np.full((90, 160, 3), 255, np.uint8)
+        np.testing.assert_allclose(cc.difference(off, on), (100, 100, 0), atol=0.3)
+        red = np.full((90, 160, 3), (255, 0, 0), np.uint8)
+        np.testing.assert_allclose(cc.difference(off, red), (117.3, 53.2, 104.6), atol=0.5)
+
     def test_a_secret_wall_that_stays_bright_is_found(self):
         off = np.full((90, 160, 3), (22, 21, 47), np.uint8)
         on = np.full((90, 160, 3), (16, 15, 43), np.uint8)

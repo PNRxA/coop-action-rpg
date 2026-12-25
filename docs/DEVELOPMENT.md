@@ -292,12 +292,22 @@ The game stands still in every zone, puts a few shots, marks, wind-up signs and 
 every view: air full, reduced and off, with those things and without (`nodes/game/contrast.rs`). The script compares each
 thing with what is behind and around it, as ordinary and as colour-blind eyes see it, and fails if one lost more than its
 docstring allows. Its table also says why: the thing itself changed (`self`), what is behind it did (`behind`), or something
-in front hides it (`covered`). All zones take about a minute and a half.
+in front hides it (`covered`). All zones take about two minutes.
+
+In the five arenas the boss is woken after that and its fight pictured in its first and its last phase, once something flies
+and something is marked (at the latest after half a minute of play): the boss, whom it called, the player, its shots and
+marks, in the light of the fight. They have a table of their own (`fight`).
+
+A foe that hides (Driplurk, Wicklure, Slagworm, Mosswink) must not be given away: a view with one gets a seventh picture with
+full air, for which it was taken out of the zone. Its surroundings must be the same, and so must be what the air is told of
+bodies. The Mosswink stands in no zone by itself; one is put into the first of the ruins.
+
+`difference` in the output is how far the look is from the one without air, in Lab and by region.
 
 `data/atmosphere.json` and the shaders are read from the project, so numbers can be tried without building. Vents and water
 stand as the clock has them, so what is on the edge may pass once and fail once. The mist is seen at one moment of its
-drift. Not looked at: gusts, updrafts, tides, hollows, a trial's lamp and plates; bosses are asleep. What stands behind a
-secret wall is listed as not seen. Smoke stage: `contrast` (a zone of each region).
+drift, the shapes in front where they come to rest. Not looked at: gusts, updrafts, tides, hollows, a trial's lamp and plates. What stands behind a
+secret wall is listed as not seen. Smoke stage: `contrast` (a zone of each region and an arena).
 
 Challenges log `[challenge] ...`: `session` (day, glints, what is owed), `rolled`, `still open`
 (yesterday's or last week's), `step`, `run over`, `done`, `paid`, `refused` (the slot was paid to

@@ -37,6 +37,18 @@ thread_local! {
     static DATA: RefCell<Option<Rc<air::Atmosphere>>> = const { RefCell::new(None) };
     /// Goes up with every reading: what stands is built anew.
     static READING: Cell<u32> = const { Cell::new(0) };
+    /// The shapes in front are there though nothing moves (`nodes/game/contrast.rs`).
+    static FRONTS: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Has the air built anew: nothing of it is on its way in or out.
+pub fn anew() {
+    READING.set(READING.get() + 1);
+}
+
+/// Shows the shapes in front even while everything stands still.
+pub fn keep_fronts() {
+    FRONTS.set(true);
 }
 
 /// The level for this run instead of the setting's; `None`: the setting's again.
@@ -49,7 +61,7 @@ pub fn reload() -> Result<(), String> {
     let text = FileAccess::get_file_as_string("res://data/atmosphere.json").to_string();
     let a = air::Atmosphere::parse(&text)?;
     DATA.with(|d| *d.borrow_mut() = Some(Rc::new(a)));
-    READING.set(READING.get() + 1);
+    anew();
     Ok(())
 }
 
@@ -70,6 +82,16 @@ const LAMP_CELL: Vector2 = Vector2::new(16.0, 32.0);
 /// Nothing further than this from the middle of the view is drawn or moved.
 const NEAR: Vector2 = Vector2::new(345.0, 215.0);
 
+/// What the far scenery is seen through: its tone, how much of it there is, whether the backdrop's own
+/// light shafts give way to the air's, and how far heat makes it waver.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Haze {
+    pub tone: [f32; 3],
+    pub amount: f32,
+    pub shafts_go: bool,
+    pub shimmer: f32,
+}
+
 /// What the air is told every frame.
 pub struct Moment<'a> {
     pub view: Vector2,
@@ -83,8 +105,8 @@ pub struct Moment<'a> {
     pub bodies: &'a [(V2, V2)],
     /// How far somebody has put out the lights, 0 to 1.
     pub dark: f32,
-    /// What has to be seen, and how much room it wants (px).
-    pub clear: &'a [(V2, f32)],
+    /// What has to be seen.
+    pub clear: &'a [Clear],
     /// What only front shapes must not cover.
     pub seen: &'a [V2],
     /// How solid each secret wall is drawn (`SecretWalls::solid`).
@@ -295,6 +317,8 @@ pub struct AirLife {
     mote: [f32; 3],
     drip: [f32; 3],
     rising: bool,
+    ash: f32,
+    flake: Option<Gd<Texture2D>>,
 }
 
 #[godot_api]
@@ -309,6 +333,7 @@ impl INode2D for AirLife {
         self.draw_drips(&me);
         self.draw_motes(&me);
         self.draw_insects(&me);
+        self.draw_ash(&me);
         (self.drips, self.lamps, self.rock) = (me.drips, me.lamps, me.rock);
     }
 }
@@ -410,6 +435,49 @@ impl AirLife {
         }
     }
 
+    /// Flakes that tumble down, one to a cell of the world.
+    fn draw_ash(&mut self, me: &AirLifeParts) {
+        const SIZE: f32 = 58.0;
+        let Some(tex) = self.flake.clone().filter(|_| self.ash > 0.0) else {
+            return;
+        };
+        let (t, view, most, width) = (self.time, self.view, self.ash, self.width);
+        let open = |p: Vector2| {
+            let (c, r) = ((p.x / TILE).floor() as i32, (p.y / TILE).floor() as i32);
+            c >= 0 && r >= 0 && c < width && me.rock.get((r * width + c) as usize) == Some(&false)
+        };
+        let mut b = self.base_mut();
+        let c0 = ((view.x - NEAR.x) / SIZE).floor() as i32;
+        let r0 = ((view.y - NEAR.y) / SIZE).floor() as i32;
+        for (r, c) in (r0..r0 + 9).flat_map(|r| (c0..c0 + 13).map(move |c| (r, c))) {
+            let seed = cell_hash(991, c, r);
+            let h = |k: i32| rnd(seed, k);
+            if h(0) > most {
+                continue;
+            }
+            // (Round and round through its cell and the next: it never jumps before one's eyes.)
+            let life = 9.0 + 7.0 * h(1);
+            let p = (t / life + h(2)).fract();
+            let at = Vector2::new(
+                (c as f32 + h(3)) * SIZE + (t * 0.9 + h(4) * 6.3).sin() * 9.0,
+                (r as f32 - 0.5 + 2.0 * p) * SIZE,
+            );
+            if !open(at) {
+                continue;
+            }
+            let f = ((t * 2.2 + h(5) * 3.0) as i32).rem_euclid(3) as f32;
+            let size = Vector2::new(8.0, 8.0);
+            let k = (p * 6.0).min((1.0 - p) * 6.0).min(1.0);
+            b.draw_texture_rect_region_ex(
+                &tex,
+                Rect2::new((at - size / 2.0).round(), size),
+                Rect2::new(Vector2::new(f * 8.0, 0.0), size),
+            )
+            .modulate(Color::from_rgba(1.0, 1.0, 1.0, k))
+            .done();
+        }
+    }
+
     /// Each on its own knot of a path about a lamp.
     fn draw_insects(&mut self, me: &AirLifeParts) {
         let Some(tex) = self.bug.clone().filter(|_| self.insects > 0.0) else {
@@ -453,6 +521,25 @@ struct Front {
     shown: Option<f32>,
 }
 
+/// A great dark shape in an upper corner of the view. It leans with the camera, and draws back out of
+/// the view while anything to be seen is behind it.
+struct Corner {
+    sprite: Gd<Sprite2D>,
+    left: bool,
+    /// Which of its 16 px squares have something in them, row by row.
+    mask: Vec<bool>,
+    /// How far it is drawn back, 0 to 1, and how long nothing has been behind it.
+    back: Option<f32>,
+    free: f32,
+}
+
+/// Half of what a chest, a lever, a ledge, a piece of loot takes up, a little more than less.
+const THING: V2 = V2::new(9.0, 11.0);
+
+/// The size of a corner's shape, and its squares.
+const CORNER: Vector2 = Vector2::new(320.0, 200.0);
+const SQUARE: i32 = 16;
+
 /// The shapes of a strip: runs of columns (from, to) with something in them.
 fn shapes(tex: &Gd<Texture2D>) -> Vec<(i32, i32)> {
     /// Shapes closer than this belong together.
@@ -490,6 +577,7 @@ pub struct Air {
     world: Option<Gd<ShaderMaterial>>,
     passes: Vec<Gd<AirPass>>,
     front: Vec<Front>,
+    corners: Vec<Corner>,
     plants: Option<Gd<AirPlants>>,
     life: Option<Gd<AirLife>>,
     /// Cells taken out of the zone's own layer while they sway.
@@ -501,6 +589,10 @@ pub struct Air {
     /// The secret walls' cells, and the pass over them.
     walls: Vec<Vec<(i32, i32)>>,
     veil: Option<(Gd<AirWalls>, Gd<ShaderMaterial>)>,
+    /// How far a boss fight has come up, 0 to 1.
+    fight: Option<f32>,
+    /// What the shaders were last told: how calm it is, how far the fight has come up.
+    sent: Option<(f32, f32)>,
     /// Whether there are front shapes (not in the calm picture, which has no near scenery either).
     fronts: bool,
     /// Everything one uses, finds or fears: the air over it stays clear.
@@ -536,6 +628,7 @@ impl Air {
             world: None,
             passes: Vec::new(),
             front: Vec::new(),
+            corners: Vec::new(),
             plants: None,
             life: None,
             taken: Vec::new(),
@@ -549,15 +642,29 @@ impl Air {
                 .collect(),
             walls: Vec::new(),
             veil: None,
+            fight: None,
+            sent: None,
             fronts: false,
             things: things(zone)
                 .map(|o| {
                     // (Less for what is only useful: a black hole round every pot would be odd.)
-                    let deadly = matches!(o.kind, ObjKind::Spikes { .. } | ObjKind::Vent { .. });
+                    let vital = matches!(
+                        o.kind,
+                        ObjKind::Spikes { .. }
+                            | ObjKind::Vent { .. }
+                            | ObjKind::Crumble
+                            | ObjKind::Platform { .. }
+                    );
+                    let plain = matches!(o.kind, ObjKind::Sign(_) | ObjKind::Pot);
                     Clear {
                         at: at(o),
-                        room: 26.0,
-                        most: if deadly { 1.0 } else { 0.7 },
+                        half: THING,
+                        room: if vital { 30.0 } else { 38.0 },
+                        most: match (vital, plain) {
+                            (true, _) => 1.0,
+                            (_, true) => 0.5,
+                            _ => 0.85,
+                        },
                     }
                 })
                 .collect(),
@@ -595,16 +702,40 @@ impl Air {
         self.walls = walls;
     }
 
-    /// How the backdrop looks through it: tone and amount; and whether its own shafts go.
-    pub fn haze(&self) -> ([f32; 3], f32, bool) {
+    /// How the backdrop looks through it.
+    pub fn haze(&self) -> Haze {
         match &self.look {
-            Some(l) if !self.off() => (
-                l.haze_tone,
-                l.haze,
-                self.level == Atmosphere::Full && l.shafts > 0.0,
-            ),
-            _ => ([0.0; 3], 0.0, false),
+            Some(l) if !self.off() => {
+                let full = self.level == Atmosphere::Full;
+                Haze {
+                    tone: l.haze_tone,
+                    amount: l.haze,
+                    shafts_go: full && l.shafts > 0.0,
+                    shimmer: if full { l.heat } else { 0.0 },
+                }
+            }
+            _ => Haze::default(),
         }
+    }
+
+    /// Its own clock (it stands still with the calm picture).
+    pub fn time(&self) -> f32 {
+        self.time
+    }
+
+    /// The colour a crystal's light takes here (`seed`: which one it is), if they have some.
+    pub fn facet(&self, seed: f32) -> Option<Color> {
+        let l = self
+            .look
+            .as_ref()
+            .filter(|l| !self.off() && !l.facets.is_empty())?;
+        Some(rgba(l.facets[seed.abs() as usize % l.facets.len()], 1.0))
+    }
+
+    /// How far beyond itself a lamp reaches here.
+    pub fn reach(&self) -> f32 {
+        let l = self.look.as_ref().filter(|_| !self.off());
+        l.map_or(1.0, |l| l.reach)
     }
 
     /// Follows the setting. `whole`: the view shows more than its 640x360 (the free camera zoomed
@@ -616,8 +747,9 @@ impl Air {
             Atmosphere::Off
         };
         self.moves = super::prefs::atmosphere_moves();
-        let fronts =
-            self.moves && super::prefs::parallax() == crate::logic::prefs::ParallaxMode::Full;
+        let fronts = (self.moves
+            && super::prefs::parallax() == crate::logic::prefs::ParallaxMode::Full)
+            || FRONTS.get();
         let reading = READING.get();
         if level == self.level && reading == self.reading && fronts == self.fronts {
             return;
@@ -635,6 +767,7 @@ impl Air {
 
     fn build(&mut self) {
         self.clear_away();
+        (self.fight, self.sent) = (None, None);
         let Some(l) = self.look.clone().filter(|_| !self.off()) else {
             return;
         };
@@ -652,6 +785,19 @@ impl Air {
             if let Some(t) = texture("res://assets/atmosphere/shafts.png") {
                 m.set_shader_parameter("shaft_tex", &t.to_variant());
             }
+            if let Some(t) = texture("res://assets/atmosphere/mist_banks.png") {
+                m.set_shader_parameter("bank_tex", &t.to_variant());
+            }
+            m.set_shader_parameter("heat_tone", &v3(l.heat_tone));
+            m.set_shader_parameter("spot_tone", &v3(l.spot_tone));
+            // (It falls where the boss is at home.)
+            let boss = self.zone.objects.iter().find(|o| match &o.kind {
+                ObjKind::Enemy(e) => !e.summon,
+                _ => false,
+            });
+            let middle =
+                boss.map_or(self.zone.width as f32 * 0.5, |o| o.cell.0 as f32 + 0.5) * TILE;
+            m.set_shader_parameter("spot_x", &middle.to_variant());
             self.air = Some(m);
         }
         // (Reading the picture back is the dear part: Reduced does without.)
@@ -670,6 +816,10 @@ impl Air {
             ("high", v3(l.high)),
             ("sat", l.sat.to_variant()),
             ("mist_tone", v3(l.mist_tone)),
+            ("depth", l.depth.to_variant()),
+            ("edges", l.edges.to_variant()),
+            ("glow", l.glow.to_variant()),
+            ("heat_tone", v3(l.heat_tone)),
         ] {
             m.set_shader_parameter(k, &v);
         }
@@ -678,7 +828,7 @@ impl Air {
         }
         let (w, h) = (self.zone.width, self.zone.height);
         let cells = PackedByteArray::from(air::ground_map(&self.zone).as_slice());
-        if let Some(t) = Image::create_from_data(w, h, false, Format::RG8, &cells)
+        if let Some(t) = Image::create_from_data(w, h, false, Format::RGB8, &cells)
             .and_then(|i| ImageTexture::create_from_image(&i))
         {
             m.set_shader_parameter("cells", &t.to_variant());
@@ -692,11 +842,12 @@ impl Air {
         self.hang_lamps();
         if l.front && self.fronts {
             self.front();
+            self.frame();
         }
         if full && l.sway > 0.0 {
             self.plant(l.sway);
         }
-        if full && (l.motes > 0.0 || l.drips > 0.0 || l.insects > 0.0) {
+        if full && (l.motes > 0.0 || l.drips > 0.0 || l.insects > 0.0 || l.ash > 0.0) {
             self.bring_life(&l);
         }
     }
@@ -719,6 +870,7 @@ impl Air {
         }
         self.passes.clear();
         self.front.clear();
+        self.corners.clear();
         self.lamps.clear();
         self.lamp_sprites.clear();
         (self.air, self.world, self.veil) = (None, None, None);
@@ -832,6 +984,94 @@ impl Air {
         }
     }
 
+    fn frame(&mut self) {
+        let id = self.zone.biome.id();
+        let Some(tex) = texture(&format!("res://assets/atmosphere/frame_{id}.png")) else {
+            return;
+        };
+        let Some(mut img) = tex.get_image() else {
+            return;
+        };
+        img.convert(Format::RGBA8);
+        let (wide, data) = (img.get_width(), img.get_data());
+        for left in [true, false] {
+            let x0 = if left { 0 } else { CORNER.x as i32 };
+            let (cols, rows) = (
+                CORNER.x as i32 / SQUARE,
+                (CORNER.y as i32 + SQUARE - 1) / SQUARE,
+            );
+            let full = |c: i32, r: i32| {
+                let ys = r * SQUARE..((r + 1) * SQUARE).min(CORNER.y as i32);
+                ys.flat_map(|y| (0..SQUARE).map(move |x| (x0 + c * SQUARE + x, y)))
+                    .any(|(x, y)| data.as_slice()[((y * wide + x) * 4 + 3) as usize] > 128)
+            };
+            let mask = (0..rows)
+                .flat_map(|r| (0..cols).map(move |c| (c, r)))
+                .map(|(c, r)| full(c, r))
+                .collect();
+            let mut s = Sprite2D::new_alloc();
+            s.set_texture(&tex);
+            s.set_centered(false);
+            s.set_region_enabled(true);
+            s.set_region_rect(Rect2::new(Vector2::new(x0 as f32, 0.0), CORNER));
+            s.set_material(&unshaded_material());
+            s.set_z_index(z::BACKDROP_NEAR + 2);
+            self.root.add_child(&s);
+            self.corners.push(Corner {
+                sprite: s,
+                left,
+                mask,
+                back: None,
+                free: 0.0,
+            });
+        }
+    }
+
+    /// The corners: outwards and up only, for they are cut off at the edges of the view.
+    fn lean_corners(&mut self, m: &Moment, origin: Vector2) {
+        for c in &mut self.corners {
+            // (A slow drift against the camera, and never quite still.)
+            let sway = 0.5 + 0.5 * (origin.x * 0.006 + self.time * 0.13).sin();
+            let out = 10.0 + 34.0 * if c.left { sway } else { 1.0 - sway };
+            // (Enough above the view that a shaking camera doesn't show where it is cut off.)
+            let up = 14.0 + 8.0 * (0.5 + 0.5 * (origin.y * 0.01 + self.time * 0.09).sin());
+            let place = |back: f32| {
+                let away = out + back * CORNER.x;
+                let x = if c.left {
+                    -away
+                } else {
+                    VIEW.x - CORNER.x + away
+                };
+                Vector2::new(x.round(), -(up + back * 40.0).round())
+            };
+            // (Where it would be if it weren't drawn back.)
+            let at = lv(origin + place(0.0));
+            let cols = CORNER.x as i32 / SQUARE;
+            let hides = self
+                .clear
+                .iter()
+                .map(|c| (c.at, c.half))
+                .chain(m.seen.iter().chain(&self.kept).map(|p| (*p, THING)))
+                .any(|(p, half)| air::hides(&c.mask, cols, SQUARE as f32, p - at, half));
+            c.free = if hides { 0.0 } else { c.free + m.dt };
+            let was = c.back.unwrap_or(f32::from(u8::from(hides)));
+            let step = if hides {
+                m.dt / 0.45
+            } else if c.free > 1.2 {
+                -m.dt / 2.5
+            } else {
+                0.0
+            };
+            let back = (was + step).clamp(0.0, 1.0);
+            c.back = Some(back);
+            c.sprite.set_visible(back < 0.99);
+            // (Off slowly, away fast, in again slowly.)
+            c.sprite
+                .set_position(origin + place(back * back * (3.0 - 2.0 * back)));
+            c.sprite.set_modulate(Color::from_rgb(m.dim, m.dim, m.dim));
+        }
+    }
+
     /// The shapes pass faster than the play. Each fades while it is before anything that has to be
     /// seen, and those along the ground during a boss fight, for a boss marks it.
     fn pass_front(&mut self, m: &Moment, origin: Vector2) {
@@ -861,14 +1101,13 @@ impl Air {
             let hides = self
                 .clear
                 .iter()
-                .map(|c| &c.at)
-                .chain(m.seen)
-                .chain(&self.kept)
-                .any(|p| {
-                    p.x > at.x - room
-                        && p.x < at.x + f.size.x + room
-                        && p.y > at.y - room
-                        && p.y < at.y + f.size.y + room
+                .map(|c| (c.at, c.half))
+                .chain(m.seen.iter().chain(&self.kept).map(|p| (*p, V2::ZERO)))
+                .any(|(p, half)| {
+                    p.x + half.x > at.x - room
+                        && p.x - half.x < at.x + f.size.x + room
+                        && p.y + half.y > at.y - room
+                        && p.y - half.y < at.y + f.size.y + room
                 });
             let away = hides || (m.fight && !f.top);
             // It comes into the view or it doesn't: there is no fading in before one's eyes. Not every
@@ -967,7 +1206,8 @@ impl Air {
             let mut b = n.bind_mut();
             b.drips = drips(z, l.drips);
             b.bug = texture("res://assets/atmosphere/insects.png");
-            (b.motes, b.insects) = (l.motes, l.insects);
+            (b.motes, b.insects, b.ash) = (l.motes, l.insects, l.ash);
+            b.flake = texture("res://assets/atmosphere/ash.png");
             (b.mote, b.drip, b.rising) = (l.mote_tone, l.drip_tone, l.rising);
             b.width = z.width;
             b.rock = (0..z.width * z.height)
@@ -995,16 +1235,8 @@ impl Air {
         // (Who is in a secret passage doesn't show through its wall.)
         let zone = &self.zone;
         let open = |p: V2| !zone.hidden((p.x / TILE).floor() as i32, (p.y / TILE).floor() as i32);
-        self.clear.extend(
-            m.clear
-                .iter()
-                .filter(|(p, _)| open(*p))
-                .map(|(at, room)| Clear {
-                    at: *at,
-                    room: *room,
-                    most: 1.0,
-                }),
-        );
+        self.clear
+            .extend(m.clear.iter().filter(|c| open(c.at)).copied());
         let view = m.view;
         self.clear
             .extend(self.things.iter().filter(|c| near(view, gv(c.at))).copied());
@@ -1020,11 +1252,20 @@ impl Air {
         let full = self.level == Atmosphere::Full;
         // ("Dim the background" is for this too; high contrast wants less of it.)
         let mut calm = 1.0 - super::prefs::dim_background();
-        if m.fight || super::prefs::high_contrast() {
+        if super::prefs::high_contrast() {
             calm = calm.min(0.5);
         }
+        // A fight comes up, and goes, over a second or two. (Newly built, the air is where it belongs.)
+        let to = f32::from(u8::from(m.fight));
+        let was = self.fight.unwrap_or(to);
+        let fight = was + (to - was).clamp(-m.dt / 2.5, m.dt / 1.6);
+        self.fight = Some(fight);
         for s in self.air.iter_mut().chain(&mut self.world) {
             s.set_shader_parameter("origin", &origin.to_variant());
+        }
+        let veil = self.veil.as_mut().map(|(_, m)| m);
+        for s in self.world.iter_mut().chain(veil) {
+            s.set_shader_parameter("corner", &origin.to_variant());
         }
         let veil = self.veil.as_mut().map(|(_, m)| m);
         for s in self.air.iter_mut().chain(&mut self.world).chain(veil) {
@@ -1032,14 +1273,30 @@ impl Air {
             s.set_shader_parameter("dim", &m.dim.to_variant());
             s.set_shader_parameter("light_origin", &gv(self.map.origin).to_variant());
         }
-        if let Some(s) = &mut self.air {
-            s.set_shader_parameter("mist", &(l.mist * calm).to_variant());
-            s.set_shader_parameter("shafts", &(l.shafts * calm.sqrt()).to_variant());
-        }
-        let veil = self.veil.as_mut().map(|(_, m)| m);
-        for s in self.world.iter_mut().chain(veil) {
-            let ground = if full { l.ground * calm } else { 0.0 };
-            s.set_shader_parameter("ground", &ground.to_variant());
+        if self.sent != Some((calm, fight)) {
+            self.sent = Some((calm, fight));
+            // Where one fights there is less mist; high up there is more of everything.
+            let low = calm * (1.0 - 0.5 * fight);
+            let far = calm.sqrt();
+            let more = far * (1.0 + (l.fight - 1.0) * fight);
+            if let Some(s) = &mut self.air {
+                for (k, v) in [
+                    ("mist", l.mist * low),
+                    ("shafts", l.shafts * more),
+                    ("banks", l.banks * more),
+                    ("streaks", l.streaks * more),
+                    ("spot", l.spot * far * fight),
+                    ("heat", l.heat * far),
+                    ("fight", fight),
+                ] {
+                    s.set_shader_parameter(k, &v.to_variant());
+                }
+            }
+            let veil = self.veil.as_mut().map(|(_, m)| m);
+            for s in self.world.iter_mut().chain(veil).filter(|_| full) {
+                s.set_shader_parameter("ground", &(l.ground * low).to_variant());
+                s.set_shader_parameter("heat", &(l.heat * far).to_variant());
+            }
         }
         if let Some((n, _)) = &mut self.veil
             && n.bind().solid != m.walls
@@ -1058,6 +1315,7 @@ impl Air {
             n.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, lit));
         }
         self.pass_front(m, origin);
+        self.lean_corners(m, origin);
         if let Some(p) = &mut self.plants {
             p.bind_mut().tick(self.time, dt, m);
         }
