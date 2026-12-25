@@ -2844,6 +2844,7 @@ impl Game {
         }
         // NPCs carry a small warm lamp, so the people you talk to read in the dark.
         for p in s.quests.light_spots() {
+            l.clear.push((p - V2::new(0.0, 16.0), 36.0));
             l.push(
                 lighting::Source::new(
                     gv(p + V2::new(0.0, -16.0)),
@@ -2863,8 +2864,8 @@ impl Game {
             );
         }
         // Projectiles glow (enemy fire warm, deflected shots green).
-        for (pos, friendly) in s.enc.shots.glows() {
-            l.clear.push((pos, 30.0));
+        for (pos, half, friendly) in s.enc.shots.glows() {
+            l.clear.push((pos, 26.0 + half));
             let color = if friendly {
                 Color::from_rgba(0.6, 1.0, 0.7, 1.0)
             } else {
@@ -2885,7 +2886,7 @@ impl Game {
             if b.shows_itself() {
                 let body = e.hurtbox();
                 l.bodies.push((e.feet(), V2::ZERO));
-                let room = body.size.x.max(body.size.y) * 0.5 + 26.0;
+                let room = body.size.x.max(body.size.y) * 0.5 + 32.0;
                 l.clear.push((body.pos + body.size * 0.5, room));
             }
             if e.is_boss() {

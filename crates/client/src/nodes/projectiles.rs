@@ -182,12 +182,12 @@ impl ProjectileLayer {
         }
     }
 
-    /// Flying shots for the lighting rig: (centre, friendly).
-    pub fn glows(&self) -> impl Iterator<Item = (V2, bool)> + '_ {
+    /// Flying shots for the lighting rig: (centre, half its longer side, friendly).
+    pub fn glows(&self) -> impl Iterator<Item = (V2, f32, bool)> + '_ {
         self.shots
             .values()
             .filter(|s| s.p.delay <= 0.0)
-            .map(|s| (s.p.pos, s.p.friendly))
+            .map(|s| (s.p.pos, s.p.size.x.max(s.p.size.y) * 0.5, s.p.friendly))
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &Shot> {

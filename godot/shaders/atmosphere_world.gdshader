@@ -17,7 +17,6 @@ uniform float grade = 0.0;
 uniform vec3 low = vec3(1.0);
 uniform vec3 high = vec3(1.0);
 uniform float sat = 1.0;
-// How much darker it is right behind what must be seen.
 // How dark it is away from the open, and towards the edges of the view; how much lit things glow.
 uniform float depth = 0.0;
 uniform float edges = 0.0;
@@ -25,6 +24,7 @@ uniform float glow = 0.0;
 // Warmth from below on what faces it.
 uniform float heat = 0.0;
 uniform vec3 heat_tone = vec3(0.0);
+// How much darker it is right behind what must be seen.
 uniform float hush = 0.145;
 uniform float ground = 0.0;
 uniform vec3 mist_tone = vec3(0.5);
@@ -56,8 +56,8 @@ void fragment() {
 	vec3 dark = c * mix(vec3(1.0), cold, shade * (1.0 - max(cell.g, 0.9 * map.a)));
 	c = mix(dark, c * mix(vec3(1.0), tone, 0.35 * shade), lit);
 	if (heat > 0.0) {
-		float up = smoothstep(0.1, 1.0, (w.y - corner.y) / 360.0) * (1.0 - 0.7 * map.a) * (1.0 - cell.g);
-		c = c * (1.0 + heat * up * (heat_tone * 1.6 - 0.12)) + heat_tone * (0.05 * heat * up);
+		float up = smoothstep(0.35, 1.0, (w.y - corner.y) / 360.0) * (1.0 - 0.7 * map.a) * (1.0 - cell.g);
+		c = c * (1.0 + heat * up * (heat_tone * 1.6 - 0.12));
 	}
 	// Away from any light: the inside of the rock, ceilings, corners, the rim of the view.
 	float must = max(cell.g, map.a);

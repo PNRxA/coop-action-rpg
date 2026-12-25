@@ -630,11 +630,17 @@ impl Air {
             things: things(zone)
                 .map(|o| {
                     // (Less for what is only useful: a black hole round every pot would be odd.)
-                    let deadly = matches!(o.kind, ObjKind::Spikes { .. } | ObjKind::Vent { .. });
+                    let vital = matches!(
+                        o.kind,
+                        ObjKind::Spikes { .. }
+                            | ObjKind::Vent { .. }
+                            | ObjKind::Crumble
+                            | ObjKind::Platform { .. }
+                    );
                     Clear {
                         at: at(o),
-                        room: 26.0,
-                        most: if deadly { 1.0 } else { 0.7 },
+                        room: if vital { 30.0 } else { 38.0 },
+                        most: if vital { 1.0 } else { 0.85 },
                     }
                 })
                 .collect(),

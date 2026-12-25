@@ -409,8 +409,8 @@ pub fn ground_map(zone: &ZoneDef) -> Vec<u8> {
             }
             _ => {
                 // (The neighbours too: the map is read smoothly.)
-                for (dx, dy) in [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)] {
-                    put(x + dx, y + dy, 1.0);
+                for i in 0..9 {
+                    put(x - 1 + i % 3, y - 1 + i / 3, 1.0);
                 }
                 put(x, y - 2, 0.7);
             }
