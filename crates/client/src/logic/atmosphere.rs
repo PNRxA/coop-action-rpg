@@ -475,6 +475,17 @@ impl Clear {
             most: 1.0,
         }
     }
+
+    /// Something that hangs or flies in the open air. Round a small one the air clears only in part: in
+    /// bright air a full clearing would be a dark hole, seen before the thing itself.
+    pub fn aloft(at: V2, half: V2, room: f32) -> Self {
+        let size = half.x.max(half.y);
+        Self {
+            most: ((size - 2.0) / 18.0).clamp(0.6, 1.0),
+            // (Wide, so that it has no edge.)
+            ..Self::new(at, half, room + 10.0)
+        }
+    }
 }
 
 /// Whether a shape hides any of a box: `mask` tells of its squares of `side` px, `cols` to a row, whether
@@ -758,6 +769,15 @@ mod tests {
         assert!(at(20.0, 10.0, 26.0, 20.0), "a big one by its corner");
         assert!(at(70.0, 24.0, 30.0, 4.0), "its middle beside the shape");
         assert!(!at(90.0, 24.0, 10.0, 4.0) && !at(40.0, -30.0, 9.0, 9.0));
+    }
+
+    #[test]
+    fn small_things_aloft_leave_no_hole_in_the_air() {
+        let most = |w: f32| Clear::aloft(V2::ZERO, V2::new(w, 4.0), 40.0).most;
+        assert_eq!(most(5.0), 0.6);
+        assert!(most(14.0) < 0.7);
+        assert_eq!(most(55.0), 1.0, "a boss");
+        assert_eq!(Clear::new(V2::ZERO, V2::new(5.0, 5.0), 40.0).most, 1.0);
     }
 
     #[test]

@@ -104,7 +104,7 @@
     "prism_chimney": { "lamps": [[20, 7, "hang"], [11, 31, "hang"], [17, 39, "hang"], [9, 51, "hang"]] },
     "riggers_rest": { "lamps": [[6, 8, "stand"], [61, 25, "stand"], [79, 26, "hang"]] },
     "rootwound": { "lamps": [[15, 19, "hang"], [28, 22, "stand"], [50, 18, "hang"], [60, 14, "hang"], [73, 20, "hang"]] },
-    "shardcrown_arena": { "region": "crystal", "look": { "fight": 1.3, "spot": 0.5, "spot_tone": [0.2, 0.2, 0.42], "depth": 0.72, "edges": 0.46 }, "lamps": [[12, 16, "stand"], [42, 16, "stand"], [2, 19, "hang"]] },
+    "shardcrown_arena": { "region": "crystal", "look": { "fight": 1.3, "spot": 0.42, "spot_tone": [0.2, 0.2, 0.42], "depth": 0.72, "edges": 0.46 }, "lamps": [[12, 16, "stand"], [42, 16, "stand"], [2, 19, "hang"]] },
     "slack_lines": { "shade": 0.8, "lamps": [[39, 37, "stand"], [72, 21, "stand"], [62, 36, "stand"], [101, 22, "stand"], [113, 28, "stand"], [102, 44, "stand"]] },
     "slag_galleries": { "region": "foundry", "look": { "heat": 0.44 }, "lamps": [[100, 25, "stand"], [62, 20, "hang"], [36, 20, "hang"], [27, 6, "hang"], [5, 25, "hang"]] },
     "sough_arena": { "region": "gale", "look": { "streaks": 0.42, "banks": 0.42, "shafts": 0.42, "fight": 1.25, "spot": 0.55, "spot_tone": [0.26, 0.36, 0.38], "depth": 0.7, "edges": 0.44 }, "lamps": [[4, 6, "hang"], [48, 6, "hang"], [3, 26, "hang"]] },
