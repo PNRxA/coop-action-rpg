@@ -267,7 +267,12 @@ impl Game {
     /// Settings -> Developer tools, unless `--no-dev-tools`; and in a shared world only if whoever runs it
     /// lets us.
     pub(super) fn dev_enabled(&self) -> bool {
-        !self.dev.forced_off && crate::nodes::prefs::dev_tools() && !self.dev.shut
+        self.dev_wanted() && !self.dev.shut
+    }
+
+    /// This player has them switched on, wherever they may be used.
+    pub(super) fn dev_wanted(&self) -> bool {
+        !self.dev.forced_off && crate::nodes::prefs::dev_tools()
     }
 
     /// Whether we could let ourselves: the world is ours, and hosted from this game.
@@ -278,7 +283,7 @@ impl Game {
 
     /// Why they are off, for whoever wants to use them.
     pub(super) fn dev_why_off(&self) -> &'static str {
-        if self.dev.forced_off || !crate::nodes::prefs::dev_tools() {
+        if !self.dev_wanted() {
             "developer tools are off (Settings -> Gameplay -> Developer tools)"
         } else if self.dev_ours_to_let() {
             "developer tools are off in this world (Pause -> Your world -> Developer tools)"

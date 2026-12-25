@@ -15,6 +15,9 @@ pub struct LaunchOptions {
     pub world: Option<String>,
     /// Host our world online at once (docs/HOST_ONLINE.md).
     pub host_online: bool,
+    /// Testing: with `--host-online`: who may use the developer tools there (`off`, `host`, `everyone`),
+    /// as if chosen on the page before.
+    pub host_dev: Option<super::online::DevTools>,
     /// Join a friend's world at once: with this code, or with the one in this file as soon as it
     /// is there (tests: the code is never logged, so a second game reads it from the first).
     pub join_code: Option<String>,
@@ -203,6 +206,9 @@ impl LaunchOptions {
             match key {
                 "--connect" => o.connect = val.filter(|v| !v.is_empty()),
                 "--world" => o.world = val,
+                "--host-dev" => {
+                    o.host_dev = val.and_then(super::online::DevTools::from_key);
+                }
                 "--host-online" => o.host_online = true,
                 "--join-code" => o.join_code = val.filter(|v| !v.is_empty()),
                 "--join-code-file" => o.join_code_file = val.filter(|v| !v.is_empty()),

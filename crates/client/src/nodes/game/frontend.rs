@@ -66,6 +66,8 @@ pub(super) struct FrontState {
     pub modal: Option<Modal>,
     /// The character in the making.
     pub new: Option<super::creator::NewCharacter>,
+    /// The button about developer tools on the page before hosting.
+    pub dev_button: Option<Gd<Button>>,
     /// The server being joined.
     pub joining: Option<super::joining::Joining>,
     /// Why the last world could not be joined (what is known besides: `Game::online_failed`). The

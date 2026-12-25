@@ -663,7 +663,7 @@ impl Game {
         let class = self.weapon_class().filter(|c| c.is_far())?;
         let shot = crate::logic::ranged::ranged(class).map(|d| d.stagger_pct);
         let pct = shot.or_else(|| magic::magic(class).map(|d| d.focus.stagger_pct));
-        let pct = pct.unwrap_or(100).clamp(0, 255) as u8;
+        let pct = pct.unwrap_or(100);
         Some((s.player.bind().feet(), pct))
     }
 

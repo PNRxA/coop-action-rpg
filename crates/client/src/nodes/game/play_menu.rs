@@ -457,6 +457,19 @@ impl Game {
             words::host_address_note,
             |p, on| p.hide_hosting = on,
         );
+        if self.dev_wanted() {
+            let who = self.online_dev_then();
+            let mut dev = self.page_button(&mut col, &words::dev_button(who), move |g| {
+                g.online_let_dev(who.next());
+                g.show_host_page();
+                if let Some(mut b) = g.fe.dev_button.take() {
+                    b.call_deferred("grab_focus", &[]);
+                }
+            });
+            speech::value(&mut dev, words::dev_note(who));
+            self.fe.dev_button = Some(dev);
+            col.add_child(&sentence(words::dev_note(who), theme::dim(), WIDTH));
+        }
         let mut start = self.page_button(&mut col, "Start hosting", |g| g.fe_host_online(true));
         self.page_button(&mut col, "Back", Self::play_menu_back);
         self.fe_set(FrontScreen::Host, root);

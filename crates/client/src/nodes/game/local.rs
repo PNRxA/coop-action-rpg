@@ -16,7 +16,6 @@ use coop_protocol::{
 };
 use coop_sim::content::Content;
 use coop_sim::zone_sim::{Clock, From, Hooks, Kept, Out, Setup, ZoneSim};
-use godot::classes::Os;
 use godot::prelude::*;
 
 use super::{Game, Session};
@@ -291,8 +290,7 @@ impl Game {
             Arc::new(c)
         });
         let hooks = s.local.hooks.get_or_insert_with(|| {
-            let args = Os::singleton().get_cmdline_user_args();
-            let args: Vec<String> = args.as_slice().iter().map(|a| a.to_string()).collect();
+            let args = crate::nodes::args();
             Hooks::parse(args.iter().map(String::as_str))
         });
         let visitor = s.local.visitor;

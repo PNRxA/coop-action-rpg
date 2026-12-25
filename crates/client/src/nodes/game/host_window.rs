@@ -22,7 +22,7 @@ use super::online::HostView;
 use super::play_menu::sentence;
 use super::{Game, Session};
 use crate::logic::audio::ev;
-use crate::logic::online::{Line, MAX_SEATS, Removal, Route, Row};
+use crate::logic::online::{DevTools, Line, MAX_SEATS, Removal, Route, Row};
 use crate::logic::online_page as words;
 use crate::nodes::{audio, hands, notices, prefs, speech, theme, ui};
 use crate::tunnel::PeerKey;
@@ -49,7 +49,7 @@ pub(super) struct Shown {
     pub seats: usize,
     pub code_seats: usize,
     pub kept: bool,
-    pub dev: bool,
+    pub dev: DevTools,
 }
 
 impl From<HostView> for Shown {
@@ -170,6 +170,16 @@ impl Game {
         godot_print!("[online] window opened");
         self.host_window_show(s, view.into(), Page::Main, false);
         audio::play(ev::INVENTORY_OPEN);
+    }
+
+    /// The window at the button about developer tools: they are off, and we have asked for them.
+    pub(super) fn host_window_offers_dev(&mut self, s: &mut Session) {
+        self.host_window_open(s);
+        if let Some(w) = &mut s.coop.friends.window {
+            w.focus = "dev".into();
+            w.said = "They are off in your world. Here you can switch them on.".into();
+            self.host_window_build(s);
+        }
     }
 
     /// The row of the Party window that leads here. `None`: we don't host.
@@ -325,7 +335,7 @@ impl Game {
     }
 
     fn host_window_build(&mut self, s: &mut Session) {
-        let dev_here = self.dev_enabled();
+        let dev_here = self.dev_wanted();
         let gd = self.to_gd();
         let Some(w) = &mut s.coop.friends.window else {
             return;
@@ -682,9 +692,9 @@ fn main_page(
     }
     b.next_line();
     if dev_here {
-        let text = "Guests may use developer commands";
-        let dev = b.check("dev", text, v.dev, |g, on| {
-            g.online_allow_dev(on);
+        let now = v.dev;
+        let dev = b.button("dev", &words::dev_button(now), WIDTH, move |g| {
+            g.online_let_dev(now.next());
             g.host_window_do(|_, _| {});
         });
         col.add_child(&dev);

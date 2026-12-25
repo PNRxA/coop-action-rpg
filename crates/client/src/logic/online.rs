@@ -657,6 +657,50 @@ pub fn goods_wait(target: &Target, host: &str) -> String {
     }
 }
 
+/// Who may use the developer tools in the world we host: all of them, also what touches only their own
+/// character. (docs/DEVTOOLS.md)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DevTools {
+    #[default]
+    Off,
+    Host,
+    Everyone,
+}
+
+impl DevTools {
+    pub const ALL: [Self; 3] = [Self::Off, Self::Host, Self::Everyone];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Off => "Off",
+            Self::Host => "Only me",
+            Self::Everyone => "Everyone",
+        }
+    }
+
+    /// What one more press makes of it.
+    pub fn next(self) -> Self {
+        match self {
+            Self::Off => Self::Host,
+            Self::Host => Self::Everyone,
+            Self::Everyone => Self::Off,
+        }
+    }
+
+    /// As it is written down, and typed.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Host => "host",
+            Self::Everyone => "everyone",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|d| d.key() == key)
+    }
+}
+
 /// Someone at the guest door, as the list of the hosting window shows them. `K`: their tunnel.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Row<K> {
@@ -818,6 +862,18 @@ mod tests {
     use super::*;
 
     const KEY: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+    #[test]
+    fn who_may_use_the_developer_tools_goes_round_and_is_written_down() {
+        let mut d = DevTools::default();
+        assert_eq!(d, DevTools::Off);
+        for want in [DevTools::Host, DevTools::Everyone, DevTools::Off] {
+            d = d.next();
+            assert_eq!(d, want);
+            assert_eq!(DevTools::from_key(d.key()), Some(d));
+        }
+        assert_eq!(DevTools::from_key("on"), None);
+    }
 
     #[test]
     fn the_first_address_that_is_not_empty_counts() {
