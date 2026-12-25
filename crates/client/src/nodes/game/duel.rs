@@ -40,6 +40,8 @@ const FOE_NEAR: f32 = 320.0;
 const TAIL_SECS: f32 = 3.0;
 /// Watchers this near the ring see its strip on the HUD.
 const WATCH_RANGE: f32 = 420.0;
+/// The countdown's foot is this far above the floor of the ring: names, titles and the light end below.
+const OVER_HEADS: f32 = 84.0;
 /// At their place: this near it (px).
 const AT_PLACE: f32 = 14.0;
 
@@ -1400,7 +1402,7 @@ impl Game {
                 .min_by(f32::total_cmp)
                 .unwrap_or(r.y)
         };
-        for (_, d) in ui.board.all() {
+        for (who, d) in ui.board.all() {
             let r = d.ring;
             if !ring::sane(&r) {
                 continue;
@@ -1421,6 +1423,20 @@ impl Game {
             }
             out.push(put("duel_post", r.x0 + 8.0, false, None));
             out.push(put("duel_post", r.x1 - 8.0, true, None));
+            // The countdown, over the heads and their names. (Off the screen it is not said twice.)
+            let (phase, left) = match &ui.live {
+                Some(l) if l.id == d.id => (l.phase.num(), l.left()),
+                _ => (d.phase, ui.board.left_of(who)),
+            };
+            if let Some((frame, alpha)) = duel::sign(phase, left) {
+                let mid = ((r.x0 + r.x1) / 2.0).round();
+                out.push(Loose {
+                    at: V2::new(mid, r.y - OVER_HEADS),
+                    alpha,
+                    back: false,
+                    ..put("duel_count", mid, false, Some(frame))
+                });
+            }
         }
         if let Some(d) = &ui.live
             && matches!(d.phase, duel::Phase::Places { .. } | duel::Phase::Count)

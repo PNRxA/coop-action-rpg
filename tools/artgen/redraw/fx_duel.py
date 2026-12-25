@@ -4,6 +4,8 @@ the place one is asked to stand at, and the breath of air where a blow was dodge
 The light of a duel is pale lilac here as on the HUD: it is nobody's health."""
 from __future__ import annotations
 
+import math
+
 import artkit as kit
 from artkit import GOLD, INK, WOOD
 from redraw.fx_ability_kit import curve, entry, stroke
@@ -85,10 +87,43 @@ def dodge(s, f):
             s.put(stroke(s, p[1:-1], w * .4, .6), LILAC[5])
 
 
+def _arc(cx, cy, r, a, b):
+    n = int(abs(b - a) / 6) + 1
+    return [(cx + r * math.cos(math.radians(a + (b - a) * i / n)), cy + r * math.sin(math.radians(a + (b - a) * i / n)))
+            for i in range(n + 1)]
+
+
+# (Written with a broad round brush: 3, 2, 1, Go.)
+STROKES = (
+    (_arc(28, 13.5, 7, 205, 450), _arc(28, 26, 7.5, 270, 515)),
+    (_arc(28, 14, 7.5, 195, 400) + [(20.5, 32.5)], [(20.5, 32.5), (36, 32.5)]),
+    ([(22, 11.5), (29, 7)], [(29, 7), (29, 32.5)], [(22.5, 32.5), (35.5, 32.5)]),
+    (_arc(17, 20, 11, 318, 0) + [(20, 20)], _arc(44, 25.5, 7, 0, 360)),
+)
+
+
+def count(s, f):
+    """The countdown over the ring, and Go: big, pale and with a thick dark edge, to read on any ground."""
+    ink = None
+    for path in STROKES[f]:
+        for (x0, y0), (x1, y1) in zip(path, path[1:]):
+            n = max(1, int(max(abs(x1 - x0), abs(y1 - y0)) * 2))
+            for i in range(n + 1):
+                dot = s.ell(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, 2.9, 2.9)
+                ink = dot if ink is None else ink | dot
+    light, dark = (GOLD[4], GOLD[3]) if f == 3 else (LILAC[4], LILAC[3])
+    s.put(ink, light)
+    s.put(ink & s.rect(0, 24, 59, 39), dark)
+    s.outline(INK)
+    s.outline(INK)
+
+
 VFX = {
     "duel_post": entry((24, 48), (10, 46), 4, 5, True,
                        "stands at each end of a duel's ring; anchor = its foot; mirrored on the right", post),
     "duel_chalk": entry((16, 4), (8, 1), 4, 1, True, "one tile of the line between the posts: a frame is a variant", chalk),
     "duel_place": entry((32, 40), (16, 33), 4, 6, True, "where a fighter is asked to stand", place),
     "duel_dodge": entry((32, 32), (16, 16), 4, 14, False, "a blow that met nobody", dodge),
+    "duel_count": entry((60, 40), (29, 38), 4, 1, True,
+                        "the countdown over the middle of the ring: 3, 2, 1, Go (a frame is a sign, none moves)", count),
 }
