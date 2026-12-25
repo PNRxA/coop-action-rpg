@@ -6,9 +6,14 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 
 ## Unreleased
 
+## 0.3.0
+
+- **Everyone needs this version to play together**: games and servers of 0.2.0 and 0.3.0 can't join each other. Update dedicated servers as well. Your characters and worlds stay.
 - **Deeds**: 80 things worth doing, from finishing the story to sitting still for two minutes, for new looks, dyes, titles and a little coin. Open them from the character menu; what your old save can show is yours at once.
 - **Friendly duels**: press Up next to a friend and ask. A ring, a countdown and up to three rounds; nobody loses or gains anything, and with even footing on neither gear nor levels count.
 - **Atmosphere**: mist, shafts of light and deep shade between the lamps, with a look of its own for every region. Settings, Graphics, Atmosphere: Off, Reduced or Full.
+- **Answering a trade or a duel** takes a short hold of jump (yes) or dash (no), or a click, so nobody agrees by accident in the middle of a jump.
+- **Hosting**: a game open for more than two days can still be joined after the online server restarts, and nobody learns a host's IP address without the join code.
 
 ## 0.2.0
 
