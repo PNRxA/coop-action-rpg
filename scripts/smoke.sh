@@ -5454,10 +5454,9 @@ stage_coop-party() {
   echo "$TA" | grep -q "+25c got=" || fail "Alpha's coins were not in the trade"
   echo "$TB" | grep -q "+25c coins 100->125" || fail "Bravo did not get Alpha's coins"
   # Saved right away: the characters on disk hold the new coin counts.
-  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
   local CA
   CA=$(echo "$TA" | grep -o "coins [0-9]*->[0-9]*" | cut -d'>' -f2)
-  grep -rqs "\"coins\": $CA" "$UD/characters_party-a/" || fail "Alpha's save does not hold the traded coins ($CA)"
+  [ "$(coins_of party-a)" = "$CA" ] || fail "Alpha's save does not hold the traded coins ($CA, not $(coins_of party-a))"
   for l in pa pb; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
@@ -5878,9 +5877,11 @@ stage_trade-music() {
   no_errors "$D/bravo2.log" || fail "errors in Bravo (accepting)"
 }
 
-coins_of() { # profile: the coins in its character's save
-  grep -ho '"coins": [0-9]*' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1/"*.json 2>/dev/null |
-    head -1 | grep -o '[0-9]*$'
+coins_of() { # profile: the coins in its character's save, without what the deed "A Fair Swap" paid
+  local U="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" n
+  n=$(cat "$U/characters_$1"/*.json | jq -r '.character.coins')
+  if deed_marked "$1" fair_swap/1; then n=$((n - 40)); fi
+  echo "$n"
 }
 
 stage_trade-crash() {
