@@ -46,6 +46,34 @@ pub struct Look {
     /// How much the wind moves plants and hanging lamps.
     pub sway: f32,
     pub lamp_tone: Tone,
+    /// How dark it gets away from any light: inside the rock, under ceilings, in corners, and towards
+    /// the edges of the view.
+    pub depth: f32,
+    pub edges: f32,
+    /// What stands in lamplight glows with it, and how far beyond its lamp (1: as the lamp itself).
+    pub glow: f32,
+    pub reach: f32,
+    /// Mist banks and wind-torn streaks high up and far away.
+    pub banks: f32,
+    pub streaks: f32,
+    /// Heat from below: a glow in this tone, and the far scenery shimmers.
+    #[serde(default)]
+    pub heat: f32,
+    #[serde(default)]
+    pub heat_tone: Tone,
+    /// Ash that drifts down.
+    #[serde(default)]
+    pub ash: f32,
+    /// The colours the light of crystals takes, one or the other (none: their own).
+    #[serde(default)]
+    pub facets: Vec<Tone>,
+    /// While a boss fight runs: this much more of what is high up, and light that falls on the arena.
+    #[serde(default = "one")]
+    pub fight: f32,
+    #[serde(default)]
+    pub spot: f32,
+    #[serde(default)]
+    pub spot_tone: Tone,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -92,19 +120,46 @@ pub struct ZoneLook {
     pub motes: f32,
     #[serde(default)]
     pub front: Option<bool>,
+    /// Its region, if it has a `look` of its own.
+    #[serde(default)]
+    pub region: Option<String>,
     #[serde(default)]
     pub lamps: Vec<Lamp>,
+    /// What it has of its own instead of its region's (any field of [`Look`]).
+    #[serde(default)]
+    pub look: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Atmosphere {
     pub regions: BTreeMap<String, Look>,
     pub zones: BTreeMap<String, ZoneLook>,
+    /// The looks of zones that have something of their own.
+    #[serde(skip)]
+    own: BTreeMap<String, Look>,
 }
 
 impl Atmosphere {
     pub fn parse(text: &str) -> Result<Self, String> {
-        serde_json::from_str(text).map_err(|e| e.to_string())
+        #[derive(Deserialize)]
+        struct Raw {
+            regions: BTreeMap<String, serde_json::Value>,
+        }
+        let e = |e: serde_json::Error| e.to_string();
+        let mut a: Self = serde_json::from_str(text).map_err(e)?;
+        let raw: Raw = serde_json::from_str(text).map_err(e)?;
+        for (id, z) in a.zones.iter().filter(|(_, z)| !z.look.is_empty()) {
+            let mut v = (z.region.as_ref())
+                .and_then(|r| raw.regions.get(r))
+                .cloned()
+                .ok_or_else(|| format!("{id}: a look of its own needs its `region`"))?;
+            if let Some(o) = v.as_object_mut() {
+                o.extend(z.look.clone());
+            }
+            let look = serde_json::from_value(v).map_err(|e| format!("{id}: {e}"))?;
+            a.own.insert(id.clone(), look);
+        }
+        Ok(a)
     }
 
     /// The air of a zone: its region's, as the zone changes it. Rooms made up on the way (dives) have
@@ -113,7 +168,8 @@ impl Atmosphere {
         if super::lodging::is_lodge(&zone.id) {
             return None;
         }
-        let mut l = self.regions.get(zone.biome.id())?.clone();
+        let own = self.own.get(file(&zone.id));
+        let mut l = own.or_else(|| self.regions.get(zone.biome.id()))?.clone();
         if let Some(z) = self.zones.get(file(&zone.id)) {
             l.shade *= z.shade;
             l.haze *= z.haze;
@@ -121,6 +177,8 @@ impl Atmosphere {
             l.ground *= z.ground;
             l.shafts *= z.shafts;
             l.motes *= z.motes;
+            l.banks *= z.mist;
+            l.depth *= z.shade;
             l.front = z.front.unwrap_or(l.front);
         }
         Some(l)
@@ -145,6 +203,7 @@ pub fn atmosphere() -> &'static Atmosphere {
             Atmosphere {
                 regions: BTreeMap::new(),
                 zones: BTreeMap::new(),
+                own: BTreeMap::new(),
             }
         })
     })
@@ -183,6 +242,47 @@ pub fn lamp_fault(zone: &ZoneDef, l: &Lamp) -> Option<&'static str> {
     None
 }
 
+/// How far each cell lies from the open, 0 to 1: deep in the rock, close under a ceiling, in a corner.
+fn depths(zone: &ZoneDef) -> Vec<f32> {
+    let rock = |x: i32, y: i32| zone.looks_solid(x, y);
+    let one = |x: i32, y: i32| {
+        if rock(x, y) {
+            let open = |d: i32| {
+                (-d..=d).any(|a| {
+                    !rock(x + a, y - d)
+                        || !rock(x + a, y + d)
+                        || !rock(x - d, y + a)
+                        || !rock(x + d, y + a)
+                })
+            };
+            return match (1..=4).find(|d| open(*d)) {
+                Some(1) => 0.12,
+                Some(2) => 0.5,
+                Some(3) => 0.78,
+                Some(4) => 0.92,
+                _ => 1.0,
+            };
+        }
+        let above: f32 = match (1..=4).find(|d| rock(x, y - d)) {
+            Some(1) => 0.6,
+            Some(2) => 0.42,
+            Some(3) => 0.26,
+            Some(4) => 0.12,
+            _ => 0.0,
+        };
+        let beside: f32 = match (1..=3).find(|d| rock(x - d, y) || rock(x + d, y)) {
+            Some(1) => 0.34,
+            Some(2) => 0.2,
+            Some(3) => 0.08,
+            _ => 0.0,
+        };
+        (above + beside).min(0.85)
+    };
+    (0..zone.width * zone.height)
+        .map(|i| one(i % zone.width, i / zone.width))
+        .collect()
+}
+
 /// The cells along the edges of the zone's hollows (`logic/weight.rs`).
 pub fn hollow_edges(zone: &ZoneDef) -> Vec<(i32, i32)> {
     let mut out = Vec::new();
@@ -203,8 +303,8 @@ pub fn hollow_edges(zone: &ZoneDef) -> Vec<(i32, i32)> {
     out
 }
 
-/// Per cell of the zone, two bytes: how thick mist lies there, and how far the cell must stay out
-/// of mist and shade (what hurts, what one uses, the edge one walks on).
+/// Per cell of the zone, three bytes: how thick mist lies there; how far the cell must stay out of mist
+/// and shade (what hurts, what one uses, the edge one walks on); and how far it lies from the open.
 pub fn ground_map(zone: &ZoneDef) -> Vec<u8> {
     let (w, h) = (zone.width, zone.height);
     let mut lie = vec![0.0f32; (w * h) as usize];
@@ -332,7 +432,8 @@ pub fn ground_map(zone: &ZoneDef) -> Vec<u8> {
     let byte = |k: f32| (k.clamp(0.0, 1.0) * 255.0).round() as u8;
     lie.iter()
         .zip(&keep)
-        .flat_map(|(a, b)| [byte(*a), byte(*b)])
+        .zip(depths(zone))
+        .flat_map(|((a, b), c)| [byte(*a), byte(*b), byte(c)])
         .collect()
 }
 
@@ -553,6 +654,13 @@ mod tests {
                 ("ground", l.ground, 0.5),
                 ("shafts", l.shafts, 0.5),
                 ("motes", l.motes, 0.8),
+                ("depth", l.depth, 0.8),
+                ("edges", l.edges, 0.6),
+                ("glow", l.glow, 1.2),
+                ("banks", l.banks, 0.7),
+                ("streaks", l.streaks, 0.7),
+                ("heat", l.heat, 1.0),
+                ("spot", l.spot, 1.0),
             ];
             for (what, k, most) in all {
                 assert!((0.0..=most).contains(&k), "{}: {what} {k}", z.id);
@@ -590,7 +698,7 @@ mod tests {
                     o.kind,
                     ObjKind::Spikes { .. } | ObjKind::Chest { .. } | ObjKind::Gate(_)
                 ) {
-                    let i = (o.cell.1 * z.width + o.cell.0) as usize * 2;
+                    let i = (o.cell.1 * z.width + o.cell.0) as usize * 3;
                     assert_eq!(m[i + 1], 255, "{} {:?}", z.id, o.cell);
                 }
             }
@@ -611,7 +719,7 @@ mod tests {
         )
         .unwrap();
         let m = ground_map(&z);
-        let lie = |x: i32, y: i32| m[((y * z.width + x) * 2) as usize];
+        let lie = |x: i32, y: i32| m[((y * z.width + x) * 3) as usize];
         assert!(lie(1, 3) > 150, "thick by the wall");
         assert!(lie(10, 3) < lie(8, 3), "thin at the edge");
         assert_eq!(lie(16, 2), 0, "none on a pillar");

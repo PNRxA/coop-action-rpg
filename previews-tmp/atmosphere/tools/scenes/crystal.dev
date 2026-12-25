@@ -1,7 +1,0 @@
-#! --zone=glimmer_hall
-# A bloomspitter's shot in the air, a moth above it, a sleeping stonehorn, an elite by the chest,
-# the gate and signs to the east.
-kit
-spend all
-goto 1165 399
-wait 7

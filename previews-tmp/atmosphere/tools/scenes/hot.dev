@@ -1,9 +1,0 @@
-#! --zone=crucible_hall
-# Between slag pool and vent: cinderpot shots in the air, an anvilback comes, glowing ledges.
-kit
-spend all
-wait 0.22
-goto 1225 479
-wait 5
-spawn anvilback 1 normal here 1340 479
-wait 0.9

@@ -1902,8 +1902,8 @@ checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "lilypad"
-version = "0.1.5"
-source = "git+https://github.com/PNRxA/lilypad?rev=c61c6a784b52e1d5a5f39a6f9d58db87bb4e3362#c61c6a784b52e1d5a5f39a6f9d58db87bb4e3362"
+version = "0.1.6"
+source = "git+https://github.com/PNRxA/lilypad?rev=be4ecf196f2b780535e3db9b5c4e51215dd209d3#be4ecf196f2b780535e3db9b5c4e51215dd209d3"
 dependencies = [
  "data-encoding",
  "iroh",
@@ -1921,8 +1921,8 @@ dependencies = [
 
 [[package]]
 name = "lilypad-server"
-version = "0.1.5"
-source = "git+https://github.com/PNRxA/lilypad?rev=c61c6a784b52e1d5a5f39a6f9d58db87bb4e3362#c61c6a784b52e1d5a5f39a6f9d58db87bb4e3362"
+version = "0.1.6"
+source = "git+https://github.com/PNRxA/lilypad?rev=be4ecf196f2b780535e3db9b5c4e51215dd209d3#be4ecf196f2b780535e3db9b5c4e51215dd209d3"
 dependencies = [
  "anyhow",
  "blake3",

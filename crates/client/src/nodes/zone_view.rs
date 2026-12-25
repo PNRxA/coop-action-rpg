@@ -479,7 +479,8 @@ pub struct Backdrop {
     /// Light shafts (god rays): (sprite, x in the 700 px period).
     shafts: Vec<(Gd<Sprite2D>, f32)>,
     /// The air it is seen through ([`Self::set_haze`]).
-    haze: ([f32; 3], f32, bool),
+    haze: super::atmosphere::Haze,
+    far: Vec<Gd<godot::classes::ShaderMaterial>>,
     size: Vector2,
     /// Settings -> Access -> Dim the background, applied last.
     dim: f32,
@@ -573,7 +574,8 @@ impl Backdrop {
             mode: None,
             layers,
             shafts,
-            haze: ([0.0; 3], 0.0, false),
+            haze: super::atmosphere::Haze::default(),
+            far: Vec::new(),
             size,
             dim: 0.0,
         }
@@ -591,14 +593,19 @@ impl Backdrop {
         });
     }
 
-    /// The region's air before the far scenery (`nodes/atmosphere.rs`): tone, amount, and whether its
-    /// own light shafts give way to that air's.
-    pub fn set_haze(&mut self, haze: ([f32; 3], f32, bool)) {
+    /// The region's air before the far scenery (`nodes/atmosphere.rs`); `time`: by its clock.
+    pub fn set_haze(&mut self, haze: super::atmosphere::Haze, time: f32) {
+        if haze.shimmer > 0.0 {
+            for m in &mut self.far {
+                m.set_shader_parameter("time", &time.to_variant());
+            }
+        }
         if haze == self.haze {
             return;
         }
         self.haze = haze;
-        let (tone, amount, shafts_go) = haze;
+        self.far.clear();
+        let (tone, amount) = (haze.tone, haze.amount);
         for (s, scale, _) in self.layers.iter_mut().filter(|(_, scale, _)| *scale < 0.5) {
             if amount <= 0.0 {
                 s.set_material(&super::lighting::unshaded_material());
@@ -610,9 +617,11 @@ impl Backdrop {
             // (Nearer things stand in less of it.)
             let k = if *scale < 0.3 { 1.0 } else { 0.6 };
             m.set_shader_parameter("amount", &(amount * k).to_variant());
+            m.set_shader_parameter("shimmer", &haze.shimmer.to_variant());
             s.set_material(&m);
+            self.far.push(m);
         }
-        let shown = self.mode != Some(crate::logic::prefs::ParallaxMode::Simple) && !shafts_go;
+        let shown = self.mode != Some(crate::logic::prefs::ParallaxMode::Simple) && !haze.shafts_go;
         for (s, _) in &mut self.shafts {
             s.set_visible(shown);
         }
@@ -638,7 +647,7 @@ impl Backdrop {
                 s.set_visible(i == 0 || full);
             }
             for (s, _) in &mut self.shafts {
-                s.set_visible(full && !self.haze.2);
+                s.set_visible(full && !self.haze.shafts_go);
             }
         }
         // (Not the near layer: it hangs in front of the play, where darker means in the way.)

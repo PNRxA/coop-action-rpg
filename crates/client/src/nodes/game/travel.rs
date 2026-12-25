@@ -2786,7 +2786,8 @@ impl Game {
                 b.follow(view);
             }
             b.set_tint(tint);
-            b.set_haze(s.zone.lighting.haze());
+            let (haze, time) = s.zone.lighting.haze();
+            b.set_haze(haze, time);
         }
     }
 

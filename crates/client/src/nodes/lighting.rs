@@ -104,6 +104,8 @@ pub struct Source {
     /// Strength of the additive glow sprite drawn around the source (the light in the air,
     /// which reads even where there is no surface to light). 0 = none.
     pub halo: f32,
+    /// A crystal's light: it may take a colour of the region's (`Air::facet`).
+    facet: bool,
 }
 
 impl Source {
@@ -119,6 +121,7 @@ impl Source {
             prop: None,
             dim: 0.0,
             halo: 0.2,
+            facet: false,
         }
     }
     pub fn halo(mut self, h: f32) -> Self {
@@ -655,7 +658,8 @@ impl Lighting {
                     .is_some_and(|d| d.attach == "ceiling");
                 // Hanging lanterns glow from the middle of their cell, floor ones near the base.
                 let at = Vector2::new(f.x, f.y - if ceiling { 9.0 } else { 5.0 });
-                if let Some(s) = deco_light(zone.biome, &name, at) {
+                if let Some(mut s) = deco_light(zone.biome, &name, at) {
+                    s.facet = zone.biome == Biome::Crystal;
                     self.statics.push(s);
                 }
             }
@@ -711,8 +715,9 @@ impl Lighting {
         let Some(air) = &mut self.air else { return };
         air.sync(self.whole);
         for (at, tone) in air.lamps() {
-            self.dynamics
-                .push(Source::new(at, tone, 0.78, LightSize::Medium).flicker(0.05));
+            let mut s = Source::new(at, tone, 0.78, LightSize::Medium).flicker(0.05);
+            s.facet = true;
+            self.dynamics.push(s);
         }
         // (Chests glint, for the shade between the lamps must not hide them.)
         for (_, at) in air.chests().filter(|(id, _)| !opened(id)) {
@@ -880,6 +885,7 @@ impl Lighting {
         let flicker_on = self.quality == LightingQuality::High && super::prefs::ambient();
         let t = self.time;
         self.glows.clear();
+        let far = self.air.as_ref().map_or(1.0, super::atmosphere::Air::reach);
         for slot in 0..self.pool.len() {
             let src = (slot < cap)
                 .then(|| self.order.get(slot))
@@ -893,7 +899,7 @@ impl Lighting {
                 });
             let light = &mut self.pool[slot];
             let halo = &mut self.halos[slot];
-            let Some(s) = src else {
+            let Some(mut s) = src else {
                 if self.shown[slot].is_some() {
                     light.set_visible(false);
                     halo.set_visible(false);
@@ -901,6 +907,11 @@ impl Lighting {
                 }
                 continue;
             };
+            if s.facet
+                && let Some(c) = self.air.as_ref().and_then(|a| a.facet(s.seed))
+            {
+                s.color = c;
+            }
             let mut energy = match s.prop {
                 Some(p) if !lit(p) => s.dim,
                 _ => s.energy,
@@ -919,7 +930,7 @@ impl Lighting {
             }
             self.glows.push(crate::logic::atmosphere::Glow {
                 at: super::lv(s.pos),
-                reach: s.size.radius() * reach * 1.25,
+                reach: s.size.radius() * reach * 1.25 * far,
                 strength: energy,
                 tone: [s.color.r, s.color.g, s.color.b],
             });
@@ -984,12 +995,11 @@ impl Lighting {
         }
     }
 
-    /// How the far scenery looks through the air: its tone, how much of it there is,
-    /// and whether the backdrop's own light shafts go.
-    pub fn haze(&self) -> ([f32; 3], f32, bool) {
+    /// How the far scenery looks through the air, and the air's clock.
+    pub fn haze(&self) -> (super::atmosphere::Haze, f32) {
         self.air
             .as_ref()
-            .map_or(([0.0; 3], 0.0, false), super::atmosphere::Air::haze)
+            .map_or_else(Default::default, |a| (a.haze(), a.time()))
     }
 
     /// Removes the rig (session end).
