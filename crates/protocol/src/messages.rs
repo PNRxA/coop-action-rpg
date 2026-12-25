@@ -935,7 +935,7 @@ pub struct ZoneWelcome {
     pub shots: Vec<ShotSnap>,
     pub trial: Option<TrialSnap>,
     pub event: Option<EventSnap>,
-    /// An abandoned trial: it can't go on.
+    /// An abandoned trial: it can't go on. (Whoever is in one when it breaks gets another welcome that says so.)
     pub stale: bool,
 }
 

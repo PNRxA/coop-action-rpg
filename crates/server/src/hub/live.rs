@@ -5,9 +5,11 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use coop_protocol::{
-    EntityState, GameEvent, PlayerId, PlayerState, ServerMsg, Visitor, ZoneWelcome, is_run_zone,
+    EntityState, GameEvent, PlayerId, PlayerState, ServerMsg, TrialSnap, Visitor, ZoneWelcome,
+    is_run_zone,
 };
 use coop_sim::content::Content;
+use coop_sim::trials::{Phase, RunId};
 use tokio_tungstenite::tungstenite::Bytes;
 use tracing::warn;
 
@@ -149,6 +151,12 @@ fn welcome(world: &World, zone: &str, id: PlayerId) -> Option<Bytes> {
     }))
 }
 
+/// Players know a trial that can't go on by the welcome into its room (`stale`), and leave it: so those who
+/// are there get another one. Not if it was done before.
+fn is_done(trial: Option<&TrialSnap>) -> bool {
+    trial.is_some_and(|t| t.phase == Phase::Done.num())
+}
+
 impl World {
     /// Lets those into `zone` who have come (`is`: which visits), with what they missed on the way.
     pub(super) fn let_in(&mut self, zone: &str, is: impl Fn(u64) -> bool) {
@@ -172,6 +180,15 @@ impl World {
         self.kick(flooders);
     }
 
+    /// Everybody in `zone` is welcomed there again.
+    fn welcome_again(&self, zone: &str) {
+        for (id, m) in self.in_zone(zone).filter(|(_, m)| m.arriving.is_none()) {
+            if let Some(b) = welcome(self, zone, *id) {
+                m.outbox.push_reliable(b);
+            }
+        }
+    }
+
     /// Nothing simulates `zone` until everybody has left it. No gate stays shut on anybody there: nothing
     /// would open it any more.
     pub(super) fn let_be(&mut self, zone: &str, content: &Content) {
@@ -181,11 +198,18 @@ impl World {
         z.live = None;
         z.only_relay = true;
         z.shots.clear();
+        let over = RunId::parse(zone).is_some() && !is_done(z.trial.as_ref());
+        if over {
+            (z.trial, z.stale) = (None, true);
+        }
         for id in zones::open_gates(content, zone, &mut z.props) {
             let opened = GameEvent::PropChanged { id, state: 1 };
             if let Some(b) = zones::event_from(PlayerId::ZONE, opened) {
                 self.broadcast_zone(zone, None, &b);
             }
+        }
+        if over {
+            self.welcome_again(zone);
         }
         self.let_in(zone, |_| true);
     }
@@ -236,6 +260,7 @@ pub(crate) fn hand_out(worlds: &Worlds, live: &Arc<Live>, turn_of: u64, news: Ne
         let risen = interest::returned(&zone.entities, &news.stands.kept.entities);
         std::mem::swap(&mut old.kept.entities, &mut zone.entities);
         std::mem::swap(&mut old.kept.props, &mut zone.props);
+        let over = news.stands.stale && !zone.stale && !is_done(zone.trial.as_ref());
         zone.set(news.stands);
         zone.origin = Origin::Going;
         if news.owns.is_some() {
@@ -294,6 +319,9 @@ pub(crate) fn hand_out(worlds: &Worlds, live: &Arc<Live>, turn_of: u64, news: Ne
             }
         }
         world.kick(flooders);
+        if over {
+            world.welcome_again(&live.zone);
+        }
         world.let_in(&live.zone, |visit| news.entered.contains(&visit));
         if world.in_zone(&live.zone).next().is_some() || live.is_told_something() {
             return true;
@@ -336,6 +364,7 @@ mod tests {
     use crate::outbox::Outbox;
     use crate::zones::Trip;
     use coop_protocol::{Appearance, ClientMsg, LEVELS};
+    use coop_sim::trials::TrialKind;
     use coop_sim::zone::ObjKind;
     use std::time::{Duration, Instant};
 
@@ -510,6 +539,32 @@ mod tests {
         let props = see(&hub, zone, |z| z.props.clone());
         assert_eq!(props.len(), MAX_PROPS_PER_ZONE + 1);
         assert_eq!(props.get(&lever), Some(&1));
+    }
+
+    /// Whoever is in a trial that was done before its zone broke is not told that it was given up.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_trial_that_is_done_is_not_given_up() {
+        for (phase, welcomes) in [(Phase::Running, 2), (Phase::Done, 1)] {
+            let hub = Hub::new(None);
+            let (a, outbox) = join(&hub);
+            let zone = RunId::new(TrialKind::Lantern, 7, 20, 0).zone_id();
+            go(&hub, a, &zone);
+            is_in(&hub, a);
+            hub.with_worlds(|w| {
+                let w = w.get_mut("w").unwrap();
+                let phase = phase.num();
+                w.zones.get_mut(&zone).unwrap().trial = Some(TrialSnap {
+                    phase,
+                    ..Default::default()
+                });
+                w.let_be(&zone, &hub.pool.content);
+            });
+            let mut out = Vec::new();
+            outbox.drain_into(&mut out).await;
+            let all = out.iter().map(|b| coop_protocol::decode(b).unwrap());
+            let all = all.filter(|m| matches!(m, ServerMsg::ZoneWelcome(_)));
+            assert_eq!(all.count(), welcomes, "{phase:?}");
+        }
     }
 
     /// However many threads hang for good: zones run and people get in.

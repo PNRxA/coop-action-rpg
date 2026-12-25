@@ -647,6 +647,48 @@ async fn trials_and_events_are_in_the_welcome() {
     s.stop().await;
 }
 
+/// A trial that has begun and can't be taken up again, whether its zone starts afresh or isn't simulated any
+/// more: whoever is in it is told so, by the welcome that tells whoever comes later.
+#[tokio::test(flavor = "multi_thread")]
+async fn whoever_is_in_a_trial_hears_that_it_is_over() {
+    let s = Server::start(None, "").await;
+    for (run, panics) in [(1, 4), (2, 5)] {
+        let zone = RunId::new(TrialKind::Lantern, run, 20, 0).zone_id();
+        let (mut a, _) = Player::at(&s, "A", &zone, [100.0, 100.0]).await;
+        let (mut b, z) = Player::at(&s, "B", &zone, [100.0, 100.0]).await;
+        assert!(!z.stale);
+        let ring = GameEvent::TrialAct {
+            act: Act::Begin.num(),
+            arg: 0,
+            pos: [100.0, 100.0],
+        };
+        a.says(ring).await;
+        let runs =
+            |(_, e): &(PlayerId, GameEvent)| matches!(e, GameEvent::TrialState(t) if t.phase == 2);
+        b.until("the start", 15.0, |b| b.heard.iter().any(runs))
+            .await;
+        s.control.trip_zone(&zone, Trip::Panic(panics));
+        for p in [&mut a, &mut b] {
+            let again = p.first(|m| match m {
+                ServerMsg::ZoneWelcome(z) => Some(z),
+                _ => None,
+            });
+            let z = again.await;
+            assert!(z.zone == zone && z.stale && z.trial.is_none() && z.players.len() == 1);
+        }
+        s.control.trip_zone(&zone, Trip::Panic(0));
+        let (_c, z) = Player::at(&s, "C", &zone, [100.0, 100.0]).await;
+        assert!(z.stale);
+        // (Once is enough.)
+        let end = Instant::now() + Duration::from_millis(500);
+        while let Some(left) = end.checked_duration_since(Instant::now()) {
+            let m = tokio::time::timeout(left, a.recv()).await;
+            assert!(!matches!(m, Ok(ServerMsg::ZoneWelcome(_))));
+        }
+    }
+    s.stop().await;
+}
+
 /// Eight in one zone and eight in another, all of them fighting: everybody's blow counts once and everybody
 /// there hears of it; the other zone's fight is none of theirs.
 #[tokio::test(flavor = "multi_thread")]

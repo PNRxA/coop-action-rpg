@@ -57,6 +57,8 @@ sim.states(full) -> Vec<EntityState> ; sim.kept() -> Kept   // snapshot; what th
 - **A zone that hangs** in one step for three to four seconds has its thread given up and starts afresh on another; if it hangs again, nobody simulates
   it either. The given-up threads may never end: while two hang in one zone, it isn't simulated for whoever comes back to it. However many
   hang, two more are at work for the other zones.
+- **A trial that has begun** is given up when its zone starts afresh or isn't simulated any more. Everybody in it gets a second
+  `ZoneWelcome`, with `stale`, and their game takes them back to the Trial Gate.
 - `ZoneWelcome` has everything for the first frame: foes, gates, shots in the air, the trial's and the event's state, the scaling.
 - What only a zone may say (`zones::meant_for`: hits' outcomes, deaths, telegraphs, shots of foes, trial and event states...) is passed on
   from no player. Blows, decoys and requests to a trial go to the zone alone.
