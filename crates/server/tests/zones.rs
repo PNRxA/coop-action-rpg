@@ -5,8 +5,11 @@ use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use coop_protocol::market::chest;
+use coop_protocol::secure::{Channel, Joining};
 use coop_protocol::*;
-use coop_server::store::{Config, Store};
+use coop_server::store::core::Core;
+use coop_server::store::{Config, Loaded, Store};
 use coop_server::{
     Content, Control, DevTools, Entrance, Hooks, Limits, Serving, Trip, serve_entrances,
 };
@@ -81,6 +84,9 @@ impl Server {
 
 struct Player {
     ws: WebSocketStream<MaybeTlsStream<TcpStream>>,
+    /// `None`: joined without a key.
+    channel: Option<Channel>,
+    welcome: Option<Welcome>,
     waiting: VecDeque<ServerMsg>,
     id: PlayerId,
     seq: u32,
@@ -93,9 +99,25 @@ struct Player {
 
 impl Player {
     async fn join(s: &Server, name: &str) -> Self {
+        let who = Identity::default();
+        let p = Self::join_as(s, "old", name, Appearance::default(), None, who).await;
+        p.unwrap()
+    }
+
+    /// `key`: of the one who joins, for all worlds.
+    async fn join_as(
+        s: &Server,
+        world: &str,
+        name: &str,
+        appearance: Appearance,
+        key: Option<PlayerKey>,
+        mut who: Identity,
+    ) -> Result<Self, RejectReason> {
         let (ws, _) = connect_async(format!("ws://{}", s.addr)).await.unwrap();
         let mut p = Self {
             ws,
+            channel: None,
+            welcome: None,
             waiting: VecDeque::new(),
             id: PlayerId(0),
             seq: 0,
@@ -103,19 +125,40 @@ impl Player {
             snapshots: 0,
             heard: Vec::new(),
         };
-        p.send(ClientMsg::Hello {
+        let key = key.map(|k| k.for_world(world));
+        who.key = key.map(|k| k.public());
+        let hello = ClientMsg::Hello {
             version: PROTOCOL_VERSION,
             name: name.into(),
-            world: "old".into(),
-            appearance: Appearance::default(),
-            who: Identity::default(),
-        })
-        .await;
+            world: world.into(),
+            appearance,
+            who,
+        };
+        if let Some(key) = key {
+            let joining = Joining::new(hello, key).unwrap();
+            let first = Message::Binary(joining.hello().to_vec().into());
+            p.ws.send(first).await.unwrap();
+            let Some(Ok(Message::Binary(b))) = p.ws.next().await else {
+                panic!("no answer");
+            };
+            if let Ok(ServerMsg::Rejected(why)) = decode(&b) {
+                return Err(why);
+            }
+            let (proof, channel) = joining.answer(&b).unwrap();
+            p.ws.send(Message::Binary(proof.into())).await.unwrap();
+            p.channel = Some(channel);
+        } else {
+            p.send(hello).await;
+        }
         match p.recv().await {
-            ServerMsg::Welcome(w) => p.id = w.your_id,
+            ServerMsg::Welcome(w) => {
+                p.id = w.your_id;
+                p.welcome = Some(w);
+                Ok(p)
+            }
+            ServerMsg::Rejected(why) => Err(why),
             other => panic!("{other:?}"),
         }
-        p
     }
 
     /// In `zone` as their first one, standing at `at`.
@@ -127,7 +170,10 @@ impl Player {
     }
 
     async fn send(&mut self, m: ClientMsg) {
-        let b = encode(&m).unwrap();
+        let mut b = encode(&m).unwrap();
+        if let Some(c) = &mut self.channel {
+            b = c.seal.seal(&b);
+        }
         self.ws.send(Message::Binary(b.into())).await.unwrap();
     }
 
@@ -158,7 +204,11 @@ impl Player {
                 .expect("ended")
                 .unwrap();
             if let Message::Binary(b) = f {
-                match decode(&b).unwrap() {
+                let b = match &mut self.channel {
+                    Some(c) => c.open.open(&b).expect("a frame with a wrong tag"),
+                    None => &b[..],
+                };
+                match decode(b).unwrap() {
                     ServerMsg::Bundle { frames } => {
                         let all = frames.iter().map(|f| decode::<ServerMsg>(f).unwrap());
                         self.waiting.extend(all);
@@ -199,6 +249,47 @@ impl Player {
                 _ => continue,
             }
         }
+    }
+
+    /// The first message `f` makes something of. (Those before it are gone.)
+    async fn first<T>(&mut self, f: impl Fn(ServerMsg) -> Option<T>) -> T {
+        let end = Instant::now() + Duration::from_secs(20);
+        loop {
+            assert!(Instant::now() < end, "it never comes");
+            if let Some(v) = f(self.recv().await) {
+                return v;
+            }
+        }
+    }
+
+    async fn asks(&mut self, id: u64, give: Goods, op: StoreOp) -> StoreAnswer {
+        self.send(ClientMsg::Store(StoreReq { id, give, op })).await;
+        self.first(|m| match m {
+            ServerMsg::StoreAnswer { id: i, answer } if i == id => Some(answer),
+            _ => None,
+        })
+        .await
+    }
+
+    async fn delivery(&mut self) -> Delivery {
+        self.first(|m| match m {
+            ServerMsg::Delivery(d) => Some(d),
+            _ => None,
+        })
+        .await
+    }
+
+    async fn shelf(&mut self, place: Place) -> Vec<Held> {
+        let look = ClientMsg::StoreLook {
+            place: place.clone(),
+            watch: false,
+        };
+        self.send(look).await;
+        self.first(|m| match m {
+            ServerMsg::Shelf { place: p, held } if p == place => Some(held),
+            _ => None,
+        })
+        .await
     }
 
     /// Plays until `done`, `secs` at most.
@@ -896,38 +987,403 @@ async fn a_dedicated_server_refuses_developer_commands() {
     s.stop().await;
 }
 
-/// A world as version 0.2.0 wrote it (`fixtures/worlds/`): wounds, the fallen, a rare foe that was out, gates.
+// ---- Worlds of the released versions ------------------------------------------------------------------
+
+/// The versions whose worlds are in `fixtures/worlds/`, made there by their own servers.
+const RELEASED: [&str; 2] = ["v0.2.0", "v0.3.0"];
+/// The two worlds of each, and the players in them.
+const OLD: &str = "old";
+const DARK: &str = "dark";
+const ADA: u8 = 7;
+const BEN: u8 = 8;
+/// (The world had to forget her: her things wait.)
+const CLEO: u8 = 9;
+
+fn public(n: u8, world: &str) -> PublicId {
+    PublicId::of_hash(&PlayerKey([n; 32]).for_world(world).public().hash())
+}
+
+fn json(text: &str) -> serde_json::Value {
+    serde_json::from_str(text).unwrap()
+}
+
+/// As it is in a file. (By way of the text: numbers there are as short as they can be.)
+fn as_json<T: serde::Serialize>(v: &T) -> serde_json::Value {
+    json(&serde_json::to_string(v).unwrap())
+}
+
+/// Every field of `old` is in `new` too, and says the same. (New ones may stand beside them.)
+fn all_there(at: &str, old: &serde_json::Value, new: &serde_json::Value) {
+    use serde_json::Value::{Array, Object};
+    match (old, new) {
+        (Object(o), Object(n)) => {
+            for (k, v) in o {
+                let new = n.get(k).unwrap_or_else(|| panic!("{at}/{k} is lost"));
+                all_there(&format!("{at}/{k}"), v, new);
+            }
+        }
+        (Array(o), Array(n)) => {
+            assert_eq!(o.len(), n.len(), "{at}");
+            for (i, (o, n)) in o.iter().zip(n).enumerate() {
+                all_there(&format!("{at}/{i}"), o, n);
+            }
+        }
+        _ => assert_eq!(old, new, "{at}"),
+    }
+}
+
+/// The contents of the file `name` of world `world` as they are on the disk.
+fn on_disk(dir: &Path, world: &str, name: &str) -> serde_json::Value {
+    let file = dir.join(format!("worlds/w-{world}/{name}.json"));
+    let text = std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{file:?}: {e}"));
+    json(&text)["data"].take()
+}
+
+fn names_in(dir: &Path) -> Vec<String> {
+    let names = std::fs::read_dir(dir).unwrap().flatten();
+    let mut names: Vec<String> = names
+        .map(|e| e.file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+fn load(dir: &Path, world: &str) -> Loaded {
+    let store = Store::open(Config::new(dir)).unwrap();
+    let l = store.load(world).unwrap();
+    assert!(!l.new, "{world}");
+    l
+}
+
+/// Everything in custody: the items, sorted, and all coins.
+fn custody(c: &Core) -> (Vec<String>, u64) {
+    let here = c.players.values().flat_map(|p| &p.deliveries);
+    let gone = c.left.values().flat_map(|l| &l.deliveries);
+    let mut all: Vec<&Goods> = here.chain(gone).map(|o| &o.delivery.goods).collect();
+    all.extend(c.places.values().flatten().map(|h| &h.goods));
+    all.extend(c.trades.iter().map(|t| &t.give));
+    let coins = all.iter().map(|g| u64::from(g.coins)).sum::<u64>();
+    let tills = c.market.tills.values().map(|t| u64::from(t.coins));
+    let items = all.iter().flat_map(|g| g.items.clone());
+    let mut items: Vec<String> = items
+        .chain(c.market.listings.iter().map(|l| l.item.clone()))
+        .collect();
+    items.sort();
+    (items, coins + tills.sum::<u64>())
+}
+
+/// Worlds as the released versions wrote them, each with the same story (`fixtures/worlds/make_fixture.rs.txt`):
+/// nothing in the files is lost on loading, everybody finds what is theirs, the zones are as they were left; and
+/// what this version makes of them, it reads again.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_world_of_the_last_version_loads() {
-    let dir = Dir::new("old");
-    let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/worlds/v0.2.0");
-    copy_dir(&from, &dir.0);
-    let s = Server::start(Some(&dir.0), "").await;
+    for version in RELEASED {
+        println!("{version}");
+        let dir = Dir::new(version);
+        let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/worlds");
+        copy_dir(&from.join(version), &dir.0);
+        nothing_is_lost_on_loading(&dir.0);
+        let before = load(&dir.0, OLD).core;
+        everybody_finds_what_is_theirs(&dir.0, &before).await;
+        the_zones_are_as_they_were_left(&dir.0).await;
+        what_we_wrote_we_read(&dir.0, &before).await;
+    }
+}
+
+fn nothing_is_lost_on_loading(dir: &Path) {
+    for world in [OLD, DARK] {
+        let l = load(dir, world);
+        all_there(world, &on_disk(dir, world, "core"), &as_json(&l.core));
+        let at = dir.join("worlds").join(format!("w-{world}"));
+        let mut zones = Vec::new();
+        for z in &l.zones {
+            let name = format!("z-{}", z.zone);
+            let old = on_disk(dir, world, &format!("zones/{name}"));
+            all_there(&name, &old, &as_json(z));
+            zones.push(name + ".json");
+        }
+        zones.sort();
+        let rooms: Vec<String> = l
+            .rooms
+            .iter()
+            .map(|r| format!("{}.json", r.owner))
+            .collect();
+        for r in &l.rooms {
+            let old = on_disk(dir, world, &format!("rooms/{}", r.owner));
+            all_there("room", &old, &as_json(r));
+        }
+        if world == OLD {
+            assert_eq!(zones, names_in(&at.join("zones")));
+            assert_eq!(rooms, names_in(&at.join("rooms")));
+            assert!(zones.len() == 4 && rooms.len() == 1);
+        }
+    }
+    // What the fixture is about is in it.
+    let l = load(dir, OLD);
+    let c = &l.core;
+    let [ada, ben, cleo] = [ADA, BEN, CLEO].map(|n| public(n, OLD));
+    assert_eq!(c.founder, ada);
+    let who = |p: PublicId| {
+        let p = &c.players[&p];
+        let pet = p.look.as_ref().unwrap().style.companion_name.clone();
+        (p.name.clone(), p.level, p.title.clone(), pet, p.met.clone())
+    };
+    let is = |name: &str, level, title: &str, met| {
+        let pet = format!("{name}'s");
+        (name.to_owned(), level, title.to_owned(), pet, vec![met])
+    };
+    assert_eq!(c.players.len(), 2);
+    assert_eq!(who(ada), is("Ada", 31, "Lamplighter", ben));
+    assert_eq!(who(ben), is("Ben", 12, "", ada));
+    let answered = |p: PublicId| -> Vec<u64> {
+        let a = c.players[&p].answers.values();
+        a.flat_map(|a| a.list.iter().map(|(id, _)| *id)).collect()
+    };
+    assert_eq!(answered(ada), [101, 102, 103, 104, 105, 106]);
+    assert_eq!(answered(ben), [201, 202, 203]);
+    assert_eq!(c.left[&cleo].deliveries.len(), 1);
+    assert_eq!(c.places[&Place::Player(cleo)][0].note, "For the road");
+    assert_eq!(c.places[&chest()].len(), 2);
+    assert_eq!((c.trades.len(), c.market.listings.len()), (1, 1));
+    assert_eq!(c.market.tills[&ada].coins, 250);
+    assert!(!c.chest_log.is_empty());
+    let dark = load(dir, DARK).core;
+    assert!(dark.password.is_some() && dark.dusk == 2);
+}
+
+/// Player `n` as they come back, looking as they did.
+async fn back(s: &Server, core: &Core, n: u8) -> Player {
+    let (id, name) = (public(n, OLD), ["Ada", "Ben", "Cleo"][usize::from(n - ADA)]);
+    let look = core.players.get(&id).and_then(|p| p.look.clone());
+    let who = Identity {
+        character: u64::from(n),
+        ..Default::default()
+    };
+    let key = Some(PlayerKey([n; 32]));
+    let p = Player::join_as(s, OLD, name, look.unwrap_or_default(), key, who).await;
+    let p = p.unwrap();
+    let w = p.welcome.as_ref().unwrap();
+    assert_eq!((w.who, w.store.state), (id, StoreState::Kept));
+    assert_eq!(w.store.world_id, core.world_id);
+    p
+}
+
+async fn everybody_finds_what_is_theirs(dir: &Path, was: &Core) {
+    let s = Server::start(Some(dir), "").await;
+    let [ada, ben, cleo] = [ADA, BEN, CLEO].map(|n| public(n, OLD));
+    let done = StoreAnswer::Done;
+
+    let mut b = back(&s, was, BEN).await;
+    // What he bought and never said he has saved comes again; his gift lies there.
+    let bought = &was.players[&ben].deliveries[0].delivery;
+    assert_eq!(
+        (b.delivery().await, bought.tag.as_str()),
+        (bought.clone(), "market/bought")
+    );
+    let gifts = b.shelf(Place::Player(ben)).await;
+    assert_eq!(gifts, was.places[&Place::Player(ben)]);
+    assert_eq!(gifts[0].note, "Mind the \"nets\", é!");
+    b.send(ClientMsg::StoreConfirm {
+        ids: vec![bought.id],
+    })
+    .await;
+    assert_eq!(b.shelf(chest()).await, was.places[&chest()]);
+    // Ada isn't here. Her door is open to those she has met, and her room is as she left it.
+    b.send(ClientMsg::KnockStored { owner: ada }).await;
+    let room = b.first(|m| match m {
+        ServerMsg::StoredLodging { layout, .. } => Some(layout),
+        _ => None,
+    });
+    let room = room.await.expect("the door is shut");
+    all_there(
+        "room",
+        &on_disk(dir, OLD, &format!("rooms/{ada}"))["layout"],
+        &as_json(&room),
+    );
+    b.send(ClientMsg::AskWorld).await;
+    let page = b.first(|m| match m {
+        ServerMsg::WorldPage(p) => Some(p),
+        _ => None,
+    });
+    let page = page.await;
+    let hers = page.players.iter().find(|p| p.who == ada).unwrap();
+    let old = &was.players[&ada];
+    assert_eq!(
+        (hers.name.as_str(), hers.level, hers.title.as_str()),
+        ("Ada", 31, "Lamplighter")
+    );
+    assert_eq!(
+        (hers.first_seen, &hers.look, hers.lodging),
+        (old.first_seen, &old.look, true)
+    );
+
+    let mut a = back(&s, was, ADA).await;
+    // Her game asks again for what it has had an answer to, and for what it hasn't: the trade is off, what she
+    // gave is hers again.
+    let gift = StoreOp::Put {
+        to: Place::Player(cleo),
+        tag: "gift".into(),
+        note: "For the road".into(),
+    };
+    let coins = |coins| Goods {
+        coins,
+        ..Default::default()
+    };
+    assert_eq!(a.asks(101, coins(75), gift).await, done);
+    let trade = StoreOp::Trade {
+        trade: 77,
+        peer: ben,
+        want: coins(30),
+    };
+    let give = was.trades[0].give.clone();
+    let off = StoreAnswer::Refused(StoreRefusal::TradeOff);
+    // (Within a second of the world being there.)
+    a.plays(2.0).await;
+    assert_eq!(a.asks(107, give, trade).await, off);
+    // What she earned. (It comes before the answer.)
+    let collect = StoreReq {
+        id: 110,
+        give: Goods::default(),
+        op: StoreOp::MarketCollect,
+    };
+    a.send(ClientMsg::Store(collect)).await;
+    let earned = a.delivery().await;
+    assert_eq!(earned.goods, coins(250));
+    a.send(ClientMsg::StoreConfirm {
+        ids: vec![earned.id],
+    })
+    .await;
+
+    // The world knows Cleo again.
+    let mut c = back(&s, was, CLEO).await;
+    let hers = &was.left[&cleo].deliveries[0].delivery;
+    assert_eq!(c.delivery().await, *hers);
+    assert_eq!(
+        c.shelf(Place::Player(cleo)).await,
+        was.places[&Place::Player(cleo)]
+    );
+    c.send(ClientMsg::StoreConfirm { ids: vec![hers.id] }).await;
+    c.shelf(chest()).await;
+
+    // The dark world: not without its password, nor for those who don't know how dark it is.
+    let who = |word: &str, dusk| Identity {
+        character: 7,
+        password: WorldPassword(word.into()),
+        dusk,
+        ..Default::default()
+    };
+    for (word, dusk, answer) in [
+        ("", 3, Err(RejectReason::Password { given: false })),
+        ("hash", 3, Err(RejectReason::Password { given: true })),
+        ("hush", 0, Err(RejectReason::Darker { step: 2 })),
+        ("hush", 3, Ok(2)),
+    ] {
+        let key = Some(PlayerKey([ADA; 32]));
+        let look = Appearance::default();
+        let p = Player::join_as(&s, DARK, "Ada", look, key, who(word, dusk)).await;
+        assert_eq!(p.map(|p| p.welcome.unwrap().dusk), answer, "{word} {dusk}");
+    }
+    s.stop().await;
+}
+
+async fn the_zones_are_as_they_were_left(dir: &Path) {
+    let old = on_disk(dir, OLD, &format!("zones/z-{FIELD}"));
+    let s = Server::start(Some(dir), "").await;
     let (mut a, z) = Player::at(&s, "A", FIELD, [104.0, 368.0]).await;
     let of = |id: u32| z.entities.iter().find(|e| e.id.0 == id).unwrap();
     assert_eq!((of(1).kind, of(1).hp), (1, 50));
-    assert!(of(3).hp <= 0);
-    let rare = of(5);
-    assert!(enemy_def(rare.kind).is_rare() && rare.hp > 0, "{rare:?}");
-    assert!(z.props.contains(&("rootwound/lever9".into(), 1)));
-    assert_eq!(z.seed, 17525561004462824645);
+    assert!(of(5).hp <= 0 && of(3).kind == 80);
+    let foes = old["entities"].as_array().unwrap();
+    // Nobody else is another one, and nobody else has fallen or got up.
+    for was in foes {
+        let is = of(was["id"].as_u64().unwrap() as u32);
+        assert_eq!(was["kind"], is.kind, "{is:?}");
+        assert_eq!(was["elite"], is.elite, "{is:?}");
+        assert_eq!(was["shield"], is.shield, "{is:?}");
+        if enemy_def(is.kind).is_rare() {
+            // (Calm again, and whole: nobody was there to fight it.)
+            assert!(
+                is.hp > 0 && was["hp"].as_i64() < Some(is.hp.into()),
+                "{is:?}"
+            );
+        } else {
+            assert_eq!(was["hp"], is.hp, "{is:?}");
+        }
+        assert_eq!(was["max_hp"], is.max_hp, "{is:?}");
+    }
+    assert_eq!(z.entities.len(), foes.len());
+    assert_eq!(z.props, [("rootwound/gate0".to_owned(), 1)]);
+    assert_eq!(old["seed"], z.seed);
     // The boss they had left in the middle of it has long gone back; its gate is open.
     let (id, gate, _) = boss();
     let z = a.enter(ARENA).await;
     assert!(z.props.contains(&(gate, 1)));
     let b = z.entities.iter().find(|e| e.id.0 == id).unwrap();
     assert!(b.hp == b.max_hp && b.ai.phase == 0, "{b:?}");
+    // A lever somebody pulled, and its gate.
+    let z = a.enter("mossgate_walk").await;
+    let open = |id: &str| (format!("mossgate_walk/{id}"), 1);
+    assert_eq!(z.props, [open("gate0"), open("lever0")]);
+    // (No level of the game.)
     let z = a.enter("old_hall").await;
     assert_eq!(z.props, [("old_hall/door".to_owned(), 1)]);
     a.enter(FIELD).await;
     a.stands([104.0, 368.0]).await;
-    a.kills(5).await;
+    a.kills(3).await;
     s.stop().await;
-    // What this version writes, it reads.
-    let s = Server::start(Some(&dir.0), "").await;
+}
+
+/// `was`: before this version had it.
+async fn what_we_wrote_we_read(dir: &Path, was: &Core) {
+    let l = load(dir, OLD);
+    let [ada, ben, cleo] = [ADA, BEN, CLEO].map(|n| public(n, OLD));
+    // The players are who they were, but for this visit and what they have got since.
+    for id in [ada, ben] {
+        let (old, new) = (&was.players[&id], &l.core.players[&id]);
+        let mut same = old.clone();
+        assert!(new.last_seen > old.last_seen && new.deliveries.is_empty());
+        same.last_seen = new.last_seen;
+        same.deliveries.clear();
+        same.answers = new.answers.clone();
+        same.met = new.met.clone();
+        assert_eq!(*new, same);
+        assert!(old.met.iter().all(|m| new.met.contains(m)));
+        for (character, a) in &old.answers {
+            let now = &new.answers[character].list;
+            assert!(a.list.iter().all(|x| now.contains(x)), "{now:?}");
+        }
+    }
+    let c = &l.core.players[&cleo];
+    assert_eq!(
+        (c.first_seen, &c.key_hash),
+        (was.left[&cleo].first_seen, &was.left[&cleo].key_hash)
+    );
+    assert_eq!(
+        (l.core.world_id, l.core.since, l.core.founder),
+        (was.world_id, was.since, ada)
+    );
+    assert_eq!(l.core.key.map(|k| k.0), was.key.map(|k| k.0));
+    // Goods: what was taken or given back is gone from here, the rest is here once.
+    let (mut items, coins) = custody(was);
+    let taken = [
+        &was.players[&ben].deliveries[0].delivery.goods,
+        &was.left[&cleo].deliveries[0].delivery.goods,
+        &was.trades[0].give,
+    ];
+    for item in taken.iter().flat_map(|g| &g.items) {
+        items.remove(items.iter().position(|i| i == item).unwrap());
+    }
+    assert_eq!(custody(&l.core), (items, coins - 250));
+    assert_eq!(l.rooms.len(), 1);
+    let dark = load(dir, DARK).core;
+    assert!(dark.password.is_some() && dark.dusk == 2);
+
+    let s = Server::start(Some(dir), "").await;
     let (_, z) = Player::at(&s, "A", FIELD, [104.0, 368.0]).await;
-    let fallen = |id: u32| z.entities.iter().any(|e| e.id.0 == id && e.hp <= 0);
-    assert!(fallen(3) && fallen(5));
+    let of = |id: u32| z.entities.iter().find(|e| e.id.0 == id).unwrap();
+    assert!(of(5).hp <= 0);
+    assert!(of(3).kind == 80 && of(3).hp <= 0);
+    assert_eq!(z.props, [("rootwound/gate0".to_owned(), 1)]);
     s.stop().await;
 }
 

@@ -214,3 +214,49 @@ async fn what_v23_and_v24_left_goes_on() {
         std::fs::remove_dir_all(&dir).ok();
     }
 }
+
+/// Every field of `old` is in `new` too, and says the same. (New ones may stand beside them.)
+fn all_there(at: &str, old: &serde_json::Value, new: &serde_json::Value) {
+    use serde_json::Value::{Array, Object};
+    match (old, new) {
+        (Object(o), Object(n)) => {
+            for (k, v) in o {
+                let new = n.get(k).unwrap_or_else(|| panic!("{at}/{k} is lost"));
+                all_there(&format!("{at}/{k}"), v, new);
+            }
+        }
+        (Array(o), Array(n)) => {
+            assert_eq!(o.len(), n.len(), "{at}");
+            for (i, (o, n)) in o.iter().zip(n).enumerate() {
+                all_there(&format!("{at}/{i}"), o, n);
+            }
+        }
+        _ => assert_eq!(old, new, "{at}"),
+    }
+}
+
+/// Characters as the released games saved them (`fixtures/characters/`): level 31, a full set, coins, quests
+/// under way and done. Loaded and saved again, nothing in them is lost or another.
+#[test]
+fn characters_of_the_released_versions_load_whole() {
+    for v in ["v0.2.0", "v0.3.0"] {
+        let file = format!("tests/fixtures/characters/{v}.json");
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(file);
+        let text = std::fs::read_to_string(path).unwrap();
+        let c = Character::from_json(&text).unwrap();
+        assert_eq!((c.name.as_str(), c.coins), ("Ada", 4321), "{v}");
+        assert_eq!(c.bag.count_of(RED_TONIC), 7, "{v}");
+        assert!(c.quests.is_active("shardcrown"), "{v}");
+        let mut old: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let mut new: serde_json::Value = serde_json::from_str(&c.to_json()).unwrap();
+        // (A set that grows: loading, in those versions too, adds the looks of what is worn.)
+        let looks = |v: &mut serde_json::Value| v["character"]["owned_looks"].take();
+        let (had, has) = (looks(&mut old), looks(&mut new));
+        let has = has.as_array().unwrap();
+        assert!(
+            had.as_array().unwrap().iter().all(|l| has.contains(l)),
+            "{v}"
+        );
+        all_there(v, &old, &new);
+    }
+}

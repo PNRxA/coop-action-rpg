@@ -284,12 +284,13 @@ Hosting (where the folder is, backups, moving, deleting): [HOSTING.md](HOSTING.m
 - `cargo test -p coop-server`: files (torn, newer, backups, full disk, folder names from hostile codes),
   every custody rule, restarts, a copy of the disk taken in mid-game, ghosts, passwords, lodgings.
   `tests/hardening.rs`: floods, answers to somebody who doesn't read, made-up players, new worlds, silence, no file descriptors, a stop in
-  the middle of handshakes. `tests/zones.rs`: zones left in a fight, after a restart, and a world as 0.2.0 wrote it
-  (`tests/fixtures/worlds/`).
+  the middle of handshakes. `tests/zones.rs`: zones left in a fight, after a restart, and worlds as the
+  released 0.2.0 and 0.3.0 wrote them (`tests/fixtures/worlds/`): players, goods, lodgings, zones.
 - `cargo test -p coop-client custody`: either side killed after every step (above); impostors of a world.
 - `cargo test -p coop-protocol secure`: the handshake, with a test vector worked out by another
   implementation (`tools/handshake_vector.py`).
 - `cargo test -p coop-client --test handshake`: the game's network client, a real server, and a hostile host
   between them. `--test versions`: older and newer builds. `--test old_worlds`: worlds, characters and
-  a key as v23 and v24 wrote them (`tests/fixtures/worlds/`).
+  a key as v23 and v24 wrote them (`tests/fixtures/worlds/`, and characters as 0.2.0 and 0.3.0 saved them
+  (`tests/fixtures/characters/`).
 - Smoke: `kept-world`, `kept-boss`, `kept-off`, `kept-full-disk`, `old-client`, `trade-server`, `lodge-away`, `world-page`.
