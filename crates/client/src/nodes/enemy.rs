@@ -901,6 +901,8 @@ impl EnemyNode {
     /// The zone knows better: up again, as it says.
     pub fn get_up(&mut self, now: f64) {
         if let Some(st) = self.ahead.take() {
+            // (It was up all the time: this is no return.)
+            self.brain.hp = st.hp;
             self.apply_state(now, &st, Told::Late);
         }
     }

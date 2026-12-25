@@ -801,6 +801,15 @@ impl EventSave {
         self.paid.contains(&k)
     }
 
+    /// Paid for the event of `cfg` that matters `now`.
+    pub fn is_paid_now(&self, now: u64, cfg: &ScheduleCfg) -> bool {
+        let key = |slot| EventKey {
+            period: cfg.period,
+            slot,
+        };
+        !self.paid.is_empty() && self.is_paid(key(current_or_next(now, cfg).slot))
+    }
+
     /// Marks `k` paid (once); returns false if it already was.
     pub fn mark_paid(&mut self, k: EventKey) -> bool {
         if self.is_paid(k) {
@@ -906,6 +915,10 @@ mod tests {
             serde_json::from_str(&serde_json::to_string(&save).expect("ser")).expect("de");
         assert_eq!(part(running, true, restored.is_paid(k)), Part::AlreadyPaid);
         assert_eq!(restored.contribution(k), Contribution::default());
+        // Until its time is up, and no longer.
+        assert!(!EventSave::default().is_paid_now(now, &cfg));
+        assert!(restored.is_paid_now(now, &cfg));
+        assert!(!restored.is_paid_now(now + cfg.period, &cfg));
         // Elsewhere, or after the window: nothing.
         assert_eq!(part(running, false, true), Part::Outside);
         assert_eq!(part(false, true, true), Part::Outside);

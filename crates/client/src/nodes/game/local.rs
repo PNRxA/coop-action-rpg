@@ -20,9 +20,11 @@ use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::enemy_ai::defs::draw_elite_seed;
-use crate::logic::math::V2;
+use crate::logic::kit::data::StatusKind;
+use crate::logic::math::{Rect, V2};
 use crate::logic::named::Power;
 use crate::logic::quests::quests;
+use crate::logic::rest::view_rect;
 use crate::logic::world_events as we;
 use crate::nodes::enemy::{EnemyNode, Told};
 use crate::nodes::prefs;
@@ -75,26 +77,34 @@ impl Watch {
         self.heard = Some(now);
     }
 
-    /// A frame later. Every jump is logged.
-    pub(super) fn frame(&mut self, zone: &str, foes: &BTreeMap<EntityId, Gd<EnemyNode>>, dt: f32) {
+    /// A frame later the living stand at `feet` (`None`: nobody has told us yet). Who jumped, and how far
+    /// (px). What happens out of `sight` is no jump: the server doesn't tell us of foes far away, so they
+    /// stand where they last were until we come near.
+    fn frame(
+        &mut self,
+        zone: &str,
+        feet: Option<BTreeMap<u32, V2>>,
+        sight: Rect,
+        dt: f32,
+    ) -> Vec<(u32, f32)> {
         if self.zone != zone {
             *self = Self {
                 zone: zone.to_owned(),
                 ..Self::default()
             };
         }
-        let alive = foes.iter().filter(|(_, e)| e.bind().stands());
-        let feet: BTreeMap<u32, V2> = alive.map(|(id, e)| (id.0, e.bind().feet())).collect();
-        for (id, to) in &feet {
-            let Some(from) = self.feet.get(id) else {
+        let was = std::mem::replace(&mut self.feet, feet.unwrap_or_default());
+        let mut jumps = Vec::new();
+        for (id, to) in &self.feet {
+            let Some(from) = was.get(id) else {
                 continue;
             };
             let far = (*to - *from).length();
-            if far > JUMP * dt + 8.0 {
-                godot_print!("[foes] e={id} jumped {far:.0} px in {dt:.3} s");
+            if far > JUMP * dt + 8.0 && (sight.contains(*from) || sight.contains(*to)) {
+                jumps.push((*id, far));
             }
         }
-        self.feet = feet;
+        jumps
     }
 
     /// The longest silence since this was asked last (s).
@@ -121,12 +131,12 @@ impl Local {
     }
 
     /// The world is another one now (its dark, a rest): the foes of zones we left are none of it any more.
-    /// What was opened there stays open. (Not in a run: it is the same for everybody.)
+    /// What was opened there stays open, and a world event there goes on. (Not in a run: it is the same
+    /// for everybody.)
     pub(super) fn forget_foes(&mut self) {
         for (zone, l) in &mut self.left {
             if !coop_protocol::is_run_zone(zone) {
                 l.kept.entities.clear();
-                l.kept.event = None;
             }
         }
     }
@@ -140,9 +150,31 @@ impl Local {
     /// Puts the zone's simulation down: we leave it for another zone, or for good.
     fn put_down(&mut self, zone: &str, at: f32) {
         if let Some(z) = self.sim.borrow_mut().take() {
-            let (kept, trial) = (z.kept(), z.trial());
+            let (mut kept, trial) = (z.kept(), z.trial());
+            if trial.is_none() {
+                // Nobody is left in there to fight: a sealed arena opens. (The server does the same.)
+                for id in z.own_props() {
+                    if let Some(state) = kept.props.get_mut(id) {
+                        *state = 1;
+                    }
+                }
+            }
             self.left.insert(zone.to_owned(), Left { kept, trial, at });
         }
+    }
+}
+
+/// `--interp-log`, every frame: each jump of a foe is logged.
+pub(super) fn watch_foes(s: &mut Session, dt: f32) {
+    let feet = (!s.zone.awaiting_welcome).then(|| {
+        let alive = s.enemies.iter().filter(|(_, e)| e.bind().stands());
+        alive.map(|(id, e)| (id.0, e.bind().feet())).collect()
+    });
+    let (me, size) = (s.player.bind().feet(), s.level.pixel_size());
+    let sight = view_rect(me, size, &s.combat.tuning.camera);
+    let jumps = s.local.watch.frame(&s.zone.zone_id, feet, sight, dt);
+    for (id, far) in jumps {
+        godot_print!("[foes] e={id} jumped {far:.0} px in {dt:.3} s");
     }
 }
 
@@ -154,6 +186,21 @@ pub(super) fn zone_content() -> Arc<Content> {
         c.trial_rooms.insert(z.id.clone(), z);
     }
     Arc::new(c)
+}
+
+/// The lights our unanswered `hits` struck out on the screen burn in the zone that settles those hits.
+fn relight(foes: &mut [EntityState], hits: &[Hit]) {
+    let kit = crate::logic::kit::kit();
+    let Some(light) = kit.status_by_kind(StatusKind::Limned).map(|d| d.num) else {
+        return;
+    };
+    for st in foes {
+        // (One the server has put out has no time left.)
+        let burns = st.status_secs[usize::from(light)] > 0;
+        if burns && hits.iter().any(|h| h.strikes && h.entity == st.id) {
+            st.status |= 1 << light;
+        }
+    }
 }
 
 impl Session {
@@ -204,9 +251,11 @@ impl Game {
     fn visits(&self, s: &Session) -> Visitor {
         let learning = self.character.quests.onboarding(quests());
         let own = s.coop.wev.own_schedule();
+        // (Alone, one we were paid for has nobody left to run for.)
+        let paid = !s.online() && s.coop.wev.paid_now(&self.character.coop.events);
         Visitor {
             novice: self.novice(),
-            spared: we::news(own, learning, false, true, !s.online()).1,
+            spared: paid || we::news(own, learning, false, true, !s.online()).1,
             windups: prefs::windups().clamp(1.0, 2.0),
         }
     }
@@ -484,8 +533,11 @@ impl Game {
             let gates = p.boss_gates().into_iter();
             props.extend(gates.map(|(id, _)| (id, if shut { 2 } else { 1 })));
         }
+        let hits = s.combat.own.take();
+        let mut entities: Vec<_> = s.enemies.values().map(|e| e.bind().state()).collect();
+        relight(&mut entities, &hits);
         let kept = Kept {
-            entities: s.enemies.values().map(|e| e.bind().state()).collect(),
+            entities,
             props,
             seed: s.zone.seed,
             event: None,
@@ -503,7 +555,6 @@ impl Game {
             event: event.as_ref(),
             scale: s.combat.scale_players.clamp(1, 255) as u8,
         };
-        let hits = s.combat.own.take();
         if !self.zone_make(s, &id, from) {
             return;
         }
@@ -548,5 +599,135 @@ impl Local {
         if let Some(z) = self.sim.borrow_mut().as_mut() {
             z.state(me, st);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::logic::zone::GateTrigger;
+
+    /// We were in zone `id`, as `from` left it.
+    fn visited(id: &str, hooks: &str, unix: u64, from: From) -> Local {
+        let setup = Setup {
+            zone: id,
+            dusk: 0,
+            seed: 1,
+            from,
+            clock: Clock { cycle: 0.0, unix },
+            hooks: &Hooks::parse(hooks.split(' ')),
+            first: Visitor::default(),
+        };
+        let mut z = ZoneSim::new(&Content::built_in(), setup).unwrap();
+        z.enters(PlayerId(0), Visitor::default());
+        z.tick(0.05, setup.clock);
+        Local {
+            sim: RefCell::new(Some(z)),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_boss_fight_we_leave_keeps_no_gate_shut() {
+        let zone = Content::built_in().zone("sough_arena").unwrap();
+        let boss = |o: &&crate::logic::zone::ZoneObject| {
+            o.kind == crate::logic::zone::ObjKind::Gate(GateTrigger::Boss)
+        };
+        let gate = zone.objects.iter().find(boss).unwrap().id.clone();
+        let mut l = visited("sough_arena", "", 0, From::Fresh);
+        // A fight, as it goes on.
+        let mut kept = l.sim.get_mut().take().unwrap().kept();
+        kept.props = [(gate.clone(), 2), ("lever".to_owned(), 1)].into();
+        let going = From::Going {
+            kept: &kept,
+            trial: None,
+            event: None,
+            scale: 1,
+        };
+        let setup = Setup {
+            zone: "sough_arena",
+            dusk: 0,
+            seed: 1,
+            from: going,
+            clock: Clock::default(),
+            hooks: &Hooks::default(),
+            first: Visitor::default(),
+        };
+        let z = ZoneSim::new(&Content::built_in(), setup).unwrap();
+        assert_eq!(z.kept().props[&gate], 2);
+        *l.sim.get_mut() = Some(z);
+        l.put_down("sough_arena", 0.0);
+        let props = &l.left["sough_arena"].kept.props;
+        assert_eq!((props[&gate], props["lever"]), (1, 1));
+    }
+
+    #[test]
+    fn a_foe_that_jumps_in_sight_is_noticed() {
+        let mut w = Watch::default();
+        let sight = Rect::new(0.0, 0.0, 640.0, 360.0);
+        let mut at = |zone: &str, x: Option<f32>| {
+            let feet = x.map(|x| [(3, V2::new(x, 100.0))].into());
+            w.frame(zone, feet, sight, 1.0 / 60.0)
+        };
+        assert!(at("a", Some(100.0)).is_empty() && at("a", Some(130.0)).is_empty());
+        assert_eq!(at("a", Some(170.0)), [(3, 40.0)]);
+        // Into sight, and out of it; not beyond.
+        assert_eq!(at("a", Some(700.0)).len(), 1);
+        assert!(at("a", Some(900.0)).is_empty());
+        assert_eq!(at("a", Some(600.0)).len(), 1);
+        // Another zone's, or not told yet where it is.
+        assert!(at("b", Some(100.0)).is_empty() && at("b", None).is_empty());
+        assert!(at("b", Some(300.0)).is_empty());
+    }
+
+    #[test]
+    fn a_world_event_goes_on_after_a_rest_elsewhere() {
+        let hooks = "--world-event=vigil@rootwound:600";
+        let mut l = visited("rootwound", hooks, 600, From::Fresh);
+        l.put_down("rootwound", 0.0);
+        let left = &mut l.left.get_mut("rootwound").unwrap().kept;
+        let was = left.event.as_mut().expect("it runs");
+        was.progress = 8;
+        let was = *was;
+        l.forget_foes();
+        let kept = &l.left["rootwound"].kept;
+        assert!(kept.entities.is_empty());
+        let from = From::Memory {
+            kept,
+            empty_secs: 9.0,
+        };
+        let back = visited("rootwound", hooks, 609, from);
+        let e = back.sim.borrow().as_ref().unwrap().event();
+        assert_eq!(e, Some(was));
+    }
+
+    #[test]
+    fn a_light_we_struck_out_burns_for_the_hit_that_did() {
+        let d = crate::logic::kit::kit().status_by_kind(StatusKind::Limned);
+        let light = d.unwrap().num;
+        let l = visited("rootwound", "", 0, From::Fresh);
+        let mut foes = l.sim.borrow().as_ref().unwrap().states(true);
+        foes.truncate(4);
+        for st in &mut foes[..3] {
+            st.status_secs[usize::from(light)] = 30;
+        }
+        foes[2].status = 1 << light;
+        foes[3].status = 0;
+        let hit = |foe: usize, strikes| Hit {
+            seq: 1,
+            entity: foes[foe].id,
+            damage: 1,
+            crit: false,
+            knockback: [0.0; 2],
+            hold_ms: 0,
+            shooter: None,
+            status: None,
+            limn: None,
+            strikes,
+        };
+        let hits = [hit(0, true), hit(1, false), hit(3, true)];
+        relight(&mut foes, &hits);
+        let lit: Vec<bool> = foes.iter().map(|f| f.status >> light & 1 == 1).collect();
+        assert_eq!(lit, [true, false, true, false]);
     }
 }

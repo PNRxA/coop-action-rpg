@@ -599,7 +599,7 @@ fn interp_log(s: &mut Session, dt: f32) {
     thread_local! {
         static T: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
     }
-    s.local.watch.frame(&s.zone.zone_id, &s.enemies, dt);
+    local::watch_foes(s, dt);
     let t = T.with(|c| {
         let t = c.get() + dt;
         c.set(if t >= 5.0 { 0.0 } else { t });

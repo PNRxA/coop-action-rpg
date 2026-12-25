@@ -1245,9 +1245,10 @@ impl Hub {
             if !kept && secs.is_some_and(|s| s > ZONE_MEMORY.as_secs_f32()) {
                 z.entities.clear();
             }
-            // (One that a rest made anew has no foes, but its gates stand as they did.)
+            // (One that a rest made anew has no foes, but its gates stand as they did, and an event goes on.)
+            let bare = z.entities.is_empty() && z.props.is_empty() && z.event.is_none();
             z.origin = match secs {
-                None if z.entities.is_empty() && z.props.is_empty() => Origin::New,
+                None if bare => Origin::New,
                 secs => Origin::Left(secs.unwrap_or(0.0)),
             };
             if let Some(m) = world.members.get_mut(&id) {

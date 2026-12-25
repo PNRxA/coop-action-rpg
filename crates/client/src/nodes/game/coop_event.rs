@@ -190,6 +190,11 @@ impl EventSession {
         self.cfg != ScheduleCfg::default()
     }
 
+    /// The schedule's event that matters now is one we were paid for.
+    pub(super) fn paid_now(&self, save: &we::EventSave) -> bool {
+        save.is_paid_now(super::econ::server_now(), &self.cfg)
+    }
+
     /// How the event here stands, for a zone that goes on from it.
     pub(super) fn snap(&self) -> Option<EventSnap> {
         let a = self.active.as_ref().filter(|a| !a.away && a.synced)?;
