@@ -2419,14 +2419,14 @@ impl Game {
                 let f = e.feet();
                 // A shield-bearer facing us: our side slash would push it away from us.
                 let push = V2::new((f.x - me.x).signum() * 100.0, 0.0);
-                (f, e.brain().blocks(push))
+                (f, e.brain().blocks(push), e.is_boss())
             })
-            .min_by(|(a, _), (b, _)| {
+            .min_by(|(a, ..), (b, ..)| {
                 let da = (a.x - me.x).abs() + (a.y - me.y).abs() * 2.0;
                 let db = (b.x - me.x).abs() + (b.y - me.y).abs() * 2.0;
                 da.total_cmp(&db)
             })
-            .or(objective.map(|(p, _)| (p, false)));
+            .or(objective.map(|(p, _)| (p, false, false)));
         // `--down-after` is due: over to the ally who is to revive us.
         let due = self.opts.down_after.is_some_and(|at| s.time >= at) && !s.combat.forced_down;
         let ally = due
@@ -2435,21 +2435,25 @@ impl Game {
                 feet.min_by(|a, b| (*a - me).length().total_cmp(&(*b - me).length()))
             })
             .flatten();
-        let target = ally.map(|p| (p, false)).or(target);
+        let target = ally.map(|p| (p, false, false)).or(target);
         // A bow, an arbalest, a sling: from a distance (`game/ranged.rs`).
         if ally.is_none()
             && let Some(input) = self.ranged_bot(s, dt).or_else(|| self.magic_bot(s, dt))
         {
             return (input, false);
         }
-        let Some((t, shielded)) = target else {
+        let Some((t, shielded, boss)) = target else {
             return (super::bot_input(s.time, s.time - dt), false);
         };
         let dx = t.x - me.x;
         let dy = t.y - me.y;
         // On a scaffold right over it: off the nearer end. (It stood there for good, as near as it could
         // get by x alone, where nothing awake came to it: a bloomspitter rooted under Mossgate Walk's.)
-        s.combat.bot_step_off = s.level.down_to(me, on_floor, t, was_off);
+        // Not for bosses: they come by themselves, and always dropping on their heads beats them
+        // before they have shown every attack.
+        s.combat.bot_step_off = (!boss)
+            .then(|| s.level.down_to(me, on_floor, t, was_off))
+            .flatten();
         if let Some(dir) = s.combat.bot_step_off {
             input.x = dir;
             return (input, false);
