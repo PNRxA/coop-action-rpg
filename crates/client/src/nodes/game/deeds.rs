@@ -378,11 +378,11 @@ impl Game {
     }
 
     pub(super) fn deeds_waved_at(&mut self, s: &Session) {
-        self.deeds.wave_t = Some(s.time as f32);
+        self.deeds.wave_t = Some(s.time);
     }
 
     pub(super) fn deeds_waves(&mut self, s: &Session) {
-        let since = |t: f32| s.time as f32 - t;
+        let since = |t: f32| s.time - t;
         if self
             .deeds
             .wave_t

@@ -238,7 +238,7 @@ fn finished() -> (Account, Character, WorldProgress, WorldDef) {
     let world = world();
     let mut a = Account::default();
     let mut c = Character::new("Vet");
-    for (id, _) in crate::logic::quests::quests().quests.iter() {
+    for id in crate::logic::quests::quests().quests.keys() {
         c.quests.done.insert(id.clone());
     }
     for id in crate::logic::quests::quests().npcs.keys() {
@@ -901,7 +901,7 @@ fn falls_are_measured_from_where_they_began() {
         "nine tiles"
     );
     let ledges = |i: usize| Now {
-        on_floor: i % 40 == 0,
+        on_floor: i.is_multiple_of(40),
         ..fall(i)
     };
     assert!(
@@ -1019,7 +1019,7 @@ fn soles_wear_and_sitting_takes_its_time() {
         [Note::Add("nowhere_to_be", 1)]
     );
     let restless = |i: usize| Now {
-        sitting: i % 100 != 0,
+        sitting: !i.is_multiple_of(100),
         ..sit(i)
     };
     assert!(play(&mut Body::default(), 400, restless).is_empty());
