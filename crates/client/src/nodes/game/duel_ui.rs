@@ -2,9 +2,9 @@
 //! and its rules), the card of a challenge at the right edge, and what the strip on the HUD says.
 
 use coop_protocol::{DuelRules, PlayerId};
-use godot::classes::control::{FocusMode, LayoutPreset, MouseFilter, SizeFlags};
+use godot::classes::control::{LayoutPreset, MouseFilter};
 use godot::classes::text_server::AutowrapMode;
-use godot::classes::{Button, Control, HBoxContainer, Input, Label, PanelContainer, VBoxContainer};
+use godot::classes::{Button, Control, Input, Label, PanelContainer, VBoxContainer};
 use godot::global::HorizontalAlignment;
 use godot::prelude::*;
 
@@ -20,9 +20,6 @@ use crate::nodes::{audio, hands, speech, theme};
 const X: f32 = 640.0 - 190.0 - theme::SCREEN_MARGIN;
 const Y: f32 = 128.0;
 const W: f32 = 190.0;
-/// Standing still this long before the card takes keys.
-const ARM_SECS: f32 = 0.35;
-const STILL_SPEED: f32 = 5.0;
 
 /// A row of the menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -344,47 +341,20 @@ impl Game {
     // The card
     // -----------------------------------------------------------------------------------------
 
-    /// Like a trade's: it waits while we are busy, and takes keys only once we stand still with
-    /// nothing pressed.
+    /// Like a trade's: it waits while we are busy, and never holds us up.
     pub(super) fn duel_card_tick(&mut self, s: &mut Session, dt: f32) {
-        // (First of all: the press that answers is itself one that ends the standing still.)
-        if s.coop.duel.captures_input() && s.coop.duel.menu.is_none() {
-            let ok = just("ui_accept");
-            if (hands::back() || hands::just_pressed("dash")) && !ok {
-                self.duel_answer(s, false);
-                return;
-            } else if hands::just_pressed("jump") || ok {
-                self.duel_answer(s, true);
-                return;
-            }
-        }
         let hidden = self.duel_busy(s);
-        let i = Input::singleton();
-        let pressed = [
-            "move_left",
-            "move_right",
-            "move_up",
-            "move_down",
-            "jump",
-            "attack",
-            "dash",
-        ]
-        .iter()
-        .any(|a| i.is_action_pressed(*a));
-        let pressed = pressed || s.ranged.aiming() || s.magic.aiming();
-        let (vx, floor) = {
-            let p = s.player.bind();
-            (p.velocity().x, p.on_floor())
-        };
+        let shown = !hidden && !self.opts.bot && !s.coop.duel.test.on();
+        let mut keys = std::mem::take(&mut s.coop.duel.keys);
+        let (answer, anew) = keys.tick(s, shown, dt);
         let ui = &mut s.coop.duel;
-        if hidden || pressed || vx.abs() > STILL_SPEED || !floor {
-            ui.still = 0.0;
-        } else {
-            ui.still += dt;
+        ui.keys = keys;
+        if let Some(yes) = answer {
+            self.duel_answer(s, yes);
+            return;
         }
-        let armed = ui.still >= ARM_SECS;
-        if hidden != ui.hidden || armed != ui.armed || std::mem::take(&mut ui.dirty) {
-            (ui.hidden, ui.armed) = (hidden, armed);
+        if std::mem::take(&mut ui.dirty) | anew | (hidden != ui.hidden) {
+            ui.hidden = hidden;
             self.duel_card(s);
         }
     }
@@ -400,11 +370,7 @@ impl Game {
         let (root, _panel, mut col) = frame();
         let title = format!("{} asks you to a duel", ui.with);
         let rules = format!("{}.", capital(&duel::rules_text(r.rules)));
-        let hint = if ui.armed {
-            hint_line(&[("jump", "accept"), ("dash", "no")])
-        } else {
-            "Stand still to answer".to_owned()
-        };
+        let hint = ui.keys.hint("accept", "no");
         col.add_child(&wrapped(&title, theme::COL_ACCENT));
         col.add_child(&wrapped(&rules, theme::text()));
         col.add_child(&wrapped(&hint, theme::dim()));
@@ -415,29 +381,17 @@ impl Game {
             speech::say_as("duel", &text, speech::Priority::Normal);
             ui.card_said.push_str(&hint);
         }
-        let mut btns = HBoxContainer::new_alloc();
-        btns.add_theme_constant_override("separation", 4);
-        let gd = self.to_gd();
-        for (text, yes) in [("Accept", true), ("No", false)] {
-            let mut b = Button::new_alloc();
-            b.set_text(text);
-            // (As on a trade's card: with the focus here, Space would press it in mid-jump.)
-            b.set_focus_mode(FocusMode::NONE);
-            b.set_h_size_flags(SizeFlags::EXPAND_FILL);
-            b.signals()
-                .pressed()
-                .connect_other(&gd, move |g: &mut Self| {
-                    if let Some(mut s) = g.session.take() {
-                        g.duel_answer(&mut s, yes);
-                        g.session = Some(s);
-                    }
-                });
-            btns.add_child(&b);
-        }
+        let press = |g: &mut Self, yes| {
+            if let Some(mut s) = g.session.take() {
+                g.duel_answer(&mut s, yes);
+                g.session = Some(s);
+            }
+        };
+        let btns = ui.keys.buttons(&self.to_gd(), ["Accept", "No"], press);
         col.add_child(&btns);
         s.coop.duel.layer.add_child(&root);
         s.coop.duel.card = Some(root);
-        godot_print!("[duel] card up (keys={})", s.coop.duel.armed);
+        godot_print!("[duel] card up (keys={})", s.coop.duel.keys.ready());
     }
 
     // -----------------------------------------------------------------------------------------
@@ -488,7 +442,7 @@ impl Game {
                 }
             }
             _ => {
-                let secs = a.left.ceil();
+                let secs = ui.board.left_of(who).ceil();
                 let text = match a.phase {
                     duel::COUNTING => format!("{secs:.0}"),
                     duel::FIGHTING => format!("Round {}", a.ends.len() + 1),
@@ -582,6 +536,7 @@ impl Game {
                     .asking
                     .came(PlayerId(1), WHO, 7, rules, true, false);
                 s.coop.duel.dirty = true;
+                s.coop.duel.keys.posed = Some(0.6);
             }
             _ => {}
         }

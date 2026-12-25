@@ -74,6 +74,25 @@ impl Level {
             .min_by(f32::total_cmp)
     }
 
+    /// The way (-1 / 1) for a scripted fighter at `feet` to get down to `foe`, if that is right under
+    /// the floor it stands on. Walking towards it would end over its head: too far away for a blade,
+    /// and nothing drops through a floor. `off`: it was on its way off already. `None`: no need, or none.
+    pub fn down_to(&self, feet: V2, on_floor: bool, foe: V2, off: Option<f32>) -> Option<f32> {
+        // Out of a blade's reach, and nearly overhead.
+        const DEEP: f32 = 40.0;
+        const OVER: f32 = 14.0;
+        let d = foe - feet;
+        if d.y <= DEEP {
+            None
+        } else if !on_floor {
+            off
+        } else if d.x.abs() <= OVER || off.is_some() {
+            self.step_off(feet)
+        } else {
+            None
+        }
+    }
+
     /// Standing at `feet`: which way (-1 / 1) leads off the nearer open end of this floor or
     /// ledge, `None` where both ends run into a wall. Ledges have no drop-through, so someone
     /// who wants to get below one has to walk off it.
@@ -161,5 +180,23 @@ mod tests {
         // The zone's floor runs from wall to wall; in the air there is nothing to step off.
         assert_eq!(l.step_off(at(5.0, 8.0)), None);
         assert_eq!(l.step_off(at(5.0, 1.5)), None);
+    }
+
+    /// The scaffold in Mossgate Walk where the test fighter stood still over a bloomspitter.
+    #[test]
+    fn a_fighter_over_a_foe_walks_off_the_scaffold() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
+        let text = std::fs::read_to_string(dir.join("mossgate_walk.zone")).unwrap();
+        let l = Level::from_zone(&ZoneDef::parse(&text).unwrap());
+        let (me, foe) = (V2::new(473.0, 272.0), V2::new(471.0, 336.0));
+        assert_eq!(l.down_to(me, true, foe, None), Some(-1.0));
+        // On its way it goes on, also in the air, until the foe is in reach.
+        let edge = V2::new(460.0, 272.0);
+        assert_eq!(l.down_to(edge, true, foe, Some(-1.0)), Some(-1.0));
+        assert_eq!(l.down_to(edge, false, foe, Some(-1.0)), Some(-1.0));
+        let low = V2::new(450.0, 300.0);
+        assert_eq!(l.down_to(low, false, foe, Some(-1.0)), None);
+        // One that isn't overhead yet walks on towards it.
+        assert_eq!(l.down_to(V2::new(530.0, 272.0), true, foe, None), None);
     }
 }

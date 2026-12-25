@@ -102,8 +102,11 @@ over it and mouse clicks reach it. Its hint line follows the device you used las
 ## Trading
 
 Ask from the Party window or with Up next to them, then *Trade*; the other player gets an invitation (a chime
-and a card for 20 s (longer with the Access options *Messages stay* and *Time to react*; meanwhile the one who asked can ask somebody else, which withdraws it): Jump accept, Dash decline, or click). The card never holds anybody up: it
-takes keys only once they stand still with nothing pressed, and waits while they are down, in a
+and a card for 20 s (longer with the Access options *Messages stay* and *Time to react*; meanwhile the one who asked can ask somebody else, which withdraws it): Jump held for 0.6 s accepts, Dash held declines, or click). The card never holds anybody up: a tap of the two
+is a jump or a dash as ever, and a hold (it fills the button) answers only when it began standing still for a third of a second with
+nothing pressed; any other press takes it back (`logic/answer.rs`, the same for duels). With Settings -> Access -> Revive on *Tap to
+toggle* (the one-handed layouts have that) it is two taps: the first fills the button in a second, the second one after that answers. It
+waits while they are down, in a
 fight, a trial, a menu or a dialogue, or playing an instrument (which is put away when a trade you
 asked for opens). If you ask each other, the trade opens.
 

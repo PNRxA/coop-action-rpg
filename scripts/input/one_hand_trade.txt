@@ -1,11 +1,18 @@
 # Smoke stage "market-one-hand", second part: Bravo (--trade-test) asks to trade; no, and when asked again yes, coins by
-# taps, and out of the window. With the left half of a gamepad.
+# taps, and out of the window. With the left half of a gamepad (whose
+# layout has taps in place of holds: the first fills the button, the second answers).
 layout Left half (gamepad)
 wait 6
 log no
 pad 14
+wait 1.4
+pad 14
+wait 0.6
+axis 0 -1.0 0.7
 wait 8
 log yes
+pad 9
+wait 1.4
 pad 9
 wait 0.8
 log coins

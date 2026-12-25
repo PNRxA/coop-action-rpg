@@ -158,7 +158,7 @@ what another preset that is on wants too. "Reset page" on Quick start puts back 
 | Hold to keep attacking | Off / On | Attack repeats while held; the special is on *Charged attack* then. |
 | Keep running | Off / On | A tap of a direction runs on until the next one, Down, a blow or spikes right ahead. |
 | Jump | Hold for higher / Always full | |
-| Aim, Ability modifier, Ping wheel, Revive, Fishing reel | Hold / Tap to toggle | Prompts and toasts say "Tap" or "Hold" to match. With Ability modifier on Tap, Sharp and the octave buttons of an instrument stay on until tapped again. |
+| Aim, Ability modifier, Ping wheel, Revive, Fishing reel | Hold / Tap to toggle | Prompts and toasts say "Tap" or "Hold" to match. Revive goes for invitations to trade or duel too (two taps, the second once the button is full). With Ability modifier on Tap, Sharp and the octave buttons of an instrument stay on until tapped again. |
 | **Assist** | | Only you; rewards stay the same; nobody is told. In full: [GAMEPLAY.md](GAMEPLAY.md#assist-options). |
 | Damage taken | 100 / 75 / 50 / 25 / 10 % | What blows cost you. |
 | Hazards and falls | 100 / 50 / 0 % | At 0 % you are still put back on safe ground. |
