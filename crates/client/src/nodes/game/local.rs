@@ -316,6 +316,11 @@ impl Game {
             z.tick(dt, clock);
             z.states(true)
         };
+        // (Who has just come may have done something already.)
+        for st in &states {
+            self.dev_adopt_enemy(s, st);
+            self.rare_adopt(s, st);
+        }
         self.zone_settles(s);
         self.zone_states(s, &states, now, false);
     }
