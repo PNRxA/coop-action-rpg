@@ -5781,7 +5781,8 @@ stage_duel-input() {
   wait "$A"
   stop_client "$B"
   grep -q "\[duel\] card up (keys=true)" "$L" || fail "the card never took keys"
-  grep -q "\[duel\] accepted #" "$L" || fail "(A) did not accept"
+  answers_nothing "$L" mashing mashed "\[duel\] \(accepted\|no to\) "
+  grep -q "\[duel\] accepted #" "$L" || fail "(A) held did not accept"
   grep -q "\[duel\] over: Lost" "$L" || fail "the gamepad did not give up"
   grep -q "\[duel\] rules: " "$L" || fail "the D-pad changed no rule"
   no_errors "$L" || fail "errors in Pat's gamepad run"
@@ -6151,6 +6152,15 @@ stage_coop-input() {
   no_errors "$D/ib.log" || fail "errors in Bravo"
 }
 
+# Between two marks of input script log $1 a tap of Jump was a jump and nothing ($4) was answered.
+answers_nothing() { # log from to pattern
+  local part
+  part=$(sed -n "/\[input\] $2/,/\[input\] $3/p" "$1")
+  [ "$(echo "$part" | wc -l)" -gt 5 ] || fail "nobody mashed"
+  ! echo "$part" | grep "$4" || fail "taps of Jump and Dash answered the card"
+  echo "$part" | grep "state jumped:" | grep -qv "pos=[0-9]*,400 " || fail "a tap of Jump was no jump while the card was up"
+}
+
 stage_trade-music() {
   start_server
   local C=(--connect="$URL" --world=ci --zone=hub --invulnerable) L="$D/pat.log"
@@ -6173,7 +6183,9 @@ stage_trade-music() {
   [ -n "$ASKED" ] && [ -n "$PLAYED" ] && [ -n "$AWAY" ] && [ -n "$YES" ] || fail "a step is missing"
   [ "$ASKED" -lt "$PLAYED" ] || fail "the invitation did not come before the notes"
   [ "$AWAY" -lt "$YES" ] || fail "a note accepted the trade"
-  grep -q "\[trade\] declined" "$L" && fail "a note declined the trade"
+  answers_nothing "$L" mashing "state mashed" "\[trade\] \(accepted\|declined\) "
+  sed -n '1,/\[input\] mashing/p' "$L" | grep -q "\[trade\] declined" && fail "a note declined the trade"
+  sed -n '/state mashed/,/\[input\] refused/p' "$L" | grep -q "\[trade\] declined #" || fail "Dash held did not decline"
   grep -q "\[speech\] trade | .*key open the trade" "$L" || fail "how to answer the invitation was not read aloud"
   no_errors "$L" || fail "errors in Pat"
   no_errors "$D/bravo.log" || fail "errors in Bravo"
