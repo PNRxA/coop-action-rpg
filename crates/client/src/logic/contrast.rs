@@ -139,6 +139,19 @@ pub fn free_places(z: &ZoneDef, taken: &[Rect], n: usize) -> Vec<V2> {
     out
 }
 
+/// Whether a fight has come far enough for its picture, `secs` after the boss began to attack: something flies
+/// and something is marked, or after a while whatever there is.
+pub fn enough(secs: f32, shots: usize, marks: usize, winds_up: bool) -> bool {
+    let all = shots + marks + usize::from(winds_up);
+    match secs {
+        ..=1.0 => false,
+        ..=8.0 => shots > 0 && marks > 0,
+        ..=14.0 => all > 1,
+        ..=20.0 => all > 0,
+        _ => true,
+    }
+}
+
 /// A view: its middle, and which of the boxes it is for.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Shown {
@@ -292,6 +305,15 @@ mod tests {
         assert_eq!(boxes[0], Rect::new(0.0, 100.0, 30.0, 40.0));
         let n: usize = views(&boxes, size).iter().map(|v| v.boxes.len()).sum();
         assert_eq!(n, 3);
+    }
+
+    #[test]
+    fn a_fight_is_pictured_at_its_fullest_but_not_waited_for_for_ever() {
+        assert!(!enough(0.5, 3, 3, true));
+        assert!(enough(2.0, 1, 1, false) && !enough(2.0, 4, 0, true));
+        assert!(enough(9.0, 1, 0, true) && !enough(9.0, 0, 1, false));
+        assert!(enough(15.0, 0, 0, true) && !enough(15.0, 0, 0, false));
+        assert!(enough(21.0, 0, 0, false));
     }
 
     #[test]

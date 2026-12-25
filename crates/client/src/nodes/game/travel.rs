@@ -2942,17 +2942,7 @@ impl Game {
                     }
                 }
             } else if matches!(e.kind_key(), "wicklure" | "knelljelly") {
-                // Drowned lights: the lure on its post, the bell as it swells.
-                let k = if b.winding_up() { 0.9 } else { 0.5 };
-                l.push(
-                    lighting::Source::new(
-                        gv(e.center()),
-                        Color::from_rgba(0.88, 1.0, 0.5, 1.0),
-                        k,
-                        lighting::LightSize::Small,
-                    )
-                    .flicker(0.05),
-                );
+                l.push(Self::drowned_light(&e));
             } else if e.kind_key() == "cinderpot" {
                 l.push(
                     lighting::Source::new(
@@ -2976,6 +2966,18 @@ impl Game {
         l.set_mood(mood);
         let props = s.zone.props.as_ref();
         l.update(view, dt, |i| props.is_some_and(|p| p.lit(i)));
+    }
+
+    /// Drowned lights: the lure on its post, the bell as it swells.
+    pub(super) fn drowned_light(e: &crate::nodes::enemy::EnemyNode) -> lighting::Source {
+        let k = if e.brain().winding_up() { 0.9 } else { 0.5 };
+        lighting::Source::new(
+            gv(e.center()),
+            Color::from_rgba(0.88, 1.0, 0.5, 1.0),
+            k,
+            lighting::LightSize::Small,
+        )
+        .flicker(0.05)
     }
 
     fn tick_tour(&mut self, s: &mut Session, dt: f32) {
