@@ -55,6 +55,7 @@ impl Kind {
             "fathom_reach" | "fathom_cover" | "fathom_haul" => (Kind::Boss, 3.0),
             "fathom_shed" => (Kind::Hazard, 1.5),
             "fathom_lamp_low" => (Kind::Hazard, 3.0),
+            "keeper_sheet_up" => (Kind::Boss, 2.5),
             e if e.ends_with("_roar") || e.ends_with("_wake") => (Kind::Boss, 3.0),
             _ => return None,
         })

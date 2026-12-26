@@ -88,7 +88,8 @@ impl Biome {
             Biome::Ruins => Surface::Moss,
             Biome::Crystal => Surface::Crystal,
             Biome::Foundry => Surface::Metal,
-            Biome::Gale | Biome::Tide | Biome::Dusk | Biome::Eaves => Surface::Stone,
+            Biome::Gale | Biome::Tide | Biome::Dusk => Surface::Stone,
+            Biome::Eaves => Surface::Wood,
         }
     }
 }
@@ -100,6 +101,7 @@ pub enum Surface {
     Moss,
     Crystal,
     Metal,
+    Wood,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

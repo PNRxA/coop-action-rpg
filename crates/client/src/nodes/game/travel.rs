@@ -2781,12 +2781,13 @@ impl Game {
                 });
             }
             if e.is_boss() {
-                use crate::logic::enemy_ai::{beacon, scales};
+                use crate::logic::enemy_ai::{beacon, keeper, scales};
                 use lighting::BossLight;
                 let light = match b.def.ai.boss.style.as_str() {
                     "wraith" => BossLight::Kiln,
                     "beacon" => BossLight::Beacon,
                     "scales" => BossLight::Scales,
+                    "keeper" => BossLight::NightLight,
                     _ => BossLight::Lantern,
                 };
                 if b.fight_active() {
@@ -2803,6 +2804,16 @@ impl Game {
                     BossLight::Beacon if beacon::lamp_open(b) => (lime, 1.15),
                     BossLight::Beacon => (lime, 0.7 + 0.08 * f32::from(b.phase)),
                     // Its eye: shut asleep, wide open while the arena is tipped.
+                    // A night-light in its ribs: a glimmer through the sheet until that is off, or parted.
+                    BossLight::NightLight => {
+                        let k = match b.phase {
+                            0 => 0.2,
+                            _ if keeper::tangled(b) => 1.15,
+                            3 => 0.95,
+                            p => 0.3 + 0.1 * f32::from(p),
+                        };
+                        (Color::from_rgba(1.0, 0.9, 0.62, 1.0), k)
+                    }
                     BossLight::Scales => {
                         let k = match b.phase {
                             0 => 0.25,
@@ -2816,6 +2827,7 @@ impl Game {
                 let at = match light {
                     BossLight::Beacon => beacon::lamp(b, e.feet()),
                     BossLight::Scales => scales::eye(b, e.feet()),
+                    BossLight::NightLight => keeper::light(b, e.feet()),
                     _ => e.center(),
                 };
                 l.push(

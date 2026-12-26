@@ -22,6 +22,7 @@ struct World {
     ledges: Vec<(f32, f32, f32)>,
     pit: Option<(f32, f32)>,
     shots: Vec<Projectile>,
+    clock: f64,
 }
 
 impl World {
@@ -35,6 +36,7 @@ impl World {
             ledges: Vec::new(),
             pit: None,
             shots: Vec::new(),
+            clock: 0.0,
         }
     }
 
@@ -64,6 +66,8 @@ impl World {
             .map(|(a, b, h)| Rect::new(*a, -h, b - a, 16.0))
             .collect();
         let mut s = Sense::new(DT, self.pos, targets);
+        self.clock += f64::from(DT);
+        (s.clock, s.time) = (self.clock, self.clock);
         s.footing = b.def.needs_footing().then_some(Footing {
             solids: &ground,
             platforms: &ledges,
@@ -539,7 +543,7 @@ fn boss_minute(key: &str, phase: u8, from: V2, walls: (f32, f32), shot: bool) ->
 
 /// The safest ranged spots of the real arenas (zone files), relative to the boss's home:
 /// far corners, side ledges, top ledges.
-const ARENAS: [(&str, (f32, f32), [V2; 4]); 5] = [
+const ARENAS: [(&str, (f32, f32), [V2; 4]); 6] = [
     (
         "colossus",
         (-248.0, 344.0),
@@ -588,6 +592,16 @@ const ARENAS: [(&str, (f32, f32), [V2; 4]); 5] = [
             V2::new(-260.0, -48.0),
             V2::new(-310.0, -96.0),
             V2::new(300.0, -96.0),
+        ],
+    ),
+    (
+        "caretaker",
+        (-344.0, 344.0),
+        [
+            V2::new(330.0, 0.0),
+            V2::new(-290.0, -48.0),
+            V2::new(-20.0, -96.0),
+            V2::new(250.0, -96.0),
         ],
     ),
 ];
