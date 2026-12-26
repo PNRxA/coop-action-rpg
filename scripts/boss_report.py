@@ -101,7 +101,12 @@ def main():
         return hurts(a[1:])
     boss, party, seed, *logs = a
     # Every client sees the same fights: the one that saw most of them counts.
-    fights, end = max((attempts(read(p)) for p in logs), key=lambda r: (len(r[0]), r[1]))
+    # The log that saw the most fights; of equals, one that saw the win. (Who strikes the last blow sees
+    # the boss fall at once, and its pilot may quit before the zone's word on it arrives.)
+    fights, end = max(
+        (attempts(read(p)) for p in logs),
+        key=lambda r: (len(r[0]), any(f[2] == "won" for f in r[0]), r[1]),
+    )
     won = next((f for f in fights if f[2] == "won"), None)
     tries = fights.index(won) + 1 if won else len(fights)
     best = 0.0 if won else min((f[3] for f in fights), default=100.0)
