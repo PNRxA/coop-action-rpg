@@ -115,7 +115,7 @@ Goals: solo typical gear 2 to 6 attempts and a winning fight of 4 to 5.5 minutes
 | 69 | `tallboy` | The Tallboy | `lumber_room` | a chest of drawers; pulls out one drawer after another: each open drawer is a step to stand on and its soft place, the top one empties itself on the floor |
 | 73 | `halfpast` | Half-Past | `clock_case` | a pendulum with a face; it swings wall to wall on the beat and is only slow at the ends: strike it there; it never stops, but every blow on the beat shortens its swing |
 
-Rare: 105 `silverfish` Silverfish (*flee*), 106 `buttonjar` Button Jar (*hide*), 107 `dinnergong` Dinner Gong (*call*).
+Rare: 98 `silverfish` Silverfish (*flee*), 99 `buttonjar` Button Jar (*hide*), 105 `dinnergong` Dinner Gong (*call*).
 
 ## People
 
@@ -138,5 +138,33 @@ Rare: 105 `silverfish` Silverfish (*flee*), 106 `buttonjar` Button Jar (*hide*),
 Sides: `spring_cleaning` (Nan, combat with swathes), `odd_buttons` (Whisk, Scrounging; companion Tuffet), `the_lumber_room` (Nan; the secret room and the Tallboy, once the others are done; title),
 `beeswax` (Fen, Foraging), `good_timber` (Nell, Delving), `on_the_stroke` (Hask, quarterjacks, optional co-op).
 
+## Decisions
+
+- Nothing before act 7 changes: darker worlds and Old Fathom still open with the end of act six (`STORY_ENDS`, `GATE_BOSS` stay).
+- The door out of the Great Balance is `gate clear` in the *right* wall on the floor row, so that no stored id moves (it becomes `gate1`).
+- The loot cap follows the last boss's zone, so drops go on past level 66.
+
 ## Numbers
 
+| What | Ids |
+| --- | --- |
+| Attacks | 69 Tumble, 70 Cap, 71 Drop, 72 Billow, 73 Run, 74 Pins, 75 Jab, 76 Strike, 77 Shoulder; the Caretaker's 78 Sweep, 79 Beat, 80 Reach (its Cap), 81 Cover, 82 Shake, 83 TurnOut, 84 SpringClean |
+| Projectiles | 72 `chime_ring` (ground), 73 `pin`, 74 `mothball` (lobbed), 75 `dust_roll` (ground), 76 `beat_wave` (ground), 77 and up the mini-bosses' |
+| Trophies (drops) | 991 Dust Skein, 992 Douser's Cone, 993 Linen Hem, 994 Castor Wheel, 995 Bent Pins, 996 Jack's Hammer, 997 Tallboy Handle, 998 Caretaker's Key |
+| Gathered (node tier 10, level 50) | 1006 Heartwood (`heartwood_beam`), 1020 Beeswort (`beeswort`), 1038 Bone Button (`button_tin`), fish 1043 Rafter Bream and 1044 Dustfin (`rain_bath`) |
+| Refined | 1114 Waxed Heartwood |
+| Meals, tonic, bomb | 1215 Bream in Paper, 1216 Dustfin Toast, feast 1226 The Long Breakfast; tonic 1305 Beeswax Cordial; bomb 1327 Pin Bomb |
+| Notes | 1362 Daybright Arms, 1363 The Long Breakfast |
+| Tier VII **Daybright**: melee | 1481-1488 (short blade, long blade, maul, pike, dagger, hatchet, staff, scythe) |
+| ranged, magic | 1489 bow, 1490 arbalest, 1491 sling; 1492 wisplamp, 1493 spindle, 1494 censer; looks 95-100 |
+| armour | 1551 hood, 1552 coat, 1553 leggings, 1554 cloak |
+| Relics (item = 700 + num) | 60 Wake Taper (longer burning lamps you lit, damage in a light), 61 Dust Cloth, 62 Pin Cushion, 63 Bellman's Beat, 64 Landing Light, 65 Night-Light (boss); mini-bosses' 66 and up, their gear 1617 and up |
+| Companions | 24 `tuffet` Tuffet (a footstool that follows; Whisk's `odd_buttons`), 25 `nightlight` Glim (a night-light on two feet; boss) |
+| Looks | set `housekeeper`: headgear 58, top 57, bottom 36, cape 41, hip 21; set `caretaker` (boss): headgear 59, top 58, cape 42, face_acc 21 |
+| Furnishings | 98 `sheeted_chair`, 99 `landing_light`; the boss's trophy 6, compendium trophy 36 |
+| Titles | `nightlight` Nightlight (story), `kept_in_use` Still In Use (`the_lumber_room`) |
+| Trial | kind 3, letter `b`: **Borrowed Light** ([TRIALS.md](TRIALS.md)) |
+| Sounds (events) | `light_on light_going lamp_wake lamp_out lamp_cap`; `dustkin_gather dustkin_roll dustkin_death douser_step douser_cap douser_drop douser_death swathe_breath swathe_billow swathe_fall swathe_death castor_run castor_bounce castor_tip castor_death pincushion_swell pincushion_pins pincushion_death quarterjack_raise quarterjack_strike quarterjack_death`; `keeper_wake keeper_sweep keeper_beat keeper_cap keeper_sheet_up keeper_sheet_fall keeper_shake keeper_clean keeper_unveil keeper_death`; `ambience_eaves` |
+| Music | `exploration_eaves`, `boss_caretaker` |
+
+Skills and Combat stop at 50 as before. Zones run to 74, drops to item level 76; Daybright is worn at Combat 50 and made at item level 66.
