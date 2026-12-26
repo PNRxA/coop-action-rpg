@@ -204,7 +204,9 @@ Sides: `spring_cleaning` (Nan, combat with swathes), `odd_buttons` (Whisk, Scrou
 | armour | 1551 hood, 1552 coat, 1553 leggings, 1554 cloak |
 | Relics (item = 700 + num) | 60 Wake Taper (longer burning lamps you lit, damage in a light), 61 Dust Cloth, 62 Pin Cushion, 63 Bellman's Beat, 64 Landing Light, 65 Night-Light (boss); mini-bosses' 66 and up, their gear 1617 and up |
 | Companions | 24 `tuffet` Tuffet (a footstool that follows; Whisk's `odd_buttons`), 25 `nightlight` Glim (a night-light on two feet; boss) |
-| Looks | set `housekeeper`: headgear 58, top 57, bottom 36, cape 41, hip 21; set `caretaker` (boss): headgear 59, top 58, cape 42, face_acc 21 |
+| Looks | set `housekeeper`: headgear 58, top 57, bottom 36, cape 41, hip 21; set `caretaker` (boss): headgear 59, top 58, cape 42, face_acc 21 (`redraw/doll_eaves.py`; Daybright's armour shows the housekeeper's: 58, 57, 36, 41) |
+| Story dye | `first_morning` First Morning, rgb 226 208 238, from `still_in_use`: hyacinth with the morning on it (a dye is one colour, and plain butter would be Tallowlight again) |
+| Icons | materials `mat_dust_skein mat_dousers_cone mat_linen_hem mat_castor_wheel mat_bent_pins mat_jacks_hammer mat_tallboy_handle mat_caretakers_key ore_heartwood herb_beeswort mat_bone_button fish_rafter_bream fish_dustfin bar_heartwood`; `meal_bream_paper meal_dustfin_toast feast_long_breakfast tonic_beeswax bomb_pin`; `gear_daybright_{shortblade,longblade,maul,pike,dagger,hatchet,staff,scythe,bow,arbalest,sling,wisplamp,spindle,censer,hood,coat,leggings,cloak}` (all by name: the bows and focuses too need an `icon`, there is no `weapon_95`); `relic_{wake_taper,dust_cloth,pin_cushion,bellmans_beat,landing_light,night_light,frayed_tassel,borrowed_teaspoon}`; `gear_mini_{wingchair,tallboy,halfpast}` |
 | Furnishings | 98 `sheeted_chair`, 99 `landing_light`; the boss's trophy 6, compendium trophy 36 |
 | Titles | `nightlight` Nightlight (story), `kept_in_use` Still In Use (`the_lumber_room`) |
 | Trial | kind 3, letter `b`: **Borrowed Light** ([TRIALS.md](TRIALS.md)) |
