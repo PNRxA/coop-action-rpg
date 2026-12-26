@@ -35,7 +35,7 @@ legend c prop pendulum
 place 77 35 shaft 14 16 15 0 9
 place 114 40 shaft 15 14 15 7 9
 place 33 34 node button_tin
-place 86 49 node beeswort
+place 93 49 node beeswort
 place 108 40 node heartwood_beam
 place 61 65 node rain_bath
 // The good chair in the good parlour. Look, by all means.
