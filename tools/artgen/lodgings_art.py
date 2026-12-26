@@ -263,6 +263,12 @@ FURNISHINGS = [
      "A slab of the landing that it leaned on for a moment. It fits nobody's thumb."),
     ("lost_door", "Lost Door", "Curios", 3, 6, "floor", 2, None, (255, 214, 130, 1), "giant:lost_door", 0,
      "Somebody's front door. It leads to a wall, and now and then somebody knocks."),
+    # The Eaves (act 7).
+    ("sheeted_chair", "Sheeted Chair", "Seating", 3, 4, "floor", 2, "seat", None,
+     C("anvilwork", "forge", 50, [[1114, 1], [1038, 3], [1006, 1]], 200), 0,
+     "There is a chair under it. Probably. You may sit on it either way."),
+    ("landing_light", "Landing Light", "Trophies", 3, 5, "floor", 2, None, (255, 226, 150, 2),
+     "boss:caretaker", 0, "Left on. There is a note about it in a very tidy hand."),
 ]
 
 WALL_STYLES = ["Lamplit Plaster", "Oak Panelling", "Blue Stripe Paper", "Old Stone", "Moss Damask", "Plum Velvet"]

@@ -254,4 +254,22 @@ NAPS = {
         "2433444423..",
         "3.1222233.44",
         ".444422244.3"], 2, 8, (8, 13), (11, 4)),
+    # legs tucked in, fringe on the floor: a cushion, for once
+    "tuffet": nap([
+        "...55s55....",
+        ".444s4B4s55.",
+        "34s444s444s5",
+        "3s4444s4444s",
+        "33s3KK3KKs44",
+        "qrqrrqrrqrrr",
+        ".q.r.q.r.q.r"], 2, 9, (8, 13), (12, 3), skip="B"),
+    # turned right down, its shade pulled over its eyes
+    "nightlight": nap([
+        ".....rq.....",
+        "...qrrrrt...",
+        "..pqqrrrtt..",
+        "..phyooyHH..",
+        "..ghKKgKKH..",
+        "..pggyygHq..",
+        ".ppqqrrrttt."], 2, 8, (8, 13), (12, 2), low=LOW | {"g": "x", "h": "x", "H": "X", "o": "x", "y": "X", "w": "o"}, skip="r") ,
 }
