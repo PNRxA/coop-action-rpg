@@ -224,6 +224,9 @@ fn view_cmd(g: &mut Game, s: &mut Session, a: &Args) -> Out {
 
 fn freecam(g: &mut Game, s: &mut Session, a: &Args) -> Out {
     let on = a.toggle("on", g.dev.debug.free.is_some());
+    if on && g.photo_is_open() {
+        return Err("freecam: photo mode has the camera".into());
+    }
     if on && g.dev.debug.free.is_none() {
         let pos = crate::nodes::lv(s.combat.camera.get_global_position());
         s.combat.camera.bind_mut().set_free(Some((pos, 1.0)));
@@ -581,10 +584,17 @@ impl Game {
         }
     }
 
+    /// The free camera or a layer of the debug view is on.
+    pub(in crate::nodes::game) fn dev_view_is_on(&self) -> bool {
+        self.dev.debug.free.is_some() || self.dev.debug.view.layers.any()
+    }
+
     /// The HUD is off and nothing that needs its layers is open.
     pub(in crate::nodes::game) fn dev_hud_hidden(&self) -> bool {
         self.dev.debug.hud_off
             && !self.menu_is_open()
+            // (Photo mode puts it away by itself.)
+            && !self.photo_is_open()
             && self.session.as_ref().is_none_or(|s| {
                 !(s.zone.overlay_open()
                     || s.quests.dialogue_open()

@@ -28,6 +28,7 @@ use crate::logic::compose::{Done, Job, JobLayer, Pixels, Pool, Src, run_job, str
 use crate::logic::paperdoll::{
     AnimSheet, LayerSpec, RenderLayer, placeholder_rects, render_layers, stance_row,
 };
+use crate::logic::photo::Pose;
 
 /// Placeholder weapon pivot (the hand), relative to the feet anchor.
 const WEAPON_HAND: Vector2 = Vector2::new(5.0, -26.0);
@@ -574,6 +575,18 @@ pub fn variant_count(slot: Slot) -> u16 {
         .max(crate::logic::paperdoll::placeholder_variants(slot))
 }
 
+/// A picture held for a photo.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Posed {
+    pub pose: Pose,
+    /// Which picture of it.
+    pub moment: u32,
+    /// The weapon is thrown, not drawn (`Pose::Aim`).
+    pub throw: bool,
+    /// `None`: as the character looks.
+    pub facing: Option<i8>,
+}
+
 #[derive(GodotClass)]
 #[class(base = Node2D, init)]
 pub struct AppearanceRig {
@@ -603,6 +616,8 @@ pub struct AppearanceRig {
     line: super::outline::SpriteOutline,
     /// An instrument in hand (`nodes/music_fx.rs`): it says which frame the body shows.
     held: Option<super::music_fx::Held>,
+    /// Photo mode's pose, shown in place of everything else.
+    posed: Option<Posed>,
 }
 
 #[godot_api]
@@ -903,9 +918,56 @@ impl AppearanceRig {
     pub fn set_facing(&mut self, facing: i8) {
         if facing != 0 && facing != self.facing {
             self.facing = facing;
-            self.base_mut()
-                .set_scale(Vector2::new(f32::from(facing), 1.0));
+            self.turn();
         }
+    }
+
+    fn turn(&mut self) {
+        let facing = self.posed.and_then(|p| p.facing).unwrap_or(self.facing);
+        self.base_mut()
+            .set_scale(Vector2::new(f32::from(facing), 1.0));
+    }
+
+    pub fn set_photo(&mut self, posed: Option<Posed>) {
+        if self.posed != posed {
+            self.posed = posed;
+            self.turn();
+            self.apply_frame();
+        }
+    }
+
+    /// The row of the sheet that shows `pose`, and its picture.
+    fn pose_frame(&self, pose: Pose, moment: u32, throw: bool) -> Option<(&str, u32)> {
+        use crate::logic::ranged::{POSE_THROW, pose_row};
+        match pose {
+            Pose::Own => None,
+            Pose::Anim(AnimState::Idle) => Some((stance_row(self.stance), moment)),
+            Pose::Anim(a) => Some((crate::logic::paperdoll::anim_name(a), moment)),
+            Pose::Aim => {
+                let aim = 1 | (moment as u8 & 3) << 3 | if throw { POSE_THROW } else { 0 };
+                let p = pose_row(AnimState::Idle, aim)?;
+                Some((p.row, p.frame.unwrap_or(0)))
+            }
+        }
+    }
+
+    /// A photo holds it.
+    pub fn posed(&self) -> bool {
+        self.posed.is_some()
+    }
+
+    /// How many pictures `pose` has.
+    pub fn moments(&self, pose: Pose, throw: bool) -> u32 {
+        self.pose_frame(pose, 0, throw)
+            .and_then(|(row, _)| self.sheet.get(row))
+            .map_or(0, |a| a.frames)
+    }
+
+    fn posed_frame(&self) -> Option<u32> {
+        let p = self.posed?;
+        let (row, frame) = self.pose_frame(p.pose, p.moment, p.throw)?;
+        let a = self.sheet.get(row)?;
+        Some(a.row * self.sheet.columns + frame.min(a.frames.saturating_sub(1)))
     }
 
     pub fn advance(&mut self, dt: f32) {
@@ -957,7 +1019,8 @@ impl AppearanceRig {
             h.set_shown(playing);
         }
         let frame = self
-            .held_frame()
+            .posed_frame()
+            .or_else(|| self.held_frame())
             .or_else(|| self.aim_frame())
             .unwrap_or_else(|| self.sheet.frame_index_named(self.row_name(), self.anim_t))
             as i32;

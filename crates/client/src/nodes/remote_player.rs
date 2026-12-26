@@ -6,6 +6,7 @@ use godot::classes::{Label, Node2D, Polygon2D, ShaderMaterial};
 use godot::prelude::*;
 
 use super::appearance_rig::AppearanceRig;
+use super::display::part;
 use super::fx::{flash_material, inherit_material, set_flash};
 use super::{gv, rect_points};
 use crate::logic::interp::InterpBuffer;
@@ -126,6 +127,11 @@ impl RemotePlayer {
         bar_root.set_material(&ui);
         back.set_use_parent_material(true);
         fill.set_use_parent_material(true);
+        for n in [&mut label, &mut title] {
+            n.set_visibility_layer(part::NAMES);
+        }
+        bar_root.set_visibility_layer(part::NAMES);
+        self.base_mut().set_visibility_layer(part::OTHERS);
         // Hidden until the first snapshot places the puppet.
         self.base_mut().set_visible(false);
         self.base_mut().add_child(&rig);

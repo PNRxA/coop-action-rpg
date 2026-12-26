@@ -235,6 +235,7 @@ impl Companion {
             super::theme::apply(&mut l);
             super::theme::use_outline_font(&mut l);
             l.set_material(&super::lighting::unshaded_material());
+            l.set_visibility_layer(super::display::part::NAMES);
             self.base_mut().add_child(&l);
             self.label = Some(l);
         }

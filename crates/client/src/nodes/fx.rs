@@ -18,6 +18,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
+use super::display::part;
 use super::gv;
 use crate::logic::feel::{damage_number_rise, damage_text};
 use crate::logic::math::V2;
@@ -912,6 +913,7 @@ impl FxLayer {
         }
         root.set_scale(Vector2::new(scale, scale));
         root.set_position(start);
+        root.set_visibility_layer(part::NEVER);
         self.add("damage_number", root, life, Motion::Rise { start, rise });
         true
     }
@@ -969,6 +971,7 @@ impl FxLayer {
         let jitter = ((amount * 37) % 9 - 4) as f32;
         let start = gv(pos) + Vector2::new(jitter, 0.0);
         root.set_position(start);
+        root.set_visibility_layer(part::NEVER);
         if crit {
             root.set_scale(Vector2::new(1.0, 1.0));
         }
@@ -1021,6 +1024,7 @@ impl FxLayer {
         }
         root.add_child(&l);
         root.set_position(gv(pos).round());
+        root.set_visibility_layer(part::NAMES);
         self.add(
             "ping",
             root,

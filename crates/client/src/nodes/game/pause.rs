@@ -2,10 +2,12 @@
 //! (`game/stuck.rs`), return to title, quit. Solo play pauses the simulation while it is open; in co-op the world keeps running
 //! (`Game::sim_paused`).
 
-use godot::classes::control::{LayoutPreset, MouseFilter};
+use godot::builtin::Side;
+use godot::classes::control::{LayoutPreset, MouseFilter, SizeFlags};
 use godot::classes::text_server::AutowrapMode;
 use godot::classes::{
-    Button, CenterContainer, ColorRect, Control, Label, PanelContainer, VBoxContainer,
+    Button, CenterContainer, ColorRect, Control, HBoxContainer, Label, PanelContainer,
+    VBoxContainer,
 };
 use godot::global::HorizontalAlignment;
 use godot::prelude::*;
@@ -18,6 +20,8 @@ use crate::nodes::{glyphs, theme, ui};
 const DEV_ENTRY: &str = "Developer tools";
 const ACCESS_ENTRY: &str = "Accessibility";
 const STUCK_ENTRY: &str = "I'm stuck";
+const HELP_ENTRY: &str = "Help";
+const PHOTO_ENTRY: &str = "Photo mode";
 /// Width of the rows (and of what is written under one).
 const ROW_W: f32 = 150.0;
 
@@ -165,7 +169,7 @@ impl Game {
                     p.by_access = true;
                 }
             }),
-            ("Help", |g| g.open_help()),
+            (HELP_ENTRY, |g| g.open_help()),
             (STUCK_ENTRY, |g| g.stuck_go()),
             (DEV_ENTRY, |g| {
                 g.close_pause();
@@ -177,13 +181,36 @@ impl Game {
         let mut dev = None;
         let mut access = None;
         let mut stuck = None;
+        let mut help: Option<Gd<Button>> = None;
         for (text, f) in items {
             let mut b = ui::button(text);
             b.set_custom_minimum_size(Vector2::new(ROW_W, 18.0));
             b.signals()
                 .pressed()
                 .connect_other(&gd, move |g: &mut Self| f(g));
-            col.add_child(&b);
+            if text == HELP_ENTRY {
+                // (Side by side: online there is no room for one row more.)
+                let half = Vector2::new((ROW_W - 4.0) / 2.0, 18.0);
+                let mut photo = ui::button(PHOTO_ENTRY);
+                photo
+                    .signals()
+                    .pressed()
+                    .connect_other(&gd, |g: &mut Self| {
+                        g.close_pause();
+                        g.photo_open();
+                    });
+                let mut both = HBoxContainer::new_alloc();
+                both.add_theme_constant_override("separation", 4);
+                for h in [&mut b, &mut photo] {
+                    h.set_custom_minimum_size(half);
+                    h.set_h_size_flags(SizeFlags::EXPAND_FILL);
+                    both.add_child(&*h);
+                }
+                col.add_child(&both);
+                help = Some(b.clone());
+            } else {
+                col.add_child(&b);
+            }
             if text == DEV_ENTRY {
                 b.set_visible(self.dev_enabled());
                 dev = Some(b.clone());
@@ -213,6 +240,12 @@ impl Game {
         root.add_child(&center);
         if let Some(layer) = &mut self.ui_layer {
             layer.add_child(&root);
+        }
+        // (Up and down go by Help, the photo mode is beside it.)
+        if let (Some(h), Some(above), Some((below, _))) = (&help, &mut access, &mut stuck) {
+            let (down, up) = (above.get_path_to(h), below.get_path_to(h));
+            above.set_focus_neighbor(Side::BOTTOM, &down);
+            below.set_focus_neighbor(Side::TOP, &up);
         }
         if let Some(mut b) = first {
             b.call_deferred("grab_focus", &[]);
