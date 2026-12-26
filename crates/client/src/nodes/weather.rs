@@ -63,6 +63,8 @@ const SPORES: [i32; 3] = [0, 1, 2];
 const FLAKES: [i32; 2] = [3, 4];
 const SLIVERS: [i32; 2] = [5, 6];
 const LEAF: i32 = 7;
+/// What still glows at the edge of a flake of ash.
+const EMBER: [f32; 3] = [1.0, 0.5, 0.2];
 
 /// 0 to 1 out of a seed and a number.
 fn rnd(seed: u32, k: i32) -> f32 {
@@ -94,7 +96,8 @@ impl Tones {
         Self {
             drop: lifted(mixed(l.drip_tone, l.mist_tone, 0.35), 0.95),
             spore: lifted(l.mote_tone, 1.0),
-            ash: mixed([0.74, 0.72, 0.74], lifted(l.mist_tone, 0.74), 0.4),
+            // (Grey-brown: pale and even it would be snow.)
+            ash: mixed([0.64, 0.54, 0.46], lifted(l.mist_tone, 0.6), 0.2),
             glass: mixed([0.86, 0.95, 1.0], lifted(l.lamp_tone, 1.0), 0.35),
             dust: mixed(lifted(l.mist_tone, 0.85), [0.85, 0.8, 0.72], 0.4),
         }
@@ -120,8 +123,8 @@ pub fn sheet(k: Kind, t: f32) -> ([f32; 4], Vector2, Vector2) {
         Kind::Rain => (0, (0.0, 270.0 * t), (0.0, 190.0 * t)),
         Kind::Ash => (
             1,
-            (9.0 * sway - 6.0 * t, 21.0 * t),
-            (5.0 * sway - 4.0 * t, 13.0 * t),
+            (14.0 * sway - 4.0 * t, 11.0 * t),
+            (9.0 * sway - 3.0 * t, 7.0 * t),
         ),
         Kind::Spores => (
             1,
@@ -315,7 +318,7 @@ impl Parts {
     fn at(&self, p: Vector2) -> (f32, f32, [f32; 3]) {
         let [r, g, b, clear] = self.map.read(lv(p)).map(|b| f32::from(b) / 255.0);
         (
-            self.alpha * (1.0 - 0.88 * clear),
+            self.alpha * (1.0 - (1.25 * clear).min(1.0)),
             r.max(g).max(b),
             [r, g, b],
         )
@@ -475,18 +478,29 @@ impl Parts {
     /// Flakes of several sizes that tumble down, and what has settled on the floors.
     fn ash(&self, pen: &mut Pen) {
         let tone = self.tones.ash;
-        self.drifting(40.0, 4, (7.0, 130.0, 12.0), |at, seed, k| {
+        self.drifting(40.0, 4, (12.0, 120.0, 19.0), |at, seed, k| {
             let h = |k: i32| rnd(seed, k);
             let (plain, lit, _) = self.at(at);
-            let a = plain * k * (0.5 + 0.5 * lit);
+            // (It comes in drifts, with thin air between them.)
+            let drift = 0.5 + 0.5 * (at.x * 0.011 + at.y * 0.007 + self.t * 0.12).sin();
+            let thin = ((0.55 + 0.7 * drift - h(12)) * 4.0).clamp(0.0, 1.0);
+            let a = plain * k * thin * (0.62 + 0.38 * lit);
             let size = h(7);
-            if self.whole && size < 0.42 {
-                let row = FLAKES[usize::from(size > 0.13)];
-                let turn = self.t * (1.6 + 1.6 * h(8)) + h(9) * 4.0;
-                pen.shape(row, turn as i32, at, tone, a * 0.9);
+            if self.whole && size < 0.5 {
+                let row = FLAKES[usize::from(size > 0.18)];
+                let turn = self.t * (0.8 + 1.3 * h(8)) + h(9) * 4.0;
+                pen.shape(row, turn as i32, at, tone, a);
+                // Some still glow along an edge, on and off as the air fans them.
+                if h(13) < 0.3 {
+                    let g = 0.55 + 0.45 * (self.t * 1.3 + h(14) * 6.3).sin();
+                    let x = if h(15) < 0.5 { -2.0 } else { 1.0 };
+                    pen.dot(at.x + x, at.y, 2.0, 1.0, EMBER, a * g);
+                    pen.dot(at.x + x, at.y + 1.0, 1.0, 1.0, EMBER, a * g * 0.6);
+                }
             } else {
                 let w = if size > 0.8 { 1.0 } else { 2.0 };
-                pen.dot(at.x, at.y, w, 1.0, tone, a * 0.85);
+                let c = if size > 0.95 { EMBER } else { tone };
+                pen.dot(at.x, at.y, w, 1.0, c, a * 0.9);
             }
         });
         if self.whole {
@@ -617,7 +631,7 @@ impl Parts {
                 let (k, lit, _) = self.at(Vector2::new(x, y - up));
                 let ends = (p.min(1.0 - p) * long / 20.0).min(1.0);
                 let w = 1.0 + (3.0 * h(5)).floor();
-                pen.dot(x, y - up, w, 1.0, tone, k * ends * (0.4 + 0.35 * lit));
+                pen.dot(x, y - up, w, 1.0, tone, k * ends * (0.34 + 0.25 * lit));
             }
         }
     }

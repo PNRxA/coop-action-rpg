@@ -258,7 +258,9 @@ access-options|150|core|the Access page with real keys: every preset turned on, 
 first-launch|120|core|a fresh profile gets the accessibility step before the title: presets by keys, More options and back, Continue; not again after a restart; another fresh profile leaves it with one press on a gamepad
 look|150|core|the options for the eyes in a fight: with high contrast or chosen colours the player, foes, shots and spikes get their outline, the backdrop darkens, the marker is on; with the defaults none of it; the calm picture stops every flash; the flash limit holds flashes back; the picture checks' own tests
 look-flashes|900|nightly|a minute of the Kilnwraith fight recorded (needs xvfb): flashes counted after WCAG 2.3.1, at most 3 a second with the defaults, 2 with the limit, 1 with the calm picture
-contrast|240|nightly|a zone of each region in pictures, with the air between the lamps and without (needs xvfb): no foe, shot, mark, spike, chest, lever or way out is harder to see with it, full or reduced, nor in a boss fight; no hiding foe is given away; no shader error
+weather|150|core|the weather underground: a zone's schedule with short slots (the next is as announced, none twice running), none in a boss's arena or a trial; Off, Light and Full in play and after a restart, a settings file from before it; the flag, the console, its sound
+weather-coop|150|full|two in one world, one comes later: the same weather at the same time through its changes, another world has its own; the world's code is in no weather line
+contrast|360|nightly|a zone of each region in pictures, with the air between the lamps and without, and one in rolling mist (needs xvfb): no foe, shot, mark, spike, chest, lever or way out is harder to see with it, full or reduced, nor in a boss fight; no hiding foe is given away; no shader error
 assist|150|core|assist options solo: a blow and thorns at half and at nothing, foes' wind-ups measured half as long again, the usual numbers without them
 assist-coop|300||assist options in co-op: a friend arrives and the wind-ups are the usual ones again, the friend takes full damage, both get the same XP for the same kills
 dev-debug|240|core|developer tools: every layer of the debug view in the hub, a fight, a boss arena and a trial, free camera, HUD off and on, engine warnings in the console; all off again leaves no nodes
@@ -3538,6 +3540,88 @@ stage_contrast() {
   done
   tail -1 "$D/contrast.txt"
   rm -rf "$D/pictures"
+  # The heaviest weather, in three of them (all: scripts/contrast_weather.sh).
+  xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --path "$ROOT/godot" --resolution 640x360 \
+    --fixed-fps 60 --quit-after 20000 -- --solo --invulnerable --rare=off --elite-seed=0 --profile=contrast \
+    --contrast-shots="$D/pictures" --contrast-zones=rootwound,gale_stair,upside_row --weather=mist >"$D/weather.log" 2>&1
+  grep -q "\[contrast\] done" "$D/weather.log" || fail "the pictures in mist were not all taken"
+  python3 "$ROOT/scripts/contrast_check.py" "$D/pictures" --worst=15 >"$D/mist.txt" 2>&1 || { cat "$D/mist.txt"; fail "something is harder to see in the mist"; }
+  tail -1 "$D/mist.txt"
+  rm -rf "$D/pictures"
+}
+
+stage_weather() {
+  local A="$D/slots.log" l n
+  gd --quit-after 6000 -- --solo --bot --route= --stay --zone=rootwound --weather-slot=5 --profile=weather >"$A" 2>&1
+  n=$(grep -c "^\[weather\] zone=rootwound " "$A")
+  [ "$n" -ge 10 ] || fail "only $n weathers in 20 slots"
+  for l in rain spores mist clear; do grep -q "\[weather\] .* kind=$l " "$A" || fail "no $l in 20 slots"; done
+  # (Clear twice running is one line; whatever else comes is what was announced.)
+  sed -n 's/^\[weather\] zone=rootwound kind=\([a-z]*\) next=\([a-z]*\) .*/\1 \2/p' "$A" | awk '
+    NR > 1 && $1 == was { print "twice running: " $1; bad = 1 }
+    NR > 1 && next_ != "clear" && $1 != next_ { print "announced " next_ ", came " $1; bad = 1 }
+    { was = $1; next_ = $2 } END { exit bad }' || fail "the schedule does not hold"
+  grep -q "weather_rain=" "$A" || fail "rain is not heard"
+  # Where a boss is at home and in a trial it stays clear.
+  gd --quit-after 2400 -- --solo --bot --route= --stay --zone=great_balance --weather-slot=5 --profile=weather >"$D/calm.log" 2>&1
+  [ "$(grep "^\[weather\]" "$D/calm.log" | grep -vc "kind=clear")" = 0 ] || fail "weather in a boss's arena"
+  grep -q "\[weather\] zone=great_balance kind=clear" "$D/calm.log" || fail "the arena's weather is not logged"
+  # The option in play, and what the second launch has.
+  gd --quit-after 3000 -- --solo --stay --zone=rootwound --weather=rain --input-script="$ROOT/scripts/input/weather.txt" --profile=wset >"$D/set.log" 2>&1
+  grep -q "\[input\] end" "$D/set.log" || fail "the options script did not finish"
+  for l in Off Light Full; do grep -q "\[input\] option weather: $l" "$D/set.log" || fail "no value $l"; done
+  gd --quit-after 200 -- --solo --stay --zone=rootwound --profile=wset >"$D/check.log" 2>&1
+  grep -q "\[options\] in effect: .* weather=Light" "$D/check.log" || fail "Light did not last"
+  # Off is silent; Low has none; a file from before the option has its preset's.
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  mkdir -p "$UD"
+  echo '{"graphics":{"weather":"off"}}' >"$UD/settings_woff.json"
+  echo '{"video":{"lighting":"low"},"graphics":{"preset":"medium","particles":0.5,"atmosphere":"reduced"}}' >"$UD/settings_wold.json"
+  gd --quit-after 400 -- --solo --stay --zone=rootwound --weather=rain --profile=woff >"$D/off.log" 2>&1
+  grep -q "\[options\] in effect: .* weather=Off" "$D/off.log" || fail "Off is not in effect"
+  grep -q "weather_rain=" "$D/off.log" && fail "Off, and still heard"
+  gd --quit-after 200 -- --solo --stay --zone=rootwound --profile=wold >"$D/old.log" 2>&1
+  grep -q "\[options\] in effect: .* weather=Light" "$D/old.log" || fail "an old file does not have its preset's weather: $(grep "\[options\]" "$D/old.log")"
+  # The console.
+  gd --quit-after 400 -- --solo --stay --zone=wraith_arena --console="weather ash 0.5; weather setting" --profile=wcon >"$D/console.log" 2>&1
+  grep -q "\[dev\].*weather: ash 0.50 (as told" "$D/console.log" || fail "the console did not change the weather"
+  grep -q "\[dev\].*weather: clear 0.00 (the zone's own" "$D/console.log" || fail "the console did not give it back"
+  for l in "$D"/*.log; do no_errors "$l" || fail "errors in $(basename "$l")"; done
+  return 0
+}
+
+stage_weather-coop() {
+  start_server
+  local C=(--connect="$URL" --zone=rootwound --stay --weather-slot=7) l n
+  gd --quit-after 200000 -- "${C[@]}" --world=drizzle --name=Alpha --profile=w-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "\[weather\] zone=" || fail "Alpha has no weather"
+  sleep 10
+  gd --quit-after 200000 -- "${C[@]}" --world=drizzle --name=Bravo --profile=w-b >"$D/b.log" 2>&1 &
+  local B=$!
+  gd --quit-after 200000 -- "${C[@]}" --world=downpour --name=Carol --profile=w-c >"$D/c.log" 2>&1 &
+  local O=$!
+  wait_log "$D/b.log" "\[weather\] zone=" || fail "Bravo has no weather"
+  # As soon as one has a change the other has it too, over and over.
+  local seen; seen=$(grep -c "^\[weather\]" "$D/b.log"); n=0
+  for _ in $(seq 400); do
+    if [ "$(grep -c "^\[weather\]" "$D/b.log")" -gt "$seen" ]; then
+      seen=$(grep -c "^\[weather\]" "$D/b.log")
+      sleep 0.6
+      kind() { grep "^\[weather\]" "$1" | tail -1 | grep -o "kind=[a-z]* next=[a-z]*"; }
+      [ "$(kind "$D/a.log")" = "$(kind "$D/b.log")" ] || fail "Alpha has $(kind "$D/a.log"), Bravo $(kind "$D/b.log")"
+      n=$((n + 1))
+      [ "$n" -ge 5 ] && break
+    fi
+    sleep 0.2
+  done
+  [ "$n" -ge 5 ] || fail "only $n changes seen"
+  stop_client "$A"; stop_client "$B"; stop_client "$O"
+  local all; all() { grep "^\[weather\]" "$1" | grep -o "kind=[a-z]*" | tail -8 | tr '\n' ' '; }
+  [ "$(all "$D/b.log")" != "$(all "$D/c.log")" ] || fail "another world has the very same weather"
+  grep -hi "^\[weather\].*\(drizzle\|downpour\)" "$D"/[abc].log && fail "the world's code is in the log of the weather"
+  for l in a b c; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  return 0
 }
 
 stage_options() {
@@ -3553,7 +3637,7 @@ stage_options() {
   grep -q "\[input\] end" "$B" || fail "the check script did not finish"
   local L
   L=$(grep "\[options\] in effect" "$B")
-  for want in max_fps=60 ui_scale=1.50 integer=false filter=Nearest vsync=false large_font=true high_contrast=true captions=true reel=Toggle preset=Low lighting=Off particles=0.25 parallax=Simple ambient=false detail=false atmosphere=Off atmosphere_moves=false; do
+  for want in max_fps=60 ui_scale=1.50 integer=false filter=Nearest vsync=false large_font=true high_contrast=true captions=true reel=Toggle preset=Low lighting=Off particles=0.25 parallax=Simple ambient=false detail=false atmosphere=Off atmosphere_moves=false weather=Off; do
     [[ "$L" == *" $want"* ]] || fail "after the restart: $want not in effect: $L"
   done
   echo "$L" | grep -oE "deadzone=[0-9.]+ vibration=[0-9.]+" | awk -F'[= ]' '{ if ($2 >= 0.30 || $4 >= 0.60) exit 1 }' || fail "dead zone / vibration not changed: $L"
@@ -3654,7 +3738,7 @@ stage_access-options() {
   local L want
   L=$(grep "\[access\] in effect" "$B" | tail -1)
   # Every option of the table: what the presets set (the reset page's back at the defaults).
-  for want in contrast=On large_text=Large ui_scale=100% colorblind=Blue_/_orange outline_me=White outline_foes=Orange outline_hazards=Magenta dim=50% atmosphere=Off marker=On \
+  for want in contrast=On large_text=Large ui_scale=100% colorblind=Blue_/_orange outline_me=White outline_foes=Orange outline_hazards=Magenta dim=50% atmosphere=Off weather=Off marker=On \
     captions=All sound_cues=On mono=On plain_font=On notice_time=200% speech=On speech_rate=100% \
     hold_attack=On auto_run=On jump=Always_full aim=Tap_to_toggle ability_mod=Tap_to_toggle wheel=Tap_to_toggle revive_toggle=Tap_to_toggle reel=Tap_to_toggle \
     damage=50% hazards=50% timing=200% windups=150% aim_assist=Strong \

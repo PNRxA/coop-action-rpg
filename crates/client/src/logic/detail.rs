@@ -5,8 +5,8 @@
 //!   have a lit rim and a deep core, and the margin around the map fades out.
 //! - **Inlays**: large multi-cell features buried deep in the rock (fallen columns, geodes,
 //!   pipes...), placed sparsely by per-cell hash, never overlapping or touching each other.
-//! - **Back walls**: a darker rock face drawn behind open air next to terrain (two steps), so
-//!   rooms have depth instead of terrain floating on the parallax.
+//! - **Back walls**: a darker rock face drawn behind open air next to terrain, going out softly two
+//!   cells from it, so rooms have depth instead of terrain floating on the parallax.
 //! - **Foreground**: small accents on floors drawn in front of characters.
 //!
 //! Pure and deterministic (seeded per zone); the Godot side (`nodes/zone_view.rs`) only paints
@@ -22,6 +22,9 @@ pub struct DetailPlan {
     pub shade: Vec<((i32, i32), [i32; 2])>,
     pub inlay: Vec<((i32, i32), [i32; 2])>,
     pub backwall: Vec<((i32, i32), [i32; 2])>,
+    /// How solid the back wall of each of those cells is in its quarters (upper left, upper right, lower
+    /// left, lower right), 255 beside the rock and 0 two cells from it.
+    pub fade: Vec<[u8; 4]>,
     pub foreground: Vec<((i32, i32), [i32; 2])>,
 }
 
@@ -35,7 +38,7 @@ pub struct DetailInput<'a> {
     pub y1: i32,
     /// Looks like rock (terrain, secret walls, the margin).
     pub rock: &'a dyn Fn(i32, i32) -> bool,
-    /// Open air that may get a back wall (not an exit, not a one-way platform).
+    /// Open air that may get a back wall (not an exit).
     pub open: &'a dyn Fn(i32, i32) -> bool,
     /// Free floor cell (open, rock below, nothing placed there) for foreground accents.
     pub floor_free: &'a dyn Fn(i32, i32) -> bool,
@@ -178,7 +181,7 @@ pub fn plan(inp: &DetailInput, tiles: &[DetailTile]) -> DetailPlan {
         of(DetailRole::Shade, 2),
         of(DetailRole::Shade, 3),
     ];
-    let backs = [of(DetailRole::Backwall, 1), of(DetailRole::Backwall, 2)];
+    let backs = of(DetailRole::Backwall, 1);
     let fronts: Vec<&DetailTile> = tiles
         .iter()
         .filter(|t| t.role == DetailRole::Foreground)
@@ -229,23 +232,13 @@ pub fn plan(inp: &DetailInput, tiles: &[DetailTile]) -> DetailPlan {
                     }
                 }
             } else if d == 0 && (inp.open)(x, y) {
-                // Distance to rock: 1 if any neighbour is rock, 2 if any cell 2 away is.
-                let near = |r: i32| {
-                    (-r..=r).any(|dy| {
-                        (-r..=r).any(|dx| (dx.abs() == r || dy.abs() == r) && wall(x + dx, y + dy))
-                    })
-                };
-                let level = if near(1) {
-                    Some(0)
-                } else if near(2) {
-                    Some(1)
-                } else {
-                    None
-                };
-                if let Some(l) = level
-                    && let Some(t) = pick(&backs[l], h >> 5)
+                let fade = [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)]
+                    .map(|q| solid_beside(q, |dx, dy| wall(x + dx, y + dy)));
+                if fade != [0; 4]
+                    && let Some(t) = pick(&backs, h >> 5)
                 {
                     out.backwall.push(((x, y), t.atlas));
+                    out.fade.push(fade);
                 }
                 if (inp.floor_free)(x, y)
                     && (h >> 7) % 100 < FOREGROUND_PCT
@@ -257,6 +250,26 @@ pub fn plan(inp: &DetailInput, tiles: &[DetailTile]) -> DetailPlan {
         }
     }
     out
+}
+
+/// How solid the back wall is at a point of a cell (0 to 1 across and down it), by its distance from the
+/// nearest rock. `wall`: whether the cell so many beside and below this one is rock.
+fn solid_beside((px, py): (f32, f32), wall: impl Fn(i32, i32) -> bool) -> u8 {
+    const REACH: f32 = 2.0;
+    let mut near = REACH * REACH;
+    for dy in -2..=2i32 {
+        for dx in -2..=2i32 {
+            // (To the nearest point of that cell.)
+            let gap = |p: f32, d: i32| (d as f32 - p).max(p - d as f32 - 1.0).max(0.0);
+            let (gx, gy) = (gap(px, dx), gap(py, dy));
+            let d = gx * gx + gy * gy;
+            if d < near && wall(dx, dy) {
+                near = d;
+            }
+        }
+    }
+    let k = 1.0 - near.sqrt() / REACH;
+    (k * k * (3.0 - 2.0 * k) * 255.0).round() as u8
 }
 
 #[cfg(test)]
@@ -370,6 +383,19 @@ mod tests {
             backs.contains(&(1, 1)) && backs.contains(&(8, 7)),
             "walls keep back walls"
         );
+    }
+
+    #[test]
+    fn the_back_wall_goes_out_softly_away_from_the_rock() {
+        let floor = |_: i32, dy: i32| dy >= 1;
+        let at = |y: f32| solid_beside((0.5, y), floor);
+        assert!(at(0.99) > 250 && at(0.75) > at(0.25) && at(0.25) > 60);
+        assert_eq!(solid_beside((0.5, 0.5), |_, _| false), 0);
+        // Round a corner it is round.
+        let corner = |dx: i32, dy: i32| dx == 1 && dy == 1;
+        assert!(solid_beside((0.25, 0.25), corner) < solid_beside((0.25, 0.75), corner));
+        let p = run(&grid(), &tiles());
+        assert_eq!(p.backwall.len(), p.fade.len());
     }
 
     #[test]

@@ -14,6 +14,9 @@ shapes close to the camera. Each region has something of its own: Glimmerdeep th
   tells it each frame about the lights that burn, who moves about and what has to be seen.
 - `tools/artgen/redraw/atmosphere*.py`: its pictures ([ASSETS.md](ASSETS.md)).
 
+Weather comes and goes in it: rain, mist that rolls, ash... It turns the numbers of a region up and down for a while
+([WEATHER_AND_PHOTOS.md](WEATHER_AND_PHOTOS.md)).
+
 ## Setting
 
 *Graphics > Atmosphere* ([SETTINGS.md](SETTINGS.md)): **Full**; **Reduced** keeps shade, depth, colours, lamps,

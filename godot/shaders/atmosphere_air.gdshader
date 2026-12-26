@@ -10,6 +10,14 @@ uniform float time = 0.0;
 // The same clock for mist, banks and streaks: weather makes it run faster, or the other way.
 uniform float drift = 0.0;
 uniform float dim = 1.0;
+// How far mist goes round what must be seen (weather clears more), and how far it stays from the roofs
+// (what hangs there may hide: the air can't clear for it alone).
+uniform float part = 0.85;
+// How much sooner it is all clear (weather leaves no veil round what the air clears for only in part).
+uniform float sooner = 1.0;
+uniform float roofs = 0.0;
+uniform sampler2D cells : filter_linear, repeat_disable, hint_default_black;
+uniform vec2 zone_size = vec2(1.0);
 uniform float mist = 0.0;
 uniform vec3 mist_tone = vec3(0.5);
 uniform float banks = 0.0;
@@ -63,7 +71,10 @@ void fragment() {
 		vec2 t = v * vec2(1.0, 1.3) + vec2(drift * 0.075, 0.03 * sin(time * 0.4));
 		a = max(a, streaks * high * smoothstep(0.5, 1.0, texture(bank_tex, t).g));
 	}
-	a = stepped(a * (1.0 - 0.85 * clear), 10.0, w);
+	if (roofs > 0.0) {
+		a *= 1.0 - roofs * smoothstep(0.2, 0.4, texture(cells, (w + 0.5) / zone_size).b);
+	}
+	a = stepped(a * (1.0 - part * min(clear * sooner, 1.0)), 10.0, w);
 	vec3 c = mist_tone * a;
 	if (sheet > 0.0) {
 		float n1 = dot(texture(sheet_tex, (s + floor(origin * 0.7) - sheet_near) / 256.0), sheet_kind);

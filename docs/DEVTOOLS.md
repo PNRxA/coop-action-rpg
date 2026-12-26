@@ -355,6 +355,7 @@ character gets up, a trial's lantern is set down.
 | `perf [on\|off]` | Shows the frame time overlay (F3) | local: only you |
 | `hud [on\|off]` | Shows or hides the whole HUD, for clean pictures. Menus still show while they are open. | local: only you |
 | `atmosphere [off\|reduced\|full\|setting\|reload]` | Mist, shade and lamps: the level for this run, or their file read anew. reload: `data/atmosphere.json` as it is on disk, for tuning while playing. setting: what the settings say again. | local: only you |
+| `weather [kind] [strength]` | The weather: what there is, or another one for this run. Looks and sound only, and only for you. setting: the zone's own again. How much of it shows is up to Settings, Graphics, Weather. | local: only you |
 | `freecam [on\|off]` | Flies the camera with the move keys; your character stands still. Page Up / Page Down zoom, Dash flies faster. The world keeps running. Ends with a zone change. | local: only you |
 | `shot [name]` | Saves a picture of the window, without the menu and the console. Into the folder screenshots of the game's user folder; prints the full path. | local: only you |
 | `where` | Prints zone, position, tile, who runs the zone and build | local: only you |
