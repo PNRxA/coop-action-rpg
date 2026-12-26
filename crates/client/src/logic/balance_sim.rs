@@ -784,8 +784,8 @@ fn gear_power(
 fn forged_gear_is_strong_not_invincible() {
     let farms = farms();
     // The level each tier is met at, the levels of the printed table, the skill cap's zones.
-    let levels = [5u16, 15, 20, 30, 38, 45, 50, 55, 60, 65];
-    let print = [5u16, 15, 30, 45, 55, 60, 65];
+    let levels = [5u16, 15, 20, 30, 38, 45, 50, 55, 60, 65, 68, 72];
+    let print = [5u16, 15, 30, 45, 55, 60, 65, 68, 72];
     let check = |level: u16| -> String {
         let farm = farms.iter().rev().find(|f| f.level <= level).expect("farm");
         let hp = model::enemy_hp(&farm.kinds, level);
@@ -1039,6 +1039,7 @@ fn keeps_pace(what: &str, family: [WeaponClass; 3], slowest: impl Fn(usize, u16)
         (50, 5),
         (56, 5),
         (62, 6),
+        (70, 7),
     ] {
         let (blade, mean, ranged) = class_dps(level, tier, family);
         let vs = |m: f64| ranged.map(|d| m / d);
@@ -1706,13 +1707,7 @@ fn darker_worlds_are_hard_not_hopeless() {
     assert!(before.0 > usual.0 && before.1 < usual.1 * 0.8, "{before:?}");
     for (key, _, _) in model::bosses() {
         let hp = f64::from(super::enemy_ai::catalog().by_name(&key).unwrap().hp);
-        let zone = match key.as_str() {
-            "colossus" => "shardcrown_arena",
-            "kilnwraith" => "wraith_arena",
-            "soughmother" => "sough_arena",
-            "falselight" => "false_harbour",
-            _ => "great_balance",
-        };
+        let zone = super::balance::arena(&key);
         for n in 0..=DARKEST {
             let level = foe_level_at(zone, n);
             let scaled = super::enemy_ai::catalog()
@@ -1770,7 +1765,7 @@ fn dressed_against(
 fn named_gear_is_a_step_sideways() {
     use super::named::{SetId, pieces};
     let farms = farms();
-    let levels = [15u16, 30, 45, 60];
+    let levels = [15u16, 30, 45, 60, 70];
     let rows: Vec<(String, f64, f64)> = std::thread::scope(|s| {
         let runs: Vec<_> = levels
             .map(|level| {

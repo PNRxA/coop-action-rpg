@@ -260,3 +260,44 @@ fn characters_of_the_released_versions_load_whole() {
         all_there(v, &old, &new);
     }
 }
+
+/// Somebody who had finished it all in 0.4.1 (`fixtures/characters/make_finished.rs.txt`), act six and its
+/// gear: loaded with what came after, they have the same things, worth and good for the same, and the levels
+/// they had. (What came after may only be added: the next quest starts when they play.)
+#[test]
+fn a_character_that_finished_act_six_is_what_it_was() {
+    use coop_client::logic::balance::balance;
+    use coop_client::logic::stats::Stat;
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/characters");
+    let read = |f: &str| std::fs::read_to_string(dir.join(f)).unwrap();
+    let text = read("v0.4.1-finished.json");
+    let c = Character::from_json(&text).unwrap();
+    let [mut old, mut new] =
+        [&text, &c.to_json()].map(|t| serde_json::from_str::<serde_json::Value>(t).unwrap());
+    let [had, has] = [&mut old, &mut new].map(|v| v["character"]["owned_looks"].take());
+    let has = has.as_array().unwrap();
+    assert!(had.as_array().unwrap().iter().all(|l| has.contains(l)));
+    all_there("finished", &old, &new);
+
+    let was: serde_json::Value = serde_json::from_str(&read("v0.4.1-finished-worth.json")).unwrap();
+    let items = c
+        .equipment
+        .values()
+        .chain(c.bag.iter().map(|(_, it)| it))
+        .chain(&c.kit.relics);
+    let items: Vec<_> = items.collect();
+    let worth = was["items"].as_array().unwrap();
+    assert_eq!(items.len(), worth.len());
+    for (it, was) in items.into_iter().zip(worth) {
+        let stats = Stat::ALL.map(|s| it.stats().get(s)).to_vec();
+        let is = serde_json::json!([it.def, it.ilvl, stats, balance().sell_price(it)]);
+        assert_eq!(&is, was, "{}", it.def().unwrap().name);
+    }
+    let p = c.combat();
+    let combat = serde_json::json!([p.max_hp, p.attack, p.defence, p.crit_pct]);
+    assert_eq!(combat, was["combat"]);
+    let levels = serde_json::json!([u32::from(c.combat_level()), c.total_level()]);
+    assert_eq!(levels, was["levels"]);
+    // Every main quest up to the last of act six is done, and the boss of the act beaten.
+    assert!(c.quests.is_done("even_keel") && c.bosses_defeated.contains("counterpoise"));
+}

@@ -38,7 +38,7 @@ pub struct Compendium {
 }
 
 /// Enemy kinds tracked by the compendium: (kind id, display name).
-pub const ENEMY_KINDS: [(&str, &str); 33] = [
+pub const ENEMY_KINDS: [(&str, &str); 40] = [
     ("shellgrub", "Shellgrub"),
     ("gloam_moth", "Gloam Moth"),
     ("bloomspitter", "Bloomspitter"),
@@ -75,15 +75,25 @@ pub const ENEMY_KINDS: [(&str, &str); 33] = [
     ("splicer", "Splicer"),
     ("assayer", "Assayer"),
     ("counterpoise", "Counterpoise"),
+    // The Eaves (act 7).
+    ("dustkin", "Dustkin"),
+    ("douser", "Douser"),
+    ("swathe", "Swathe"),
+    ("castor", "Castor"),
+    ("pincushion", "Pincushion"),
+    ("quarterjack", "Quarterjack"),
+    ("caretaker", "Caretaker"),
 ];
 /// How many of [`ENEMY_KINDS`] the first three acts have (the Bestiary trophy; the kinds added
 /// later have their own, so nobody loses a plaque they earned).
 pub const FIRST_KINDS: usize = 11;
 /// How many the first five acts have (the Deep Bestiary ends there, for the same reason).
 pub const DEEP_KINDS: usize = 25;
+/// How many the first six acts have (the Loose Bestiary ends there).
+pub const DUSK_KINDS: usize = 33;
 
 /// Number of zones in the world (for "x / N" display; the game passes the real count).
-pub const ZONE_COUNT_HINT: usize = 40;
+pub const ZONE_COUNT_HINT: usize = 47;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Metric {
@@ -183,6 +193,7 @@ pub const MILESTONES: &[Milestone] = &[
     ms("kinds_16", EnemyKinds, 16, Coins(400)),
     ms("kinds_24", EnemyKinds, 24, StashRow),
     ms("kinds_32", EnemyKinds, 32, Coins(900)),
+    ms("kinds_39", EnemyKinds, 39, Coins(1200)),
     ms("kills_25", Kills, 25, Title("grub_squasher")),
     ms("kills_150", Kills, 150, Dye("rootheart")),
     ms("kills_600", Kills, 600, Title("relentless")),
@@ -193,6 +204,7 @@ pub const MILESTONES: &[Milestone] = &[
     ms("zones_20", Zones, 20, Coins(400)),
     ms("zones_30", Zones, 30, StashRow),
     ms("zones_38", Zones, 38, Coins(900)),
+    ms("zones_45", Zones, 45, Coins(1200)),
     ms("chests_3", Chests, 3, Coins(60)),
     ms("chests_8", Chests, 8, Title("treasure_nose")),
     ms("chests_15", Chests, 15, StashRow),
