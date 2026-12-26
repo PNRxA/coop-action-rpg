@@ -130,7 +130,7 @@ What is credited from an old save is never sent.
 | 32 | **Every Beacon** `every_beacon` | Light the waypoints, so that you can come back the short way. | 4: 40 coins; 9: 120 coins | from the save, also what was before |
 | 33 | **Behind the Wallpaper** `wallpaper` | Find the hidden passages. Some rock is only painted on. | 1: 20 coins; 6: 80 coins; 12: Wall-Walker (title), friends hear | from the save, also what was before |
 
-### Big ones (9)
+### Big ones (11)
 
 | No. | Deed | What to do | Steps and what they bring | Counted |
 | --- | --- | --- | --- | --- |
@@ -143,6 +143,8 @@ What is credited from an old save is never sent.
 | 56 | **Blink and You'd Miss It** `blink` | Catch different rare foes. They look almost like the others, and leave when noticed. | 1: 30 coins; 6: 80 coins; 12: 200 coins | from the save, also what was before |
 | 57 | **Not a Scratch** `not_a_scratch` | Beat one of the big sleepers without being hurt once in the whole fight. | 1: 150 coins, friends hear | in play, from version 0.3 |
 | 58 | **Second Helping** `second_helping` | Defeat each of the five great bosses twice. The first time might have been luck. | 5: Twice for Luck (title) | from the save, also what was before |
+| 59 | **Arms Wide** `arms_wide` | See Old Fathom off, so that it lets go. | 1: 150 coins, friends hear | from the save, also what was before |
+| 60 | **All of Its Pockets** `its_pockets` | Get everything back that Old Fathom kept for you. | 10: Finder's Keeper (title) | from the save, also what was before |
 
 ### Fighting (6)
 
@@ -178,7 +180,7 @@ What is credited from an old save is never sent.
 | 113 | **Last One Off** `last_one_off` | Jump off a crumbling ledge at the very moment it goes. The Cinderworks have plenty. | 1: 50 coins | in play, from version 0.3 |
 | 114 | **Worn Soles** `worn_soles` | Cover ground on your own two feet. Counted in tiles. | 5000: 40 coins; 20000: 100 coins; 50000: the Footsore (title) | in play, from version 0.3 |
 
-### Together (12)
+### Together (13)
 
 | No. | Deed | What to do | Steps and what they bring | Counted |
 | --- | --- | --- | --- | --- |
@@ -194,6 +196,7 @@ What is credited from an old save is never sent.
 | 139 | **Manners** `manners` | Wave back when a friend waves at you. | 1: 20 coins | in play, from version 0.3 |
 | 148 | **No Hard Feelings** `no_hard_feelings` | Fight friendly duels with a friend to the end. Losing counts just as much. | 1: 40 coins; 10: Good Sport (title) | in play, from version 0.3 |
 | 149 | **Nothing Personal** `nothing_personal` | Fight a friendly duel to the end with three different friends. | 3: 80 coins | in play, from version 0.3 (different ones) |
+| 140 | **Lamp-Bearers** `lamp_bearers` | Carry lost lanterns to the Low Lamp while Old Fathom holds on. | 5: 20 coins; 40: of the Low Lamp (title) | in play, from version 0.3 |
 
 ### The deep (5)
 
@@ -217,7 +220,7 @@ What is credited from an old save is never sent.
 | 175 | **A Light in Every Window** `windows` | Finish other deeds, to the last step. | 10: Strung Lanterns (badge); 25: Five Lantern Pegs (furnishing); 50: Lantern-Strung Cloak (back), the Storied (title), friends hear | from the save, also what was before |
 | 176 | **Loose Shutters** `loose_shutters` | Open five of the shuttered lanterns on this page. They say how, in their way. | 5: Shuttered (title style) | from the save, also what was before |
 
-### Shuttered (9)
+### Shuttered (10)
 
 | No. | Deed | What to do | Steps and what they bring | Counted |
 | --- | --- | --- | --- | --- |
@@ -230,6 +233,7 @@ What is credited from an old save is never sent.
 | 196 | **Bran Would Be Hurt** `bare_hands` | Fell a foe with your bare hands. *Riddle: A smith's worst dream: somebody who leaves it all in the bag and goes to work.* | 1: 50 coins | in play, from version 0.3 |
 | 197 | **Down Was Quicker** `quicker_down` | Fall twenty-five tiles in one go. *Riddle: There are ledges. There are steps. They take such a long time.* | 1: 30 coins | in play, from version 0.3 |
 | 198 | **Down to the Last Coin** `last_coin` | Buy something at Pell's and have nothing left. *Riddle: What Pell calls the perfect sale: nothing over, nothing owed.* | 1: 50 coins | in play, from version 0.3 |
+| 199 | **It Waved** `it_waved` | Wave back when Old Fathom waves. *Riddle: Far down somebody lifts an arm. It would be rude to just stand there.* | 1: on Waving Terms (title) | in play, from version 0.3 |
 
 <!-- /deeds -->
 
