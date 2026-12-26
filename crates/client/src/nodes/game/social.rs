@@ -1080,6 +1080,8 @@ impl Game {
             || s.coop.captures_input()
             // (An event's results panel only keeps its closing Enter from opening the chat.)
             || s.coop.wev.results_open() && s.social.chat.is_none() && !s.social.wheel_is_open()
+            // (Whatever its keys are, they are its own: also in the tick that opens it.)
+            || s.social.photo_hold
             || self.prof_busy(s);
         let ui_had_keys = std::mem::replace(&mut s.social.ui_had_keys, ui_now);
         if self.menu_is_open() || self.opts.bot {

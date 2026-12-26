@@ -45,8 +45,10 @@ const WIDEST: [&str; 5] = [
 pub(super) enum Click {
     /// On the name of a row.
     Row(Row),
-    /// On its value or an arrow.
+    /// On an arrow beside its value.
     Step(Row, i32),
+    /// On the value.
+    Value(Row),
     Drag(V2),
     /// 1: closer.
     Wheel(i32),
@@ -243,6 +245,9 @@ impl Page {
     }
 
     pub(super) fn free(&mut self) {
+        if !self.layer.is_instance_valid() {
+            return;
+        }
         // (Out of the tree at once: its name is free for the next one.)
         if let Some(mut p) = self.layer.get_parent() {
             p.remove_child(&self.layer);
@@ -286,7 +291,7 @@ impl Page {
             let mut value = None;
             if !row.is_button() {
                 let less = button("<", Click::Step(row, -1));
-                let mut v = button("", Click::Step(row, 1));
+                let mut v = button("", Click::Value(row));
                 v.set_text_alignment(HorizontalAlignment::CENTER);
                 v.set_custom_minimum_size(Vector2::new(wide + 12.0, 0.0));
                 let more = button(">", Click::Step(row, 1));

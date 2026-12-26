@@ -74,6 +74,8 @@ thread_local! {
     static CAPTURE: Cell<Option<Device>> = const { Cell::new(None) };
     static CAPTURED: Cell<Option<CaptureResult>> = const { Cell::new(None) };
     /// The developer tools have the input: every action's events, taken out of the input map.
+    /// Who has the input map blank: the tools (and instruments, the on-screen keys), photo mode.
+    static BLANK_FOR: Cell<(bool, bool)> = const { Cell::new((false, false)) };
     static BLANKED: RefCell<Option<TakenEvents>> =
         const { RefCell::new(None) };
     /// Frame the last capture ended (its key press must not also act as "back").
@@ -681,7 +683,7 @@ const ANY_DEVICE: i32 = -1;
 pub fn apply_bindings() {
     // Under the developer tools: the new bindings count once the map comes back.
     let blanked = input_blanked();
-    restore_input();
+    give_events();
     super::game::ensure_pad_ui_actions();
     let mut map = InputMap::singleton();
     let s = get();
@@ -700,7 +702,7 @@ pub fn apply_bindings() {
     }
     super::hands::rebind(&s.controls, s.input.deadzone);
     if blanked {
-        blank_input();
+        take_events();
     }
     bump();
 }
@@ -718,6 +720,38 @@ fn is_text_action(name: &str) -> bool {
 /// (`Input.is_action_just_pressed`), which marking an event as handled does not stop, so every
 /// action loses its events until [`restore_input`]. What is held is let go.
 pub fn blank_input() {
+    BLANK_FOR.with(|b| b.set((true, b.get().1)));
+    take_events();
+}
+
+pub fn restore_input() {
+    BLANK_FOR.with(|b| b.set((false, b.get().1)));
+    if !photo_has_input() {
+        give_events();
+    }
+}
+
+/// The same for photo mode, which goes by the keys themselves: nothing that asks for an action, now or
+/// later, hears of them. The developer tools may come and go over it.
+pub fn blank_for_photo(on: bool) {
+    BLANK_FOR.with(|b| b.set((b.get().0, on)));
+    if on {
+        take_events();
+    } else if !tools_have_input() {
+        give_events();
+    }
+}
+
+/// The developer tools (an instrument, the on-screen keys) have the input, whatever photo mode has.
+pub fn tools_have_input() -> bool {
+    BLANK_FOR.get().0
+}
+
+fn photo_has_input() -> bool {
+    BLANK_FOR.get().1
+}
+
+fn take_events() {
     if input_blanked() {
         return;
     }
@@ -738,7 +772,7 @@ pub fn blank_input() {
     BLANKED.with(|b| *b.borrow_mut() = Some(kept));
 }
 
-pub fn restore_input() {
+fn give_events() {
     let Some(kept) = BLANKED.with(|b| b.borrow_mut().take()) else {
         return;
     };
@@ -750,7 +784,7 @@ pub fn restore_input() {
     }
 }
 
-/// The developer tools have the input. For the few places that read keys without an action.
+/// Actions are not heard: something has the input for itself. For the few places that read keys without an action.
 pub fn input_blanked() -> bool {
     BLANKED.with(|b| b.borrow().is_some())
 }

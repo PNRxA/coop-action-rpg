@@ -4,6 +4,8 @@
 use std::fs::{File, OpenOptions};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::time::Duration;
 
 /// Where a photo can go.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -183,9 +185,60 @@ pub fn save(
     Err(why)
 }
 
+/// A photo being written, on a thread of its own.
+pub struct Writer(Receiver<Result<Saved, String>>);
+
+impl Writer {
+    pub fn start(
+        job: impl FnOnce() -> Result<Saved, String> + Send + 'static,
+    ) -> Result<Self, String> {
+        let (to, done) = channel();
+        let thread = std::thread::Builder::new().name("photo".into());
+        let run = move || {
+            to.send(job()).ok();
+        };
+        // (Nobody joins it: a folder that never answers would hold the game up for ever.)
+        thread.spawn(run).map_err(|e| e.kind().to_string())?;
+        Ok(Self(done))
+    }
+
+    /// How it went, once it has.
+    pub fn poll(&self) -> Option<Result<Saved, String>> {
+        self.wait(Duration::ZERO)
+    }
+
+    /// The same, waiting for it so long at most.
+    pub fn wait(&self, most: Duration) -> Option<Result<Saved, String>> {
+        match self.0.recv_timeout(most) {
+            Ok(r) => Some(r),
+            Err(RecvTimeoutError::Timeout) => None,
+            Err(RecvTimeoutError::Disconnected) => Some(Err("the writer stopped".into())),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_that_never_answers_holds_nobody_up() {
+        let (go, wait) = channel::<()>();
+        let w = Writer::start(move || {
+            wait.recv().ok();
+            Err("late".into())
+        })
+        .unwrap();
+        let t = std::time::Instant::now();
+        assert_eq!(w.poll(), None);
+        assert_eq!(w.wait(Duration::from_millis(50)), None);
+        assert!(t.elapsed() < Duration::from_secs(5));
+        go.send(()).unwrap();
+        assert_eq!(w.wait(Duration::from_secs(20)), Some(Err("late".into())));
+        // One that breaks down is said as well.
+        let w = Writer::start(|| panic!("(meant)")).unwrap();
+        assert!(matches!(w.wait(Duration::from_secs(20)), Some(Err(_))));
+    }
 
     fn picture() -> Vec<u8> {
         (0..4 * 3u32)

@@ -436,6 +436,7 @@ impl INode for Game {
 
     fn exit_tree(&mut self) {
         self.challenges_quit();
+        self.photo_quit();
         if let Some(mut s) = self.session.take() {
             self.photo_close(&mut s, crate::logic::photo::Why::Ended);
             self.duel_broken(&mut s);
@@ -973,6 +974,7 @@ impl Game {
         self.joining_tick();
         self.dressing_tick(delta as f32);
         self.companions_tab_tick(delta as f32);
+        self.photo_frame(delta as f32);
         self.menu_hotkeys();
         self.challenges_frame(delta);
         self.deeds_frame(delta);

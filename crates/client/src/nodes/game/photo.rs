@@ -20,8 +20,8 @@ use super::{Game, Session};
 use crate::logic::audio::ev;
 use crate::logic::bindings::{Bind, Device};
 use crate::logic::math::V2;
-use crate::logic::photo::file::{Place, Saved};
-use crate::logic::photo::keys::{Keys, Repeat};
+use crate::logic::photo::file::{Place, Saved, Writer};
+use crate::logic::photo::keys::{Keys, MOVES, Repeat};
 use crate::logic::photo::{
     Camera, Choice, GRADES, Pose, Row, SPEED, Situation, There, Watch, Why, ends, refusal, veil,
 };
@@ -31,8 +31,13 @@ use crate::logic::zone::TILE;
 use crate::nodes::appearance_rig::Posed;
 use crate::nodes::display::{self, part};
 use crate::nodes::enemy::EnemyNode;
-use crate::nodes::photo::{Picture, Writing, home, show_folder};
+use crate::nodes::photo::{self as picture, Picture, home, show_folder};
 use crate::nodes::{audio, fx, gv, hands, lighting, lv, prefs, speech, theme, weather, zone_view};
+
+/// The game has its input back after so long, whatever is still held.
+const LET_GO_SECS: f32 = 1.0;
+/// How long quitting waits for a photo on its way to the disk.
+const QUIT_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// The white of the shutter: how long, and how strong at most.
 const BLINK_SECS: f32 = 0.16;
@@ -42,8 +47,12 @@ const BLINK: f32 = 0.5;
 #[derive(Default)]
 pub(super) struct PhotoState {
     open: Option<Box<Open>>,
-    writing: Option<Writing>,
+    writing: Option<Writer>,
     last: Option<Saved>,
+    /// It is closed, but these keys of it are still down: the game would hear them as pressed anew.
+    letting_go: Option<(Vec<Bind>, f32)>,
+    /// A line on the title screen, and how long it stays.
+    title: Option<(Gd<CanvasLayer>, f32)>,
 }
 
 impl PhotoState {
@@ -83,13 +92,32 @@ struct Open {
     blink: f32,
     /// How the last photo went.
     note: String,
+    /// The input is given back later ([`PhotoState::letting_go`]).
+    keep_input: bool,
 }
 
 impl Drop for Open {
     fn drop(&mut self) {
-        // (Whatever ended it: the world is on the screen again, whole and in its own weather.)
+        // Whatever ended it, a panic in the middle of it too: the world is on the screen again, whole and in
+        // its own weather, with the layers over it and nothing of ours, and the game has its input.
         display::set_mask(0);
         weather::set_picture(None);
+        for e in self.foes.iter_mut().filter(|e| e.is_instance_valid()) {
+            e.set_visibility_layer(1);
+        }
+        for n in [self.rock.take(), self.bubble.take()].into_iter().flatten() {
+            if n.is_instance_valid() {
+                n.free();
+            }
+        }
+        for l in self.layers.iter_mut().filter(|l| l.is_instance_valid()) {
+            l.set_visible(true);
+        }
+        self.picture.free();
+        self.page.free();
+        if !self.keep_input {
+            prefs::blank_for_photo(false);
+        }
     }
 }
 
@@ -169,6 +197,7 @@ impl Game {
             trading: s.coop.trade.captures_input(),
             busy: self.photo_window(s) || s.social.captures_input() || self.prof_busy(s),
             lantern: s.trials.carrying(s.my_id),
+            trial: s.net.is_some() && s.trials.running(),
             boss_fight: s.net.is_some() && s.enc.boss_active,
             since_combat: s.time - s.combat.last_fight_t,
             dev_camera: self.dev_view_is_on(),
@@ -203,6 +232,7 @@ impl Game {
             blows: s.combat.blows,
             online: s.net.is_some(),
             boss: s.net.is_some() && s.enc.boss_active,
+            trial: s.net.is_some() && s.trials.running(),
             friends_down: s.remotes.values().filter(|r| r.bind().is_downed()).count() as u32,
             asked: Self::photo_asked(s),
             travelling: s.zone.fade_active() || s.coop.travelling(),
@@ -254,9 +284,18 @@ impl Game {
             return "none".into();
         };
         let at = o.camera.centre();
+        let under = self.session.as_ref().is_some_and(|s| {
+            let social = s.social.chat_is_open() || s.social.wheel_is_open();
+            social || s.music.captures_input() || self.photo_window(s)
+        });
         format!(
-            "at={:.0},{:.0} zoom={} page={} row={:?}",
-            at.x, at.y, o.camera.zoom, o.page_up, o.row
+            "at={:.0},{:.0} zoom={} page={} row={:?}{}",
+            at.x,
+            at.y,
+            o.camera.zoom,
+            o.page_up,
+            o.row,
+            if under { " SOMETHING UNDER IT" } else { "" }
         )
     }
 
@@ -340,11 +379,17 @@ impl Game {
             bubble: None,
             blink: 0.0,
             note: String::new(),
+            keep_input: false,
         });
         // What opened it does nothing in it.
         o.note_keys();
         o.repeat.iter_mut().for_each(Repeat::block);
         s.social.photo_hold = true;
+        // (Nothing begun with a key goes on under it.)
+        s.interact_up.drop_press();
+        Self::coop_ping_drop(s);
+        self.photo.letting_go = None;
+        prefs::blank_for_photo(true);
         self.photo.open = Some(o);
         self.photo_veil(s, true);
         self.photo_show(s, 0.0);
@@ -370,14 +415,11 @@ impl Game {
         s.social.photo_hold = false;
         let zone = s.zone.zone().clone();
         (s.zone.lighting).set_veil(&zone, s.zone.secrets.cells(), None);
-        for e in o.foes.iter_mut().filter(|e| e.is_instance_valid()) {
-            e.set_visibility_layer(1);
-        }
-        for n in [o.rock.take(), o.bubble.take()].into_iter().flatten() {
-            if n.is_instance_valid() {
-                n.free();
-            }
-        }
+        // (Nothing of these can have come up; if it did, it goes with it.)
+        s.social.close_wheel_now();
+        s.social.close_chat_now();
+        Self::coop_ping_drop(s);
+        self.photo_let_go(&mut o);
         self.dev_hud_back(std::mem::take(&mut o.layers));
         {
             let mut p = s.player.bind_mut();
@@ -394,9 +436,7 @@ impl Game {
         }
         s.combat.camera.set_global_position(o.view);
         let kept = o.choice.kept();
-        o.picture.free();
-        o.page.free();
-        // (Its own Drop: the parts left out, the weather.)
+        // (Its own Drop: the rest of it.)
         drop(o);
         if prefs::get().photo != kept {
             prefs::update(|p| p.photo = kept);
@@ -412,7 +452,6 @@ impl Game {
 
     /// Every tick, after the session's own. `still`: the game stands still.
     pub(super) fn photo_mode_tick(&mut self, s: &mut Session, dt: f32, still: bool) {
-        self.photo_written(s);
         if !self.photo_is_open() {
             return;
         }
@@ -438,12 +477,104 @@ impl Game {
         }
     }
 
+    /// The game gets its input back: at once, or when the keys that did something here are up (they are
+    /// pressed anew to it otherwise: the one that leaves would open the pause menu).
+    fn photo_let_go(&mut self, o: &mut Open) {
+        // (Up is "use this", too: it counts as such a key.)
+        let moves: Vec<Bind> = (o.keys.iter())
+            .flat_map(|k| k.camera[..2].iter().flatten().copied())
+            .collect();
+        let all = o.keys.iter().flat_map(Keys::all).map(|(b, _)| b);
+        let held: Vec<Bind> = all
+            .filter(|b| hands::is_down(*b) && !moves.contains(b))
+            .collect();
+        o.keep_input = true;
+        self.photo.letting_go = Some((held, LET_GO_SECS));
+        self.photo_letting_go(0.0);
+    }
+
+    fn photo_letting_go(&mut self, dt: f32) {
+        let Some((held, left)) = &mut self.photo.letting_go else {
+            return;
+        };
+        *left -= dt;
+        if *left > 0.0 && held.iter().any(|b| hands::is_down(*b)) {
+            return;
+        }
+        self.photo.letting_go = None;
+        prefs::blank_for_photo(false);
+        if self.menu_is_open() || self.pause_is_open() || prefs::tools_have_input() {
+            return;
+        }
+        // Who holds Left or Right already, goes.
+        let c = prefs::get().controls;
+        let ways = MOVES[..2]
+            .iter()
+            .filter_map(|a| c.get(a))
+            .flat_map(|b| b.all());
+        for b in ways.filter(|b| matches!(b, Bind::Key { .. }) && hands::is_down(*b)) {
+            if let Ok(mut k) = prefs::gd_event(b).try_cast::<godot::classes::InputEventKey>() {
+                k.set_pressed(true);
+                Input::singleton().parse_input_event(&k);
+            }
+        }
+    }
+
+    /// Every frame, with a session or without.
+    pub(super) fn photo_frame(&mut self, dt: f32) {
+        self.photo_letting_go(dt);
+        self.photo_written();
+        if let Some((l, left)) = &mut self.photo.title {
+            *left -= dt;
+            if *left <= 0.0 || self.session.is_some() {
+                l.queue_free();
+                self.photo.title = None;
+            }
+        }
+    }
+
+    /// The game ends: a photo on its way is waited for, but not for ever.
+    pub(super) fn photo_quit(&mut self) {
+        let Some(w) = self.photo.writing.take() else {
+            return;
+        };
+        match w.wait(QUIT_WAIT) {
+            Some(Ok(f)) => godot_print!("[photo] saved {} in {}", f.name(), f.place.id()),
+            Some(Err(e)) => godot_print!("[photo] not saved: {e}"),
+            None => godot_print!("[photo] not saved: the folder doesn't answer"),
+        }
+    }
+
+    /// Word of a photo when there is no game any more to say it in.
+    fn photo_say_on_title(&mut self, text: &str) {
+        let mut layer = CanvasLayer::new_alloc();
+        layer.set_name("PhotoWord");
+        layer.set_layer(60);
+        let mut l = super::frontend::outlined(text, theme::bad(), theme::FONT);
+        l.set_position(Vector2::new(0.0, 4.0));
+        l.set_size(Vector2::new(640.0, 14.0));
+        l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        l.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+        layer.add_child(&l);
+        self.base_mut().add_child(&layer);
+        let secs = crate::nodes::notices::secs(8.0);
+        if let Some((mut old, _)) = self.photo.title.replace((layer, secs)) {
+            old.queue_free();
+        }
+    }
+
     /// A photo on its way to the disk has arrived, or not.
-    fn photo_written(&mut self, s: &mut Session) {
-        let Some(done) = self.photo.writing.as_ref().and_then(Writing::poll) else {
+    fn photo_written(&mut self) {
+        let Some(done) = self.photo.writing.as_ref().and_then(Writer::poll) else {
             return;
         };
         self.photo.writing = None;
+        self.photo_word(done);
+    }
+
+    /// Says how it went, wherever the player is by now.
+    fn photo_word(&mut self, done: Result<Saved, String>) {
+        let failed = done.is_err();
         // (The voice and the log hear the kind of folder; its name may be the player's own.)
         let (text, told) = match done {
             Ok(f) => {
@@ -459,12 +590,18 @@ impl Game {
                 (text.clone(), text)
             }
         };
-        match &mut self.photo.open {
-            Some(o) => {
+        match (&mut self.photo.open, &mut self.session) {
+            (Some(o), _) => {
                 speech::note(&told);
                 o.note = text;
             }
-            None => {
+            (None, None) => {
+                speech::note(&told);
+                if failed {
+                    self.photo_say_on_title(&text);
+                }
+            }
+            (None, Some(s)) => {
                 godot_print!("[game] {told}");
                 s.rpg.hud.private_message(&text, &told);
             }
@@ -480,7 +617,7 @@ impl Game {
         };
         let clicks = o.page.take_clicks();
         // (The developer tools have the keys.)
-        let stay = prefs::input_blanked() || self.photo_input_on(s, &mut o, clicks, dt);
+        let stay = prefs::tools_have_input() || self.photo_input_on(s, &mut o, clicks, dt);
         if o.epoch != prefs::epoch() {
             o.epoch = prefs::epoch();
             let c = prefs::get().controls;
@@ -498,8 +635,14 @@ impl Game {
         clicks: Vec<Click>,
         dt: f32,
     ) -> bool {
+        super::broken::test_panic(super::broken::Part::Photo, s.time);
         let keys = o.keys.clone();
         let mut picks: Vec<(Row, i32)> = Vec::new();
+        // What a row does by itself, without a direction.
+        let own = |o: &Open, r: Row| match r {
+            Row::Zoom => o.camera.round(),
+            _ => 1,
+        };
         for c in clicks {
             match c {
                 Click::Row(r) => {
@@ -511,6 +654,10 @@ impl Game {
                 Click::Step(r, by) => {
                     self.photo_choose(o, r);
                     picks.push((r, by));
+                }
+                Click::Value(r) => {
+                    self.photo_choose(o, r);
+                    picks.push((r, own(o, r)));
                 }
                 Click::Drag(by) => o.camera.pan(by * -1.0),
                 Click::Wheel(by) => picks.push((Row::Zoom, by)),
@@ -567,7 +714,7 @@ impl Game {
                 picks.push((o.row, turn));
             }
             if accept {
-                picks.push((o.row, 1));
+                picks.push((o.row, own(o, o.row)));
             }
         } else if accept {
             picks.push((Row::Shoot, 1));
@@ -636,9 +783,6 @@ impl Game {
                     audio::play(ev::UI_MOVE);
                     godot_print!("[photo] zoom {}x", o.camera.zoom);
                     speech::choice(&format!("{}x", o.camera.zoom));
-                } else if by > 0 && o.row == Row::Zoom && o.page_up {
-                    // (With one button alone there must be a way back.)
-                    o.camera.zoom_by(-9);
                 }
             }
             _ => {
@@ -654,6 +798,7 @@ impl Game {
 
     fn photo_shoot(&mut self, o: &mut Open) {
         if self.photo.writing.is_some() {
+            o.note = "The last photo is still being saved".into();
             audio::play(ev::UI_LOCKED);
             return;
         }
@@ -673,7 +818,15 @@ impl Game {
         match o.picture.pixels() {
             Some(rgb) => {
                 o.note = "Saving...".into();
-                self.photo.writing = Some(Writing::start(rgb, size.times()));
+                match picture::write(rgb, size.times()) {
+                    Ok(w) => self.photo.writing = Some(w),
+                    Err(e) => {
+                        godot_print!("[photo] not saved: {e}");
+                        audio::play(ev::UI_LOCKED);
+                        o.note = format!("The photo couldn't be saved ({e})");
+                        speech::note(&o.note);
+                    }
+                }
             }
             None => {
                 o.note = "There is no picture without a window".into();
