@@ -69,8 +69,9 @@ const SPIKE_COST: f32 = 4.0;
 /// in the simulation and slip when played with keys.
 const JUMP2_SLOP: f32 = 4.0;
 const JUMP2_LATE: f32 = 2.0 / 60.0;
-/// The same for a hop onto dust that comes and goes, or off it: there is no time for a second try.
-const DUST_SLOP: f32 = 7.0;
+/// The same for a hop onto dust that comes and goes, or off it, as far off as a competent player starts: there is no
+/// time for a second try.
+const DUST_SLOP: f32 = 5.5;
 
 /// Highest climb (px) planned out of still water.
 const SWIM_CLIMB: f32 = 48.0;
