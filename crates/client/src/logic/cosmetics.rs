@@ -151,6 +151,14 @@ pub const DYE_CATALOG: &[Dye] = &[
     mk_dye("hopper_rose", "Hopper Rose", 240, 150, 176, Reward),
     mk_dye("shrimp_brass", "Shrimp Brass", 196, 150, 74, Reward),
     mk_dye("stray_pewter", "Stray Pewter", 150, 154, 166, Reward),
+    mk_dye(
+        "silverfish_sheen",
+        "Silverfish Sheen",
+        186,
+        190,
+        214,
+        Reward,
+    ),
     mk_dye("old_bell", "Old Bell", 126, 112, 58, Reward),
     // Deeds: every place of a country, a full larder, a moonless night.
     mk_dye("cistern_green", "Cistern Green", 46, 116, 98, Deed),

@@ -269,6 +269,7 @@ pub const TITLES: &[(&str, &str)] = &[
     ("small_horn", "Small Horn"),
     ("called_to_supper", "Called to Supper"),
     ("hanging_by_a_thread", "Hanging by a Thread"),
+    ("late_for_dinner", "Late for Dinner"),
     // Deeds (`logic/deeds/list.rs`).
     ("long_way_down", "of the Long Way Down"),
     ("odd_jobber", "Odd-Jobber"),

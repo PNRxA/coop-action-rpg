@@ -2754,12 +2754,13 @@ impl Game {
                 });
             }
             if e.is_boss() {
-                use crate::logic::enemy_ai::{beacon, scales};
+                use crate::logic::enemy_ai::{beacon, keeper, scales};
                 use lighting::BossLight;
                 let light = match b.def.ai.boss.style.as_str() {
                     "wraith" => BossLight::Kiln,
                     "beacon" => BossLight::Beacon,
                     "scales" => BossLight::Scales,
+                    "keeper" => BossLight::NightLight,
                     _ => BossLight::Lantern,
                 };
                 if b.fight_active() {
@@ -2776,6 +2777,16 @@ impl Game {
                     BossLight::Beacon if beacon::lamp_open(b) => (lime, 1.15),
                     BossLight::Beacon => (lime, 0.7 + 0.08 * f32::from(b.phase)),
                     // Its eye: shut asleep, wide open while the arena is tipped.
+                    // A night-light in its ribs: a glimmer through the sheet until that is off, or parted.
+                    BossLight::NightLight => {
+                        let k = match b.phase {
+                            0 => 0.2,
+                            _ if keeper::tangled(b) => 1.15,
+                            3 => 0.95,
+                            p => 0.3 + 0.1 * f32::from(p),
+                        };
+                        (Color::from_rgba(1.0, 0.9, 0.62, 1.0), k)
+                    }
                     BossLight::Scales => {
                         let k = match b.phase {
                             0 => 0.25,
@@ -2789,6 +2800,7 @@ impl Game {
                 let at = match light {
                     BossLight::Beacon => beacon::lamp(b, e.feet()),
                     BossLight::Scales => scales::eye(b, e.feet()),
+                    BossLight::NightLight => keeper::light(b, e.feet()),
                     _ => e.center(),
                 };
                 l.push(
@@ -3241,14 +3253,18 @@ mod tests {
     use super::*;
     use crate::logic::enemy_ai::{EnemyBrain, enemy_def};
 
-    /// The Falselight's helpers strike at less than half their usual strength; everybody else's foes,
-    /// its kinds out in their own zones too, at all of it.
+    /// The Falselight's helpers strike at less than half their usual strength, the Caretaker's at three
+    /// fifths; everybody else's foes, those kinds out in their own zones too, at all of it.
     #[test]
-    fn only_the_falselights_helpers_are_lighter() {
+    fn only_some_bosses_helpers_are_lighter() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
         let w = crate::logic::world::WorldDef::load_dir(&dir).unwrap();
         for z in w.zones.values() {
-            let want = if z.id == "false_harbour" { 45 } else { 100 };
+            let want = match z.id.as_str() {
+                "false_harbour" => 45,
+                "last_shutter" => 60,
+                _ => 100,
+            };
             let spawn = crate::logic::zone::EnemySpawn {
                 summon: true,
                 ..crate::logic::zone::EnemySpawn::new("inkcuttle")

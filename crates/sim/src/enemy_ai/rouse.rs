@@ -22,7 +22,7 @@
 use super::super::math::{V2, approach};
 use super::{
     Archetype, AttackId, Drive, EnemyBrain, HitResult, Mode, Sense, ambusher, blinker, champion,
-    rare, roller, splicer, warden,
+    rare, roller, shroud, splicer, warden,
 };
 
 /// A hit from further than this (px from the shooter's chest to the body) is a far one. The
@@ -78,6 +78,7 @@ impl EnemyBrain {
             && !self.untouchable()
             && !self.hanging()
             && !(self.def.archetype == Archetype::Ambusher && ambusher::disguised(self))
+            && !shroud::hidden(self)
             && !rare::hidden(self)
     }
 
@@ -230,7 +231,7 @@ pub(super) fn restore(b: &mut EnemyBrain) {
 
 /// Not in the middle of an attack, a fall, a climb...
 fn free(b: &EnemyBrain) -> bool {
-    matches!(b.mode, Mode::Idle | Mode::Chase | Mode::Prowl) && !b.hanging()
+    matches!(b.mode, Mode::Idle | Mode::Chase | Mode::Prowl) && !b.hanging() && !shroud::hidden(b)
 }
 
 fn calm(b: &mut EnemyBrain) {

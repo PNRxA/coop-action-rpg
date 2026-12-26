@@ -30,8 +30,8 @@ use crate::logic::enemy_ai::beacon::{self, Beam};
 use crate::logic::enemy_ai::cues;
 use crate::logic::enemy_ai::pose::{self, Clip};
 use crate::logic::enemy_ai::{
-    Archetype, AttackId, Elite, EnemyBrain, HitResult, Mode, blinker, champion, enemy_def, leaper,
-    rare, scales, wraith,
+    Archetype, AttackId, Elite, EnemyBrain, HitResult, Mode, blinker, champion, douser, enemy_def,
+    keeper, leaper, rare, scales, shroud, wraith,
 };
 use crate::logic::feel::HitStop;
 pub use crate::logic::foe::Blow;
@@ -45,6 +45,12 @@ use crate::logic::warned::Warned;
 
 /// After a reliable HP update, snapshot HP is ignored for this long (seconds).
 const HP_LOCK: f64 = 0.4;
+
+/// The middle of a wakelamp's glass over its feet (px).
+const LAMP_HEAD: f32 = 26.0;
+
+/// The frame of a swathe's `hidden` row in which it breathes.
+const BREATH: i32 = 2;
 
 /// Where a snapshot comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -121,6 +127,10 @@ pub struct EnemyNode {
     /// The spot a bound or a step is headed for.
     mark: Option<SheetSprite>,
     mark_loop: Option<LoopSprite>,
+    /// The frame of its hidden row it last showed (a swathe).
+    breath: i32,
+    /// The ring that closes round a lamp about to be capped.
+    cap_ring: Option<SheetSprite>,
     /// Mini-bosses: the marks of their moves and what only they have.
     mini_fx: Option<super::mini_fx::MiniFx>,
     /// Rare foes: what gives one away.
@@ -553,6 +563,19 @@ impl EnemyNode {
                     m.sprite.set_z_index(2);
                 }
             }
+            Archetype::Douser => {
+                self.mark = SheetSprite::new(ENEMIES_MANIFEST, "douser_mark", "warn");
+                self.cap_ring = SheetSprite::new(ENEMIES_MANIFEST, "caretaker_cap", "warn");
+                for m in [&mut self.mark, &mut self.cap_ring].into_iter().flatten() {
+                    lay_mark(m);
+                }
+            }
+            Archetype::Boss if keeper::is(&self.brain) => {
+                self.cap_ring = SheetSprite::new(ENEMIES_MANIFEST, "caretaker_cap", "warn");
+                if let Some(m) = &mut self.cap_ring {
+                    lay_mark(m);
+                }
+            }
             Archetype::Crusher => {
                 let r = crate::logic::enemy_ai::projectile_def(def.ai.projectile)
                     .map_or(64.0, |p| p.size[0] / 2.0);
@@ -617,6 +640,7 @@ impl EnemyNode {
         let marks = [
             self.mark.as_ref().map(|m| m.sprite.clone().upcast()),
             self.mark_loop.as_ref().map(|m| m.sprite.clone().upcast()),
+            self.cap_ring.as_ref().map(|m| m.sprite.clone().upcast()),
             self.reach_ring.as_ref().map(|l| l.clone().upcast()),
         ];
         for n in marks.into_iter().flatten() {
@@ -780,6 +804,12 @@ impl EnemyNode {
             Archetype::Bearer => Color::from_rgba8(150, 90, 130, 255),
             Archetype::Crusher => Color::from_rgba8(100, 104, 130, 255),
             Archetype::Splicer => Color::from_rgba8(160, 36, 52, 255),
+            Archetype::Drifter => Color::from_rgba8(214, 208, 200, 255),
+            Archetype::Douser => Color::from_rgba8(168, 158, 158, 255),
+            Archetype::Shroud => Color::from_rgba8(190, 172, 168, 255),
+            Archetype::Rebounder => Color::from_rgba8(150, 104, 100, 255),
+            Archetype::Bristler => Color::from_rgba8(122, 66, 104, 255),
+            Archetype::Chimer => Color::from_rgba8(110, 112, 160, 255),
             Archetype::Champion => Color::from_rgba8(230, 170, 90, 255),
             Archetype::Rare => Color::from_rgba8(255, 226, 140, 255),
             Archetype::Part => Color::from_rgba8(226, 190, 120, 255),
@@ -1259,6 +1289,7 @@ impl EnemyNode {
         let show = (self.bar_t > 0.0 || named)
             && self.brain.alive()
             && !self.brain.untouchable()
+            && !shroud::hidden(&self.brain)
             // (Theirs stand at the foot of the screen.)
             && !self.brain.def.is_boss()
             && !self.brain.def.is_mini();
@@ -1321,7 +1352,7 @@ impl EnemyNode {
             && !def.is_boss();
         let hanging = alive && self.brain.hanging();
         if let Some(a) = &mut self.aura {
-            a.set_visible(alive && self.shown_elite.is_elite());
+            a.set_visible(alive && self.shown_elite.is_elite() && !shroud::hidden(&self.brain));
         }
         if let Some(s) = &mut self.sprite {
             let want = if hurt_snap {
@@ -1349,6 +1380,18 @@ impl EnemyNode {
             } else {
                 Color::WHITE
             });
+            // (Its breath is all that gives a piece of furniture away: every other lap of its row.)
+            if shroud::hidden(&self.brain) {
+                let row = s.def.animations.get(anim);
+                let at = row.map_or(0, |a| {
+                    s.sprite.get_frame() - (a.row * s.def.columns + a.col) as i32
+                });
+                let lap = (self.clock / 3.0) as u32 % 2 == self.id.0 % 2;
+                if at == BREATH && self.breath != at && lap {
+                    self.changed = self.brain.def.sounds.idle.as_deref();
+                }
+                self.breath = at;
+            }
             if let Some(g) = &mut self.glow {
                 g.play_clip(anim, clip);
                 g.advance(dt);
@@ -1555,7 +1598,21 @@ impl EnemyNode {
                 fx.show(beam, feet_now, clock, dt);
             }
         }
-        let spot = leaper::marked(&self.brain).or_else(|| blinker::marked(&self.brain));
+        let spot = leaper::marked(&self.brain)
+            .or_else(|| blinker::marked(&self.brain))
+            .or_else(|| douser::marked(&self.brain));
+        let capping = douser::capping(&self.brain).or_else(|| keeper::capping(&self.brain));
+        if let Some(m) = &mut self.cap_ring {
+            m.sprite.set_visible(capping.is_some());
+            if let Some((lamp, k)) = capping {
+                let head = lamp - V2::new(0.0, LAMP_HEAD);
+                m.sprite.set_position(gv(head - feet_now).round());
+                // (It closes as the wind-up goes, however long that is.)
+                let n = m.def.animations.get("warn").map_or(1, |a| a.frames);
+                m.play_clip("warn", Clip::Hold((k * n as f32) as u32));
+                m.advance(dt);
+            }
+        }
         if let Some(m) = &mut self.mark {
             m.sprite.set_visible(spot.is_some());
             if let Some(p) = spot {
@@ -1578,7 +1635,7 @@ impl EnemyNode {
                 l.set_default_color(Color::from_rgba(1.0, 0.32, 0.24, 0.25 + 0.5 * (1.0 - left)));
             }
         }
-        let panned = scales::marked(&self.brain);
+        let panned = scales::marked(&self.brain).or_else(|| keeper::marked(&self.brain));
         if let Some(g) = &mut self.ground_warn {
             let n = self.brain.n;
             let slam = alive
@@ -1651,7 +1708,9 @@ impl EnemyNode {
         }
         // Settings -> Access -> Outline: foes. The rim of a wind-up or a stun takes its place.
         if let Some(s) = &self.sprite {
-            let want = if look.is_some() || !alive || self.brain.untouchable() {
+            // (Furniture has no outline: it isn't a foe yet, for all one knows.)
+            let hides = self.brain.untouchable() || shroud::hidden(&self.brain);
+            let want = if look.is_some() || !alive || hides {
                 Outline::Off
             } else {
                 super::prefs::outline_foes()
@@ -1684,6 +1743,13 @@ impl EnemyNode {
             }
         }
     }
+}
+
+/// A mark over everything, in any light, until it is wanted.
+fn lay_mark(m: &mut SheetSprite) {
+    m.sprite.set_material(&super::lighting::unshaded_material());
+    m.sprite.set_visible(false);
+    m.sprite.set_z_index(2);
 }
 
 /// Where the line a boss hangs on leaves the top of every frame (px from the feet, facing right).

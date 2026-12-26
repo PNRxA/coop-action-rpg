@@ -897,6 +897,153 @@
       "ground": true,
       "pierce": true,
       "knock": 1.2
+    },
+    {
+      "id": 72,
+      "key": "chime_ring",
+      "sprite": "quarterjack_ring",
+      "size": [16, 12],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 0.75,
+      "strikable": false,
+      "ground": true,
+      "pierce": true
+    },
+    {
+      "id": 73,
+      "key": "pin",
+      "sprite": "pincushion_pin",
+      "size": [8, 6],
+      "gravity": 260.0,
+      "damage": 4,
+      "life": 2.4,
+      "strikable": true
+    },
+    {
+      "id": 74,
+      "key": "mothball",
+      "sprite": "caretaker_mothball",
+      "size": [13, 13],
+      "gravity": 300.0,
+      "damage": 2,
+      "life": 5.0,
+      "strikable": true
+    },
+    {
+      "id": 75,
+      "key": "dust_roll",
+      "sprite": "caretaker_dust",
+      "size": [22, 15],
+      "gravity": 0.0,
+      "damage": 2,
+      "life": 3.6,
+      "strikable": false,
+      "ground": true,
+      "pierce": true,
+      "knock": 1.3
+    },
+    {
+      "id": 76,
+      "key": "beat_wave",
+      "sprite": "caretaker_wave",
+      "size": [18, 12],
+      "gravity": 0.0,
+      "damage": 2,
+      "life": 3.6,
+      "strikable": false,
+      "ground": true,
+      "pierce": true,
+      "knock": 1.3
+    },
+    {
+      "id": 77,
+      "key": "bellpull_dust",
+      "sprite": "bellpull_dust",
+      "size": [18, 18],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 0.3,
+      "strikable": false,
+      "pierce": true,
+      "ground": true
+    },
+    {
+      "id": 78,
+      "key": "wingchair_wave",
+      "sprite": "wingchair_wave",
+      "size": [18, 12],
+      "gravity": 0.0,
+      "damage": 4,
+      "life": 1.0,
+      "strikable": false,
+      "ground": true,
+      "pierce": true
+    },
+    {
+      "id": 79,
+      "key": "housemartlet_loot",
+      "sprite": "housemartlet_loot",
+      "size": [10, 10],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 2.4,
+      "strikable": true
+    },
+    {
+      "id": 80,
+      "key": "housemartlet_nest",
+      "size": [34, 20],
+      "gravity": 0.0,
+      "damage": 0,
+      "life": 4.1,
+      "strikable": true,
+      "ground": true,
+      "pierce": true
+    },
+    {
+      "id": 81,
+      "key": "tallboy_sock",
+      "sprite": "tallboy_sock",
+      "size": [10, 10],
+      "gravity": 420.0,
+      "damage": 5,
+      "life": 4.0,
+      "strikable": true
+    },
+    {
+      "id": 82,
+      "key": "tallboy_wave",
+      "sprite": "tallboy_wave",
+      "size": [18, 12],
+      "gravity": 0.0,
+      "damage": 4,
+      "life": 1.0,
+      "strikable": false,
+      "ground": true,
+      "pierce": true
+    },
+    {
+      "id": 83,
+      "key": "tallboy_heap",
+      "sprite": "tallboy_heap",
+      "size": [24, 18],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 0.3,
+      "strikable": false,
+      "pierce": true,
+      "ground": true
+    },
+    {
+      "id": 84,
+      "key": "halfpast_hand",
+      "sprite": "halfpast_hand",
+      "size": [12, 12],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 2.4,
+      "strikable": true
     }
   ],
   "kinds": [
@@ -3149,6 +3296,385 @@
               "summon",
               "weights"
             ]
+          ]
+        }
+      }
+    },
+    {
+      "id": 34,
+      "key": "dustkin",
+      "aliases": ["drifter"],
+      "name": "Dustkin",
+      "archetype": "drifter",
+      "sprite": "dustkin",
+      "warn_at": [0, -30],
+      "size": [20, 18],
+      "sprite_feet": [20, 39],
+      "hp": 88,
+      "contact": 3,
+      "attack": 8,
+      "knockback": 1.2,
+      "xp": 46,
+      "speed": 20.0,
+      "chase_speed": 40.0,
+      "aggro": 170.0,
+      "sounds": {
+        "attack": "dustkin_gather",
+        "death": "dustkin_death"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.3,
+        "range": 84.0,
+        "charge_speed": 205.0,
+        "charge_time": 0.55,
+        "recover_time": 1.15,
+        "patrol_radius": 44.0,
+        "rouse": {
+          "range": 130.0,
+          "haste": 2.6
+        }
+      }
+    },
+    {
+      "id": 35,
+      "key": "douser",
+      "aliases": [],
+      "name": "Douser",
+      "archetype": "douser",
+      "sprite": "douser",
+      "warn_at": [0, -44],
+      "size": [18, 26],
+      "sprite_feet": [24, 47],
+      "hp": 104,
+      "contact": 3,
+      "attack": 8,
+      "knockback": 1.3,
+      "xp": 48,
+      "speed": 22.0,
+      "chase_speed": 50.0,
+      "aggro": 180.0,
+      "sounds": {
+        "attack": "douser_step",
+        "death": "douser_death",
+        "attacks": {
+          "cap": "douser_cap",
+          "snuff": "douser_step"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cap_windup": 1.2,
+        "cap_secs": 6.0,
+        "lamp_sight": 260.0,
+        "cooldown": 1.3,
+        "range": 104.0,
+        "arc": 34.0,
+        "recover_time": 1.3,
+        "stun_damage_mul": 1.3,
+        "strike": [-20, -10, 40, 10],
+        "patrol_radius": 40.0,
+        "rouse": {
+          "range": 200.0,
+          "haste": 2.2
+        }
+      }
+    },
+    {
+      "id": 36,
+      "key": "swathe",
+      "aliases": [],
+      "name": "Swathe",
+      "archetype": "shroud",
+      "sprite": "swathe",
+      "warn_at": [0, -66],
+      "size": [26, 40],
+      "sprite_feet": [48, 63],
+      "hp": 150,
+      "contact": 3,
+      "attack": 9,
+      "knockback": 1.5,
+      "xp": 54,
+      "speed": 18.0,
+      "chase_speed": 34.0,
+      "aggro": 180.0,
+      "poise": true,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "swathe_billow",
+        "death": "swathe_death",
+        "idle": "swathe_breath"
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 1.2,
+        "range": 70.0,
+        "bite_range": 36.0,
+        "attack_time": 0.3,
+        "fire_at": 0.1,
+        "recover_time": 1.8,
+        "stun_damage_mul": 1.4,
+        "give_up": 4.0,
+        "strike": [-43, -20, 86, 20],
+        "patrol_radius": 24.0,
+        "rouse": {
+          "haste": 2.6
+        }
+      }
+    },
+    {
+      "id": 37,
+      "key": "castor",
+      "aliases": [],
+      "name": "Castor",
+      "archetype": "rebounder",
+      "sprite": "castor",
+      "warn_at": [0, -40],
+      "size": [30, 26],
+      "sprite_feet": [28, 47],
+      "hp": 136,
+      "contact": 4,
+      "attack": 9,
+      "knockback": 1.6,
+      "xp": 54,
+      "speed": 22.0,
+      "chase_speed": 36.0,
+      "aggro": 190.0,
+      "poise": true,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "castor_run",
+        "death": "castor_death"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.7,
+        "range": 150.0,
+        "charge_speed": 220.0,
+        "charge_time": 4.2,
+        "bounces": 2,
+        "stun_time": 2.2,
+        "stun_damage_mul": 1.5,
+        "patrol_radius": 50.0,
+        "rouse": {
+          "range": 340.0
+        }
+      }
+    },
+    {
+      "id": 38,
+      "key": "pincushion",
+      "aliases": ["bristler"],
+      "name": "Pincushion",
+      "archetype": "bristler",
+      "sprite": "pincushion",
+      "warn_at": [0, -46],
+      "size": [24, 22],
+      "sprite_feet": [27, 47],
+      "hp": 146,
+      "contact": 3,
+      "attack": 7,
+      "knockback": 1.2,
+      "xp": 54,
+      "speed": 18.0,
+      "chase_speed": 34.0,
+      "aggro": 160.0,
+      "poise": true,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "flyer_dive_attack",
+        "death": "pincushion_death",
+        "attacks": {
+          "jab": "flyer_dive_attack",
+          "pins": "pincushion_swell"
+        }
+      },
+      "ai": {
+        "windup": 0.55,
+        "swell_windup": 0.6,
+        "cooldown": 1.3,
+        "range": 30.0,
+        "attack_time": 0.25,
+        "recover_time": 0.8,
+        "exposed_time": 2.5,
+        "stun_damage_mul": 1.5,
+        "strike": [8, -15, 19, 13],
+        "bash_speed": 40.0,
+        "bolt_speed": 235.0,
+        "projectile": 73,
+        "patrol_radius": 36.0,
+        "rouse": {
+          "haste": 2.4
+        }
+      }
+    },
+    {
+      "id": 39,
+      "key": "quarterjack",
+      "aliases": ["chimer"],
+      "name": "Quarterjack",
+      "archetype": "chimer",
+      "sprite": "quarterjack",
+      "warn_at": [0, -66],
+      "size": [22, 38],
+      "sprite_feet": [36, 71],
+      "hp": 168,
+      "contact": 4,
+      "attack": 9,
+      "knockback": 1.6,
+      "xp": 64,
+      "speed": 16.0,
+      "chase_speed": 30.0,
+      "aggro": 220.0,
+      "poise": true,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "quarterjack_raise",
+        "death": "quarterjack_death",
+        "attacks": {
+          "strike": "quarterjack_raise",
+          "shoulder": "flyer_dive_attack"
+        }
+      },
+      "ai": {
+        "windup": 0.9,
+        "over_windup": 0.55,
+        "cooldown": 0.4,
+        "combo_gap": 0.7,
+        "range": 200.0,
+        "sweep_range": 28.0,
+        "attack_time": 0.34,
+        "bash_time": 0.2,
+        "bash_speed": 90.0,
+        "recover_time": 0.9,
+        "shove_speed": 150.0,
+        "projectile": 72,
+        "strike": [12, -30, 30, 30],
+        "strike_over": [4, -34, 20, 30],
+        "patrol_radius": 36.0,
+        "rouse": {
+          "haste": 2.6
+        }
+      }
+    },
+    {
+      "id": 110,
+      "key": "caretaker",
+      "aliases": ["keeper"],
+      "name": "The Caretaker",
+      "archetype": "boss",
+      "sprite": "caretaker",
+      "warn_at": [0, -140],
+      "size": [48, 92],
+      "sprite_feet": [96, 175],
+      "contact_inset": 12.0,
+      "hp": 4700,
+      "shot_pct": 62,
+      "cast_pct": 85,
+      "contact": 1,
+      "attack": 2,
+      "knockback": 1.5,
+      "xp": 940,
+      "respawn": 30.0,
+      "speed": 30.0,
+      "chase_speed": 30.0,
+      "aggro": 500.0,
+      "poise": true,
+      "loot_rolls": 8,
+      "sounds": {
+        "attack": "keeper_sweep",
+        "death": "keeper_death",
+        "roar": "keeper_wake",
+        "attacks": {
+          "broom": "keeper_sweep",
+          "beat": "keeper_beat",
+          "reach": "keeper_cap",
+          "cover": "keeper_sheet_up",
+          "shake": "keeper_shake",
+          "turnout": "keeper_cap",
+          "clean": "keeper_clean"
+        }
+      },
+      "ai": {
+        "cooldown": 1.7,
+        "muzzle": [52, -88],
+        "rouse": {
+          "secs": 8.0,
+          "patience": 2.5,
+          "haste": 2.0,
+          "height": 40.0,
+          "swap": {
+            "broom": "beat",
+            "clean": "shake"
+          }
+        },
+        "boss": {
+          "style": "keeper",
+          "trigger_range": 280.0,
+          "intro_time": 2.6,
+          "phase_thresholds": [0.66, 0.33],
+          "phase_speed": [1.0, 1.1, 1.25],
+          "phase_shift_time": 2.4,
+          "recover_time": 1.4,
+          "stagger_hits": 32,
+          "stagger_hits_per_player": 4,
+          "stagger_time": 2.6,
+          "stagger_damage_mul": 1.5,
+          "reset_after": 3.5,
+          "cooldown_per_player": 0.07,
+          "arena_half": 344.0,
+          "near": 60.0,
+          "wave_speed": 165.0,
+          "orb_pace": 150.0,
+          "helper_harm_pct": 60,
+          "summon_windup": 0.9,
+          "summon_count": [0, 2, 3],
+          "pan_windup": 0.85,
+          "pan_time": 0.45,
+          "pan_impact": 0.083,
+          "pan_live": 0.14,
+          "pan_at": 80.0,
+          "pan_box": [60, -112, 40, 112],
+          "swing_windup": 0.7,
+          "swing_time": 0.42,
+          "swing_from": 0.083,
+          "swing_live": 0.16,
+          "swing_box": [0, -26, 92, 26],
+          "swing_range": 80.0,
+          "weight_windup": 0.5,
+          "weight_count": [3, 4, 5],
+          "weight_gap": 0.5,
+          "whirl_windup": 0.55,
+          "whirl_speed": 330.0,
+          "reach_windup": 1.0,
+          "reach_at": 75.0,
+          "cap_count": [1, 2, 2],
+          "cap_secs": 14.0,
+          "cap_blows": 3,
+          "cover_windup": [2.6, 2.6, 2.0],
+          "cover_fall": 0.35,
+          "cover_time": 0.8,
+          "tangled_time": 4.0,
+          "cover_damage": 6,
+          "cover_most_pct": 60,
+          "eye": [
+            [2, -82],
+            [2, -82],
+            [2, -82]
+          ],
+          "eye_tip": [
+            [2, -68],
+            [2, -68],
+            [2, -68]
+          ],
+          "eye_whirl": [2, -28],
+          "eye_rest": [2, -60],
+          "eye_pct": 140,
+          "eye_shot_pct": 120,
+          "patterns": [
+            ["broom", "beat", "reach", "cover", "beat", "broom"],
+            ["beat", "turnout", "shake", "reach", "cover", "broom", "shake"],
+            ["clean", "beat", "reach", "cover", "shake", "broom", "clean", "turnout"]
           ]
         }
       }
@@ -5461,6 +5987,251 @@
       }
     },
     {
+      "id": 69,
+      "key": "tallboy",
+      "aliases": [],
+      "name": "The Tallboy",
+      "archetype": "champion",
+      "sprite": "tallboy",
+      "size": [40, 56],
+      "sprite_feet": [42, 79],
+      "hp": 1150,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 130,
+      "speed": 15.0,
+      "chase_speed": 26.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_eaves_swing",
+        "death": "mini_eaves_fall",
+        "roar": "tallboy_wake",
+        "attacks": {
+          "own": "tallboy_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.6,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [30, -52],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "drawers",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Sunday Best",
+          "stagger_hits": 0,
+          "moves": [{"anim": "a", "pattern": "hail", "windup": 0.65, "range": [40, 260], "proj": "tallboy_sock", "shots": 3, "gap": 0.22, "spread": 34, "recover": 0.9}, {"anim": "b", "pattern": "quake", "windup": 0.75, "range": [0, 110], "box": [-30, -16, 62, 16], "proj": "tallboy_wave", "waves": 1, "recover": 1.0}, {"anim": "c", "pattern": "own", "windup": 0.7, "range": [0, 90], "box": [18, -41, 32, 41], "proj": "tallboy_heap", "time": 1.65, "recover": 4.0}]
+        }
+      }
+    },
+    {
+      "id": 70,
+      "key": "bellpull",
+      "aliases": [],
+      "name": "Old Bellpull",
+      "archetype": "champion",
+      "sprite": "bellpull",
+      "size": [26, 42],
+      "sprite_feet": [40, 67],
+      "hp": 980,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 8,
+      "knockback": 1.4,
+      "xp": 130,
+      "speed": 20.0,
+      "chase_speed": 40.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_eaves_swing",
+        "death": "mini_eaves_fall",
+        "roar": "bellpull_wake",
+        "attacks": {
+          "own": "bellpull_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [0, -20],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "pull",
+          "flies": true,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Frayed Tassel",
+          "stagger_hits": 0,
+          "moves": [{"anim": "a", "pattern": "plunge", "windup": 0.75, "range": [0, 130], "speed": 360, "recover": 1.8}, {"anim": "b", "pattern": "downpour", "windup": 0.8, "range": [0, 280], "proj": "bellpull_dust", "shots": 3, "spread": 42, "recover": 0.8}, {"anim": "c", "pattern": "own", "windup": 0.8, "range": [0, 58], "box": [-38, -22, 76, 22], "time": 0.9, "recover": 1.8}]
+        }
+      }
+    },
+    {
+      "id": 71,
+      "key": "wingchair",
+      "aliases": [],
+      "name": "The Good Chair",
+      "archetype": "champion",
+      "sprite": "wingchair",
+      "size": [40, 50],
+      "sprite_feet": [50, 79],
+      "hp": 1250,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 130,
+      "speed": 16.0,
+      "chase_speed": 28.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_eaves_swing",
+        "death": "mini_eaves_fall",
+        "roar": "wingchair_wake",
+        "attacks": {
+          "own": "wingchair_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [24, -28],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "scoop",
+          "flies": false,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Antimacassar",
+          "stagger_hits": 0,
+          "moves": [{"anim": "a", "pattern": "cleave", "windup": 0.65, "range": [0, 66], "box": [4, -46, 54, 46], "time": 0.22, "recover": 0.9}, {"anim": "b", "pattern": "quake", "windup": 0.75, "range": [0, 120], "box": [-36, -18, 72, 18], "proj": "wingchair_wave", "waves": 1, "recover": 1.0}, {"anim": "c", "pattern": "own", "windup": 0.8, "range": [20, 96], "box": [2, -34, 36, 34], "time": 0.2, "recover": 1.6}]
+        }
+      }
+    },
+    {
+      "id": 72,
+      "key": "housemartlet",
+      "aliases": [],
+      "name": "The Lodger",
+      "archetype": "champion",
+      "sprite": "housemartlet",
+      "size": [36, 28],
+      "sprite_feet": [50, 66],
+      "hp": 1250,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 8,
+      "knockback": 1.4,
+      "xp": 130,
+      "speed": 30.0,
+      "chase_speed": 60.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_eaves_swing",
+        "death": "mini_eaves_fall",
+        "roar": "housemartlet_wake",
+        "attacks": {
+          "own": "housemartlet_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.7,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [30, -18],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "nest",
+          "flies": true,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Borrowed Teaspoon",
+          "stagger_hits": 0,
+          "moves": [{"anim": "a", "pattern": "plunge", "windup": 0.7, "range": [0, 150], "speed": 380, "recover": 1.2}, {"anim": "b", "pattern": "barrage", "windup": 0.6, "range": [30, 260], "proj": "housemartlet_loot", "shots": 3, "gap": 0.18, "fan": 0.35, "speed": 210, "recover": 0.7}, {"anim": "c", "pattern": "own", "windup": 0.8, "range": [0, 999], "time": 1.6, "recover": 0.8, "cooldown": 8}]
+        }
+      }
+    },
+    {
+      "id": 73,
+      "key": "halfpast",
+      "aliases": [],
+      "name": "Half-Past",
+      "archetype": "champion",
+      "sprite": "halfpast",
+      "size": [36, 40],
+      "sprite_feet": [48, 57],
+      "hp": 980,
+      "shot_pct": 70,
+      "contact": 0,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 130,
+      "speed": 20.0,
+      "chase_speed": 40.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 3,
+      "sounds": {
+        "attack": "mini_eaves_swing",
+        "death": "mini_eaves_fall",
+        "roar": "halfpast_wake",
+        "attacks": {
+          "own": "halfpast_own"
+        }
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 0.2,
+        "stun_damage_mul": 1.3,
+        "patrol_radius": 0.0,
+        "muzzle": [0, -22],
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "pace": 170.0,
+        "mini": {
+          "own": "halves",
+          "flies": true,
+          "rooted": false,
+          "wakes_at": 0.0,
+          "leash": 300.0,
+          "reward": "Minute Hand",
+          "stagger_hits": 0,
+          "moves": [{"anim": "a", "pattern": "nova", "windup": 0.8, "range": [0, 999], "radius": 74, "time": 0.3, "recover": 0.2}, {"anim": "b", "pattern": "barrage", "windup": 0.6, "range": [0, 999], "proj": "halfpast_hand", "shots": 2, "gap": 0.2, "fan": 0.12, "speed": 215, "recover": 0.2}, {"anim": "c", "pattern": "own", "windup": 0.9, "range": [0, 999], "time": 2.0, "recover": 0.6, "cooldown": 6}]
+        }
+      }
+    },
+    {
       "id": 80,
       "key": "cutpurse",
       "aliases": [],
@@ -6069,6 +6840,108 @@
           "way": "call",
           "biome": "dusk",
           "hint": "a tug on a red thread"
+        }
+      }
+    },
+    {
+      "id": 98,
+      "key": "silverfish",
+      "aliases": [],
+      "name": "Silverfish",
+      "archetype": "rare",
+      "sprite": "silverfish",
+      "size": [20, 12],
+      "sprite_feet": [23, 31],
+      "hp": 84,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 66,
+      "speed": 22.0,
+      "chase_speed": 150.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_eaves_act",
+        "death": "rare_eaves_fall",
+        "idle": "silverfish_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "flee",
+          "biome": "eaves",
+          "hint": "a dry rustle, like a page being turned"
+        }
+      }
+    },
+    {
+      "id": 99,
+      "key": "buttonjar",
+      "aliases": [],
+      "name": "Button Jar",
+      "archetype": "rare",
+      "sprite": "buttonjar",
+      "size": [16, 22],
+      "sprite_feet": [20, 39],
+      "hp": 116,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 66,
+      "speed": 22.0,
+      "chase_speed": 40.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_eaves_act",
+        "death": "rare_eaves_fall",
+        "idle": "buttonjar_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "hide",
+          "biome": "eaves",
+          "hint": "a jar that counts under its breath"
+        }
+      }
+    },
+    {
+      "id": 105,
+      "key": "dinnergong",
+      "aliases": [],
+      "name": "Dinner Gong",
+      "archetype": "rare",
+      "sprite": "dinnergong",
+      "size": [20, 26],
+      "sprite_feet": [20, 39],
+      "hp": 136,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.0,
+      "xp": 66,
+      "speed": 22.0,
+      "chase_speed": 40.0,
+      "aggro": 170.0,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "rare_eaves_act",
+        "death": "rare_eaves_fall",
+        "idle": "dinnergong_idle"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 1.2,
+        "recover_time": 1.2,
+        "rare": {
+          "way": "call",
+          "biome": "eaves",
+          "hint": "a very small, very firm bong"
         }
       }
     },

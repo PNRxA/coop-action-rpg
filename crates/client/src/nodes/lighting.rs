@@ -167,6 +167,8 @@ pub enum BossLight {
     Beacon,
     /// The Counterpoise's star-white eye over the dusk.
     Scales,
+    /// The butter-yellow light somebody left burning in the Caretaker's ribs.
+    NightLight,
 }
 
 /// Mood of the scene on top of the biome ambient (boss phases).
@@ -328,6 +330,14 @@ fn mood_tint(m: Mood, t: f32) -> Color {
                     0.99 - 0.02 * p + pulse,
                     0.95 - 0.05 * p + pulse,
                     1.03 - 0.01 * p + pulse,
+                    1.0,
+                )
+            } else if light == BossLight::NightLight {
+                // The loft greys as it tidies; bare, its light is the warmest thing in the room.
+                Color::from_rgba(
+                    0.98 - 0.04 * p + pulse,
+                    0.95 - 0.05 * p + pulse,
+                    0.98 - 0.05 * p,
                     1.0,
                 )
             } else if light == BossLight::Kiln {

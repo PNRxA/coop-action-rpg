@@ -1,11 +1,13 @@
 //! Foes against what a player's body and weapons can do, with the real controller: that their moves can be
 //! avoided (also with heavy feet) and answered. (How foes behave by themselves is tested in `crates/sim`.)
 
+use super::daylight::Daylight;
+use super::enemy_ai::rebounder;
 use super::enemy_ai::rouse::{FAR, RANGED_LOOKS};
 use super::enemy_ai::scales::{self, eye_box, eye_open, tilt, tipped};
 use super::enemy_ai::{
     AttackId, BrainEvent, EnemyBrain, Footing, Mode, SNIPER_LOCK, Sense, catalog, crusher, defs,
-    footing, projectile_def, projectile_id,
+    footing, keeper, projectile_def, projectile_id,
 };
 use super::math::{Rect, V2};
 use super::movement::{Contacts, Controller, MoveInput, MoveParams};
@@ -177,6 +179,168 @@ fn a_press_is_stepped_out_of_with_heavy_feet_and_not_jumped() {
     assert!(b.winding_up());
 }
 
+// ---------------------------------------------------------------------------------------------
+// The Eaves
+// ---------------------------------------------------------------------------------------------
+
+/// One of the Eaves' foes from its first wind-up of `a` at a player at `x` until it is over it: whether that player,
+/// who does what `keys` say (seconds since the warning, the foe, where one is) from [`LATE`] on, is struck.
+/// `players` more stand about.
+fn met(
+    key: &str,
+    a: AttackId,
+    x: f32,
+    others: &[f32],
+    keys: impl Fn(f32, &EnemyBrain, &World, V2) -> (f32, bool),
+) -> bool {
+    let mut b = brain(key);
+    let mut w = World::at(V2::ZERO);
+    w.span = (-170.0, 170.0);
+    w.players = 1 + others.len() as u32;
+    let feet = |h: V2| -> Vec<V2> {
+        let all = others.iter().map(|x| V2::new(*x, 0.0));
+        std::iter::once(h).chain(all).collect()
+    };
+    if a == AttackId::Pins {
+        b.take_hit_from(1, side(1.0));
+        for _ in 0..12 {
+            w.step(&mut b, &[]);
+        }
+        b.take_hit_from(1, side(1.0));
+    }
+    let start = V2::new(x, 0.0);
+    if !(b.winding_up() && b.n == a) {
+        // (Whatever else it does until then is another test's.)
+        w.until(&mut b, &feet(start), 9.0, |b| b.winding_up() && b.n == a);
+        w.shots.clear();
+    }
+    let (mut h, mut clock) = (Hero::at(x), 0.0);
+    while clock < 12.0 && (b.attacking() || !w.shots.is_empty()) {
+        w.step(&mut b, &feet(h.feet));
+        clock += DT;
+        let (run, jump) = if clock > LATE {
+            keys(clock, &b, &w, h.feet)
+        } else {
+            (0.0, false)
+        };
+        h.step(&b, &w, run, jump);
+        if w.hurts(&b, h.feet) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Up as soon as something that runs along the floor is this near, and down again.
+fn hops(b: &EnemyBrain, w: &World, me: V2) -> bool {
+    let near = |x: f32, v: f32, half: f32| {
+        let d = me.x - x;
+        d * v > 0.0 && d.abs() < half + v.abs() * 0.16
+    };
+    me.y < 0.0
+        || w.shots
+            .iter()
+            .any(|p| p.vel.y == 0.0 && near(p.pos.x, p.vel.x, 13.0))
+        || b.mode == Mode::Attack && near(w.pos.x, w.vel.x, b.size().x / 2.0 + 5.0)
+}
+
+const CROWD: [f32; 7] = [-150.0, -120.0, -90.0, 90.0, 120.0, 150.0, 160.0];
+
+/// Every move of the Eaves' foes: standing there is a hit, and the plain answer is enough, alone and with
+/// seven others about, wherever it caught one.
+#[test]
+fn every_move_of_the_eaves_is_answered() {
+    let off = |to: f32| move |_: f32, _: &EnemyBrain, _: &World, _: V2| (to, false);
+    for others in [&[][..], &CROWD[..]] {
+        for x in [40.0f32, 60.0, 80.0] {
+            assert!(met("dustkin", AttackId::Tumble, x, others, off(0.0)), "{x}");
+            assert!(
+                !met("dustkin", AttackId::Tumble, x, others, |_, b, w, me| (
+                    0.0,
+                    hops(b, w, me)
+                )),
+                "{x}"
+            );
+        }
+        for x in [30.0f32, 60.0, 95.0] {
+            assert!(met("douser", AttackId::Snuff, x, others, off(0.0)), "{x}");
+            for to in [-1.0, 1.0] {
+                // (Not back through it.)
+                if to > 0.0 || x > 80.0 {
+                    assert!(
+                        !met("douser", AttackId::Snuff, x, others, |_, _, _, me| {
+                            (if (me.x - x).abs() < 40.0 { to } else { 0.0 }, false)
+                        }),
+                        "{x} {to}"
+                    );
+                }
+            }
+        }
+        for x in [20.0f32, 30.0, 36.0] {
+            assert!(met("swathe", AttackId::Billow, x, others, off(0.0)), "{x}");
+            assert!(!met("swathe", AttackId::Billow, x, others, off(1.0)), "{x}");
+        }
+        for x in [60.0f32, 110.0] {
+            assert!(met("castor", AttackId::Run, x, others, off(0.0)), "{x}");
+            assert!(
+                !met("castor", AttackId::Run, x, others, |_, b, w, me| {
+                    // (Close to the wall it comes back from, one is up before it is off again.)
+                    let back = rebounder::bouncing(b) && b.cd < 0.15;
+                    (0.0, hops(b, w, me) || back && (me.x - w.pos.x).abs() < 70.0)
+                }),
+                "{x}"
+            );
+        }
+        for x in [22.0f32, 29.0] {
+            assert!(met("pincushion", AttackId::Jab, x, others, off(0.0)), "{x}");
+            assert!(
+                !met("pincushion", AttackId::Jab, x, others, off(1.0)),
+                "{x}"
+            );
+            assert!(
+                met("pincushion", AttackId::Pins, x, others, off(0.0)),
+                "{x}"
+            );
+            assert!(
+                !met("pincushion", AttackId::Pins, x, others, |_, _, _, me| {
+                    (if me.x < 76.0 { 1.0 } else { 0.0 }, false)
+                }),
+                "{x}"
+            );
+        }
+        for x in [27.0f32, 60.0, 110.0] {
+            assert!(
+                met("quarterjack", AttackId::Strike, x, others, off(0.0)),
+                "{x}"
+            );
+            assert!(
+                !met("quarterjack", AttackId::Strike, x, others, |_, b, w, me| {
+                    // Out from under the hammer first, then over the ring.
+                    (
+                        if me.x < 56.0 { 1.0 } else { 0.0 },
+                        me.x > 50.0 && hops(b, w, me),
+                    )
+                }),
+                "{x}"
+            );
+        }
+        assert!(met(
+            "quarterjack",
+            AttackId::Shoulder,
+            22.0,
+            others,
+            off(0.0)
+        ));
+        assert!(!met(
+            "quarterjack",
+            AttackId::Shoulder,
+            22.0,
+            others,
+            off(1.0)
+        ));
+    }
+}
+
 /// The frames (from now) on which pressing jump, held, gets a standing player past everything the
 /// boss does until it recovers and its shots are gone.
 fn good_jumps(b: &EnemyBrain, w: &World, x: f32, weight: f32) -> Vec<u32> {
@@ -188,6 +352,7 @@ fn good_jumps(b: &EnemyBrain, w: &World, x: f32, weight: f32) -> Vec<u32> {
             platforms: Vec::new(),
             gates: Vec::new(),
             allies: Vec::new(),
+            day: None,
             ..*w
         };
         h.weight = Some(weight);
@@ -332,6 +497,112 @@ fn a_whirl_crosses_the_arena_low_enough_to_jump() {
     assert!(n >= 8, "{n}");
     w.until(&mut b, &[t], 4.0, OVER);
     assert!(w.pos.x < -200.0, "to the far side: {}", w.pos.x);
+}
+
+/// The Caretaker awake in `phase` at the middle of its arena, about to do `a` to a player at `x`, with the wind-up it
+/// gives itself.
+fn keeper_at(phase: u8, a: AttackId, x: f32) -> (EnemyBrain, World) {
+    let mut b = brain("caretaker");
+    let bp = &b.def.ai.boss;
+    let half = bp.arena_half;
+    b.phase = phase;
+    b.r = (0..)
+        .find(|r| {
+            let p = &bp.patterns[usize::from(phase) - 1];
+            p[usize::from(*r) % p.len()] == a.name()
+        })
+        .unwrap();
+    let mut w = World::at(V2::ZERO);
+    w.span = (-half, half);
+    w.until(&mut b, &[V2::new(x, 0.0)], 3.0, |b| b.winding_up());
+    assert_eq!(b.n, a);
+    (b, w)
+}
+
+#[test]
+fn the_caretakers_broom_is_jumped_or_stood_behind() {
+    for phase in 1..=3 {
+        for (a, x) in [
+            (AttackId::Broom, 60.0),
+            (AttackId::Broom, 88.0),
+            (AttackId::Broom, 200.0),
+            (AttackId::Beat, 170.0),
+            (AttackId::Beat, 300.0),
+        ] {
+            let (b, w) = keeper_at(phase, a, x);
+            let n = window(&good_jumps(&b, &w, x, 1.0));
+            println!("{a:?} phase {phase} at {x}: {n} frames");
+            assert!(n >= 8, "{a:?} phase {phase} at {x}: {n}");
+        }
+    }
+    // The run comes past twice: how many frames of notice there is room for, jumping both times as early.
+    let clears = |lead: f32| {
+        let (mut b, mut w) = keeper_at(3, AttackId::SpringClean, 150.0);
+        let mut h = Hero::at(150.0);
+        while b.attacking() {
+            w.step(&mut b, &[h.feet]);
+            let d = h.feet.x - w.pos.x;
+            let near = d * w.vel.x > 0.0 && d.abs() < lead;
+            h.step(&b, &w, 0.0, near || h.feet.y < 0.0 && h.vel.y < 0.0);
+            if w.hurts(&b, h.feet) {
+                return false;
+            }
+        }
+        true
+    };
+    let frame = keeper::clean_speed(&brain("caretaker")) * DT;
+    let good: Vec<u32> = (0..60)
+        .filter(|i| clears(f32::from(*i as u8) * frame))
+        .collect();
+    println!("clean: {} frames", window(&good));
+    assert!(window(&good) >= 7, "{good:?}");
+}
+
+#[test]
+fn a_beat_marks_where_it_falls_and_the_spot_is_left_in_time() {
+    for phase in 1..=3 {
+        for dir in [-1.0, 1.0] {
+            let (mut b, mut w) = keeper_at(phase, AttackId::Beat, 80.0);
+            let mark = keeper::marked(&b).unwrap();
+            let (mut h, mut clock) = (Hero::at(mark.x), 0.0);
+            let (mut struck, mut still) = (false, false);
+            while b.mode != Mode::Recover {
+                w.step(&mut b, &[h.feet]);
+                clock += DT;
+                h.step(&b, &w, if clock > LATE { dir } else { 0.0 }, false);
+                if let Some((r, ..)) = b.strike(w.pos) {
+                    struck |= r.intersects(&player(h.feet));
+                    still |= r.intersects(&player(mark));
+                }
+            }
+            assert!(still && !struck, "phase {phase} to {dir}: {:?}", h.feet);
+        }
+    }
+}
+
+#[test]
+fn mothballs_miss_whoever_strolls_on() {
+    for phase in 2..=3 {
+        let t = V2::new(170.0, 0.0);
+        let (mut b, mut w) = keeper_at(phase, AttackId::Shake, t.x);
+        let (mut h, mut hit, mut stood) = (Hero::at(t.x), false, false);
+        for i in 0..280 {
+            w.step(&mut b, &[h.feet]);
+            // (Off, and back again before the wall.)
+            let go = if i <= 34 {
+                0.0
+            } else if i < 110 {
+                1.0
+            } else {
+                -1.0
+            };
+            h.step(&b, &w, go, false);
+            let me = player(h.feet);
+            hit |= w.shots.iter().any(|p| p.touches(&me));
+            stood |= w.shots.iter().any(|p| p.touches(&player(t)));
+        }
+        assert!(!hit && stood, "phase {phase}: {hit} {stood}");
+    }
 }
 
 #[test]

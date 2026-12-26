@@ -103,6 +103,11 @@ pub fn walks(def: &EnemyDef) -> bool {
             | A::Bearer
             | A::Crusher
             | A::Splicer
+            | A::Drifter
+            | A::Douser
+            | A::Rebounder
+            | A::Bristler
+            | A::Chimer
     )
 }
 
@@ -197,7 +202,9 @@ mod tests {
 
     #[test]
     fn rare_foes_come_now_and_then_and_every_kind_does() {
-        for biome in ["ruins", "crystal", "foundry", "gale", "tide", "dusk"] {
+        for biome in [
+            "ruins", "crystal", "foundry", "gale", "tide", "dusk", "eaves",
+        ] {
             let hits: Vec<_> = (0..4000u32)
                 .filter_map(|s| rare_roll(s, &[2, 5, 9], biome))
                 .collect();

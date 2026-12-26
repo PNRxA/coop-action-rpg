@@ -197,6 +197,8 @@ impl Walker {
             hazards: around.hazards,
             water: around.water,
             light: None,
+            clock: 0.0,
+            time: 0.0,
         };
         if let Some(z) = &around.bounds
             && self.keep.tick(&self.brain, z, &sense).is_some()

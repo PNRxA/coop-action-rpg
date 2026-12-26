@@ -1847,6 +1847,7 @@ impl Game {
         } else if on_platform {
             match zone.biome {
                 crate::logic::zone::Biome::Foundry => Surface::Metal,
+                crate::logic::zone::Biome::Eaves => Surface::Wood,
                 _ => Surface::Stone,
             }
         } else {
