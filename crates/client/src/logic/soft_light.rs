@@ -76,6 +76,10 @@ fn ramps_survive_any_number_of_lanterns() {
 #[test]
 fn lit_shaders_use_the_model() {
     for s in LIT {
-        assert!(s.contains("void light()") && s.contains("LIGHT = soft_light("));
+        let calls = ["LIGHT = soft_light(", "LIGHT = soft_light_to("];
+        assert!(s.contains("void light()") && calls.iter().any(|c| s.contains(c)));
     }
+    // World art has the model's own ceiling, unless a material says otherwise.
+    let most = format!("uniform float most = {:.1};", constant("FULL_LIGHT"));
+    assert!(LIT[0].contains(&most), "{most}");
 }
