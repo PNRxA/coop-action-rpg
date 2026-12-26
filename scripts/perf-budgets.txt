@@ -48,9 +48,9 @@ lodge-full    nodes_max                <= 500
 lodge-full    orphans                  <= 0
 
 # Old Fathom: a hundred pieces put together anew each frame, thirteen ledges that move.
-giant         sys_ms.tick.avg          <= 2.5
-giant         allocs_per_frame.p50     <= 400
-giant         nodes_max                <= 900
+giant         sys_ms.tick.avg          <= 2.5    # 0.89
+giant         allocs_per_frame.p50     <= 250    # 80
+giant         nodes_max                <= 1100   # 936, of them 30 foes
 giant         orphans                  <= 0
 
 # Zone builds (tiles, props, enemies), ms.

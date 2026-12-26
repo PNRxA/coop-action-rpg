@@ -36,13 +36,14 @@ Low Line**, a winch in Riggers' Rest, and while Old Fathom is on its way from ev
 - **After a defeat** it hasn't gone far: the next call within a quarter of an hour is free. So is the next one for whoever paid for a fight that broke off.
 - Nothing about it runs out: no season, no list for today, no reward that can be missed.
 
-## The fight (6 to 10 minutes)
+## The fight (6 to 10 minutes; alone up to 12)
 
 What has to come down isn't its life but its **hold**. The bar says so. Each part goes on at several places at once, so there is always something of use to do: strike, shoot,
 climb, crank, carry, or guard whoever does.
 
 **The Low Lamp** is the party's own life: 100 of flame. Whoever falls dims it (alone by 30, among eight by 8); a hand that covers it, too. A lost lantern that is carried to it feeds it. When it
-is out Old Fathom can't see the landing any more, and goes. If everybody is down at once, it goes as well, and sets them down gently.
+is out Old Fathom can't see the landing any more, and goes. If everybody is down at once (among two or more), it goes as well, and sets them down gently. So it does with nobody out on the
+landing for 40 seconds, and, tired, after a quarter of an hour.
 
 **Lost lanterns** drop out of the beard: now and then, and whenever something of its hold comes loose. Pick one up (Up), carry it to the Low Lamp (the bearer can jump and run but not strike); each one
 feeds the flame, and when enough have come (four alone, one for every player more, fourteen at most) the lamp **flares**: Old Fathom looks into it, blinks, and for nine
@@ -73,7 +74,7 @@ It comes all the way up. The chin lies on the landing, the crown stands above th
 - **Low**: the **Keeping**, the net under its chin with the lost lanterns in it.
 - **High**: the wardens' **old line**, wound round the crown between the houses; one stands on their roofs. It shakes its head now and then: the roofs tremble first.
 - **Protect**: a hand goes out for the Low Lamp, to see it closer. Strike it and it draws back; else it closes over the lamp.
-- New moves: **sigh** (its breath shoves everybody along the floor; dash against it, or get behind a slab's post), **hum** (one low note: rings over the floor, to be jumped), **double slap**, **shedding** (masonry on marked spots).
+- New moves: **sigh** (its breath shoves everybody along the floor; dash against it, or be on a slab or a hand), **hum** (one low note: rings over the floor, to be jumped), **double slap**, **shedding** (masonry on marked spots).
 
 ### Letting go
 
@@ -104,6 +105,8 @@ sees a table of who did most. (Rules: `crates/client/src/logic/giant.rs`; handed
   there tomorrow and next year.
 - **A defeat** pays up to six tenths of the coins and XP of such a win, by how far its hold came down. It brings no gift and doesn't use up the day's first win.
 - **Darker worlds**: it is as much stronger as every boss, and the first win of a day may bring what those bring there.
+- **Paid once, whatever happens**: a win is noted the moment it lets go. Whoever leaves, quits or crashes then is paid wherever they are next.
+- A named piece that is sold or taken apart is gone: it is given once.
 - **Deeds**: *Arms Wide*, *All of Its Pockets*, *Lamp-Bearers*, and a shuttered one ([DEEDS.md](DEEDS.md)).
 
 ## How it is built (protocol 32)

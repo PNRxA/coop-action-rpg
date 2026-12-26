@@ -390,7 +390,13 @@ impl Mark {
         self.fill
             .set_position(Vector2::new((w / 2.0).round() - half, -2.0));
         self.fill.set_size(Vector2::new(half * 2.0, 3.0));
-        self.fill.set_color(c.with_alpha(0.75 * strong));
+        let solid = options.high_contrast;
+        self.fill
+            .set_color(c.with_alpha(if solid { 1.0 } else { 0.75 * strong }));
+        if solid {
+            self.shade.set_color(Color::from_rgb(0.05, 0.01, 0.07));
+            self.fill.set_size(Vector2::new(half * 2.0, 5.0));
+        }
         let t = if options.high_contrast { 3.0 } else { 2.0 };
         let hook = c.with_alpha(strong);
         for (i, h) in self.hooks.iter_mut().enumerate() {
@@ -454,6 +460,8 @@ pub struct GiantView {
     pupils: Vec<Piece>,
     brows: Vec<Piece>,
     moustache: Option<Piece>,
+    /// The head and its street again, only their rims drawn, while something is on its way that comes from there.
+    rims: [(Gd<Sprite2D>, Gd<ShaderMaterial>); 2],
     street: Option<Piece>,
     old_line: Option<Piece>,
     snags: Vec<Piece>,
@@ -487,6 +495,45 @@ fn manifest() -> Option<std::rc::Rc<Manifest>> {
         }
         r.borrow().clone()
     })
+}
+
+/// A sprite that will show the rim of another.
+fn rim_of(parent: &mut Gd<Node2D>) -> (Gd<Sprite2D>, Gd<ShaderMaterial>) {
+    let mut rim = Sprite2D::new_alloc();
+    rim.set_centered(false);
+    rim.set_visible(false);
+    let mat = rim_material();
+    rim.set_material(&mat);
+    parent.add_child(&rim);
+    (rim, mat)
+}
+
+/// Draws the rim of `of` (whose cells are `cell` large) as of something that strikes in a moment: `k` of the way there.
+fn draw_rim(
+    (rim, mat): (&mut Gd<Sprite2D>, &mut Gd<ShaderMaterial>),
+    of: &Gd<Sprite2D>,
+    cell: Option<[i32; 2]>,
+    k: f32,
+    t: f32,
+) {
+    if let Some(tex) = of.get_texture() {
+        rim.set_texture(&tex);
+    }
+    rim.set_hframes(of.get_hframes());
+    rim.set_vframes(of.get_vframes());
+    rim.set_frame(of.get_frame());
+    rim.set_offset(of.get_offset());
+    rim.set_position(of.get_position());
+    if let Some([w, h]) = cell {
+        let c = Vector2::new(w as f32, h as f32);
+        mat.set_shader_parameter("cell", &c.to_variant());
+    }
+    let o = Options {
+        flashes: prefs::flash_scale(),
+        colorblind: prefs::colorblind(),
+        high_contrast: prefs::high_contrast(),
+    };
+    set_rim(mat, &look(Tell::Windup(k), t, o));
 }
 
 fn dir(deg: f32) -> V2 {
@@ -566,6 +613,7 @@ impl GiantView {
         strands.extend(strand(o, "mid"));
         strands.extend(strand(o, "front"));
         let moustache = Piece::new(&m, "moustache", o);
+        let rims = [0, 1].map(|_| rim_of(o));
         strands.sort_by_key(|s| s.0);
         // What lies under the landing goes into the evening, step by step.
         let mist = (0..10)
@@ -614,12 +662,7 @@ impl GiantView {
             let steps = steps.filter_map(|d| Piece::new(&m, &d.piece, f)).collect();
             let loose = Piece::new(&m, "loose_line", f);
             let rope = Piece::new(&m, "wrist_rope", f);
-            let mut rim = Sprite2D::new_alloc();
-            rim.set_centered(false);
-            rim.set_visible(false);
-            let rim_mat = rim_material();
-            rim.set_material(&rim_mat);
-            f.add_child(&rim);
+            let (rim, rim_mat) = rim_of(f);
             Arm {
                 upper,
                 shoulder,
@@ -674,6 +717,7 @@ impl GiantView {
             pupils,
             brows,
             moustache,
+            rims,
             street,
             old_line,
             snags,
@@ -773,7 +817,7 @@ impl GiantView {
     ) {
         let looks = Looks::from_num(s.head.does);
         let mut e = eyes(s, g);
-        if looks == Looks::Shake {
+        if looks == Looks::Shake && sway > 0.0 {
             e.x += (s.head.t * 21.0).sin() * 7.0;
         }
         let v = (e - self.head_was) * (1.0 / dt.max(0.001));
@@ -828,7 +872,7 @@ impl GiantView {
         if let Some(m) = &mut self.moustache {
             m.show(up);
             m.at(e);
-            let i = if sway == 0.0 && calm {
+            let i = if sway == 0.0 {
                 0
             } else {
                 (self.clock / face.each.max(0.05)) as usize % face.moustache.len().max(1)
@@ -839,7 +883,7 @@ impl GiantView {
         }
         let crown = e + V2::from_arr(self.m.points.crown);
         let trembles = looks == Looks::Tremble;
-        let rattle = if trembles {
+        let rattle = if trembles && sway > 0.0 {
             ((s.head.t * 34.0).sin() * 1.4).round()
         } else {
             0.0
@@ -848,6 +892,19 @@ impl GiantView {
             p.show(up);
             p.at(crown + V2::new(rattle, 0.0));
             p.frame(i32::from(looks == Looks::Shake || trembles));
+        }
+        // (Its whole head before it blows or hums, its roofs before it shakes them.)
+        let k = (s.head.t / s.head.len.max(0.05)).clamp(0.0, 1.0);
+        let whole = matches!(looks, Looks::Breath | Looks::Swell);
+        for (i, on) in [whole, trembles].into_iter().enumerate() {
+            let (rim, mat) = &mut self.rims[i];
+            let (name, of) = [("head", &self.head), ("street", &self.street)][i];
+            let on = up && on;
+            rim.set_visible(on);
+            if let (true, Some(p)) = (on, of) {
+                let cell = self.m.pieces.get(name).map(|c| c.cell);
+                draw_rim((rim, mat), &p.sprite, cell, k, s.head.t);
+            }
         }
         let stage = Stage::from_num(s.stage);
         let line = left.of(Part::Line);
@@ -884,6 +941,7 @@ impl GiantView {
             Looks::Shake => 9.0 * (s.head.t * 21.0).sin(),
             _ => 0.0,
         };
+        let blows = blows * sway;
         for (i, st) in self.strands.iter_mut().enumerate() {
             let d = &self.m.points.strands[i];
             let own = (self.clock * (0.55 + 0.05 * (i % 5) as f32) + i as f32 * 1.7).sin() * 4.4;
@@ -947,31 +1005,15 @@ impl GiantView {
             p.at(at);
             p.frame(def.frame);
             // Its rim while a blow is on its way.
-            let warns = now.does.warns();
+            // (Before it pulls at the lines, the hand on that side.)
+            let pulls = pose::pull_warns(s) == Some(pose::sign(side));
+            let warns = now.does.warns() || pulls;
             a.rim.set_visible(warns);
             if warns {
-                let sp = &p.sprite;
-                if let Some(t) = sp.get_texture() {
-                    a.rim.set_texture(&t);
-                }
-                a.rim.set_hframes(sp.get_hframes());
-                a.rim.set_vframes(sp.get_vframes());
-                a.rim.set_frame(sp.get_frame());
-                a.rim.set_offset(sp.get_offset());
-                a.rim.set_position(sp.get_position());
-                let cell = m
-                    .pieces
-                    .get(&format!("hand_{}_{}", ["left", "right"][side], def.piece));
-                if let Some(c) = cell {
-                    let c = Vector2::new(c.cell[0] as f32, c.cell[1] as f32);
-                    a.rim_mat.set_shader_parameter("cell", &c.to_variant());
-                }
-                let o = Options {
-                    flashes: prefs::flash_scale(),
-                    colorblind: prefs::colorblind(),
-                    high_contrast: prefs::high_contrast(),
-                };
-                set_rim(&mut a.rim_mat, &look(Tell::Windup(now.k), h.t, o));
+                let name = format!("hand_{}_{}", ["left", "right"][side], def.piece);
+                let cell = m.pieces.get(&name).map(|c| c.cell);
+                let k = if pulls { 0.6 } else { now.k };
+                draw_rim((&mut a.rim, &mut a.rim_mat), &p.sprite, cell, k, h.t);
             }
         }
         // The arm, backwards from the wrist.
@@ -1156,7 +1198,14 @@ impl GiantView {
                 continue;
             }
             let way = if i % 2 == 0 { -1.0 } else { 1.0 };
-            let speed = if k > 0.0 { 1.9 } else { -0.8 };
+            // (Calm: they show the way, and stand.)
+            let speed = if prefs::calm() {
+                0.0
+            } else if k > 0.0 {
+                1.9
+            } else {
+                -0.8
+            };
             let u = (i as f32 / n + self.clock * speed).rem_euclid(1.0);
             let x = g.mid + way * (40.0 + 420.0 * u);
             let y = g.floor - 8.0 - ((i * 37) % 60) as f32;

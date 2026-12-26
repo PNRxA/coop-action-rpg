@@ -46,7 +46,8 @@ pub struct Mine {
 }
 
 /// How a fight ended.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Outcome {
     pub won: bool,
     pub secs: f32,
@@ -260,6 +261,8 @@ pub struct Pay {
     pub share: f32,
     /// The level of the fight, for the loot.
     pub level: u16,
+    /// There is a gift left for another day.
+    pub more: bool,
 }
 
 /// Coins and XP of the first win of a day, for each level of the fight: with the loot what twelve to fifteen
@@ -291,6 +294,10 @@ pub struct GiantSave {
     pub free_until: u64,
     /// The fight under way, and what was done in it.
     pub under_way: Option<(u64, Mine)>,
+    /// A fight that is won, but hasn't been paid yet: it is as soon as it can be, whatever happens to the game until then.
+    pub won: Option<(u64, Outcome)>,
+    /// The fight that this character called and paid for, until its end is known.
+    pub paid_for: Option<u64>,
 }
 
 /// Field by field: one that can't be read, or a gift of a newer game, costs nothing else.
@@ -311,6 +318,8 @@ impl From<Value> for GiantSave {
             credit: get(&v["credit"]),
             free_until: get(&v["free_until"]),
             under_way: get(&v["under_way"]),
+            won: get(&v["won"]),
+            paid_for: get(&v["paid_for"]),
         };
         s.forget();
         s
@@ -369,17 +378,28 @@ impl GiantSave {
         now < self.free_until && self.free_until - now <= FREE_AFTER_LOSS
     }
 
-    /// It was called `now`. A credit is only used up where the call wasn't free anyway.
-    pub fn called(&mut self, now: u64) {
+    /// It was called `now`: that is fight number `fight`. A credit is only used up where the call wasn't free anyway.
+    pub fn called(&mut self, now: u64, fight: u64) {
         if !self.just_lost(now) {
             self.credit = false;
         }
         self.free_until = 0;
+        self.paid_for = Some(fight);
     }
 
-    /// The fight this character paid for broke off: the next call is free.
-    pub fn refund(&mut self) {
-        self.credit = true;
+    /// `fight` broke off. True if this character had paid for it: the next call is free.
+    pub fn broke_off(&mut self, fight: u64) -> bool {
+        let mine = self.paid_for == Some(fight);
+        if mine {
+            self.paid_for = None;
+            self.credit = true;
+        }
+        mine
+    }
+
+    /// `fight` has come to its end, or its caller has gone away from it: it was what they paid for.
+    pub fn had_it(&mut self, fight: u64) {
+        self.paid_for = self.paid_for.filter(|f| *f != fight);
     }
 
     /// The fight was lost `now`: for a quarter of an hour a call is free.
@@ -412,6 +432,9 @@ impl GiantSave {
         if self.under_way.is_some_and(|(n, _)| n == fight) {
             self.under_way = None;
         }
+        if self.won.is_some_and(|(n, _)| n == fight) {
+            self.won = None;
+        }
         let level = f32::from(o.level.max(1));
         let much = |each: f32| (each * level * share).round() as u32;
         let mut pay = Pay {
@@ -427,9 +450,11 @@ impl GiantSave {
             return Some(pay);
         }
         pay.first_ever = self.wins == 0;
-        pay.first_today = self.day != Some(day);
+        // (Two clocks make no two days of one: a day that is over is no new one. One far ahead was wrong.)
+        pay.first_today = (self.day).is_none_or(|had| day > had || had - day > 7);
         self.wins = self.wins.saturating_add(1);
         if !pay.first_today {
+            pay.more = !self.next().is_empty();
             pay.coins = much(AGAIN_COINS);
             pay.xp = much(AGAIN_XP);
             pay.loot_rolls = AGAIN_ROLLS;

@@ -645,8 +645,8 @@ fn anew(content: &Content, zone: &str, was: &Kept) -> Kept {
         props,
         seed: was.seed,
         event: None,
-        // (A fight that can't be taken up is over. Whoever paid for it has the next one free.)
-        giant: None,
+        // (A fight that can't be taken up is over. Whoever paid for it has the next one free; by the clock it has been.)
+        giant: was.giant.as_ref().map(coop_sim::giant::quiet),
     }
 }
 

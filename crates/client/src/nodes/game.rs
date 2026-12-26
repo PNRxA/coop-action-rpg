@@ -430,6 +430,7 @@ impl INode for Game {
         self.challenges_quit();
         if let Some(mut s) = self.session.take() {
             self.duel_broken(&mut s);
+            self.giant_leaves(&mut s);
             // (What a mini-boss still holds of ours comes back before we save.)
             self.minis_zone_reset(&mut s);
             self.lodging_session_ends(&mut s);
@@ -1533,6 +1534,7 @@ impl Game {
 
     fn end_session(&mut self, mut s: Session) {
         self.duel_broken(&mut s);
+        self.giant_leaves(&mut s);
         if let Some(mut c) = self.captions.take() {
             c.free();
         }

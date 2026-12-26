@@ -230,7 +230,7 @@ pub const HINTS: &[Hint] = &[
         "giant",
         "Together",
         "Old Fathom",
-        "{move_up} at the bell of the Lowest Landing calls it. Undo what it holds on by; mind the marks on the floor. Whoever falls is up again at the shrine in a moment.",
+        "{move_up} at the bell of the Lowest Landing calls it. Undo what it holds on by; mind the marks on the floor. Whoever falls is soon up again.",
         true,
     ),
     h(

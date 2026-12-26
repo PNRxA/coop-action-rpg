@@ -2835,15 +2835,21 @@ stage_giant-solo() {
 }
 
 stage_giant-clock() {
-  local L="$D/far.log" N="$D/new.log"
-  gd --quit-after 12000 -- --solo --zone=hub --giant-every=120 --giant-bot --giant-go=100 --giant-hold=0.15 --giant-level=66 --giant-beaten --giant-off=5 \
-    --invulnerable --profile=giant-clk >"$L" 2>&1 &
-  local A=$!
-  gd --quit-after 7400 -- --solo --zone=hub --giant-every=120 --bot --route= --profile=giant-new >"$N" 2>&1
-  wait "$A"
-  grep -qE "\[giant\] clock: slot [0-9]+ In\([0-9]+\)" "$L" || fail "no horn before it"
-  grep -qE "\[giant\] clock: slot [0-9]+ Here\([0-9]+\)" "$L" || fail "nobody said that it waits"
-  grep -q "\[giant\] fight [0-9]*: it comes, by the clock" "$L" || fail "it did not come by the clock"
+  local L="$D/far.log" N="$D/new.log" A B
+  local C=(--solo --zone=hub --giant-every=120 --giant-in=2 --invulnerable) URL=none
+  # (By the real clock: for a minute of every two it waits. We begin in the other one.)
+  while [ $(($(date +%s) % 120)) -lt 62 ] || [ $(($(date +%s) % 120)) -gt 95 ]; do sleep 1; done
+  gd --quit-after 90000 -- "${C[@]}" --giant-bot --giant-go=9999 --giant-go-when="$D/go" --giant-level=66 --giant-beaten --profile=giant-clk >"$L" 2>&1 &
+  A=$!
+  gd --quit-after 90000 -- "${C[@]}" --bot --route= --profile=giant-new >"$N" 2>&1 &
+  B=$!
+  wait_log "$L" "\[giant\] clock: slot [0-9]* In([0-9]*)" 150 || fail "no horn before it"
+  wait_log "$L" "\[giant\] clock: slot [0-9]* Here([0-9]*)" 400 || fail "nobody said that it waits"
+  ! grep -q "\[giant\] fight" "$L" || fail "it came though nobody was there"
+  touch "$D/go"
+  wait_log "$L" "\[giant\] fight [0-9]*: it comes, by the clock" 100 || fail "it did not come by the clock"
+  wait_log "$L" "\[giant\] .* -> Hands " 200 || fail "it did not come up"
+  stop_client "$A"; stop_client "$B"
   ! grep -q "\[giant\] clock:" "$N" || fail "a beginner was told"
   no_errors "$L" && no_errors "$N" || fail "errors"
 }
@@ -2881,7 +2887,7 @@ stage_giant-coop() {
 
 stage_giant-fall() {
   SIM="--giant-in=2" start_server
-  local C=(--connect="$URL" --world=gfall --zone=lowest_landing --giant-bot --giant-lie --max-hp=20) A B l
+  local C=(--connect="$URL" --world=gfall --zone=lowest_landing --giant-bot --giant-lie --max-hp=20 --notice-log) A B l
   gd --quit-after 60000 -- "${C[@]}" --name=Alpha --giant-coins=1000 --giant-beaten --giant-call --giant-again --profile=gfall-a >"$D/a.log" 2>&1 &
   A=$!
   gd --quit-after 60000 -- "${C[@]}" --name=Bravo --giant-coins=500 --profile=gfall-b >"$D/b.log" 2>&1 &
@@ -2890,7 +2896,12 @@ stage_giant-fall() {
   wait_count "$D/a.log" "\[giant\] called for 0 coins" 1 300 || fail "the next call was not free"
   stop_client "$A"; stop_client "$B"
   grep -qE "\[giant\] it goes: (nobody stands|the lamp is out)" "$D/server.log" || fail "it went for another reason"
-  grep -q "\[giant\] up again at the shrine" "$D/b.log" || fail "Bravo never got up"
+  for l in a b; do
+    grep -q "\[giant\] up again at the shrine" "$D/$l.log" || fail "$l never got up"
+    grep -q "\[notice\]" "$D/$l.log" || fail "$l logs no notices: whether coins were lost would not be seen"
+    # Two went out at most, one after the other: whoever is down is up again before the next status but one.
+    [ "$(grep -c "\[giant\] up again" "$D/$l.log")" -ge "$(($(grep -c "\[combat\] \(downed\|died\)" "$D/$l.log") - 1))" ] || fail "$l stayed down"
+  done
   ! grep -h "Dropped .* coins" "$D/a.log" "$D/b.log" || fail "a fall cost coins"
   for l in a b; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }

@@ -66,8 +66,8 @@ pub struct Now<'a> {
 /// What it asks of the zone.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Did {
-    /// The part is there now, whole (`share` of its usual health).
-    Up(Part, f32),
+    /// The part is there now, whole.
+    Up(Part),
     /// It is gone, though nobody undid it.
     Gone(Part),
     /// So many ravels climb out, at these places on the floor.
@@ -226,16 +226,20 @@ impl Fight {
     // ---- What players ask for ----------------------------------------------------------------------
 
     /// It is called at `unix`, by somebody or by the clock.
-    pub fn call(&mut self, unix: u64, by_clock: bool, did: &mut Vec<Did>) -> bool {
+    pub fn call(&mut self, unix: u64, by: Option<PlayerId>, did: &mut Vec<Did>) -> bool {
         if self.stage() != Stage::Calm {
             return false;
         }
         self.anew();
         self.s.fight = unix.max(1);
-        self.s.by_clock = by_clock;
+        self.s.by = by;
         self.s.stage = Stage::Coming.num();
         self.s.t = COMING;
-        let how = if by_clock { "by the clock" } else { "called" };
+        let how = if by.is_none() {
+            "by the clock"
+        } else {
+            "called"
+        };
         did.push(Did::Log(format!("[giant] fight {unix}: it comes, {how}")));
         did.extend([Did::Say, Did::Tell]);
         true
@@ -341,7 +345,12 @@ impl Fight {
         self.looks(Looks::Dazzled, FLARE);
         for side in 0..2 {
             match self.hand(side).does {
-                Does::Haul => self.winch[side] = (self.winch[side] + 20.0).min(100.0),
+                Does::Haul => {
+                    self.winch[side] = (self.winch[side] + 20.0).min(100.0);
+                    if self.winch[side] >= 100.0 {
+                        self.winch_home(side, did);
+                    }
+                }
                 Does::Away | Does::Rise => {}
                 // (In the air: it comes down first.)
                 _ => self.lies_open(side, FLARE, did),
@@ -519,7 +528,7 @@ impl Fight {
                 Part::SnagLeft,
                 Part::SnagRight,
             ] {
-                did.push(Did::Up(p, 1.0));
+                did.push(Did::Up(p));
             }
             self.rest = [1.2, 2.6];
             self.head_rest = 14.0;
@@ -626,6 +635,7 @@ impl Fight {
         let n = (self.stage().num() - Stage::Hands.num()) as usize;
         let tired = crew::tired(self.s.t, PAR[n]);
         let dazzled = self.flare > 0.0;
+        let over = self.stage() == Stage::Over;
         for p in Part::ALL {
             let (left, pace) = (now.left[p as usize], &mut self.pace[p as usize]);
             let took = if pace.was >= 0.0 && left > 0.0 {
@@ -635,8 +645,11 @@ impl Fight {
             };
             pace.was = left;
             pace.rate += (took / dt - pace.rate) * (dt / RATE_WINDOW).min(1.0);
-            self.gives[p as usize] =
-                crew::giving(p, pace.rate / tired / self.light, dazzled) * tired;
+            self.gives[p as usize] = crew::giving(
+                crew::least_secs(p, over),
+                pace.rate / tired / self.light,
+                dazzled,
+            ) * tired;
         }
     }
 
@@ -716,13 +729,18 @@ impl Fight {
             };
             self.winch[side] = now.min(100.0);
             if now >= 100.0 {
-                self.turns.retain(|(_, s)| *s != side);
-                did.push(Did::Log(format!("[giant] winch {side} is home")));
-                let x = self.within(side, self.g.mid + sign(side) * 270.0);
-                self.moves(side, Does::Open, SLIPPED, x);
-                did.push(Did::Say);
+                self.winch_home(side, did);
             }
         }
+    }
+
+    /// The line is back: its hand slips off, and lies open for a while.
+    fn winch_home(&mut self, side: usize, did: &mut Vec<Did>) {
+        self.turns.retain(|(_, s)| *s != side);
+        did.push(Did::Log(format!("[giant] winch {side} is home")));
+        let x = self.within(side, self.g.mid + sign(side) * 270.0);
+        self.moves(side, Does::Open, SLIPPED, x);
+        did.push(Did::Say);
     }
 
     fn ravels(&mut self, dt: f32, now: &Now, did: &mut Vec<Did>) {
@@ -914,7 +932,7 @@ impl Fight {
         {
             self.reach_t = REACH_EVERY;
             self.warns(side, Does::Reach, REACHES, self.g.mid);
-            did.push(Did::Up(Part::knot(side), 0.22));
+            did.push(Did::Up(Part::knot(side)));
             did.push(Did::Log("[giant] a hand goes out for the lamp".to_owned()));
             return;
         }
@@ -1099,7 +1117,7 @@ impl Fight {
                 if home && undone(Part::SnagLeft) && undone(Part::SnagRight) {
                     self.goes_to(Stage::Over, did);
                     for p in [Part::Keeping, Part::Line] {
-                        did.push(Did::Up(p, 1.0));
+                        did.push(Did::Up(p));
                     }
                     self.reach_t = 14.0;
                     self.head_rest = 6.0;

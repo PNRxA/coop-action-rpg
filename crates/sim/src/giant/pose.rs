@@ -229,7 +229,9 @@ pub fn ledges(s: &GiantSnap, g: &Ground, mut f: impl FnMut(Ledge)) {
     for h in hands(s) {
         let first = h.side * (1 + STEPS.len());
         // (A hand that goes up slowly takes along whoever stands on it. One that falls leaves them.)
-        let still = h.rests() || matches!(h.does, Does::Lift | Does::Reach);
+        let still = h.rests()
+            || matches!(h.does, Does::Lift | Does::Reach | Does::Cover)
+            || h.does == Does::Draw && h.k < 0.35;
         if !still {
             continue;
         }
@@ -351,7 +353,8 @@ pub fn strike(g: &Ground, side: usize, h: &GiantHand, dt: f32) -> Option<Strike>
             live.then(|| {
                 let x = tap(side, now.x, *dx);
                 Strike {
-                    area: floor(x - TAP_HALF, x + TAP_HALF, 44.0),
+                    // (Not as high as its knuckles: whoever stands on them isn't meant.)
+                    area: floor(x - TAP_HALF, x + TAP_HALF, 38.0),
                     nth: i as u8,
                     how: Blow::Finger,
                 }
@@ -448,15 +451,15 @@ pub fn pull_warns(s: &GiantSnap) -> Option<f32> {
     (into < PULL_WARN).then_some(side)
 }
 
-/// How hard its sigh shoves whoever is on the floor at `feet` away from its middle (px/s; the sign is the way). Whoever is
-/// behind something that stands up isn't felt out: a sigh is for everybody.
+/// How hard its sigh shoves whoever is on the floor at `feet` away from its middle (px/s; the sign is the way). On a slab or on
+/// one of its hands one is over it.
 pub fn sigh(s: &GiantSnap, g: &Ground, feet: V2) -> f32 {
     if Looks::from_num(s.head.does) != Looks::Sigh {
         return 0.0;
     }
     let d = feet.x - g.mid;
     let up = g.floor - feet.y;
-    if !g.out(feet) || !(-8.0..120.0).contains(&up) {
+    if !g.out(feet) || !(-8.0..44.0).contains(&up) {
         return 0.0;
     }
     let k = between(s.head.t / s.head.len.max(0.1), 0.0, 1.0);
