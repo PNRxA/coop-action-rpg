@@ -246,7 +246,7 @@ pub const DEEDS: &[Deed] = &[
             s(1, &[Coins(20)]),
             s(6, &[Coins(80)]),
             big(12, &[Title("wall_walker")]),
-            s(13, &[Coins(60)]),
+            s(14, &[Coins(60)]),
         ],
     ),
     d(

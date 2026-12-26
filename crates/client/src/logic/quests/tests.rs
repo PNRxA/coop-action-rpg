@@ -1890,7 +1890,7 @@ fn act_seven_small_talk_follows_the_story() {
         for f in ["keel_even", "balance_level", "farthing_home", "edda_met"] {
             s.flags.insert(f.into());
         }
-        for n in ["bran", "odile", "pell", "hask"] {
+        for n in ["wick", "bran", "odile", "pell", "hask"] {
             s.record_talk(n, w.now);
         }
         let before = first(&s, &id);

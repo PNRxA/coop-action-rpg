@@ -755,11 +755,11 @@ fn a_friend_is_heard_of_for_the_big_ones_and_not_too_often() {
         Some("Ada: The Long Way Down (3 of 7)")
     );
     assert_eq!(
-        of("long_way_down", 5).as_deref(),
+        of("long_way_down", 6).as_deref(),
         Some("Ada: The Long Way Down")
     );
     assert_eq!(of("fair_swap", 0), None, "a small one");
-    assert_eq!(of("long_way_down", 6), None, "no such step");
+    assert_eq!(of("long_way_down", 7), None, "no such step");
     assert_eq!(herald::friend_line("Ada", 60_000, 0), None);
     let mut h = Heard::default();
     let shown = (0..200).filter(|i| h.may(f64::from(*i) * 0.1)).count();
