@@ -72,7 +72,7 @@
     {"id": 1111, "name": "Galeglass Bar", "value": 230, "icon": "bar_galeglass", "blurb": "Glass and brass fused in the wind. Light as a feather, hard as a bell."},
     {"id": 1112, "name": "Pearlsteel Bar", "value": 300, "icon": "bar_pearlsteel", "blurb": "Starsteel's quieter cousin. It never rusts and it never warms."},
     {"id": 1113, "name": "Starlead Bar", "value": 350, "icon": "bar_starlead", "blurb": "Hang it on a line and it points at the truth."},
-    {"id": 1114, "name": "Waxed Heartwood", "value": 410, "icon": "mat_waxed_heartwood", "blurb": "Rubbed until it shines back. It takes an edge like steel and forgives like wood."}
+    {"id": 1114, "name": "Waxed Heartwood", "value": 410, "icon": "bar_heartwood", "blurb": "Rubbed until it shines back. It takes an edge like steel and forgives like wood."}
   ],
   "consumables": [
     {"id": 1201, "name": "Grilled Mudskip", "kind": "meal", "skill": "hearthcraft", "secs": 240, "value": 30, "icon": "meal_fish", "effects": {"max_hp_pct": 8}, "blurb": "Simple and filling."},
@@ -88,7 +88,7 @@
     {"id": 1212, "name": "Moonfin Supper", "kind": "meal", "skill": "hearthcraft", "secs": 480, "value": 520, "icon": "meal_moonfin_supper", "effects": {"attack_pct": 10, "crit_pct": 5, "max_hp_pct": 10}, "blurb": "Silver, salt and very good butter."},
     {"id": 1213, "name": "Loach Broth", "kind": "meal", "skill": "hearthcraft", "secs": 480, "value": 450, "icon": "meal_loach_broth", "effects": {"max_hp_pct": 18, "defence_pct": 10, "regen_pct": 1}, "blurb": "Perfectly clear. It looks like an empty bowl until you lift it."},
     {"id": 1214, "name": "Lanternless Pie", "kind": "meal", "skill": "hearthcraft", "secs": 480, "value": 600, "icon": "meal_lanternless_pie", "effects": {"attack_pct": 10, "crit_pct": 7, "max_hp_pct": 12}, "blurb": "Eaten in the dark, out of respect."},
-    {"id": 1215, "name": "Bream in Paper", "kind": "meal", "skill": "hearthcraft", "secs": 540, "value": 510, "icon": "meal_bream_in_paper", "effects": {"max_hp_pct": 20, "defence_pct": 12, "regen_pct": 1}, "blurb": "Unwrap it slowly. The paper was somebody's shopping list."},
+    {"id": 1215, "name": "Bream in Paper", "kind": "meal", "skill": "hearthcraft", "secs": 540, "value": 510, "icon": "meal_bream_paper", "effects": {"max_hp_pct": 20, "defence_pct": 12, "regen_pct": 1}, "blurb": "Unwrap it slowly. The paper was somebody's shopping list."},
     {"id": 1216, "name": "Dustfin Toast", "kind": "meal", "skill": "hearthcraft", "secs": 540, "value": 670, "icon": "meal_dustfin_toast", "effects": {"attack_pct": 10, "crit_pct": 8, "max_hp_pct": 14}, "blurb": "Buttered to the edges, by somebody who cares about edges."},
     {"id": 1209, "name": "Trail Mix", "kind": "meal", "skill": "hearthcraft", "secs": 600, "value": 45, "icon": "meal_mix", "effects": {"gather_xp_pct": 15, "speed_pct": 5}, "blurb": "Nuts, leaves and resin crumbs. For long days out."},
     {"id": 1221, "name": "Camp Stew", "kind": "feast", "skill": "hearthcraft", "secs": 300, "value": 0, "icon": "feast_stew", "effects": {"max_hp_pct": 8, "regen_pct": 1}, "blurb": "Cooked at a camp-fire for everyone nearby."},
