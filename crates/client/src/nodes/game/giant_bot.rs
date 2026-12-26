@@ -487,7 +487,7 @@ impl Game {
         let snag = |side: usize| {
             at(Part::snag(side)).map(|c| {
                 let high = g.floor - c.y;
-                if high > 80.0 {
+                if high > 125.0 {
                     // (From the slab beside its head.)
                     Job::Climb {
                         to: c + V2::new(pose::sign(side) * 34.0, 18.0),

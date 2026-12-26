@@ -97,6 +97,7 @@ pub(super) struct GiantSession {
     met: [(u16, u8); 3],
     /// Slaps whose waves are on their way.
     waved: [u16; 2],
+    tapped: [(u16, u8); 2],
     shots: u32,
     down_t: f32,
     /// How it looked in the last frame, for what is new.
@@ -149,6 +150,7 @@ impl GiantSession {
             turn_t: 0.0,
             met: [(0, 0xff); 3],
             waved: [0; 2],
+            tapped: [(0, 0xff); 2],
             shots: 0,
             down_t: 0.0,
             was: Was::default(),
@@ -315,6 +317,9 @@ impl Game {
         self.giant_keeps(s);
         if s.giant.stage() == Stage::LetsGo {
             self.giant_settles(s, true);
+        }
+        for key in ["fathom_winch_l", "fathom_winch_r"] {
+            audio::set_loop(key, "fathom_winch", None, false);
         }
     }
 
@@ -831,6 +836,11 @@ impl Game {
             if k.how == Blow::Slap && std::mem::replace(&mut s.giant.waved[side], h.no) != h.no {
                 self.giant_lands(s, g, side, h.to);
             }
+            if k.how == Blow::Finger
+                && std::mem::replace(&mut s.giant.tapped[side], (h.no, k.nth)) != (h.no, k.nth)
+            {
+                audio::play_at("fathom_drum", k.area.center());
+            }
             let id = (h.no, k.nth);
             if !up || s.giant.met[side] == id || !s.player.bind().hurtbox().intersects(&k.area) {
                 continue;
@@ -1071,7 +1081,22 @@ impl Game {
         Self::giant_parts(s, &g);
         self.giant_strikes(s, &g, dt);
         self.giant_look(s, &g, dt);
+        Self::giant_rattles(s, &g);
         self.giant_tracker(s);
+    }
+
+    /// The rattle of the winches that are turned.
+    fn giant_rattles(s: &Session, g: &Ground) {
+        for side in 0..2 {
+            let on = s.giant.stage() == Stage::Haul && s.giant.seen.s.turning[side] > 0;
+            let at = on.then_some(g.winches[side]);
+            audio::set_loop(
+                ["fathom_winch_l", "fathom_winch_r"][side],
+                "fathom_winch",
+                at,
+                false,
+            );
+        }
     }
 
     /// What of it is left, by what the parts on this screen have.

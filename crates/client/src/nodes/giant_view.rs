@@ -750,10 +750,9 @@ impl GiantView {
             let on = stage == Stage::LetsGo && k > 0.0;
             f.show(on);
             if on {
-                f.at(V2::new(
-                    view.x + 40.0 + (g.mid - view.x) * 0.3,
-                    view.y + 150.0 - 14.0 * k,
-                ));
+                // (Beyond the landing, small, and moving with the evening.)
+                let x = view.x + 70.0 + (g.mid - view.x) * 0.3;
+                f.at(V2::new(x, g.floor + 34.0 - 14.0 * k));
                 let n = [0, 1, 2, 3, 2, 1][(self.clock / 0.26) as usize % 6];
                 f.frame(n);
                 f.sprite.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, k));

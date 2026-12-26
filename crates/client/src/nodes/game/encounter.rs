@@ -958,6 +958,15 @@ impl Game {
             self.grant_kill_rewards_for(s, Some(eid), xp, None, 1, false, pos);
             return;
         };
+        // (The giant pays for the whole fight at its end. What comes out of its beard has no end.)
+        if coop_sim::giant::is_its(eid) {
+            s.quests.push(crate::logic::quests::QuestEvent::Kill {
+                kind: kind.to_owned(),
+                elite,
+                boss,
+            });
+            return;
+        }
         // (What it leaves is never above the usual world's best, however dark this one is.)
         let level = if crate::logic::dusk::reaches(&s.zone.zone_id) {
             crate::logic::dusk::loot_cap(level)

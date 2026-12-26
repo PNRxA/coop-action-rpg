@@ -132,6 +132,8 @@ pub struct Fight {
     dice: u32,
     /// Its warnings take so much longer (an option of whoever is alone here).
     pub windups: f32,
+    /// How much faster its winches go (tests).
+    pub winches: f32,
 }
 
 fn low(up: f32) -> bool {
@@ -179,6 +181,7 @@ impl Fight {
             last: [None; 2],
             dice: seed | 1,
             windups: 1.0,
+            winches: 1.0,
             s,
             g,
         }
@@ -702,7 +705,8 @@ impl Fight {
                 continue;
             }
             let n = self.turns.iter().filter(|(_, s)| *s == side).count() as u8;
-            let turns = crew::turners(n) * 100.0 / crew::winch_secs(self.crew) * tired;
+            let turns =
+                crew::turners(n) * 100.0 / crew::winch_secs(self.crew) * tired * self.winches;
             // (It runs back slowly, but not past a quarter it had reached: a pawl holds there.)
             let pawl = (was / 25.0).floor() * 25.0;
             let now = if n > 0 {

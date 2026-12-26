@@ -925,7 +925,11 @@ impl Game {
             p.teleport(feet);
             p.spawn = respawn;
         }
-        let size = zone.pixel_size();
+        let mut size = zone.pixel_size();
+        if let Some(g) = &s.giant.ground {
+            // (What counts there is over the floor, and high.)
+            size.y = size.y.min(g.floor + 112.0);
+        }
         {
             let mut cam = s.combat.camera.bind_mut();
             cam.set_zone_limits(size.x, size.y);

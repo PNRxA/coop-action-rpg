@@ -151,7 +151,12 @@
       "shoalmother": { "chance_pct": 60, "count": [1, 2], "table": [[976, 20], [977, 20], [978, 20], [979, 20], [981, 20]] },
       "strayounce": { "chance_pct": 60, "count": [1, 2], "table": [[983, 20], [984, 20], [985, 20], [986, 20], [988, 20]] },
       "keyhole": { "chance_pct": 60, "count": [1, 2], "table": [[983, 20], [984, 20], [985, 20], [986, 20], [988, 20]] },
-      "threadbare": { "chance_pct": 60, "count": [1, 2], "table": [[983, 20], [984, 20], [985, 20], [986, 20], [988, 20]] }
+      "threadbare": { "chance_pct": 60, "count": [1, 2], "table": [[983, 20], [984, 20], [985, 20], [986, 20], [988, 20]] },
+      "fathom_knot": { "chance_pct": 0, "count": [1, 1], "table": [[983, 100]] },
+      "fathom_snag": { "chance_pct": 0, "count": [1, 1], "table": [[983, 100]] },
+      "fathom_keeping": { "chance_pct": 0, "count": [1, 1], "table": [[983, 100]] },
+      "fathom_line": { "chance_pct": 0, "count": [1, 1], "table": [[983, 100]] },
+      "ravel": { "chance_pct": 0, "count": [1, 1], "table": [[983, 100]] }
     },
     "biomes": {
       "ruins": { "chance_pct": 20, "count": [1, 1], "table": [[953, 40], [954, 30], [955, 25], [958, 5]] },
