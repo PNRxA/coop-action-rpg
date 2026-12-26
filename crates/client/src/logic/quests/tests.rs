@@ -2053,7 +2053,12 @@ fn no_kill_quest_hangs_on_an_elite_roll() {
                 .filter(|(_, e)| kind.as_ref().is_none_or(|k| *k == e.kind))
                 .filter(|(_, e)| !*boss || kind_id(&e.kind).is_some_and(|k| enemy_def(k).is_boss()))
                 .collect();
-            assert!(!prey.is_empty(), "{what}: nothing to defeat");
+            // (A mini-boss stands in its zone by a line of its own, and wakes again after a rest.)
+            let sleeper = world.zones.values().any(|z| {
+                let here = zone.as_deref().is_none_or(|want| want == z.id);
+                here && z.miniboss.as_ref().map(|m| &m.0) == kind.as_ref() && kind.is_some()
+            });
+            assert!(!prey.is_empty() || sleeper, "{what}: nothing to defeat");
             if *elite {
                 assert!(prey.iter().any(|(_, e)| e.elite), "{what}: needs a roll");
             }
