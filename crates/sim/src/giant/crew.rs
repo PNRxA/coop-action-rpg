@@ -23,11 +23,11 @@ pub fn toward(crew: f32, n: u32, dt: f32) -> f32 {
     }
 }
 
-/// How many times its usual health a part has for `crew` (alone a little less: nobody else is there to run). Each further player adds less than the first:
+/// How many times its usual health a part has for `crew` (alone half of it: nobody else is there to run). Each further player adds less than the first:
 /// more of them carry, crank and run, and there is room at a knot only for so many.
 pub fn health(crew: f32) -> f32 {
     let extra = (crew - 1.0).max(0.0);
-    0.72 + 0.28 * extra.min(1.0) + 0.78 * extra.min(7.0) + 0.62 * (extra - 7.0).max(0.0)
+    0.5 + 0.5 * extra.min(1.0) + 0.78 * extra.min(7.0) + 0.62 * (extra - 7.0).max(0.0)
 }
 
 /// What a knot has of its health when its hand goes out for the lamp, in the last part.
@@ -165,7 +165,7 @@ mod tests {
         assert!(last < 1.0);
         for n in 2..=40 {
             let h = health(n as f32);
-            assert!(h > last && h - last < 1.1);
+            assert!(h > last && h - last < 1.3);
             last = h;
         }
         assert!((6.0..7.0).contains(&health(8.0)));
