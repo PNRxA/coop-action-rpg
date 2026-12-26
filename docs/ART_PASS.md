@@ -65,7 +65,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | Parallax | 21 | 21 |
 | Enemies | 83 | 83 |
 | Bosses | 17 | 17 |
-| Props | 124 | 124 |
+| Props | 125 | 125 |
 | NPC sprites | 16 | 16 |
 | Portraits | 17 | 17 |
 | UI kit | 11 | 11 |
@@ -339,6 +339,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | nailed_note | 1 frames | **done** | eaves |
 | hung_coat | 1 frames | **done** | eaves |
 | clock_weight | 1 frames | **done** | eaves |
+| great_rope | 1 frames | **done** | eaves |
 | pendulum | 1 frames | **done** | eaves |
 | cobweb_corner | 1 frames | **done** | eaves |
 | spikes_eaves | 7 frames | **done** | eaves |

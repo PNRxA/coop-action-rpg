@@ -15935,6 +15935,28 @@
    },
    "note": "hangs: place it in the air cell under the ceiling"
   },
+  "great_rope": {
+   "sheet": "res://assets/props/great_rope.png",
+   "cell": [
+    16,
+    48
+   ],
+   "columns": 1,
+   "anchor": [
+    8,
+    16
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "hangs: place it in the air cell under the ceiling; repeats downwards every 48 px"
+  },
   "pendulum": {
    "sheet": "res://assets/props/pendulum.png",
    "cell": [

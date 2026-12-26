@@ -44,7 +44,7 @@ PROP = {**dict.fromkeys(("steam_vent", "steam_column", "conveyor", "furnace", "a
                          "scale_pan", "slab_chain", "gate_dusk"), "plumbless"),
         **dict.fromkeys(("dust_ledge", "wakelamp", "sheeted_armchair", "sheeted_table", "hat_stand", "loft_trunk", "book_stack", "loft_ladder", "great_reel",
                          "button_pile", "linen_pile", "jar_of_buttons", "broken_toy", "stopped_clock", "slatted_hatch", "nailed_note", "hung_coat",
-                         "clock_weight", "pendulum", "cobweb_corner", "spikes_eaves", "gate_eaves"), "eaves"),
+                         "clock_weight", "great_rope", "pendulum", "cobweb_corner", "spikes_eaves", "gate_eaves"), "eaves"),
         "merchant": "people", "lodge_ledger": "effects"}
 # Drawn in the first place by the art pass or a set that has one owner.
 UI = {"title": ("menu_background", "title_logo"), "save slots": ("card", "card_selected"),

@@ -41,7 +41,7 @@ const MAX_FOES: usize = 14;
 type Trip = &'static [(&'static str, &'static [&'static str])];
 
 /// The main quests in order. Fast travel (to a lit waypoint) lies between the trips.
-const MAIN: [Trip; 22] = [
+const MAIN: [Trip; 23] = [
     // The Dimming: find Mott, tell Wick.
     &[
         ("hub", &[]),
@@ -176,11 +176,14 @@ const MAIN: [Trip; 22] = [
         ("covered_rooms", &[WHISK]),
         ("the_landing", &[]),
     ],
-    // Lights Out: the lamps of the Rafter Walk, and back.
+    // Lights Out: the lamps of the Rafter Walk, and back (past its shrine once more).
     &[
         ("the_landing", &[]),
         ("covered_rooms", &[]),
         ("rafter_walk", &["wakelamp3"]),
+    ],
+    &[
+        ("rafter_walk", &[]),
         ("covered_rooms", &[]),
         ("the_landing", &[]),
     ],
