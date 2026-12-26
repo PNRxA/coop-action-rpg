@@ -1,0 +1,142 @@
+# The Eaves (act 7)
+
+The design of the seventh biome and act: the one place its names, ids and numbers are fixed. How each part works in
+detail is in the document of its system ([LEVELS.md](LEVELS.md), [GAMEPLAY.md](GAMEPLAY.md), [QUESTS.md](QUESTS.md), ...).
+
+## The idea
+
+The Underways hang ([PLUMBLESS.md](PLUMBLESS.md)). So they hang *from* something. Up the long rope, past everything, is a
+loft: beams as wide as streets, furniture under sheets the size of hills, dust, and daylight in the cracks between the
+boards. Somebody hung a night-light up here once, with a whole small world in it, and pinned a note beside it, and went.
+
+The loft has a caretaker. It was told to put away what nobody uses. For years no light came up from below, then in one evening
+the lights went home and the floor began to shine; so it has found something that isn't put away. Lanternrest wakes to
+grey dust on every lamp and a dark at noon that comes on in strips: something is drawing a sheet over the world. You climb up to say
+that it is still in use.
+
+**Look.** Walnut timber, planks and end grain; dust-grey linen over big soft shapes; behind them the slope of a roof with slits of
+butter-yellow daylight, each a clean slanting shaft with dust turning in it. Below, through the floorboards, small warm lights.
+**Sound.** An old house: a toy piano, a slow bowed saw, brushed cloth, a clock that has stopped, wood that creaks when it cools.
+**Tone.** As the rest of the game: dry, kind, a little sad.
+
+| | Colour family (`tools/artgen/redraw/eaves_kit.py`) |
+| --- | --- |
+| Air / backdrop | grey-mauve gloom, paler and warmer towards the slits; the slits butter yellow |
+| Rock | walnut: plum-brown beams with long grain, boards, round end grain where a beam is cut |
+| Lit edge | settled dust, pale oat grey, soft and uneven (it lies on things, it isn't a crust) |
+| Cloth | linen, ecru to mauve-grey |
+| Accent | hyacinth-blue ticking stripe and thread, small; bone buttons |
+
+Never: green or teal, cyan, night blue stone, orange fire or brick (Cinderworks), salt cream crust (Slackwater).
+
+## The mechanic: daylight on dust
+
+Up here dust is so thick that **light can hold you**. Where a light falls, dust gathers into **motes**: a ledge to stand on, as
+firm as a plank (one-way: jump up through it). Where no light falls it is only dust, and drawn as a faint dotted line. Three kinds of light (`crates/sim/src/daylight.rs`):
+
+| | What it does | Zone text |
+| --- | --- | --- |
+| **shaft** | daylight through a slit: always there, or open and shut by the shared clock | `shaft <w> <h> [period] [phase] [on]` |
+| **sweeping shaft** | walks to the side and back with the clock, resting at both ends; one walks with it | `shaft <w> <h> sweep <dx> <period> [phase]` |
+| **wakelamp** | a cold lamp that lights when a spark comes near it: every player is one. It burns while anybody is beside it, and for some seconds after | `wakelamp <dx> <dy> <w> <h> [burn]` |
+
+- `dust` is a cell of ledge (surface on the cell's top). It bears whoever stands on it while any light covers it.
+- **Nothing is sent.** Shafts are functions of the shared clock, as tides and hollows are. Wakelamps are a function of where the
+  players stand, which every game and the zone know already. A player who is down keeps a lamp burning too.
+- **Alone** a lamp is a run: touch it, cross, be over before it goes out. **With friends** one stays at the lamp and it never goes out, then the
+  first over lights the next one and calls the last across. Nothing needs two players; everything is easier with two.
+- **Reading it**: a light is a clear-edged slanting beam with motes turning in it; ledges in it are thick, bright on top and
+  casting a soft shade; without light a dotted outline stays. 1.6 s before a light goes the ledges crumble at the
+  edges and shed dust, and a creak sounds (caption: *the light is going*). Shape first, never colour alone, no flash.
+- Falling never kills: there are nets, sheets and floors below every span, and a way back up without waiting for more than one cycle.
+- Foes don't stand on dust, except those that are dust. Shots go through it.
+- Design rules: from the lamp to safe ground on the far side in 65 % of its burn at an ordinary run (a test walks each); a shaft is open for at least 5 s, a
+  sweeping one moves at 44 px/s at most (a run is 120 or more); a rise between dust ledges is 3 tiles at most, a gap 4.
+
+## Zones
+
+| Id | Name | Level | What |
+| --- | --- | --- | --- |
+| `long_rope` | The Long Rope | 67 | from the Great Balance's far door (opens once the Counterpoise is down), up. Teaches: a still shaft with dust stairs over a safe floor; one that opens and shuts; a wakelamp and a short run. Dustkins, dousers. A shrine if the walk needs one. |
+| `the_landing` | The Landing | 68 | the rest stop: waypoint, shrine, camp-fire, Nan Tallow. No fights. |
+| `covered_rooms` | The Covered Rooms | 69 | long rooms of sheeted furniture as hills and caves; swathes that look like more of it, dustkins, pincushions. Whisk hides here. |
+| `rafter_walk` | The Rafter Walk | 70 | beams over a great drop, sweeping shafts between; castors on the beams, dousers at the lamps, nets below. Secret wall to the Lumber Room. |
+| `lumber_room` | The Lumber Room | 71 | optional, secret: what was put away first. The Tallboy, two chests. |
+| `clock_case` | The Clock Case | 72 | up the inside of a stopped clock (it says nine), weights and a pendulum for ledges, then two room-gated halls of works. Quarterjacks and everything else. A shrine before the boss. |
+| `last_shutter` | The Last Shutter | 74 | the boss's arena: the Caretaker. |
+
+Biome key **`eaves`** (`Biome::Eaves`, tileset `eaves_tiles`, backdrops `eaves_bg_far|mid|near`, `fog_eaves`, `gate_eaves`, `signpost_eaves`,
+`waypoint_eaves`, map plate, door surround). On the world map it lies over everything, y -480 to -270.
+
+## Foes
+
+Feet anchor, size = hurtbox. All regular kinds: no `respawn`. Every wind-up at least 0.45 s with a row of its own, held on its last frame.
+
+| Id | Key | Name | Archetype | Size | What it teaches |
+| --- | --- | --- | --- | --- | --- |
+| 34 | `dustkin` | Dustkin | `drifter` | 20x18 | **Hit it when it is thick.** A ball of fluff that drifts along the floor. Loose, a blow goes half through it (40 %). To strike it gathers itself (thick, dark, eyes) and rolls (**Tumble**): from the gathering until it has shaken loose again it takes everything. In a light it is always thick. |
+| 35 | `douser` | Douser | `douser` | 18x26 | **Puts out lamps nobody minds.** A candle-snuffer on two thin legs. Goes for a burning wakelamp with nobody beside it and caps it (**Cap**, a ring round the lamp for 1.2 s): the lamp stays out until it is off again (6 s, or one blow). With no lamp to go for it hops at players and drops its cone over a marked spot (**Drop**). After either it is stuck for a moment. |
+| 36 | `swathe` | Swathe | `ambusher` | 26x40 | **Looks like furniture.** Stands under its sheet until somebody is within 70 px or strikes it; the sheet breathes, once in a while. Then it billows up (**Billow**) and comes down wide: walk out, or dash behind it. Then it lies flat and open. |
+| 37 | `castor` | Castor | `rebounder` | 30x26 | **Comes back.** A footstool on wheels. Charges (**Run**), bounces off walls and beam ends, comes back a little slower, twice; then it tips over with its wheels in the air. Jump it, or down-slash it to tip it early. |
+| 38 | `pincushion` | Pincushion | `bristler` | 24x22 | **Punishes hammering away.** Two blows within a second and it swells (0.6 s), then all its pins fly (**Pins**, a fan of eight). Hit once or twice, step back, come in while it is bare (2.5 s, extra damage). Left alone it waddles up and jabs (**Jab**). |
+| 39 | `quarterjack` | Quarterjack | `chimer` | 22x38 | **Keeps time.** A clock's iron bellman. All of them strike together on the shared clock, every 4 s: arms up for the last 0.9 s, then a hammer blow and a ring of sound along the floor (**Strike**). Between strokes they march and shove (**Shoulder**). Learn the beat and the whole hall is safe at once. |
+| 69 | `tallboy` | The Tallboy | mini | 40x56 | the Lumber Room's mini-boss, see below |
+| 110 | `caretaker` | The Caretaker | `boss`, style `keeper` | 48x92 | the act's boss |
+
+(Ids of attacks and projectiles: [Numbers](#numbers).)
+
+### The Caretaker
+
+Four times your height and narrow: a clothes-horse of dark wood under grey linen, an apron with a hundred keys, a long pole with a cone
+at its end in one hand, a broom in the other. Its face is a fold in the cloth until the sheet comes off; behind it, in its
+ribs, somebody left a night-light burning. It is not angry. It is tidying up. The arena is the room under the last shutter: 44 tiles, three
+wakelamps on the floor (left, middle, right), each with a pool of light 9 tiles wide and two dust ledges in it.
+
+- **Sweep**: the broom drawn back along the floor, then a long low sweep in front with a roll of dust running on. Jump it, or be on a ledge.
+- **Beat**: the broom held up high over a marked spot, then down: waves both ways.
+- **Cap**: reaches out with the pole and puts the cone on a lamp (a ring round it first). That lamp stays dark until somebody has struck the cone off (three blows) or 14 s.
+- **Cover**, the biome's mechanic: it takes the great sheet by two corners and holds it up (2.6 s); then it falls over the whole room, and there is no
+  jumping it. Whoever stands in the light of a burning lamp is spared. One lamp is always left uncapped. Afterwards it stands tangled in its own sheet, the
+  night-light showing: open for 4 s, extra damage.
+- Phase 2: **Shake** (mothballs shaken out of a cloth, one player after another; can be struck back) and **Turn Out** (dustkins and a douser come out of the wainscot).
+  Two caps at a time.
+- Phase 3: the sheet comes off for good: a bare frame with a light in it, quick. **Spring Clean**: runs the whole room behind its broom and back, low enough to jump, out of
+  reach on the ledges. Cover comes with less warning (2.0 s).
+
+Goals: solo typical gear 2 to 6 attempts and a winning fight of 4 to 5.5 minutes; forged gear over 2 minutes; as fair for 3 and 8.
+
+## Mini-bosses and rare foes ([MINIBOSSES.md](MINIBOSSES.md))
+
+| Id | Key | Name | Zone | Only its own |
+| --- | --- | --- | --- | --- |
+| 70 | `bellpull` | Old Bellpull | `long_rope` | a tassel the size of a calf on the end of a rope: pull it down three times (down-slash or blow while it hangs low) and the bell far up answers: it is stunned by its own ringing |
+| 71 | `wingchair` | The Good Chair | `covered_rooms` | nobody was allowed to sit in it: it scoops whoever stands in front of it onto its seat and shuts its wings; three blows from inside or from friends free them; blows from behind ring on its frame |
+| 72 | `housemartlet` | The Lodger | `rafter_walk` | a big untidy bird that nests in the rafters; each time it is struck out of the air it drops something it took: a nest of its own things that must be broken or it mends itself |
+| 69 | `tallboy` | The Tallboy | `lumber_room` | a chest of drawers; pulls out one drawer after another: each open drawer is a step to stand on and its soft place, the top one empties itself on the floor |
+| 73 | `halfpast` | Half-Past | `clock_case` | a pendulum with a face; it swings wall to wall on the beat and is only slow at the ends: strike it there; it never stops, but every blow on the beat shortens its swing |
+
+Rare: 105 `silverfish` Silverfish (*flee*), 106 `buttonjar` Button Jar (*hide*), 107 `dinnergong` Dinner Gong (*call*).
+
+## People
+
+- **Nan Tallow** (`nan`). The first lamp there ever was in the Underways, a stub of candle in a tin holder grown into a small round old woman with a
+  flame that bends when she laughs. When she went out she didn't sink: she was lighter than the rest, and went *up*. Minds the landing light. Calls everybody "dear" once and by
+  their name after. In the Landing.
+- **Whisk** (`whisk`), one of the Caretaker's own hand-brushes, knee-high, which began to wonder what was under the dust. Speaks in lists. It/its. Found in the Covered Rooms
+  under a sheet of its own, then in the Landing, at the end in Lanternrest, sweeping.
+
+## Main line (act 7, orders 38 to 44)
+
+1. `dust_on_the_lamps` (Wick: dust on every lamp, noon goes dark in strips; Bran's pin knocks three times, and Edda never knocks three. Edda: the main line hums from the *top*. Up the Long Rope.)
+2. `the_landing` (Nan Tallow; light the beacon)
+3. `swept_under` (the Covered Rooms: find Whisk)
+4. `lights_out` (dousers: four of their cones for Nan's landing light; light three lamps on the Rafter Walk)
+5. `nine_oclock` (home: Bran's three knocks are a hammer putting in a nail; Tamsin's oldest map has a pinhole at the top and half a line of writing: *night-light, do not*; Wick: read the rest to it)
+6. `the_caretaker` (the Clock Case, the Last Shutter)
+7. `still_in_use` (Whisk dusts the note: *Night-light. Do not put away. Still in use.* The Caretaker reads it, twice, and writes a line in its own book: *leave the landing light on*. Home with Whisk; Wick. Title **Nightlight**. The shutter stays open a hand's breadth, and once a day a stripe of morning walks across Lanternrest.)
+
+Sides: `spring_cleaning` (Nan, combat with swathes), `odd_buttons` (Whisk, Scrounging; companion Tuffet), `the_lumber_room` (Nan; the secret room and the Tallboy, once the others are done; title),
+`beeswax` (Fen, Foraging), `good_timber` (Nell, Delving), `on_the_stroke` (Hask, quarterjacks, optional co-op).
+
+## Numbers
+
