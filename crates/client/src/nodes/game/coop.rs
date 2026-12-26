@@ -440,6 +440,14 @@ impl Game {
         None
     }
 
+    /// What was begun with the ping input is off (photo mode has the keys, or gives them back).
+    pub(super) fn coop_ping_drop(s: &mut Session) {
+        s.coop.ping_down = None;
+        if let Some(mut w) = s.coop.wheel.take() {
+            w.root.queue_free();
+        }
+    }
+
     /// The ping input (from `combat_input`): tap = "here" ("help" while down), hold = wheel.
     pub(super) fn coop_ping_input(&mut self, s: &mut Session, dt: f32) {
         let i = Input::singleton();

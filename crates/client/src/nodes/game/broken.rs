@@ -9,7 +9,7 @@
 //!
 //! (gdext's own hook has printed where it was by then.)
 //!
-//! Test hook: `--test-panic=SECS[,SECS]`: a message that comes after that long panics; so does the
+//! Test hook: `--test-panic=SECS[,SECS[,SECS]]`: a message that comes after that long panics; so does the
 //! tick then.
 
 use std::cell::RefCell;
@@ -31,9 +31,11 @@ fn contained<R>(f: impl FnOnce() -> R) -> Option<R> {
 
 /// Which part of the test hook is due.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Part {
+pub(super) enum Part {
     Message,
     Tick,
+    /// Photo mode's keys, once it is open.
+    Photo,
 }
 
 thread_local! {
@@ -41,12 +43,14 @@ thread_local! {
     static TEST: RefCell<Option<Vec<(Part, f32)>>> = const { RefCell::new(None) };
 }
 
-fn test_panic(part: Part, now: f32) {
+pub(super) fn test_panic(part: Part, now: f32) {
     let due = TEST.with_borrow_mut(|t| {
         let left = t.get_or_insert_with(|| {
             let arg = crate::nodes::arg_value("--test-panic").unwrap_or_default();
             let secs = arg.split(',').map(|x| x.parse().ok());
-            let parts = [Part::Message, Part::Tick].into_iter().zip(secs);
+            let parts = [Part::Message, Part::Tick, Part::Photo]
+                .into_iter()
+                .zip(secs);
             parts.filter_map(|(p, t)| Some((p, t?))).collect()
         });
         let i = left.iter().position(|(p, at)| *p == part && now >= *at);

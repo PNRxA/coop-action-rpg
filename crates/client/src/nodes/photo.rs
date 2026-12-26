@@ -3,8 +3,6 @@
 //! the world, and the file is what is in it, so the two are the same.
 
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, TryRecvError, channel};
-use std::thread::JoinHandle;
 
 use godot::classes::canvas_item::TextureFilter;
 use godot::classes::control::MouseFilter;
@@ -19,7 +17,7 @@ use godot::global::{HorizontalAlignment, VerticalAlignment};
 use godot::prelude::*;
 
 use super::{display, theme};
-use crate::logic::photo::file::{self, FOLDER, Place, Saved};
+use crate::logic::photo::file::{self, FOLDER, Place, Saved, Writer};
 use crate::logic::photo::{Camera, Frame, Grade, H, W};
 
 const FONT: &str = "res://assets/fonts/pixel_font_regular.png";
@@ -157,7 +155,9 @@ impl Picture {
     /// The world's own view is on the screen again.
     pub fn free(&mut self) {
         display::show_instead(None);
-        self.sv.queue_free();
+        if self.sv.is_instance_valid() {
+            self.sv.queue_free();
+        }
     }
 }
 
@@ -189,46 +189,14 @@ fn folders() -> Vec<(Place, PathBuf)> {
     all
 }
 
-/// A photo being written, on a thread of its own.
-pub struct Writing {
-    done: Receiver<Result<Saved, String>>,
-    thread: Option<JoinHandle<()>>,
-}
-
-impl Writing {
-    pub fn start(rgb: Vec<u8>, times: u32) -> Self {
-        let stamp = godot::classes::Time::singleton()
-            .get_datetime_string_from_system()
-            .to_string();
-        let dirs = folders();
-        let (to, done) = channel();
-        let thread = std::thread::spawn(move || {
-            let size = (W as u32, H as u32);
-            to.send(file::save(&dirs, &stamp, &rgb, size, times)).ok();
-        });
-        Self {
-            done,
-            thread: Some(thread),
-        }
-    }
-
-    /// How it went, once it has.
-    pub fn poll(&self) -> Option<Result<Saved, String>> {
-        match self.done.try_recv() {
-            Ok(r) => Some(r),
-            Err(TryRecvError::Empty) => None,
-            Err(TryRecvError::Disconnected) => Some(Err("the writer stopped".into())),
-        }
-    }
-}
-
-/// (Quitting waits for the file.)
-impl Drop for Writing {
-    fn drop(&mut self) {
-        if let Some(t) = self.thread.take() {
-            t.join().ok();
-        }
-    }
+/// Writes the picture, on a thread of its own.
+pub fn write(rgb: Vec<u8>, times: u32) -> Result<Writer, String> {
+    let stamp = godot::classes::Time::singleton()
+        .get_datetime_string_from_system()
+        .to_string();
+    let dirs = folders();
+    let size = (W as u32, H as u32);
+    Writer::start(move || file::save(&dirs, &stamp, &rgb, size, times))
 }
 
 /// Shows the file in the system's file manager.
