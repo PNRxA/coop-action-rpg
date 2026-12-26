@@ -63,6 +63,9 @@ const SPORES: [i32; 3] = [0, 1, 2];
 const FLAKES: [i32; 2] = [3, 4];
 const SLIVERS: [i32; 2] = [5, 6];
 const LEAF: i32 = 7;
+/// Somewhere in the plain one: single pixels come out of the same texture, or each change between the two
+/// would be a draw call.
+const PLAIN: Vector2 = Vector2::new(5.0, 8.0 * CELL + 5.0);
 /// What still glows at the edge of a flake of ash.
 const EMBER: [f32; 3] = [1.0, 0.5, 0.2];
 
@@ -164,7 +167,7 @@ pub struct WeatherLife {
     whole: bool,
     time: f32,
     view: Vector2,
-    map: LightMap,
+    map: Option<LightMap>,
     waters: Vec<[f32; 4]>,
     drawn: bool,
 }
@@ -192,7 +195,7 @@ impl INode2D for WeatherLife {
             falls: std::mem::take(&mut self.falls),
             floors: std::mem::take(&mut self.floors),
             open: std::mem::take(&mut self.open),
-            map: std::mem::take(&mut self.map),
+            map: self.map.take().unwrap_or_default(),
             waters: std::mem::take(&mut self.waters),
             width: self.width,
             wind: self.wind,
@@ -216,7 +219,7 @@ impl INode2D for WeatherLife {
         }
         drop(b);
         (self.falls, self.floors, self.open) = (p.falls, p.floors, p.open);
-        (self.map, self.waters) = (p.map, p.waters);
+        (self.map, self.waters) = (Some(p.map), p.waters);
     }
 }
 
@@ -243,7 +246,7 @@ impl WeatherLife {
         (self.time, self.view) = (m.time, m.view);
         let draws = self.amount > 0.0;
         if draws {
-            self.map.copy(m.map);
+            self.map.get_or_insert_default().copy(m.map);
             self.waters.clear();
             self.waters.extend_from_slice(m.waters);
         }
@@ -264,7 +267,15 @@ struct Pen<'a> {
 impl Pen<'_> {
     fn dot(&mut self, x: f32, y: f32, w: f32, h: f32, c: [f32; 3], a: f32) {
         let r = Rect2::new(Vector2::new(x.round(), y.round()), Vector2::new(w, h));
-        self.on.draw_rect(r, Color::from_rgba(c[0], c[1], c[2], a));
+        let c = Color::from_rgba(c[0], c[1], c[2], a);
+        match &self.art {
+            Some(tex) => self
+                .on
+                .draw_texture_rect_region_ex(tex, r, Rect2::new(PLAIN, Vector2::ONE))
+                .modulate(c)
+                .done(),
+            None => self.on.draw_rect(r, c),
+        }
     }
 
     /// A shape of `weather.png` with its middle at `at`.
