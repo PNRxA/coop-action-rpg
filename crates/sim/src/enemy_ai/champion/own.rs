@@ -1,13 +1,13 @@
 //! What each mini-boss has that no other has: the hooks the shared fight calls, handed on to the
 //! file of its biomes (`own_early`: Mossy Ruins, Crystal Caverns; `own_middle`: Cinderworks, Galewell;
-//! `own_deep`: Slackwater, Plumbless). Every hook has a default that does nothing, so a new one only
+//! `own_deep`: Slackwater, Plumbless; `own_eaves`: Eaves). Every hook has a default that does nothing, so a new one only
 //! writes the few it needs.
 
 use super::super::super::math::{Rect, V2};
 use super::super::defs::{MoveDef, Own};
 use super::super::pose::Clip;
 use super::super::{Drive, EnemyBrain, Mode, Sense};
-use super::{Danger, Posture, own_deep, own_early, own_middle};
+use super::{Danger, Posture, own_deep, own_early, own_eaves, own_middle};
 
 /// The hooks. `b.meter`, `b.spot` and (simulation only) `b.mini.{a, b, spots}` are free for them; what
 /// a puppet needs to draw or to test its own player must come from the replicated fields.
@@ -143,6 +143,7 @@ fn hooks(b: &EnemyBrain) -> &'static dyn Hooks {
     own_early::hooks(own)
         .or_else(|| own_middle::hooks(own))
         .or_else(|| own_deep::hooks(own))
+        .or_else(|| own_eaves::hooks(own))
         .unwrap_or(&Nothing)
 }
 

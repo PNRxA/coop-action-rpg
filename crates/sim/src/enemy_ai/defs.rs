@@ -155,6 +155,11 @@ pub enum Own {
     Ceiling,
     Balance,
     Pendulum,
+    Pull,
+    Scoop,
+    Nest,
+    Drawers,
+    Halves,
 }
 
 /// One move of a mini-boss.

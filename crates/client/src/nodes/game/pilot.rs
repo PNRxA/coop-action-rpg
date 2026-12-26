@@ -16,8 +16,8 @@ use godot::prelude::*;
 use super::{Game, Session};
 use crate::logic::enemy_ai::champion::{self, danger};
 use crate::logic::enemy_ai::{
-    Archetype, AttackId, EnemyBrain, Mode, SNIPER_LOCK, beacon, douser, leaper, projectile_def,
-    rebounder, roller, scales, splicer,
+    Archetype, AttackId, EnemyBrain, Mode, SNIPER_LOCK, beacon, douser, keeper, leaper,
+    projectile_def, rebounder, roller, scales, splicer,
 };
 use crate::logic::math::V2;
 use crate::logic::pilot::mini::marks;

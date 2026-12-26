@@ -6,7 +6,7 @@ use super::enemy_ai::rouse::{FAR, RANGED_LOOKS};
 use super::enemy_ai::scales::{self, eye_box, eye_open, tilt, tipped};
 use super::enemy_ai::{
     AttackId, BrainEvent, EnemyBrain, Footing, Mode, SNIPER_LOCK, Sense, catalog, crusher, defs,
-    footing, projectile_def, projectile_id,
+    footing, keeper, projectile_def, projectile_id,
 };
 use super::math::{Rect, V2};
 use super::movement::{Contacts, Controller, MoveInput, MoveParams};
@@ -495,6 +495,95 @@ fn a_whirl_crosses_the_arena_low_enough_to_jump() {
     assert!(n >= 8, "{n}");
     w.until(&mut b, &[t], 4.0, OVER);
     assert!(w.pos.x < -200.0, "to the far side: {}", w.pos.x);
+}
+
+/// The Caretaker awake in `phase` at the middle of its arena, about to do `a` to a player at `x`, with the wind-up it
+/// gives itself.
+fn keeper_at(phase: u8, a: AttackId, x: f32) -> (EnemyBrain, World) {
+    let mut b = brain("caretaker");
+    let bp = &b.def.ai.boss;
+    let half = bp.arena_half;
+    b.phase = phase;
+    b.r = (0..)
+        .find(|r| {
+            let p = &bp.patterns[usize::from(phase) - 1];
+            p[usize::from(*r) % p.len()] == a.name()
+        })
+        .unwrap();
+    let mut w = World::at(V2::ZERO);
+    w.span = (-half, half);
+    w.until(&mut b, &[V2::new(x, 0.0)], 3.0, |b| b.winding_up());
+    assert_eq!(b.n, a);
+    (b, w)
+}
+
+#[test]
+fn the_caretakers_broom_is_jumped_or_stood_behind() {
+    for phase in 1..=3 {
+        for (a, x) in [
+            (AttackId::Broom, 60.0),
+            (AttackId::Broom, 88.0),
+            (AttackId::Broom, 200.0),
+            (AttackId::Beat, 170.0),
+            (AttackId::Beat, 300.0),
+        ] {
+            let (b, w) = keeper_at(phase, a, x);
+            let n = window(&good_jumps(&b, &w, x, 1.0));
+            println!("{a:?} phase {phase} at {x}: {n} frames");
+            assert!(n >= 8, "{a:?} phase {phase} at {x}: {n}");
+        }
+    }
+    let (b, w) = keeper_at(3, AttackId::SpringClean, 150.0);
+    let n = window(&good_jumps(&b, &w, 150.0, 1.0));
+    println!("clean: {n} frames");
+    assert!(n >= 7, "{n}");
+}
+
+#[test]
+fn a_beat_marks_where_it_falls_and_the_spot_is_left_in_time() {
+    for phase in 1..=3 {
+        for dir in [-1.0, 1.0] {
+            let (mut b, mut w) = keeper_at(phase, AttackId::Beat, 80.0);
+            let mark = keeper::marked(&b).unwrap();
+            let (mut h, mut clock) = (Hero::at(mark.x), 0.0);
+            let (mut struck, mut still) = (false, false);
+            while b.mode != Mode::Recover {
+                w.step(&mut b, &[h.feet]);
+                clock += DT;
+                h.step(&b, &w, if clock > LATE { dir } else { 0.0 }, false);
+                if let Some((r, ..)) = b.strike(w.pos) {
+                    struck |= r.intersects(&player(h.feet));
+                    still |= r.intersects(&player(mark));
+                }
+            }
+            assert!(still && !struck, "phase {phase} to {dir}: {:?}", h.feet);
+        }
+    }
+}
+
+#[test]
+fn mothballs_miss_whoever_strolls_on() {
+    for phase in 2..=3 {
+        let t = V2::new(170.0, 0.0);
+        let (mut b, mut w) = keeper_at(phase, AttackId::Shake, t.x);
+        let (mut h, mut hit, mut stood) = (Hero::at(t.x), false, false);
+        for i in 0..280 {
+            w.step(&mut b, &[h.feet]);
+            // (Off, and back again before the wall.)
+            let go = if i <= 34 {
+                0.0
+            } else if i < 110 {
+                1.0
+            } else {
+                -1.0
+            };
+            h.step(&b, &w, go, false);
+            let me = player(h.feet);
+            hit |= w.shots.iter().any(|p| p.touches(&me));
+            stood |= w.shots.iter().any(|p| p.touches(&player(t)));
+        }
+        assert!(!hit && stood, "phase {phase}: {hit} {stood}");
+    }
 }
 
 #[test]

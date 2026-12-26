@@ -663,6 +663,10 @@ impl Game {
             .hit_spark(pos, V2::new(0.0, -80.0), false);
         s.combat.last_fight_t = s.time;
         godot_print!("[combat] struck down a projectile ({dir:?})");
+        if crate::logic::enemy_ai::projectile_def(kind).is_some_and(|d| d.damage == 0) {
+            // (No shot: the Lodger's nest. There is nothing to throw back or to pocket.)
+            return true;
+        }
         let timed = age <= window && dir != AttackDir::Down;
         let xp = crate::logic::skills::skills().xp.deflect;
         let caught = Caught {
