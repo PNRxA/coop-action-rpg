@@ -86,7 +86,7 @@ pub const REWIND_BACK: i32 = 2;
 pub const REWIND_EVERY: i32 = 20;
 /// Deep Pockets: how many shots they hold, and what one does when it is given back.
 pub const POCKETS: usize = 3;
-pub const POCKET_PCT: i32 = 60;
+pub const POCKET_PCT: i32 = 45;
 /// How far off (px) a foe may be for one to fly at it.
 pub const POCKET_REACH: f32 = 280.0;
 /// Owed and Paid: a blow's part that is owed, how long it takes to come off, and what of it (percent) a
