@@ -23,8 +23,8 @@ legend Q prop jar_of_buttons
 legend A sign The Covered Rooms. Mind the chairs.\nSome of them mind you.
 place 38 26 station campfire
 place 26 26 shaft 9 9
-// place 45 26 npc nan
-// place 49 26 npc whisk
+place 45 26 npc nan
+place 49 26 npc whisk
 // Free for resource nodes: (64,15), (20,16).
 grid
 ####################################################################################

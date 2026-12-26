@@ -85,9 +85,7 @@ impl Morning {
 
     /// Its light in the zone, near the floor.
     pub fn sources(&self) -> impl Iterator<Item = Source> + '_ {
-        self.now
-            .iter()
-            .flat_map(|(a, on)| daylight::pools(a, *on))
+        self.now.iter().flat_map(|(a, on)| daylight::pools(a, *on))
     }
 }
 

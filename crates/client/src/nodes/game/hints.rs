@@ -167,7 +167,7 @@ impl Game {
         }
         if let Some(d) = s.zone.props.as_ref().and_then(|p| p.daylight()) {
             let feet = s.player.bind().feet();
-            let near = |at: V2| (at - feet).length() < 80.0;
+            let near = |at: crate::logic::math::V2| (at - feet).length() < 80.0;
             if d.day.lamps().iter().any(|l| l.capped() && near(l.at)) {
                 due.push("lamp_capped");
             }

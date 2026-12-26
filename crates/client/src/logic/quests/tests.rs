@@ -1836,7 +1836,11 @@ fn an_act_seven_choice_is_kept_alone_and_heard_of_again() {
         ("nan_whisk", &[][..], ["whisk_led", "whisk_sheeted"]),
         ("nan_after", &[], ["told_waking", "told_living"]),
         ("wick_morning", &[], ["shutter_one", "shutter_two"]),
-        ("whisk_greet", &["whisk_home"], ["whisk_carried", "whisk_walked"]),
+        (
+            "whisk_greet",
+            &["whisk_home"],
+            ["whisk_carried", "whisk_walked"],
+        ),
     ] {
         let with = |f: &'static str| hears(id, &[rest, &[f]].concat());
         assert_ne!(with(a), with(b), "{id}");
@@ -1895,7 +1899,10 @@ fn act_seven_small_talk_follows_the_story() {
         s.flags.insert("shutter_open".into());
         s.flags.insert("morning_comes".into());
         let morning = first(&s, &id);
-        assert!(before != dusty && dusty != morning && before != morning, "{id}");
+        assert!(
+            before != dusty && dusty != morning && before != morning,
+            "{id}"
+        );
     }
 }
 

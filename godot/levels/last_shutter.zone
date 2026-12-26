@@ -17,6 +17,8 @@ legend J prop linen_pile
 legend I prop hat_stand
 legend U prop loft_trunk
 legend Y prop slatted_hatch
+// Whisk, for the length of one talk (docs/QUESTS.md): outside the gate, where no fight reaches.
+place 17 35 npc whisk
 // foe (50,35) enemy caretaker
 grid
 ##############################################################################

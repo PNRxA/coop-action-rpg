@@ -233,11 +233,7 @@ pub const DEEDS: &[Deed] = &[
         "Every Beacon",
         "Light the waypoints, so that you can come back the short way.",
         Save(m::beacons),
-        &[
-            s(4, &[Coins(40)]),
-            s(9, &[Coins(120)]),
-            s(10, &[Coins(40)]),
-        ],
+        &[s(4, &[Coins(40)]), s(9, &[Coins(120)]), s(10, &[Coins(40)])],
     ),
     d(
         33,

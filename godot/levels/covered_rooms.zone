@@ -33,7 +33,7 @@ place 114 40 shaft 15 14 15 7 9
 // The good chair in the good parlour. Look, by all means.
 // place 77 65 miniboss wingchair
 // Free for resource nodes: (28,34), (90,49), (107,40), (60,65).
-// place 56 49 npc whisk
+place 56 49 npc whisk
 // foe (65,35) enemy swathe
 // foe (20,49) enemy swathe
 // foe (117,49) enemy swathe
