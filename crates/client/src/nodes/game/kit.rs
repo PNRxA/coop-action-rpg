@@ -33,7 +33,7 @@ use crate::logic::kit::relic::RelicBonuses;
 use crate::logic::kit::status::{StatusSet, mask_statuses, on_players};
 use crate::logic::math::V2;
 use crate::logic::movement::{AttackDir, MoveInput};
-use crate::logic::named::fight::sign;
+use crate::logic::named::fight::{Fighter, sign};
 use crate::logic::stats::{Stat, WeaponClass};
 use crate::nodes::ability_hud::{AbilityHud, AbilityView};
 use crate::nodes::audio;
@@ -153,6 +153,8 @@ pub(super) struct Hit {
     pub eased: bool,
     /// It costs nothing at all (hazards at 0%).
     pub free: bool,
+    /// What comes off later (Owed and Paid); not in `amount`.
+    pub owed: i32,
 }
 
 /// Per-session kit state.
@@ -1757,6 +1759,7 @@ impl Game {
                 after_shell: amount,
                 eased: false,
                 free: false,
+                owed: 0,
             };
         }
         let shares = super::assist::shares();
@@ -1767,6 +1770,7 @@ impl Game {
                 after_shell: amount,
                 eased: true,
                 free: true,
+                owed: 0,
             };
         }
         let (mut amount, absorbed) = s.kit.status.absorb(amount);
@@ -1784,6 +1788,13 @@ impl Game {
         // then is it known whether it kills.
         let after_shell = amount.max(if absorbed { 0 } else { 1 });
         amount = shares.hit(harm, after_shell);
+        // (Of a foe's blow only: the ground gives no credit.)
+        let owed = if harm == Harm::Blow {
+            Fighter::only_owed(&s.named.worn, amount)
+        } else {
+            0
+        };
+        amount -= owed;
         let hp = s.player.bind().hp;
         if s.kit.relics.cheat_death > 0 && s.kit.cheat_cd <= 0.0 && amount >= hp && hp > 1 {
             amount = hp - 1;
@@ -1796,6 +1807,7 @@ impl Game {
             after_shell,
             eased: shares.pct(harm) < 100,
             free: false,
+            owed,
         }
     }
 

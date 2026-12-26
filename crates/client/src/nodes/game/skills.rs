@@ -481,6 +481,7 @@ impl Game {
         }
         // `--pilot-level`: the typical character of that level (measurement runs).
         self.pilot_preset();
+        self.giant_preset();
         self.named_dress(s);
         if self.opts.skill_auto {
             for d in &skills().skills {

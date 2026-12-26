@@ -341,6 +341,7 @@ fn a_senseless_snapshot_makes_a_zone_all_the_same() {
                 participants: d.n() as u16,
                 done: d.b() > 200,
             }),
+            giant: None,
         };
         let trial = TrialSnap {
             kind: d.b() % 4,

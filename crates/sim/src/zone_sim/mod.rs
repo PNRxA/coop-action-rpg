@@ -11,6 +11,7 @@ mod dusk;
 mod event;
 mod foes;
 mod gates;
+mod giant;
 mod hits;
 mod kept;
 mod people;
@@ -27,8 +28,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use coop_protocol::{
-    EntityId, EntityState, EventSnap, GameEvent, PlayerId, PlayerState, ShotSnap, TrialSnap,
-    Visitor,
+    EntityId, EntityState, EventSnap, GameEvent, GiantSnap, PlayerId, PlayerState, ShotSnap,
+    TrialSnap, Visitor,
 };
 
 use super::content::Content;
@@ -67,6 +68,11 @@ pub struct Hooks {
     pub event: Option<ScheduleCfg>,
     /// No rare foe turns up by itself (bots).
     pub no_rares: bool,
+    /// The giant: it comes by the clock every so many seconds, is here so many seconds after it was called, and
+    /// has so much of its hold.
+    pub giant_every: Option<u64>,
+    pub giant_in: Option<f32>,
+    pub giant_hold: Option<f32>,
 }
 
 impl Hooks {
@@ -78,18 +84,22 @@ impl Hooks {
                 Some((k, v)) => (k, Some(v)),
                 None => (a, None),
             };
+            let num = || {
+                val.and_then(|v| v.parse().ok())
+                    .filter(|v: &f32| v.is_finite())
+            };
             let text = || val.filter(|v| !v.is_empty()).map(str::to_owned);
             match key {
                 "--enemies" => h.enemies = text(),
                 "--all-elite" => h.all_elite = true,
-                "--respawn" => {
-                    let secs = val.and_then(|v| v.parse().ok());
-                    h.respawn = secs.filter(|v: &f32| v.is_finite());
-                }
+                "--respawn" => h.respawn = num(),
                 "--mini" => h.mini = text(),
                 "--rare" => h.rare = text(),
                 "--elite-seed" => h.elite_seed = val.and_then(|v| v.parse().ok()),
                 "--world-event" => h.event = val.and_then(ScheduleCfg::from_flag),
+                "--giant-every" => h.giant_every = val.and_then(|v| v.parse().ok()),
+                "--giant-in" => h.giant_in = num().filter(|v| *v >= 0.0),
+                "--giant-hold" => h.giant_hold = num().filter(|v| *v > 0.0),
                 "--bot" => h.no_rares = true,
                 _ => {}
             }
@@ -106,6 +116,8 @@ pub struct Kept {
     pub seed: u64,
     /// The world event that ran in it. (Dropped when its time is up by then.)
     pub event: Option<EventSnap>,
+    /// The giant, at its landing. (A fight nobody has been at for a while is over.)
+    pub giant: Option<GiantSnap>,
 }
 
 /// What a zone starts from.
@@ -214,6 +226,7 @@ pub struct ZoneSim {
     dark: dusk::Dark,
     trial: Option<trial::Trial>,
     event: event::Events,
+    giant: Option<giant::Giant>,
 }
 
 impl ZoneSim {
@@ -258,11 +271,13 @@ impl ZoneSim {
             dark: Default::default(),
             trial: None,
             event: Default::default(),
+            giant: None,
             zone,
         };
         z.terrain.tick(0.0, s.clock.cycle);
         z.spawn_all();
         z.event_new(event);
+        z.giant_new(&s.from);
         match s.from {
             From::Fresh => {}
             From::Memory { kept, empty_secs } => {
@@ -274,6 +289,7 @@ impl ZoneSim {
                 z.resume(kept, scale);
             }
         }
+        z.giant_begins();
         z.arena_look();
         if !matches!(s.from, From::Going { .. }) {
             z.foes.values_mut().for_each(|f| f.turns = true);
@@ -294,6 +310,7 @@ impl ZoneSim {
             return;
         };
         self.trial_leaves(id, p.st.map(|_| p.feet));
+        self.giant_leaves(id, p.feet);
         self.dev_ends(id);
     }
 
@@ -324,12 +341,15 @@ impl ZoneSim {
             GameEvent::PlayerDowned { .. } | GameEvent::PlayerDied => {
                 self.person_down(from, true);
                 self.trial_hears(from, ev);
+                self.giant_hears(from, ev);
             }
             GameEvent::PlayerRespawned | GameEvent::PlayerRevived { .. } => {
                 self.person_down(from, false);
                 self.trial_hears(from, ev);
+                self.giant_hears(from, ev);
             }
             GameEvent::TrialAct { .. } => self.trial_hears(from, ev),
+            GameEvent::GiantAct { .. } => self.giant_hears(from, ev),
             GameEvent::WorldEventPoints { slot, amount } => {
                 self.event_hears(from, *slot, *amount);
             }
@@ -363,6 +383,7 @@ impl ZoneSim {
         self.time += f64::from(dt);
         self.people_tick(dt);
         self.trial_tick(dt);
+        self.giant_tick(dt);
         self.rest_tick();
         self.scale_tick();
         self.dev_tick(dt);

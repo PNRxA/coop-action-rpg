@@ -864,6 +864,39 @@
       "life": 0.15,
       "strikable": false,
       "pierce": true
+    },
+    {
+      "id": 69,
+      "key": "fathom_stone",
+      "sprite": "fathom_stone",
+      "size": [14, 14],
+      "gravity": 300.0,
+      "damage": 3,
+      "life": 5.0,
+      "strikable": true
+    },
+    {
+      "id": 70,
+      "key": "fathom_wreck",
+      "sprite": "fathom_wreck",
+      "size": [20, 24],
+      "gravity": 620.0,
+      "damage": 4,
+      "life": 4.0,
+      "strikable": false
+    },
+    {
+      "id": 71,
+      "key": "fathom_wave",
+      "sprite": "fathom_wave",
+      "size": [18, 12],
+      "gravity": 0.0,
+      "damage": 2,
+      "life": 1.3,
+      "strikable": false,
+      "ground": true,
+      "pierce": true,
+      "knock": 1.2
     }
   ],
   "kinds": [
@@ -6036,6 +6069,121 @@
           "way": "call",
           "biome": "dusk",
           "hint": "a tug on a red thread"
+        }
+      }
+    },
+    {
+      "id": 100,
+      "key": "fathom_knot",
+      "name": "The Knot",
+      "archetype": "part",
+      "sprite": "fathom_knot",
+      "size": [40, 40],
+      "sprite_feet": [32, 55],
+      "hp": 620,
+      "shot_pct": 70,
+      "cast_pct": 85,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.4,
+      "xp": 0,
+      "poise": true,
+      "loot_rolls": 0,
+      "sounds": {
+        "death": "fathom_undone"
+      }
+    },
+    {
+      "id": 101,
+      "key": "fathom_snag",
+      "name": "The Snag",
+      "archetype": "part",
+      "sprite": "fathom_snag",
+      "size": [34, 36],
+      "sprite_feet": [32, 55],
+      "hp": 420,
+      "shot_pct": 70,
+      "cast_pct": 85,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.4,
+      "xp": 0,
+      "poise": true,
+      "loot_rolls": 0,
+      "sounds": {
+        "death": "fathom_undone"
+      }
+    },
+    {
+      "id": 102,
+      "key": "fathom_keeping",
+      "name": "The Keeping",
+      "archetype": "part",
+      "sprite": "fathom_keeping",
+      "size": [84, 70],
+      "sprite_feet": [56, 95],
+      "hp": 900,
+      "shot_pct": 70,
+      "cast_pct": 85,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.4,
+      "xp": 0,
+      "poise": true,
+      "loot_rolls": 0,
+      "sounds": {
+        "death": "fathom_undone"
+      }
+    },
+    {
+      "id": 103,
+      "key": "fathom_line",
+      "name": "The Old Line",
+      "archetype": "part",
+      "sprite": "fathom_line",
+      "size": [30, 36],
+      "sprite_feet": [32, 55],
+      "hp": 900,
+      "shot_pct": 70,
+      "cast_pct": 85,
+      "contact": 0,
+      "attack": 5,
+      "knockback": 1.4,
+      "xp": 0,
+      "poise": true,
+      "loot_rolls": 0,
+      "sounds": {
+        "death": "fathom_undone"
+      }
+    },
+    {
+      "id": 104,
+      "key": "ravel",
+      "name": "Ravel",
+      "archetype": "crawler",
+      "sprite": "ravel",
+      "size": [16, 14],
+      "sprite_feet": [16, 31],
+      "hp": 34,
+      "contact": 2,
+      "attack": 3,
+      "xp": 6,
+      "speed": 40.0,
+      "chase_speed": 84.0,
+      "aggro": 420.0,
+      "sounds": {
+        "attack": "ravel_hop",
+        "death": "ravel_undone",
+        "idle": "ravel_idle"
+      },
+      "ai": {
+        "windup": 0.45,
+        "lunge_time": 0.2,
+        "lunge_speed": 170.0,
+        "cooldown": 1.5,
+        "range": 40.0,
+        "rouse": {
+          "leap": 64.0
         }
       }
     }

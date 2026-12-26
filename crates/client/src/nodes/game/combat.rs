@@ -890,6 +890,7 @@ impl Game {
         let Some(dealt) = dealt else {
             return false;
         };
+        s.named.fight.owe(hit.owed);
         // What the blow was before the assist option, for what it teaches and what thorns return.
         let full = if hit.eased {
             godot_print!("[assist] {harm:?}: {} -> {dealt}", hit.after_shell);
@@ -1324,6 +1325,9 @@ impl Game {
         if externally_dead && s.combat.vitals.is_alive() {
             self.combat_on_lethal(s, false);
         }
+        if self.giant_life(s, dt) {
+            return;
+        }
         let allies = s.allies_present();
         s.combat.vitals.hold_bleed = s.enc.boss_active;
         let event = s.combat.vitals.tick(dt, allies, &s.combat.tuning.coop);
@@ -1398,6 +1402,7 @@ impl Game {
             }
             ReviveUpdate::Completed(target) => {
                 s.quests.push(crate::logic::quests::QuestEvent::Revive);
+                Self::giant_got_up(s);
                 s.send(coop_protocol::ClientMsg::Event(GameEvent::Reviving {
                     target,
                     active: false,
@@ -1474,6 +1479,9 @@ impl Game {
             let e = e.bind();
             (e.feet(), e.center(), e.body_color(), e.kind_key())
         };
+        if mine {
+            self.giant_struck(s, eid, damage, max_hp, kill_no.is_some());
+        }
         if seq == 0 {
             // Harm of a status: nobody has shown it yet, and nobody struck.
             let fb = &s.combat.tuning.feedback;

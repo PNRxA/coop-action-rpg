@@ -782,6 +782,7 @@ impl EnemyNode {
             Archetype::Splicer => Color::from_rgba8(160, 36, 52, 255),
             Archetype::Champion => Color::from_rgba8(230, 170, 90, 255),
             Archetype::Rare => Color::from_rgba8(255, 226, 140, 255),
+            Archetype::Part => Color::from_rgba8(226, 190, 120, 255),
         }
     }
 
@@ -879,6 +880,19 @@ impl EnemyNode {
         let hurt = matches!(s.result, HitResult::Damaged | HitResult::Killed);
         let worth = if hurt { before - b.hp } else { 0 };
         (worth.max(0), s.push.unwrap_or(V2::ZERO))
+    }
+
+    /// A part of something larger stands where that has it: its feet at the foot of `r`. `None`: nobody can get at it.
+    pub fn put(&mut self, r: Option<Rect>, facing: i8) {
+        self.brain.facing = facing;
+        self.brain.k = u8::from(r.is_none());
+        let Some(r) = r else {
+            return;
+        };
+        self.brain.bulk = Some(r.size);
+        let feet = V2::new(r.center().x, r.pos.y + r.size.y);
+        self.interp.reset(super::now_secs(), feet);
+        self.base_mut().set_global_position(gv(feet).round());
     }
 
     /// A blow of ours throws it, before the zone has said so.

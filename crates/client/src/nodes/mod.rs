@@ -18,6 +18,7 @@ pub mod duel_hud;
 pub mod enemy;
 pub mod fx;
 pub mod game;
+pub mod giant_view;
 pub mod glow_hud;
 pub mod glyphs;
 pub mod hands;

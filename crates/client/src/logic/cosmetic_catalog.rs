@@ -61,6 +61,8 @@ pub enum SourceKind {
     Named,
     /// A step of a deed (`deed`: `<id>/<step>`, `logic/deeds`).
     Deed,
+    /// Old Fathom gives it back (`gift`: the id of a `logic::giant::Gift`).
+    Giant,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -96,6 +98,8 @@ pub struct Source {
     pub item: Option<u16>,
     #[serde(default)]
     pub deed: Option<String>,
+    #[serde(default)]
+    pub gift: Option<String>,
 }
 
 /// One colour of a companion.
@@ -418,6 +422,10 @@ pub fn source_met(acct: &Account, c: &Character, s: &Source) -> bool {
             .deed
             .as_ref()
             .is_some_and(|d| super::deeds::step_done(acct, d)),
+        SourceKind::Giant => {
+            let gift = s.gift.as_deref().and_then(super::giant::Gift::from_id);
+            gift.is_some_and(|g| c.giant.had.contains(&g))
+        }
         SourceKind::Bounty => acct.compendium.bounties >= s.count.unwrap_or(u32::MAX),
         SourceKind::Compendium => {
             let m = match s.metric.as_deref() {

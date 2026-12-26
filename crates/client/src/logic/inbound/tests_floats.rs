@@ -275,6 +275,7 @@ fn no_bad_float_of_any_message_gets_through() {
         "ServerMsg::ChestLog",
         "GameEvent::FocusLit",
         "GameEvent::TrialState",
+        "GameEvent::GiantState",
         "MusicMsg::Notes",
         "LodgingMsg::Layout",
         "TradeStep::ReadyByServer",
@@ -420,6 +421,10 @@ fn a_zone_is_entered_with_bad_floats_in_it() {
         trial: None,
         event: None,
         stale: false,
+        giant: Some(Box::new(coop_protocol::GiantSnap {
+            t: f32::NAN,
+            ..Default::default()
+        })),
     });
     let Some(ServerMsg::ZoneWelcome(z)) = tidy(zone) else {
         panic!("dropped");

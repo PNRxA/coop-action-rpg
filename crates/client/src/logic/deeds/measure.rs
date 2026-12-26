@@ -190,6 +190,16 @@ pub fn named(v: &View) -> u32 {
     n(named::pieces().iter().filter(had).count())
 }
 
+/// Whether Old Fathom was seen off.
+pub fn fathom(v: &View) -> u32 {
+    u32::from(v.c.giant.wins > 0)
+}
+
+/// What Old Fathom gave back.
+pub fn pockets(v: &View) -> u32 {
+    n(v.c.giant.had.len())
+}
+
 /// Pieces of one set worn at once.
 pub fn matching(v: &View) -> u32 {
     let worn = v.c.named_worn();

@@ -1377,6 +1377,110 @@ fn a_repeat_mini_boss_is_no_farm() {
     assert!(pays.is_empty(), "worth beating again and again: {pays:?}");
 }
 
+/// Old Fathom (docs/OLD_FATHOM.md): the first win of a day is worth what a quarter of an hour, a little less,
+/// among the foes of the last zones brings; every other win on that day at most a third of what they bring
+/// in the same time; and whoever pays for every call loses by it.
+#[test]
+fn old_fathom_pays_once_a_day_and_is_no_farm() {
+    use super::giant::{CALL_COINS, GiantSave, Mine, Outcome};
+    use super::skills::{skills, xp::scaled};
+    let b = balance();
+    let farms = farms();
+    let farm = farms.last().expect("farms");
+    let level = farm.level;
+    let mut rng = Rng::new(0xFA7);
+    // A minute there, at the pace of somebody who walks and rests as well.
+    let kills = KILLS_AN_HOUR / 60.0;
+    let coins = coins_per_kill(b, &mut rng, farm, SIM_MAX, 6_000) * kills;
+    let cat = skills();
+    let k = &cat.kill;
+    let xp = model::kill_xp(&farm.kinds, level) * kills * f64::from(k.xp_mul_pct) / 100.0;
+    // What the skill of a character at the cap takes of a flat source.
+    let taken = |xp: u32| f64::from(scaled(cat, xp as f32, SIM_MAX));
+    // (Good loot on the first win of a day, an ordinary foe's on the others: `Game::giant_pays`.)
+    let mut roll = |n: u32, elite: bool| -> f64 {
+        let ctx = KillCtx {
+            kind: None,
+            biome: Some(farm.biome),
+            zone_level: level,
+            elite,
+        };
+        const TIMES: u32 = 2_000;
+        let mut worth = 0u64;
+        for _ in 0..n * TIMES {
+            for d in roll_kill_in(&mut rng, level, SIM_MAX, &ctx) {
+                worth += u64::from(match d {
+                    Drop::Coins(c) => c,
+                    Drop::Item(it) => b.sell_price(&it),
+                });
+            }
+        }
+        worth as f64 / f64::from(TIMES)
+    };
+    // Each kind of work as well as one can, and an ordinary good evening.
+    let secs = 360.0;
+    let best = Mine {
+        present: secs,
+        blows: 9.0,
+        turned: 200.0,
+        carried: 20,
+        guarded: 20,
+        raised: 5,
+    };
+    let fair = Mine {
+        present: secs,
+        turned: 72.0,
+        blows: 0.4,
+        ..Mine::default()
+    };
+    let o = Outcome {
+        won: true,
+        secs,
+        hold: 0.0,
+        level,
+    };
+    let mut s = GiantSave::default();
+    let first = s.settle(1, &o, &fair, 1).unwrap();
+    let first_coins = f64::from(first.coins) + roll(first.loot_rolls, true);
+    let (in_coins, in_xp) = (first_coins / coins, taken(first.xp) / xp);
+    let again = s.settle(2, &o, &best, 1).unwrap();
+    let again_coins = f64::from(again.coins) + roll(again.loot_rolls, false);
+    let minutes = f64::from(secs) / 60.0;
+    let (most_coins, most_xp) = (coins * minutes / 3.0, xp * minutes / 3.0);
+    eprintln!(
+        "{} (level {level}): {coins:.0} coins and {xp:.0} XP a minute\n\
+         first win of a day (share {:.2}): {} coins, with the loot {first_coins:.0} = {in_coins:.1} min; {} XP = {in_xp:.1} min\n\
+         another (share {:.2}): {} coins, with the loot {again_coins:.0} of {most_coins:.0}; {:.0} XP of {most_xp:.0}",
+        farm.id,
+        first.share,
+        first.coins,
+        first.xp,
+        again.share,
+        again.coins,
+        taken(again.xp),
+    );
+    assert!(
+        (12.0..=15.0).contains(&in_coins),
+        "{in_coins:.1} min of coins"
+    );
+    assert!((12.0..=15.0).contains(&in_xp), "{in_xp:.1} min of XP");
+    assert!(again_coins <= most_coins && taken(again.xp) <= most_xp);
+    assert!(again_coins > most_coins * 0.2, "but it is something");
+    // Called again and again, by whoever pays for all.
+    assert!(
+        again_coins < f64::from(CALL_COINS) * 0.9,
+        "{again_coins:.0}"
+    );
+    // Nor by losing it over and over, for which the calls are free.
+    let lost = Outcome {
+        won: false,
+        hold: 0.02,
+        ..o
+    };
+    let lost = s.settle(3, &lost, &best, 1).unwrap();
+    assert!(f64::from(lost.coins) < again_coins && lost.xp < again.xp);
+}
+
 /// Kills an hour the human-like pilot makes in an ordinary zone (docs/RANGED.md, docs/MAGIC.md: 2 to 5
 /// a minute, walking and resting included).
 const KILLS_AN_HOUR: f64 = 180.0;

@@ -84,6 +84,19 @@ pub const REACH_PCT: i32 = 60;
 pub const REWIND_SHARE: i32 = 25;
 pub const REWIND_BACK: i32 = 2;
 pub const REWIND_EVERY: i32 = 20;
+/// Deep Pockets: how many shots they hold, and what one does when it is given back.
+pub const POCKETS: usize = 3;
+pub const POCKET_PCT: i32 = 60;
+/// How far off (px) a foe may be for one to fly at it.
+pub const POCKET_REACH: f32 = 280.0;
+/// Owed and Paid: a blow's part that is owed, how long it takes to come off, and what of it (percent) a
+/// blow of ours pays; not oftener than `PAID_EVERY`, or a crowd would pay for everything at once.
+const OWED_PART: i32 = 3;
+pub const OWED_SECS: f32 = 6.0;
+pub const PAID_PCT: i32 = 8;
+const PAID_EVERY: f32 = 0.25;
+/// Between two times that some of it comes off.
+const OWED_STEP: f32 = 0.5;
 /// Between two looks at where we stand.
 const TRAIL_STEP: f32 = 0.25;
 
@@ -198,6 +211,21 @@ pub struct Fighter {
     through: HashMap<u32, f32>,
     held: HashMap<u32, f32>,
     hearth_t: f32,
+    /// Kinds of the shots in the Deep Pockets.
+    pockets: Vec<u8>,
+    debt: Debt,
+    paid_cd: f32,
+}
+
+/// What is still owed of the blows we took. (It stays when the cape comes off.)
+#[derive(Debug, Clone, Copy, Default)]
+struct Debt {
+    left: f32,
+    /// When the last blow was added: what a second takes and a blow of ours pays goes by it.
+    whole: f32,
+    /// Run off since the last time some of it came off.
+    due: f32,
+    t: f32,
 }
 
 /// What the body does this tick.
@@ -260,6 +288,7 @@ impl Fighter {
             &mut self.welcome_cd,
             &mut self.cue_cd,
             &mut self.rewind_cd,
+            &mut self.paid_cd,
         ] {
             *t = (*t - dt).max(0.0);
         }
@@ -391,6 +420,10 @@ impl Fighter {
             self.sure_t = 0.0;
             o.sure_crit = !b.crit;
         }
+        if w.has(Power::OwedAndPaid) && whole && self.paid_cd <= 0.0 && self.debt.left > 0.0 {
+            self.paid_cd = PAID_EVERY;
+            self.debt.left = (self.debt.left - self.debt.whole * PAID_PCT as f32 / 100.0).max(0.0);
+        }
         if w.has(Power::KindRegards) && whole {
             self.blows += 1;
             o.regards = self.blows.is_multiple_of(REGARDS_EVERY);
@@ -521,6 +554,77 @@ impl Fighter {
         Some(to)
     }
 
+    /// We struck a shot of `kind` out of the air. True: it is in a pocket now.
+    pub fn pocket(&mut self, w: &Worn, kind: u8) -> bool {
+        let room = w.has(Power::DeepPockets) && self.pockets.len() < POCKETS;
+        if room {
+            self.pockets.push(kind);
+        }
+        room
+    }
+
+    /// Shots in the pockets.
+    pub fn pocketed(&self) -> usize {
+        self.pockets.len()
+    }
+
+    /// A charged blow: everything that is in there, by kind.
+    pub fn turn_out(&mut self, w: &Worn) -> Vec<u8> {
+        let all = std::mem::take(&mut self.pockets);
+        if w.has(Power::DeepPockets) {
+            all
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Which part of a blow of `amount` is only owed.
+    pub fn only_owed(w: &Worn, amount: i32) -> i32 {
+        if w.has(Power::OwedAndPaid) {
+            (amount / OWED_PART).max(0)
+        } else {
+            0
+        }
+    }
+
+    /// A blow landed, `amount` of which is owed.
+    pub fn owe(&mut self, amount: i32) {
+        if amount > 0 {
+            self.debt.left += amount as f32;
+            self.debt.whole = self.debt.left;
+        }
+    }
+
+    /// What is still owed.
+    pub fn owes(&self) -> i32 {
+        self.debt.left.ceil() as i32
+    }
+
+    /// `dt` more: how much of what is owed comes off now, of `hp`. The last point of health it never takes.
+    pub fn collect(&mut self, hp: i32, dt: f32) -> i32 {
+        let d = &mut self.debt;
+        if hp <= 0 {
+            *d = Debt::default();
+            return 0;
+        }
+        let run = (d.whole / OWED_SECS * dt).min(d.left);
+        d.left -= run;
+        d.due += run;
+        d.t += dt;
+        // (A thousandth short of nothing is nothing.)
+        let over = d.left < 0.01;
+        if d.t < OWED_STEP && !over {
+            return 0;
+        }
+        let n = if over { d.due.round() } else { d.due.floor() };
+        d.due -= n;
+        d.t = 0.0;
+        if over {
+            *d = Debt::default();
+        }
+        (n as i32).min(hp - 1)
+    }
+
     /// The Candle Thief covers itself like the elite did.
     pub fn covered(&mut self) {
         self.stout_t = self.stout_t.max(THEFT_SECS as f32);
@@ -582,6 +686,8 @@ pub mod sign {
     /// The Candle Thief at work, and its fire.
     pub const THEFT: u8 = 117;
     pub const FIRE: u8 = 118;
+    /// The Deep Pockets are turned out.
+    pub const POCKETS: u8 = 119;
 
     pub const LAST: u8 = 139;
 
@@ -613,6 +719,7 @@ pub mod sign {
             REWIND => "Yesterday's Coat",
             REACH => "Long Shadow",
             THEFT | FIRE => "Candle Thief",
+            POCKETS => "Deep Pockets",
             _ => "named gear",
         }
     }
@@ -626,6 +733,7 @@ pub mod sign {
             REGARDS | CUE => "named_mend",
             HOMESICK => "shot_arrow",
             KNOCK => "named_knock",
+            POCKETS => "named_glint",
             SHELL => "named_shell_burst",
             FEATHERS => "named_feathers",
             SHAVE => "named_glint",

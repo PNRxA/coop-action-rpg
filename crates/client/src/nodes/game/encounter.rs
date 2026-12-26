@@ -270,6 +270,9 @@ impl Game {
     /// How the zone's boss tips its arena (the Counterpoise), on every client from the boss's
     /// replicated state: the weight in the zone's `hollow ... scale` (`logic/weight.rs`).
     pub(super) fn enc_boss_tilt(&self, s: &Session) -> Option<crate::logic::weight::Tilt> {
+        if s.giant.here() {
+            return s.giant.tilt();
+        }
         s.enemies.values().find_map(|e| {
             let e = e.bind();
             crate::logic::enemy_ai::scales::tilt(e.brain(), e.feet())
@@ -584,43 +587,50 @@ impl Game {
                 .get(&owner)
                 .filter(|e| e.bind().alive())
                 .map(|e| e.bind().center());
-            let def = crate::logic::enemy_ai::projectile_def(kind);
-            let Some(def) = def else {
+            let Some(seq) = Self::enc_throw(s, kind, pos, toward) else {
                 return true;
             };
-            let mut p = crate::logic::projectile::Projectile::new(def, pos, V2::ZERO, 0.0);
-            let facing = f32::from(s.player.bind().facing());
-            p.vel = V2::new(facing * 200.0, -60.0);
-            p.deflect(toward);
-            s.enc.shot_seq = s.enc.shot_seq.wrapping_add(1);
-            let seq = s.enc.shot_seq;
-            let me = s.me();
-            let fk = kind | FRIENDLY_BIT;
-            let level = s.level.clone();
-            s.enc
-                .shots
-                .spawn((me, seq), PLAYER_OWNED, fk, pos, p.vel, 0.0, 0, &level);
-            if let Some(sh) = s.enc.shots.get_mut(&(me, seq)) {
-                sh.mine = true;
-                sh.p.gravity = p.gravity;
-                sh.p.life = p.life;
-            }
-            s.send(ClientMsg::Event(GameEvent::ProjectileFired {
-                seq,
-                owner: PLAYER_OWNED,
-                kind: fk,
-                pos: pos.arr(),
-                vel: p.vel.arr(),
-                delay: 0.0,
-            }));
             audio::play(ev::CLANK);
             s.combat.camera.bind_mut().add_trauma(0.2);
             godot_print!("[combat] deflected a projectile");
             let x = crate::logic::skills::skills().xp.deflect;
             s.skills.trainer.acrobatics(x);
             self.deeds_deflected(s, seq, owner);
+        } else {
+            self.named_pockets(s, kind);
         }
         true
+    }
+
+    /// A shot of `kind` from `pos`, ours now: at `toward`, or the way we face. Its number.
+    pub(super) fn enc_throw(s: &mut Session, kind: u8, pos: V2, toward: Option<V2>) -> Option<u32> {
+        let def = crate::logic::enemy_ai::projectile_def(kind)?;
+        let mut p = crate::logic::projectile::Projectile::new(def, pos, V2::ZERO, 0.0);
+        let facing = f32::from(s.player.bind().facing());
+        p.vel = V2::new(facing * 200.0, -60.0);
+        p.deflect(toward);
+        s.enc.shot_seq = s.enc.shot_seq.wrapping_add(1);
+        let seq = s.enc.shot_seq;
+        let me = s.me();
+        let fk = kind | FRIENDLY_BIT;
+        let level = s.level.clone();
+        s.enc
+            .shots
+            .spawn((me, seq), PLAYER_OWNED, fk, pos, p.vel, 0.0, 0, &level);
+        if let Some(sh) = s.enc.shots.get_mut(&(me, seq)) {
+            sh.mine = true;
+            sh.p.gravity = p.gravity;
+            sh.p.life = p.life;
+        }
+        s.send(ClientMsg::Event(GameEvent::ProjectileFired {
+            seq,
+            owner: PLAYER_OWNED,
+            kind: fk,
+            pos: pos.arr(),
+            vel: p.vel.arr(),
+            delay: 0.0,
+        }));
+        Some(seq)
     }
 
     /// One of our shots met a strikable projectile: it is gone (no deflecting from afar).
@@ -628,6 +638,7 @@ impl Game {
         let Some(key) = s.enc.shots.key_for(eid) else {
             return false;
         };
+        let kind = s.enc.shots.get(&key).map_or(0, |x| x.p.kind);
         let Some(pos) = s.enc.shots.remove(&key) else {
             return false;
         };
@@ -642,6 +653,7 @@ impl Game {
             .hit_spark(pos, V2::new(0.0, -80.0), false);
         s.combat.last_fight_t = s.time;
         godot_print!("[combat] shot down a projectile");
+        self.named_pockets(s, kind);
         true
     }
 
@@ -736,7 +748,10 @@ impl Game {
             .collect();
         for (key, eid, vel) in s.enc.shots.friendly_hits(&boxes) {
             let (dmg, _, crit) = self.roll_hit(s);
-            let mul = s.combat.tuning.combat.parry_damage_mul;
+            let given = (key.0 == s.me())
+                .then(|| s.named.given_back(key.1))
+                .flatten();
+            let mul = given.unwrap_or(s.combat.tuning.combat.parry_damage_mul);
             let dmg = self.test_hit_mul(((dmg as f32) * mul).round() as i32);
             let knock = vel.normalized() * 150.0;
             let seq = Self::next_hit_seq(s);
@@ -783,6 +798,9 @@ impl Game {
     }
 
     fn enc_boss_tick(&mut self, s: &mut Session, dt: f32) {
+        if self.giant_bar(s, dt) {
+            return;
+        }
         let boss = s
             .enemies
             .iter()

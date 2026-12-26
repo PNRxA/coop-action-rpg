@@ -79,7 +79,8 @@ def build(out_root):
     new = redraw.tables()
     frozen = layout.load()["enemies"]
     manifest = {}
-    owner = {key: max((k for k in frozen if key.startswith(k)), key=len) for key in new["ENEMY_FX"]}
+    owner = {key: next((k for k in frozen if key in frozen[k].get("fx", {})), None) or max((k for k in frozen if key.startswith(k)), key=len)
+             for key in new["ENEMY_FX"]}
     jobs = [("ENEMIES", key, frozen[key], f"{key}_glow" not in new["ENEMY_FX"]) for key in frozen]
     jobs += [("ENEMY_FX", key, frozen[owner[key]]["fx"][key], False) for key in new["ENEMY_FX"]]
     with ProcessPoolExecutor() as pool:         # (each sheet by itself: the order doesn't matter)

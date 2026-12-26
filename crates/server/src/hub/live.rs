@@ -78,6 +78,7 @@ impl Zone {
                 props: self.props.clone(),
                 seed: self.seed,
                 event: self.event,
+                giant: self.giant.clone(),
             },
             trial: self.trial.clone(),
             shots: self.shots.clone(),
@@ -89,6 +90,7 @@ impl Zone {
     fn set(&mut self, s: Stands) {
         (self.entities, self.props) = (s.kept.entities, s.kept.props);
         (self.seed, self.event) = (s.kept.seed, s.kept.event);
+        self.giant = s.kept.giant;
         (self.trial, self.shots) = (s.trial, s.shots);
         (self.scale, self.stale) = (s.scale, s.stale);
     }
@@ -144,6 +146,7 @@ fn welcome(world: &World, zone: &str, id: PlayerId) -> Option<Bytes> {
         trial: z.trial.clone(),
         event: z.event,
         stale: z.stale,
+        giant: z.giant.clone().map(Box::new),
     }))
 }
 
@@ -199,13 +202,15 @@ impl World {
         if over {
             (z.trial, z.stale) = (None, true);
         }
+        // (Nor does the giant come up again: they see it by their second welcome.)
+        let gone = z.giant.take().is_some_and(|g| g.stage != 0);
         for id in zones::open_gates(content, zone, &mut z.props) {
             let opened = GameEvent::PropChanged { id, state: 1 };
             if let Some(b) = zones::event_from(PlayerId::ZONE, opened) {
                 self.broadcast_zone(zone, None, &b);
             }
         }
-        if over {
+        if over || gone {
             self.welcome_again(zone);
         }
         self.let_in(zone, |_| true);

@@ -47,6 +47,8 @@ const PINNED: &[(u16, &str)] = &[
     (56, "blink"),
     (57, "not_a_scratch"),
     (58, "second_helping"),
+    (59, "arms_wide"),
+    (60, "its_pockets"),
     (70, "return_to_sender"),
     (71, "not_there"),
     (72, "bounce"),
@@ -76,6 +78,7 @@ const PINNED: &[(u16, &str)] = &[
     (137, "all_hands"),
     (138, "after_you"),
     (139, "manners"),
+    (140, "lamp_bearers"),
     (148, "no_hard_feelings"),
     (149, "nothing_personal"),
     (150, "fathoms"),
@@ -99,6 +102,7 @@ const PINNED: &[(u16, &str)] = &[
     (196, "bare_hands"),
     (197, "quicker_down"),
     (198, "last_coin"),
+    (199, "it_waved"),
 ];
 
 #[test]
@@ -112,7 +116,7 @@ fn numbers_and_ids_are_what_they_always_were() {
     }
     assert_eq!(PINNED.len(), DEEDS.len(), "pin the new one");
     assert!(by_num(9999).is_none());
-    assert!((60..=80).contains(&DEEDS.len()), "{}", DEEDS.len());
+    assert!((60..=90).contains(&DEEDS.len()), "{}", DEEDS.len());
     let hidden = DEEDS.iter().filter(|d| d.riddle.is_some()).count();
     assert!((8..=12).contains(&hidden), "{hidden}");
     for d in DEEDS {
@@ -293,6 +297,8 @@ fn finished() -> (Account, Character, WorldProgress, WorldDef) {
         a.compendium.items.insert(p.def.id);
     }
     c.sounding.best = 25;
+    c.giant.wins = 8;
+    c.giant.had.extend(crate::logic::giant::Gift::ALL);
     for k in crate::logic::trials::TrialKind::ALL {
         let best = c.trials.bests.entry(k.key().into()).or_default();
         best.rank = Some(crate::logic::trials::Rank::Gold);
@@ -407,6 +413,7 @@ fn needs_match_what_there_is() {
         crate::logic::music::Instrument::ALL.len()
     );
     assert_eq!(last("one_of_each"), measure::FISH.len());
+    assert_eq!(last("its_pockets"), crate::logic::giant::Gift::ALL.len());
     let skills = crate::logic::skills::skills();
     assert_eq!(last("fine_company"), skills.relic_slots(skills.max_total()));
     let signs = world.zones.values().filter(|z| {
@@ -450,7 +457,7 @@ fn every_live_deed_has_a_sender() {
         }
     }
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut code = include_str!("body.rs").to_owned();
+    let mut code = include_str!("body.rs").to_owned() + include_str!("../giant.rs");
     read(&src.join("nodes"), &mut code);
     let code: String = code.split_whitespace().collect();
     for d in DEEDS {

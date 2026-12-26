@@ -661,9 +661,12 @@ pub struct EnemyBrain {
     /// Boss phase (0 = dormant / not engaged).
     pub phase: u8,
     pub meter: u8,
-    /// Mini-bosses: which move comes next, and the place of something of theirs that stays.
+    /// Mini-bosses: which move comes next, and the place of something of theirs that stays. A part of the giant: what a
+    /// blow on it counts for, percent.
     pub w: u8,
     pub spot: Option<V2>,
+    /// A part of the giant: how large it is now, if not as its kind says. (Whoever shows it knows from the giant.)
+    pub bulk: Option<V2>,
     /// Mini-bosses (simulation only): how long until each move may be used again, and what their own
     /// thing keeps count of between ticks.
     pub mini: champion::Local,
@@ -741,6 +744,7 @@ impl EnemyBrain {
             meter: 0,
             w: 0,
             spot: None,
+            bulk: None,
             mini: champion::Local::default(),
             rouse_t: 0.0,
             rouse_wait: 0.0,
@@ -767,6 +771,7 @@ impl EnemyBrain {
         };
         b.max_hp = b.base_max_hp();
         b.hp = b.max_hp;
+        b.w = b.usual_w();
         if def.archetype == Archetype::Dropper {
             b.mode = Mode::Prowl;
         }
@@ -814,7 +819,7 @@ impl EnemyBrain {
     /// Unscaled max HP: kind x level x elite.
     pub fn base_max_hp(&self) -> i32 {
         let hp = catalog().level_scaling.hp(self.def.hp, self.level);
-        let mul = if self.def.is_boss() {
+        let mul = if self.def.is_boss() || self.def.is_part() {
             self.rules.boss_hp
         } else {
             self.rules.hp
@@ -870,7 +875,10 @@ impl EnemyBrain {
     /// changed (the caller re-applies player scaling via [`Self::rescale`]).
     pub fn set_elite(&mut self, e: Elite) -> bool {
         if self.def.is_boss()
-            || matches!(self.def.archetype, Archetype::Champion | Archetype::Rare)
+            || matches!(
+                self.def.archetype,
+                Archetype::Champion | Archetype::Rare | Archetype::Part
+            )
             || e == self.elite
         {
             return false;
@@ -896,7 +904,7 @@ impl EnemyBrain {
 
     /// Hurtbox size (elites are bigger).
     pub fn size(&self) -> V2 {
-        let s = self.def.size_v();
+        let s = self.bulk.unwrap_or(self.def.size_v());
         if self.elite.is_elite() {
             s * (1.0 + (Self::catalog_elite().scale - 1.0) * 0.6)
         } else {
@@ -1039,6 +1047,7 @@ impl EnemyBrain {
         match self.def.archetype {
             Archetype::Champion => (d * champion::damage_pct(self, knock) / 100).max(1),
             Archetype::Rare => (d * rare::damage_pct(self) / 100).max(1),
+            Archetype::Part => (i64::from(d) * i64::from(self.w) / 100).max(1) as i32,
             _ => d,
         }
     }
@@ -1157,7 +1166,7 @@ impl EnemyBrain {
             Archetype::Champion => (champion::contact(self), d.knockback),
             Archetype::Rare => (rare::contact(self), 1.0),
             // A lantern is a lantern until it snaps; stretched out it is harmless.
-            Archetype::Ambusher => (0, 1.0),
+            Archetype::Ambusher | Archetype::Part => (0, 1.0),
             Archetype::Roller => match self.mode {
                 Mode::Attack => (d.attack, d.knockback),
                 Mode::Stunned => (0, 1.0),
@@ -1204,6 +1213,7 @@ impl EnemyBrain {
             )
             || blinker::folded(self)
             || champion::untouchable(self)
+            || self.def.is_part() && self.k == 1
     }
 
     /// Whether a blade or an ability can meet it at all (what isn't there gives no footing for a
@@ -1217,7 +1227,9 @@ impl EnemyBrain {
     pub fn may_foil(&self, knock: V2) -> bool {
         let sideways = knock.x.abs() > knock.y.abs();
         match self.def.archetype {
-            Archetype::Burrower | Archetype::Blinker | Archetype::Champion => true,
+            Archetype::Burrower | Archetype::Blinker | Archetype::Champion | Archetype::Part => {
+                true
+            }
             Archetype::Guard | Archetype::Warden => sideways,
             Archetype::Roller => knock != V2::ZERO && !roller::from_above(knock),
             Archetype::Bearer => knock != V2::ZERO && (sideways || knock.y > 0.0),
@@ -1312,6 +1324,7 @@ impl EnemyBrain {
             Archetype::Roller => roller::on_hit(self, knock),
             Archetype::Champion => champion::on_hit(self, knock),
             Archetype::Rare => rare::on_hit(self),
+            Archetype::Part => {}
             Archetype::Jetter => {
                 if !jetter::on_hit(self) {
                     self.flinch(steady);
@@ -1376,6 +1389,10 @@ impl EnemyBrain {
         }
     }
 
+    fn usual_w(&self) -> u8 {
+        if self.def.is_part() { 100 } else { 0 }
+    }
+
     fn reset_state(&mut self) {
         self.mode = if self.def.archetype == Archetype::Dropper && !self.has_ceiling {
             Mode::Prowl
@@ -1389,7 +1406,7 @@ impl EnemyBrain {
         self.r = 0;
         self.phase = 0;
         self.meter = 0;
-        self.w = 0;
+        self.w = self.usual_w();
         self.spot = None;
         self.mini = champion::Local::default();
         self.stun_t = 0.0;
@@ -1523,6 +1540,9 @@ impl EnemyBrain {
         if scales::ringing(self) {
             self.mode = Mode::Idle;
             self.t = 0.0;
+        }
+        if self.def.is_part() {
+            (self.k, self.w) = (0, 100);
         }
         // (A mini-boss's shell, bronze or shut door.)
         if champion::is(self) {
@@ -1668,6 +1688,7 @@ impl EnemyBrain {
             Archetype::Splicer => splicer::tick(self, s),
             Archetype::Champion => champion::tick(self, s),
             Archetype::Rare => rare::tick(self, s),
+            Archetype::Part => Drive::hold(),
         }
     }
 
@@ -1977,6 +1998,7 @@ impl EnemyBrain {
             },
             Archetype::Champion => champion::sprite_anim(self, moving),
             Archetype::Rare => rare::sprite_anim(self, moving),
+            Archetype::Part => crate::giant::part_row(self),
             Archetype::Splicer => match self.mode {
                 Mode::Attack => "splice",
                 Mode::Recover => "recover",

@@ -86,6 +86,13 @@ pub(super) const COMMANDS: &[Command] = &[
         },
     ),
     Command::session(
+        spec("fathom_pays", "Pays you as if you had fought Old Fathom to the end")
+            .args(&[opt("how", Kind::Word(&["won", "lost"])), opt("days", Kind::Int(0, 1000))])
+            .more("days: as if it were so many days later (each first win of a day brings the next gift).")
+            .examples(&["fathom_pays", "fathom_pays won 1", "fathom_pays lost"]),
+        fathom_pays,
+    ),
+    Command::session(
         spec("kit", "Makes you a typical player of the zone's level: skills, gear, tonics")
             .args(&[opt("level", LEVEL)])
             .more("Name and look stay; skills and the weapon, head, body and leg slots are replaced. In town: your own level.")
@@ -96,6 +103,30 @@ pub(super) const COMMANDS: &[Command] = &[
 
 pub(super) fn names(_g: &Game, _n: &mut Names) {
     // `content::fill` (called by `character::names`) lists the items with the rest.
+}
+
+fn fathom_pays(g: &mut Game, s: &mut Session, a: &Args) -> Out {
+    use crate::logic::giant::{Mine, Outcome};
+    let won = a.str("how") != Some("lost");
+    let o = Outcome {
+        won,
+        secs: 480.0,
+        hold: if won { 0.0 } else { 0.4 },
+        level: crate::logic::balance::balance().zone_level("great_balance"),
+    };
+    let m = Mine {
+        present: 480.0,
+        blows: 1.0,
+        turned: 60.0,
+        ..Mine::default()
+    };
+    let day = crate::nodes::game::econ::now_day() + a.int("days").unwrap_or(0) as u32;
+    // (A number no real fight has: they count up from the start of the clock.)
+    let fight = u64::MAX - u64::from(s.rng.below(u32::MAX));
+    let pay = g.character.giant.settle(fight, &o, &m, day);
+    let pay = pay.ok_or("that fight was paid already")?;
+    let at = s.player.bind().feet();
+    say(g.giant_pays(s, &pay, at).join("; "))
 }
 
 fn gear_level(g: &Game, s: &Session, a: &Args) -> u16 {

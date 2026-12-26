@@ -14458,5 +14458,418 @@
         "note": "emissive overlay (eyes, cores, flames)"
       }
     }
+  },
+  "fathom_knot": {
+    "name": "The Knot",
+    "kind": "part of the giant",
+    "sheet": "res://assets/enemies/fathom_knot.png",
+    "cell": [
+      64,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      32,
+      55
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "idle_2": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "idle_1": {
+        "row": 2,
+        "frames": 4,
+        "fps": 6,
+        "loop": true
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "fps": 10,
+        "loop": false
+      },
+      "death": {
+        "row": 4,
+        "frames": 6,
+        "fps": 11,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      12,
+      15,
+      40,
+      40
+    ],
+    "hp_tier": "boss",
+    "contact_damage": false,
+    "behaviour": "round a wrist of Old Fathom; how many windings hold: idle 3, idle_2, idle_1; death: it comes undone",
+    "fx": {
+      "fathom_stone": {
+        "sheet": "res://assets/enemies/fathom_stone.png",
+        "cell": [
+          24,
+          24
+        ],
+        "anchor": [
+          12,
+          12
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 12,
+            "loop": true
+          },
+          "burst": {
+            "row": 1,
+            "frames": 4,
+            "fps": 14,
+            "loop": false
+          }
+        }
+      },
+      "fathom_wreck": {
+        "sheet": "res://assets/enemies/fathom_wreck.png",
+        "cell": [
+          36,
+          36
+        ],
+        "anchor": [
+          18,
+          18
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 9,
+            "loop": true
+          },
+          "fly_2": {
+            "row": 1,
+            "frames": 4,
+            "fps": 8,
+            "loop": true
+          },
+          "fly_3": {
+            "row": 2,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          },
+          "burst": {
+            "row": 3,
+            "frames": 4,
+            "fps": 14,
+            "loop": false
+          }
+        }
+      },
+      "fathom_wave": {
+        "sheet": "res://assets/enemies/fathom_wave.png",
+        "cell": [
+          32,
+          24
+        ],
+        "anchor": [
+          16,
+          23
+        ],
+        "columns": 4,
+        "animations": {
+          "shockwave": {
+            "row": 0,
+            "frames": 4,
+            "fps": 12,
+            "loop": true
+          }
+        }
+      }
+    }
+  },
+  "fathom_snag": {
+    "name": "The Snag",
+    "kind": "part of the giant",
+    "sheet": "res://assets/enemies/fathom_snag.png",
+    "cell": [
+      64,
+      80
+    ],
+    "columns": 6,
+    "anchor": [
+      32,
+      55
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "idle_2": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "idle_1": {
+        "row": 2,
+        "frames": 4,
+        "fps": 6,
+        "loop": true
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "fps": 10,
+        "loop": false
+      },
+      "death": {
+        "row": 4,
+        "frames": 6,
+        "fps": 11,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      15,
+      19,
+      34,
+      36
+    ],
+    "hp_tier": "boss",
+    "contact_damage": false,
+    "behaviour": "at a temple of Old Fathom, drawn for the right one (mirror it for the left); how many windings hold: idle 3, idle_2, idle_1; death: it comes undone"
+  },
+  "fathom_keeping": {
+    "name": "The Keeping",
+    "kind": "part of the giant",
+    "sheet": "res://assets/enemies/fathom_keeping.png",
+    "cell": [
+      112,
+      96
+    ],
+    "columns": 7,
+    "anchor": [
+      56,
+      95
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "idle_2": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "idle_1": {
+        "row": 2,
+        "frames": 4,
+        "fps": 6,
+        "loop": true
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "fps": 10,
+        "loop": false
+      },
+      "death": {
+        "row": 4,
+        "frames": 7,
+        "fps": 11,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      14,
+      25,
+      84,
+      70
+    ],
+    "hp_tier": "boss",
+    "contact_damage": false,
+    "behaviour": "the net of lost lanterns under its chin; how many windings hold: idle 3, idle_2, idle_1; death: it comes undone",
+    "fx": {
+      "fathom_keeping_glow": {
+        "sheet": "res://assets/enemies/fathom_keeping_glow.png",
+        "cell": [
+          112,
+          96
+        ],
+        "anchor": [
+          56,
+          95
+        ],
+        "columns": 7,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "idle_2": {
+            "row": 1,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "idle_1": {
+            "row": 2,
+            "frames": 4,
+            "fps": 6,
+            "loop": true
+          },
+          "hurt": {
+            "row": 3,
+            "frames": 2,
+            "fps": 10,
+            "loop": false
+          },
+          "death": {
+            "row": 4,
+            "frames": 7,
+            "fps": 11,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
+  },
+  "fathom_line": {
+    "name": "The Old Line",
+    "kind": "part of the giant",
+    "sheet": "res://assets/enemies/fathom_line.png",
+    "cell": [
+      64,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      32,
+      55
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "idle_2": {
+        "row": 1,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "idle_1": {
+        "row": 2,
+        "frames": 4,
+        "fps": 6,
+        "loop": true
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "fps": 10,
+        "loop": false
+      },
+      "death": {
+        "row": 4,
+        "frames": 6,
+        "fps": 11,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      17,
+      19,
+      30,
+      36
+    ],
+    "hp_tier": "boss",
+    "contact_damage": false,
+    "behaviour": "the lashing on its brow; how many windings hold: idle 3, idle_2, idle_1; death: it comes undone"
+  },
+  "ravel": {
+    "name": "Ravel",
+    "kind": "ground crawler",
+    "sheet": "res://assets/enemies/ravel.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 1,
+        "frames": 6,
+        "fps": 11,
+        "loop": true
+      },
+      "windup": {
+        "row": 2,
+        "frames": 3,
+        "fps": 7,
+        "loop": false
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "fps": 8,
+        "loop": false
+      },
+      "death": {
+        "row": 4,
+        "frames": 5,
+        "fps": 9,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      8,
+      17,
+      16,
+      14
+    ],
+    "hp_tier": "low",
+    "contact_damage": true,
+    "behaviour": "a tangle out of Old Fathom's beard: scuttles, sinks down, hops"
   }
 }

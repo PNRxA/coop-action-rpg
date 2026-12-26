@@ -463,6 +463,7 @@ impl Game {
         });
         if e.key == "wave" {
             self.deeds_waves(s);
+            self.giant_waves(s);
         }
         s.social.last_emote = Some(id);
         Self::show_emote(s, Owner::Me, id);

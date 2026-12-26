@@ -185,6 +185,9 @@ pub(super) fn zone_content() -> Arc<Content> {
     for z in super::trials::base_rooms() {
         c.trial_rooms.insert(z.id.clone(), z);
     }
+    if let Some(z) = super::giant::room() {
+        c.landing = Arc::new(z);
+    }
     Arc::new(c)
 }
 
@@ -541,6 +544,12 @@ impl Game {
             props,
             seed: s.zone.seed,
             event: None,
+            giant: s.giant.snap().map(|mut g| {
+                for l in &mut g.lanterns {
+                    l.by = l.by.map(|c| if Some(c) == was { me } else { c });
+                }
+                g
+            }),
         };
         let trial = s.trials.snap().map(|mut t| {
             t.carrier = t.carrier.map(|c| if Some(c) == was { me } else { c });

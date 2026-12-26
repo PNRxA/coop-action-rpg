@@ -120,7 +120,7 @@ mod tests {
     fn the_handshake_changes_only_with_the_version() {
         use sha2::Digest;
         const PINNED: (u16, &str) = (
-            31,
+            32,
             "3e6ca6c14ac2c9ddf74d0f6b664bd2fff17fe445cd6d47119dbcc224bb1a05d1",
         );
         let key = PlayerKey([3; 32]);
@@ -350,6 +350,18 @@ mod tests {
             kind: 0,
             phase: 1,
             players: 4,
+        });
+        // Old Fathom (v32).
+        roundtrip(GameEvent::GiantState(Box::new(sample_giant())));
+        roundtrip(GameEvent::GiantAct {
+            act: 3,
+            arg: u32::MAX,
+            pos: [3.0, -4.5],
+        });
+        roundtrip(GameEvent::GiantNotice {
+            stage: 1,
+            secs: 119,
+            players: 30,
         });
         // Deeds (v30).
         roundtrip(GameEvent::DeedDone { deed: 1, step: 5 });
@@ -939,6 +951,7 @@ mod tests {
             trial: None,
             event: None,
             stale: false,
+            giant: Some(Box::new(sample_giant())),
         }));
         roundtrip(ServerMsg::Party {
             members: vec![PartyMember {
@@ -951,6 +964,47 @@ mod tests {
         let mut st = sample_state();
         st.anim = AnimState::Downed;
         roundtrip(ClientMsg::State(st));
+    }
+
+    fn sample_giant() -> crate::GiantSnap {
+        let hand = crate::GiantHand {
+            does: 4,
+            no: 700,
+            t: 0.25,
+            len: 1.25,
+            from: 530.0,
+            to: 1012.5,
+        };
+        crate::GiantSnap {
+            stage: 4,
+            t: 61.5,
+            secs: 190.0,
+            fight: 1_800_000_000,
+            by_clock: true,
+            slot: 250_000,
+            crew: 82,
+            flame: 100,
+            fed: 3,
+            need: 10,
+            flare: 90,
+            hands: [hand; 2],
+            head: hand,
+            winch: [75, 100],
+            turning: [2, 0],
+            shut: 0b10_0100,
+            lanterns: vec![crate::GiantLantern {
+                id: 255,
+                at: [640.0, 464.0],
+                by: Some(PlayerId(9)),
+            }],
+        }
+    }
+
+    /// It is said some three times a second while there is a fight.
+    #[test]
+    fn the_giants_state_is_compact() {
+        let bytes = encode(&GameEvent::GiantState(Box::new(sample_giant()))).unwrap();
+        assert!(bytes.len() < 130, "{} bytes", bytes.len());
     }
 
     #[test]

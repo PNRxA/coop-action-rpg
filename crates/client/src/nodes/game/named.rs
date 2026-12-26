@@ -69,6 +69,8 @@ pub(super) struct NamedSession {
     /// Standing at a hearth now.
     hearth: bool,
     was_braced: bool,
+    /// The numbers of the shots that came out of the Deep Pockets, the last few.
+    given: Vec<u32>,
 }
 
 impl NamedSession {
@@ -83,6 +85,7 @@ impl NamedSession {
             stays: Vec::new(),
             hearth: false,
             was_braced: false,
+            given: Vec::new(),
         }
     }
 
@@ -93,6 +96,12 @@ impl NamedSession {
         self.lit.clear();
         self.reached.clear();
         self.stays.clear();
+    }
+
+    /// What our shot number `seq` does to a foe, if it came out of a pocket (1.0: a blow).
+    pub(super) fn given_back(&self, seq: u32) -> Option<f32> {
+        let out = self.given.contains(&seq);
+        out.then_some(fight::POCKET_PCT as f32 / 100.0)
     }
 
     fn stay(&mut self, key: &'static str, at: V2, left: bool, secs: f32) {
@@ -263,6 +272,9 @@ impl Game {
         if dashing && (w.has(Power::Duster) || w.has(Power::Goodbyes)) {
             self.named_dash_through(s, box_);
         }
+        if out.events.attack.is_some() && out.events.heavy {
+            self.named_turn_out(s);
+        }
         if let Some(dir) = out.events.attack
             && s.named.fight.swung(&w)
             && let Some((at, faces, _)) = s.named.fight.shade
@@ -280,6 +292,81 @@ impl Game {
             godot_print!("[named] the shade slashes");
             Self::named_area(s, a, faces);
         }
+    }
+
+    /// We struck a shot of `kind` out of the air: the Deep Pockets keep it.
+    pub(super) fn named_pockets(&mut self, s: &mut Session, kind: u8) {
+        // (A wave along the floor fits into no pocket.)
+        let fits = crate::logic::enemy_ai::projectile_def(kind).is_some_and(|d| !d.ground);
+        let w = s.named.worn;
+        if fits && s.named.fight.pocket(&w, kind) {
+            godot_print!("[named] pocketed ({})", s.named.fight.pocketed());
+            audio::play(ev::ITEM);
+        }
+    }
+
+    /// Everything in the Deep Pockets flies at the nearest foes, each at another as far as there are some.
+    fn named_turn_out(&mut self, s: &mut Session) {
+        let w = s.named.worn;
+        let kinds = s.named.fight.turn_out(&w);
+        if kinds.is_empty() {
+            return;
+        }
+        let from = s.player.bind().chest();
+        let mut foes: Vec<V2> = s
+            .enemies
+            .values()
+            .filter(|e| e.bind().alive() && e.bind().brain().touchable())
+            .map(|e| e.bind().center())
+            .filter(|p| (*p - from).length() <= fight::POCKET_REACH)
+            .collect();
+        foes.sort_by(|a, b| (*a - from).length().total_cmp(&(*b - from).length()));
+        godot_print!("[named] Deep Pockets: {} back", kinds.len());
+        Self::named_say(s, sign::POCKETS, from, [1.0, 0.0]);
+        for (i, kind) in kinds.into_iter().enumerate() {
+            // (One above the other, or they would be one shot to look at.)
+            let at = from - V2::new(0.0, 6.0 * i as f32);
+            let to = (!foes.is_empty()).then(|| foes[i % foes.len()]);
+            if let Some(seq) = Self::enc_throw(s, kind, at, to) {
+                s.named.given.push(seq);
+            }
+        }
+        let old = s.named.given.len().saturating_sub(4 * fight::POCKETS);
+        s.named.given.drain(..old);
+        audio::play(ev::CLANK);
+    }
+
+    /// Owed and Paid: what is owed comes off, bit by bit.
+    fn named_collects(&mut self, s: &mut Session, dt: f32) {
+        // (A duel is no matter for it: it waits.)
+        if s.coop.duel.on() {
+            return;
+        }
+        let hp = if s.combat.vitals.is_alive() {
+            s.player.bind().hp
+        } else {
+            0
+        };
+        let due = s.named.fight.collect(hp, dt);
+        let safe = self.opts.invulnerable || self.dev.cheats.untouchable() || self.rpg.peaceful;
+        if due <= 0 || safe {
+            return;
+        }
+        let dealt = s.player.bind_mut().take_dot(due);
+        let (feet, hp) = {
+            let p = s.player.bind();
+            (p.feet(), p.hp)
+        };
+        godot_print!("[named] owed: {dealt} came off, hp={hp}");
+        let fb = s.combat.tuning.feedback.clone();
+        s.combat.fx.bind_mut().damage_number(
+            feet - V2::new(0.0, 34.0),
+            dealt,
+            false,
+            true,
+            fb.damage_number_life,
+            fb.damage_number_rise,
+        );
     }
 
     /// A power in percent of a weapon blow, as percent of Attack (what areas and shots count in).
@@ -463,6 +550,10 @@ impl Game {
                 worth,
             },
         );
+        // (A charged shot or a focus's special has no swing: they fly when it lands.)
+        if heavy {
+            self.named_turn_out(s);
+        }
         let mut damage = (damage * o.pct / 100).max(1);
         if o.sure_crit {
             damage = damage * self.character.combat().crit_mult_pct / 100;
@@ -1062,6 +1153,7 @@ impl Game {
             self.named_strike(s, eid, damage, false, knock, None, "echo");
         }
         self.named_hearths(s, dt);
+        self.named_collects(s, dt);
         for x in &mut s.named.stays {
             x.age += dt;
         }
@@ -1165,6 +1257,24 @@ impl Game {
                     at,
                     false,
                     Some(u32::from(lift.min(5)) - 1),
+                    false,
+                );
+            }
+            // What is in the pockets, at the hip; what is owed, over the head.
+            let held = s.named.fight.pocketed() as u32;
+            if held > 0 {
+                let at = feet + V2::new(f32::from(-facing) * 9.0, -14.0);
+                put("named_pocket", at, left, Some(held - 1), false);
+            }
+            let owes = s.named.fight.owes();
+            if owes > 0 && lift == 0 {
+                let most = s.player.bind().max_hp.max(1);
+                let slips = (owes * 25 / most).clamp(0, 4) as u32;
+                put(
+                    "named_mark",
+                    feet - V2::new(0.0, 50.0),
+                    false,
+                    Some(slips),
                     false,
                 );
             }

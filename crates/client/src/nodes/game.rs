@@ -46,6 +46,9 @@ mod econ_selftest;
 mod foe_physics;
 mod frontend;
 mod frontend_selftest;
+mod giant;
+mod giant_bot;
+mod giant_pay;
 mod hints;
 mod host_window;
 mod interact;
@@ -191,6 +194,8 @@ struct Session {
     sounding: sounding::SoundingSession,
     /// Lantern Trials, the co-op challenge rooms (see `game/trials.rs`).
     trials: trials::TrialSession,
+    /// Old Fathom, the giant at its landing (see `game/giant.rs`).
+    giant: giant::GiantSession,
     /// Taps in place of holds, running on (`logic::hands`).
     hands: crate::logic::hands::Hands,
     /// Instruments: ours, others', the shared beat, tunes (see `game/music.rs`).
@@ -871,6 +876,8 @@ fn zone_says(ev: &GameEvent) -> bool {
         | GameEvent::EnemyTelegraph { .. }
         | GameEvent::EnemyCue { .. }
         | GameEvent::TrialState(_)
+        | GameEvent::GiantState(_)
+        | GameEvent::GiantNotice { .. }
         | GameEvent::WorldEventState { .. } => true,
         GameEvent::ProjectileFired { kind, .. } => kind & FRIENDLY_BIT == 0,
         _ => false,
@@ -1359,6 +1366,7 @@ impl Game {
         let prof = professions::ProfSession::new(&mut layer);
 
         let coop = coop::CoopSession::new(&mut world_root);
+        let giant = giant::GiantSession::new();
         let trials = trials::TrialSession::new(&mut world_root);
         let lodging = lodging::LodgingSession::new(&mut world_root);
         let mut host = self.base().clone().upcast::<Node>();
@@ -1452,6 +1460,7 @@ impl Game {
                 sd
             },
             trials,
+            giant,
             lodging,
             music,
             companions: Default::default(),
@@ -1608,6 +1617,8 @@ impl Game {
             i
         } else if let Some(i) = zone_input {
             i
+        } else if let Some(i) = self.giant_bot_input(s, dt) {
+            i
         } else if self.opts.bot {
             bot_input(s.time, prev_t)
         } else {
@@ -1631,6 +1642,7 @@ impl Game {
         };
         // Lantern Trials: the lantern's bearer can't attack or dash.
         let input = self.trials_input(s, input);
+        let input = self.giant_input(s, input);
         Self::minis_input(s, &input);
         // Ranged weapons: attack draws and looses, the aim turns the body.
         let input = self.ranged_input(s, input);
@@ -1672,6 +1684,7 @@ impl Game {
         self.tick_zone(s, dt);
         self.sounding_tick(s, dt);
         self.trials_tick(s, dt);
+        self.giant_tick(s, dt);
         self.lodging_tick(s, dt);
         self.dev_session_tick(s, dt);
         drop(span);
@@ -1932,6 +1945,7 @@ impl Game {
                 event,
                 GameEvent::Chat { .. }
                     | GameEvent::TrialNotice { .. }
+                    | GameEvent::GiantNotice { .. }
                     | GameEvent::DeedDone { .. }
                     | GameEvent::Lodging { to: Some(_), .. }
                     // (Their steps reach us in any zone: one lost on the way through a door
@@ -2150,6 +2164,9 @@ impl Game {
             ev @ (GameEvent::TrialState(_)
             | GameEvent::TrialAct { .. }
             | GameEvent::TrialNotice { .. }) => self.trials_handle_event(s, from, ev),
+            ev @ (GameEvent::GiantState(_)
+            | GameEvent::GiantAct { .. }
+            | GameEvent::GiantNotice { .. }) => self.giant_on_event(s, ev),
             ev @ (GameEvent::ShotLoosed { .. } | GameEvent::ShotEnded { .. }) => {
                 self.ranged_on_event(s, from, ev)
             }

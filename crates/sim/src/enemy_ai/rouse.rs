@@ -151,7 +151,11 @@ impl EnemyBrain {
 
     /// Uses the stages below (neither boss, mini-boss nor rare foe).
     pub fn is_ordinary(&self) -> bool {
-        !self.def.is_boss() && !matches!(self.def.archetype, Archetype::Champion | Archetype::Rare)
+        !self.def.is_boss()
+            && !matches!(
+                self.def.archetype,
+                Archetype::Champion | Archetype::Rare | Archetype::Part
+            )
     }
 
     pub fn roused(&self) -> bool {

@@ -271,6 +271,7 @@ fn event(e: &mut GameEvent) {
             items.iter_mut().for_each(item);
         }
         GameEvent::TrialState(t) => run(t),
+        GameEvent::GiantState(g) => coop_sim::giant::tame(g),
         GameEvent::Dev { line } => text(line, MAX_CHAT),
         GameEvent::TrialNotice { zone, .. } => text(zone, MAX_ZONE_LEN),
         GameEvent::Lodging { msg, .. } => match msg {
@@ -355,6 +356,9 @@ pub fn tidy(mut msg: ServerMsg) -> Option<ServerMsg> {
             shots(&mut z.shots);
             if let Some(t) = &mut z.trial {
                 run(t);
+            }
+            if let Some(g) = &mut z.giant {
+                coop_sim::giant::tame(g);
             }
         }
         ServerMsg::Party { members } => {

@@ -313,11 +313,35 @@ from redraw import tide_props as TI  # noqa: E402
 edge_ok_props.update(TI.EDGE_OK)
 from redraw import dusk_props as DU  # noqa: E402
 edge_ok_props.update(DU.EDGE_OK)
+from redraw import fathom_props as FT  # noqa: E402
+edge_ok_props.update(FT.EDGE_OK)
 for k, v in pm.items():
     check_cells(f"props/{k}.png", v["cell"], used_from(v["animations"]), allow_alpha=True,
                 edge_ok=edge_ok_props.get(k, ("bottom",) if v["anchor"][1] == v["cell"][1] - 1 else ()),
                 cols=v["columns"], rows=len(v["animations"]))
 info.append(f"props: {len(pm)}")
+
+# --- the giant ---------------------------------------------------------------
+gm = jload("giant/giant.json")
+giant_bytes = 0
+for k, v in gm["pieces"].items():
+    n, c = v["frames"], v["cols"]
+    for f in filter(None, (v["file"], v["glow"])):
+        a = check_cells(f.removeprefix("res://assets/"), v["cell"], {divmod(i, c) for i in range(n)}, cols=c, rows=-(-n // c), allow_empty=f == v["glow"])
+        giant_bytes += a.size
+    if len(set(v["names"])) != n:
+        errs.append(f"giant {k}: {len(set(v['names']))} names for {n} frames")
+for k, v in gm["points"]["hands"].items():
+    for side in ("left", "right"):
+        if gm["pieces"][f"hand_{side}_{v['piece']}"]["names"][v["frame"]] != k:
+            errs.append(f"giant: hand frame {k} is not where the table says")
+for k, v in gm["does"].items():
+    for f in v["frames"]:
+        if (f if isinstance(f, str) else f[1]) not in gm["points"]["hands"]:
+            errs.append(f"giant does {k}: no hand frame {f}")
+if giant_bytes > 20_000_000:
+    errs.append(f"giant: {giant_bytes / 1e6:.1f} MB of textures (at most 20)")
+info.append(f"giant: {len(gm['pieces'])} pieces, {giant_bytes / 1e6:.1f} MB")
 
 # --- fonts -------------------------------------------------------------------
 import font as FO  # noqa: E402

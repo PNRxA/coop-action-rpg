@@ -218,7 +218,10 @@ impl WorldDef {
 /// Whether a zone is a place on the world map: the rooms built at runtime (Sounding dives,
 /// lodgings, Lantern Trials) lie far off and would shrink everything else to dots.
 pub fn on_map(id: &str) -> bool {
-    !super::sounding::is_room(id) && !super::lodge::is_lodge(id) && !super::trials::is_trial(id)
+    !super::sounding::is_room(id)
+        && !super::lodge::is_lodge(id)
+        && !super::trials::is_trial(id)
+        && !super::giant::is_landing(id)
 }
 
 /// A zone's rectangle on the world map, in world tiles.

@@ -95,6 +95,7 @@ impl ZoneSim {
                 Ok(format!("{levers} lever(s) pulled, {gates} gate(s) opened"))
             }
             "event" => self.event_dev(by, args),
+            "giant" => self.giant_dev(args),
             "trial_rules" => self.trial_dev(by, args),
             "trialtime" => match num(args, 0, 0.0, 3600.0) {
                 Ok(Some(secs)) => self.trial_time(secs),
