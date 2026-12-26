@@ -561,9 +561,7 @@ impl ZoneProps {
             | ObjKind::Sign(_)
             | ObjKind::Waypoint
             | ObjKind::Shrine
-            | ObjKind::Spikes { .. } => {
-                biome_sheet(key, biome, |k| sheets.contains_key(k))
-            }
+            | ObjKind::Spikes { .. } => biome_sheet(key, biome, |k| sheets.contains_key(k)),
             _ => key.to_owned(),
         };
         let mut node = Node2D::new_alloc();

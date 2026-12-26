@@ -41,17 +41,20 @@ firm as a plank (one-way: jump up through it). Where no light falls it is only d
 | **wakelamp** | a cold lamp that lights when a spark comes near it: every player is one. It burns while anybody is beside it, and for some seconds after | `wakelamp <dx> <dy> <w> <h> [burn]` |
 
 - `dust` is a cell of ledge (surface on the cell's top). It bears whoever stands on it while any light covers it.
-- **Nothing is sent.** Shafts are functions of the shared clock, as tides and hollows are. Wakelamps are a function of where the
-  players stand, which every game and the zone know already. A player who is down keeps a lamp burning too.
+- Shafts are functions of the shared clock, as tides and hollows are: nothing is sent. Whether a **wakelamp** still burns is memory, and the
+  zone keeps it: it tells each change as the lamp's prop state, so players, foes and whoever comes later agree ([SIMULATION.md](SIMULATION.md)). No new
+  message. A player who is down keeps a lamp burning too. If a friend at a lamp leaves, it burns on for its whole time.
 - **Alone** a lamp is a run: touch it, cross, be over before it goes out. **With friends** one stays at the lamp and it never goes out, then the
   first over lights the next one and calls the last across. Nothing needs two players; everything is easier with two.
 - **Reading it**: a light is a clear-edged slanting beam with motes turning in it; ledges in it are thick, bright on top and
   casting a soft shade; without light a dotted outline stays. 1.6 s before a light goes the ledges crumble at the
   edges and shed dust, and a creak sounds (caption: *the light is going*). Shape first, never colour alone, no flash.
+  A cap puts the light out at once, but its ledges still crumble for 0.8 s first: nothing one sees as firm ever fails to bear.
 - Falling never kills: there are nets, sheets and floors below every span, and a way back up without waiting for more than one cycle.
 - Foes don't stand on dust, except those that are dust. Shots go through it.
+- A burn is 8 s unless the level says otherwise (4 to 15). Rules, limits and how to write one: [LEVELS.md](LEVELS.md), "Designing with daylight".
 - Design rules: from the lamp to safe ground on the far side in 65 % of its burn at an ordinary run (a test walks each); a shaft is open for at least 5 s, a
-  sweeping one moves at 44 px/s at most (a run is 120 or more); a rise between dust ledges is 3 tiles at most, a gap 4.
+  sweeping one moves at 44 px/s at most (a run is 120); a rise between dust ledges is 3 tiles at most, a gap 4.
 
 ## Zones
 

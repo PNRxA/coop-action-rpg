@@ -190,6 +190,7 @@ server ([SIMULATION.md](SIMULATION.md)). What it says comes from `PlayerId::ZONE
 | Which foes of a zone are elites (its elite seed) | the server gives every zone a seed | `ZoneWelcome::seed` (stored with the zone; a rest gives empty zones another) |
 | Zone memory (an empty zone's enemies) | the zone, put down when the last player leaves ([WORLD_STORE.md](WORLD_STORE.md)) | `ZoneWelcome { entities, props, .. }` |
 | Crumbling ledges | whoever stands on one | `Event::HazardTriggered { id }` (v7, not stored) |
+| Wakelamps (the Eaves) | the zone; a blow on a cap: whoever strikes it | `Event::PropChanged` ([SIMULATION.md](SIMULATION.md)); the blow is `Event::HazardTriggered { id }` |
 | Steam vents, moving platforms, conveyors | nobody (wall clock / static) | — |
 | Rest (world's dead enemies return) | the player resting; each zone returns its own, out of the players' sight | `Event::WorldRested` (world-wide; the server forgets the foes of empty zones) |
 | Waypoints lit, world progress | each player, locally (world progress file) | — |

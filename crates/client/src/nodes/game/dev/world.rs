@@ -130,6 +130,12 @@ pub(super) const COMMANDS: &[Command] = &[
         Spec::new("open", Section::World, "Pulls every lever and opens every gate of the zone")
             .more("For everyone here, as if you had done it. Not a boss arena's gate or a trial's locks."),
     ),
+    Command::zone(
+        Spec::new("cap", Section::World, "Puts a cap on the wakelamp nearest to you")
+            .args(&[opt("blows", Kind::Int(1, 9))])
+            .more("For 14 s, or until somebody has struck it so often (3).")
+            .examples(&["cap", "cap 1"]),
+    ),
     Command::session(
         Spec::new("timescale", Section::World, "Game speed: 0.05 to 4 (1 = normal)")
             .args(&[opt("speed", Kind::Num(0.05, 4.0))])
