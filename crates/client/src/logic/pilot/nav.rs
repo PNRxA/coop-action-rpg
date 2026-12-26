@@ -69,6 +69,8 @@ const SPIKE_COST: f32 = 4.0;
 /// in the simulation and slip when played with keys.
 const JUMP2_SLOP: f32 = 4.0;
 const JUMP2_LATE: f32 = 2.0 / 60.0;
+/// The same for a hop onto dust that comes and goes, or off it: there is no time for a second try.
+const DUST_SLOP: f32 = 7.0;
 
 /// Highest climb (px) planned out of still water.
 const SWIM_CLIMB: f32 = 48.0;
@@ -368,14 +370,19 @@ impl Nav {
 
     /// Does the two-jump hop `p` from (x, f) end at `to` with a little to spare every way?
     fn sturdy(&self, x: f32, f: f32, p: Pattern, to: Spot) -> bool {
+        let slop = if p.jump2_t.is_some() {
+            JUMP2_SLOP
+        } else {
+            DUST_SLOP
+        };
         [
-            (-JUMP2_SLOP, 0.0),
-            (JUMP2_SLOP, 0.0),
+            (-slop, 0.0),
+            (slop, 0.0),
             (0.0, -JUMP2_LATE),
             (0.0, JUMP2_LATE),
         ]
         .into_iter()
-        .all(|(dx, late)| {
+        .all(|(dx, late): (f32, f32)| {
             let x = x + dx;
             if self.c.hits_solid(Collider::body(x, f)) || !self.c.on_floor(x, f) {
                 return true; // no take-off from there
@@ -496,7 +503,10 @@ impl Nav {
                     let key = (to, key);
                     match best.get(&key) {
                         Some(o) if o.secs <= e.secs => {}
-                        _ if p.jump2_t.is_some() && !self.sturdy(x, f, *p, to) => {}
+                        // (Nor by the last pixel onto something that won't wait, or off it.)
+                        _ if (p.jump2_t.is_some()
+                            || !walk && (self.fleeting(to) || self.fleeting(s)))
+                            && !self.sturdy(x, f, *p, to) => {}
                         _ => {
                             best.insert(key, e);
                         }

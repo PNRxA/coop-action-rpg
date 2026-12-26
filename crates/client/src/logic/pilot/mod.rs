@@ -1611,15 +1611,28 @@ impl Pilot {
                 self.mover.replan_t = self.mover.replan_t.max(0.5);
                 return Some(k);
             }
-            if e.from == cur && !nav.holds(&e, v.clock) {
+            if i == 0 && e.from == cur && !nav.holds(&e, v.clock) {
                 // Too late for this one.
+                self.note(format!(
+                    "no light for {:?} -> {:?} at {:.2}",
+                    e.from, e.to, v.clock
+                ));
                 self.mover.plan.clear();
-                self.mover.replan_t = 0.0;
+                self.mover.replan_t = if nav.fleeting(cur) { 0.0 } else { 0.1 };
                 self.mover.stuck_t = 0.0;
                 return Some(k);
             }
             if !e.is_walk() {
                 break;
+            }
+            // The way turns back: past a lamp, to wake it. All the way there first.
+            let way = |e: &Edge| {
+                if e.is_walk() { e.to.0 - e.from.0 } else { 0 }
+            };
+            let next = self.mover.plan.get(i + 1);
+            if let Some(n) = next.filter(|n| way(n) * way(&e) < 0) {
+                k.x((nav::spot_feet(n.from).x - v.feet.x).signum());
+                return Some(k);
             }
         }
         None
@@ -1796,6 +1809,7 @@ mod tests {
         let hollows = crate::logic::weight::hollows(z);
         let mut nav = Nav::new(z, params, &[]);
         let mut pilot = Pilot::new(Skill::COMPETENT, 7, params);
+        pilot.debug = !day.is_empty();
         let mut ctl = Controller::new(params);
         let (mut x, mut feet, mut vel) = (from.x, from.y, V2::ZERO);
         let dt = 1.0 / 60.0;
@@ -1856,6 +1870,9 @@ mod tests {
             if (x - to.x).abs() <= 6.0 && (feet - to.y).abs() <= 14.0 && c.on_floor(x, feet) {
                 return (true, V2::new(x, feet), pilot.stats);
             }
+        }
+        for n in pilot.notes.iter().take(12) {
+            println!("{}: {n}", z.id);
         }
         (false, V2::new(x, feet), pilot.stats)
     }

@@ -9,7 +9,7 @@
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 
-use super::super::super::daylight::{BURN_SHARE, Daylight, LampState, Way};
+use super::super::super::daylight::{BURN_SHARE, Daylight, Lamp, LampState, Way};
 use super::super::super::math::V2;
 use super::super::super::reach::{Collider, Spot, hop};
 use super::super::super::zone::{TILE, ZoneDef};
@@ -187,7 +187,10 @@ impl Lit {
     /// The lamp whoever stands on `s` is beside.
     fn beside(&self, s: Spot) -> Option<usize> {
         let f = spot_feet(s);
-        self.day.lamps().iter().position(|l| l.wakes(f))
+        // (Wherever in the cell they are.)
+        let half = V2::new(TILE / 2.0, 0.0);
+        let both = |l: &Lamp| l.wakes(f - half) && l.wakes(f + half);
+        self.day.lamps().iter().position(both)
     }
 }
 
@@ -331,8 +334,8 @@ impl Nav {
         out
     }
 
-    /// From beside lamp `n`, cold until then, at an ordinary run: how long to each cell that only its light
-    /// makes a ledge (`None`: not in its burn's share), and to firm ground one gets to over those.
+    /// From beside lamp `n`, cold until then, at an ordinary run: how long to each cell of dust it lights and
+    /// the clock doesn't (`None`: not in its burn's share), and to firm ground one gets to over those.
     #[cfg(test)]
     pub fn lamp_run(&mut self, n: usize) -> LampRun {
         let mut run = LampRun::default();
@@ -346,14 +349,16 @@ impl Nav {
         let only: Vec<usize> = (0..lit.day.dust().len())
             .filter(|i| lit.fleeting[*i])
             .filter(|i| {
+                let lamps =
+                    |l: &super::super::super::daylight::Light| matches!(l.way, Way::Lamp(_));
                 let mut on = lit.day.lights_on(*i);
-                on.all(|l| l.way == Way::Lamp(n))
+                lit.day.lights_on(*i).all(lamps) && on.any(|l| l.way == Way::Lamp(n))
             })
             .collect();
         let cells: Vec<Spot> = only.iter().map(|i| lit.day.dust()[*i].cell).collect();
         run.dust = cells.iter().map(|c| (*c, None)).collect();
         // (Not through the pit under it. And where one gets to as fast without the light isn't beyond it.)
-        lit.deepest = cells.iter().map(|c| c.1).max().unwrap_or(0) + 3;
+        lit.deepest = (cells.iter().map(|c| c.1).max().unwrap_or(0) + 3).max(from.1);
         let burn = std::mem::replace(&mut lit.day.lamps_mut()[n].burn, 0.0);
         let (plain, _) = self.spread(from, &End::Within(share, true), 40_000, false);
         if let Some(lit) = &mut self.lit {
@@ -479,6 +484,8 @@ impl Nav {
             };
             let start = l.at + f64::from(self.wait(&e, now + l.at));
             let takes = f64::from(secs * (1.0 + 2.0 * pen as f32));
+            // (What it takes has some time in it for lining up: one may land sooner.)
+            let lands = f64::from(e.air).min(takes);
             let Some(lit) = &mut self.lit else {
                 break;
             };
@@ -491,7 +498,7 @@ impl Nav {
                     // (Over before the light one comes from is out, too.)
                     Ground::Firm if at > l.until => return false,
                     Ground::Firm => f64::INFINITY,
-                    Ground::Dust(i) => lit.until(i, at, now, lamp),
+                    Ground::Dust(i) => lit.until(i, leave + lands, now, lamp),
                 };
                 if leave > l.until || until < at + STAYS {
                     return false;
@@ -524,7 +531,7 @@ impl Nav {
                 continue;
             }
             if let Ground::Dust(i) = lit.ground(e.to) {
-                let next = lit.times(i, now).iter().map(|t| t.0 - takes);
+                let next = lit.times(i, now).iter().map(|t| t.0 - lands);
                 let next: Vec<f64> = next.filter(|t| *t > start).take(TIMES).collect();
                 for t in next {
                     go(lit, t);

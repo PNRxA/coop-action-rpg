@@ -49,10 +49,15 @@ fn check(z: &ZoneDef) -> (Vec<String>, Vec<String>) {
             continue;
         }
         let Some((to, secs)) = run.beyond.iter().min_by(|a, b| a.1.total_cmp(&b.1)) else {
-            bad.push(format!(
-                "{}: no firm ground beyond its light in {most:.1} s",
-                l.id
-            ));
+            // (Over the floor the lamp stands on itself they are only something to stand on.)
+            let floor = (l.at.y / TILE).round() as i32;
+            let perch = |x: i32, y: i32| (y..=floor).find(|y| z.standable(x, *y)) == Some(floor);
+            if !run.dust.iter().all(|((x, y), _)| perch(*x, *y)) {
+                bad.push(format!(
+                    "{}: no firm ground beyond its light in {most:.1} s",
+                    l.id
+                ));
+            }
             continue;
         };
         let at = spot_feet(*to);
