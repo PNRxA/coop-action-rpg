@@ -466,6 +466,11 @@ impl ProfSession {
                 (glow, LightSize::Glint)
             };
             let at = gv(n.pos) + Vector2::new(0.0, -8.0);
+            l.clear.push(crate::logic::atmosphere::Clear::new(
+                n.pos - V2::new(0.0, 8.0),
+                V2::new(8.0, 9.0),
+                38.0,
+            ));
             l.push(Source::new(at, color, energy, size).halo(if rich { 0.3 } else { 0.12 }));
         }
         for st in &self.stations {

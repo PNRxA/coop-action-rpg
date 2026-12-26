@@ -93,6 +93,8 @@ pub fn weather_table<R>(f: impl FnOnce(&Table) -> R) -> R {
 /// The passes reach this far past the view (camera shake).
 const BLEED: f32 = 24.0;
 const VIEW: Vector2 = Vector2::new(640.0, 360.0);
+/// How much darker it is right behind what must be seen.
+const HUSH: f32 = 0.145;
 /// How much faster than the play the front shapes pass.
 const FRONT_SCALE: f32 = 1.6;
 /// A lamp's cell in `lamps.png`: a column for each way it is fixed, a row for each region.
@@ -665,6 +667,10 @@ impl Air {
         let mut zone_root = zone_root.clone();
         zone_root.add_child(&root);
         let at = |o: &crate::logic::zone::ZoneObject| feet(o.cell) - V2::new(0.0, 8.0);
+        // (Test hook `--air-time=SECONDS`: another moment for pictures of it standing still.)
+        let start = super::arg_value("--air-time")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(20.0);
         Self {
             root,
             zone_root,
@@ -673,12 +679,12 @@ impl Air {
             look,
             posed: false,
             weather: None,
-            drift: 20.0,
+            drift: start,
             wind: weather::wind(&zone.id),
             level: Atmosphere::Off,
             reading: READING.get(),
             moves: true,
-            time: 20.0,
+            time: start,
             air: None,
             world: None,
             passes: Vec::new(),
@@ -718,7 +724,7 @@ impl Air {
                         room: if vital { 30.0 } else { 38.0 },
                         most: match (vital, plain) {
                             (true, _) => 1.0,
-                            (_, true) => 0.5,
+                            (_, true) => 0.65,
                             _ => 0.85,
                         },
                     }
@@ -891,6 +897,10 @@ impl Air {
         } else {
             "atmosphere_shade"
         };
+        let (w, h) = (self.zone.width, self.zone.height);
+        let bytes = PackedByteArray::from(air::ground_map(&self.zone).as_slice());
+        let cells = Image::create_from_data(w, h, false, Format::RGB8, &bytes)
+            .and_then(|i| ImageTexture::create_from_image(&i));
         let mut m = self.pass("AirWorld", shader, z::PROPS);
         for (k, v) in [
             ("shade", l.shade.to_variant()),
@@ -910,14 +920,12 @@ impl Air {
         if let Some(mist) = &mist {
             m.set_shader_parameter("mist_tex", &mist.to_variant());
         }
-        let (w, h) = (self.zone.width, self.zone.height);
-        let cells = PackedByteArray::from(air::ground_map(&self.zone).as_slice());
-        if let Some(t) = Image::create_from_data(w, h, false, Format::RGB8, &cells)
-            .and_then(|i| ImageTexture::create_from_image(&i))
-        {
-            m.set_shader_parameter("cells", &t.to_variant());
+        if let Some(t) = cells {
             let size = Vector2::new(w as f32, h as f32) * TILE;
-            m.set_shader_parameter("zone_size", &size.to_variant());
+            for m in self.air.iter_mut().chain([&mut m]) {
+                m.set_shader_parameter("cells", &t.to_variant());
+                m.set_shader_parameter("zone_size", &size.to_variant());
+            }
         }
         if !self.walls.is_empty() {
             self.veil_walls(&m, full);
@@ -1356,7 +1364,11 @@ impl Air {
         let Some(base) = &self.built else { return };
         let dt = if self.moves { m.dt } else { 0.0 };
         self.time += dt;
-        let sky = m.sky;
+        let mut sky = m.sky;
+        // (Whatever the setting says: with a reduced air there is no pass for more.)
+        if self.level != Atmosphere::Full && !self.posed {
+            sky.show = sky.show.min(Show::Light);
+        }
         let k = if sky.show == Show::Nothing {
             0.0
         } else {
@@ -1436,9 +1448,16 @@ impl Air {
         let state = (calm, fight, sky.now.kind, (k * 255.0) as u8, sky.show);
         if self.sent != Some(state) {
             self.sent = Some(state);
-            let l = weather_table(|t| match t.push(sky.now.kind) {
-                Some(p) if k > 0.0 => p.onto(base, k, sky.show == Show::Full),
-                _ => base.clone(),
+            let whole = sky.show == Show::Full;
+            let (l, hush) = weather_table(|t| match t.push(sky.now.kind) {
+                Some(p) if k > 0.0 => {
+                    let tint = if whole { k } else { p.light * k };
+                    (
+                        p.onto(base, tint, whole),
+                        if whole { p.hush * k } else { 0.0 },
+                    )
+                }
+                _ => (base.clone(), 0.0),
             });
             // Where one fights there is less mist; high up there is more of everything.
             let low = calm * (1.0 - 0.5 * fight);
@@ -1454,6 +1473,9 @@ impl Air {
                     ("heat", l.heat * far),
                     ("fight", fight),
                     ("sheet", falls * low),
+                    ("part", 0.85 + 0.13 * k),
+                    ("sooner", 1.0 + 0.45 * k),
+                    ("roofs", 0.8 * k),
                 ] {
                     s.set_shader_parameter(k, &v.to_variant());
                 }
@@ -1467,10 +1489,15 @@ impl Air {
             let veil = self.veil.as_mut().map(|(_, m)| m);
             for s in self.world.iter_mut().chain(veil) {
                 s.set_shader_parameter("shade", &l.shade.to_variant());
+                if !self.posed || self.level != Atmosphere::Off {
+                    s.set_shader_parameter("hush", &(HUSH + hush).to_variant());
+                }
                 s.set_shader_parameter("low", &v3(l.low));
                 s.set_shader_parameter("high", &v3(l.high));
                 if full {
                     s.set_shader_parameter("sat", &l.sat.to_variant());
+                    s.set_shader_parameter("part", &(0.8 + 0.17 * k).to_variant());
+                    s.set_shader_parameter("sooner", &(1.0 + 0.45 * k).to_variant());
                     s.set_shader_parameter("mist_tone", &v3(l.mist_tone));
                     s.set_shader_parameter("ground", &(l.ground * low).to_variant());
                     s.set_shader_parameter("heat", &(l.heat * far).to_variant());

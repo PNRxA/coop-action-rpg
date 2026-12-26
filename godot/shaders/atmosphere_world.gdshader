@@ -28,6 +28,10 @@ uniform vec3 heat_tone = vec3(0.0);
 // How much darker it is right behind what must be seen.
 uniform float hush = 0.145;
 uniform float ground = 0.0;
+// How far that mist goes round it.
+uniform float part = 0.8;
+// How much sooner it is all clear, and as dark as it gets there.
+uniform float sooner = 1.0;
 uniform vec3 mist_tone = vec3(0.5);
 uniform sampler2D mist_tex : filter_linear, repeat_enable;
 uniform sampler2D light : filter_linear, repeat_disable;
@@ -71,6 +75,7 @@ void fragment() {
 	// In lamplight: things glow with it. (Not right behind who is to be seen.)
 	c = c * (1.0 + glow * tone * lit * lit * (1.0 - map.a)) + tone * tone * (0.085 * glow * lit * lit * (1.0 - map.a));
 	// (Not on what is kept: thorns stand in this pass themselves, and are to be seen.)
+	float seen = min(map.a * sooner, 1.0);
 	c *= 1.0 - hush * stepped(map.a * map.a, 8.0, w) * (1.0 - cell.g);
 	c *= 1.0 + 0.06 * cell.g;
 	if (ground > 0.0) {
@@ -78,7 +83,9 @@ void fragment() {
 		float n = texture(mist_tex, u).g * 0.6 + texture(mist_tex, u * 0.5 + vec2(drift * 0.013, 0.0)).r * 0.4;
 		// (The ragged top: the mist reaches higher where it is thick.)
 		float lies = texture(cells, (w + vec2((texture(mist_tex, u * 1.7).r - 0.5) * 22.0, 0.5 + (n - 0.5) * 16.0)) / zone_size).r;
-		float a = lies * (0.3 + 0.9 * n) * (1.0 - smoothstep(0.35, 0.7, cell.g)) * (1.0 - 0.8 * map.a);
+		// (Not on the face of the rock beside it.)
+		lies = min(lies, 4.0 * cell.r);
+		float a = lies * (0.3 + 0.9 * n) * (1.0 - smoothstep(0.35, 0.7, cell.g)) * (1.0 - part * seen);
 		c = mix(c, (mist_tone + 0.14 * map.rgb) * dim, ground * stepped(a, 4.0, w));
 	}
 	// (Over a secret wall: as solid as that is drawn.)

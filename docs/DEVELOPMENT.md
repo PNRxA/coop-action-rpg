@@ -205,6 +205,7 @@ in the editor while hosting: Lilypad keeps it loaded until the process ends.
 | `--ui-tour-only=a,b` | With `--ui-tour`: only these screens (names as in `game/ui_tour.rs`, e.g. `map_world_full`), plus the steps they need. |
 | `--graphics=low\|medium\|high` | A graphics preset for this run, not saved (perf scenes). |
 | `--atmosphere=off\|reduced\|full` | The atmosphere for this run, not saved, over the preset's. None without lighting (`--graphics=low`), at most `reduced` with the calm picture. |
+| `--weather=KIND[:STRENGTH]` `--weather-slot=SECONDS` `--weather-picture=...` | That weather for this run (`rain`, `mist:0.5`, `clear`...), also with `--contrast-shots`; shorter weathers; `--weather-picture=KIND[:STRENGTH]`: as photo mode chooses it, whatever the settings ([WEATHER_AND_PHOTOS.md](WEATHER_AND_PHOTOS.md)). |
 
 Example ability bot, as the smoke test runs it:
 
@@ -316,7 +317,10 @@ bodies. The Mosswink stands in no zone by itself; one is put into the first of t
 `data/atmosphere.json` and the shaders are read from the project, so numbers can be tried without building. Vents and water
 stand as the clock has them, so what is on the edge may pass once and fail once. The mist is seen at one moment of its
 drift, the shapes in front where they come to rest. Not looked at: gusts, updrafts, tides, hollows, a trial's lamp and plates. What stands behind a
-secret wall is listed as not seen. Smoke stage: `contrast` (a zone of each region and an arena).
+secret wall is listed as not seen. Smoke stage: `contrast` (a zone of each region and an arena; three zones in mist).
+
+The weather is left out unless `--weather=` asks for one. `scripts/contrast_weather.sh` goes through every zone with every kind
+`data/weather.json` can give it, at full strength, two runs at a time (`KINDS="mist ash"`: only these).
 
 Challenges log `[challenge] ...`: `session` (day, glints, what is owed), `rolled`, `still open`
 (yesterday's or last week's), `step`, `run over`, `done`, `paid`, `refused` (the slot was paid to

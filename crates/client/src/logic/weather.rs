@@ -93,15 +93,20 @@ pub struct Push {
     pub ground: f32,
     pub banks: f32,
     pub streaks: f32,
-    /// Factors: on dark tones and light ones, on how colourful things are, on the tone of haze and mist.
+    /// Factors: on dark tones and light ones, on how colourful things are, on the tone of the mist.
     pub low: [f32; 3],
     pub high: [f32; 3],
     pub sat: f32,
     pub tone: [f32; 3],
+    /// How much of these colours it has without its mist (Light, the calm picture): there is nothing then to
+    /// make up for them, and foes stand out less.
+    pub light: f32,
     /// How many times faster than usual the mist drifts, besides its usual pace.
     pub drift: f32,
     /// Of what falls or flies: how much there is far behind the rock.
     pub sheet: f32,
+    /// How much darker it gets right behind what must be seen.
+    pub hush: f32,
     /// How far plants and hanging lamps lean with the wind (px at their free end).
     pub lean: f32,
 }
@@ -119,8 +124,10 @@ impl Default for Push {
             high: [1.0; 3],
             sat: 1.0,
             tone: [1.0; 3],
+            light: 0.5,
             drift: 0.0,
             sheet: 0.0,
+            hush: 0.0,
             lean: 0.0,
         }
     }
@@ -141,7 +148,6 @@ impl Push {
         for i in 0..3 {
             times(&mut l.low[i], self.low[i], k);
             times(&mut l.high[i], self.high[i], k);
-            times(&mut l.haze_tone[i], self.tone[i], k);
             times(&mut l.mist_tone[i], self.tone[i], k);
         }
         if whole {

@@ -277,6 +277,8 @@ impl Game {
             p.gameplay.flashes = 0.0;
         });
         atmosphere::keep_fronts();
+        // (Still and clear, unless `--weather=` wants to be looked at.)
+        self.weather.instead.get_or_insert_with(Default::default);
         // (From the project, not from the build: numbers can be tried without building anew.)
         if let Err(e) = atmosphere::reload() {
             godot_error!("[contrast] atmosphere.json: {e}");
