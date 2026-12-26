@@ -204,6 +204,40 @@ pub mod ev {
     pub const TRIAL_LOCK: &str = "trial_lock";
     pub const TRIAL_TETHER_SNAP: &str = "trial_tether_snap";
     pub const TRIAL_LANTERN: &str = "trial_lantern";
+    // Old Fathom and its ravels (docs/OLD_FATHOM.md). `FATHOM_WINCH` loops.
+    pub const FATHOM_HORN: &str = "fathom_horn";
+    pub const FATHOM_RISE: &str = "fathom_rise";
+    pub const FATHOM_GRIP: &str = "fathom_grip";
+    pub const FATHOM_LIFT: &str = "fathom_lift";
+    pub const FATHOM_SLAP: &str = "fathom_slap";
+    pub const FATHOM_DRAW: &str = "fathom_draw";
+    pub const FATHOM_SWEEP: &str = "fathom_sweep";
+    pub const FATHOM_TAP: &str = "fathom_tap";
+    pub const FATHOM_DRUM: &str = "fathom_drum";
+    pub const FATHOM_COCK: &str = "fathom_cock";
+    pub const FATHOM_FLICK: &str = "fathom_flick";
+    pub const FATHOM_BREATH: &str = "fathom_breath";
+    pub const FATHOM_SIGH: &str = "fathom_sigh";
+    pub const FATHOM_SWELL: &str = "fathom_swell";
+    pub const FATHOM_HUM: &str = "fathom_hum";
+    pub const FATHOM_TREMBLE: &str = "fathom_tremble";
+    pub const FATHOM_SHAKE: &str = "fathom_shake";
+    pub const FATHOM_SHED: &str = "fathom_shed";
+    pub const FATHOM_UNDONE: &str = "fathom_undone";
+    pub const FATHOM_WINDING: &str = "fathom_winding";
+    pub const FATHOM_REACH: &str = "fathom_reach";
+    pub const FATHOM_COVER: &str = "fathom_cover";
+    pub const FATHOM_HAUL: &str = "fathom_haul";
+    pub const FATHOM_WINCH: &str = "fathom_winch";
+    pub const FATHOM_WINCH_HOME: &str = "fathom_winch_home";
+    pub const FATHOM_FLARE: &str = "fathom_flare";
+    pub const FATHOM_LAMP_LOW: &str = "fathom_lamp_low";
+    pub const FATHOM_CONTENT: &str = "fathom_content";
+    pub const FATHOM_GIVES: &str = "fathom_gives";
+    pub const FATHOM_GOES: &str = "fathom_goes";
+    pub const RAVEL_HOP: &str = "ravel_hop";
+    pub const RAVEL_UNDONE: &str = "ravel_undone";
+    pub const RAVEL_IDLE: &str = "ravel_idle";
 }
 
 /// How one event is mixed and limited.
@@ -279,6 +313,9 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
     }
     mix
 }
+
+/// How far Old Fathom is heard (px): from one end of its landing to the other.
+const FATHOM_EARSHOT: f32 = 1100.0;
 
 fn base_mix(event: &str, category: &str) -> EventMix {
     use ev::*;
@@ -478,6 +515,61 @@ fn base_mix(event: &str, category: &str) -> EventMix {
             ..EventMix::sfx(-4.0, 1, 0.3)
         },
         ev::LIMN_STRIKE => EventMix::sfx(-2.0, 3, 0.05),
+        // Old Fathom (`tools/audiogen/build_fathom.py`). It is as wide as its landing: what it does
+        // at one end is heard at the other. Its voice and the lamp's glass are in the key of its
+        // theme, so their pitch stays.
+        ev::FATHOM_HORN => EventMix::ui(-7.0, 2.0),
+        ev::FATHOM_RISE
+        | ev::FATHOM_HUM
+        | ev::FATHOM_SWELL
+        | ev::FATHOM_CONTENT
+        | ev::FATHOM_GOES
+        | ev::FATHOM_FLARE => EventMix {
+            pitch_jitter: 0.0,
+            volume_jitter_db: 0.0,
+            max_distance: FATHOM_EARSHOT,
+            ..EventMix::sfx(-6.0, 1, 0.5)
+        },
+        // Cues to act on: always the same.
+        ev::FATHOM_COVER | ev::FATHOM_LAMP_LOW | ev::FATHOM_HAUL => EventMix {
+            pitch_jitter: 0.0,
+            volume_jitter_db: 0.0,
+            max_distance: FATHOM_EARSHOT,
+            ..EventMix::sfx(-3.0, 1, 0.5)
+        },
+        ev::FATHOM_SLAP | ev::FATHOM_UNDONE => EventMix {
+            max_distance: FATHOM_EARSHOT,
+            ..EventMix::sfx(-2.0, 2, 0.1)
+        },
+        // Four fingers, one after the other, and maybe of both hands.
+        ev::FATHOM_DRUM => EventMix {
+            max_distance: FATHOM_EARSHOT,
+            ..EventMix::sfx(-5.0, 4, 0.04)
+        },
+        ev::FATHOM_WINCH => EventMix {
+            pitch_jitter: 0.0,
+            volume_jitter_db: 0.0,
+            ..EventMix::sfx(-8.0, 2, 0.0)
+        },
+        // The quiet end: a small file on purpose.
+        ev::FATHOM_GIVES => EventMix {
+            max_distance: FATHOM_EARSHOT,
+            ..EventMix::sfx(0.0, 1, 0.5)
+        },
+        e if e.starts_with("fathom_") => EventMix {
+            max_distance: FATHOM_EARSHOT,
+            ..EventMix::sfx(-6.0, 2, 0.1)
+        },
+        ev::RAVEL_HOP => EventMix {
+            pitch_jitter: 0.12,
+            max_distance: 260.0,
+            ..EventMix::sfx(-13.0, 3, 0.08)
+        },
+        ev::RAVEL_IDLE => EventMix {
+            pitch_jitter: 0.1,
+            max_distance: 260.0,
+            ..EventMix::sfx(-9.0, 2, 1.5)
+        },
         // Mini-bosses and rare foes (`tools/audiogen/build_minis.py`). Steady, bright sounds are
         // several dB hotter than the ones made of knocks: the first arm of a pair evens them out.
         "grist_wake" | "deadweight_wake" | "weathercock_wake" | "saltwidow_wake"
@@ -673,6 +765,8 @@ pub enum Track {
     Boss4,
     /// The fifth boss's own theme (the Counterpoise).
     Boss5,
+    /// The giant for groups (Old Fathom, docs/OLD_FATHOM.md).
+    Fathom,
 }
 
 impl Track {
@@ -686,6 +780,7 @@ impl Track {
             Track::Boss3 => "boss_soughmother",
             Track::Boss4 => "boss_falselight",
             Track::Boss5 => "boss_counterpoise",
+            Track::Fathom => "boss_fathom",
         }
     }
 
@@ -1186,6 +1281,40 @@ mod tests {
             ev::GLOW_BRIGHT,
             ev::GLOW_GUTTER,
             ev::LIMN_STRIKE,
+            // Old Fathom.
+            ev::FATHOM_HORN,
+            ev::FATHOM_RISE,
+            ev::FATHOM_GRIP,
+            ev::FATHOM_LIFT,
+            ev::FATHOM_SLAP,
+            ev::FATHOM_DRAW,
+            ev::FATHOM_SWEEP,
+            ev::FATHOM_TAP,
+            ev::FATHOM_DRUM,
+            ev::FATHOM_COCK,
+            ev::FATHOM_FLICK,
+            ev::FATHOM_BREATH,
+            ev::FATHOM_SIGH,
+            ev::FATHOM_SWELL,
+            ev::FATHOM_HUM,
+            ev::FATHOM_TREMBLE,
+            ev::FATHOM_SHAKE,
+            ev::FATHOM_SHED,
+            ev::FATHOM_UNDONE,
+            ev::FATHOM_WINDING,
+            ev::FATHOM_REACH,
+            ev::FATHOM_COVER,
+            ev::FATHOM_HAUL,
+            ev::FATHOM_WINCH,
+            ev::FATHOM_WINCH_HOME,
+            ev::FATHOM_FLARE,
+            ev::FATHOM_LAMP_LOW,
+            ev::FATHOM_CONTENT,
+            ev::FATHOM_GIVES,
+            ev::FATHOM_GOES,
+            ev::RAVEL_HOP,
+            ev::RAVEL_UNDONE,
+            ev::RAVEL_IDLE,
         ] {
             assert!(bank.get(e).is_some(), "manifest lacks event {e}");
         }
@@ -1238,11 +1367,13 @@ mod tests {
             ev::KNOT_TIE,
             ev::COAL_LOB,
             ev::CAST_HIT,
+            ev::FATHOM_DRUM,
         ] {
             assert_eq!(bank.get(e).unwrap().paths.len(), 2, "{e}");
         }
         assert!(bank.get(ev::SLING_WHIRL).unwrap().looping);
         assert!(bank.get(ev::WISP_HUM).unwrap().looping);
+        assert!(bank.get(ev::FATHOM_WINCH).unwrap().looping);
         assert!(bank.get(ev::AMBIENCE_CAVE).unwrap().looping);
         assert_eq!(bank.get(ev::AMBIENCE_CAVE).unwrap().mix.bus, Bus::Ambience);
         let music = include_str!("../../../../godot/assets/audio/music/manifest.json");
@@ -1255,6 +1386,7 @@ mod tests {
             Track::Boss3,
             Track::Boss4,
             Track::Boss5,
+            Track::Fathom,
         ] {
             assert!(tracks.contains_key(t.manifest_name()), "{t:?}");
         }

@@ -6,6 +6,10 @@
 - `build_minis.py [names...]` — does for the mini-boss and rare foe sounds (`*_wake`, `*_own`, `*_idle`, `mini_*`, `rare_*`) what
   `process.sh` does for the others, and layers them: its `BUILD` table is the record of what is made from what. Its extra
   raw material (`raw/parts/`) has its prompts under `parts` in `prompts.json`; none of it ships by itself. Don't run `process.sh` on these.
+- `build_fathom.py [names...]` — the same for Old Fathom and the ravels (`fathom_*`, `ravel_*`), and writes their manifest entries.
+  Don't run `process.sh` on these either.
+- `fathom_theme.py` — composes and plays Old Fathom's theme `boss_fathom.ogg` in code (about a minute and a half) and writes its
+  manifest entry; `--stems DIR` writes each group of players by itself. No service involved. Change the theme here, never in the OGG.
 - `music_prompts.json`, `music.py <name>`, `process_music.sh` — same for music (`/v1/music`, music_v1, instrumental) into `godot/assets/audio/music/` (-16 LUFS OGG).
 - `measure.py` — objective checks against per-category targets: duration, peak, loudness (LUFS / RMS), leading silence, loop seams (sample jump and level change at the loop point; music as the game loops it: its 0.6 s crossfade from `suggested_loop_end_s` into `loop_start_s`, failing if the level dips more than 4 dB below the track's own dips). `--fix` trims leading silence, crossfades bad loop seams and pulls over-full-scale peaks to -1 dBFS (keeping the format and bit rate). `python3 -m unittest tools/audiogen/test_measure.py` fails on any outlier not listed in `ACCEPTED`.
 - `check.py` — mechanical sanity stats (format, duration, peak/RMS, active fraction, spectral centroid). Not a substitute for listening.
@@ -48,9 +52,16 @@ whoosh repeated faster and higher; `poise_heave`, `poise_death`, `splicer_tie`, 
 The mini-boss and rare foe sounds hold their beats in one file: `mini_<biome>_swing` starts with the telegraph, a quiet wind-up and the
 whoosh about 0.35-0.6 s in; `cantor_wake` falls through the three notes that `cantor_own` climbs; `upstairs_own` stamps at 0.6 s.
 
+Old Fathom's voice is one bass singer's take slowed to about two thirds, which makes it a giant's. The singer didn't keep to one
+note, so `one_note` divides the pitch out: `fathom_hum`, `_swell`, `_reach` and `_goes` are the same voice on D, gliding or not. The
+blows are one sandbag at several speeds. All of it is low, so it is driven until its overtones carry it on a small speaker.
+
+`fathom_theme.py` mixes into a ring as long as the piece, echo included, and the game's loop goes round it once. The level of each
+group and the resonances of each instrument are tables at the end of the file.
+
 Auth: the scripts send no API key. In the Claude Code cloud environment the network proxy injects it.
 Elsewhere the caller must supply an `xi-api-key` header — set `ELEVENLABS_API_KEY` and the scripts send it.
 Never commit a key.
 
-Licensing: all audio here except the playable instruments (our own synthesis) was generated with ElevenLabs on a paid plan (Starter), which grants commercial-use rights per ElevenLabs' terms at generation time. Prompts name no existing game, soundtrack or artist.
+Licensing: all audio here except the playable instruments and Old Fathom's theme (our own synthesis) was generated with ElevenLabs on a paid plan (Starter), which grants commercial-use rights per ElevenLabs' terms at generation time. Prompts name no existing game, soundtrack or artist.
 Generation is non-deterministic: rerunning a name produces a new take, not the same file.

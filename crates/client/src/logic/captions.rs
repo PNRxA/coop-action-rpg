@@ -296,6 +296,10 @@ mod tests {
             ev::GLOW_BRIGHT,
             ev::GLOW_GUTTER,
             ev::COMPANION_NOSE,
+            ev::FATHOM_HORN,
+            ev::FATHOM_LIFT,
+            ev::FATHOM_COVER,
+            ev::FATHOM_LAMP_LOW,
         ] {
             assert!(caption(e, false, true).is_some(), "{e}");
         }
@@ -325,6 +329,7 @@ mod tests {
             ev::SMOULDER_LIGHT,
             ev::COMPANION_CHIRP_SMALL,
             ev::COMPANION_PET,
+            ev::FATHOM_SLAP,
         ] {
             assert!(caption(e, true, false).is_none(), "{e}");
         }
