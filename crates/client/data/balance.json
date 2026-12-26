@@ -111,7 +111,7 @@
       "castor": { "chance_pct": 60, "count": [1, 2], "table": [[994, 70], [964, 20], [970, 10]] },
       "pincushion": { "chance_pct": 60, "count": [1, 2], "table": [[995, 70], [954, 15], [969, 15]] },
       "quarterjack": { "chance_pct": 60, "count": [1, 2], "table": [[996, 65], [964, 20], [970, 15]] },
-      "tallboy": { "chance_pct": 100, "count": [2, 3], "table": [[997, 60], [970, 25], [964, 15]] },
+      "tallboy": { "chance_pct": 100, "count": [1, 2], "table": [[997, 60], [993, 20], [970, 20]] },
       "caretaker": { "chance_pct": 100, "count": [2, 3], "table": [[998, 45], [970, 35], [964, 20]] },
       "tollbar": { "chance_pct": 70, "count": [1, 2], "table": [[951, 25], [959, 20], [960, 20], [953, 20], [955, 15]] },
       "tangle": { "chance_pct": 70, "count": [1, 2], "table": [[951, 25], [959, 20], [960, 20], [953, 20], [955, 15]] },

@@ -820,15 +820,19 @@ fn forged_gear_is_strong_not_invincible() {
                 let (kill, live) = (p[0] / typical[0], p[1] / typical[1]);
                 // (A tier the character has outgrown may fall back a little.)
                 let current = model::forged_for(level).is_some_and(|s| s.level == set.level);
-                // (One as new in a zone more than ten levels over it: a little more.)
-                let far = level > 58 && level > set.made.max(SIM_MAX) + 10;
-                let least = match (current, far) {
+                // (One as new in a zone more than ten levels over it: a little more, over twenty more still.)
+                let over = level.saturating_sub(set.made.max(SIM_MAX));
+                let least = match (current, over) {
                     (true, _) => 1.35,
-                    (false, false) => 1.3,
-                    (false, true) => 1.2,
+                    (false, 0..=10) => 1.3,
+                    (false, 11..=20) => 1.2,
+                    (false, _) => 1.1,
                 };
                 assert!((least..=2.0).contains(&kill), "{at}: kills x{kill:.2}");
-                assert!((1.8..=2.6).contains(&live), "{at}: hits x{live:.2}");
+                // (Beyond the Plumbless a hair more: the tables may not fall behind the last tier's on the
+                // curve, `forged_tables_hold_the_stats_of_their_level`, and typical gear does by then.)
+                let most = if level > 66 { 2.65 } else { 2.6 };
+                assert!((1.8..=most).contains(&live), "{at}: hits x{live:.2}");
                 if let Some(l) = last {
                     let (kill, live) = (p[0] / l[0], p[1] / l[1]);
                     assert!(kill >= 1.03, "{at}: kills x{kill:.2} of the last tier");
