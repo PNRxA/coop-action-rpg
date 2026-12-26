@@ -629,13 +629,15 @@ fn every_entrance_leads_home() {
 
 /// Exits a new character can't walk to from another entrance of their zone: (zone, from, to). All of
 /// them are gates on purpose; everywhere else one can turn round and walk back.
-const ONE_WAY: [(&str, char, char); 10] = [
+const ONE_WAY: [(&str, char, char); 12] = [
     // The gate at the top only opens from below.
     ("cinder_lift", '2', '1'),
     ("cinder_lift", '2', '3'),
     // The way on opens when the boss falls (and stays open for whoever has beaten it).
     ("false_harbour", '1', '2'),
     ("false_harbour", '2', '1'),
+    ("great_balance", '1', '2'),
+    ("great_balance", '2', '1'),
     ("shardcrown_arena", '1', '2'),
     ("shardcrown_arena", '2', '1'),
     ("sough_arena", '1', '2'),

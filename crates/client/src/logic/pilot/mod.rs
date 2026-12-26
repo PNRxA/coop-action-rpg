@@ -18,6 +18,8 @@
 //! to hold this frame. Never used in normal play (only with `--pilot`).
 
 pub mod archer;
+#[cfg(test)]
+mod lamp_spans;
 pub mod mage;
 pub mod mini;
 pub mod nav;
@@ -1710,7 +1712,9 @@ impl Pilot {
             h.airborne = true;
         }
         h.t += dt;
-        let landed = v.on_floor && (h.airborne || !p.jump) && h.t > 0.1;
+        // (A dash off an edge may begin well before it.)
+        let rolls = !p.jump && p.dash_t.is_none();
+        let landed = v.on_floor && (h.airborne || rolls) && h.t > 0.1;
         let walked_off = !p.jump && v.on_floor && !h.airborne && h.t > 0.6;
         if landed || walked_off || h.t > (h.edge.air + 0.4).max(2.8) {
             self.mover.hop = None;
@@ -1776,7 +1780,7 @@ mod tests {
 
     /// Plays the pilot's keys through the real controller against the tile collider (one
     /// frame of input lag, like key events), until it stands at `to` or time runs out.
-    fn walk(z: &ZoneDef, from: V2, to: V2, secs: f32) -> (bool, V2, Stats) {
+    pub(super) fn walk(z: &ZoneDef, from: V2, to: V2, secs: f32) -> (bool, V2, Stats) {
         walk_as(z, MoveParams::default(), from, to, secs)
     }
 
@@ -2047,6 +2051,35 @@ mod tests {
             let (ok, at, st) = walk(&z, from, to, 200.0);
             assert!(ok, "{id}: stuck at {at:?} (wanted {to:?}), {st:?}");
         }
+    }
+
+    /// The Eaves the same way: every light waited for or raced alone, there and back.
+    #[test]
+    fn the_pilot_crosses_the_eaves() {
+        let ids = [
+            "long_rope",
+            "the_landing",
+            "covered_rooms",
+            "rafter_walk",
+            "clock_case",
+        ];
+        let ways: Vec<(&str, char, char)> = ids
+            .iter()
+            .flat_map(|id| [(*id, '1', '2'), (*id, '2', '1')])
+            .collect();
+        let bad = crate::logic::reach::par_map(&ways, |(id, a, b)| {
+            let path = format!(
+                "{}/../../godot/levels/{id}.zone",
+                env!("CARGO_MANIFEST_DIR")
+            );
+            let z = ZoneDef::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+            let (from, to) = (z.exit(*a).unwrap().arrival, z.exit(*b).unwrap().arrival);
+            let (ok, at, st) = walk(&z, from, to, 260.0);
+            println!("{id} {a} to {b}: {ok} at {at:?} {st:?}");
+            (!ok).then(|| format!("{id}, {a} to {b}: stuck at {at:?} (wanted {to:?}), {st:?}"))
+        });
+        let bad: Vec<String> = bad.into_iter().flatten().collect();
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
     }
 
     fn dust_room() -> ZoneDef {

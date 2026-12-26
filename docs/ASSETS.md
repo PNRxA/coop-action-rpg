@@ -389,7 +389,7 @@ fall back to the table above. Names must match the table.
   `f8e8ac`): `cold`, `lit`, `gutter`, `capped`. `spikes_eaves` has the cell, rows and anchor of `spikes`. On the floor: `sheeted_armchair` (64x64),
   `sheeted_table` (96x48), `hat_stand` (32x64), `loft_trunk` (48x32), `book_stack`, `linen_pile` (32x32), `loft_ladder` (32x96), `great_reel` (48x64),
   `button_pile` (32x16), `jar_of_buttons` (16x24), `broken_toy` (32x24). On a wall: `stopped_clock` (32x48, it says nine), `slatted_hatch` (48x32),
-  `nailed_note` (16x16). These hang, like `plumb_line`: `hung_coat` (32x48), `clock_weight` (16x64), `pendulum` (32x96), `cobweb_corner` (48x48, the
+  `nailed_note` (16x16). These hang, like `plumb_line`: `hung_coat` (32x48), `clock_weight` (16x64), `great_rope` (16x48, repeats downwards every 48 px), `pendulum` (32x96), `cobweb_corner` (48x48, the
   left corner; flip it for the right one). Resource node rows `heartwood_beam`, `beeswort`, `rain_bath` and `button_tin`
   (`redraw/eaves_nodes.py`) are the last row of each sheet.
 - **Props of the Cinderworks (`tools/artgen/redraw/foundry_props.py`) and its round**: `waypoint` (32x48: `dormant`, `lit`),
