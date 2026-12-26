@@ -2612,6 +2612,8 @@ impl Game {
         l.whole = zoom < 0.99;
         l.begin(|id| props.is_some_and(|p| p.is_done(id)));
         l.walls.extend(s.zone.secrets.solid());
+        // (What a photo hides is as solid as any rock.)
+        l.walls.extend(l.veil.is_some().then_some(1.0));
         l.seen.extend(s.rpg.pickups.iter().map(|p| p.body.pos));
         l.seen.extend(s.quests.light_spots());
         for shot in s.enc.shots.iter() {

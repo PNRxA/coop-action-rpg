@@ -203,6 +203,7 @@ in the editor while hosting: Lilypad keeps it loaded until the process ends.
 | `--ui-check` | With any shot flag: the layout check on each capture. |
 | `--ui-tour-ui=125\|150` `--ui-tour-large-text` `--ui-tour-contrast` | With `--ui-tour`: the tour at that UI scale, with larger text, with high contrast ([SETTINGS.md](SETTINGS.md)). |
 | `--ui-tour-only=a,b` | With `--ui-tour`: only these screens (names as in `game/ui_tour.rs`, e.g. `map_world_full`), plus the steps they need. |
+| `--photo-dir=DIR` | Photo mode saves its pictures there instead of the system's pictures folder ([WEATHER_AND_PHOTOS.md](WEATHER_AND_PHOTOS.md#photo-mode)). |
 | `--graphics=low\|medium\|high` | A graphics preset for this run, not saved (perf scenes). |
 | `--atmosphere=off\|reduced\|full` | The atmosphere for this run, not saved, over the preset's. None without lighting (`--graphics=low`), at most `reduced` with the calm picture. |
 

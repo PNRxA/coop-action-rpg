@@ -358,13 +358,15 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls 
 
 /// Draws the cells of `veil` as rock, for a photo (`logic/photo/veil.rs`), with the rock about them
 /// redrawn as it would be if they were: no edge and no lit rim tells where they are. Only what lies in
-/// `window` (cells: left, top, right, bottom). The caller frees it.
+/// `window` (cells: left, top, right, bottom). `before`: its place among the zone's nodes (the air has to
+/// come after it). The caller frees it.
 pub fn lay_veil(
     zone: &ZoneDef,
     parent: &mut Gd<Node2D>,
     veil: &std::collections::HashSet<(i32, i32)>,
     window: [i32; 4],
-) -> Option<Gd<Node2D>> {
+    before: Option<i32>,
+) -> Option<Veil> {
     /// How far into the rock its shading knows of open air.
     const DEEP: i32 = 6;
     let bt = biome_tiles(zone.biome)?;
@@ -389,11 +391,18 @@ pub fn lay_veil(
     }
     let mut root = Node2D::new_alloc();
     root.set_name("PhotoVeil");
-    // Over the pocket and all that stands in it; over a secret wall, which hangs in front as well; but
-    // the rock round about stays behind whoever leans on it.
-    let mut over = tile_layer(&bt, "Over", z::FOREGROUND + 1, false);
+    // In front: the pocket with all that stands in it, the secret walls, which hang there as well, and the
+    // rock about them, for some of it stands out of the pocket. But where one can be, the rock stays behind.
+    let mut over = tile_layer(&bt, "Over", z::FOREGROUND, false);
     let mut under = tile_layer(&bt, "Under", z::TERRAIN, false);
-    let front = |c: &(i32, i32)| veil.contains(c) || zone.hidden(c.0, c.1);
+    let front: std::collections::HashSet<_> = (cells.iter().copied())
+        .filter(|c| {
+            let open = |(x, y): (i32, i32)| !zone.looks_solid(x, y) && !veil.contains(&(x, y));
+            veil.contains(c)
+                || zone.hidden(c.0, c.1)
+                || !near(c.1, 2).any(|y| near(c.0, 2).any(|x| open((x, y))))
+        })
+        .collect();
     let set = |layer: &mut Gd<TileMapLayer>, (x, y): (i32, i32), a: [i32; 2]| {
         layer
             .set_cell_ex(Vector2i::new(x, y))
@@ -404,7 +413,15 @@ pub fn lay_veil(
     for c in &cells {
         let mask = neighbour_mask(c.0, c.1, rock);
         let t = cat.resolve(mask, cell_hash(zone.seed, c.0, c.1));
-        set(if front(c) { &mut over } else { &mut under }, *c, t.atlas);
+        set(
+            if front.contains(c) {
+                &mut over
+            } else {
+                &mut under
+            },
+            *c,
+            t.atlas,
+        );
     }
     for layer in [&under, &over] {
         root.add_child(layer);
@@ -426,10 +443,18 @@ pub fn lay_veil(
             &cat.details,
         );
         for (what, tone) in [(&p.shade, 1.0f32), (&p.inlay, 0.82)] {
-            let mut over = tile_layer(&bt, "OverDetail", z::FOREGROUND + 1, false);
+            let mut over = tile_layer(&bt, "OverDetail", z::FOREGROUND, false);
             let mut under = tile_layer(&bt, "UnderDetail", z::TERRAIN_DETAIL, false);
             for (c, a) in what.iter().filter(|(c, _)| cells.contains(c)) {
-                set(if front(c) { &mut over } else { &mut under }, *c, *a);
+                set(
+                    if front.contains(c) {
+                        &mut over
+                    } else {
+                        &mut under
+                    },
+                    *c,
+                    *a,
+                );
             }
             for mut layer in [under, over] {
                 layer.set_modulate(Color::from_rgb(tone, tone, tone));
@@ -438,7 +463,22 @@ pub fn lay_veil(
         }
     }
     parent.add_child(&root);
-    Some(root)
+    if let Some(i) = before {
+        parent.move_child(&root, i);
+    }
+    // (The secret ones have the air over them already.)
+    let front = front.into_iter().filter(|c| !zone.hidden(c.0, c.1));
+    Some(Veil {
+        root,
+        front: front.collect(),
+    })
+}
+
+/// Rock over what a photo doesn't show ([`lay_veil`]).
+pub struct Veil {
+    pub root: Gd<Node2D>,
+    /// The cells of it that hang in front of everybody, where the air has to be laid over them.
+    pub front: Vec<(i32, i32)>,
 }
 
 /// Secret walls of a zone: each group turns see-through while the player is inside it (and

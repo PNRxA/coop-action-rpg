@@ -524,8 +524,9 @@ impl Game {
             .as_ref()
             .map_or(String::new(), Self::music_line);
         format!(
-            "pos={pos} facing={facing} swings={swings} screen={screen} tool={tool} blank={} music: {music}",
-            prefs::input_blanked()
+            "pos={pos} facing={facing} swings={swings} screen={screen} tool={tool} blank={} music: {music} photo: {}",
+            prefs::input_blanked(),
+            self.photo_input_state()
         )
     }
 

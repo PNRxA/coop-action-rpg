@@ -253,6 +253,18 @@ impl Game {
         )
     }
 
+    /// For the input scripts' `state`.
+    pub(super) fn photo_input_state(&self) -> String {
+        let Some(o) = &self.photo.open else {
+            return "none".into();
+        };
+        let at = o.camera.centre();
+        format!(
+            "at={:.0},{:.0} zoom={} page={} row={:?}",
+            at.x, at.y, o.camera.zoom, o.page_up, o.row
+        )
+    }
+
     /// Its key, asked first: with something else on the screen it says why not.
     pub(super) fn photo_key(&mut self) -> bool {
         if !hands::just_pressed("photo") {
@@ -361,7 +373,8 @@ impl Game {
             return;
         };
         s.social.photo_hold = false;
-        s.zone.lighting.veil = None;
+        let zone = s.zone.zone().clone();
+        (s.zone.lighting).set_veil(&zone, s.zone.secrets.cells(), None);
         for e in o.foes.iter_mut().filter(|e| e.is_instance_valid()) {
             e.set_visibility_layer(1);
         }
@@ -704,15 +717,20 @@ impl Game {
                 cell(w.pos.x + w.size.x) + 2,
                 cell(w.pos.y + w.size.y) + 2,
             ];
-            if let Some(root) = &mut s.zone.root {
-                o.rock = zone_view::lay_veil(&zone, root, &cells, window);
-            }
+            let before = s.zone.lighting.air_place();
+            let laid = (s.zone.root.as_mut())
+                .and_then(|root| zone_view::lay_veil(&zone, root, &cells, window, before));
+            let mut walls = s.zone.secrets.cells();
+            // (Always one group more, as `Moment::walls` has.)
+            walls.push(laid.as_ref().map_or(Vec::new(), |v| v.front.clone()));
+            o.rock = laid.map(|v| v.root);
             godot_print!(
                 "[photo] {} cells nobody knows of, drawn as rock: {}",
                 cells.len(),
                 o.rock.is_some()
             );
-            s.zone.lighting.veil = (!cells.is_empty()).then(|| Rc::new(cells));
+            let cells = (!cells.is_empty()).then(|| Rc::new(cells));
+            (s.zone.lighting).set_veil(&zone, walls, cells);
         }
         let Some(v) = &s.zone.lighting.veil else {
             return;

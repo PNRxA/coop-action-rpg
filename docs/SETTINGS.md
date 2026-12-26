@@ -231,6 +231,12 @@ button (`[LT+X]`). Menu navigation (arrows / Enter / Esc, D-pad / A / B, Page Up
 RB) always works; a one-handed layout adds the keys and buttons in its reach
 ([CONTROLS.md](CONTROLS.md#menus)).
 
+## Photo mode (`photo`)
+
+No page of its own: photo mode ([WEATHER_AND_PHOTOS.md](WEATHER_AND_PHOTOS.md#photo-mode)) begins with the look, the frame and the size it was
+left with. `grade`, `frame` and `size` are names (`"lamplight"`, `"card"`, `"large"`); one this version doesn't know is the
+default. Everything else of a photo is chosen anew each time.
+
 ## The audit
 
 What playing the first hour and two bosses with each need in mind showed, worst first. All of it is

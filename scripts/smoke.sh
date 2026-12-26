@@ -105,6 +105,9 @@ panic-kept|180|core|the code of the game panics: over a message from the network
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
+photo|180|core|photo mode alone with the keyboard: refused over the map; from the pause menu and by its key every row, the camera, two photos of the exact size and crisp; foes and clock stand still, and everything is as before afterwards
+photo-pad|180||photo mode with only a gamepad, then with only the mouse: rows, sticks, zoom, the page away and back, a photo each, one press leaves
+photo-coop|240|core|photo mode in a shared world: it goes on; a hit, a request to a duel, another zone, a fall and the server's end each close it at once with everything as before and the input free; hiding a friend is for one's own screen
 stuck|60||I'm stuck in the pause menu, with keys, gamepad and mouse: refused right after a blow and in a sealed arena; back to the shrine in another zone without healing or XP, from there home
 way-out|300||Former traps, left with starting movement: keys up the Hollow Drop and the Prism Chimney; the planning bot out of the Ivy Cistern, the Bell Deeps' gallery, the Bellows Shaft, Glimmerdeep's east corridor and the nets of the Slack Lines
 stuck-coop|150||I'm stuck online: refused after a blow until calm, then to the rest point in another zone while a friend stays, then home; the server puts the player there
@@ -441,6 +444,8 @@ gd() {
   "$GODOT" --headless "${pace[@]}" "${PROJ[@]}" "$@" "${ev[@]}"
 }
 fail() { echo "FAIL: $*" >"$D/.fail"; exit 1; }
+# (A window on a machine without a sound card or a tablet says so.)
+no_errors_window() { ! grep -E "ERROR|panicked|SCRIPT ERROR" "$1" | grep -v 'Condition "status < 0" is true'; }
 no_errors() { ! grep -E "ERROR|panicked|SCRIPT ERROR" "$1"; }
 # Kill lines "[combat] kill e=E n=N by=#P max=M auth=zone" -> fails on duplicated or skipped kill
 # numbers for any entity (lost/duplicated kills). Entity ids restart in every zone, so a client
@@ -3411,6 +3416,160 @@ stage_comfort-settings() {
   grep -qE "\[fx\] first hit flash: ([0-9.]+) asked, 0\.[0-9]+ shown" "$B" || fail "no hit flash"
   grep -o "first hit flash: [0-9.]* asked, [0-9.]* shown" "$B" | awk '{ if ($6 > $4 * 0.51 + 0.001) exit 1 }' || fail "flashes not at half strength"
   for l in "$A" "$B"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
+}
+
+# --- Photo mode (docs/WEATHER_AND_PHOTOS.md) ---------------------------------------------------------
+# With a window where there can be one: only then there are pictures.
+photo_window() { command -v xvfb-run >/dev/null && python3 -c "import numpy, PIL" 2>/dev/null && [ -z "$EXPORTED" ]; }
+photo_gd() {
+  if photo_window; then
+    xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --path "$ROOT/godot" --resolution 640x360 \
+      --fixed-fps 60 --quit-after 20000 "$@" --no-access-step --rare=off --elite-seed=0 \
+      --world-event=vigil@hub:100000:60 --giant-every=100000000000
+  else
+    gd --quit-after 20000 "$@"
+  fi
+}
+# How things stood before each photo mode is how they stand after it. $2: how many there were; $3 "still": the
+# world, its foes and its clock too.
+photo_whole() { # log n [still]
+  local b a cut='s/ | .*//'
+  [ "${3:-}" = still ] && cut=''
+  b=$(grep -o "\[photo\] before .*" "$1" | sed "s/.*before //; $cut")
+  a=$(grep -o "\[photo\] after .*" "$1" | sed "s/.*after //; $cut")
+  [ "$(echo "$b" | grep -c .)" = "$2" ] || fail "photo mode was opened $(echo "$b" | grep -c .) times, not $2"
+  [ "$a" = "$b" ] || fail "something is not as before: $(diff <(echo "$b") <(echo "$a"))"
+}
+photo_state() { grep "\[input\] state $1:" "$2" | tail -1 | grep -o "photo: .*"; }
+# Every photo is as large as asked, every pixel of the game one block of it, and nothing but the picture is in the file.
+photo_files() { # dir size...
+  python3 - "$@" <<'PY' || fail "the photos are not as they should be"
+import sys, glob, os, re, struct
+import numpy as np
+from PIL import Image
+want = sys.argv[2:]
+files = sorted(glob.glob(os.path.join(sys.argv[1], "*")))
+assert len(files) == len(want), files
+for f, size in zip(files, want):
+    name = os.path.basename(f)
+    assert re.fullmatch(r"lanterns_below_\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d(_\d+)?\.png", name), name
+    a = np.array(Image.open(f))
+    w, h = map(int, size.split("x"))
+    assert a.shape == (h, w, 3), a.shape
+    n = w // 640
+    small = a[::n, ::n]
+    assert (np.repeat(np.repeat(small, n, 0), n, 1) == a).all(), name + " is not crisp"
+    assert len(np.unique(small.reshape(-1, 3), axis=0)) > 200, name + " shows nothing"
+    data, i, kinds = open(f, "rb").read(), 8, set()
+    while i < len(data):
+        kinds.add(data[i + 4:i + 8]); i += 12 + struct.unpack(">I", data[i:i + 4])[0]
+    assert kinds == {b"IHDR", b"IDAT", b"IEND"}, kinds
+    print("  ", name, size, "crisp")
+PY
+}
+
+stage_photo() {
+  local L="$D/photo.log" r
+  photo_gd -- --solo --zone=rootwound --name=Ash --profile=photo --photo-dir="$D/photos" --console="companion grant wickling; companion out wickling" \
+    --speech-log --input-script="$ROOT/scripts/input/photo.txt" --input-shots="$D/shots" >"$L" 2>&1
+  grep -q "\[input\] done" "$L" || fail "the script did not finish"
+  grep -q "\[photo\] not now: Your hands are full just now" "$L" || fail "not refused over the world map"
+  [ "$(photo_state refused "$L")" = "photo: none" ] || fail "refused and open"
+  grep -q "focus: .*'Photo mode'" "$L" || fail "the row is not beside Help"
+  photo_whole "$L" 3 still
+  for r in "Look: Lamplight" "Frame: Punched ticket" "Size: 640 x 360" "Pose: Wave" "Moment: 2 of 4" "Facing: Left" "Emote: Wave" \
+           "Weather: Dripping rain" "Strength: 100 %" "Names, marks: Shown" "Companion: Hidden" "zoom 2x" "page away" "page up"; do
+    grep -qF "[photo] $r" "$L" || fail "the page did not come to '$r'"
+  done
+  [[ "$(photo_state last "$L")" == *"row=Leave" ]] || fail "Up from the first row is not the last: $(photo_state last "$L")"
+  local at="photo: at=[0-9]*,[0-9]* zoom="
+  [ "$(photo_state rows "$L" | grep -o "at=[^ ]*")" = "$(photo_state open "$L" | grep -o "at=[^ ]*")" ] || fail "the arrows moved the camera"
+  [ "$(photo_state moved "$L" | grep -o "at=[^ ]*")" != "$(photo_state rows "$L" | grep -o "at=[^ ]*")" ] || fail "D did not move the camera"
+  photo_state closer "$L" | grep -q "$at"3 || fail "not closer: $(photo_state closer "$L")"
+  photo_state away "$L" | grep -q "page=false" || fail "the page did not go"
+  photo_state farther "$L" | grep -q "$at"1 || fail "not farther: $(photo_state farther "$L")"
+  [ "$(photo_state closed "$L")" = "photo: none" ] && [ "$(photo_state by-key-closed "$L")" = "photo: none" ] && [ "$(photo_state left "$L")" = "photo: none" ] || fail "one press did not close it"
+  photo_state by-key "$L" | grep -q "at=" || fail "its key did not open it"
+  pos() { grep "\[input\] state $1:" "$L" | grep -o "pos=[^ ]*"; }
+  [ "$(pos start)" = "$(pos closed)" ] || fail "the character moved: $(pos start), $(pos closed)"
+  [ "$(pos walked)" != "$(pos closed)" ] || fail "the input is not back"
+  grep "\[input\] state pause" "$L" | grep -q "screen=pause" || fail "no pause menu afterwards"
+  grep -q "\[speech\] title | Photo mode" "$L" && grep -q "\[speech\] choice | Look: Plain" "$L" || fail "it is not read aloud"
+  grep "\[ui-check\]" "$L" | grep -v " 0 issue" && fail "layout issues"
+  grep -q "HOME\|$D/photos/" <(grep "\[photo\]" "$L") && fail "a path is in the log"
+  if photo_window; then
+    [ "$(grep -c "\[photo\] saved lanterns_below_.* in given" "$L")" = 2 ] || fail "two photos were not saved"
+    photo_files "$D/photos" 640x360 640x360
+  fi
+  no_errors_window "$L" || fail "errors in the photo run"
+  rm -rf "$D/shots"
+}
+
+stage_photo-pad() {
+  local L="$D/pad.log"
+  photo_gd -- --solo --zone=hub --name=Ash --profile=photo-pad --photo-dir="$D/photos" \
+    --input-script="$ROOT/scripts/input/photo_pad.txt" --input-shots="$D/shots" >"$L" 2>&1
+  grep -q "\[input\] done" "$L" || fail "the script did not finish"
+  photo_whole "$L" 2 still
+  at() { photo_state "$1" "$L" | grep -o "at=[^ ]*"; }
+  zoom() { photo_state "$1" "$L" | grep -o "zoom=[^ ]*"; }
+  [ "$(at open)" = "$(at rows)" ] || fail "the D-pad moved the camera"
+  [ "$(at left-stick)" != "$(at rows)" ] || fail "the left stick did not move the camera"
+  [ "$(at right-stick)" != "$(at left-stick)" ] || fail "the right stick did not move the camera"
+  [ "$(zoom closer)$(zoom farther)" = "zoom=3zoom=2" ] || fail "RB and the triggers: $(zoom closer), $(zoom farther)"
+  photo_state away "$L" | grep -q "page=false" || fail "Y did not put the page away"
+  [ "$(at d-pad)" != "$(at away)" ] || fail "with the page away the D-pad is the camera's"
+  [ "$(photo_state closed "$L")" = "photo: none" ] || fail "B did not leave"
+  grep "\[input\] state closed" "$L" | grep -q "screen=none" || fail "B did something else as well"
+  photo_state mouse-row "$L" | grep -q "row=Pose" || fail "a click did not choose the row"
+  [ "$(at dragged)" != "$(at mouse-row)" ] || fail "the picture was not dragged"
+  [ "$(zoom wheel)" = "zoom=3" ] && [ "$(zoom wheel-back)" = "zoom=2" ] || fail "the wheel: $(zoom wheel), $(zoom wheel-back)"
+  photo_state mouse-away "$L" | grep -q "page=false" && photo_state mouse-back "$L" | grep -q "page=true" &&
+    photo_state right-click "$L" | grep -q "page=false" || fail "the page did not come and go by the mouse"
+  [ "$(photo_state mouse-closed "$L")" = "photo: none" ] || fail "Leave did not"
+  [ "$(grep -c "\[photo\] taken" "$L")" = 2 ] || fail "not two photos"
+  if photo_window; then photo_files "$D/photos" 1920x1080 1920x1080; fi
+  grep "\[ui-check\]" "$L" | grep -v " 0 issue" && fail "layout issues"
+  no_errors_window "$L" || fail "errors in the photo run"
+  rm -rf "$D/shots" "$D/photos"
+}
+
+stage_photo-coop() {
+  start_server --allow-dev
+  local L="$D/a.log" why
+  gd --quit-after 200000 -- --connect="$URL" --world=photo --zone=hub --name=Bravo --bot --route= --duel-test=ask,with:Alpha,wait --go="$D/ask" \
+    --profile=photo-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "zone welcome: zone=hub" || fail "Bravo did not get in"
+  gd --quit-after 200000 -- --connect="$URL" --world=photo --zone=hub --name=Alpha --profile=photo-a --photo-dir="$D/photos" \
+    --companion=wickling:Pip --input-script="$ROOT/scripts/input/photo_coop.txt" >"$L" 2>&1 &
+  local A=$!
+  wait_log "$L" "\[input\] ask now" 400 || fail "Alpha never came to the question"
+  touch "$D/ask"
+  wait_log "$L" "\[input\] now" 400 || fail "Alpha never came to the end"
+  kill "$SERVER_PID"
+  wait_log "$L" "\[input\] done" 200 || fail "the script did not finish"
+  stop_client "$A"; stop_client "$B"
+  photo_whole "$L" 7
+  why=$(grep -o "\[photo\] closed: .*" "$L" | sed 's/.*: //' | paste -sd' ')
+  [ "$why" = "Left Hit Asked Zone Down Lost Left" ] || fail "closed by: $why"
+  # While it was open the world went on, and stood still once Alpha was alone.
+  local moved
+  moved=$(paste <(grep "\[photo\] before" "$L" | grep -o " t=[0-9.]*") <(grep "\[photo\] after" "$L" | grep -o " t=[0-9.]*") | sed 's/t=//g' |
+    awk '{ printf "%s", ($2 > $1 ? "on " : "still ") }')
+  [ "$moved" = "on on on on on on still " ] || fail "the clock: $moved"
+  grep -q "\[photo\] Others: Hidden" "$L" || fail "Bravo was not hidden"
+  # Bravo noticed nothing but the pose.
+  ! grep -q "\[photo\]" "$D/b.log" || fail "Bravo has a part in it"
+  pos() { grep "\[input\] state $1:" "$L" | grep -o "pos=[^ ]*"; }
+  [ "$(pos walks)" != "$(pos after-hit)" ] || fail "hit, and the input is not free"
+  [ "$(pos walks-alone)" != "$(pos after-loss)" ] || fail "offline, and the input is not free"
+  for why in after-hit after-question after-zone after-fall after-loss; do
+    [ "$(photo_state $why "$L")" = "photo: none" ] || fail "$why: still open"
+  done
+  grep "\[ui-check\]" "$L" | grep -v " 0 issue" && fail "layout issues"
+  no_errors "$L" || fail "errors in Alpha's log"
+  no_errors "$D/b.log" || fail "errors in Bravo's log"
 }
 
 stage_dev-ui() {

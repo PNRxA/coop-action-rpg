@@ -8,11 +8,11 @@ use std::rc::Rc;
 use godot::classes::control::{FocusMode, LayoutPreset, MouseFilter, SizeFlags};
 use godot::classes::text_server::AutowrapMode;
 use godot::classes::{
-    Button, CanvasLayer, ColorRect, Control, HBoxContainer, HFlowContainer, InputEvent,
+    Button, CanvasLayer, ColorRect, Control, HBoxContainer, HFlowContainer, Input, InputEvent,
     InputEventMouseButton, InputEventMouseMotion, Label, PanelContainer, ScrollContainer,
     VBoxContainer,
 };
-use godot::global::{HorizontalAlignment, MouseButton, MouseButtonMask};
+use godot::global::{HorizontalAlignment, MouseButton};
 use godot::prelude::*;
 
 use super::Game;
@@ -488,7 +488,8 @@ fn mouse(ev: &Gd<InputEvent>, moved: &Cell<Option<f32>>) -> Option<Click> {
     }
     let m = ev.clone().try_cast::<InputEventMouseMotion>().ok()?;
     let far = moved.get()?;
-    if !m.get_button_mask().is_set(MouseButtonMask::LEFT) {
+    if !Input::singleton().is_mouse_button_pressed(MouseButton::LEFT) {
+        moved.set(None);
         return None;
     }
     let by = m.get_relative();
