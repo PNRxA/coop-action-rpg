@@ -151,6 +151,7 @@ pub fn boss_name(key: &str) -> &str {
         "soughmother" => "Soughmother",
         "falselight" => "Falselight",
         "counterpoise" => "Counterpoise",
+        "caretaker" => "Caretaker",
         other => other,
     }
 }
@@ -388,16 +389,7 @@ mod tests {
                     f.key
                 ),
                 Source::Boss { boss } => {
-                    assert!(
-                        [
-                            "colossus",
-                            "kilnwraith",
-                            "soughmother",
-                            "falselight",
-                            "counterpoise"
-                        ]
-                        .contains(&boss.as_str())
-                    )
+                    assert!(crate::logic::balance::ARENAS.iter().any(|(k, _)| k == boss))
                 }
                 Source::Event { event } => {
                     assert!(["vigil", "hunt", "glowfall"].contains(&event.as_str()))

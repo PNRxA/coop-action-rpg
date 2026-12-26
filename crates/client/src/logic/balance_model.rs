@@ -86,14 +86,16 @@ pub struct GearSet {
 
 impl GearSet {
     /// The set's weapon for a class: melee follow the short blade's id, the others have their own,
-    /// three to a tier: ranged 131-133 and 1451-1465 (forged), focuses 141-143 and 1466-1480.
+    /// three to a tier: ranged 131-133 and 1451-1465 (forged), focuses 141-143 and 1466-1480. Tier VII has
+    /// all fourteen in a row, 1481-1494.
     pub fn weapon_of(&self, class: WeaponClass) -> u16 {
-        for (family, plain, made) in [
-            (WeaponClass::RANGED, 131, 1451),
-            (WeaponClass::MAGIC, 141, 1466),
+        for (family, plain, made, late) in [
+            (WeaponClass::RANGED, 131, 1451, 1489),
+            (WeaponClass::MAGIC, 141, 1466, 1492),
         ] {
             if let Some(n) = family.iter().position(|c| *c == class) {
                 return match self.weapon.checked_sub(1401) {
+                    Some(DAYBRIGHT) => late,
                     Some(tier) => made + tier / 10 * 3,
                     None => plain,
                 } + n as u16;
@@ -103,6 +105,9 @@ impl GearSet {
         self.weapon + n.unwrap_or(0) as u16
     }
 }
+
+/// Where tier VII begins, counted from the first forged weapon.
+const DAYBRIGHT: u16 = 1481 - 1401;
 
 /// What [`gear`] wears.
 pub const TYPICAL_SET: GearSet = GearSet {
@@ -153,12 +158,16 @@ const fn forged(
 }
 
 /// Every forged tier as its recipes make it.
-pub const FORGED_SETS: [GearSet; 5] = [
+pub const FORGED_SETS: [GearSet; 6] = [
     forged("Tempered", (14, 14), Rarity::Rare, 0),
     forged("Cinderforged", (30, 30), Rarity::Rare, 1),
     forged("Galeborn", (44, 44), Rarity::Rare, 2),
     forged("Tidewrought", (50, 50), Rarity::Rare, 3),
     forged("Starhung", (59, 58), Rarity::Rare, 4),
+    GearSet {
+        weapon: 1401 + DAYBRIGHT,
+        ..forged("Daybright", (67, 66), Rarity::Rare, 5)
+    },
 ];
 
 /// The best forged tier a character of `level` can wear.
@@ -504,7 +513,7 @@ pub struct BossFight {
     pub cast_kit: f64,
 }
 
-pub const BOSS_FIGHTS: [BossFight; 5] = [
+pub const BOSS_FIGHTS: [BossFight; 6] = [
     BossFight {
         key: "colossus",
         swings: 0.52,
@@ -544,6 +553,16 @@ pub const BOSS_FIGHTS: [BossFight; 5] = [
     // (Its open eye is in it: a blade is at it three times as hard now and then.)
     BossFight {
         key: "counterpoise",
+        swings: 0.53,
+        shots: 0.87,
+        swing_kit: 0.24,
+        shot_kit: 0.23,
+        casts: 0.77,
+        cast_kit: 0.13,
+    },
+    // (Not measured yet: the Counterpoise's, the nearest to it, until the pilot has fought it.)
+    BossFight {
+        key: "caretaker",
         swings: 0.53,
         shots: 0.87,
         swing_kit: 0.24,
@@ -1288,6 +1307,8 @@ pub fn uptime(key: &str) -> f64 {
             "falselight" => 0.8,
             // It walks too, but half of its arena is heavy while it tips.
             "counterpoise" => 0.8,
+            // It stands and holds things up; phase 3 runs the room.
+            "caretaker" => 0.8,
             _ => 0.85,
         };
     }
@@ -1374,23 +1395,12 @@ pub fn hits_to_die(c: &Character, kinds: &[String], level: u16) -> f64 {
 /// Every boss with the level of its arena: (key, HP at that level / uptime, level).
 pub fn bosses() -> Vec<(String, f64, u16)> {
     let b = super::balance::balance();
-    let arenas = [
-        ("colossus", "shardcrown_arena"),
-        ("kilnwraith", "wraith_arena"),
-        ("soughmother", "sough_arena"),
-        ("falselight", "false_harbour"),
-        ("counterpoise", "great_balance"),
-    ];
     catalog()
         .kinds
         .iter()
         .filter(|d| d.is_boss())
         .map(|d| {
-            let zone = arenas
-                .iter()
-                .find(|(k, _)| *k == d.key)
-                .map_or("shardcrown_arena", |(_, z)| *z);
-            let level = b.zone_level(zone);
+            let level = b.zone_level(super::balance::arena(&d.key));
             let hp = f64::from(catalog().level_scaling.hp(d.hp, level)) / uptime(&d.key);
             (d.key.clone(), hp, level)
         })

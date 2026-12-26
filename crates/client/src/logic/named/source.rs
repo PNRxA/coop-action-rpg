@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use super::{made, of, pieces};
-use crate::logic::balance::balance;
+use crate::logic::balance::{ARENAS, balance};
 use crate::logic::character::Character;
 use crate::logic::compendium::Compendium;
 use crate::logic::dusk;
@@ -363,14 +363,7 @@ impl NamedSave {
 /// The item level a piece comes at for `c` in a place of `level`: the place's, the character's own, or
 /// that of the furthest boss it has beaten. So an early source is worth a visit at any time.
 pub fn made_at(c: &Character, level: u16) -> u16 {
-    let arenas = [
-        ("colossus", "shardcrown_arena"),
-        ("kilnwraith", "wraith_arena"),
-        ("soughmother", "sough_arena"),
-        ("falselight", "false_harbour"),
-        ("counterpoise", "great_balance"),
-    ];
-    let been = arenas
+    let been = ARENAS
         .iter()
         .filter(|(k, _)| c.bosses_defeated.contains(*k))
         .map(|(_, z)| balance().zone_level(z))

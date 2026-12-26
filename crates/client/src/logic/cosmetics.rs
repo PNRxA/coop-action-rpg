@@ -250,7 +250,7 @@ mod tests {
     #[test]
     fn looks_have_prices() {
         let all = all_looks();
-        assert_eq!(all.len(), 10 + 10 + 8 + 5 + 8 + 18 + 18);
+        assert_eq!(all.len(), 10 + 10 + 8 + 5 + 8 + 21 + 21);
         // A forged look costs by the level of the weapon it belongs to.
         assert!(look_price(Slot::Weapon, 47) > look_price(Slot::Weapon, 35));
         assert!(look_price(Slot::Weapon, 8) > look_price(Slot::Weapon, 1));

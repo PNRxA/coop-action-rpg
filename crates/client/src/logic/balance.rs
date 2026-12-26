@@ -248,6 +248,22 @@ impl Cost {
     }
 }
 
+/// The acts' bosses and where each is fought.
+pub const ARENAS: [(&str, &str); 6] = [
+    ("colossus", "shardcrown_arena"),
+    ("kilnwraith", "wraith_arena"),
+    ("soughmother", "sough_arena"),
+    ("falselight", "false_harbour"),
+    ("counterpoise", "great_balance"),
+    ("caretaker", "last_shutter"),
+];
+
+/// Where the boss of kind `key` is fought.
+pub fn arena(key: &str) -> &'static str {
+    let at = ARENAS.iter().find(|(k, _)| *k == key);
+    at.unwrap_or_else(|| panic!("{key} has no arena")).1
+}
+
 /// The compiled-in balance data (parsed once).
 pub fn balance() -> &'static Balance {
     static B: OnceLock<Balance> = OnceLock::new();

@@ -766,14 +766,14 @@ mod tests {
             assert_eq!(c.nodes_of(skill)[0].level, 1, "{skill}: a level-1 node");
         }
         assert!(c.station("campfire").is_some() && c.station("kitchen").is_some());
-        // Every crafted weapon class has tiers II to VI (tempered .. starhung).
+        // Every crafted weapon class has tiers II to VII (tempered .. daybright).
         for cls in WeaponClass::ALL {
             let n = c
                 .gear
                 .iter()
                 .filter(|g| g.class.as_deref() == Some(class_key(cls)))
                 .count();
-            assert_eq!(n, 5, "{cls:?}");
+            assert_eq!(n, 6, "{cls:?}");
         }
         assert!(prof_item_def(1001).is_some() && prof_item_def(955).is_none());
     }

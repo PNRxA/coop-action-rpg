@@ -28,8 +28,9 @@ use super::{
 /// A hit from further than this (px from the shooter's chest to the body) is a far one. The
 /// longest charged slash there can be reaches 83 px from the feet.
 pub const FAR: f32 = 90.0;
-/// Weapon looks (`Slot::Weapon` variants) of the ranged families (docs/RANGED.md).
-pub const RANGED_LOOKS: std::ops::RangeInclusive<u16> = 33..=56;
+/// Weapon looks (`Slot::Weapon` variants) of the ranged families (docs/RANGED.md): the tiers up to VI,
+/// then Daybright's.
+pub const RANGED_LOOKS: [std::ops::RangeInclusive<u16>; 2] = [33..=56, 95..=97];
 
 /// Stages (`EnemyBrain::phase` of an ordinary foe; 0 = calm).
 pub const HUNT: u8 = 1;

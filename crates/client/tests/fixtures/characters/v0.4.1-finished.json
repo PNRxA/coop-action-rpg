@@ -1,0 +1,845 @@
+{
+  "version": 5,
+  "character": {
+    "name": "Ada",
+    "appearance": {
+      "skin": {
+        "r": 224,
+        "g": 172,
+        "b": 130,
+        "a": 255
+      },
+      "parts": [
+        [
+          "Body",
+          {
+            "id": 1,
+            "tint": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ],
+        [
+          "Bottom",
+          {
+            "id": 1,
+            "tint": {
+              "r": 60,
+              "g": 60,
+              "b": 70,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ],
+        [
+          "Top",
+          {
+            "id": 1,
+            "tint": {
+              "r": 60,
+              "g": 110,
+              "b": 170,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ],
+        [
+          "Face",
+          {
+            "id": 1,
+            "tint": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ],
+        [
+          "Hair",
+          {
+            "id": 1,
+            "tint": {
+              "r": 70,
+              "g": 45,
+              "b": 30,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ],
+        [
+          "Weapon",
+          {
+            "id": 1,
+            "tint": {
+              "r": 200,
+              "g": 200,
+              "b": 210,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ],
+        [
+          "Mouth",
+          {
+            "id": 1,
+            "tint": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ]
+      ],
+      "v": 1,
+      "style": {
+        "stance": 0,
+        "companion": 0,
+        "companion_name": "",
+        "badge": 0,
+        "plate": 0,
+        "companion_colour": 0,
+        "companion_wears": 0,
+        "companion_bond": 0
+      }
+    },
+    "skills": {
+      "xp": {
+        "angling": 5479292,
+        "anvilwork": 5479292,
+        "barkhide": 5479292,
+        "delving": 5479292,
+        "emberlore": 5479292,
+        "fangwork": 5479292,
+        "foraging": 5479292,
+        "gleaning": 5479292,
+        "haggling": 5479292,
+        "hearthcraft": 5479292,
+        "hewing": 5479292,
+        "kinship": 5479292,
+        "longedge": 5479292,
+        "mothlight": 5479292,
+        "quickstring": 5479292,
+        "reaping": 5479292,
+        "reedlance": 5479292,
+        "rootstaff": 5479292,
+        "scrounging": 5479292,
+        "skipstone": 5479292,
+        "smoulder": 5479292,
+        "stillwork": 5479292,
+        "stonebreak": 5479292,
+        "stride": 5479292,
+        "tending": 5479292,
+        "thornblade": 5479292,
+        "threadwork": 5479292,
+        "vaulting": 5479292,
+        "wayfaring": 5479292,
+        "windlass": 5479292
+      },
+      "trees": {},
+      "last": "smoulder"
+    },
+    "coins": 98765,
+    "bag": [
+      {
+        "def": 901,
+        "rarity": "Common",
+        "ilvl": 1,
+        "count": 3
+      },
+      {
+        "def": 990,
+        "rarity": "Common",
+        "ilvl": 1,
+        "count": 2
+      },
+      {
+        "def": 1113,
+        "rarity": "Common",
+        "ilvl": 1,
+        "count": 12
+      },
+      {
+        "def": 1304,
+        "rarity": "Common",
+        "ilvl": 1,
+        "count": 6
+      },
+      {
+        "def": 1441,
+        "rarity": "Rare",
+        "ilvl": 58,
+        "affixes": [
+          {
+            "stat": "DashCooldown",
+            "value": 62
+          },
+          {
+            "stat": "MoveSpeed",
+            "value": 41
+          }
+        ],
+        "count": 1
+      },
+      {
+        "def": 1448,
+        "rarity": "Rare",
+        "ilvl": 58,
+        "affixes": [
+          {
+            "stat": "Attack",
+            "value": 16
+          },
+          {
+            "stat": "Crit",
+            "value": 37
+          }
+        ],
+        "count": 1
+      },
+      {
+        "def": 1463,
+        "rarity": "Rare",
+        "ilvl": 58,
+        "affixes": [
+          {
+            "stat": "Crit",
+            "value": 36
+          },
+          {
+            "stat": "Defence",
+            "value": 18
+          }
+        ],
+        "count": 1
+      },
+      {
+        "def": 1479,
+        "rarity": "Rare",
+        "ilvl": 58,
+        "affixes": [
+          {
+            "stat": "MoveSpeed",
+            "value": 56
+          },
+          {
+            "stat": "DashCooldown",
+            "value": 67
+          }
+        ],
+        "count": 1
+      },
+      {
+        "def": 104,
+        "rarity": "Epic",
+        "ilvl": 68,
+        "affixes": [
+          {
+            "stat": "MoveSpeed",
+            "value": 90
+          },
+          {
+            "stat": "Crit",
+            "value": 52
+          },
+          {
+            "stat": "Defence",
+            "value": 24
+          }
+        ],
+        "count": 1
+      },
+      {
+        "def": 1702,
+        "rarity": "Legendary",
+        "ilvl": 12,
+        "affixes": [
+          {
+            "stat": "MoveSpeed",
+            "value": 14
+          },
+          {
+            "stat": "Defence",
+            "value": 3
+          },
+          {
+            "stat": "DashCooldown",
+            "value": 24
+          }
+        ],
+        "count": 1
+      },
+      {
+        "def": 1713,
+        "rarity": "Legendary",
+        "ilvl": 45,
+        "affixes": [
+          {
+            "stat": "MaxHp",
+            "value": 71
+          },
+          {
+            "stat": "Crit",
+            "value": 35
+          },
+          {
+            "stat": "Attack",
+            "value": 12
+          }
+        ],
+        "count": 1,
+        "upgrades": 1
+      },
+      {
+        "def": 1716,
+        "rarity": "Legendary",
+        "ilvl": 60,
+        "affixes": [
+          {
+            "stat": "MoveSpeed",
+            "value": 72
+          },
+          {
+            "stat": "Defence",
+            "value": 19
+          },
+          {
+            "stat": "Attack",
+            "value": 23
+          }
+        ],
+        "count": 1,
+        "upgrades": 2
+      },
+      {
+        "def": 1731,
+        "rarity": "Legendary",
+        "ilvl": 63,
+        "affixes": [
+          {
+            "stat": "MaxHp",
+            "value": 102
+          },
+          {
+            "stat": "Attack",
+            "value": 19
+          },
+          {
+            "stat": "Crit",
+            "value": 46
+          }
+        ],
+        "count": 1,
+        "upgrades": 3
+      },
+      {
+        "def": 1729,
+        "rarity": "Legendary",
+        "ilvl": 70,
+        "affixes": [
+          {
+            "stat": "MoveSpeed",
+            "value": 85
+          },
+          {
+            "stat": "Defence",
+            "value": 24
+          },
+          {
+            "stat": "DashCooldown",
+            "value": 95
+          }
+        ],
+        "count": 1,
+        "upgrades": 4
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "equipment": {
+      "Weapon": {
+        "def": 1442,
+        "rarity": "Epic",
+        "ilvl": 68,
+        "affixes": [
+          {
+            "stat": "MoveSpeed",
+            "value": 57
+          },
+          {
+            "stat": "MaxHp",
+            "value": 90
+          },
+          {
+            "stat": "Attack",
+            "value": 21
+          }
+        ],
+        "count": 1,
+        "upgrades": 10
+      },
+      "Head": {
+        "def": 1541,
+        "rarity": "Epic",
+        "ilvl": 68,
+        "affixes": [
+          {
+            "stat": "Crit",
+            "value": 45
+          },
+          {
+            "stat": "DashCooldown",
+            "value": 99
+          },
+          {
+            "stat": "Defence",
+            "value": 20
+          }
+        ],
+        "count": 1,
+        "upgrades": 10
+      },
+      "Body": {
+        "def": 1542,
+        "rarity": "Epic",
+        "ilvl": 65,
+        "affixes": [
+          {
+            "stat": "Defence",
+            "value": 21
+          },
+          {
+            "stat": "Attack",
+            "value": 20
+          },
+          {
+            "stat": "MaxHp",
+            "value": 101
+          }
+        ],
+        "count": 1,
+        "upgrades": 7
+      },
+      "Legs": {
+        "def": 1543,
+        "rarity": "Epic",
+        "ilvl": 61,
+        "affixes": [
+          {
+            "stat": "MoveSpeed",
+            "value": 62
+          },
+          {
+            "stat": "DashCooldown",
+            "value": 103
+          },
+          {
+            "stat": "Crit",
+            "value": 43
+          }
+        ],
+        "count": 1,
+        "upgrades": 3
+      },
+      "Back": {
+        "def": 1544,
+        "rarity": "Epic",
+        "ilvl": 58,
+        "affixes": [
+          {
+            "stat": "Attack",
+            "value": 19
+          },
+          {
+            "stat": "MoveSpeed",
+            "value": 65
+          },
+          {
+            "stat": "Defence",
+            "value": 22
+          }
+        ],
+        "count": 1
+      },
+      "Trinket": {
+        "def": 603,
+        "rarity": "Rare",
+        "ilvl": 68,
+        "affixes": [
+          {
+            "stat": "DashCooldown",
+            "value": 83
+          },
+          {
+            "stat": "Attack",
+            "value": 17
+          }
+        ],
+        "count": 1
+      }
+    },
+    "wardrobe": {},
+    "owned_looks": [
+      [
+        "Cape",
+        5
+      ],
+      [
+        "Cape",
+        35
+      ],
+      [
+        "Cape",
+        36
+      ],
+      [
+        "Bottom",
+        1
+      ],
+      [
+        "Bottom",
+        8
+      ],
+      [
+        "Top",
+        1
+      ],
+      [
+        "Top",
+        9
+      ],
+      [
+        "Top",
+        50
+      ],
+      [
+        "Headgear",
+        3
+      ],
+      [
+        "Weapon",
+        1
+      ],
+      [
+        "Weapon",
+        2
+      ],
+      [
+        "Weapon",
+        4
+      ],
+      [
+        "Weapon",
+        8
+      ],
+      [
+        "Weapon",
+        54
+      ],
+      [
+        "Weapon",
+        73
+      ],
+      [
+        "Weapon",
+        82
+      ],
+      [
+        "Weapon",
+        93
+      ]
+    ],
+    "dyes": {},
+    "dye_ext": {},
+    "econ": {
+      "title": null,
+      "buyback": [],
+      "shop_day": 0,
+      "shop_bought": [],
+      "bounties": [],
+      "bounty_day": 0,
+      "bounties_taken": [],
+      "haggle_debt": 0,
+      "bought": []
+    },
+    "bosses_defeated": [
+      "colossus",
+      "counterpoise",
+      "falselight",
+      "kilnwraith",
+      "soughmother"
+    ],
+    "kit": {
+      "learned": [],
+      "bar": [
+        null,
+        null,
+        null
+      ],
+      "relics": [
+        {
+          "def": 738,
+          "rarity": "Rare",
+          "ilvl": 1,
+          "count": 1
+        },
+        {
+          "def": 741,
+          "rarity": "Epic",
+          "ilvl": 1,
+          "count": 1
+        },
+        {
+          "def": 742,
+          "rarity": "Epic",
+          "ilvl": 1,
+          "count": 1
+        },
+        {
+          "def": 743,
+          "rarity": "Epic",
+          "ilvl": 1,
+          "count": 1
+        }
+      ],
+      "moves": {
+        "wall_jump": false,
+        "double_jump": false
+      }
+    },
+    "quests": {
+      "started": true,
+      "active": {},
+      "done": [
+        "dead_weight",
+        "down_the_hollow",
+        "embers_home",
+        "even_keel",
+        "first_breath",
+        "first_light",
+        "glimmer_and_grief",
+        "half_a_farthing",
+        "kiln_heart",
+        "kilnwraith",
+        "kindred_flames",
+        "lantern_quay",
+        "loose_ends",
+        "lost_lines",
+        "moss_and_teeth",
+        "names_on_the_water",
+        "riggers_rest",
+        "ropes_and_ribbons",
+        "shardcrown",
+        "slack_and_flood",
+        "smoke_child",
+        "soughmother",
+        "the_bell_deeps",
+        "the_breathing_hall",
+        "the_counterpoise",
+        "the_dimming",
+        "the_draught_below",
+        "the_falselight",
+        "the_ferrymans_toll",
+        "the_last_crossing",
+        "the_last_warden",
+        "the_long_plumb",
+        "the_tide_turns",
+        "through_the_gate",
+        "what_holds_it_up",
+        "what_it_carried",
+        "what_the_wind_carries"
+      ],
+      "flags": [
+        "balance_level",
+        "corra_met",
+        "crossing_open",
+        "dregs_met",
+        "edda_met",
+        "farthing_home",
+        "farthing_met",
+        "fen_rescued",
+        "galewell_breathing",
+        "keel_even",
+        "kettle_up",
+        "knows_hung",
+        "knows_sparks",
+        "lanterns_relit",
+        "lights_crossed",
+        "marl_met",
+        "nell_rescued",
+        "tamsin_rescued",
+        "tide_turned",
+        "toll_paid",
+        "wick_sang"
+      ],
+      "tracked": null,
+      "talked": {},
+      "training_weapon": null
+    },
+    "prof": {
+      "harvested": {},
+      "cycles": {},
+      "gathered": {},
+      "crafted": {}
+    },
+    "coop": {
+      "trades": [],
+      "events": {
+        "paid": [],
+        "current": null
+      },
+      "id": 7,
+      "custody": {
+        "open": [],
+        "saved": [],
+        "owed": []
+      }
+    },
+    "sounding": {
+      "best": 0,
+      "week": 0,
+      "week_best": 0,
+      "paid": [
+        0,
+        0,
+        0
+      ],
+      "runs": []
+    },
+    "hints": {
+      "seen": []
+    },
+    "trials": {
+      "seals": 0,
+      "bests": {},
+      "day": 0,
+      "today": 0,
+      "featured_week": null,
+      "paid": []
+    },
+    "lodging": {
+      "owned": {},
+      "claimed": [],
+      "room": {
+        "items": [
+          {
+            "key": "straw_cot",
+            "x": 26,
+            "y": 0,
+            "flags": 0,
+            "shown": [],
+            "text": ""
+          },
+          {
+            "key": "pine_crate",
+            "x": 34,
+            "y": 0,
+            "flags": 0,
+            "shown": [],
+            "text": ""
+          },
+          {
+            "key": "tallow_lamp",
+            "x": 34,
+            "y": 2,
+            "flags": 0,
+            "shown": [],
+            "text": ""
+          },
+          {
+            "key": "plain_stool",
+            "x": 40,
+            "y": 0,
+            "flags": 0,
+            "shown": [],
+            "text": ""
+          }
+        ],
+        "wall": 0,
+        "floor": 0,
+        "mood": 0,
+        "music": 0
+      },
+      "door": 0,
+      "book": [],
+      "admire": {
+        "day": 0,
+        "given": [],
+        "received": [],
+        "earlier": {}
+      },
+      "rev": 0,
+      "visited": false
+    },
+    "challenges": {
+      "daily": [],
+      "weekly": []
+    },
+    "music": {
+      "instruments": [],
+      "sheets": [],
+      "learned": [],
+      "last": "",
+      "full": false,
+      "own": [],
+      "waiting": [],
+      "made": 0
+    },
+    "minis_beaten": {},
+    "minis_met": [],
+    "minis_owed": [],
+    "toll_held": 0,
+    "named": {
+      "tries": {},
+      "had": [
+        1702,
+        1713,
+        1716,
+        1729,
+        1731
+      ],
+      "dark": 0
+    }
+  }
+}
