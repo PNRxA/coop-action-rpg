@@ -29,9 +29,10 @@ legend O prop hung_coat
 legend M prop pendulum
 place 38 26 station campfire
 place 26 26 shaft 9 9
+place 69 15 node beeswort
+place 14 16 node button_tin
 // place 45 26 npc nan
 // place 49 26 npc whisk
-// Free for resource nodes: (69,15) beeswort, (14,16) button_tin.
 grid
 ####################################################################################
 ####################################################################################

@@ -26,9 +26,9 @@ legend F prop clock_weight
 legend O prop cobweb_corner
 legend M prop pendulum
 place 45 33 shaft 12 26
+place 71 33 node heartwood_beam
 // It has a drawer for everything, and has shut every one.
 // place 50 33 miniboss tallboy
-// Free for resource nodes: (71,33) heartwood_beam.
 // foe (22,33) enemy dustkin
 // foe (28,33) enemy pincushion
 grid
