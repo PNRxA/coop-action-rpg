@@ -106,6 +106,8 @@ pub enum Source {
     Instrument { instrument: String },
     /// A step of a deed, `<id>/<step>` (`logic::deeds`).
     Deed { deed: String },
+    /// Old Fathom gives it back (the id of a `logic::giant::Gift`).
+    Giant { gift: String },
 }
 
 impl Source {
@@ -130,6 +132,7 @@ impl Source {
                 "Comes with your {}",
                 Instrument::from_key(instrument).map_or("instrument", |i| i.name())
             ),
+            Source::Giant { .. } => "Old Fathom gives it back".into(),
             Source::Deed { deed } => {
                 let of = crate::logic::deeds::read_marker(&format!("deed/{deed}"));
                 of.map_or_else(
@@ -359,6 +362,7 @@ mod tests {
                 Source::Sounding { .. } => "sounding",
                 Source::Instrument { .. } => "instrument",
                 Source::Deed { .. } => "deed",
+                Source::Giant { .. } => "giant",
             };
             *count.entry(k).or_default() += 1;
         }
@@ -400,6 +404,10 @@ mod tests {
                 }
                 Source::Sounding { depth } => {
                     assert!(crate::logic::sounding::MILESTONES.contains(depth))
+                }
+                Source::Giant { gift } => {
+                    let g = crate::logic::giant::Gift::from_id(gift);
+                    assert_eq!(g.and_then(|g| g.furnishing()), Some(f.key.as_str()))
                 }
                 _ => {}
             }

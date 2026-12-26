@@ -2565,7 +2565,8 @@ impl Game {
                     .iter()
                     .find(|m| m.reward == compendium::Reward::Title(id))
                     .map(|m| format!("{} {}", m.metric.name(), m.target()))
-                    .or_else(|| crate::logic::minis::title_from(id));
+                    .or_else(|| crate::logic::minis::title_from(id))
+                    .or_else(|| crate::logic::giant::title_from(id));
                 if have {
                     out.push((
                         compendium::title_name(id).unwrap_or(id).to_owned(),

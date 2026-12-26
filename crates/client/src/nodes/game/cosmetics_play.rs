@@ -81,7 +81,12 @@ impl Game {
         let got = crate::logic::lend::lend(
             self,
             |g| &mut g.character,
-            |g, c| cosmetic_catalog::claim_earned(g.account(), c),
+            |g, c| {
+                if crate::logic::giant::sync(g.account(), c) {
+                    g.econ_mark_dirty();
+                }
+                cosmetic_catalog::claim_earned(g.account(), c)
+            },
         );
         if got.is_empty() {
             return Vec::new();

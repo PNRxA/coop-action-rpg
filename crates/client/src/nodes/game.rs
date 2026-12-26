@@ -46,6 +46,7 @@ mod econ_selftest;
 mod foe_physics;
 mod frontend;
 mod frontend_selftest;
+mod giant_pay;
 mod hints;
 mod host_window;
 mod interact;

@@ -27,7 +27,7 @@ impl Game {
         let worn = c.named_worn();
         for s in SetId::ALL.into_iter().map(Some).chain([None]) {
             out.push(Entry::header(match s.map(|s| (s, worn.count(s))) {
-                None => "Only in darker worlds".to_owned(),
+                None => "In no set".to_owned(),
                 Some((s, 0)) => s.name().to_owned(),
                 Some((s, n)) => format!("{} - {n} worn", s.name()),
             }));

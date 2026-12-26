@@ -47,6 +47,7 @@ pub mod first_look;
 pub mod flash;
 #[cfg(test)]
 mod foes_dodged;
+pub mod giant;
 pub mod gift;
 pub mod hands;
 pub mod hints;

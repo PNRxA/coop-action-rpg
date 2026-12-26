@@ -890,6 +890,7 @@ impl Game {
         let Some(dealt) = dealt else {
             return false;
         };
+        s.named.fight.owe(hit.owed);
         // What the blow was before the assist option, for what it teaches and what thorns return.
         let full = if hit.eased {
             godot_print!("[assist] {harm:?}: {} -> {dealt}", hit.after_shell);
