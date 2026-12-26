@@ -20,7 +20,7 @@ use crate::logic::kit::data::StatusKind;
 use crate::logic::kit::kit;
 use crate::logic::math::{Rect, V2};
 use crate::logic::movement::AttackDir;
-use crate::logic::named::fight::{self, Blow, Body, Fighter, sign};
+use crate::logic::named::fight::{self, Blow, Body, Caught, Fighter, sign};
 use crate::logic::named::source::{self, Source};
 use crate::logic::named::{self, Power, SetId, Worn};
 use crate::nodes::audio;
@@ -294,22 +294,24 @@ impl Game {
         }
     }
 
-    /// We struck a shot of `kind` out of the air: the Deep Pockets keep it.
-    pub(super) fn named_pockets(&mut self, s: &mut Session, kind: u8) {
+    /// We struck a shot out of the air: whether the Deep Pockets keep it.
+    pub(super) fn named_pockets(&mut self, s: &mut Session, c: Caught) -> bool {
         // (A wave along the floor fits into no pocket.)
-        let fits = crate::logic::enemy_ai::projectile_def(kind).is_some_and(|d| !d.ground);
+        let fits = crate::logic::enemy_ai::projectile_def(c.kind).is_some_and(|d| !d.ground);
         let w = s.named.worn;
-        if fits && s.named.fight.pocket(&w, kind) {
+        let kept = fits && s.named.fight.pocket(&w, c);
+        if kept {
             godot_print!("[named] pocketed ({})", s.named.fight.pocketed());
             audio::play(ev::ITEM);
         }
+        kept
     }
 
     /// Everything in the Deep Pockets flies at the nearest foes, each at another as far as there are some.
     fn named_turn_out(&mut self, s: &mut Session) {
         let w = s.named.worn;
-        let kinds = s.named.fight.turn_out(&w);
-        if kinds.is_empty() {
+        let caught = s.named.fight.turn_out(&w);
+        if caught.is_empty() {
             return;
         }
         let from = s.player.bind().chest();
@@ -321,14 +323,17 @@ impl Game {
             .filter(|p| (*p - from).length() <= fight::POCKET_REACH)
             .collect();
         foes.sort_by(|a, b| (*a - from).length().total_cmp(&(*b - from).length()));
-        godot_print!("[named] Deep Pockets: {} back", kinds.len());
+        godot_print!("[named] Deep Pockets: {} back", caught.len());
         Self::named_say(s, sign::POCKETS, from, [1.0, 0.0]);
-        for (i, kind) in kinds.into_iter().enumerate() {
+        for (i, c) in caught.into_iter().enumerate() {
             // (One above the other, or they would be one shot to look at.)
             let at = from - V2::new(0.0, 6.0 * i as f32);
             let to = (!foes.is_empty()).then(|| foes[i % foes.len()]);
-            if let Some(seq) = Self::enc_throw(s, kind, at, to) {
+            if let Some(seq) = Self::enc_throw(s, c.kind, at, to) {
                 s.named.given.push(seq);
+                if c.timed {
+                    self.deeds_deflected(s, seq, EntityId(c.owner));
+                }
             }
         }
         let old = s.named.given.len().saturating_sub(4 * fight::POCKETS);
