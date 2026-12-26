@@ -26,13 +26,13 @@ pub fn by_act() -> Vec<(u8, Vec<&'static CosExtra>)> {
 /// An act and the companions whose home it is.
 pub type Act = (u8, Vec<&'static CosExtra>);
 
-/// The acts as the tab shows them, one to a row; one with two companions at most shares its row with
-/// the next if that has no more than three (there is room for five rows).
+/// The acts as the tab shows them, one to a row; two after each other with three companions at most
+/// share one (there is room for five rows, and for seven companions in each).
 pub fn act_rows() -> Vec<Vec<Act>> {
     let mut rows: Vec<Vec<Act>> = Vec::new();
     for act in by_act() {
         match rows.last_mut() {
-            Some(r) if r.len() == 1 && r[0].1.len() <= 2 && act.1.len() <= 3 => r.push(act),
+            Some(r) if r.len() == 1 && r[0].1.len() <= 3 && act.1.len() <= 3 => r.push(act),
             _ => rows.push(vec![act]),
         }
     }
@@ -227,7 +227,7 @@ mod tests {
         let acts = by_act();
         assert_eq!(
             acts.iter().map(|(a, _)| *a).collect::<Vec<_>>(),
-            [1, 2, 3, 4, 5, 6]
+            [1, 2, 3, 4, 5, 6, 7]
         );
         let n: usize = acts.iter().map(|(_, l)| l.len()).sum();
         assert_eq!(n, catalog().companions.len());

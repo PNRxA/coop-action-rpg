@@ -131,6 +131,8 @@ pub const DYE_CATALOG: &[Dye] = &[
     mk_dye("coral_rust", "Coral Rust", 208, 110, 88, Craft),
     // The Plumbless (act 6): the act's quest dye.
     mk_dye("first_dusk", "First Dusk", 186, 132, 206, Quest),
+    // The Eaves (act 7): the act's quest dye.
+    mk_dye("first_morning", "First Morning", 226, 208, 238, Quest),
     // The challenges' glint shelf.
     mk_dye("tallowlight", "Tallowlight", 255, 234, 158, Challenge(60)),
     mk_dye("wickblue", "Wickblue", 96, 132, 236, Challenge(60)),
@@ -247,7 +249,7 @@ mod tests {
     #[test]
     fn looks_have_prices() {
         let all = all_looks();
-        assert_eq!(all.len(), 10 + 10 + 8 + 5 + 8 + 18 + 18);
+        assert_eq!(all.len(), 10 + 10 + 8 + 5 + 8 + 21 + 21);
         // A forged look costs by the level of the weapon it belongs to.
         assert!(look_price(Slot::Weapon, 47) > look_price(Slot::Weapon, 35));
         assert!(look_price(Slot::Weapon, 8) > look_price(Slot::Weapon, 1));

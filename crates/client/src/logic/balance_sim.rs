@@ -784,8 +784,8 @@ fn gear_power(
 fn forged_gear_is_strong_not_invincible() {
     let farms = farms();
     // The level each tier is met at, the levels of the printed table, the skill cap's zones.
-    let levels = [5u16, 15, 20, 30, 38, 45, 50, 55, 60, 65];
-    let print = [5u16, 15, 30, 45, 55, 60, 65];
+    let levels = [5u16, 15, 20, 30, 38, 45, 50, 55, 60, 65, 68, 72];
+    let print = [5u16, 15, 30, 45, 55, 60, 65, 68, 72];
     let check = |level: u16| -> String {
         let farm = farms.iter().rev().find(|f| f.level <= level).expect("farm");
         let hp = model::enemy_hp(&farm.kinds, level);
@@ -820,15 +820,19 @@ fn forged_gear_is_strong_not_invincible() {
                 let (kill, live) = (p[0] / typical[0], p[1] / typical[1]);
                 // (A tier the character has outgrown may fall back a little.)
                 let current = model::forged_for(level).is_some_and(|s| s.level == set.level);
-                // (One as new in a zone more than ten levels over it: a little more.)
-                let far = level > 58 && level > set.made.max(SIM_MAX) + 10;
-                let least = match (current, far) {
+                // (One as new in a zone more than ten levels over it: a little more, over twenty more still.)
+                let over = level.saturating_sub(set.made.max(SIM_MAX));
+                let least = match (current, over) {
                     (true, _) => 1.35,
-                    (false, false) => 1.3,
-                    (false, true) => 1.2,
+                    (false, 0..=10) => 1.3,
+                    (false, 11..=20) => 1.2,
+                    (false, _) => 1.1,
                 };
                 assert!((least..=2.0).contains(&kill), "{at}: kills x{kill:.2}");
-                assert!((1.8..=2.6).contains(&live), "{at}: hits x{live:.2}");
+                // (Beyond the Plumbless a hair more: the tables may not fall behind the last tier's on the
+                // curve, `forged_tables_hold_the_stats_of_their_level`, and typical gear does by then.)
+                let most = if level > 66 { 2.65 } else { 2.6 };
+                assert!((1.8..=most).contains(&live), "{at}: hits x{live:.2}");
                 if let Some(l) = last {
                     let (kill, live) = (p[0] / l[0], p[1] / l[1]);
                     assert!(kill >= 1.03, "{at}: kills x{kill:.2} of the last tier");
@@ -1039,6 +1043,7 @@ fn keeps_pace(what: &str, family: [WeaponClass; 3], slowest: impl Fn(usize, u16)
         (50, 5),
         (56, 5),
         (62, 6),
+        (70, 7),
     ] {
         let (blade, mean, ranged) = class_dps(level, tier, family);
         let vs = |m: f64| ranged.map(|d| m / d);
@@ -1706,13 +1711,7 @@ fn darker_worlds_are_hard_not_hopeless() {
     assert!(before.0 > usual.0 && before.1 < usual.1 * 0.8, "{before:?}");
     for (key, _, _) in model::bosses() {
         let hp = f64::from(super::enemy_ai::catalog().by_name(&key).unwrap().hp);
-        let zone = match key.as_str() {
-            "colossus" => "shardcrown_arena",
-            "kilnwraith" => "wraith_arena",
-            "soughmother" => "sough_arena",
-            "falselight" => "false_harbour",
-            _ => "great_balance",
-        };
+        let zone = super::balance::arena(&key);
         for n in 0..=DARKEST {
             let level = foe_level_at(zone, n);
             let scaled = super::enemy_ai::catalog()
@@ -1770,7 +1769,7 @@ fn dressed_against(
 fn named_gear_is_a_step_sideways() {
     use super::named::{SetId, pieces};
     let farms = farms();
-    let levels = [15u16, 30, 45, 60];
+    let levels = [15u16, 30, 45, 60, 70];
     let rows: Vec<(String, f64, f64)> = std::thread::scope(|s| {
         let runs: Vec<_> = levels
             .map(|level| {

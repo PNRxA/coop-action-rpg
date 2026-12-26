@@ -190,7 +190,7 @@ A piece of gear gives **base x rarity x level curve + affixes** (`Item::stats`,
 - **Base** is the item's table; `ItemDef::base_level` says which item level it is written for: 1
   for looted gear (`ITEM_DB`), the level it is worn at for forged gear (`req` in
   `godot/data/professions.json`), or the level it is made at where that is higher (`level`: Starhung,
-  worn at 50, made at 58; `ItemDef::made_at`).
+  worn at 50, made at 58; Daybright at 66; `ItemDef::made_at`).
 - **Level curve**: 1 + 6% per item level, *relative to the base level*: `(100 + 6 x (ilvl - 1)) /
   (100 + 6 x (base_level - 1))`. So a level counts once. A forged piece gives exactly its table
   at its own level; new gear (weapons too) should follow the same rule.
@@ -262,13 +262,41 @@ and Defence without a ceiling.
 | 65 | Tidewrought, best | - | 1.3 | - | 20.0 | - | 3.03 | - | 3.15 |
 | 65 | Starhung | - | 2.1 | - | 15.7 | - | 1.87 | - | 2.46 |
 | 65 | Starhung, best | - | 1.2 | - | 22.1 | - | 3.30 | - | 3.48 |
+| 68 | typical | - | 4.2 | - | 6.2 | - | 1.00 | - | 1.00 |
+| 68 | best loot | - | 2.4 | - | 12.9 | - | 1.71 | - | 2.07 |
+| 68 | Tempered | - | 3.0 | - | 12.3 | - | 1.39 | - | 1.98 |
+| 68 | Tempered, best | - | 1.6 | - | 17.6 | - | 2.67 | - | 2.84 |
+| 68 | Cinderforged | - | 2.8 | - | 12.7 | - | 1.52 | - | 2.04 |
+| 68 | Cinderforged, best | - | 1.5 | - | 17.9 | - | 2.86 | - | 2.88 |
+| 68 | Galeborn | - | 2.6 | - | 13.2 | - | 1.62 | - | 2.12 |
+| 68 | Galeborn, best | - | 1.4 | - | 18.6 | - | 2.93 | - | 2.99 |
+| 68 | Tidewrought | - | 2.5 | - | 13.8 | - | 1.68 | - | 2.22 |
+| 68 | Tidewrought, best | - | 1.4 | - | 19.3 | - | 3.02 | - | 3.10 |
+| 68 | Starhung | - | 2.2 | - | 15.2 | - | 1.87 | - | 2.44 |
+| 68 | Starhung, best | - | 1.3 | - | 21.2 | - | 3.29 | - | 3.41 |
+| 68 | Daybright | - | 2.1 | - | 16.2 | - | 1.99 | - | 2.61 |
+| 68 | Daybright, best | - | 1.2 | - | 23.0 | - | 3.51 | - | 3.69 |
+| 72 | typical | - | 4.3 | - | 6.0 | - | 1.00 | - | 1.00 |
+| 72 | best loot | - | 2.4 | - | 12.6 | - | 1.75 | - | 2.09 |
+| 72 | Tempered | - | 3.2 | - | 11.6 | - | 1.35 | - | 1.93 |
+| 72 | Tempered, best | - | 1.7 | - | 16.7 | - | 2.59 | - | 2.77 |
+| 72 | Cinderforged | - | 2.9 | - | 12.0 | - | 1.47 | - | 2.00 |
+| 72 | Cinderforged, best | - | 1.5 | - | 17.0 | - | 2.78 | - | 2.83 |
+| 72 | Galeborn | - | 2.7 | - | 12.4 | - | 1.57 | - | 2.07 |
+| 72 | Galeborn, best | - | 1.5 | - | 17.6 | - | 2.85 | - | 2.93 |
+| 72 | Tidewrought | - | 2.6 | - | 13.0 | - | 1.63 | - | 2.16 |
+| 72 | Tidewrought, best | - | 1.5 | - | 18.2 | - | 2.94 | - | 3.03 |
+| 72 | Starhung | - | 2.4 | - | 14.2 | - | 1.82 | - | 2.37 |
+| 72 | Starhung, best | - | 1.3 | - | 20.0 | - | 3.20 | - | 3.33 |
+| 72 | Daybright | - | 2.2 | - | 15.3 | - | 1.94 | - | 2.55 |
+| 72 | Daybright, best | - | 1.3 | - | 21.7 | - | 3.41 | - | 3.61 |
 
-Levels 60 and 65 came later (no "before"): there a forged set counts as new, tiers II to V at item level 50 (the most a
-Combat level makes), Starhung at 58, "best" ten levels over that.
+Levels 60 and up came later (no "before"): there a forged set counts as new, tiers II to V at item level 50 (the most a
+Combat level makes), Starhung at 58, Daybright at 66, "best" ten levels over that.
 
 `forged_gear_is_strong_not_invincible` (`logic/balance_sim.rs`) holds every tier, weapon class
 and level to it: a current tier kills 1.35-2 times as fast as typical gear of the level and
-class and takes 1.8-2.6 times as many hits, each tier beats the last, and the best a forge can
+class and takes 1.8-2.6 times as many hits (2.65 above level 66), each tier beats the last, and the best a forge can
 make stays under 4.3 and 4.8 times; `forged_tables_hold_the_stats_of_their_level` holds the
 tables to the rule.
 
@@ -309,7 +337,7 @@ tables to the rule.
   **Drawtight** pulls them together. Censer: coals leave burning ground; **Flare-up** sets it all off.
   Foes they hit are **limned**: the next blow that isn't a focus's (a friend's, or any ability) does 60 % more and cools the
   caster. Details: [MAGIC.md](MAGIC.md).
-- **Relics** (`godot/data/relics.json`, 47; the Galewell's six: Stormcrest Quill (a second air
+- **Relics** (`godot/data/relics.json`; the Galewell's six: Stormcrest Quill (a second air
   dash and +30% airborne damage for less Max HP), Soughing Gill (kindle while airborne), Galeglass
   Lens (gusts and inhales barely move you), Cairn Heart (Defence and thorns, slower), Shrike Talon
   (haste after kills, harder crits), Lantern-Line Knot (a co-op aura of Defence and regen, fast
@@ -320,7 +348,10 @@ tables to the rule.
   for less Defence); the Plumbless' six: Plumb Bob (far more damage while light in a hollow or falling fast in a heavy one),
   Loose Thread (hollows and Lodehulks hardly weigh you down), Lead Heart (Defence and shove, slower), Star-Glass
   Loupe (more gems, materials and gear), Even Scale (a little of everything), Eye of the Counterpoise (harder hits when nearly
-  out, shells, a lethal-blow save)): passive equippables in relic slots that grow with
+  out, shells, a lethal-blow save); the Eaves' six: Wake Taper (far more damage while you stand in a light), Dust Cloth (what
+  foes leave on you wears off in half the time), Pin Cushion (thorns), Bellman's Beat (every 4 s it taps, with the
+  quarterjacks: what you strike from 0.3 s before to 0.4 s after does 60 % more), Landing Light (a co-op aura of Defence, fast
+  and strong revives), Night-Light (shells, stronger Hearthmend, more damage in a light)): passive equippables in relic slots that grow with
   Total level (1 at the start, 5 at Total 240): more kindle per hit, a second air dash,
   full-health waves, thorns, coin magnet, longer i-frames, crit heals, airborne damage, faster
   revives, on-hit burn / chill / poison, shells, a lethal-blow save and more. Copies stack per
@@ -676,6 +707,12 @@ strength comes from gear (its drops reach item level 60).
 Plumbless trophies), made at item level 58, the scythe from the note the story pays for the Counterpoise. The
 Plumbless' zones run to level 66, its drops to item level 68, and upgrades from item level 59 take Starlead Bars. The last levels
 before the cap pay far more for a bounty (`reward_coins_late`): they stand for every zone beyond it.
+
+**Act 7 gear**: Daybright arms and armour (Combat 50, Anvilwork 50, forge; waxed heartwood, beeswort, bone buttons and
+trophies of the Eaves), made at item level 66: what the level curve makes of Starhung there and a percent or two more
+(a set that is new kills at most twice as fast as typical gear of the level, so there is no room for a bigger step). The scythe comes from
+the note and needs a key of the Caretaker's. The Eaves' zones run to level 74, its drops to item level 76, and
+upgrades from item level 67 take Waxed Heartwood.
 
 ## Shared co-op combat
 

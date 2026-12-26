@@ -245,6 +245,11 @@ pub enum EffectKind {
     /// falling hard in a heavy one); less of a heavy weight.
     WeightDamagePct,
     WeightWardPct,
+    /// The Eaves' relics: more damage while standing in a light (`logic/daylight.rs`), and for
+    /// what is struck on the beat (`relic::on_beat`); what foes leave on you wears off sooner.
+    LightDamagePct,
+    BeatDamagePct,
+    StatusShedPct,
     /// Haste for this many tenths of a second after each kill you land.
     KillHaste,
     // ---- Skill-tree effects (`skills.json`; relics may use them too) ----

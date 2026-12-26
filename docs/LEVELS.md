@@ -271,6 +271,16 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   its foot, two room-gated halls (a lodehulk under a hung tower in a heavy strip; a turning hollow in
   the second); the Great Balance (66) the Counterpoise, the whole arena a `scale` hollow, six dormant
   minions, a shrine by the light shaft outside.
+  Round 6, the Eaves (it lies over everything): the Long Rope (67) five floors one over the other with the rope
+  through all of them; a still shaft, one by the clock, a wakelamp over a pit five deep, two shafts that take turns, a
+  relay of lamps; dustkins from the start, dousers from the third floor on, a shrine there; the Landing (68, the rest stop:
+  waypoint, shrine, camp-fire, Nan) no fights; the Covered Rooms (69) an armchair, a dining table and a bed, each as big as a house with a
+  lamp in its hollow: swathes among the sheeted things, dustkins, a pincushion on the table and one on the bed; the Rafter Walk (70) a shrine at
+  its near end, then a sweeping shaft, three lamps on pegs (over them an old high road by the clock, with a chest) and two shafts that meet in the middle, castors on the beams, dousers by
+  the last lamp, nets under every gap, and at the foot of the third beam's post a secret wall to the Lumber Room (71, two
+  chests on its shelves); the Clock Case (72) up the inside of a clock: by the clock, by lamp, up along with a shaft that swings, a
+  shrine behind the dial, then two room-gated halls of works with quarterjacks in pairs, and a cupboard behind a false board; the Last Shutter
+  (74) the Caretaker, three wakelamps in the arena, a shrine outside.
 
 ### Rest points
 
@@ -316,6 +326,7 @@ Wreckers' Row (130,31). Stretches under 100 tiles are left out:
 | Riggers' Rest, Upside Row, Slack Lines | - | 186 / 7 |
 | Slack Lines, Long Plumb | - | 227 / 11 |
 | Long Plumb, Great Balance | - | 176 / 13 |
+@REST@
 
 Side zones, which no main quest needs:
 
@@ -325,8 +336,9 @@ Side zones, which no main quest needs:
 | Prism Chimney, Echoing Pools, Geode Hollow | 137 / 9 | same |
 | Lantern Quay, Tidelocks, Wreckers' Row, Pearl Cellar, back up, Bell Deeps | 558 / 18 | 162 / 5 + 396 / 13 |
 | Slack Lines, the Assay and back | - | 366 / 4 |
+@SIDE@
 
-(The Pearl Cellar and Assay trips are optional and stay long. The Ember
+(The Pearl Cellar, Assay and Lumber Room trips are optional and stay long. The Ember
 Vault and the Hushed Reliquary are on the main quests, so they are in the first table. The Ivy
 Cistern has its own waypoint.)
 
@@ -389,6 +401,7 @@ ways and says how far each level floor is from them.
 | The Slack Lines (62) | The Linewalker | (9,51) | the practice cellar, west | 26 | 351 |
 | The Assay (63) | The Assayer | (45,33) | the hall itself | 51 | its own room |
 | The Long Plumb (64) | Deadweight | (56,14) | the winding room off the first shaft | 21 | 325 |
+@MINI@
 
 (The Ferrymaster and the Assayer are the ordinary foes of rooms made for them.)
 
@@ -437,6 +450,9 @@ level's header with `// barrier-ok: <gate id> <reason>`. There are none today.
 | False Harbour | `D` (4,29) | the Falselight down | the Plumbless (act 6) |
 | Long Plumb | `gate0` (88,84), `gate1` (32,108) | room clear, or from their far side | the second hall; the Great Balance |
 | Great Balance | `gate0` (27,35) boss | open but for the fight | seals the Counterpoise's arena |
+| Great Balance | `gate1` (73,35) | the Counterpoise down | the Long Rope (act 7) |
+| Clock Case | `gate0` (83,34), `gate1` (57,60) | room clear, or from their far side | the second hall; the Last Shutter |
+| Last Shutter | `gate0` (27,35) boss | open but for the fight | seals the Caretaker's arena |
 | Trial rooms | `gate trial=<n>` | 0: the run starts; n: lock n | the run's next stretch |
 
 Gates, levers included, shut again in a new session. So each one also opens from its far side (a
@@ -474,6 +490,7 @@ same all the way, also for a new character who travels to a friend in the last a
 | 4: Galewell | the same; updrafts are part of the place | the same, Stormcrest Quill (another second air dash) |
 | 5: Slackwater | the same; everyone floats and rides the tide | the same |
 | 6: the Plumbless | the same; a light hollow carries everyone 7 tiles up, a turning one does so by turns, a heavy one makes it 2 | the same |
+| 7: the Eaves | the same; dust holds everyone while a light is on it, and a lamp burns long enough for one alone | the same |
 | Co-op travel, any zone | the same | nothing: it may be a character minutes old |
 | Trials, lodgings, the Sounding | the same | nothing |
 
@@ -487,7 +504,7 @@ trial its bell, altar or last plates, in a lodging the door, in a Sounding room 
 
 - `every_entrance_leads_home`: following the exits, every arrival, shrine and `P` comes to a waypoint.
 - `every_way_can_be_walked_back`: from every entrance to every other exit of the zone. The only ones
-  that can't are the boss doors of the Shardcrown Arena, the Great Kiln, the Soughing Throat and the False Harbour, and
+  that can't are the boss doors of the Shardcrown Arena, the Great Kiln, the Soughing Throat, the False Harbour and the Great Balance, and
   the Cinder Lift's gate from the hub's side.
 
 A failure names the zone, a cell of the pocket, how far one gets and the gates that stay shut.
@@ -665,7 +682,7 @@ members in other zones — you arrive at that zone's waypoint (or shrine) and, o
 `ZoneWelcome` tells where they stand, right next to them. Shrines offer Rest and the ally
 travel. A zone has one shrine at most: arriving at an ally, quests and the rest itself look for
 *the* shrine of the zone. Current waypoints: Lanternrest, Glimmerdeep Hall, Ivy Cistern, Geode Hollow,
-Cinderworks Gate, Cinder Lift, Windbreak Gallery, Lantern Quay, Riggers' Rest.
+Cinderworks Gate, Cinder Lift, Windbreak Gallery, Lantern Quay, Riggers' Rest, the Landing.
 
 Exploration moments — first visit to a zone, a secret wall found, a waypoint lit, a lever
 pulled — each go through one call site, `Game::on_discovery(Discovery::…, id)` in

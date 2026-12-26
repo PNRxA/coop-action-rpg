@@ -424,7 +424,7 @@ fn no_slash_is_a_far_hit() {
     // Longest side slash the controller allows, charged, from the feet's middle.
     let reach = 2.0 + 30.0 * 2.0 * MoveParams::default().heavy_reach;
     assert!(reach + 5.0 < FAR, "{reach}");
-    assert_eq!(RANGED_LOOKS.count(), 24);
+    assert_eq!(RANGED_LOOKS.map(|r| r.count()), [24, 3]);
 }
 
 /// Light shots stagger a boss by their share of a blow: two arrows are one.
