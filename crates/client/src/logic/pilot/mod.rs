@@ -1495,6 +1495,11 @@ impl Pilot {
             .position(|e| e.from == cur)
             .unwrap_or(0);
         self.mover.plan.drain(..i.min(self.mover.plan.len()));
+        if nav.is_lit()
+            && let Some(k) = self.by_light(v, nav, cur)
+        {
+            return (k, false);
+        }
         // Walk along the floor to the next take-off.
         let next = self.mover.plan.iter().position(|e| !e.is_walk());
         let mut k = Keys::default();
@@ -1569,6 +1574,53 @@ impl Pilot {
         }
         self.watch_stuck(v, nav, cur, dt);
         (k, false)
+    }
+
+    /// Over dust that comes and goes: strikes the cap off a lamp it stands beside, waits where the route
+    /// says a light has to come first, and looks again before it steps where there may be nothing any more.
+    fn by_light(&mut self, v: &View, nav: &mut Nav, cur: (i32, i32)) -> Option<Keys> {
+        let mut k = Keys::default();
+        if let Some(lamp) = nav.cap_beside(v.feet) {
+            let dx = lamp.x - v.feet.x;
+            if dx.abs() > 4.0 && f32::from(v.facing) * dx < 0.0 {
+                k.x(dx.signum());
+            } else if self.swing_t <= 0.0 && !v.swinging {
+                k.attack = true;
+                self.swing();
+            }
+            self.mover.stuck_t = 0.0;
+            return Some(k);
+        }
+        let run = f64::from(self.params.run_speed.max(60.0));
+        for i in 0..self.mover.plan.len() {
+            let e = self.mover.plan[i];
+            let x = if e.is_walk() {
+                nav::spot_feet(e.from).x
+            } else {
+                e.x
+            };
+            let dx = x - v.feet.x;
+            if v.clock + f64::from(dx.abs()) / run < e.after {
+                // To where one waits, and then wait.
+                if dx.abs() > 3.0 {
+                    k.x(dx.signum());
+                }
+                self.mover.stuck_t = 0.0;
+                self.mover.replan_t = self.mover.replan_t.max(0.5);
+                return Some(k);
+            }
+            if e.from == cur && !nav.holds(&e, v.clock) {
+                // Too late for this one.
+                self.mover.plan.clear();
+                self.mover.replan_t = 0.0;
+                self.mover.stuck_t = 0.0;
+                return Some(k);
+            }
+            if !e.is_walk() {
+                break;
+            }
+        }
+        None
     }
 
     /// In deep water: make for the route's next real floor. The surface carries us, so the only
@@ -1733,7 +1785,9 @@ mod tests {
         let mut bare = z.clone();
         bare.objects
             .retain(|o| !matches!(o.kind, crate::logic::zone::ObjKind::Platform { .. }));
-        let c = Collider::new(&bare);
+        let plain = Collider::new(&bare);
+        let mut c = plain.clone();
+        let mut day = crate::logic::daylight::Daylight::new(z);
         let tides = crate::logic::tide::tides(z);
         let hollows = crate::logic::weight::hollows(z);
         let mut nav = Nav::new(z, params, &[]);
@@ -1753,6 +1807,11 @@ mod tests {
             let at = V2::new(x, feet);
             ctl.water = crate::logic::tide::water_at(&tides, at, f64::from(t), 0.0);
             ctl.weight = crate::logic::weight::weight_at(&hollows, at, f64::from(t), None);
+            if !day.is_empty() {
+                day.tick(dt, f64::from(t), |l| l.wakes(at));
+                nav.see_lamps(&day);
+                c.relight(&plain, &day);
+            }
             let v = View {
                 swimming: ctl.water.deep() && !on_floor,
                 t,
@@ -1987,6 +2046,27 @@ mod tests {
             let (from, to) = (z.exit('1').unwrap().arrival, z.exit('2').unwrap().arrival);
             let (ok, at, st) = walk(&z, from, to, 200.0);
             assert!(ok, "{id}: stuck at {at:?} (wanted {to:?}), {st:?}");
+        }
+    }
+
+    fn dust_room() -> ZoneDef {
+        ZoneDef::parse(include_str!("../../../../sim/tests/data/dust_room.zone")).unwrap()
+    }
+
+    /// Up a still shaft, over a clocked one's ledges, across in a lamp's light and beside a sweeping one: there
+    /// and back.
+    #[test]
+    fn the_pilot_crosses_on_dust() {
+        let z = dust_room();
+        let on = |cell: (i32, i32)| crate::logic::zone::cell_feet(cell.0, cell.1);
+        let chest = on((8, 5));
+        let stops = [z.spawn, chest, on((40, 14)), on((79, 14)), on((125, 14))];
+        for (a, b) in stops.iter().zip(&stops[1..]) {
+            for (from, to) in [(a, b), (b, a)] {
+                let (ok, at, st) = walk(&z, *from, *to, 90.0);
+                println!("{from:?} -> {to:?}: {ok} at {at:?} {st:?}");
+                assert!(ok, "{from:?} to {to:?}: stuck at {at:?}, {st:?}");
+            }
         }
     }
 

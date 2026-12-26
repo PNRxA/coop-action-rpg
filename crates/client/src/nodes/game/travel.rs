@@ -206,7 +206,7 @@ pub(super) struct Felt {
     logged: u8,
 }
 
-/// The route bot's plan for a zone with water or hollows.
+/// The route bot's plan for a zone with water, hollows or daylight.
 struct PlannedRoute {
     zone: String,
     closed: Vec<(i32, i32)>,
@@ -3043,7 +3043,7 @@ fn ally_targets(s: &Session) -> Vec<(String, String, PlayerId)> {
     out
 }
 
-/// The route bot in a zone with water or hollows (`--route-planned`: in any): to the exit's arrival
+/// The route bot in a zone with water, hollows or daylight (`--route-planned`: in any): to the exit's arrival
 /// point (over a lever, if a gate it opens bars the way) as the pilot would go, riding the tides and
 /// waiting for a hollow's turn. `None`: not such a zone, or
 /// already at the exit (the simple walk does the last steps).
@@ -3056,7 +3056,7 @@ fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
         .zone
         .props
         .as_ref()
-        .filter(|p| plan || p.has_water() || p.has_hollows())?;
+        .filter(|p| plan || p.has_water() || p.has_hollows() || p.daylight().is_some())?;
     let closed = props.closed_gate_cells();
     let (feet, vel, on_floor, swimming, facing, params) = {
         let p = s.player.bind();
@@ -3132,6 +3132,9 @@ fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
         go: Some((p.lever.unwrap_or(goal), 8.0)),
         ..Default::default()
     };
+    if let Some(d) = props.daylight() {
+        p.nav.see_lamps(&d.day);
+    }
     let k = p.pilot.tick(&view, &mut p.nav, &order);
     let was = std::mem::replace(&mut p.held, k);
     r.t += dt;
