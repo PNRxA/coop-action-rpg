@@ -76,6 +76,35 @@ pub struct Look {
     pub spot_tone: Tone,
 }
 
+impl Look {
+    /// Only its tones: for a photo's weather where the settings have no air.
+    pub fn bare(&self) -> Self {
+        Self {
+            shade: 0.0,
+            grade: 0.6,
+            low: [1.0; 3],
+            high: [1.0; 3],
+            sat: 1.0,
+            haze: 0.0,
+            mist: 0.0,
+            ground: 0.0,
+            shafts: 0.0,
+            motes: 0.0,
+            drips: 0.0,
+            insects: 0.0,
+            depth: 0.0,
+            edges: 0.0,
+            glow: 0.0,
+            banks: 0.0,
+            streaks: 0.0,
+            heat: 0.0,
+            ash: 0.0,
+            spot: 0.0,
+            ..self.clone()
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Mount {
@@ -575,14 +604,24 @@ impl LightMap {
 
     /// How lit a place is, 0 to 1 (0 outside the map).
     pub fn light_at(&self, p: V2) -> f32 {
+        let [r, g, b, _] = self.read(p);
+        f32::from(r.max(g).max(b)) / 255.0
+    }
+
+    /// The bytes of the cell a place lies in (0 outside the map).
+    pub fn read(&self, p: V2) -> [u8; 4] {
         let d = p - self.origin;
         let (x, y) = ((d.x / Self::CELL).floor(), (d.y / Self::CELL).floor());
         if x < 0.0 || y < 0.0 || x >= Self::W as f32 || y >= Self::H as f32 {
-            return 0.0;
+            return [0; 4];
         }
-        let i = (y as usize * Self::W + x as usize) * 4;
-        let top = self.bytes[i..i + 3].iter().copied().max().unwrap_or(0);
-        f32::from(top) / 255.0
+        self.bytes.as_chunks::<4>().0[y as usize * Self::W + x as usize]
+    }
+
+    /// Takes over what another one shows.
+    pub fn copy(&mut self, other: &Self) {
+        self.origin = other.origin;
+        self.bytes.copy_from_slice(&other.bytes);
     }
 
     #[cfg(test)]

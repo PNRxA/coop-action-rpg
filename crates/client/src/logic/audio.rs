@@ -154,6 +154,10 @@ pub mod ev {
     pub const HOLLOW_LIGHT: &str = "hollow_light";
     pub const HOLLOW_HEAVY: &str = "hollow_heavy";
     pub const AMBIENCE_DUSK: &str = "ambience_dusk";
+    pub const WEATHER_RAIN: &str = "weather_rain";
+    pub const WEATHER_ASH: &str = "weather_ash";
+    pub const WEATHER_GLASS: &str = "weather_glass";
+    pub const WEATHER_DRAUGHT: &str = "weather_draught";
     // Polish round: cues that had no sound or borrowed an unrelated one.
     pub const TRADE_OPEN: &str = "trade_open";
     pub const TRADE_READY: &str = "trade_ready";
@@ -823,6 +827,18 @@ pub fn ambience_event(biome: &str) -> &'static str {
         "tide" => ev::AMBIENCE_TIDE,
         "dusk" => ev::AMBIENCE_DUSK,
         _ => ev::AMBIENCE_CAVE,
+    }
+}
+
+/// The loop of a weather over that bed (docs/WEATHER_AND_PHOTOS.md). Mist and spores make no sound.
+pub fn weather_event(kind: super::weather::Kind) -> Option<&'static str> {
+    use super::weather::Kind;
+    match kind {
+        Kind::Rain => Some(ev::WEATHER_RAIN),
+        Kind::Ash => Some(ev::WEATHER_ASH),
+        Kind::Glass => Some(ev::WEATHER_GLASS),
+        Kind::Draught => Some(ev::WEATHER_DRAUGHT),
+        Kind::Clear | Kind::Mist | Kind::Spores => None,
     }
 }
 
