@@ -258,7 +258,15 @@ impl Game {
         let trials = TrialKind::ALL.map(|k| RunId::new(k, 1, 20, 0).zone_id());
         let zones = match arg_value("--contrast-zones") {
             Some(z) => z.split(',').map(str::to_owned).collect(),
-            None => s.zone.world.zones.keys().cloned().chain(trials).collect(),
+            None => s
+                .zone
+                .world
+                .zones
+                .keys()
+                .cloned()
+                .chain(trials)
+                .chain([coop_sim::giant::ZONE.to_owned()])
+                .collect(),
         };
         if let Err(e) = std::fs::create_dir_all(&dir) {
             godot_error!("[contrast] {dir}: {e}");

@@ -106,7 +106,7 @@ pub fn ravels(crew: f32) -> usize {
 
 /// Seconds a winch takes with one at it who never lets go, and what more of them are worth.
 pub fn winch_secs(crew: f32) -> f32 {
-    24.0 + 3.0 * (crew - 1.0).clamp(0.0, 8.0)
+    24.0 + 6.0 * (crew - 1.0).clamp(0.0, 8.0)
 }
 
 pub fn turners(n: u8) -> f32 {

@@ -20,8 +20,8 @@ sinks. Until the next time.
 
 ## The place: the Lowest Landing
 
-The last thing on the wardens' line: a mooring of dressed slate two tiles thick, sixty wide, with nothing under it but evening. Edda Trice comes down for it with
-her toolbox. In the middle stands the **Low Lamp**; at either end a **winch**; hung slabs over it to climb on. A covered alcove on the west side has the shrine, where whoever fell
+The last thing on the wardens' line: a mooring of dressed slate two tiles thick, sixty wide, with nothing under it but evening. Edda Trice looks
+after the line down to it. In the middle stands the **Low Lamp**; at either end a **winch**; hung slabs over it to climb on. A covered alcove on the west side has the shrine, where whoever fell
 is back within seconds; no blow reaches in there.
 
 It is a room of its own like the Trials' halls (`godot/levels/landing/`), no place on the world map. One goes down by **the
@@ -105,3 +105,41 @@ sees a table of who did most. (Rules: `crates/client/src/logic/giant.rs`; handed
 - **A defeat** pays up to six tenths of the coins and XP of such a win, by how far its hold came down. It brings no gift and doesn't use up the day's first win.
 - **Darker worlds**: it is as much stronger as every boss, and the first win of a day may bring what those bring there.
 - **Deeds**: *Arms Wide*, *All of Its Pockets*, *Lamp-Bearers*, and a shuttered one ([DEEDS.md](DEEDS.md)).
+
+## How it is built (protocol 32)
+
+- **The rules** are `crates/sim/src/giant/` (no engine, no clock): `fight.rs` its course, `pose.rs` where its hands, its head and all one can stand on are, as a function of
+  the state, `crew.rs` how it grows, `calls.rs` the clock, `seen.rs` what a game shows between two messages.
+- **The zone** runs the fight (`crates/sim/src/zone_sim/giant.rs`). `GiantState` says how it stands: on every change, every two seconds, and in the
+  welcome. `GiantAct` asks (call, ring, take, set down, bring, turn, let go). `GiantNotice` goes to the whole world. What can be struck are foes of the archetype `part`
+  (ids 940 to 945; the ravels are 950 to 973): they don't think, the zone puts them where the pose has them.
+- **Blows** are settled by each game for its own player, by the hand it shows. What a hand does begins on a screen when the message comes, and a blow waits for the end of its warning:
+  a slow connection costs nobody their time to dodge. Flicked stones and falling masonry are shots of the zone like any foe's; the low waves are each game's own.
+- **A break**: a zone that breaks goes on from the last state. One that can't is quiet again, everybody is told, and whoever paid has the next call free. A fight that everybody
+  has left waits a minute and a half. If the server is gone, the game goes on with the fight alone, for the same pay.
+- **The picture** (`nodes/giant_view.rs`) is a cut-out of some hundred pieces, put together from the pose ([ASSETS.md](ASSETS.md)). `pose.rs` and `tools/artgen/redraw/fathom_*.py` have the same
+  numbers: change both.
+- **For everybody**: every warning is a red rim, marks on the floor that fill up, a sound and its caption. High contrast makes the marks solid, the colour of hazards
+  (Settings, Access) holds for them, the calm picture stops the swaying. Winches are held by one press, a lantern hands itself over at the lamp. Longer wind-ups hold for it, too, alone.
+
+## Measured
+
+By `--giant-bot`, which moves and is hurt like a player (a character of level 66; it climbs by a short cut):
+
+| Players | Gear | Time |
+|---|---|---|
+| 1 | usual | 11.8 min, four falls |
+| 1 | forged | 8.5 min |
+| 3 | usual | about 9 min |
+| 8 | usual | 8.1 min, 33 falls among them |
+
+The model party of the tests (`crates/sim/src/giant/tests.rs`) takes 9.5 min alone, 8.1 for two, 7.6 for eight and 6.9 for thirty; in the best gear there is 8.0 to 4.3.
+
+A step of the fight costs the server 8 us alone, 30 us with eight and 56 us with thirty players on the landing (mean of the dearest part; a release build, one core).
+
+## Tests
+
+- Smoke stages `giant-solo`, `giant-clock`, `giant-coop`, `giant-fall`, `giant-lost`, `giant-broken`, `giant-crowd` (`scripts/smoke.sh`).
+- The bot's flags are in `game/giant_bot.rs`. The zone's: `--giant-in=SECS` (it comes so soon after a call), `--giant-every=SECS` (its clock), `--giant-hold=X` (its
+  hold is so much weaker). Developer console: `tp lowest_landing`, `giant call|now|next|flare|out`, `fathom_pays`.
+- `cargo test --release -p coop-sim giant -- --ignored --nocapture a_step_of_the_fight_costs`
