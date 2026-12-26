@@ -721,7 +721,14 @@ impl Backdrop {
     /// The region's air before the far scenery (`nodes/atmosphere.rs`); `time`: by its clock.
     pub fn set_haze(&mut self, haze: super::atmosphere::Haze, time: f32) {
         if haze != self.haze {
-            self.make_haze(haze);
+            let was = self.haze;
+            let same = was.shafts_go == haze.shafts_go && was.shimmer == haze.shimmer;
+            if same && was.amount > 0.0 && haze.amount > 0.0 {
+                self.haze = haze;
+                self.tune_haze();
+            } else {
+                self.make_haze(haze);
+            }
         }
         if haze.shimmer > 0.0 {
             for m in &mut self.far {
@@ -730,25 +737,32 @@ impl Backdrop {
         }
     }
 
+    /// Its tone and how much there is of it, on the layers that have it.
+    fn tune_haze(&mut self) {
+        let [r, g, b] = self.haze.tone;
+        // (Nearer things stand in less of it.)
+        let far = self.layers.iter().filter(|(_, scale, _)| *scale < 0.5);
+        for ((_, scale, _), m) in far.zip(&mut self.far) {
+            let k = if *scale < 0.3 { 1.0 } else { 0.6 };
+            m.set_shader_parameter("tone", &Vector3::new(r, g, b).to_variant());
+            m.set_shader_parameter("amount", &(self.haze.amount * k).to_variant());
+        }
+    }
+
     fn make_haze(&mut self, haze: super::atmosphere::Haze) {
         self.haze = haze;
         self.far.clear();
-        let (tone, amount) = (haze.tone, haze.amount);
-        for (s, scale, _) in self.layers.iter_mut().filter(|(_, scale, _)| *scale < 0.5) {
-            if amount <= 0.0 {
+        for (s, ..) in self.layers.iter_mut().filter(|(_, scale, _)| *scale < 0.5) {
+            if haze.amount <= 0.0 {
                 s.set_material(&super::lighting::unshaded_material());
                 continue;
             }
             let mut m = super::fx::shader_material("res://shaders/atmosphere_far.gdshader");
-            let tone = Vector3::new(tone[0], tone[1], tone[2]);
-            m.set_shader_parameter("tone", &tone.to_variant());
-            // (Nearer things stand in less of it.)
-            let k = if *scale < 0.3 { 1.0 } else { 0.6 };
-            m.set_shader_parameter("amount", &(amount * k).to_variant());
             m.set_shader_parameter("shimmer", &haze.shimmer.to_variant());
             s.set_material(&m);
             self.far.push(m);
         }
+        self.tune_haze();
         let shown = self.mode != Some(crate::logic::prefs::ParallaxMode::Simple) && !haze.shafts_go;
         for (s, _) in &mut self.shafts {
             s.set_visible(shown);

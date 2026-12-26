@@ -24,7 +24,7 @@ use crate::logic::bindings::{ACTIONS, Assigned, Device, KEY_SLOTS, PAD_SLOTS, Se
 use crate::logic::online::Address;
 use crate::logic::prefs::{
     Atmosphere, FRAME_CAPS, FitFilter, Graphics, GraphicsPreset, LightingQuality, MAX_SCALE,
-    ParallaxMode, PromptStyle, TrackerMode, UI_SCALES, Video, WindowMode,
+    ParallaxMode, PromptStyle, TrackerMode, UI_SCALES, Video, WeatherLevel, WindowMode,
 };
 use crate::nodes::prefs::{self, CaptureResult};
 use crate::nodes::{audio, glyphs, speech, theme, ui};
@@ -778,9 +778,35 @@ impl Game {
         help.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         help.set_custom_minimum_size(Vector2::new(540.0, 0.0));
         body.add_child(&help);
+        // (The same for the weather, and it needs the atmosphere.)
+        let none = s.weather() == WeatherLevel::Off && g.weather != WeatherLevel::Off;
+        let value = if none {
+            format!("{} (needs atmosphere)", g.weather.label())
+        } else {
+            g.weather.label().to_owned()
+        };
+        self.choice_row(body, "weather", "Weather", &value, |_, d| {
+            prefs::update(|s| {
+                let all = WeatherLevel::ALL;
+                let i = all
+                    .iter()
+                    .position(|w| *w == s.graphics.weather)
+                    .unwrap_or(2) as i32;
+                s.set_weather(all[(i + d).rem_euclid(all.len() as i32) as usize]);
+            });
+        });
+        for k in ["prev", "val", "next"] {
+            if let Some(w) = self.settings.widgets.get_mut(&format!("weather:{k}")) {
+                speech::explain(w, WeatherLevel::HELP);
+            }
+        }
+        let mut help = label(WeatherLevel::HELP, "DimLabel");
+        help.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+        help.set_custom_minimum_size(Vector2::new(540.0, 0.0));
+        body.add_child(&help);
         let mut note = label(
             "Low: no lights or darkening, a quarter of the particles, the far backdrop only, \
-             no ambient motes or flicker, plain rock, no atmosphere. Lights cast no shadows and there are no \
+             no ambient motes or flicker, plain rock, no atmosphere or weather. Lights cast no shadows and there are no \
              post effects in this game. Screen shake is on the Gameplay tab.",
             "DimLabel",
         );
