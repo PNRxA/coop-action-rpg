@@ -25,13 +25,25 @@ pub struct Keys {
     pub zoom_in: Vec<Bind>,
 }
 
-const MOVES: [&str; 4] = ["move_left", "move_right", "move_up", "move_down"];
+/// The mouse works the page and drags the picture whatever it is bound to: left, right and the wheel.
+fn of_the_page(b: Bind) -> bool {
+    matches!(
+        b,
+        Bind::Mouse {
+            button: 1 | 2 | 4..=7
+        }
+    )
+}
+
+pub const MOVES: [&str; 4] = ["move_left", "move_right", "move_up", "move_down"];
 
 impl Keys {
     pub fn of(b: &Bindings, dev: Device) -> Self {
         let bound = |a: &str| -> Vec<Bind> {
             b.get(a).map_or(Vec::new(), |x| {
-                x.slots(dev).iter().flatten().copied().collect()
+                (x.slots(dev).iter().flatten().copied())
+                    .filter(|b| !of_the_page(*b))
+                    .collect()
             })
         };
         let mut k = Self::default();
@@ -292,6 +304,28 @@ mod tests {
         );
         assert_eq!(k.leave[0].label(), "B");
         assert_eq!((k.zoom_out.len(), k.zoom_in.len()), (2, 2));
+    }
+
+    /// (The right button put the page away and took a photo.)
+    #[test]
+    fn a_mouse_button_of_the_page_does_nothing_else() {
+        use crate::logic::bindings::{ACTIONS, Set, set_of};
+        for d in ACTIONS.iter().filter(|d| set_of(d.id) == Set::Play) {
+            for button in [1, 2, 4, 5] {
+                let mut b = Bindings::default();
+                if b.assign(d.id, 0, Bind::Mouse { button }).is_ok() {
+                    let k = Keys::of(&b, Device::Keyboard);
+                    let mouse = |(x, _): &(Bind, _)| matches!(x, Bind::Mouse { .. });
+                    assert!(!k.all().iter().any(mouse), "{} on {button}", d.id);
+                    check(&b, d.id);
+                }
+            }
+        }
+        // (The thumb's buttons are free.)
+        let mut b = Bindings::default();
+        b.assign("emote", 0, Bind::Mouse { button: 8 }).unwrap();
+        let page = Keys::of(&b, Device::Keyboard).page;
+        assert_eq!(page, Some(Bind::Mouse { button: 8 }));
     }
 
     /// Whatever the player binds: each action on each input in turn.

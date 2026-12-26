@@ -244,4 +244,33 @@ mod tests {
     fn shot_names_are_safe() {
         assert_eq!(shot_file(3, "a b/c"), "003_a_b_c.png");
     }
+
+    /// Photo mode's stage presses every key that is bound to anything (but for those that leave it, and
+    /// the developer tools').
+    #[test]
+    fn photo_modes_stage_leaves_no_key_out() {
+        use crate::logic::bindings::{ACTIONS, Bindings, Device};
+        let steps = parse(include_str!("../../../../scripts/input/photo_coop.txt")).unwrap();
+        let from = Step::Log("every key".into());
+        let to = Step::Log("every key was pressed".into());
+        let part = steps.split(|s| *s == from || *s == to).nth(1).unwrap();
+        let pressed = |label: &str| {
+            part.iter()
+                .any(|s| matches!(s, Step::Key(k, _) if k.eq_ignore_ascii_case(label)))
+        };
+        let b = Bindings::default();
+        let missing: Vec<_> = (ACTIONS.iter())
+            .filter(|d| !matches!(d.id, "menu" | "photo" | "dev_menu" | "dev_console"))
+            .flat_map(|d| {
+                b.get(d.id)
+                    .unwrap()
+                    .slots(Device::Keyboard)
+                    .iter()
+                    .flatten()
+            })
+            .map(|b| b.label())
+            .filter(|l| l != "H" && !pressed(l))
+            .collect();
+        assert!(missing.is_empty(), "{missing:?}");
+    }
 }
