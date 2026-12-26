@@ -2558,6 +2558,156 @@
    "duration": 0.5,
    "influence": 0.6,
    "text": "One tiny bright magical glint, very short delicate high sparkle, game sfx, dry"
+  },
+  "enemies/fathom_horn": {
+   "event": "fathom_horn",
+   "duration": 3.5,
+   "influence": 0.6,
+   "text": "One long very low ship foghorn from far away, deep mournful warm brass note, slow swell and slow fade, a little echo over open water"
+  },
+  "enemies/fathom_rise": {
+   "event": "fathom_rise",
+   "duration": 3.5,
+   "influence": 0.6,
+   "text": "Enormous old wooden ship hull slowly heaving upward, deep timber groan, thick wet ropes creaking under huge strain, water dripping off"
+  },
+  "enemies/fathom_grip": {
+   "event": "fathom_grip",
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "Huge soft heavy hand taking hold of a stone ledge, deep padded thud, leather and grit pressing on slate, game sfx, dry"
+  },
+  "enemies/fathom_lift": {
+   "event": "fathom_lift",
+   "duration": 1.2,
+   "influence": 0.6,
+   "text": "One thick mooring rope creaking slowly as it is pulled tight, rising strain, game sfx, dry"
+  },
+  "enemies/fathom_slap": {
+   "event": "fathom_slap",
+   "duration": 1.2,
+   "influence": 0.6,
+   "text": "One ton heavy sandbag dropped flat on a stone slab, deep short boom with a dull crack of slate, game sfx, dry"
+  },
+  "enemies/fathom_sweep": {
+   "event": "fathom_sweep",
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "Huge heavy leather sack scraped fast across a rough slate floor, low gritty whoosh, game sfx, dry"
+  },
+  "enemies/fathom_flick": {
+   "event": "fathom_flick",
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "Spinning stone whirring past through the air, fluttering low whoosh getting further away, game sfx, dry"
+  },
+  "enemies/fathom_breath": {
+   "event": "fathom_breath",
+   "duration": 1.4,
+   "influence": 0.6,
+   "text": "Gigantic gentle creature breathes in slowly, deep hollow inhale of wind through a huge chest, game sfx, dry"
+  },
+  "enemies/fathom_sigh": {
+   "event": "fathom_sigh",
+   "duration": 2.6,
+   "influence": 0.6,
+   "text": "Gigantic gentle old giant lets out one huge long tired sigh, deep breathy exhale, a gust of wind that dies away, dry"
+  },
+  "enemies/fathom_hum": {
+   "event": "fathom_hum",
+   "duration": 2.0,
+   "influence": 0.7,
+   "text": "Very deep male bass singer holds one long unbroken low note, closed mouth hum, perfectly steady pitch, warm and kind, no melody, dry"
+  },
+  "enemies/fathom_tremble": {
+   "event": "fathom_tremble",
+   "duration": 1.2,
+   "influence": 0.6,
+   "text": "Many clay roof tiles and small wooden shutters rattling and trembling faster and faster, game sfx, dry"
+  },
+  "enemies/fathom_shake": {
+   "event": "fathom_shake",
+   "duration": 1.5,
+   "influence": 0.6,
+   "text": "Big bundle of heavy wet ropes swung hard from side to side, whooshing, with roof tiles clattering, game sfx, dry"
+  },
+  "enemies/fathom_shed": {
+   "event": "fathom_shed",
+   "duration": 1.2,
+   "influence": 0.6,
+   "text": "Masonry cracking loose high above, stone blocks grinding, gravel trickling down, game sfx, dry"
+  },
+  "enemies/fathom_undone": {
+   "event": "fathom_undone",
+   "duration": 1.4,
+   "influence": 0.6,
+   "text": "Thick mooring rope snaps loose and whips through the air, then one heavy thump on stone, game sfx, dry"
+  },
+  "enemies/fathom_cover": {
+   "event": "fathom_cover",
+   "duration": 1.2,
+   "influence": 0.6,
+   "text": "Burning glass lantern closed in by a huge soft leather hand, glass creaks, the flame's sound goes dull and muffled, dry"
+  },
+  "enemies/fathom_haul": {
+   "event": "fathom_haul",
+   "duration": 1.6,
+   "influence": 0.6,
+   "text": "Huge ship rope jerks taut with a deep twang, then a stone platform groans and tilts, game sfx, dry"
+  },
+  "enemies/fathom_winch_loop": {
+   "event": "fathom_winch",
+   "duration": 2.0,
+   "influence": 0.7,
+   "text": "Big old iron hand winch being cranked, heavy pawl clicking over the ratchet teeth at an even pace, no motor, dry"
+  },
+  "enemies/fathom_winch_home": {
+   "event": "fathom_winch_home",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Heavy iron winch pawl drops and locks home, solid deep clunk with a short ring, game sfx, dry"
+  },
+  "enemies/fathom_flare": {
+   "event": "fathom_flare",
+   "duration": 2.0,
+   "influence": 0.6,
+   "text": "Big oil lamp flame blazes up bright with a warm whoosh, its glass sings one clear glad rising note, game sfx"
+  },
+  "enemies/fathom_lamp_low": {
+   "event": "fathom_lamp_low",
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Oil lamp flame sputtering and fluttering, almost going out, small dry pops, close, game sfx, dry"
+  },
+  "enemies/fathom_content": {
+   "event": "fathom_content",
+   "duration": 2.6,
+   "influence": 0.7,
+   "text": "Gigantic kind old giant murmurs contentedly with closed mouth, low soft warm mmm falling at the end, dry"
+  },
+  "enemies/fathom_gives": {
+   "event": "fathom_gives",
+   "duration": 1.4,
+   "influence": 0.6,
+   "text": "Something small but heavy set down very carefully on a stone slab, soft low touch, tiny grind of grit, then a light porcelain clink, dry"
+  },
+  "enemies/ravel_hop": {
+   "event": "ravel_hop",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Small ball of felt and string hops, soft springy fuzzy bounce, cute, game sfx, dry"
+  },
+  "enemies/ravel_undone": {
+   "event": "ravel_undone",
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Small ball of yarn comes undone, quick unravelling zip of string, a button drops and spins on stone, cute, game sfx, dry"
+  },
+  "enemies/ravel_idle": {
+   "event": "ravel_idle",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Small tangle of string shuffles about, soft felt rustle and a tiny curious squeaky mumble, cute, game sfx, dry"
   }
  },
  "parts": {
@@ -2595,6 +2745,11 @@
    "duration": 1.3,
    "influence": 0.6,
    "text": "Eerie hollow wooden wail, wind howling through a ship's planks like a mourning voice, rising then falling, game sfx, dry"
+  },
+  "parts/fathom_murmur": {
+   "duration": 2.0,
+   "influence": 0.7,
+   "text": "Gigantic kind old giant hums one single low steady note, closed mouth, warm deep chest voice, dry"
   }
  }
 }

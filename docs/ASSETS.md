@@ -520,6 +520,10 @@ Mini-bosses and rare foes ([MINIBOSSES.md](MINIBOSSES.md); 102 files in `enemies
 and spectrograms, not auditioned; layered by `tools/audiogen/build_minis.py`): per mini-boss `<key>_wake` (captioned
 "<Name> wakes") and `<key>_own` (its own thing starting), per rare foe `<key>_idle` (what gives it away; captioned without naming it), per
 biome `mini_<biome>_swing` / `_fall` and `rare_<biome>_act` / `_fall`, and `mini_reward`, `rare_glint`.
+Old Fathom ([OLD_FATHOM.md](OLD_FATHOM.md); 34 files in `enemies/`, 33 events; 459 ElevenLabs credits; measured with `measure.py`
+and spectrograms, not auditioned; layered by `tools/audiogen/build_fathom.py`): `fathom_*` for the giant, its winches and the
+Low Lamp, `ravel_hop` / `ravel_undone` / `ravel_idle`. `fathom_winch` is a loop of 1.2 s (`edit/loop_mode=2`), `fathom_drum` has two takes.
+Its theme `boss_fathom` (`Track::Fathom`) is composed and synthesised in code, by `tools/audiogen/fathom_theme.py`.
 The director picks music and ambience by the zone's
 biome (`audio::biome`), crossfading both; footsteps follow the surface under the player (town
 paving in the hub, planks/grating on one-way platforms, else the biome's ground). The `Audio` autoload reads the SFX manifest at startup and
