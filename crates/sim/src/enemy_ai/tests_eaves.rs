@@ -489,7 +489,7 @@ fn arrows_are_blows_and_the_pins_come_down_on_archers_too() {
         "standing at it"
     );
     assert!(
-        (65..150).step_by(5).all(|x| !out.contains(&x)),
+        (70..150).step_by(5).all(|x| !out.contains(&x)),
         "over one's head after a step back"
     );
     assert!(

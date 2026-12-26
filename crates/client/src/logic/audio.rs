@@ -97,6 +97,7 @@ pub mod ev {
     pub const FOOTSTEP_MOSS: &str = "footstep_moss";
     pub const FOOTSTEP_CRYSTAL: &str = "footstep_crystal";
     pub const FOOTSTEP_METAL: &str = "footstep_metal";
+    pub const FOOTSTEP_WOOD: &str = "footstep_wood";
     pub const AMBIENCE_CRYSTAL: &str = "ambience_crystal";
     // Professions (`sfx/professions`).
     pub const PROF_STRIKE: &str = "prof_strike";
@@ -334,7 +335,7 @@ fn base_mix(event: &str, category: &str) -> EventMix {
         JUMP => EventMix::sfx(-8.0, 2, 0.05),
         LAND => EventMix::sfx(-7.0, 2, 0.08),
         DASH => EventMix::sfx(-5.0, 2, 0.1),
-        FOOTSTEP | FOOTSTEP_MOSS | FOOTSTEP_CRYSTAL | FOOTSTEP_METAL => EventMix {
+        FOOTSTEP | FOOTSTEP_MOSS | FOOTSTEP_CRYSTAL | FOOTSTEP_METAL | FOOTSTEP_WOOD => EventMix {
             volume_jitter_db: 2.5,
             pitch_jitter: 0.1,
             ..EventMix::sfx(-15.0, 3, 0.06)
@@ -614,6 +615,24 @@ fn base_mix(event: &str, category: &str) -> EventMix {
             pitch_jitter: 0.03,
             ..EventMix::sfx(-9.0, 1, 1.5)
         },
+        // The beat of a whole hall: always the same, and one sound however many strike.
+        "quarterjack_raise" | "quarterjack_strike" | "halfpast_tock" => EventMix {
+            pitch_jitter: 0.0,
+            volume_jitter_db: 0.0,
+            max_distance: 420.0,
+            ..EventMix::sfx(-6.0, 1, 0.3)
+        },
+        "swathe_breath" => EventMix {
+            pitch_jitter: 0.04,
+            max_distance: 200.0,
+            ..EventMix::sfx(-12.0, 2, 0.4)
+        },
+        // (The whole arena hears what it is about to do.)
+        e if e.starts_with("keeper_") => EventMix {
+            pitch_jitter: 0.02,
+            max_distance: 700.0,
+            ..EventMix::sfx(-5.0, 2, 0.1)
+        },
         "mini_reward" => EventMix::ui(-3.0, 0.5),
         "rare_glint" => EventMix::sfx(-14.0, 2, 0.5),
         "mini_crystal_fall" | "mini_foundry_fall" => EventMix::sfx(-6.0, 2, 0.3),
@@ -783,6 +802,8 @@ pub enum Track {
     Boss4,
     /// The fifth boss's own theme (the Counterpoise).
     Boss5,
+    /// The sixth boss's own theme (the Caretaker).
+    Boss6,
     /// The giant for groups (Old Fathom, docs/OLD_FATHOM.md).
     Fathom,
 }
@@ -798,6 +819,7 @@ impl Track {
             Track::Boss3 => "boss_soughmother",
             Track::Boss4 => "boss_falselight",
             Track::Boss5 => "boss_counterpoise",
+            Track::Boss6 => "boss_caretaker",
             Track::Fathom => "boss_fathom",
         }
     }
@@ -854,6 +876,7 @@ pub fn footstep_event(surface: super::zone::Surface) -> &'static str {
         Surface::Moss => ev::FOOTSTEP_MOSS,
         Surface::Crystal => ev::FOOTSTEP_CRYSTAL,
         Surface::Metal => ev::FOOTSTEP_METAL,
+        Surface::Wood => ev::FOOTSTEP_WOOD,
     }
 }
 
@@ -1177,6 +1200,7 @@ mod tests {
             ev::FOOTSTEP_MOSS,
             ev::FOOTSTEP_CRYSTAL,
             ev::FOOTSTEP_METAL,
+            ev::FOOTSTEP_WOOD,
             ev::WAYPOINT,
             ev::WAYPOINT_TRAVEL,
             ev::REST,
@@ -1273,6 +1297,19 @@ mod tests {
             "poise_whirl",
             "poise_line_snap",
             "poise_death",
+            // The Eaves: what its foes and the Caretaker do after a telegraph.
+            "dustkin_roll",
+            "douser_drop",
+            "swathe_fall",
+            "castor_bounce",
+            "castor_tip",
+            "pincushion_pins",
+            "quarterjack_strike",
+            "keeper_sheet_fall",
+            "keeper_unveil",
+            "bellpull_rung",
+            "housemartlet_drop",
+            "halfpast_tock",
             // Mini-bosses and rare foes (theirs from the roster are checked below).
             "mini_reward",
             "rare_glint",
@@ -1358,6 +1395,7 @@ mod tests {
             crate::logic::zone::Surface::Moss,
             crate::logic::zone::Surface::Crystal,
             crate::logic::zone::Surface::Metal,
+            crate::logic::zone::Surface::Wood,
         ] {
             assert!(bank.get(footstep_event(surface)).is_some(), "{surface:?}");
         }
@@ -1413,6 +1451,7 @@ mod tests {
             Track::Boss3,
             Track::Boss4,
             Track::Boss5,
+            Track::Boss6,
             Track::Fathom,
         ] {
             assert!(tracks.contains_key(t.manifest_name()), "{t:?}");

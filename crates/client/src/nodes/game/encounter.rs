@@ -854,6 +854,7 @@ impl Game {
                     "sough" => Track::Boss3,
                     "beacon" => Track::Boss4,
                     "scales" => Track::Boss5,
+                    "keeper" => Track::Boss6,
                     _ => Track::Boss,
                 },
             )
