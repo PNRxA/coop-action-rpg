@@ -311,6 +311,7 @@ impl Game {
                 let mut w = DevDraw::new_alloc();
                 w.set_name("DevView");
                 w.set_z_index(4000);
+                w.set_visibility_layer(crate::nodes::display::part::NEVER);
                 w.set_material(&crate::nodes::lighting::unshaded_material());
                 s.world_root.add_child(&w);
                 d.world = Some(w.clone());

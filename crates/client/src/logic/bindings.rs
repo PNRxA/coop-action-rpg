@@ -421,6 +421,8 @@ pub const ACTIONS: &[ActionDef] = &[
         &[Bind::key(ch('N'))],
         &[],
     ),
+    // (docs/WEATHER_AND_PHOTOS.md. A gamepad has it in the pause menu.)
+    act("photo", "Photo mode", false, &[Bind::key(ch('H'))], &[]),
     act(
         "note_1",
         "Note 1, low row",
@@ -908,6 +910,11 @@ impl Bindings {
         }
         // (No wheel on one half of a gamepad: `game/pause.rs` has a row for it.)
         if action == "instrument"
+            && let Some(b) = self.prompt("menu", device)
+        {
+            return Prompt::ViaPause(b);
+        }
+        if action == "photo"
             && let Some(b) = self.prompt("menu", device)
         {
             return Prompt::ViaPause(b);
@@ -1471,6 +1478,7 @@ const RIGHT_HAND: &[Row] = &[
     ("dev_menu", &[Bind::key(keys::F12)], None),
     ("dev_console", &[], None),
     ("instrument", &[k('N')], None),
+    ("photo", &[k('H')], None),
     ("note_1", &[k('N')], None),
     ("note_2", &[k('M')], None),
     ("note_3", &[k(',')], None),
@@ -1783,6 +1791,7 @@ mod tests {
             ("inspect", "-"),
             ("chat", "-"),
             ("dev_menu", "-"),
+            ("photo", "[Start menu]"),
         ] {
             assert_eq!(text(&b, a), t, "{a}");
         }

@@ -67,6 +67,8 @@ mod named_gear_page;
 mod named_page;
 mod online;
 mod pause;
+mod photo;
+mod photo_page;
 mod pilot;
 mod pilot_mini;
 mod pilot_ranged;
@@ -304,6 +306,8 @@ pub struct Game {
     /// Daily and weekly challenges (see `game/challenges.rs`).
     chal: challenges::ChalState,
     deeds: deeds::DeedState,
+    /// Photo mode (see `game/photo.rs`).
+    photo: photo::PhotoState,
 }
 
 #[godot_api]
@@ -429,6 +433,7 @@ impl INode for Game {
     fn exit_tree(&mut self) {
         self.challenges_quit();
         if let Some(mut s) = self.session.take() {
+            self.photo_close(&mut s, crate::logic::photo::Why::Ended);
             self.duel_broken(&mut s);
             self.giant_leaves(&mut s);
             // (What a mini-boss still holds of ours comes back before we save.)
@@ -983,7 +988,9 @@ impl Game {
         let t0 = godot::classes::Time::singleton().get_ticks_usec();
         let ticked = self.tick_safely(&mut s, |g, s| {
             let still = g.contrast_tick(s);
-            !quit && (paused || still || g.tick_session(s, delta as f32))
+            let goes_on = !quit && (paused || still || g.tick_session(s, delta as f32));
+            g.photo_mode_tick(s, delta as f32, paused || still);
+            goes_on
         });
         let Some(keep) = ticked else {
             return self.session_broke(s);
@@ -1037,7 +1044,8 @@ impl Game {
                 || self.dress.is_some()
                 // Lodging windows and edit mode (the edit panel sits where the quick bar is).
                 || s.lodging.captures_input()
-                || s.coop.trade.window_open();
+                || s.coop.trade.window_open()
+                || self.photo.is_open();
             s.rpg.hud.set_visible(!covered);
             s.coop.wev.set_covered(covered);
             s.trials.set_covered(covered);
@@ -1533,6 +1541,7 @@ impl Game {
     }
 
     fn end_session(&mut self, mut s: Session) {
+        self.photo_close(&mut s, crate::logic::photo::Why::Ended);
         self.duel_broken(&mut s);
         self.giant_leaves(&mut s);
         if let Some(mut c) = self.captions.take() {

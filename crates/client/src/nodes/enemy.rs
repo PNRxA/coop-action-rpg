@@ -473,6 +473,7 @@ impl EnemyNode {
             let mut sp = w.sprite.clone();
             sp.set_visible(false);
             sp.set_material(&super::lighting::unshaded_material());
+            sp.set_visibility_layer(super::display::part::NAMES);
         }
         let mut shield = ellipse(
             size.x * 0.8 + 4.0,
@@ -587,6 +588,7 @@ impl EnemyNode {
         bar_root.add_child(&back);
         bar_root.add_child(&fill);
         bar_root.set_visible(false);
+        bar_root.set_visibility_layer(super::display::part::NAMES);
 
         let mut base = self.base_mut();
         base.set_collision_layer(layers::ENEMIES);

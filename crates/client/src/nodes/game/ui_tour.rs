@@ -132,6 +132,25 @@ fn with_session(g: &mut Game, f: impl FnOnce(&mut Game, &mut super::Session)) {
     }
 }
 
+/// The layouts for the right hand and the right half of a gamepad, or the player's own again.
+fn one_hand(on: bool) {
+    use crate::logic::bindings::Layout;
+    if on {
+        crate::nodes::prefs::update_unsaved(|s| {
+            let was = (s.controls.clone(), s.access.ability_mod);
+            fake(|f| {
+                f.controls.get_or_insert(was);
+            });
+            Layout::RightHand.apply(&mut s.controls);
+            Layout::RightPad.apply(&mut s.controls);
+        });
+    } else if let Some((controls, tap)) = fake(|f| f.controls.take()) {
+        crate::nodes::prefs::update_unsaved(|s| {
+            (s.controls, s.access.ability_mod) = (controls, tap);
+        });
+    }
+}
+
 fn close_all(g: &mut Game) {
     if crate::nodes::prefs::captions() {
         crate::nodes::prefs::update(|s| s.access.captions = false);
@@ -153,6 +172,8 @@ fn close_all(g: &mut Game) {
     // (Closing a station saves the account: the real one.)
     companions_back(g);
     music_back(g);
+    g.photo_tour_end();
+    one_hand(false);
     g.close_menu();
     g.close_station();
     g.close_pause();
@@ -641,6 +662,7 @@ fn needs(name: &str) -> &'static [&'static str] {
         }
         n if n.contains("duel_") => &["hud_hub", "duel_menu"],
         "pause_settings" => &["hud_hub", "pause_menu"],
+        "photo_away" => &["hud_hub", "photo_page"],
         n if n.starts_with("pause_help_") => &["hud_hub", "pause_help"],
         // (The second one also closes it.)
         "social_inspect" => &["hud_hub", "social_inspect_done"],
@@ -1432,6 +1454,18 @@ fn steps() -> Vec<Step> {
             close_all(g);
             fake(|f| (f.online, f.dusk) = (true, true));
             g.open_pause();
+        }),
+        ("photo_page", 40, |g| {
+            close_all(g);
+            g.photo_tour(false, false);
+        }),
+        // The page put away: its keys alone.
+        ("photo_away", 20, |g| g.photo_tour(true, false)),
+        // One hand: one set of directions for the page and for the camera; online.
+        ("photo_one_hand", 40, |g| {
+            close_all(g);
+            one_hand(true);
+            g.photo_tour(false, true);
         }),
         ("pause_help", 30, |g| {
             close_all(g);

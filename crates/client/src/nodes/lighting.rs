@@ -585,6 +585,8 @@ pub struct Lighting {
     pub(super) whole: bool,
     /// Test hook `--contrast-shots`: lights that burn on though whoever carried them is taken away.
     pub(super) left: Vec<Source>,
+    /// A photo shows these cells as rock (`logic/photo/veil.rs`): no light from in there.
+    pub(super) veil: Option<std::rc::Rc<std::collections::HashSet<(i32, i32)>>>,
 }
 
 /// The lights go out, and come back, over this long (no flash).
@@ -654,6 +656,7 @@ impl Lighting {
             seen: Vec::new(),
             walls: Vec::new(),
             left: Vec::new(),
+            veil: None,
             whole: false,
         }
     }
@@ -901,6 +904,11 @@ impl Lighting {
             let r = s.size.radius();
             let d = s.pos - view;
             if d.x.abs() > hw + r || d.y.abs() > hh + r {
+                continue;
+            }
+            if let Some(v) = &self.veil
+                && crate::logic::photo::veil::hides(v, super::lv(s.pos))
+            {
                 continue;
             }
             let key = f32::from(s.tier) * 1.0e7 + d.length_squared();
