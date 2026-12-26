@@ -49,6 +49,12 @@ impl Kind {
             "ping_help" | "ping_danger" => (Kind::Friend, 4.0),
             "tide_bell" | "trial_bell" | "hollow_turn" => (Kind::Bell, 4.0),
             "hazard_vent_warning" | "hazard_gust_warning" => (Kind::Hazard, 1.5),
+            // Old Fathom's hands and head wind up; what threatens the lamp or the floor stays longer.
+            "fathom_lift" | "fathom_draw" | "fathom_tap" | "fathom_cock" | "fathom_breath"
+            | "fathom_swell" | "fathom_tremble" => (Kind::Boss, 1.5),
+            "fathom_reach" | "fathom_cover" | "fathom_haul" => (Kind::Boss, 3.0),
+            "fathom_shed" => (Kind::Hazard, 1.5),
+            "fathom_lamp_low" => (Kind::Hazard, 3.0),
             e if e.ends_with("_roar") || e.ends_with("_wake") => (Kind::Boss, 3.0),
             _ => return None,
         })
