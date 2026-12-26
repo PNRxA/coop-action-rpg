@@ -100,6 +100,12 @@ ranged-storm  allocs_per_frame.p50     <= 120    # 64
 ranged-storm  nodes_max                <= 1000   # 714 (its damage numbers)
 ranged-storm  orphans                  <= 0
 
+# Rain in a fight (without a window: which one it is, the wet steps, its sound; drawn: docs/PERFORMANCE.md).
+combat-weather sys_ms.tick.avg         <= 2.5
+combat-weather allocs_per_frame.p50    <= 120
+combat-weather nodes_max               <= 800
+combat-weather orphans                 <= 0
+
 # With everything on. A censer's coals, smoulders and marks against 21 respawning foes; a full town
 # (30 dressed puppets with companions, five real players making music to one beat); the last boss with a
 # blade and all three focuses, seen by the player who fights. (The last two run in real time.)

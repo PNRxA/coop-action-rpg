@@ -37,6 +37,10 @@ pub(super) struct Wanted {
 
 impl Default for Wanted {
     fn default() -> Self {
+        // (Test hook: as if photo mode had chosen it.)
+        if let Some(w) = arg_value("--weather-picture").and_then(|v| wanted(&v)) {
+            crate::nodes::weather::set_picture(Some(w));
+        }
         Self {
             instead: arg_value("--weather").and_then(|v| match wanted(&v) {
                 Some(w) => Some(w),
@@ -84,6 +88,10 @@ impl Game {
         });
         let to = f32::from(u8::from(fights));
         w.fight += (to - w.fight).clamp(-dt / FIGHT_EASE, dt / FIGHT_EASE);
+        // (Pictures of the contrast check: always as heavy as it gets.)
+        if atmosphere::fronts_kept() {
+            w.fight = 0.0;
+        }
         let mut now = forced.unwrap_or(plan.now);
         if known
             && !w

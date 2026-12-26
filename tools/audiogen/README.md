@@ -6,6 +6,7 @@
 - `build_minis.py [names...]` — does for the mini-boss and rare foe sounds (`*_wake`, `*_own`, `*_idle`, `mini_*`, `rare_*`) what
   `process.sh` does for the others, and layers them: its `BUILD` table is the record of what is made from what. Its extra
   raw material (`raw/parts/`) has its prompts under `parts` in `prompts.json`; none of it ships by itself. Don't run `process.sh` on these.
+- `build_weather.py [names...]`: the loops of the weather (`weather_*`), synthesised from nothing on a ring, so without a seam; writes their manifest entries.
 - `build_fathom.py [names...]` — the same for Old Fathom and the ravels (`fathom_*`, `ravel_*`), and writes their manifest entries.
   Don't run `process.sh` on these either.
 - `fathom_theme.py` — composes and plays Old Fathom's theme `boss_fathom.ogg` in code (about a minute and a half) and writes its

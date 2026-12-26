@@ -2610,7 +2610,8 @@ impl Game {
         let lodge_mood = s.lodging.mood();
         let beacon = Self::wev_light(s);
         let zoom = s.combat.camera.get_zoom().x;
-        let (clock, flood) = (self.cycle_of(s), self.enc_boss_flood(s));
+        // (The water stands as it was drawn last, also while the world stands still.)
+        let (clock, flood) = (s.zone.clock, self.enc_boss_flood(s));
         let props = s.zone.props.as_ref();
         let l = &mut s.zone.lighting;
         l.whole = zoom < 0.99;

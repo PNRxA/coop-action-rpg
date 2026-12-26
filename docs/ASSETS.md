@@ -268,6 +268,9 @@ fall back to the table above. Names must match the table.
   - `frame_<biome>.png` (640x200): two dark masses of 320x200, left the one for the upper left corner of
     the view, right the one for the upper right; gone 280 px along the top and 180 px down the side.
   - `ash.png`: three 8x8 frames of a tumbling flake.
+  - `weather.png` (`redraw/atmosphere_weather.py`; 48x96, cells of 12x12, four frames a row; grey, the game tints it): three clumps of
+    spores, two flakes of ash, two slivers of glass (much smaller than a pickup), a torn leaf.
+  - `weather_far.png` (256x256, wraps both ways; data): what falls far behind the rock. R rain, G flakes and specks, B slivers.
   - `insects.png`: four 8x8 frames of a moth (wings up, half, down, half).
   - `lamps.png` (32x192): cells of 16x32, column 0 hanging (anchor top middle, flame 14 px below it),
     column 1 standing (foot at the bottom middle, flame 20 px above it); rows ruins, crystal, foundry,
@@ -544,6 +547,9 @@ Old Fathom ([OLD_FATHOM.md](OLD_FATHOM.md); 34 files in `enemies/`, 33 events; 4
 and spectrograms, not auditioned; layered by `tools/audiogen/build_fathom.py`): `fathom_*` for the giant, its winches and the
 Low Lamp, `ravel_hop` / `ravel_undone` / `ravel_idle`. `fathom_winch` is a loop of 1.2 s (`edit/loop_mode=2`), `fathom_drum` has two takes.
 Its theme `boss_fathom` (`Track::Fathom`) is composed and synthesised in code, by `tools/audiogen/fathom_theme.py`.
+The weather ([WEATHER_AND_PHOTOS.md](WEATHER_AND_PHOTOS.md); 4 loops in `world/`, no credits; synthesised by
+`tools/audiogen/build_weather.py`, measured with `measure.py`, not auditioned): `weather_rain`, `weather_ash`, `weather_glass`,
+`weather_draught`, over the bed of the region and as loud as the weather is strong (`loop=true`).
 The director picks music and ambience by the zone's
 biome (`audio::biome`), crossfading both; footsteps follow the surface under the player (town
 paving in the hub, planks/grating on one-way platforms, else the biome's ground). The `Audio` autoload reads the SFX manifest at startup and
