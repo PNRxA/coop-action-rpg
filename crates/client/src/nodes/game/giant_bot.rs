@@ -133,7 +133,8 @@ impl Game {
             if due {
                 (s.giant.bot.when, s.giant.bot.go) = (None, Some(0.0));
             }
-            if s.giant.bot.fights > 0 && done >= s.giant.bot.fights && !s.zone.fade_active() {
+            if s.giant.bot.fights > 0 && s.giant.ends >= s.giant.bot.fights && !s.zone.fade_active()
+            {
                 self.save_character_now();
                 self.base().get_tree().quit();
                 return;
@@ -165,17 +166,13 @@ impl Game {
             s.giant.bot.off = None;
             return self.giant_go_up(s);
         }
-        if s.giant.bot.fights > 0
-            && done >= s.giant.bot.fights
-            && s.giant.settled_now()
-            && stage == Stage::Calm
-        {
+        if s.giant.bot.fights > 0 && s.giant.ends >= s.giant.bot.fights && stage == Stage::Calm {
             if !s.zone.fade_active() {
                 self.giant_go_up(s);
             }
             return;
         }
-        if s.giant.settled_now() && s.giant.bot.quit && stage != Stage::LetsGo {
+        if s.giant.ends > 0 && s.giant.bot.quit && stage != Stage::LetsGo {
             s.giant.bot.quit = false;
             self.save_character_now();
             self.base().get_tree().quit();
@@ -189,7 +186,10 @@ impl Game {
         let here = s.remotes.len() + 1;
         match stage {
             Stage::Calm
-                if s.giant.bot.call && s.giant.idle() && (done == 0 || s.giant.bot.again) =>
+                if s.giant.bot.call
+                    && s.giant.idle()
+                    && (done == 0 || s.giant.bot.again)
+                    && (s.giant.bot.fights == 0 || s.giant.ends < s.giant.bot.fights) =>
             {
                 s.giant.bot.done += 1;
                 self.giant_menu_pick(s, Pick::Call);

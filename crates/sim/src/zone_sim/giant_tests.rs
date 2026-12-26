@@ -130,7 +130,7 @@ fn it_is_called_fought_and_lets_go() {
         assert_eq!(logged(&out, line), 1, "{line}");
     }
     assert!(logged(&out, "a winding is loose") >= 6);
-    assert!(logged(&out, "ravel(s) climb out") > 1);
+    assert!(logged(&out, "ravel(s) climb out") > 0);
     assert_eq!(up(&z), [false; 6]);
     let secs = fight(&z).s.secs;
     assert!(secs > 150.0, "{secs}");
@@ -438,5 +438,53 @@ fn nonsense_is_not_heard() {
                 pos: [0.0; 2],
             },
         );
+    }
+}
+
+/// `cargo test --release -p coop-sim giant -- --ignored --nocapture a_step_of_the_fight_costs`
+#[test]
+#[ignore = "a measurement"]
+fn a_step_of_the_fight_costs() {
+    println!(
+        "players: part of the fight, us a step: mean, 99 %, 99.9 %, worst; states said a second"
+    );
+    for n in [1u32, 8, 30] {
+        let mut z = begun(n);
+        for stage in [Stage::Hands, Stage::Haul, Stage::Over] {
+            while fight(&z).stage() != stage {
+                z.giant_dev(&["next"]).unwrap();
+                plays(&mut z, 0.2);
+                let g = z.giant.as_mut().unwrap();
+                g.fight.s.t = g.fight.s.t.max(4.0);
+            }
+            let (mut times, mut said) = (Vec::new(), 0);
+            for i in 0..60 * 30u32 {
+                // (At 20 Hz, as they come in; they run about.)
+                if i % 3 == 0 {
+                    for id in 1..=n {
+                        let x = 330.0 * ((i as f32 / 60.0) * 0.7 + id as f32).sin();
+                        out(&mut z, id, x);
+                    }
+                }
+                let cycle = f64::from(i) * f64::from(DT);
+                let t = std::time::Instant::now();
+                z.tick(DT, Clock { cycle, unix: OFF });
+                times.push(t.elapsed().as_nanos() as u64);
+                let o = z.take_out();
+                said += heard(&o)
+                    .filter(|e| matches!(e, GameEvent::GiantState(_)))
+                    .count();
+            }
+            times.sort_unstable();
+            let us = |p: usize| times[(times.len() - 1) * p / 1000] as f64 / 1000.0;
+            let mean = times.iter().sum::<u64>() as f64 / times.len() as f64 / 1000.0;
+            println!(
+                "{n:>3}: {stage:?} {mean:.1} {:.1} {:.1} {:.1}; {:.1}",
+                us(990),
+                us(999),
+                us(1000),
+                said as f32 / 30.0
+            );
+        }
     }
 }

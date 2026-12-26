@@ -635,7 +635,8 @@ impl Fight {
             };
             pace.was = left;
             pace.rate += (took / dt - pace.rate) * (dt / RATE_WINDOW).min(1.0);
-            self.gives[p as usize] = crew::giving(p, pace.rate / tired / self.light, dazzled) * tired;
+            self.gives[p as usize] =
+                crew::giving(p, pace.rate / tired / self.light, dazzled) * tired;
         }
     }
 
@@ -705,8 +706,7 @@ impl Fight {
                 continue;
             }
             let n = self.turns.iter().filter(|(_, s)| *s == side).count() as u8;
-            let turns =
-                crew::turners(n) * 100.0 / crew::winch_secs(self.crew) * tired * self.light;
+            let turns = crew::turners(n) * 100.0 / crew::winch_secs(self.crew) * tired * self.light;
             // (It runs back slowly, but not past a quarter it had reached: a pawl holds there.)
             let pawl = (was / 25.0).floor() * 25.0;
             let now = if n > 0 {
