@@ -79,9 +79,9 @@ Feet anchor, size = hurtbox. All regular kinds: no `respawn`. Every wind-up at l
 | --- | --- | --- | --- | --- | --- |
 | 34 | `dustkin` | Dustkin | `drifter` | 20x18 | **Hit it when it is thick.** A ball of fluff that drifts along the floor. Loose, a blow goes half through it (40 %). To strike it gathers itself (thick, dark, eyes) and rolls (**Tumble**): from the gathering until it has shaken loose again it takes everything. In a light it is always thick. |
 | 35 | `douser` | Douser | `douser` | 18x26 | **Puts out lamps nobody minds.** A candle-snuffer on two thin legs. Goes for a burning wakelamp with nobody beside it and caps it (**Cap**, a ring round the lamp for 1.2 s): the lamp stays out until it is off again (6 s, or one blow). With no lamp to go for it hops at players and drops its cone over a marked spot (**Drop**). After either it is stuck for a moment. |
-| 36 | `swathe` | Swathe | `ambusher` | 26x40 | **Looks like furniture.** Stands under its sheet until somebody is within 70 px or strikes it; the sheet breathes, once in a while. Then it billows up (**Billow**) and comes down wide: walk out, or dash behind it. Then it lies flat and open. |
+| 36 | `swathe` | Swathe | `shroud` | 26x40 | **Looks like furniture.** Stands under its sheet until somebody is within 70 px or strikes it; the sheet breathes, once in a while. Then it billows up (**Billow**) and comes down wide: walk out, or dash behind it. Then it lies flat and open. |
 | 37 | `castor` | Castor | `rebounder` | 30x26 | **Comes back.** A footstool on wheels. Charges (**Run**), bounces off walls and beam ends, comes back a little slower, twice; then it tips over with its wheels in the air. Jump it, or down-slash it to tip it early. |
-| 38 | `pincushion` | Pincushion | `bristler` | 24x22 | **Punishes hammering away.** Two blows within a second and it swells (0.6 s), then all its pins fly (**Pins**, a fan of eight). Hit once or twice, step back, come in while it is bare (2.5 s, extra damage). Left alone it waddles up and jabs (**Jab**). |
+| 38 | `pincushion` | Pincushion | `bristler` | 24x22 | **Punishes hammering away.** Two blows within a second and it swells (0.6 s), then all its pins fly (**Pins**, a fan of eight that comes down again: a step back is under the lowest, further out they rain down one by one). Hit once or twice, step back, come in while it is bare (2.5 s, extra damage). Left alone it waddles up and jabs (**Jab**). |
 | 39 | `quarterjack` | Quarterjack | `chimer` | 22x38 | **Keeps time.** A clock's iron bellman. All of them strike together on the shared clock, every 4 s: arms up for the last 0.9 s, then a hammer blow and a ring of sound along the floor (**Strike**). Between strokes they march and shove (**Shoulder**). Learn the beat and the whole hall is safe at once. |
 | 69 | `tallboy` | The Tallboy | mini | 40x56 | the Lumber Room's mini-boss, see below |
 | 110 | `caretaker` | The Caretaker | `boss`, style `keeper` | 48x92 | the act's boss |
@@ -99,7 +99,7 @@ wakelamps on the floor (left, middle, right), each with a pool of light 9 tiles 
 - **Beat**: the broom held up high over a marked spot, then down: waves both ways.
 - **Cap**: reaches out with the pole and puts the cone on a lamp (a ring round it first). That lamp stays dark until somebody has struck the cone off (three blows) or 14 s.
 - **Cover**, the biome's mechanic: it takes the great sheet by two corners and holds it up (2.6 s); then it falls over the whole room, and there is no
-  jumping it. Whoever stands in the light of a burning lamp is spared. One lamp is always left uncapped. Afterwards it stands tangled in its own sheet, the
+  jumping it. Whoever stands in the light of a burning lamp is spared. One lamp is always left uncapped, and as the sheet goes up it lets go of any cap that would keep somebody from getting to a lamp in time. Afterwards it stands tangled in its own sheet, the
   night-light showing: open for 4 s, extra damage.
 - Phase 2: **Shake** (mothballs shaken out of a cloth, one player after another; can be struck back) and **Turn Out** (dustkins and a douser come out of the wainscot).
   Two caps at a time.
@@ -196,8 +196,8 @@ Sides: `spring_cleaning` (Nan, combat with swathes), `odd_buttons` (Whisk, Scrou
 
 | What | Ids |
 | --- | --- |
-| Attacks | 69 Tumble, 70 Cap, 71 Drop, 72 Billow, 73 Run, 74 Pins, 75 Jab, 76 Strike, 77 Shoulder; the Caretaker's 78 Sweep, 79 Beat, 80 Reach (its Cap), 81 Cover, 82 Shake, 83 TurnOut, 84 SpringClean |
-| Projectiles | 72 `chime_ring` (ground), 73 `pin`, 74 `mothball` (lobbed), 75 `dust_roll` (ground), 76 `beat_wave` (ground), 77 and up the mini-bosses' |
+| Attacks | 69 Tumble, 70 Cap, 71 Drop (`Snuff` in the code: a Drop there is already), 72 Billow, 73 Run, 74 Pins, 75 Jab, 76 Strike, 77 Shoulder; the Caretaker's 78 Sweep (`Broom`), 79 Beat, 80 Reach (its Cap), 81 Cover, 82 Shake, 83 TurnOut, 84 SpringClean |
+| Projectiles | 72 `chime_ring` (ground), 73 `pin`, 74 `mothball` (lobbed), 75 `dust_roll` (ground), 76 `beat_wave` (ground); the mini-bosses' 77 `bellpull_dust`, 78 `wingchair_wave`, 79 `housemartlet_loot`, 80 `housemartlet_nest` (stands still, harmless, there to be struck), 81 `tallboy_sock`, 82 `tallboy_wave`, 83 `tallboy_heap`, 84 `halfpast_hand` |
 | Trophies (drops) | 991 Dust Skein, 992 Douser's Cone, 993 Linen Hem, 994 Castor Wheel, 995 Bent Pins, 996 Jack's Hammer, 997 Tallboy Handle, 998 Caretaker's Key |
 | Gathered (node tier 10, level 50) | 1006 Heartwood (`heartwood_beam`), 1020 Beeswort (`beeswort`), 1038 Bone Button (`button_tin`), fish 1043 Rafter Bream and 1044 Dustfin (`rain_bath`) |
 | Refined | 1114 Waxed Heartwood |

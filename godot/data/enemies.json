@@ -6142,7 +6142,7 @@
       "sprite": "housemartlet",
       "size": [36, 28],
       "sprite_feet": [50, 66],
-      "hp": 900,
+      "hp": 1250,
       "shot_pct": 70,
       "contact": 0,
       "attack": 8,
@@ -6212,7 +6212,7 @@
       },
       "ai": {
         "windup": 0.6,
-        "cooldown": 0.4,
+        "cooldown": 0.2,
         "stun_damage_mul": 1.3,
         "patrol_radius": 0.0,
         "muzzle": [0, -22],
@@ -6227,7 +6227,7 @@
           "leash": 300.0,
           "reward": "Minute Hand",
           "stagger_hits": 0,
-          "moves": [{"anim": "a", "pattern": "nova", "windup": 0.8, "range": [0, 999], "radius": 74, "time": 0.3, "recover": 0.5}, {"anim": "b", "pattern": "barrage", "windup": 0.6, "range": [0, 999], "proj": "halfpast_hand", "shots": 2, "gap": 0.2, "fan": 0.12, "speed": 215, "recover": 0.5}, {"anim": "c", "pattern": "own", "windup": 0.9, "range": [0, 999], "time": 2.0, "recover": 0.6, "cooldown": 6}]
+          "moves": [{"anim": "a", "pattern": "nova", "windup": 0.8, "range": [0, 999], "radius": 74, "time": 0.3, "recover": 0.2}, {"anim": "b", "pattern": "barrage", "windup": 0.6, "range": [0, 999], "proj": "halfpast_hand", "shots": 2, "gap": 0.2, "fan": 0.12, "speed": 215, "recover": 0.2}, {"anim": "c", "pattern": "own", "windup": 0.9, "range": [0, 999], "time": 2.0, "recover": 0.6, "cooldown": 6}]
         }
       }
     },

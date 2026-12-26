@@ -2,6 +2,7 @@
 //! avoided (also with heavy feet) and answered. (How foes behave by themselves is tested in `crates/sim`.)
 
 use super::daylight::Daylight;
+use super::enemy_ai::rebounder;
 use super::enemy_ai::rouse::{FAR, RANGED_LOOKS};
 use super::enemy_ai::scales::{self, eye_box, eye_open, tilt, tipped};
 use super::enemy_ai::{
@@ -282,10 +283,11 @@ fn every_move_of_the_eaves_is_answered() {
         for x in [60.0f32, 110.0] {
             assert!(met("castor", AttackId::Run, x, others, off(0.0)), "{x}");
             assert!(
-                !met("castor", AttackId::Run, x, others, |_, b, w, me| (
-                    0.0,
-                    hops(b, w, me)
-                )),
+                !met("castor", AttackId::Run, x, others, |_, b, w, me| {
+                    // (Close to the wall it comes back from, one is up before it is off again.)
+                    let back = rebounder::bouncing(b) && b.cd < 0.15;
+                    (0.0, hops(b, w, me) || back && (me.x - w.pos.x).abs() < 70.0)
+                }),
                 "{x}"
             );
         }

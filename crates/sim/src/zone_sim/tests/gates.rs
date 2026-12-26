@@ -68,7 +68,7 @@ fn every_boss_seals_its_arena_and_a_kill_opens_it() {
         let helpers = s.z.foes.values().filter(|f| f.brain.summon_only);
         assert!(helpers.clone().all(|f| !f.alive()), "{z}: helpers left");
     }
-    assert_eq!(n, 5);
+    assert_eq!(n, 6);
 }
 
 #[test]

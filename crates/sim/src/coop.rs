@@ -174,7 +174,7 @@ mod tests {
                 );
             }
         }
-        assert_eq!(arenas, 5);
+        assert_eq!(arenas, 6);
     }
 
     #[test]

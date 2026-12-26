@@ -499,7 +499,13 @@ fn close_hits_behave_exactly_as_before() {
                 assert_eq!((a.wire(), a.hp, a.facing), (b.wire(), b.hp, b.facing));
                 assert_eq!((wa.pos, wa.vel), (wb.pos, wb.vel));
                 assert!(!b.roused() && b.sight() == k.aggro && b.reach() == k.ai.range);
-                assert!(b.chase_speed() == k.chase_speed && !b.guarding());
+                assert!(
+                    b.chase_speed() == k.chase_speed && !b.guarding(),
+                    "{} {:?} {me:?} {:?}",
+                    k.key,
+                    wa.pos,
+                    b.t
+                );
                 assert!(!b.is_ordinary() || (b.phase, b.wire().meter) == (0, 0));
             }
         }

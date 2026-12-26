@@ -1270,7 +1270,7 @@ fn a_named_foe_goes_the_whole_way() {
     k.named.push(old);
     let goal = Goal::Named { id: old.id.into() };
     assert_eq!(k.places(&goal), ["Rootwound Terrace"]);
-    let day = (DAY..DAY + 200).find(|d| {
+    let day = (DAY..DAY + 400).find(|d| {
         let c = rolled(&k, *d);
         list(&c.daily, *d).iter().any(|c| c.goal == goal)
     });

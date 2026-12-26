@@ -1,4 +1,4 @@
-//! Gear that only a mini-boss leaves behind (docs/MINIBOSSES.md): ids 1601-1616, no recipe, not sold,
+//! Gear that only a mini-boss leaves behind (docs/MINIBOSSES.md): ids 1601-1619, no recipe, not sold,
 //! always Epic at the zone's item level. The tables are written for item level 1, like all looted
 //! gear, and stay a little under what the forge makes for the same level; on top each has one small effect of its
 //! own (its twist, about half of what a relic does) while it is worn.
@@ -57,7 +57,7 @@ const fn piece(
 use EquipSlot::{Back, Body, Head, Legs, Weapon};
 
 /// Append only; never reuse an id.
-pub static MINI_GEAR: [MiniGear; 16] = [
+pub static MINI_GEAR: [MiniGear; 19] = [
     piece(
         1,
         "gear_mini_tangle",
@@ -249,6 +249,42 @@ pub static MINI_GEAR: [MiniGear; 16] = [
         &[(ATK, 5)],
         (EffectKind::AirborneKindle, 4),
         "Hold it in the middle. If it dips to one side, you are thinking about falling.",
+    ),
+    piece(
+        17,
+        "gear_mini_wingchair",
+        "Antimacassar",
+        Back,
+        None,
+        50,
+        (Slot::Cape, 3),
+        &[(DASH, 8), (HP, 7)],
+        (EffectKind::IframesPct, 20),
+        "It kept heads off the good chair. Now it keeps the good chair off you.",
+    ),
+    piece(
+        18,
+        "gear_mini_tallboy",
+        "Sunday Best",
+        Body,
+        None,
+        50,
+        (Slot::Top, 8),
+        &[(HP, 16), (DEF, 5)],
+        (EffectKind::CoinPct, 15),
+        "From the bottom drawer, where it was being kept for something.",
+    ),
+    piece(
+        19,
+        "gear_mini_halfpast",
+        "Minute Hand",
+        Weapon,
+        Some(Spear),
+        50,
+        (Slot::Weapon, 4),
+        &[(ATK, 5)],
+        (EffectKind::SwingSpeedPct, 6),
+        "The hour hand is still in use.",
     ),
 ];
 

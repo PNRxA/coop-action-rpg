@@ -8,6 +8,7 @@
 
 mod deep;
 mod early;
+mod eaves;
 mod middle;
 pub mod pips;
 mod swipe;
@@ -87,7 +88,8 @@ impl MiniFx {
         let swipe = swipe::Swipe::new(parent);
         let extra = early::extra(own, parent)
             .or_else(|| middle::extra(own, parent))
-            .or_else(|| deep::extra(own, parent));
+            .or_else(|| deep::extra(own, parent))
+            .or_else(|| eaves::extra(own, parent));
         Self {
             fill,
             edge,
