@@ -261,7 +261,7 @@ impl ZoneSim {
         if busy && g.notice_t >= NOTICE_EVERY && !did.contains(&Did::Tell) {
             did.push(Did::Tell);
         }
-        if g.fight.stage().fights() && g.log_t >= LOG_EVERY {
+        if g.fight.stage().fights() && g.fight.s.t > 0.5 && g.log_t >= LOG_EVERY {
             g.log_t = 0.0;
             let s = &g.fight.s;
             let hold = crate::giant::hold(s, |p| left[p as usize]);

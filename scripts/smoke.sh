@@ -416,6 +416,11 @@ gd() {
     *" --world-event="*) ;;
     *" -- "*) ev=(--world-event=vigil@hub:100000:60) ;;
   esac
+  # And for the giant, which comes at every even hour.
+  case " $* " in
+    *" --giant-every="*) ;;
+    *" -- "*) ev+=(--giant-every=100000000000) ;;
+  esac
   # The same for rare foes: they stand in for an ordinary one now and then.
   case " $* " in
     *" --rare="*) ;;
@@ -506,6 +511,7 @@ start_server() { # [server flags...]; again after stopping the first: the same w
   local sim="${SIM:-}"
   case "$sim" in *--world-event=*) ;; *) sim+=" --world-event=vigil@hub:100000:60" ;; esac
   case "$sim" in *--rare=*) ;; *) sim+=" --rare=off" ;; esac
+  case "$sim" in *--giant-every=*) ;; *) sim+=" --giant-every=100000000000" ;; esac
   case "$sim" in *--elite-seed=*) ;; *) sim+=" --elite-seed=${SMOKE_ELITE_SEED:-0}" ;; esac
   NO_COLOR=1 RUST_LOG="${RUST_LOG:-info,zone=debug}" "$SERVER_BIN" --bind 127.0.0.1 --port "$PORT" --data "$D/worlds" --sim-flags="$sim" "$@" >>"$D/server.log" 2>&1 &
   SERVER_PID=$!

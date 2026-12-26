@@ -106,6 +106,8 @@ pub(super) struct GiantSession {
     was: Was,
     /// The fight that is settled here, and the call we paid for.
     settled: u64,
+    /// How many fights were, in this session.
+    pub ends: u32,
     paid: Option<u32>,
     keep_t: f32,
     greeted: bool,
@@ -157,6 +159,7 @@ impl GiantSession {
             down_t: 0.0,
             was: Was::default(),
             settled: 0,
+            ends: 0,
             paid: None,
             keep_t: 0.0,
             greeted: false,
@@ -176,11 +179,6 @@ impl GiantSession {
         } else {
             Stage::Calm
         }
-    }
-
-    /// The last fight here is settled for us.
-    pub fn settled_now(&self) -> bool {
-        self.settled != 0 && self.settled == self.mine.fight
     }
 
     /// Nothing we asked for is still under way.
@@ -994,6 +992,7 @@ impl Game {
             return;
         }
         s.giant.settled = mine.fight;
+        s.giant.ends += 1;
         let was = s.giant.was;
         let o = crate::logic::giant::Outcome {
             won,
@@ -1241,10 +1240,12 @@ impl Game {
             s.giant.seen.s.crew,
             s.zone_by()
         );
-        if was.stage.fights() && new.stage == Stage::Calm {
+        if was.stage.fights() && (new.stage == Stage::Calm || new.fight != was.fight) {
             // (Neither content nor gone: the zone lost it. Whoever paid has their next call free, by the credit.)
             s.toast("The line went slack, and Old Fathom with it. Nobody's fault");
-            return;
+            if new.stage == Stage::Calm {
+                return;
+            }
         }
         let banner = match new.stage {
             Stage::Rising => "OLD FATHOM",

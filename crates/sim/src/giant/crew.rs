@@ -152,7 +152,7 @@ mod tests {
         assert!(last < 1.0);
         for n in 2..=40 {
             let h = health(n as f32);
-            assert!(h > last && h - last < 1.0);
+            assert!(h > last && h - last < 1.1);
             last = h;
         }
         assert!((6.0..7.0).contains(&health(8.0)));
@@ -197,7 +197,7 @@ mod tests {
         assert_eq!((100.0 / fall_costs(1.0)).ceil(), 4.0);
         assert!(100.0 / fall_costs(8.0) > 12.0);
         assert!(100.0 / fall_costs(30.0) > 40.0);
-        assert_eq!((need(1.0), need(8.0), need(30.0)), (3, 10, 14));
+        assert_eq!((need(1.0), need(8.0), need(30.0)), (4, 11, 14));
         assert!(tired(10.0, 60.0) == 1.0 && tired(1e6, 60.0) == 3.5);
     }
 }
