@@ -1580,7 +1580,7 @@ fn coins_in_and_out() {
 }
 
 /// Where each mini-boss lives (docs/MINIBOSSES.md).
-const MINI_ZONES: [(&str, &str); 31] = [
+const MINI_ZONES: [(&str, &str); 36] = [
     ("tollbar", "mossgate_walk"),
     ("tangle", "rootwound"),
     ("clapper", "sunken_belfry"),
@@ -1612,6 +1612,11 @@ const MINI_ZONES: [(&str, &str); 31] = [
     ("linewalker", "slack_lines"),
     ("deadweight", "long_plumb"),
     ("assayer", "assay_room"),
+    ("bellpull", "long_rope"),
+    ("wingchair", "covered_rooms"),
+    ("housemartlet", "rafter_walk"),
+    ("tallboy", "lumber_room"),
+    ("halfpast", "clock_case"),
 ];
 
 /// With the relics only mini-bosses bring in reach too, the best set is a little better at most: they

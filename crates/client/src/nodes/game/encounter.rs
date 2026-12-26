@@ -306,13 +306,8 @@ impl Game {
             span: (b.home.x - half, b.home.x + half),
             floor: b.home.y,
             pools: pools.collect(),
-            warn: look(
-                Tell::Windup(1.0 - left / long.max(0.01)),
-                s.time as f32,
-                options,
-            )
-            .color,
-            clock: s.time as f32,
+            warn: look(Tell::Windup(1.0 - left / long.max(0.01)), s.time, options).color,
+            clock: s.time,
             calm: prefs::flash_scale() < 1.0,
             clear: prefs::high_contrast(),
         };

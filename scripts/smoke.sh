@@ -191,6 +191,12 @@ kind-lintelhob|120||solo bot fights lintelhobs (armoured above and behind)
 kind-lodehulk|120||solo bot fights lodehulks (heavy feet, press rings)
 kind-splicer|120||solo bot fights splicers
 kind-assayer|120||solo bot fights the Assayer (the elite lacuna)
+kind-dustkin|120||solo bot fights dustkins (loose and thick)
+kind-douser|120||solo bot fights dousers
+kind-swathe|120||solo bot fights swathes (hidden under their sheets)
+kind-castor|120||solo bot fights castors (charges that come back)
+kind-pincushion|120||solo bot fights pincushions (pins)
+kind-quarterjack|120||solo bot fights quarterjacks (strokes on the beat)
 boss5|360||the Counterpoise solo: intro, three phases, the arena tips and levels, summons, victory, gate
 boss5-coop|420||the Counterpoise co-op: a late joiner, whoever came first quits mid-fight, phases agree
 mini-solo|180|core|a mini-boss solo: asleep until struck, its bar, the first win's reward; after a rest it is back and the second win is worth an elite's loot only
@@ -1670,7 +1676,8 @@ kind_stage() {
 }
 for k in shellgrub gloam_moth bloomspitter stonehorn driplurk anvilback slagworm cinderpot sparkmite galeshrike reelhook cairnwarden hushpiper \
     wicklure ballastback knelljelly inkcuttle oarsman brinechoir ferrymaster \
-    thudkin glintwing lacuna lintelhob lodehulk splicer assayer; do
+    thudkin glintwing lacuna lintelhob lodehulk splicer assayer \
+    dustkin douser swathe castor pincushion quarterjack; do
   eval "stage_kind-$k() { kind_stage $k; }"
 done
 

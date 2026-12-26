@@ -6142,7 +6142,7 @@
       "sprite": "housemartlet",
       "size": [36, 28],
       "sprite_feet": [50, 66],
-      "hp": 900,
+      "hp": 1250,
       "shot_pct": 70,
       "contact": 0,
       "attack": 8,

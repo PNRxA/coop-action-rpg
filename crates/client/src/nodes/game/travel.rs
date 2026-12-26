@@ -3253,14 +3253,18 @@ mod tests {
     use super::*;
     use crate::logic::enemy_ai::{EnemyBrain, enemy_def};
 
-    /// The Falselight's helpers strike at less than half their usual strength; everybody else's foes,
-    /// its kinds out in their own zones too, at all of it.
+    /// The Falselight's helpers strike at less than half their usual strength, the Caretaker's at three
+    /// fifths; everybody else's foes, those kinds out in their own zones too, at all of it.
     #[test]
-    fn only_the_falselights_helpers_are_lighter() {
+    fn only_some_bosses_helpers_are_lighter() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
         let w = crate::logic::world::WorldDef::load_dir(&dir).unwrap();
         for z in w.zones.values() {
-            let want = if z.id == "false_harbour" { 45 } else { 100 };
+            let want = match z.id.as_str() {
+                "false_harbour" => 45,
+                "last_shutter" => 60,
+                _ => 100,
+            };
             let spawn = crate::logic::zone::EnemySpawn {
                 summon: true,
                 ..crate::logic::zone::EnemySpawn::new("inkcuttle")

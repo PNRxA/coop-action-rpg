@@ -103,6 +103,11 @@ pub fn walks(def: &EnemyDef) -> bool {
             | A::Bearer
             | A::Crusher
             | A::Splicer
+            | A::Drifter
+            | A::Douser
+            | A::Rebounder
+            | A::Bristler
+            | A::Chimer
     )
 }
 

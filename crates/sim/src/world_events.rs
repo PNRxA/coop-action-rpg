@@ -732,6 +732,7 @@ pub fn pool(z: &ZoneDef) -> Vec<(u16, V2)> {
                         | Archetype::Summoner
                         // (A lantern doesn't walk to the beacon; a choir alone is no foe.)
                         | Archetype::Ambusher
+                        | Archetype::Shroud
                         | Archetype::Mender
                         // (A splicer alone neither.)
                         | Archetype::Splicer
@@ -752,6 +753,11 @@ pub fn pool(z: &ZoneDef) -> Vec<(u16, V2)> {
                 | Archetype::Blinker
                 | Archetype::Bearer
                 | Archetype::Crusher
+                | Archetype::Drifter
+                | Archetype::Douser
+                | Archetype::Rebounder
+                | Archetype::Bristler
+                | Archetype::Chimer
         )
     };
     if homes.is_empty() {

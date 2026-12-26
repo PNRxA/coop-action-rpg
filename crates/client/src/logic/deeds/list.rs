@@ -294,12 +294,13 @@ pub const DEEDS: &[Deed] = &[
         "sleeping_things",
         Bosses,
         "Let Sleeping Things Lie",
-        "Wake the big sleepers off the beaten way and beat them. There are thirty-one, and they were asleep.",
+        "Wake the big sleepers off the beaten way and beat them. There are thirty-six, and they were asleep.",
         Save(m::minis),
         &[
             s(1, &[Coins(30)]),
             s(10, &[Coins(120)]),
             big(31, &[Coins(400)]),
+            big(36, &[Coins(100)]),
         ],
     ),
     d(
