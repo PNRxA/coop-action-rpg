@@ -353,7 +353,8 @@ impl Nav {
         let cells: Vec<Spot> = only.iter().map(|i| lit.day.dust()[*i].cell).collect();
         run.dust = cells.iter().map(|c| (*c, None)).collect();
         // (Not through the pit under it. And where one gets to as fast without the light isn't beyond it.)
-        lit.deepest = cells.iter().map(|c| c.1).max().unwrap_or(0) + 3;
+        // (A lamp may stand lower than that: in the hollow under what it lights.)
+        lit.deepest = (cells.iter().map(|c| c.1).max().unwrap_or(0) + 3).max(from.1);
         let burn = std::mem::replace(&mut lit.day.lamps_mut()[n].burn, 0.0);
         let (plain, _) = self.spread(from, &End::Within(share, true), 40_000, false);
         if let Some(lit) = &mut self.lit {

@@ -1620,7 +1620,7 @@ impl Pilot {
                 self.mover.replan_t = self.mover.replan_t.max(0.5);
                 return Some(k);
             }
-            if e.from == cur && !nav.holds(&e, v.clock) {
+            if i == 0 && e.from == cur && !nav.holds(&e, v.clock) {
                 // Too late for this one.
                 self.mover.plan.clear();
                 self.mover.replan_t = 0.0;
@@ -1629,6 +1629,13 @@ impl Pilot {
             }
             if !e.is_walk() {
                 break;
+            }
+            // A few steps back to wake a lamp, before the way goes on over the place one stands on.
+            let way = |e: &Edge| (e.to.0 - e.from.0).signum();
+            let next = self.mover.plan.get(i + 1);
+            if next.is_some_and(|n| n.is_walk() && way(n) == -way(&e)) {
+                k.x((nav::spot_feet(e.to).x - v.feet.x).signum());
+                return Some(k);
             }
         }
         None
