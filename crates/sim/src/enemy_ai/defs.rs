@@ -71,6 +71,18 @@ pub enum Archetype {
     Crusher,
     /// Ties a line to an ally that softens every hit on it, until it is hit itself.
     Splicer,
+    /// Loose fluff: a blow goes half through it until it gathers itself for a roll.
+    Drifter,
+    /// Caps burning lamps nobody minds; hops onto marked spots.
+    Douser,
+    /// Furniture under a sheet until somebody is near; then the sheet comes down wide.
+    Shroud,
+    /// Charges, bounces back from walls and beam ends, tips over.
+    Rebounder,
+    /// Two quick blows and all its pins fly; bare after that.
+    Bristler,
+    /// Strikes on the shared clock's beat, with all its kind.
+    Chimer,
     /// Mini-boss ([`super::champion`]; `ai.mini`): asleep until struck, moves from a shared set and
     /// one thing of its own.
     Champion,
@@ -762,6 +774,14 @@ pub struct AiParams {
     // Splicer (`link_range` = how far it can tie).
     /// Further apart than this the line snaps.
     pub snap_range: f32,
+    // Douser (`arc` = its hop, `strike` = the rim of its cone as it lands).
+    pub cap_windup: f32,
+    /// Its cone stays on a lamp for so long, if nobody strikes it off.
+    pub cap_secs: f32,
+    /// How far off it sees a lamp to go for.
+    pub lamp_sight: f32,
+    // Bristler (`strike` = the jab, `exposed_time` = bare, `bolt_speed` = its pins).
+    pub swell_windup: f32,
     pub rouse: RouseParams,
     pub boss: BossParams,
     /// Mini-bosses only.
@@ -855,6 +875,10 @@ impl Default for AiParams {
             throw_range: 200.0,
             heft: 60.0,
             snap_range: 180.0,
+            cap_windup: 1.2,
+            cap_secs: 6.0,
+            lamp_sight: 260.0,
+            swell_windup: 0.6,
             rouse: RouseParams::default(),
             boss: BossParams::default(),
             mini: None,
@@ -984,6 +1008,7 @@ impl EnemyDef {
             Archetype::Leaper
                 | Archetype::Sniper
                 | Archetype::Blinker
+                | Archetype::Douser
                 | Archetype::Champion
                 | Archetype::Rare
         )
@@ -1290,6 +1315,8 @@ impl EnemyCatalog {
                     | Archetype::Leaper
                     | Archetype::Sniper
                     | Archetype::Crusher
+                    | Archetype::Bristler
+                    | Archetype::Chimer
             );
             if shoots && self.projectile(k.ai.projectile).is_none() {
                 return Err(format!("{}: unknown projectile {}", k.key, k.ai.projectile));
@@ -1409,6 +1436,12 @@ mod tests {
             ("splicer", Archetype::Splicer),
             ("assayer", Archetype::Blinker),
             ("counterpoise", Archetype::Boss),
+            ("dustkin", Archetype::Drifter),
+            ("douser", Archetype::Douser),
+            ("swathe", Archetype::Shroud),
+            ("castor", Archetype::Rebounder),
+            ("pincushion", Archetype::Bristler),
+            ("quarterjack", Archetype::Chimer),
         ] {
             let k = c.by_name(key).unwrap_or_else(|| panic!("{key} missing"));
             assert_eq!(k.archetype, arch);

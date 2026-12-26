@@ -17,10 +17,14 @@ pub mod beacon;
 mod bearer;
 pub mod blinker;
 mod boss;
+pub mod bristler;
 mod burrower;
 pub mod champion;
+pub mod chimer;
 pub mod crusher;
 pub mod cues;
+pub mod douser;
+pub mod drifter;
 mod dropper;
 mod duelist;
 mod flyer;
@@ -36,10 +40,12 @@ pub mod mender;
 pub mod pose;
 mod pulser;
 pub mod rare;
+pub mod rebounder;
 pub mod roller;
 pub mod rouse;
 mod rules;
 pub mod scales;
+pub mod shroud;
 mod skimmer;
 mod sniper;
 pub mod sough;
@@ -236,6 +242,38 @@ pub enum AttackId {
     Own = 67,
     /// Rare foes: calling others.
     Call = 68,
+    /// Drifter: gathers itself, then rolls along the floor.
+    Tumble = 69,
+    /// Douser: puts its cone on a burning lamp (a ring closes round it).
+    Cap = 70,
+    /// Douser: hops onto a marked spot, cone first (its "Drop").
+    Snuff = 71,
+    /// Shroud: the sheet goes up and comes down wide to both sides.
+    Billow = 72,
+    /// Rebounder: a charge that walls and beam ends throw back.
+    Run = 73,
+    /// Bristler: swells, then all its pins fly in a fan.
+    Pins = 74,
+    /// Bristler: a short jab with its needle.
+    Jab = 75,
+    /// Chimer: a hammer blow on the shared beat, a ring of sound along the floor.
+    Strike = 76,
+    /// Chimer: a shove between two strokes.
+    Shoulder = 77,
+    /// Keeper boss: a long low sweep with the broom, a roll of dust runs on (its "Sweep").
+    Broom = 78,
+    /// Keeper boss: the broom brought down on a marked spot, waves both ways.
+    Beat = 79,
+    /// Keeper boss: reaches out with its pole and caps a lamp.
+    Reach = 80,
+    /// Keeper boss: the great sheet falls over the whole room; a burning lamp's light spares.
+    Cover = 81,
+    /// Keeper boss: shakes mothballs out of a cloth, one player after another.
+    Shake = 82,
+    /// Keeper boss: turns out what sleeps in the wainscot.
+    TurnOut = 83,
+    /// Keeper boss: runs the whole room behind its broom and back, low enough to jump.
+    SpringClean = 84,
 }
 
 impl AttackId {
@@ -309,6 +347,22 @@ impl AttackId {
             66 => AttackId::Plunge,
             67 => AttackId::Own,
             68 => AttackId::Call,
+            69 => AttackId::Tumble,
+            70 => AttackId::Cap,
+            71 => AttackId::Snuff,
+            72 => AttackId::Billow,
+            73 => AttackId::Run,
+            74 => AttackId::Pins,
+            75 => AttackId::Jab,
+            76 => AttackId::Strike,
+            77 => AttackId::Shoulder,
+            78 => AttackId::Broom,
+            79 => AttackId::Beat,
+            80 => AttackId::Reach,
+            81 => AttackId::Cover,
+            82 => AttackId::Shake,
+            83 => AttackId::TurnOut,
+            84 => AttackId::SpringClean,
             _ => AttackId::None,
         }
     }
@@ -339,6 +393,13 @@ impl AttackId {
             "weights" => AttackId::Weights,
             "plumbfall" => AttackId::Plumbfall,
             "whirl" => AttackId::Whirl,
+            "broom" => AttackId::Broom,
+            "beat" => AttackId::Beat,
+            "reach" => AttackId::Reach,
+            "cover" => AttackId::Cover,
+            "shake" => AttackId::Shake,
+            "turnout" => AttackId::TurnOut,
+            "clean" => AttackId::SpringClean,
             _ => AttackId::None,
         }
     }
@@ -415,6 +476,22 @@ impl AttackId {
             AttackId::Plunge => "plunge",
             AttackId::Own => "own",
             AttackId::Call => "call",
+            AttackId::Tumble => "tumble",
+            AttackId::Cap => "cap",
+            AttackId::Snuff => "snuff",
+            AttackId::Billow => "billow",
+            AttackId::Run => "run",
+            AttackId::Pins => "pins",
+            AttackId::Jab => "jab",
+            AttackId::Strike => "strike",
+            AttackId::Shoulder => "shoulder",
+            AttackId::Broom => "broom",
+            AttackId::Beat => "beat",
+            AttackId::Reach => "reach",
+            AttackId::Cover => "cover",
+            AttackId::Shake => "shake",
+            AttackId::TurnOut => "turnout",
+            AttackId::SpringClean => "clean",
         }
     }
 }
@@ -498,6 +575,10 @@ pub struct Sense<'a> {
     pub water: Option<f32>,
     /// The zone's lights and lamps as they are now (the Eaves); `None`: it has none.
     pub light: Option<&'a super::daylight::Daylight>,
+    /// The clock everybody shares (s; chimers strike on it), and the seconds the zone has run: those never
+    /// jump, whatever becomes of the clock.
+    pub clock: f64,
+    pub time: f64,
 }
 
 /// What stands around a foe, for the kinds that care ([`Sense`] has the details).
@@ -533,6 +614,8 @@ impl<'a> Sense<'a> {
             hazards: &[],
             water: None,
             light: None,
+            clock: 0.0,
+            time: 0.0,
         }
     }
 
@@ -719,6 +802,9 @@ pub struct EnemyBrain {
     players: u32,
     clock: f32,
     stun_t: f32,
+    /// Bristlers: seconds since the last blow. Chimers: the stroke its arms are up for. (Simulation only.)
+    since_blow: f32,
+    stroke: Option<chimer::Stroke>,
     /// Dead: time until it comes back by itself (infinite: only a rest brings it back).
     respawn_t: f32,
     /// Dead, and someone rested since: it returns once nobody can see its home.
@@ -780,6 +866,8 @@ impl EnemyBrain {
             players: 1,
             clock: home.x * 0.37,
             stun_t: 0.0,
+            since_blow: f32::INFINITY,
+            stroke: None,
             respawn_t: 0.0,
             rested: false,
             flash_t: 0.0,
@@ -1012,8 +1100,12 @@ impl EnemyBrain {
             || rare::open(self)
             || (matches!(
                 self.def.archetype,
-                Archetype::Ambusher | Archetype::Leaper | Archetype::Blinker
+                Archetype::Ambusher | Archetype::Leaper | Archetype::Blinker | Archetype::Shroud
             ) && self.mode == Mode::Recover)
+            || self.def.archetype == Archetype::Bristler && bristler::bare(self)
+            || self.def.archetype == Archetype::Douser
+                && self.mode == Mode::Recover
+                && self.n == AttackId::Snuff
     }
 
     /// Something of it is open right now (drawn in the gold of an opening).
@@ -1065,6 +1157,7 @@ impl EnemyBrain {
             Archetype::Champion => (d * champion::damage_pct(self, knock) / 100).max(1),
             Archetype::Rare => (d * rare::damage_pct(self) / 100).max(1),
             Archetype::Part => (i64::from(d) * i64::from(self.w) / 100).max(1) as i32,
+            Archetype::Drifter if !drifter::thick(self) => (d * drifter::LOOSE_PCT / 100).max(1),
             _ => d,
         }
     }
@@ -1104,7 +1197,11 @@ impl EnemyBrain {
         }
         let b = match self.n {
             AttackId::Snap | AttackId::Sweep | AttackId::Reave | AttackId::Stoop => ap.strike,
-            AttackId::Overhead => ap.strike_over,
+            AttackId::Overhead | AttackId::Shoulder => ap.strike_over,
+            AttackId::Jab => ap.strike,
+            AttackId::Strike if chimer::lands(self) => ap.strike,
+            AttackId::Billow if shroud::strikes(self) => ap.strike,
+            AttackId::Snuff if self.k == 1 => ap.strike,
             AttackId::Pincer => ap.boss.pincer_box,
             AttackId::Swing => scales::swing_box(self)?,
             _ => return None,
@@ -1202,7 +1299,26 @@ impl EnemyBrain {
             {
                 (0, 1.0)
             }
+            Archetype::Drifter | Archetype::Rebounder => match self.mode {
+                Mode::Attack => (d.attack, d.knockback),
+                Mode::Stunned => (0, 1.0),
+                _ => (d.contact, 1.0),
+            },
+            // On its way down it is the cone that lands; stuck under it, it hurts nobody.
+            Archetype::Douser => match (self.mode, self.n) {
+                (Mode::Attack, AttackId::Snuff) => (d.attack, d.knockback),
+                (Mode::Recover, _) | (_, AttackId::Cap) => (0, 1.0),
+                _ => (d.contact, 1.0),
+            },
+            // Furniture, or something flat on the floor.
+            Archetype::Shroud => match self.mode {
+                Mode::Idle | Mode::Intro | Mode::Recover => (0, 1.0),
+                _ => (d.contact, 1.0),
+            },
+            Archetype::Bristler if bristler::bare(self) => (0, 1.0),
             Archetype::Pulser
+            | Archetype::Bristler
+            | Archetype::Chimer
             | Archetype::Jetter
             | Archetype::Duelist
             | Archetype::Mender
@@ -1251,6 +1367,10 @@ impl EnemyBrain {
             Archetype::Roller => knock != V2::ZERO && !roller::from_above(knock),
             Archetype::Bearer => knock != V2::ZERO && (sideways || knock.y > 0.0),
             Archetype::Boss => scales::is(self) && knock != V2::ZERO,
+            // (Loose, it can only be thicker by then. Gathering or rolling, it stays thick long enough.)
+            Archetype::Drifter => {
+                drifter::thick(self) && !matches!(self.mode, Mode::Windup | Mode::Attack)
+            }
             _ => false,
         }
     }
@@ -1342,6 +1462,9 @@ impl EnemyBrain {
             Archetype::Champion => champion::on_hit(self, knock),
             Archetype::Rare => rare::on_hit(self),
             Archetype::Part => {}
+            Archetype::Shroud => shroud::on_hit(self),
+            Archetype::Rebounder => rebounder::on_hit(self, knock),
+            Archetype::Bristler => bristler::on_hit(self, knock),
             Archetype::Jetter => {
                 if !jetter::on_hit(self) {
                     self.flinch(steady);
@@ -1397,6 +1520,7 @@ impl EnemyBrain {
             }
             Archetype::Mender => mender::on_hit(self),
             Archetype::Splicer => splicer::on_hit(self),
+            Archetype::Drifter if self.attacking() => drifter::shake(self),
             _ => {
                 if matches!(self.mode, Mode::Windup | Mode::Attack) {
                     self.mode = Mode::Idle;
@@ -1427,6 +1551,8 @@ impl EnemyBrain {
         self.spot = None;
         self.mini = champion::Local::default();
         self.stun_t = 0.0;
+        self.since_blow = f32::INFINITY;
+        self.stroke = None;
         self.lonely_t = 0.0;
         self.post = None;
         self.rouse_t = 0.0;
@@ -1566,7 +1692,7 @@ impl EnemyBrain {
             self.mode = Mode::Stunned;
             self.t = 1.0;
         }
-        if self.untouchable() || rare::hidden(self) {
+        if self.untouchable() || rare::hidden(self) || drifter::loose(self) {
             self.mode = Mode::Recover;
             self.t = 1.0;
         }
@@ -1703,6 +1829,12 @@ impl EnemyBrain {
             Archetype::Bearer => bearer::tick(self, s),
             Archetype::Crusher => crusher::tick(self, s),
             Archetype::Splicer => splicer::tick(self, s),
+            Archetype::Drifter => drifter::tick(self, s),
+            Archetype::Douser => douser::tick(self, s),
+            Archetype::Shroud => shroud::tick(self, s),
+            Archetype::Rebounder => rebounder::tick(self, s),
+            Archetype::Bristler => bristler::tick(self, s),
+            Archetype::Chimer => chimer::tick(self, s),
             Archetype::Champion => champion::tick(self, s),
             Archetype::Rare => rare::tick(self, s),
             Archetype::Part => Drive::hold(),
@@ -2013,6 +2145,52 @@ impl EnemyBrain {
                 _ if moving => "walk",
                 _ => "idle",
             },
+            Archetype::Drifter => match self.mode {
+                Mode::Attack => "roll",
+                Mode::Recover => "recover",
+                _ if moving && self.in_light => "walk_thick",
+                _ if self.in_light => "idle_thick",
+                _ if moving => "walk",
+                _ => "idle",
+            },
+            Archetype::Douser => match (self.mode, self.n) {
+                (Mode::Attack, AttackId::Cap) => "capping",
+                (Mode::Attack, _) => "drop",
+                (Mode::Recover, AttackId::Cap) => "recover",
+                (Mode::Recover, _) => "stuck",
+                _ if moving => "walk",
+                _ => "idle",
+            },
+            Archetype::Shroud => match self.mode {
+                Mode::Idle => "hidden",
+                Mode::Intro => "rise",
+                Mode::Attack => "billow",
+                Mode::Recover => "flat",
+                // (It has no other rest than its hiding: up and still it shuffles on the spot.)
+                _ => "walk",
+            },
+            Archetype::Rebounder => match self.mode {
+                Mode::Attack if rebounder::bouncing(self) => "bounce",
+                Mode::Attack => "run",
+                Mode::Stunned => "tipped",
+                _ if moving => "walk",
+                _ => "idle",
+            },
+            Archetype::Bristler => match (self.mode, self.n) {
+                (Mode::Attack, AttackId::Pins) => "pins",
+                (Mode::Attack, _) => "jab",
+                (Mode::Recover, AttackId::Pins) if self.t > bristler::GROWS => "bare",
+                (Mode::Recover, AttackId::Pins) => "recover",
+                _ if moving => "walk",
+                _ => "idle",
+            },
+            Archetype::Chimer => match (self.mode, self.n) {
+                (Mode::Attack, AttackId::Strike) => "strike",
+                (Mode::Attack, _) => "shove",
+                (Mode::Recover, AttackId::Strike) => "recover",
+                _ if moving => "walk",
+                _ => "idle",
+            },
             Archetype::Champion => champion::sprite_anim(self, moving),
             Archetype::Rare => rare::sprite_anim(self, moving),
             Archetype::Part => crate::giant::part_row(self),
@@ -2070,6 +2248,9 @@ mod tests_tide;
 
 #[cfg(test)]
 mod tests_dusk;
+
+#[cfg(test)]
+mod tests_eaves;
 
 #[cfg(test)]
 mod tests_rare;

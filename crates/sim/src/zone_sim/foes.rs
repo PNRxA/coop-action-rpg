@@ -398,7 +398,7 @@ impl ZoneSim {
     fn foes_move(&mut self, dt: f32, arena: Option<Arena>, s: &mut Senses) {
         let players = self.players();
         let windups = self.windups();
-        let clock = self.clock.cycle;
+        let (clock, time) = (self.clock.cycle, self.time);
         let g = &self.ground;
         let footing = Footing {
             solids: &g.level.solids,
@@ -490,6 +490,8 @@ impl ZoneSim {
                     .then(|| g.tides.iter().find_map(|t| t.risen_at(feet, clock)))
                     .flatten(),
                 light,
+                clock,
+                time,
                 ..sight.sense
             };
             f.brain.windup_mul = windups;

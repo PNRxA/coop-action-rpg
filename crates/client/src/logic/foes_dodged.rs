@@ -1,6 +1,7 @@
 //! Foes against what a player's body and weapons can do, with the real controller: that their moves can be
 //! avoided (also with heavy feet) and answered. (How foes behave by themselves is tested in `crates/sim`.)
 
+use super::daylight::Daylight;
 use super::enemy_ai::rouse::{FAR, RANGED_LOOKS};
 use super::enemy_ai::scales::{self, eye_box, eye_open, tilt, tipped};
 use super::enemy_ai::{
@@ -188,6 +189,7 @@ fn good_jumps(b: &EnemyBrain, w: &World, x: f32, weight: f32) -> Vec<u32> {
             platforms: Vec::new(),
             gates: Vec::new(),
             allies: Vec::new(),
+            day: None,
             ..*w
         };
         h.weight = Some(weight);

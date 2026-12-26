@@ -5,11 +5,12 @@
 use super::defs::projectile_def;
 use super::scales::{eye_open, tilt, tipped};
 use super::*;
+use crate::daylight::Daylight;
 use crate::math::V2;
 use crate::projectile::{Projectile, Step};
 use crate::weight::{HEAVY, LIGHT};
 
-mod stage;
+pub(super) mod stage;
 use stage::*;
 
 /// Knockbacks as the player's swings give them (`tuning.json`).
