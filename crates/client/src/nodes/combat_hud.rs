@@ -30,7 +30,6 @@ pub struct PartyEntry {
     pub downed: bool,
     pub dead: bool,
     pub is_me: bool,
-    pub authority: bool,
     /// Zone name when the member is in another zone (no HP shown then).
     pub elsewhere: Option<String>,
     /// Kindle meter (0..1) when known (same zone).
@@ -91,7 +90,6 @@ pub fn fold_party(entries: &mut Vec<PartyEntry>, room: Option<f32>) {
     } else {
         format!("+{far} in other zones")
     };
-    one.authority = false;
     one.kindle = None;
     one.elsewhere = Some(String::new());
     entries.push(one);
@@ -295,7 +293,6 @@ impl CombatHud {
         // As tall as its rows: a container does not shrink by itself.
         self.panel.set_size(Vector2::new(PANEL_W, 0.0));
         for (r, e) in self.rows.iter_mut().zip(entries) {
-            let mark = if e.authority { "*" } else { "" };
             // The status gets what it needs (at most 11 characters), the name the rest of the
             // row. "C12" is the Combat level; the state is a word, never colour alone.
             let status = if let Some(z) = &e.elsewhere {
@@ -309,7 +306,7 @@ impl CombatHud {
             };
             let status = short(status.trim_end(), 11);
             let room = BAR_W - theme::text_width(&r.status, &status) - theme::SP_M as f32;
-            let name = fit(&r.label, &format!("{mark}{}", e.name), room);
+            let name = fit(&r.label, &e.name, room);
             if r.label.get_text() != name.as_str() {
                 r.label.set_text(&name);
             }
@@ -389,7 +386,6 @@ mod tests {
             downed: false,
             dead: false,
             is_me: key == 0,
-            authority: key == 1,
             elsewhere: far.then(|| "Lanternrest".to_owned()),
             kindle: None,
             bearing: String::new(),

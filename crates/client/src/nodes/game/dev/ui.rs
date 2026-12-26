@@ -75,6 +75,12 @@ pub(in crate::nodes::game) struct DevUi {
     marked: Cheats,
 }
 
+fn sentence_case(text: &str) -> String {
+    let mut c = text.chars();
+    c.next()
+        .map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
+}
+
 /// `text` cut to `width` pixels in the font of `l`, with `...` where it was cut.
 fn fit(l: &Gd<Label>, text: &str, width: f32) -> String {
     let ty = l.get_theme_type_variation().to_string();
@@ -290,6 +296,22 @@ impl Game {
         }
     }
 
+    /// Somebody asks for the tools in a world that has them off: whose world it is gets the switch, a guest
+    /// is told.
+    fn dev_refused(&mut self) {
+        let (ours, why) = (self.dev_ours_to_let(), self.dev_why_off());
+        let Some(mut s) = self.session.take() else {
+            return;
+        };
+        godot_print!("[dev] refused: {why}");
+        if ours && !self.menu_is_open() && !self.pause_is_open() {
+            self.host_window_offers_dev(&mut s);
+        } else {
+            s.toast(sentence_case(why));
+        }
+        self.session = Some(s);
+    }
+
     /// Opens a tool (closing the other one).
     pub(in crate::nodes::game) fn dev_open(&mut self, tool: Tool) {
         let Some(mut input) = self.dev.ui.input.clone() else {
@@ -297,6 +319,9 @@ impl Game {
         };
         if !self.dev_enabled() {
             input.bind_mut().closed();
+            if self.dev_wanted() {
+                self.dev_refused();
+            }
             return;
         }
         if self.dev.ui.view.is_none() {

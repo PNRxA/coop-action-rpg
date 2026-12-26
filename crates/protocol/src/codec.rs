@@ -89,6 +89,29 @@ mod tests {
         );
     }
 
+    /// Every message of the handshake keeps its number, whatever becomes of those before it.
+    #[test]
+    fn handshake_messages_keep_their_number() {
+        let n = |b: Result<Vec<u8>, CodecError>| b.unwrap()[0];
+        let proof = PlayerKey([3; 32]).prove(&Transcript::of(b"a", b"b"));
+        assert_eq!(n(encode(&ClientMsg::Gone2)), 2);
+        assert_eq!(n(encode(&ClientMsg::Gone11)), 11);
+        assert_eq!(n(encode(&ClientMsg::Proof(proof))), 15);
+        assert_eq!(n(encode(&ServerMsg::Gone8)), 8);
+        assert_eq!(n(encode(&ServerMsg::Gone18)), 18);
+        let prove = ServerMsg::Prove {
+            nonce: [9; 32],
+            session: [8; 32],
+        };
+        assert_eq!(n(encode(&prove)), 21);
+        // (As v0.2.0 and v0.3.0 write it.)
+        let world = ServerMsg::TheWorld {
+            code: "w".into(),
+            host: "Ada".into(),
+        };
+        assert_eq!(encode(&world).unwrap(), b"\x19\x01w\x03Ada");
+    }
+
     /// What two builds must agree on byte for byte before either can say anything: the frames of
     /// the handshake (`secure.rs`). If this hash changes, so must [`PROTOCOL_VERSION`], or an
     /// older build meets a handshake it can't follow instead of the sentence who has to update.
@@ -97,8 +120,8 @@ mod tests {
     fn the_handshake_changes_only_with_the_version() {
         use sha2::Digest;
         const PINNED: (u16, &str) = (
-            30,
-            "de92f2d8ec5b590e3b6fdd7ab9c857399590e916479df1da224fed76e7d77d04",
+            31,
+            "3e6ca6c14ac2c9ddf74d0f6b664bd2fff17fe445cd6d47119dbcc224bb1a05d1",
         );
         let key = PlayerKey([3; 32]);
         let t = Transcript::of(b"hello", b"prove");
@@ -129,9 +152,7 @@ mod tests {
             encode(&ServerMsg::Welcome(Welcome {
                 your_id: PlayerId(3),
                 world: "w".into(),
-                authority: PlayerId(2),
                 players: vec![],
-                entities: vec![],
                 server_time: 1_766_300_000,
                 store: StoreInfo {
                     state: StoreState::Kept,
@@ -145,6 +166,7 @@ mod tests {
                     world: Some(HostKey([2; 32]).sign(secure::Role::World, &t)),
                 })),
                 dusk: 2,
+                dev: false,
             })),
         ] {
             let f = f.unwrap();
@@ -171,7 +193,85 @@ mod tests {
             aim: 0b10_1010,
             glow: 72,
             wisp: Some([-120, 45]),
+            flags: crate::state_flags::AIR | crate::state_flags::LURES,
         }
+    }
+
+    #[test]
+    fn simulated_zone_messages_roundtrip() {
+        let hit = crate::Hit {
+            seq: 1,
+            entity: EntityId(7),
+            damage: 41,
+            crit: true,
+            knockback: [120.0, -40.5],
+            hold_ms: 90,
+            shooter: Some(crate::Shooter {
+                from: [12.0, 240.0],
+                stagger_pct: 40,
+            }),
+            status: Some(crate::HitStatus {
+                status: 2,
+                secs: 3.5,
+                power: -1,
+                stacks: 2,
+            }),
+            limn: Some(crate::Limn {
+                secs: 6.0,
+                more: 20,
+            }),
+            strikes: true,
+        };
+        let plain = crate::Hit {
+            shooter: None,
+            status: None,
+            limn: None,
+            strikes: false,
+            ..hit
+        };
+        for h in [hit, plain] {
+            roundtrip(ClientMsg::Event(GameEvent::Hit(h)));
+        }
+        // (Dozens a second from everybody in a fight.)
+        assert!(encode(&GameEvent::Hit(plain)).unwrap().len() <= 24);
+        roundtrip(GameEvent::Lure {
+            pos: [64.0, 128.0],
+            radius: 160.0,
+            secs: 4.0,
+            small: true,
+        });
+        let v = crate::Visitor {
+            novice: true,
+            spared: true,
+            windups: 1.4,
+        };
+        roundtrip(GameEvent::Visits(v));
+        roundtrip(crate::Visitor::default());
+        roundtrip(crate::ShotSnap {
+            seq: u32::MAX,
+            owner: EntityId(900),
+            kind: 4,
+            pos: [1.0, 2.0],
+            vel: [-3.0, 4.0],
+            delay: 0.5,
+            age: 1.25,
+        });
+        roundtrip(crate::EventSnap {
+            slot: 1_888_888,
+            kind: 2,
+            progress: 3,
+            goal: 9,
+            participants: 2,
+            done: true,
+        });
+        roundtrip(ServerMsg::Event {
+            from: PlayerId::ZONE,
+            event: GameEvent::EnemyScale { players: 2 },
+        });
+        roundtrip(EntityState {
+            aggro: true,
+            ..Default::default()
+        });
     }
 
     #[test]
@@ -589,17 +689,6 @@ mod tests {
         });
         stored_world_messages_roundtrip();
         roundtrip(ClientMsg::State(sample_state()));
-        roundtrip(ClientMsg::EntityStates(vec![EntityState {
-            id: EntityId(4),
-            kind: 1,
-            hp: 3,
-            ..Default::default()
-        }]));
-        roundtrip(ClientMsg::Event(GameEvent::HitEntity {
-            entity: EntityId(9),
-            damage: 5,
-            knockback: [1.0, -0.5],
-        }));
         roundtrip(ClientMsg::Event(GameEvent::Chat { text: "hi".into() }));
         // Protocol v5: abilities and statuses.
         roundtrip(ClientMsg::Event(GameEvent::AbilityCast {
@@ -609,17 +698,6 @@ mod tests {
             windup: 0.35,
         }));
         roundtrip(ClientMsg::Event(GameEvent::AbilityCancelled { ability: 0 }));
-        roundtrip(ClientMsg::Event(GameEvent::EntityHitStatus {
-            seq: 3,
-            entity: EntityId(2),
-            damage: 14,
-            crit: true,
-            knockback: [10.0, -5.0],
-            status: 2,
-            secs: 5.0,
-            power: 3,
-            stacks: 2,
-        }));
         roundtrip(ClientMsg::Event(GameEvent::SupportPulse {
             ability: 6,
             pos: [5.0, 5.0],
@@ -636,28 +714,6 @@ mod tests {
             by: Some(crate::PlayerId(4)),
         }));
         // Protocol v4: enemy roster.
-        roundtrip(ClientMsg::EntityStates(vec![EntityState {
-            id: EntityId(7),
-            kind: 6,
-            hp: 500,
-            max_hp: 1120,
-            elite: 0,
-            shield: 0,
-            ai: crate::EnemyAi {
-                mode: 3,
-                t: 0.4,
-                cd: 0.2,
-                aim: [10.0, -4.0],
-                n: 8,
-                k: 3,
-                r: 2,
-                phase: 2,
-                meter: 5,
-                w: 2,
-                spot: Some([40.0, -8.0]),
-            },
-            ..Default::default()
-        }]));
         roundtrip(ClientMsg::Event(GameEvent::EnemyTelegraph {
             entity: EntityId(1),
             attack: 7,
@@ -744,14 +800,7 @@ mod tests {
         roundtrip(ServerMsg::Welcome(Welcome {
             your_id: PlayerId(3),
             world: "w".into(),
-            authority: PlayerId(2),
             players: vec![info.clone()],
-            entities: vec![EntityState {
-                status: 0b101,
-                status_secs: [42, 0, 255, 0, 0, 0, 0, 0],
-                status_power: [7, 0, 30, 0, 0, 0, 0, 0],
-                ..Default::default()
-            }],
             server_time: 1_766_300_000,
             store: StoreInfo {
                 state: StoreState::Kept,
@@ -768,6 +817,7 @@ mod tests {
                 })
             }),
             dusk: 3,
+            dev: false,
         }));
         roundtrip(ServerMsg::Rejected(RejectReason::WrongWay));
         roundtrip(ServerMsg::Rejected(RejectReason::VersionMismatch {
@@ -789,8 +839,32 @@ mod tests {
                 kind: 80,
             },
         });
-        roundtrip(ServerMsg::AuthorityChanged {
-            authority: PlayerId(5),
+        roundtrip(ServerMsg::EntityStates {
+            states: vec![EntityState {
+                id: EntityId(7),
+                kind: 6,
+                hp: 500,
+                max_hp: 1120,
+                elite: 0,
+                shield: 0,
+                ai: crate::EnemyAi {
+                    mode: 3,
+                    t: 0.4,
+                    cd: 0.2,
+                    aim: [10.0, -4.0],
+                    n: 8,
+                    k: 3,
+                    r: 2,
+                    phase: 2,
+                    meter: 5,
+                    w: 2,
+                    spot: Some([40.0, -8.0]),
+                },
+                status: 0b101,
+                status_secs: [42, 0, 255, 0, 0, 0, 0, 0],
+                status_power: [7, 0, 30, 0, 0, 0, 0, 0],
+                ..Default::default()
+            }],
         });
     }
 
@@ -800,13 +874,6 @@ mod tests {
             GameEvent::AttackStarted {
                 dir: [-1, 0],
                 weapon: 2,
-            },
-            GameEvent::EntityHit {
-                seq: 7,
-                entity: EntityId(3),
-                damage: 12,
-                crit: true,
-                knockback: [140.0, -80.0],
             },
             GameEvent::HitResolved {
                 attacker: PlayerId(4),
@@ -822,10 +889,6 @@ mod tests {
                 kill_no: 2,
             },
             GameEvent::EnemyScale { players: 3 },
-            GameEvent::EnemyAttack {
-                entity: EntityId(1),
-                facing: -1,
-            },
             GameEvent::PlayerHurt {
                 amount: 4,
                 hp: 6,
@@ -861,20 +924,21 @@ mod tests {
                 event,
             });
         }
-        roundtrip(ClientMsg::SetZone { zone: "hub".into() });
+        roundtrip(ClientMsg::SetZone {
+            zone: "hub".into(),
+            visitor: Default::default(),
+        });
         roundtrip(ServerMsg::ZoneWelcome(ZoneWelcome {
             zone: "hub".into(),
-            authority: PlayerId(3),
             players: vec![],
             entities: vec![EntityState::default()],
             props: vec![("hub/gate0".into(), 1)],
-            empty_secs: 12.5,
             seed: u64::MAX,
-            memos: vec![ZoneMemo {
-                key: "rare".into(),
-                value: vec![1, 2],
-                until_rest: true,
-            }],
+            scale: 1,
+            shots: vec![],
+            trial: None,
+            event: None,
+            stale: false,
         }));
         roundtrip(ServerMsg::Party {
             members: vec![PartyMember {
@@ -887,18 +951,6 @@ mod tests {
         let mut st = sample_state();
         st.anim = AnimState::Downed;
         roundtrip(ClientMsg::State(st));
-    }
-
-    #[test]
-    fn hit_events_are_small() {
-        let hit = ClientMsg::Event(GameEvent::EntityHit {
-            seq: 100_000,
-            entity: EntityId(12),
-            damage: 30,
-            crit: false,
-            knockback: [140.0, -80.0],
-        });
-        assert!(encode(&hit).unwrap().len() < 24);
     }
 
     #[test]

@@ -323,8 +323,8 @@ fn heard(event: GameEvent) -> Option<GameEvent> {
 }
 
 fn seen(states: Vec<EntityState>) -> Vec<EntityState> {
-    match tidy(ServerMsg::EntityStates { from: FROM, states }) {
-        Some(ServerMsg::EntityStates { states, .. }) => states,
+    match tidy(ServerMsg::EntityStates { states }) {
+        Some(ServerMsg::EntityStates { states }) => states,
         m => panic!("{m:?}"),
     }
 }
@@ -406,28 +406,25 @@ fn a_zone_is_entered_with_bad_floats_in_it() {
         appearance: Default::default(),
         state: Some(nan),
     };
-    let zone = |empty_secs| {
-        ServerMsg::ZoneWelcome(coop_protocol::ZoneWelcome {
-            zone: "hub".into(),
-            authority: FROM,
-            players: vec![ann.clone()],
-            entities: vec![EntityState {
-                vel: [f32::INFINITY, 0.0],
-                ..Default::default()
-            }],
-            props: Vec::new(),
-            empty_secs,
-            seed: 1,
-            memos: Vec::new(),
-        })
+    let zone = ServerMsg::ZoneWelcome(coop_protocol::ZoneWelcome {
+        zone: "hub".into(),
+        players: vec![ann.clone()],
+        entities: vec![EntityState {
+            vel: [f32::INFINITY, 0.0],
+            ..Default::default()
+        }],
+        props: Vec::new(),
+        seed: 1,
+        scale: 1,
+        shots: vec![],
+        trial: None,
+        event: None,
+        stale: false,
+    });
+    let Some(ServerMsg::ZoneWelcome(z)) = tidy(zone) else {
+        panic!("dropped");
     };
-    for (said, taken) in [(f32::NAN, 0.0), (-1.0, 0.0), (90.0, 90.0), (3e8, FAR)] {
-        let Some(ServerMsg::ZoneWelcome(z)) = tidy(zone(said)) else {
-            panic!("dropped");
-        };
-        assert_eq!(z.empty_secs, taken);
-        assert!(z.players[0].state.is_none() && z.entities.is_empty());
-    }
+    assert!(z.players[0].state.is_none() && z.entities.is_empty());
     assert_eq!(
         tidy(ServerMsg::PlayerState {
             id: FROM,
@@ -437,25 +434,10 @@ fn a_zone_is_entered_with_bad_floats_in_it() {
     );
 }
 
-/// A knock that is none does not swallow the hit, nor the answer everybody's ledger waits for.
+/// A knock that is none does not swallow the answer to a hit, which the attacker waits for.
 #[test]
 fn hits_count_without_their_knock() {
     let bad = [f32::NAN, 1.0];
-    let hit = GameEvent::EntityHit {
-        seq: 1,
-        entity: EntityId(1),
-        damage: 5,
-        crit: false,
-        knockback: bad,
-    };
-    assert!(matches!(
-        heard(hit),
-        Some(GameEvent::EntityHit {
-            damage: 5,
-            knockback: [0.0, 0.0],
-            ..
-        })
-    ));
     let answer = GameEvent::HitResolved {
         attacker: FROM,
         seq: 1,
@@ -559,21 +541,4 @@ fn a_cut_list_gives_its_memory_back() {
         panic!();
     };
     assert!(ids.capacity() < 2 * MAX_ENTRIES);
-}
-
-#[test]
-fn who_knocks_without_end_is_not_answered_without_end() {
-    let mut door = Answers::knocks();
-    // A minute of twenty knocks a second, and somebody else's in between.
-    let n = (0..1200).filter(|i| door.to(FROM, *i as f32 / 20.0));
-    assert!((60..=81).contains(&n.count()));
-    for i in 0..20 {
-        assert!(door.to(PlayerId(1), i as f32 * 3.0));
-    }
-    // Any number of players makes it no larger than a full world.
-    for id in 0..100_000 {
-        door.to(PlayerId(id), 60.0);
-    }
-    assert!(door.by.len() <= MAX_PEOPLE);
-    assert!(door.to(PlayerId(200_000), 90.0), "and the quiet make room");
 }

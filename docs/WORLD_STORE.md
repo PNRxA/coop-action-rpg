@@ -1,8 +1,8 @@
 # Kept worlds
 
 A server keeps its worlds: who has been there, what every zone looked like, rooms, and goods it
-holds for somebody. All of it survives restarts and an empty world. Fights are still simulated by
-the players' own machines, and a character, its quests and progress stay in the player's own save,
+holds for somebody. All of it survives restarts and an empty world. The server simulates the zones
+([SIMULATION.md](SIMULATION.md)); a character, its quests and progress stay in the player's own save,
 so it can go to any server or play alone.
 
 Code: `crates/protocol/src/store.rs` (messages), `crates/server/src/store/` (`mod.rs` files and
@@ -11,16 +11,16 @@ the handshake `crates/protocol/src/secure.rs`; client `logic/custody.rs`, `logic
 
 ## What is stored
 
-Every row of the table in [ARCHITECTURE.md](ARCHITECTURE.md#authority-model):
+Every row of the table in [ARCHITECTURE.md](ARCHITECTURE.md#who-decides-what):
 
 | State | Stored by the server? |
 | --- | --- |
 | Enemies: which are dead or alive, health, elites, position, boss phase; whether a rest called them back | **yes**, per zone. Written when something but their walking changed, about a second later |
 | When a zone emptied | **yes** (a boss's return counts on while the server is down) |
-| The zone's seed (elites, rare foes) and memos (`ZoneMemo`: rare foes, anything a zone needs) | **yes** |
+| The zone's seed (elites, rare foes) | **yes**. A rare foe that is out is one of the zone's enemies |
 | Gates, levers, "zone cleared" | **yes**. For good: a rest shuts nothing |
 | Boss arena gate | **yes, but never sealed**: it opens when nobody is left in the zone, and on loading. A boss left mid-fight is whole again after a few seconds alone |
-| Rest | **yes**: what it did to the zones. Renews the foes, seed and `until_rest` memos of empty zones |
+| Rest | **yes**: what it did to the zones. Renews the foes and the seed of empty zones |
 | Known players: name, look, level, title, first and last seen, whom they met | **yes** |
 | Lodging: layout, door | **yes**, a copy for visitors while the owner is away. The owner's save is the original |
 | Guest-book notes and admiring for an absent owner | **yes**, until the owner's save has them. The book itself is the owner's |
@@ -30,9 +30,9 @@ Every row of the table in [ARCHITECTURE.md](ARCHITECTURE.md#authority-model):
 | World password | **yes**, salted and hashed |
 | Characters: skills, items worn and carried, coins, kit, professions, records | no: the player's own save, so a character can go anywhere |
 | Quests, story, first-kill rewards, lit waypoints, map, chests, checkpoints, own resource nodes | no: personal progress, stays with the character (chests: with the session, as before) |
-| Who simulates a zone (authority), who is where | no: a matter of who is connected |
+| Who is where | no: a matter of who is connected |
 | Damage, swings, shots, casts, statuses on players, downed and revives, pings, emotes, chat, talking, feasts, toasts | no: moments. (Statuses on enemies are part of the enemies) |
-| World events | no: the schedule is the clock's; a running event's progress lasts as long as someone is there (its players keep their own share) |
+| World events | no: the schedule is the clock's; a running event's progress stays in memory while the world does, and for who comes back to the zone in time (players keep their own share) |
 | Lantern Trial runs | no: a run ends when everybody leaves it |
 | Rooms of a Sounding dive | foes for a day, for a party that comes back after a restart; votes not |
 | Music: notes, the instrument in hand, the zone's beat | no: moments. (Tunes a player keeps are the character's) |
@@ -192,10 +192,10 @@ one added later is judged too: whatever is not a number or beyond 100,000 (px, s
 rest of its message matters (a knock becomes none, a foe that is nowhere is left out), else the message is
 dropped.
 
-**How much.** A zone's authority settles at most 400 hits a second of one player (2000 at once), a door
+**How much.** A zone settles at most 400 hits a second of one player (2000 at once), a door
 answers one knock a second (20 at once), and 512 shots of one player's fly at a time. What is over that is
-as if it hadn't come. Nobody plays near it; but answers go out in our name, and a stream of them would make
-the server take *us* for the one who floods.
+as if it hadn't come. Nobody plays near it; but answers go out in our name (the zone's go out in the name of who asked), and a stream of them
+would make the server take *us* for the one who floods.
 
 **Panics.** A message that still stops the game's code is skipped; if the game itself stops, the session
 ends, saved, with a sentence on the menu (`nodes/game/broken.rs`).
@@ -203,7 +203,7 @@ ends, saved, with a sentence on the menu (`nodes/game/broken.rs`).
 **The connection.** A message of more than 16 MB ends it. When 256 MB wait because the game stands still,
 the client stops reading until it has caught up; nothing is dropped.
 
-What this leaves: another player who runs a zone can still make its own foes die again and again. Parcels
+What this leaves: a hostile server can still make its foes die again and again. Parcels
 in a letter box that can't be right go back to whoever sent them, or away if the sender can't get them, so
 they don't fill it.
 
@@ -230,10 +230,10 @@ text; Reconnect sends it again (`Session::world_typed`). Smoke stage: `world-pag
   back. State of your own is a field of `Core` with a default. `Core` is one file, so whatever
   one request changes is saved together. Add your operations to `custody/tests.rs`.
 - **Zones**: `ZoneWelcome::seed` is a random number of the zone's current population (renewed by
-  a rest nobody is there to see); elites are rolled from it, rare foes can be. The zone's authority keeps
-  anything else with `Game::zone_memo` (`ClientMsg::ZoneMemo { key, value, until_rest }`); it comes
-  back in `ZoneWelcome::memos` and is relayed to the zone: `s.zone.seed`, `s.zone.memos`. Playing
-  alone there is no server and the seed is 0: roll your own for the session.
+  a rest nobody is there to see); elites and rare foes are rolled from it. What is written is
+  `zone_sim::Kept`, put down when the last player leaves and once a second while somebody is there (`hub.rs`,
+  `hub/live.rs`); the zone is made from it when somebody comes. Whatever else a zone has to know next time belongs into its
+  foes' states or its props. (Files written up to 0.3.0 have a field `memos`, from when players' games ran the zones. It is ignored.)
 
 ## Files
 
@@ -250,19 +250,19 @@ text; Reconnect sends it again (`Session::world_typed`). Smoke stage: `world-pag
 - `server.json` and `core.json` hold private keys: on Unix only the server's user can read them (0600), where the
   file system stores modes (vfat and some network shares don't: the log says so, and the worlds are kept all the
   same). Neither key is ever sent or logged.
-- One writer thread; the relay hands it a new version and goes on. Of versions of one file that
+- One writer thread; the hub hands it a new version and goes on. Of versions of one file that
   pile up only the newest is written, at most every 50 ms. A write is: temporary file, flush to
   the disk, old version kept as `.prev` (and hourly in `.1`-`.3`), rename.
 - Answers and deliveries (custody) wait in memory until the version they rest on is on the disk.
 - A world is read when somebody comes and leaves memory when everyone has gone and all is written.
-- If the disk refuses, the server keeps relaying, tells the players (`StoreChanged`), takes no new
+- If the disk refuses, the server goes on, tells the players (`StoreChanged`), takes no new
   goods, and tries again every 5 s. Requests that come meanwhile get no answer; the client asks
   again when it hears that the server saves again (and on every join, and every 20 s).
 - Zones are looked at once a second and written if something but walking changed, so a crash
   costs about that much.
 - Limits: 1024 known players and 500 new ones an hour ([below](#who-is-remembered)). The game's own
-  levels always have a place; other zones (dives, made-up names) share 128 places and 4 MB. 256
-  foes, 1024 props and 64 memos per zone. 4 MB of goods: parcels may use 3 MB of it, shared
+  levels always have a place; other zones (dives, made-up names) share 128 places and 4 MB. 1024
+  props per zone. 4 MB of goods: parcels may use 3 MB of it, shared
   containers 2 MB, one container and one player 512 KB each, the rest is kept for trades. Bytes are
   counted as they may lie in the file at worst: 240 for a parcel or listing and two for each byte of its
   texts, since an item is JSON inside JSON. 32 containers of 200 parcels, 100 parcels per letter box
@@ -284,11 +284,13 @@ Hosting (where the folder is, backups, moving, deleting): [HOSTING.md](HOSTING.m
 - `cargo test -p coop-server`: files (torn, newer, backups, full disk, folder names from hostile codes),
   every custody rule, restarts, a copy of the disk taken in mid-game, ghosts, passwords, lodgings.
   `tests/hardening.rs`: floods, answers to somebody who doesn't read, made-up players, new worlds, silence, no file descriptors, a stop in
-  the middle of handshakes.
+  the middle of handshakes. `tests/zones.rs`: zones left in a fight, after a restart, and worlds as the
+  released 0.2.0 and 0.3.0 wrote them (`tests/fixtures/worlds/`): players, goods, lodgings, zones.
 - `cargo test -p coop-client custody`: either side killed after every step (above); impostors of a world.
 - `cargo test -p coop-protocol secure`: the handshake, with a test vector worked out by another
   implementation (`tools/handshake_vector.py`).
 - `cargo test -p coop-client --test handshake`: the game's network client, a real server, and a hostile host
   between them. `--test versions`: older and newer builds. `--test old_worlds`: worlds, characters and
-  a key as v23 and v24 wrote them (`tests/fixtures/worlds/`).
+  a key as v23 and v24 wrote them (`tests/fixtures/worlds/`, and characters as 0.2.0 and 0.3.0 saved them
+  (`tests/fixtures/characters/`).
 - Smoke: `kept-world`, `kept-boss`, `kept-off`, `kept-full-disk`, `old-client`, `trade-server`, `lodge-away`, `world-page`.

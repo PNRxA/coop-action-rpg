@@ -25,9 +25,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use coop_protocol::secure::{Role, Signed};
-use coop_protocol::{
-    EntityState, HostKey, LodgingLayout, PublicId, Transcript, ZoneMemo, is_run_zone,
-};
+use coop_protocol::{EntityState, HostKey, LodgingLayout, PublicId, Transcript, is_run_zone};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use tracing::{error, info, warn};
 
@@ -123,7 +121,6 @@ pub struct ZoneRecord {
     pub seed: u64,
     pub entities: Vec<EntityState>,
     pub props: BTreeMap<String, u8>,
-    pub memos: Vec<ZoneMemo>,
     /// When its last player left (Unix milliseconds); while somebody is in it, when this was
     /// saved.
     pub emptied_ms: u64,

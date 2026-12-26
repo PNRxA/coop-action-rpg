@@ -1,5 +1,5 @@
 {
-  "_doc": "Enemy roster: kind id -> stats, AI archetype + parameters, hurtbox, damage, XP, sprite, sounds. Loaded at startup (res://data/enemies.json; the build embeds a copy as fallback). Pure logic: crates/client/src/logic/enemy_ai/. Sizes/offsets are pixels, times seconds, speeds px/s.",
+  "_doc": "Enemy roster: kind id -> stats, AI archetype + parameters, hurtbox, damage, XP, sprite, sounds. Loaded at startup (res://data/enemies.json; the build embeds a copy as fallback). Pure logic: crates/sim/src/enemy_ai/. Sizes/offsets are pixels, times seconds, speeds px/s.",
   "level_scaling": {
     "hp_per_level": 0.28,
     "damage_per_level": 0.15,

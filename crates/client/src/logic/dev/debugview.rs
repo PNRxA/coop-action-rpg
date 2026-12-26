@@ -16,7 +16,7 @@ pub const LAYERS: [(&str, &str); 9] = [
     ("hurtboxes", "Where players and enemies can be hit"),
     ("tiles", "Collision: rock, one-way, hazards, gates"),
     ("ai", "Enemy states, timers, HP, targets"),
-    ("net", "Authority, ping, traffic"),
+    ("net", "Unanswered hits, ping, traffic"),
     ("reach", "Where a new character can get to"),
     ("scene", "Lights, nodes, draw calls"),
     ("exits", "Exits and entry points"),

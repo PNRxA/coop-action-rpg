@@ -220,10 +220,10 @@ to be there for a lone player who goes looking, on any day: the 400-day test onl
 know one of its zones, not how often it turns up. Ids are saved: never rename one.
 
 **A biome, zone or foe**: nothing here. Foes, elites, bosses and nodes are read from the level files,
-zone levels and materials from `balance.json`, names from `compendium::ENEMY_KINDS`. A biome without
+zone levels from `crates/sim/data/zone_levels.json`, materials from `balance.json`, names from `compendium::ENEMY_KINDS`. A biome without
 a table in `loot.biomes` would pay the ruins' materials. `exploits::challenge_pay_stays_modest` checks
 the pay against every biome's materials at Combat 50 by itself. Every zone needs its level in
-`balance.json`: a goal to go to one without is dropped.
+`zone_levels.json`: a goal to go to one without is dropped.
 
 **A weapon style**: automatic. Every skill in `skills.json` with a weapon class is in the pool, once the
 character has a weapon of it or Pell sells a training one they can pay for.

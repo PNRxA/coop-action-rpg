@@ -93,7 +93,7 @@ and blades do their full harm. The shooter's client takes it off with the rest o
 
 **Stagger.** A boss counts the hits it takes and staggers at its `stagger_hits`. A hit of someone
 with a ranged weapon counts `stagger_pct` (`ranged.json`) of a blow: bolts and stones 100, arrows
-50, so two arrows are a blow. The authority keeps the fraction.
+50, so two arrows are a blow. The zone keeps the fraction.
 
 ## Balance
 
@@ -216,7 +216,7 @@ do, and water doesn't slow them. They break what they fly through that breaks (a
   (`logic/ranged.rs`, deterministic: position, velocity, gravity, bounces against the same solids).
   `shot`: class id, top bit = full-draw special.
 - `GameEvent::ShotEnded { seq, pos, how }`: the shooter's client is the only one that tests its shots
-  against foes (as with slashes); its hits go through `EntityHit` -> `HitResolved`. This tells the
+  against foes (as with slashes); its hits go through `Hit` -> `HitResolved`. This tells the
   others where it stopped and on what (0 spent, 1 rock, 2 foe, 3 shield, 4 projectile). Sent for every
   shot; one the receiver doesn't know (it hit the wall there first, or was loosed before they came) is
   ignored.
@@ -287,15 +287,15 @@ full; the debug view's hitbox layer shows shots. For the pilot: `View::ranged` (
 
 ## Foes at range
 
-Code: `logic/enemy_ai/rouse.rs`; data: `ai.rouse` per kind in `enemies.json` (defaults:
+Code: `crates/sim/src/enemy_ai/rouse.rs`; data: `ai.rouse` per kind in `enemies.json` (defaults:
 `RouseParams` in `defs.rs`); tests: `enemy_ai/tests_range.rs`.
 
 ### The rule
 
 - A hit is **far** when more than 90 px lie between the attacker's chest and the foe's body
   (`rouse::FAR`; the longest charged slash the controller allows reaches 83 px from the feet)
-  **and** the attacker wields a ranged weapon or a focus ([MAGIC.md](MAGIC.md)) (the authority sees its own class, other players'
-  weapon look 33-80 or `PlayerState::aim`). Damage over time is never far. Melee players never
+  **and** the attacker wields a ranged weapon or a focus ([MAGIC.md](MAGIC.md)) (`Hit::shooter` says where
+  the shooter stood, and how much such a hit staggers). Damage over time is never far. Melee players never
   trigger any of this.
 - An ordinary foe hit from afar is **roused** for `secs` (6) after the last such hit. It sees
   `sight` px (460), chases `haste` times faster while the shooter is far, no longer flinches at far
@@ -313,12 +313,12 @@ Code: `logic/enemy_ai/rouse.rs`; data: `ai.rouse` per kind in `enemies.json` (de
   in melee, or 8 s without a far shot, ends it.
 - Everything is replicated in `EntityState::ai` as it was: ordinary foes never used `phase` and
   `meter`; they now carry the stage (1 hunt, 2 cover, 3 leap) and the tenths of a second left.
-  A boss's "kept at range" isn't sent: a new authority finds out again within `patience` s.
+  A boss's "kept at range" isn't sent: a zone made again finds out within `patience` s.
 
 ### What a shot can touch
 
 - Under the floor (Slagworm), sleeping minions, a boss asleep or roaring (from afar):
-  `EnemyBrain::shootable` is false; shots should fly through, the authority ignores the hit.
+  `EnemyBrain::shootable` is false; shots should fly through, the zone ignores the hit.
   Before this, every boss could be hit asleep from outside its trigger: the triggers are 260-300 px
   and the arbalest reaches 420.
 - Hiding foes (Driplurk on the ceiling, folded Wicklure, burrowed Slagworm): `shows_itself` is
@@ -391,7 +391,7 @@ Everything above is from the state machines on simulated flat ground. With the e
 1. Each boss from its top ledge with the arbalest: the Kilnwraith lands on the ledge and gets off it
    again; the Soughmother's swoop passes the one-way ledges; shards and flares over a ledge are seen in time.
 2. A Shellgrub and a Driplurk springing up in a real zone (Glimmer Hall): no getting stuck in corners.
-3. The ward of a foe in cover reads as "less damage", on the authority and on another client.
+3. The ward of a foe in cover reads as "less damage", alone and online.
 4. A bow at 100-230 px: the roused foe arrives, arrows don't pin it.
 5. Shots pass a sleeping boss and a burrowed worm; the Wicklure clanks.
 6. Two players, one in melee, one shooting: the boss keeps its normal pattern.

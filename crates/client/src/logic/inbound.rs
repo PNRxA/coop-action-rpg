@@ -13,16 +13,16 @@
 //! Goods are not touched here beyond their size: `logic/plausible.rs` judges them, and what it
 //! refuses stays whole on the server.
 
-use std::collections::BTreeMap;
-
 use coop_protocol::store::{MAX_GOODS_ITEMS, MAX_ITEM_BYTES, MAX_STORE_NOTE};
 use coop_protocol::{
     ChestLine, DUEL_MAX_ROUNDS, DuelMsg, EnemyAi, EntityState, GameEvent, Goods, Held,
     LODGING_MAX_NOTE, LODGING_MAX_SHOWN, LODGING_MAX_TEXT, LODGING_MAX_TROPHIES, LodgingLayout,
     LodgingMsg, MAX_NAME_LEN, MAX_WORLD_LEN, MAX_ZONE_LEN, MUSIC_MAX_NOTES, MUSIC_MAX_TUNE,
-    MarketSale, MusicMsg, PartyMember, PlayerId, PlayerInfo, PlayerProfile, PlayerState, ServerMsg,
-    TradeStep, ZoneMemo,
+    MarketSale, MusicMsg, PartyMember, PlayerInfo, PlayerProfile, PlayerState, ServerMsg, ShotSnap,
+    TradeStep, TrialSnap,
 };
+
+pub use coop_sim::inbound::{Allowance, Answers, MAX_PEOPLE};
 
 use super::duel;
 
@@ -33,8 +33,6 @@ mod floats;
 /// and a full market: well under 3 MB.)
 pub const MAX_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
 
-/// Players in one list: everybody in a zone, a world, or ever seen in it.
-pub const MAX_PEOPLE: usize = 16_384;
 /// Entries of any other list (the market has 400 listings, a chest 200 parcels, a zone 1024
 /// props).
 pub const MAX_ENTRIES: usize = 4096;
@@ -156,14 +154,22 @@ fn foes(list: &mut Vec<EntityState>) {
     }
 }
 
+/// Shots that are nowhere, or have been in the air for ever, are left out.
+fn shots(list: &mut Vec<ShotSnap>) {
+    cut(list, MAX_ENTRIES);
+    list.retain(|s| near(&s.pos) && near(&s.vel) && s.delay.abs() <= FAR && s.age.abs() <= FAR);
+}
+
+fn run(t: &mut TrialSnap) {
+    cut(&mut t.timers, 256);
+    // (It may stand open for as long as its zone does.)
+    t.secs = within(t.secs, FAR);
+    t.stage_at = within(t.stage_at, FAR);
+}
+
 fn member(m: &mut PartyMember) {
     name(&mut m.name);
     text(&mut m.zone, MAX_ZONE_LEN);
-}
-
-fn memo(m: &mut ZoneMemo) {
-    text(&mut m.key, coop_protocol::store::MAX_MEMO_KEY);
-    cut(&mut m.value, coop_protocol::store::MAX_MEMO_BYTES);
 }
 
 fn layout(l: &mut LodgingLayout) {
@@ -199,26 +205,7 @@ pub fn foe_xp(said: u32, own: u32) -> u32 {
 
 fn event(e: &mut GameEvent) {
     match e {
-        GameEvent::HitEntity {
-            damage, knockback, ..
-        }
-        | GameEvent::EntityHit {
-            damage, knockback, ..
-        } => {
-            *damage = (*damage).clamp(0, MAX_DAMAGE);
-            push(knockback);
-        }
-        GameEvent::EntityHitStatus {
-            damage,
-            knockback,
-            secs,
-            ..
-        } => {
-            *damage = (*damage).clamp(0, MAX_DAMAGE);
-            push(knockback);
-            *secs = within(*secs, 600.0);
-        }
-        // (The answer itself must arrive: it ends the hit in everybody's ledger.)
+        // (The answer itself must arrive: whoever struck waits for it.)
         GameEvent::HitResolved { knockback, .. } => push(knockback),
         GameEvent::EntityDied { xp, pos, .. } => {
             *xp = (*xp).min(max_kill_xp());
@@ -283,12 +270,8 @@ fn event(e: &mut GameEvent) {
             cut(items, MAX_GOODS_ITEMS + 1);
             items.iter_mut().for_each(item);
         }
-        GameEvent::TrialState(t) => {
-            cut(&mut t.timers, 256);
-            // (A run may stand open for as long as its zone does.)
-            t.secs = within(t.secs, FAR);
-            t.stage_at = within(t.stage_at, FAR);
-        }
+        GameEvent::TrialState(t) => run(t),
+        GameEvent::Dev { line } => text(line, MAX_CHAT),
         GameEvent::TrialNotice { zone, .. } => text(zone, MAX_ZONE_LEN),
         GameEvent::Lodging { msg, .. } => match msg {
             LodgingMsg::Layout(l) => layout(l),
@@ -349,8 +332,6 @@ pub fn tidy(mut msg: ServerMsg) -> Option<ServerMsg> {
             text(&mut w.world, MAX_WORLD_LEN);
             cut(&mut w.players, MAX_PEOPLE);
             w.players.iter_mut().for_each(player);
-            foes(&mut w.entities);
-            most = PACKED;
             if w.server_time > MAX_CLOCK {
                 w.server_time = 0;
             }
@@ -358,7 +339,7 @@ pub fn tidy(mut msg: ServerMsg) -> Option<ServerMsg> {
         ServerMsg::PlayerJoined(p) => player(p),
         ServerMsg::PlayerState { state, .. } if !standing(state) => return None,
         ServerMsg::AppearanceChanged { appearance, .. } => appearance.sanitize(),
-        ServerMsg::EntityStates { states, .. } => {
+        ServerMsg::EntityStates { states } => {
             foes(states);
             most = PACKED;
         }
@@ -369,12 +350,12 @@ pub fn tidy(mut msg: ServerMsg) -> Option<ServerMsg> {
             z.players.iter_mut().for_each(player);
             foes(&mut z.entities);
             most = PACKED;
-            // (A kept world may stand empty for years; a day of it does what a year does.)
-            z.empty_secs = within(z.empty_secs, FAR);
             cut(&mut z.props, MAX_ENTRIES);
             z.props.iter_mut().for_each(|(id, _)| text(id, MAX_LABEL));
-            cut(&mut z.memos, MAX_ENTRIES);
-            z.memos.iter_mut().for_each(memo);
+            shots(&mut z.shots);
+            if let Some(t) = &mut z.trial {
+                run(t);
+            }
         }
         ServerMsg::Party { members } => {
             cut(members, MAX_PEOPLE);
@@ -392,8 +373,8 @@ pub fn tidy(mut msg: ServerMsg) -> Option<ServerMsg> {
         }
         ServerMsg::DeliveriesDone { ids } => cut(ids, MAX_ENTRIES),
         ServerMsg::Dusk { by, .. } => name(by),
+        ServerMsg::DevUsed { name: who, .. } => name(who),
         ServerMsg::DuskRefused(coop_protocol::DuskRefusal::Fight { name: who }) => name(who),
-        ServerMsg::ZoneMemo(m) => memo(m),
         ServerMsg::StoredLodging {
             name: n, layout: l, ..
         } => {
@@ -433,98 +414,6 @@ pub fn tidy(mut msg: ServerMsg) -> Option<ServerMsg> {
         _ => {}
     }
     floats::sane(&msg, most).then_some(msg)
-}
-
-/// How often something others merely say may earn us something ("you healed me", "you revived
-/// me"): in bursts up to `most`, then `per_sec`. Far above what a full zone of friends does; it
-/// is there so that a stream of such messages can't fill a character's skills.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Allowance {
-    most: f32,
-    per_sec: f32,
-    left: f32,
-    at: f32,
-}
-
-impl Allowance {
-    pub const fn new(most: f32, per_sec: f32) -> Self {
-        Self {
-            most,
-            per_sec,
-            left: most,
-            at: 0.0,
-        }
-    }
-
-    fn now(&self, now: f32) -> f32 {
-        (self.left + (now - self.at).max(0.0) * self.per_sec).min(self.most)
-    }
-
-    fn full(&self, now: f32) -> bool {
-        self.now(now) >= self.most
-    }
-
-    /// Whether it counts, `now` seconds into the session.
-    pub fn take(&mut self, now: f32) -> bool {
-        self.left = self.now(now);
-        self.at = now;
-        let ok = self.left >= 1.0;
-        if ok {
-            self.left -= 1.0;
-        }
-        ok
-    }
-}
-
-/// An [`Allowance`] for each player who makes us answer: how much of it we do. What we say then
-/// goes out in our name, so somebody who asks without end would make us flood others.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Answers {
-    each: Allowance,
-    by: BTreeMap<PlayerId, Allowance>,
-    /// When those who have been quiet were last left out.
-    swept: f32,
-}
-
-impl Answers {
-    /// Blows of one player we settle as a zone's authority. A whirl among forty foes is 400 in
-    /// half a second, and nobody goes on like that; the server minds a sender from 1000 messages a
-    /// second on.
-    pub const fn hits() -> Self {
-        Self::new(Allowance::new(2000.0, 400.0))
-    }
-
-    /// Knocks at our door (and praise for the room) of one player.
-    pub const fn knocks() -> Self {
-        Self::new(Allowance::new(20.0, 1.0))
-    }
-
-    const fn new(each: Allowance) -> Self {
-        Self {
-            each,
-            by: BTreeMap::new(),
-            swept: 0.0,
-        }
-    }
-
-    /// Whether `who` gets an answer, `now` seconds into the session.
-    pub fn to(&mut self, who: PlayerId, now: f32) -> bool {
-        if self.by.len() >= MAX_PEOPLE && !self.by.contains_key(&who) {
-            // (Whoever has been quiet for long enough counts as new anyway.)
-            if now >= self.swept + 1.0 {
-                self.swept = now;
-                self.by.retain(|_, a| !a.full(now));
-            }
-            if self.by.len() >= MAX_PEOPLE {
-                return false;
-            }
-        }
-        let new = Allowance {
-            at: now,
-            ..self.each
-        };
-        self.by.entry(who).or_insert(new).take(now)
-    }
 }
 
 /// The [`Allowance`]s of one session.

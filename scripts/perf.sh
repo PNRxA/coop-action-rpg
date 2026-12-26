@@ -173,7 +173,7 @@ run_scene() { # scene rep
   case "$flags" in
     "@crowd "*)
       local port=$((30000 + RANDOM % 20000))
-      "$SERVER_BIN" --bind 127.0.0.1 --port "$port" --data "$d/worlds" >"$d/server.log" 2>&1 &
+      "$SERVER_BIN" --bind 127.0.0.1 --port "$port" --data "$d/worlds" --sim-flags="--rare=off" >"$d/server.log" 2>&1 &
       local sp=$!; PIDS+=("$sp"); sleep 0.5
       PACE=()
       run_godot headless "$d" "$d/game.log" -- --connect="ws://127.0.0.1:$port" --world=crowd --zone=rootwound \
@@ -186,13 +186,13 @@ run_scene() { # scene rep
       ;;
     "@coop8")
       local port=$((30000 + RANDOM % 20000)) pids=() i
-      "$SERVER_BIN" --bind 127.0.0.1 --port "$port" --data "$d/worlds" >"$d/server.log" 2>&1 &
+      "$SERVER_BIN" --bind 127.0.0.1 --port "$port" --data "$d/worlds" --sim-flags="--respawn=12 --rare=off" >"$d/server.log" 2>&1 &
       local sp=$!; PIDS+=("$sp"); sleep 0.5
       PACE=()
       local C=(--connect="ws://127.0.0.1:$port" --world=eight --zone=rootwound --bot --fight --hit-mul=9 --invulnerable --respawn=12)
       for i in 1 2 3 4 5 6 7 8; do
         local extra=()
-        # P1 (the authority) and P8 (a puppet viewer) are measured.
+        # P1 (who came first) and P8 are measured.
         [ "$i" = 1 ] && extra=("${H[@]}")
         [ "$i" = 8 ] && extra=(--perf-harness="$s-p8" --perf-frames="$frames" --perf-warmup="$warm" --perf-out="$d/summary-p8.json" --perf-quit)
         run_godot headless "$d" "$d/p$i.log" -- "${C[@]}" --name="P$i" --profile="e8-$i" "${extra[@]}" &
@@ -208,7 +208,7 @@ run_scene() { # scene rep
       # The first client is measured, in real time. band: it stands among 30 dressed puppets while five
       # others play together to a beat; party: a boss fought by a blade and all three focuses.
       local port=$((30000 + RANDOM % 20000)) pids=() i extra
-      "$SERVER_BIN" --bind 127.0.0.1 --port "$port" --data "$d/worlds" >"$d/server.log" 2>&1 &
+      "$SERVER_BIN" --bind 127.0.0.1 --port "$port" --data "$d/worlds" --sim-flags="${flags#* } --rare=off" >"$d/server.log" 2>&1 &
       local sp=$!; PIDS+=("$sp"); sleep 0.5
       PACE=()
       local C=(--connect="ws://127.0.0.1:$port" --world=many) kinds=()

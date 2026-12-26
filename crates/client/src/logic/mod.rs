@@ -1,6 +1,12 @@
 //! Engine-independent game logic. Nothing in here touches Godot, so it is unit-testable with a
 //! plain `cargo test`.
 
+// What a zone's simulation needs has its own crate (`crates/sim`); its paths here stay.
+pub use coop_sim::{
+    autotile, body, enemy_ai, foe, level, math, projectile, rest, sheet, sounding, terrain, tide,
+    trials, tuning, weight, wind, world, world_events, zone,
+};
+
 pub mod access;
 pub mod account;
 pub mod aim;
@@ -8,7 +14,6 @@ pub mod answer;
 pub mod assist;
 pub mod atmosphere;
 pub mod audio;
-pub mod autotile;
 pub mod balance;
 pub mod balance_model;
 #[cfg(test)]
@@ -36,11 +41,12 @@ pub mod display;
 pub mod duel;
 pub mod dusk;
 pub mod econ;
-pub mod enemy_ai;
 pub mod exploits;
 pub mod feel;
 pub mod first_look;
 pub mod flash;
+#[cfg(test)]
+mod foes_dodged;
 pub mod gift;
 pub mod hands;
 pub mod hints;
@@ -54,14 +60,12 @@ pub mod items;
 pub mod kit;
 pub mod ledger;
 pub mod lend;
-pub mod level;
 pub mod lodging;
 pub mod loot;
 pub mod magic;
 pub mod magic_build;
 pub mod marker;
 pub mod market;
-pub mod math;
 pub mod mini_gear;
 #[cfg(test)]
 mod mini_places;
@@ -76,6 +80,7 @@ pub mod online_page;
 pub mod options;
 pub mod osk;
 pub mod outfit;
+pub mod own_hits;
 pub mod paperdoll;
 pub mod party;
 pub mod perf;
@@ -85,40 +90,32 @@ pub mod plausible;
 pub mod prefs;
 pub mod prof;
 pub mod profiles;
-pub mod projectile;
 pub mod quests;
 pub mod ranged;
 pub mod ranged_build;
 pub mod reach;
-pub mod rest;
 #[cfg(test)]
 mod rest_walk;
+pub mod rules;
 pub mod savefile;
-pub mod sheet;
 pub mod shop;
 pub mod skills;
 pub mod social;
 #[cfg(test)]
 mod soft_light;
 pub mod sound_signs;
-pub mod sounding;
 pub mod sounds;
 pub mod speech;
 pub mod stats;
 pub mod stuck;
 pub mod telegraph_look;
 pub mod text_lint;
-pub mod tide;
 pub mod trade;
-pub mod trials;
-pub mod tuning;
 pub mod typeface;
 pub mod vfx;
 #[cfg(test)]
+mod walked_rooms;
+pub mod warned;
+#[cfg(test)]
 mod way_out;
-pub mod weight;
-pub mod wind;
-pub mod world;
-pub mod world_events;
 pub mod world_page;
-pub mod zone;

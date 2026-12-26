@@ -89,7 +89,7 @@ case "$MODE" in
   coop)
     SECS="${ARG:-1800}"
     PORT=$((30000 + RANDOM % 20000))
-    "$SERVER" --bind 127.0.0.1 --port "$PORT" --data "$OUT/worlds" >"$OUT/server.log" 2>&1 &
+    "$SERVER" --bind 127.0.0.1 --port "$PORT" --data "$OUT/worlds" --sim-flags=--world-event=vigil@mossgate_walk:120:90 >"$OUT/server.log" 2>&1 &
     SP=$!; PIDS+=("$SP")
     sleep 0.5
     ( while kill -0 "$SP" 2>/dev/null; do
@@ -116,7 +116,7 @@ case "$MODE" in
   churn)
     CYCLES="${ARG:-600}"
     PORT=$((30000 + RANDOM % 20000))
-    "$SERVER" --bind 127.0.0.1 --port "$PORT" --data "$OUT/worlds" >"$OUT/server.log" 2>&1 &
+    "$SERVER" --bind 127.0.0.1 --port "$PORT" --data "$OUT/worlds" --sim-flags=--world-event=vigil@mossgate_walk:120:90 >"$OUT/server.log" 2>&1 &
     SP=$!; PIDS+=("$SP")
     sleep 0.5
     "$ROOT/target/release/examples/churn" "ws://127.0.0.1:$PORT" "$CYCLES" 24 "$SP" | tee "$OUT/churn.log"

@@ -147,7 +147,10 @@ async fn relay(server: String, tamper: Tamper) -> String {
 }
 
 fn enter(c: &NetClient, zone: &str) {
-    c.send(ClientMsg::SetZone { zone: zone.into() });
+    c.send(ClientMsg::SetZone {
+        zone: zone.into(),
+        visitor: Default::default(),
+    });
 }
 
 /// `Ok` once the server has answered from `zone`.

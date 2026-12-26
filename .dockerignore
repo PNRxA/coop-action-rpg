@@ -1,7 +1,11 @@
-# Only Cargo.toml, Cargo.lock, .cargo/ and crates/ are needed to build the server image.
+# Only Cargo.toml, Cargo.lock, .cargo/, crates/ and what crates/sim compiles in (the levels, and the .json files of
+# data and assets) are needed to build the server image.
 *
 !Cargo.toml
 !Cargo.lock
 !.cargo/
 !crates/
+!godot/levels/
+!godot/data/*.json
+!godot/assets/**/*.json
 crates/**/target/

@@ -3,8 +3,8 @@
 //! Everything that crosses the network lives here: ids, the message enums for both directions,
 //! the character appearance / equipment / stat types, and a compact binary codec (postcard).
 //!
-//! The server is a relay: it understands just enough of these messages to route them
-//! (world membership, snapshots, authority), and never validates gameplay.
+//! The server simulates the zones (docs/SIMULATION.md) and passes on what is between players; of
+//! that it understands just enough to route it.
 
 pub mod appearance;
 pub mod codec;
@@ -22,11 +22,12 @@ pub use codec::{CodecError, decode, encode, hello_version};
 pub use duel::{DUEL_MAX_ROUNDS, DuelMsg, DuelRing, DuelRules, DuelSnap};
 pub use items::{EquipSlot, ItemId, ItemInstance, Rarity, Stats};
 pub use messages::{
-    AnimState, ClientMsg, DuskRefusal, EnemyAi, EntityId, EntityState, GameEvent, GearInfo,
-    LODGING_MAX_ITEMS, LODGING_MAX_NOTE, LODGING_MAX_SHOWN, LODGING_MAX_TEXT, LODGING_MAX_TROPHIES,
-    LodgingItem, LodgingLayout, LodgingMsg, MUSIC_MAX_NOTES, MUSIC_MAX_TUNE, MusicMsg, MusicNote,
-    MusicTune, PartyMember, PlayerId, PlayerInfo, PlayerProfile, PlayerState, RejectReason,
-    ServerMsg, TradeStep, TrialSnap, Welcome, ZoneWelcome,
+    AnimState, ClientMsg, DuskRefusal, EnemyAi, EntityId, EntityState, EventSnap, GameEvent,
+    GearInfo, Hit, HitStatus, LODGING_MAX_ITEMS, LODGING_MAX_NOTE, LODGING_MAX_SHOWN,
+    LODGING_MAX_TEXT, LODGING_MAX_TROPHIES, Limn, LodgingItem, LodgingLayout, LodgingMsg,
+    MUSIC_MAX_NOTES, MUSIC_MAX_TUNE, MusicMsg, MusicNote, MusicTune, PartyMember, PlayerId,
+    PlayerInfo, PlayerProfile, PlayerState, RejectReason, ServerMsg, Shooter, ShotSnap, TradeStep,
+    TrialSnap, Visitor, Welcome, ZoneWelcome, state_flags,
 };
 
 pub use market::{ChestAct, ChestLine, MarketListing, MarketNews, MarketSale, MarketView};
@@ -34,7 +35,6 @@ pub use secure::{Binding, HostKey, HostProof, HostPublic, Transcript};
 pub use store::{
     Delivery, Goods, Held, Identity, KnownPlayer, Place, PlayerKey, PlayerPublic, Proof, PublicId,
     StoreAnswer, StoreInfo, StoreOp, StoreRefusal, StoreReq, StoreState, WorldPage, WorldPassword,
-    ZoneMemo,
 };
 
 /// Bumped whenever the wire format changes incompatibly. The server rejects mismatched clients.
@@ -84,7 +84,12 @@ pub use store::{
 /// v30: deeds (docs/DEEDS.md): `GameEvent::DeedDone` (world-wide);
 /// friendly duels (docs/DUELS.md): `GameEvent::Duel` (`duel.rs`; to its `to` alone in any zone,
 /// else the sender's zone), `PlayerProfile::{duels, duels_won}`.
-pub const PROTOCOL_VERSION: u16 = 30;
+/// v31: zones are simulated by the server (docs/SIMULATION.md): `GameEvent::{Hit, Lure, Visits}` for the
+/// zone alone, `PlayerId::ZONE`, `PlayerState::flags`, `EntityState::aggro`; `HitResolved` with `seq` 0
+/// is harm over time. Gone, with the players' games that ran the zones: `GameEvent::{HitEntity, EntityHit,
+/// EntityHitStatus, EnemyAttack}`, `ClientMsg::{EntityStates, ZoneMemo}`, `ServerMsg::{AuthorityChanged, ZoneMemo}`,
+/// `ZoneWelcome::{authority, empty_secs, memos}`, `Welcome::{authority, entities}`, the sender of `EntityStates`.
+pub const PROTOCOL_VERSION: u16 = 31;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

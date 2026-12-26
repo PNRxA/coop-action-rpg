@@ -22,7 +22,7 @@ use crate::logic::dev::bots::{
 use crate::logic::dev::netsim::{Conditions, MAX_LOSS, MAX_MS};
 use crate::logic::dev::registry::{opt, req};
 use crate::logic::dev::{Args, Kind, Section, Spec};
-use crate::logic::online::Trip;
+use crate::logic::online::{DevTools, Trip};
 use crate::net::{NetEvent, conditions, set_conditions};
 use crate::nodes::game::{DEFAULT_SERVER, Game, Session};
 use crate::nodes::now_secs;
@@ -74,7 +74,7 @@ pub(super) const COMMANDS: &[Command] = &[
             .args(&[opt("do", Kind::Word(ONLINE)), opt("arg", Kind::Text)])
             .harmless()
             .anywhere()
-            .more("status; code: another one; remove NAME, ban NAME (and another code); close and open: for new guests; seats N; dev on|off: whether the guests' developer commands count; retry; stop. It never prints the code.")
+            .more("status; code: another one; remove NAME, ban NAME (and another code); close and open: for new guests; seats N; dev off|host|everyone: who may use the developer tools; retry; stop. It never prints the code.")
             .examples(&["online", "online remove Bryn", "online stop"]),
         online_cmd,
     ),
@@ -306,8 +306,9 @@ fn online_cmd(g: &mut Game, a: &Args) -> Out {
             }
         }
         "dev" => {
-            g.online_allow_dev(arg == "on");
-            say(format!("online: developer commands of guests: {arg}"))
+            let who = DevTools::from_key(&arg).ok_or("online: dev off, host or everyone?")?;
+            g.online_let_dev(who);
+            say(format!("online: developer tools: {}", who.label()))
         }
         "retry" => {
             g.online_retry();
@@ -319,12 +320,12 @@ fn online_cmd(g: &mut Game, a: &Args) -> Out {
         }
         _ => {
             let mut out = vec![format!(
-                "online: {} code: {}, {} seats, kept: {}, guests' developer commands: {}",
+                "online: {} code: {}, {} seats, kept: {}, developer tools: {}",
                 view.line.text(view.open),
                 if view.code.is_some() { "there" } else { "none" },
                 view.seats,
                 view.kept,
-                view.dev
+                view.dev.label()
             )];
             for r in &view.rows {
                 let route = r.route.map_or("-", |r| r.label());

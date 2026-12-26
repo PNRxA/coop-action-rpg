@@ -28,9 +28,9 @@ lodgings), and three rare creatures per biome.
   is never the best way to earn (`a_repeat_mini_boss_is_no_farm`).
 - They stand on the map from the first time a character has met (struck) one: a mark, greyed and ticked once beaten. The pointer over it says
   its name; the legend's first line names the one of the zone one is in, Left / Right goes on to the next, and at a waypoint it is the chosen place's.
-- **Rare foes** stand in for an ordinary one. The zone's authority rolls when it starts the zone afresh (a new session, or after a rest) and
+- **Rare foes** stand in for an ordinary one. The zone rolls when it starts afresh (a new session, or after a rest) and
   when a rest brings an ordinary foe back: at most one rare in a zone. What it is travels in the snapshot (`EntityState::kind`), so late
-  joiners and a new authority have the same. It glints, and makes a sound of its own every few seconds.
+  joiners have the same. It glints, and makes a sound of its own every few seconds.
   - *flee*: runs from whoever comes near, faster than a run but not than a dash, along the floor and up ledges; it tires. After 25 s in
     sight it is gone (no reward).
   - *hide*: looks like scenery; opens up now and then to peek and shuts when someone looks its way close by; only open it can be hurt
@@ -40,7 +40,7 @@ lodgings), and three rare creatures per biome.
 
 ## Rewards and upkeep
 
-The rules are in `logic/minis.rs` (tested without the engine), what a session does with them in
+The rules are in `crates/sim/src/minis.rs` (where and when they stand) and `logic/minis.rs` (what they are worth), tested without the engine, what a session does with them in
 `nodes/game/mini_play.rs` (bar, map mark, pay) and `nodes/game/rares.rs` (who stands in for whom).
 
 - **First win of a character** (`Character::minis_beaten`, so it is the character's, not the world's): the signature
@@ -58,7 +58,7 @@ The rules are in `logic/minis.rs` (tested without the engine), what a session do
 - **State**: whether a mini-boss lives, and which foe a rare one stands in for, is nothing but the zone's snapshot (`EntityState::kind`, `hp`, `ai`).
   The only dice are `minis::rare_seed(elite seed, zone, rests)`; the elite seed is the zone's own (`Game::enc_zone_elite_seed`): online the server's (`ZoneWelcome::seed`), alone drawn from
   `--elite-seed` / `--seed` / the clock. A world the server keeps ([WORLD_STORE.md](WORLD_STORE.md)) has it all from the zone's record, after a restart too. The rests are those the session has heard of. A rest gives a fallen foe its new kind while it still lies there. In a zone picked up from memory with nobody in it a mini-boss sleeps at home, whole, and
-  a rare foe is calm (`minis::starts_over`); handed over in the middle of a fight, the fight goes on.
+  a rare foe is calm (`minis::starts_over`); in a zone that goes on after a lost connection, the fight goes on.
 - **For other code**: `QuestEvent::MiniBeaten { key, first }` and `QuestEvent::RareFound { kind }` are pushed to `s.quests` for everyone who is paid,
   next to the usual `Kill` (`elite: true, boss: false`).
   The mini-bosses are the named foes of the challenges (`NAMED` in `logic/challenges/mod.rs`, `Deed::Named`); rare foes are not, for one can look for them all week.

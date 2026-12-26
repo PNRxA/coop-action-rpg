@@ -185,6 +185,8 @@ impl Host {
             key: Some(ADA),
             seats,
             keeper: keeper.clone(),
+            flags: Vec::new(),
+            content: None,
         };
         Self {
             hosted: Hosted::start(plan).unwrap(),

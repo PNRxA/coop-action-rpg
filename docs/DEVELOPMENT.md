@@ -23,7 +23,7 @@ godot --headless --path godot --import     # just import
 #     Join a world by code
 godot --path godot                         # just play
 
-# 3b. Run a relay server (defaults 0.0.0.0:7777; env COOP_BIND / COOP_PORT also work)
+# 3b. Run a server (defaults 0.0.0.0:7777; env COOP_BIND / COOP_PORT also work)
 cargo run -p coop-server -- --port 7777    # just server
 ```
 
@@ -85,13 +85,16 @@ that).
 | `--trade-crash=prepared\|committed` | Exit right after saving that step of a trade: our half in the journal, or the goods we got ([COOP.md](COOP.md#trading)). |
 | `--market-sell=ITEM:COUNT:PRICE,...` `--market-buy=N` `--market-collect` `--market-coins=N` `--chest-put=ITEM:COUNT` `--chest-take=N` `--chest-gift=NAME:ITEM:COUNT` `--market-crash=asked\|saved` | Put things (given first) up at the market, buy the N cheapest of others, fetch the coins, with N coins more in the purse; put into and take from the friends' chest, leave a gift; exit right after a request was sent / a delivery was saved ([MARKET.md](MARKET.md#tests)). |
 | `--stash-do=TAB:ROW:BUTTON` `--stash-stop=before\|account\|character\|both` `--stash-churn=SEED` `--stash-go=FILE` | At the stash: press that button of the first row whose name holds ROW (`0:Crawler Shell:Deposit all`), but go no further than before the two saves, after the account's (made first then), after the character's, after both, and wait there to be killed; press at random without pause; TAB `shelf` is the glint shelf, `--stash-do=owed` the first challenge that is paid; not before FILE exists ([ARCHITECTURE.md](ARCHITECTURE.md#two-files-one-move)). Smoke stages `glint-kill` and `stash-kill`; `STASH_ROUNDS=2000` with `--timeout-mul=6` for a long one. |
-| `--interp-log` | Every 5 s, how smoothly each remote player moved on screen (`[interp]`: jumps, stalls, delay). |
+| `--interp-log` | Every 5 s, how smoothly each remote player moved on screen (`[interp]`: jumps, stalls, delay), and the longest time nothing was heard of the zone's foes (`[foes]`; one that is suddenly somewhere else is logged at once). |
+| `--feel-log` | How a fight feels on this screen: from a warning to its strike, from a blow to what the foe shows of it (`[feel]`; `scripts/feel.sh`). |
+| `--overcount=N` | Our own count takes every blow for N times what it does, so foes go down by it that get up again (stage `wrong-downs`). |
+| `--block-after=SECS:FOR` | SECS into the session the game's main thread stands still for FOR seconds. |
 | `--walk-to=SECS:X` | The fight bot stops fighting after SECS and walks to x = X. |
 | `--world-event=vigil@mossgate_walk:60:50` | Test schedule for world events: kind, zone, period, duration ([COOP.md](COOP.md#tests)). |
 | `--party-shots=DIR` | Screenshots of the party HUD, pings, Party window, trade window, travel channel. |
 | `--perf-log` | Session tick times every 5 s. Online sessions also log `[net] traffic` every 10 s. |
 | `--enter-zone-after=40:rootwound` | Bot changes to a zone after N seconds. |
-| `--zone-hop-after=12` | Walk out through the zone's first exit after N seconds (once); with `--wait-for-party` counted from when the party is there, as `--hold-hits-after` and `--pull-levers-after` are. |
+| `--zone-hop-after=12` | Walk out through the zone's first exit after N seconds (once); with `--wait-for-party` counted from when the party is there, as `--pull-levers-after` is. |
 | `--pull-levers-after=5` | Pull every lever in the zone after N seconds (once). |
 | `--kit-bot` | Bot casts its bar, Hearthmend and charged heavies. |
 | `--skill-bot` | Bot buys skill-tree nodes. |
@@ -170,6 +173,7 @@ in the editor while hosting: Lilypad keeps it loaded until the process ends.
 | `--hurt-self=6` | Drop to 40% HP N seconds in (tests heals, Hearthmend). |
 | `--enemies=stonehorn` | Every spawner spawns that kind. |
 | `--all-elite` | Every enemy is an elite. |
+| `--foe-physics[=zone,zone]` | Our own foe bodies (`crates/sim/src/body.rs`, `crates/sim/src/terrain.rs`) beside the engine's in every zone (or those with this in their id): single steps from the same state, and every foe chasing the same scripted player for 40 s on both sides. Logs `[physics]` lines, ends with `[physics] ok` or `[physics] FAILED n` and quits (smoke stage `foe-physics`). |
 | `--mini=tollbar` | That mini-boss sleeps near the start of every zone one enters (not the hub); the fight bot goes for it (it leaves sleeping ones alone otherwise). Every client of a test needs the flag. |
 | `--rare=cutpurse` | The first roll of every zone puts that rare foe in; the rolls after a rest are real ones. `--rare=off`: none at all, `--rare=any`: only real rolls. `--bot` games have none without the flag, and the smoke stages turn them off. |
 | `--respawn=12` | Regular enemies respawn after N seconds (without it: only when someone rests). |
@@ -224,7 +228,7 @@ binary with a real Lilypad server on 127.0.0.1. (`lilypad-tests` adds only that 
 be optional.) Afterwards `target/debug/coop-server` is the one with the feature, until the next `cargo build`.
 
 `scripts/smoke.sh` is a runner of named, independent end-to-end stages (headless Godot
-clients, against a real relay server where a stage needs one):
+clients, against a real server where a stage needs one):
 
 ```sh
 scripts/smoke.sh --list                 # every stage, its group(s), timeout and what it covers
@@ -237,7 +241,7 @@ scripts/smoke.sh --exported=dist/.../coop-action-rpg.x86_64 export   # a package
 ```
 
 Each stage runs in its own process group with its own user-data directory (`XDG_*`), log
-directory and relay server/port, so stages run in parallel (`-j`, default 3) and never share
+directory and server/port, so stages run in parallel (`-j`, default 3) and never share
 state with each other or with other runs on the machine; cleanup only signals the script's
 own process groups. A stage that overruns its timeout is stopped; a failing stage prints the
 reason and the tail of its logs. `--shard=I/N` splits a suite over runners (CI nightly);
@@ -335,8 +339,8 @@ To see which are slow: `RUSTC_BOOTSTRAP=1 cargo test -p coop-client --lib -- -Zu
 Save compatibility: `cargo test -p coop-client --test save_compat` loads the golden saves of
 seven older builds, release 0.1.0 among them (`crates/client/tests/fixtures/saves/`, how they were made in its README).
 
-Wind-ups: every client logs `[pose] e=<id> k=<kind> authority|puppet <attack>: row <row> <clip>`
-once per wind-up; the `boss*` and `kind-*` stages fail if one rests in an idle or walk row.
+Wind-ups: every client logs `[pose] e=<id> k=<kind> now|late <attack>: row <row> <clip>`
+once per wind-up (`now`: from its own simulation, `late`: from the server, shown a little in the past); the `boss*` and `kind-*` stages fail if one rests in an idle or walk row.
 
 Other checks: `cargo test -p coop-client --lib reach` walks every zone with the real movement
 controller (no double jump, no wall jump) and fails if an exit, chest, shrine, waypoint, lever,
@@ -440,7 +444,7 @@ that platform's library first (Windows: `coop_client.dll`; macOS: a universal
 `levels/*.zone`) are in the presets' include filter. Logs go to `dist/logs/`. The text files
 shipped next to the game are `scripts/dist-readme.txt` and `THIRD_PARTY.txt`.
 
-The relay server Docker image: `just docker`, or `docker compose up -d` ([HOSTING.md](HOSTING.md)).
+The server's Docker image: `just docker`, or `docker compose up -d` ([HOSTING.md](HOSTING.md)).
 
 ## Licences of others
 

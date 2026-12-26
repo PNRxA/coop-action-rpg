@@ -85,7 +85,7 @@ impl Game {
             })
             .map(|(id, e)| {
                 let e = e.bind();
-                (*id, e.brain().def, e.hp(), e.max_hp())
+                (*id, e.brain().def, e.bar_hp(), e.max_hp())
             })
             .next();
         if let Some((id, ..)) = fight
@@ -110,10 +110,10 @@ impl Game {
                 s.enc.hud.banner(&def.name.to_uppercase(), 2.5);
             }
             godot_print!(
-                "[mini] bar e={} {} hp={hp}/{max} auth={}",
+                "[mini] bar e={} {} hp={hp}/{max} by={}",
                 id.0,
                 def.key,
-                if s.is_authority() { "me" } else { "other" }
+                s.zone_by()
             );
         }
         self.mini_met(s, &def.key);

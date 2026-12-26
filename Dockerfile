@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1
-# Relay server image (only the `coop-server` binary; the game client is not built here).
+# Server image (only the `coop-server` binary; the game client is not built here).
 #
 #   docker build -t coop-server .
 #   docker run -d -p 7777:7777 -v coop-worlds:/data coop-server
 #
 # The worlds are kept in /data: give it a named volume, or they go with the container.
 # Configuration: COOP_BIND (default 0.0.0.0), COOP_PORT (default 7777), COOP_DATA, COOP_NO_STORE,
-# RUST_LOG (default info).
+# COOP_ALLOW_DEV, RUST_LOG (default info).
 # See docs/HOSTING.md.
 
 FROM rust:1-bookworm AS build
@@ -16,6 +16,10 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY .cargo .cargo
 COPY crates crates
+# (Compiled into crates/sim: levels, data, and what describes the art. .dockerignore leaves only that.)
+COPY godot/levels godot/levels
+COPY godot/data godot/data
+COPY godot/assets godot/assets
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
     cargo build --release --locked -p coop-server \

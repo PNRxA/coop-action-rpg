@@ -142,7 +142,7 @@ Layers combine. The nodes that draw them exist only while a layer is on
 | `hurtboxes` | you (green), other players (blue), enemies (yellow; orange: takes extra damage; grey: can't be touched) |
 | `tiles` | rock (blue), one-way and moving floors (green), secret walls (pink), spikes and vents (red), gates (orange), wind (yellow); hollow boxes are switched off right now |
 | `ai` | per enemy: id, kind, level, state, time left, cooldown, HP; bosses also phase and stagger hits; a red line to the point an attack is locked on, else a grey one home. Orange text: it hunts someone. Grey text where a fallen one returns: what it waits for (a rest, being out of sight, a timer) |
-| `net` | who runs the enemies and how often that changed, round trip, traffic, `netsim`, how late each player is shown |
+| `net` | your number, hits of yours the server hasn't answered yet, how many foes that fell by your own count got up again (of how many), round trip, traffic, `netsim`, how late each player is shown |
 | `reach` | where a character without unlocks can stand (`logic/reach.rs`), and exits and objects out of reach in red. Worked out in the background once per zone (1 to 10 s in a debug build); the result is also printed |
 | `scene` | nodes, draw calls, lights, particles, enemies, projectiles, orphan nodes |
 | `exits` | exits with where they lead, arrival points, the spawn point |
@@ -198,34 +198,39 @@ Smoke stages: `dev-debug`, `dev-net`.
 
 Every command has a co-op scope (`help <command>` and the list below say which):
 
-- **local**: only you and your own character. Travel, `kill`, `open` and `week` are local; what they
+- **local**: only you and your own character. Travel and `week` are local; what they
   cause (kills, pulled levers) reaches friends the way it does when you play.
-- **the zone's authority runs it**: one client simulates a zone's enemies. Typed anywhere else, the
-  line goes to the zone and that client runs it; its console shows who asked.
-- **every client in the zone runs it**.
+- **for everybody in the zone**: the zone's simulation runs it ([SIMULATION.md](SIMULATION.md)): the server, or alone your own game. Its
+  answer comes back to your console.
 - **only while nobody else is in your zone**.
 
-A client only takes lines for world commands of the second and third kind, one command at a time,
-at most 200 characters and 32 waiting. They don't wait for that client's own scripts, and are
-dropped if it has left the zone meanwhile. Anything else a friend's client sends is dropped with
-`[dev] ignored a line from #n`: no line touches your character's items, skills or save. With
-developer tools off (Settings -> Gameplay, or `--no-dev-tools`) all lines are dropped. So `spawn`,
-`freeze`, `put`, `phase` and events need the tools on where the enemies run.
+**Who may use them.** In a world with others the developer tools are off for everybody until the server says otherwise: all of
+them, also those that only change your own character (F1 menu, console, god mode, flight, time scale, travel). A server started
+with `--allow-dev` lets everybody. Whoever hosts from the game has the switch *Developer tools: Off / Only me / Everyone*, on the
+page to start hosting and in the hosting window; it is remembered with that world ([HOST_ONLINE.md](HOST_ONLINE.md)). F1 or the
+console key while they are off: the host is shown the switch, a guest reads one line. When they are taken away everything they did to you ends
+at once. A lost connection is no way in: what was off in that world stays off until you leave it. Alone they are there as ever
+(Settings -> Gameplay, or `--no-dev-tools`, turns them off).
+
+Everybody in the world reads one dim line when somebody uses them (`ServerMsg::DevUsed`, once in five minutes for each).
+
+The server takes one command at a time, at most 200 characters, and only those of the second kind; anything else a changed game
+sends does nothing. No line touches anybody else's character, items, skills or save.
 
 What each world command does with friends about:
 
 | Command | Decision |
 | --- | --- |
-| `spawn` | The authority spawns them where *you* stand or point. Everyone sees them, tools on or off: they travel in the usual enemy snapshots. Late joiners, the next authority and someone who leaves and comes back get the ones still alive. At most 200 at once; XP and loot for all, as for any kill. They never respawn (`respawn` doesn't wake them). A ceiling hanger has no ceiling and prowls. |
+| `spawn` | The zone spawns them where *you* stand or point. Everyone sees them, tools on or off: they travel in the usual enemy snapshots. Late joiners and someone who leaves and comes back get the ones still alive. At most 200 at once; XP and loot for all, as for any kill. They never respawn (`respawn` doesn't wake them). A ceiling hanger has no ceiling and prowls. |
 | `spawn` a boss | Fights anywhere, without gate and minions. Beating it gives loot, but doesn't count as beating the boss (trophies, first-victory spoils). |
-| `kill` | Your own hits, so everyone is credited as usual. Running the enemies yourself, shields and burrows don't help them; otherwise a burrowed one may get away, and `kill` says so. |
-| `freeze` | Holds while the same client runs the enemies and stays in the zone. A new authority lets them move again. |
-| `phase`, `respawn` | On the authority; cues, banners and health bars follow for everyone. |
-| `boss` | You travel. A beaten boss is woken on whoever runs the arena (their tools must be on). |
-| `event` | All clients in the zone replace their schedule by one event with the same kind, zone and start second, so they share its progress. The authority repeats the line for whoever comes in. It is paid once per character, like a real one, then the schedule returns and the record of it goes: real events' records stay as they were, and a scheduled event you were in goes on with what you had done. Friends in other zones don't hear of it. |
-| `event ... advance` | A quarter of the goal, credited to everyone present. |
-| `trial` | A new run, open to friends as always. Its rules (`solo`, `party`) hold while you run its enemies; after a hand-over they go by the number of players. |
-| `trialtime` | On the authority; the others follow with its next state (within 2 s). |
+| `kill` | Hits of yours, so everyone is credited as usual. Shields and burrows don't help them. |
+| `freeze` | Holds until somebody ends it, or whoever gave it leaves the zone or may not use the tools any more. |
+| `phase`, `respawn` | Cues, banners and health bars follow for everyone. |
+| `boss` | You travel. A beaten boss is woken. |
+| `event` | All clients in the zone replace their schedule by one event with the same kind, zone and start second, so they share its progress. Whoever comes in is told with the zone. It is paid once per character, like a real one, then the schedule returns and the record of it goes: real events' records stay as they were, and a scheduled event you were in goes on with what you had done. Friends in other zones don't hear of it. |
+| `event ... advance` | A quarter of the goal, credited to you. |
+| `trial` | A new run, open to friends as always. Its rules (`solo`, `party`) hold for that run, as long as you are in it and may use the tools. |
+| `trialtime` | Everybody follows with the zone's next word (within 2 s). |
 | `week` | Only you see the other week. A trial or dive you open then can be joined as usual. |
 | `timescale` | Refused in company, and back to normal the moment somebody comes in, you meet somebody, or the game ends. |
 | `pause`, `step` | Solo only, even if you are alone online: a paused client would not hear its server, nor who joins it. |
@@ -238,8 +243,8 @@ character gets up, a trial's lantern is set down.
 
 1. A `Command` in the `COMMANDS` of the fitting file in `nodes/game/dev/`: its `Spec` (name,
    arguments, one line of help, co-op scope) beside the function that runs it. Checking the
-   arguments, completion, `help`, the backup before a cheat and sending the line to the zone's
-   authority follow from the `Spec`.
+   arguments, completion, `help`, the backup before a cheat and sending the line to the
+   zone follow from the `Spec`.
 2. Rules worth a test go in a plain function in `logic/dev/`. A new kind of name (what an argument
    can be) is a `Domain` filled in that file's `names()` from the game's data.
 3. For the menu, a row in `logic/dev/menu_<tab>.rs` with the command line it runs. A test checks
@@ -258,8 +263,8 @@ character gets up, a trial's lantern is set down.
 | `tp <zone> [entry]` | Travels to a zone, or to a place in it. Entries: spawn, an exit's digit, shrine, waypoint, an NPC, a station, chest_1... In the zone you are in, you just move. Menus close, and the fallen get up first. (also `zone`) | local: only you |
 | `goto <x> <y>` | Moves you to a position in this zone (pixels). Inside a wall, you end up at the nearest free spot. `[status]` lines in the log show positions. | local: only you |
 | `shrine <zone>` | Travels to a zone's shrine | local: only you |
-| `boss <boss>` | Travels into a boss's arena: the fight starts at once. A beaten boss gets up again (online: on whoever runs the arena). | local: only you |
-| `trial <trial\|featured> [auto\|solo\|party] [modifier\|none\|featured]` | Opens a new Lantern Trial and walks in. Rules: how long plates hold, tether size and window go by the number of players. auto: who is there; solo: as if alone; party: as if two (alone, most locks are then out of reach). They hold while you run the room's enemies. | local: only you |
+| `boss <boss>` | Travels into a boss's arena: the fight starts at once. A beaten boss gets up again (online: for everybody). | local: only you |
+| `trial <trial\|featured> [auto\|solo\|party] [modifier\|none\|featured]` | Opens a new Lantern Trial and walks in. Rules: how long plates hold, tether size and window go by the number of players. auto: who is there; solo: as if alone; party: as if two (alone, most locks are then out of reach). They hold for that run, as long as you are in it. | local: only you |
 | `trial_begin` | Rings the trial's bell | local: only you |
 | `trial_leave` | Leaves the trial, back to the Trial Gate | local: only you |
 | `sounding <fathom> [seed]` | Dives to a fathom of the Sounding. The seed (week:run, or a run of this week) makes a dive repeatable. Each landing on the way adds the first modifier it offers. Clearing the fathom counts for your records. | local: only you |
@@ -314,18 +319,18 @@ character gets up, a trial's lantern is set down.
 
 | Command | What it does | Co-op |
 | --- | --- | --- |
-| `spawn <enemy> [n] [normal\|elite] [here\|cursor] [x] [y]` | Spawns enemies next to you, or at the mouse cursor. At the zone's level; at most 200 at once. They drop loot and give XP to everyone here but stay down once beaten (a spawned boss doesn't count as beating the real one). x y: an exact position. | the zone's authority runs it (sent there if that isn't you) |
-| `kill [all\|near]` | Kills the zone's enemies, or those near you. Your own hits, big enough: loot, XP and quests count as for any kill. If a friend runs the zone's enemies, burrowed ones may get away. (also `killall`) | local: only you |
-| `respawn` | Wakes the zone's fallen enemies, its boss too. At once, in sight or not. In play only a rest brings regular enemies back: `rest` does what a shrine does. | the zone's authority runs it (sent there if that isn't you) |
+| `spawn <enemy> [n] [normal\|elite] [here\|cursor] [x] [y]` | Spawns enemies next to you, or at the mouse cursor. At the zone's level; at most 200 at once. They drop loot and give XP to everyone here but stay down once beaten (a spawned boss doesn't count as beating the real one). x y: an exact position. | for everybody in the zone |
+| `kill [all\|near]` | Kills the zone's enemies, or those near you. Hits of yours, big enough: loot, XP and quests count as for any kill. (also `killall`) | for everybody in the zone |
+| `respawn` | Wakes the zone's fallen enemies, its boss too. At once, in sight or not. In play only a rest brings regular enemies back: `rest` does what a shrine does. | for everybody in the zone |
 | `rest` | Rests as at a shrine: heals you, the world's fallen enemies return. Regular enemies stay down until someone rests. Where other players are, those in anyone's sight wait until nobody can see them. | local: only you |
-| `rare [kind]` | A rare foe stands in for the zone's foe nearest to you. One of the biome's, or the one named; any other rare foe here is an ordinary one again. | the zone's authority runs it (sent there if that isn't you) |
-| `freeze [on\|off]` | Enemies stand still, or move again. Boss timers stop too; shots already in the air fly on, and touching an enemy still hurts. Ends when you change zones. | the zone's authority runs it (sent there if that isn't you) |
-| `put <id> <x> <y>` | Sets an enemy down anywhere, over a drop too. Its feet go exactly there, in rock or out of the zone if you say so; its home stays where it was. `spawn` says an enemy's number. | the zone's authority runs it (sent there if that isn't you) |
-| `phase <n>` | Skips the zone's boss to a phase (1 starts the fight over) | the zone's authority runs it (sent there if that isn't you) |
-| `event <event> <start\|advance\|end> [zone] [at]` | Starts, advances or ends a world event. start: here, or in the zone named (you travel there), instead of the schedule until it is over; it pays like a real one. advance: a quarter of the goal, credited to everyone here. end: time is up. (at: the start second friends' clients are told.) | every client in the zone runs it |
-| `trialtime <seconds>` | Sets the running trial's clock | the zone's authority runs it (sent there if that isn't you) |
+| `rare [kind]` | A rare foe stands in for the zone's foe nearest to you. One of the biome's, or the one named; any other rare foe here is an ordinary one again. | for everybody in the zone |
+| `freeze [on\|off]` | Enemies stand still, or move again. Boss timers stop too; shots already in the air fly on, and touching an enemy still hurts. Ends when you change zones. | for everybody in the zone |
+| `put <id> <x> <y>` | Sets an enemy down anywhere, over a drop too. Its feet go exactly there, in rock or out of the zone if you say so; its home stays where it was. `spawn` says an enemy's number. | for everybody in the zone |
+| `phase <n>` | Skips the zone's boss to a phase (1 starts the fight over) | for everybody in the zone |
+| `event <event> <start\|advance\|end> [zone] [at]` | Starts, advances or ends a world event. start: here, or in the zone named (you travel there), instead of the schedule until it is over; it pays like a real one. advance: a quarter of the goal, credited to you. end: time is up. (at: the second it starts, which is its number.) | for everybody in the zone |
+| `trialtime <seconds>` | Sets the running trial's clock | for everybody in the zone |
 | `week [week]` | Plays another week: the featured trial, the Sounding's rooms. A week number, +1, -1, or now for the real one. Without one, says which it is. Only for you, until the game ends; records made meanwhile count for that week. | local: only you |
-| `open` | Pulls every lever and opens every gate of the zone. For everyone here, as if you had done it. Not a boss arena's gate or a trial's locks. | local: only you |
+| `open` | Pulls every lever and opens every gate of the zone. For everyone here, as if you had done it. Not a boss arena's gate or a trial's locks. | for everybody in the zone |
 | `timescale [speed]` | Game speed: 0.05 to 4 (1 = normal). Without a number: back to normal. Online it only holds while you are alone in the zone. What runs on the real clock (vents, gusts, world events) keeps its pace. | only while nobody else is in your zone |
 | `pause [on\|off]` | Stops the game, or lets it run on (solo only) | only while nobody else is in your zone |
 | `step [frames]` | Runs a paused game for some frames (solo only) | only while nobody else is in your zone |
@@ -350,7 +355,7 @@ character gets up, a trial's lantern is set down.
 | `atmosphere [off\|reduced\|full\|setting\|reload]` | Mist, shade and lamps: the level for this run, or their file read anew. reload: `data/atmosphere.json` as it is on disk, for tuning while playing. setting: what the settings say again. | local: only you |
 | `freecam [on\|off]` | Flies the camera with the move keys; your character stands still. Page Up / Page Down zoom, Dash flies faster. The world keeps running. Ends with a zone change. | local: only you |
 | `shot [name]` | Saves a picture of the window, without the menu and the console. Into the folder screenshots of the game's user folder; prints the full path. | local: only you |
-| `where` | Prints zone, position, tile, authority and build | local: only you |
+| `where` | Prints zone, position, tile, who runs the zone and build | local: only you |
 | `log [n]` | Lists the engine's last warnings and errors, and where the full log is | local: only you |
 
 ### Save
@@ -371,7 +376,7 @@ character gets up, a trial's lantern is set down.
 | `reconnect` | Drops the connection as if it broke and joins the same world again | local: only you |
 | `bots <n> [fight\|pilot\|monkey\|wander]` | Sets how many local bots play along in your zone (0: none). Each is another copy of the game without a window. fight: attacks and casts; pilot: plays like a person; monkey: random keys; wander: runs about. They need a server: solo, this prints how to start one. | local: only you |
 | `serve [port]` | Starts a server on this computer and joins it, if the server program is there | local: only you |
-| `online [do] [arg]` | Your world online for friends: how it stands, who is in, and what the hosting window can do. status; code: another one; remove NAME, ban NAME (and another code); close and open: for new guests; seats N; dev on\|off: whether the guests' developer commands count; retry; stop. It never prints the code. | local: only you |
+| `online [do] [arg]` | Your world online for friends: how it stands, who is in, and what the hosting window can do. status; code: another one; remove NAME, ban NAME (and another code); close and open: for new guests; seats N; dev off\|host\|everyone: who may use the developer tools; retry; stop. It never prints the code. | local: only you |
 
 ### Console
 

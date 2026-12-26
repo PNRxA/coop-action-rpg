@@ -96,7 +96,7 @@ ranged-storm  orphans                  <= 0
 
 # With everything on. A censer's coals, smoulders and marks against 21 respawning foes; a full town
 # (30 dressed puppets with companions, five real players making music to one beat); the last boss with a
-# blade and all three focuses, seen by the authority. (The last two run in real time.)
+# blade and all three focuses, seen by the player who fights. (The last two run in real time.)
 combat-magic  sys_ms.tick.avg          <= 2.5    # 0.61
 combat-magic  allocs_per_frame.p50     <= 150    # 70
 combat-magic  nodes_max                <= 900    # 675

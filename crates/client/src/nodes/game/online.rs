@@ -6,7 +6,7 @@
 //! - before a game: [`Game::online_address`] (are the two ways offered?), [`Game::online_host`],
 //!   [`Game::online_join`], and [`Game::online_failed`] with the reason in `fe.join_error`;
 //! - the host: [`Game::online_view`] for the hosting window, `online_new_code`, `online_remove`,
-//!   `online_set_open`, `online_set_seats`, `online_allow_dev`, `online_retry`, `online_stop`;
+//!   `online_set_open`, `online_set_seats`, `online_let_dev`, `online_retry`, `online_stop`;
 //! - in play: [`Game::online_again`] with `online_go_again` (pause menu), `online_silence`, and
 //!   `s.online` (how we got here, whose world it is, why it is over).
 //!
@@ -25,7 +25,8 @@ use super::{Game, Session};
 use crate::host::{self, HostError, HostPlan, Hosted};
 use crate::hosting;
 use crate::logic::online::{
-    self, Address, Again, Line, Link, Over, Removal, Route, Row, Rows, Target, Trip, Trouble, Typed,
+    self, Address, Again, DevTools, Line, Link, Over, Removal, Route, Row, Rows, Target, Trip,
+    Trouble, Typed,
 };
 use crate::logic::online_page as words;
 use crate::logic::world_page;
@@ -81,8 +82,6 @@ struct Hosting {
     open: bool,
     /// Whether anything is kept.
     kept: bool,
-    /// Whether the guests' developer commands count.
-    dev: bool,
     makes_rows: Rows<PeerKey>,
     rows: Vec<Row<PeerKey>>,
     rows_t: f32,
@@ -197,8 +196,8 @@ pub(super) struct HostView {
     pub code_seats: usize,
     /// The world is kept for another day.
     pub kept: bool,
-    /// The guests' developer commands count.
-    pub dev: bool,
+    /// Who may use the developer tools.
+    pub dev: DevTools,
 }
 
 // ---- Before a game ----
@@ -297,13 +296,10 @@ impl Game {
         let address = self.online_address();
         self.online.tunnels.prepare(address.get()?)?;
         self.online_close();
-        let folder = keep.then(|| {
-            let user = godot::classes::ProjectSettings::singleton()
-                .globalize_path("user://")
-                .to_string();
-            let worlds = PathBuf::from(user).join(self.opts.hosted_worlds());
-            worlds.join(WORLD)
-        });
+        let folder = keep.then(|| self.online_folder());
+        if let Some((dir, who)) = folder.as_ref().zip(self.opts.host_dev) {
+            host::set_dev_tools_in(dir, who).ok();
+        }
         let seats = usize::from(prefs::get().online.seats);
         let keeper = Doorkeeper::default();
         let plan = HostPlan {
@@ -312,6 +308,8 @@ impl Game {
             key: self.player_key(),
             seats,
             keeper: keeper.clone(),
+            flags: crate::nodes::args(),
+            content: Some(super::local::zone_content()),
         };
         if plan.key.is_none() {
             // (Our own door asks for one, and nobody would be the founder.)
@@ -368,7 +366,6 @@ impl Game {
                 code_seats: o.seats,
                 open: true,
                 kept: o.kept,
-                dev: false,
                 makes_rows: Rows::default(),
                 rows: Vec::new(),
                 rows_t: 0.0,
@@ -785,7 +782,7 @@ impl Game {
             seats: h.seats,
             code_seats: h.code_seats,
             kept: h.kept,
-            dev: h.dev,
+            dev: h.hosted.dev_tools(),
         })
     }
 
@@ -858,12 +855,28 @@ impl Game {
         true
     }
 
-    /// Whether the guests' developer commands count. (Not at first.)
-    pub(super) fn online_allow_dev(&mut self, on: bool) {
+    /// Who may use the developer tools in our world: from now on, and the next time too.
+    pub(super) fn online_let_dev(&mut self, who: DevTools) {
+        godot_print!("[online] developer tools: {}", who.key());
         if let Some(h) = &mut self.online.hosting {
-            h.dev = on;
-            h.hosted.control().allow_dev(on);
+            h.hosted.set_dev_tools(who);
+        } else if let Err(e) = host::set_dev_tools_in(&self.online_folder(), who) {
+            godot_warn!("[online] can't be remembered: {e}");
         }
+    }
+
+    /// The same as it will be when our world is opened next.
+    pub(super) fn online_dev_then(&self) -> DevTools {
+        host::dev_tools_in(&self.online_folder())
+    }
+
+    /// Where the world we host is kept.
+    fn online_folder(&self) -> PathBuf {
+        let user = godot::classes::ProjectSettings::singleton()
+            .globalize_path("user://")
+            .to_string();
+        let worlds = PathBuf::from(user).join(self.opts.hosted_worlds());
+        worlds.join(WORLD)
     }
 
     /// *Try again*, once the line has failed.

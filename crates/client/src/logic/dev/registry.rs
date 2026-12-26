@@ -50,10 +50,8 @@ impl Section {
 pub enum Scope {
     /// Only this client and its own character.
     Local,
-    /// The zone's enemies: runs on the client that simulates them. Typed anywhere else, the line
-    /// is sent to the zone and its authority runs it.
-    Authority,
-    /// Runs here and on every client in the zone.
+    /// The zone's foes, gates and events: whoever simulates the zone does it (`zone_sim::dev`), for
+    /// everybody in it, and answers.
     Zone,
     /// Refused while anyone else is in the zone (it would put this client out of step).
     Alone,
@@ -64,15 +62,9 @@ impl Scope {
     pub fn describe(self) -> &'static str {
         match self {
             Scope::Local => "local: only you",
-            Scope::Authority => "the zone's authority runs it (sent there if that isn't you)",
-            Scope::Zone => "every client in the zone runs it",
+            Scope::Zone => "for everybody in the zone",
             Scope::Alone => "only while nobody else is in your zone",
         }
-    }
-
-    /// May another client's line run this here?
-    pub fn from_network(self) -> bool {
-        matches!(self, Scope::Authority | Scope::Zone)
     }
 }
 

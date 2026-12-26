@@ -8,13 +8,14 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use coop_protocol::Rarity;
+pub use coop_sim::status::{STATUSES_EMBEDDED, StatusDef, StatusKind, StatusRef};
+use coop_sim::status::{StatusCatalog, install as install_statuses};
 use serde::Deserialize;
 
 use crate::logic::stats::{Stat, WeaponClass};
 
 pub const ABILITIES_EMBEDDED: &str = include_str!("../../../../../godot/data/abilities.json");
 pub const RELICS_EMBEDDED: &str = include_str!("../../../../../godot/data/relics.json");
-pub const STATUSES_EMBEDDED: &str = include_str!("../../../../../godot/data/statuses.json");
 pub const ABILITIES_PATH: &str = "res://data/abilities.json";
 pub const RELICS_PATH: &str = "res://data/relics.json";
 pub const STATUSES_PATH: &str = "res://data/statuses.json";
@@ -22,76 +23,6 @@ pub const STATUSES_PATH: &str = "res://data/statuses.json";
 /// Item id ranges for kit items (see `logic/items.rs` for the scheme).
 pub const RELIC_ITEM_BASE: u16 = 700;
 pub const LORESTONE_ITEM_BASE: u16 = 800;
-
-// ---------------------------------------------------------------------------------------------
-// Statuses
-// ---------------------------------------------------------------------------------------------
-
-/// What a status does (the code behaviour); its numbers come from data.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum StatusKind {
-    Burn,
-    Chill,
-    Poison,
-    Stagger,
-    Shielded,
-    Haste,
-    /// Lit up by a focus: the next blow that isn't a focus's strikes it out (docs/MAGIC.md).
-    Limned,
-}
-
-impl StatusKind {
-    /// Whether players can have it. (Only foes are limned: whatever a message says, no player
-    /// gets it or shows it.)
-    pub fn on_players(self) -> bool {
-        self != StatusKind::Limned
-    }
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct StatusDef {
-    pub id: String,
-    /// Wire id and bit in replicated status masks (0..16).
-    pub num: u8,
-    pub name: String,
-    pub kind: StatusKind,
-    /// Seconds between damage ticks (burn/poison).
-    #[serde(default)]
-    pub tick: f32,
-    #[serde(default = "one_u8")]
-    pub max_stacks: u8,
-    /// Default strength in percent (chill slow, shield absorb, haste speed-up).
-    #[serde(default)]
-    pub magnitude: i32,
-    /// Duration on bosses, percent (0 = immune).
-    #[serde(default = "hundred")]
-    pub boss_secs_pct: i32,
-    #[serde(default)]
-    pub color: [u8; 3],
-    #[serde(default)]
-    pub icon: String,
-    #[serde(default)]
-    pub blurb: String,
-}
-
-fn one_u8() -> u8 {
-    1
-}
-fn hundred() -> i32 {
-    100
-}
-
-/// `[status id, seconds, power]` in data.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-pub struct StatusRef(pub String, pub f32, pub i32);
-
-#[derive(Debug, Clone, Deserialize)]
-struct StatusFile {
-    statuses: Vec<StatusDef>,
-    #[serde(default)]
-    enemy_sources: BTreeMap<String, StatusRef>,
-}
 
 // ---------------------------------------------------------------------------------------------
 // Abilities
@@ -459,6 +390,10 @@ pub struct RelicDef {
     pub blurb: String,
 }
 
+fn one_u8() -> u8 {
+    1
+}
+
 fn one_u16() -> u16 {
     1
 }
@@ -517,8 +452,7 @@ impl KitCatalog {
         let a: AbilityFile =
             serde_json::from_str(abilities).map_err(|e| format!("abilities.json: {e}"))?;
         let r: RelicFile = serde_json::from_str(relics).map_err(|e| format!("relics.json: {e}"))?;
-        let s: StatusFile =
-            serde_json::from_str(statuses).map_err(|e| format!("statuses.json: {e}"))?;
+        let s = StatusCatalog::parse(statuses)?;
         let mut specials = BTreeMap::new();
         for c in WeaponClass::ALL {
             let v = a
@@ -558,16 +492,6 @@ impl KitCatalog {
                 self.status_by_id(&st.0)
                     .ok_or_else(|| format!("ability {}: unknown status {}", a.id, st.0))?;
             }
-        }
-        let mut seen = std::collections::BTreeSet::new();
-        for s in &self.statuses {
-            if s.num >= 16 || !seen.insert(s.num) {
-                return Err(format!("status {}: num must be unique and < 16", s.id));
-            }
-        }
-        for (k, st) in &self.enemy_sources {
-            self.status_by_id(&st.0)
-                .ok_or_else(|| format!("enemy source {k}: unknown status {}", st.0))?;
         }
         for sp in self.specials.values() {
             if let Some(st) = &sp.status {
@@ -635,7 +559,8 @@ pub fn install(abilities: &str, relics: &str, statuses: &str) -> Result<(), Stri
     let cat = KitCatalog::parse(abilities, relics, statuses)?;
     CATALOG
         .set(cat)
-        .map_err(|_| "kit catalogue already installed".to_owned())
+        .map_err(|_| "kit catalogue already installed".to_owned())?;
+    install_statuses(statuses)
 }
 
 pub fn kit() -> &'static KitCatalog {

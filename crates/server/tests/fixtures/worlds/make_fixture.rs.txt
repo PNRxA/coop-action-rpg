@@ -1,0 +1,266 @@
+//! How the worlds beside this were made: `v0.2.0` and `v0.3.0` by the released versions of those names. This
+//! is a program against the crates `coop-server` and `coop-protocol` of the version's own tag (as
+//! `crates/server/examples/make_fixture.rs` in a checkout of it; it compiles with both): the real server, two
+//! friends' connections as the game made them then, and the server's own writer.
+//!
+//! ```text
+//! git worktree add --detach old v0.2.0 && cd old
+//! cp .../make_fixture.rs.txt crates/server/examples/make_fixture.rs
+//! cargo run --locked -p coop-server --example make_fixture -- 29 zones.jsonl items.jsonl out    # v0.3.0: 30
+//! ```
+//!
+//! `zones.jsonl`: what the game of the same version made of the zones, as its server kept them (`data` of
+//! `zones/z-*.json`, one a line). It ran without a window, on its server, for some seconds in each:
+//! `--connect=... --world=harvest --name=Ada --bot --route= --invulnerable --zone=rootwound
+//! --console="waitfor welcome; wait 2; rare cutpurse; open"`; with `--zone=mossgate_walk`, without the
+//! `rare cutpurse`; with `--zone=shardcrown_arena`, without a console. `items.jsonl`: items as that game's save
+//! has them (a blade, copper ore, a scythe, tonics), of a character after `kit 26; level 31; equip
+//! gloamreap_scythe legendary 40; give copper_ore 30; give red_tonic 3`.
+//!
+//! The backups (`.prev`, `.1`) and the lock file were left out. Never edit the files.
+
+use std::collections::VecDeque;
+
+use coop_protocol::market::chest;
+use coop_protocol::secure::{Channel, Joining};
+use coop_protocol::*;
+use coop_server::store::{Config, Store};
+use futures_util::{SinkExt, StreamExt};
+use tokio::net::TcpStream;
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite::Message};
+
+struct Client {
+    ws: WebSocketStream<MaybeTlsStream<TcpStream>>,
+    channel: Channel,
+    waiting: VecDeque<ServerMsg>,
+    who: PublicId,
+}
+
+impl Client {
+    /// Player `n` with their character `n`, by name.
+    async fn join(addr: &str, world: &str, n: u8, name: &str, password: &str) -> Self {
+        let key = PlayerKey([n; 32]).for_world(world);
+        let mut look = Appearance::default();
+        look.skin = Rgba8::rgb(200, 150, n);
+        look.style.companion = n;
+        look.style.companion_name = format!("{name}'s");
+        look.style.badge = 2;
+        let hello = ClientMsg::Hello {
+            version: PROTOCOL_VERSION,
+            name: name.into(),
+            world: world.into(),
+            appearance: look,
+            who: Identity {
+                key: Some(key.public()),
+                character: u64::from(n),
+                password: WorldPassword(password.into()),
+                ..Default::default()
+            },
+        };
+        let (mut ws, _) = connect_async(format!("ws://{addr}")).await.unwrap();
+        let joining = Joining::new(hello, key).unwrap();
+        ws.send(Message::Binary(joining.hello().to_vec().into())).await.unwrap();
+        let Some(Ok(Message::Binary(b))) = ws.next().await else { panic!("no answer") };
+        let (proof, channel) = joining.answer(&b).unwrap();
+        ws.send(Message::Binary(proof.into())).await.unwrap();
+        let mut c = Self { ws, channel, waiting: VecDeque::new(), who: PublicId::NONE };
+        c.who = c.until(|m| if let ServerMsg::Welcome(w) = m { Some(w.who) } else { None }).await;
+        c
+    }
+
+    async fn send(&mut self, m: ClientMsg) {
+        let b = self.channel.seal.seal(&encode(&m).unwrap());
+        self.ws.send(Message::Binary(b.into())).await.unwrap();
+    }
+
+    /// The first message `f` makes something of.
+    async fn until<T>(&mut self, mut f: impl FnMut(ServerMsg) -> Option<T>) -> T {
+        loop {
+            while let Some(m) = self.waiting.pop_front() {
+                if let Some(v) = f(m) {
+                    return v;
+                }
+            }
+            let secs = std::time::Duration::from_secs(10);
+            let next = tokio::time::timeout(secs, self.ws.next()).await;
+            let Message::Binary(b) = next.expect("nothing comes").unwrap().unwrap() else { continue };
+            match decode(self.channel.open.open(&b).unwrap()).unwrap() {
+                ServerMsg::Bundle { frames } => {
+                    self.waiting.extend(frames.iter().map(|f| decode::<ServerMsg>(f).unwrap()));
+                }
+                m => self.waiting.push_back(m),
+            }
+        }
+    }
+
+    async fn asks(&mut self, id: u64, give: Goods, op: StoreOp) {
+        self.send(ClientMsg::Store(StoreReq { id, give, op })).await;
+    }
+
+    async fn does(&mut self, id: u64, give: Goods, op: StoreOp) -> StoreAnswer {
+        self.asks(id, give, op).await;
+        self.until(|m| match m {
+            ServerMsg::StoreAnswer { id: i, answer } if i == id => Some(answer),
+            _ => None,
+        })
+        .await
+    }
+
+    async fn shelf(&mut self, place: Place) -> Vec<Held> {
+        self.send(ClientMsg::StoreLook { place: place.clone(), watch: false }).await;
+        let of = |m| match m {
+            ServerMsg::Shelf { place: p, held } if p == place => Some(held),
+            _ => None,
+        };
+        self.until(of).await
+    }
+
+    async fn enters(&mut self, zone: &str) {
+        self.send(ClientMsg::SetZone { zone: zone.into() }).await;
+        self.until(|m| matches!(m, ServerMsg::ZoneWelcome(z) if z.zone == zone).then_some(())).await;
+    }
+
+    /// What everybody is told of a character. (`duels`: since 0.3.0. The one before knows no such field.)
+    async fn is(&mut self, level: u16, title: &str) {
+        let profile = serde_json::json!({
+            "level": level, "title": title, "gear": [], "total_level": 210, "top_skills": [[3, 31]],
+            "duels": 9, "duels_won": 4,
+        });
+        let profile = serde_json::from_value(profile).unwrap();
+        self.send(ClientMsg::Event(GameEvent::Profile(profile))).await;
+        // (Such things are written down once a second.)
+        self.waits(1500).await;
+    }
+
+    async fn waits(&mut self, ms: u64) {
+        tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
+    }
+
+    async fn leaves(mut self) {
+        self.send(ClientMsg::Leave).await;
+        self.waits(500).await;
+    }
+}
+
+fn goods(items: &[&String], coins: u32) -> Goods {
+    Goods { items: items.iter().map(|i| (*i).clone()).collect(), coins }
+}
+
+fn put(to: Place, tag: &str, note: &str) -> StoreOp {
+    StoreOp::Put { to, tag: tag.into(), note: note.into() }
+}
+
+#[tokio::main]
+async fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let [protocol, zones, items, out] = &args[..] else { panic!("protocol, zones, items, out") };
+    assert_eq!(protocol.parse(), Ok(PROTOCOL_VERSION), "another version's checkout");
+    let lines = |f: &str| -> Vec<String> {
+        std::fs::read_to_string(f).unwrap().lines().map(str::to_owned).collect()
+    };
+    let (zones, items) = (lines(zones), lines(items));
+    // (It remembers two players: the third comes in the place of one who left.)
+    let mut cfg = Config::new(out);
+    cfg.known.max = 2;
+    let store = Store::open(cfg).unwrap();
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap().to_string();
+    let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+    let stop_it = async {
+        stopped.await.ok();
+    };
+    let served = tokio::spawn(coop_server::serve_stored(l, stop_it, Default::default(), Some(store)));
+
+    // A dark world with a password.
+    let mut ada = Client::join(&addr, "dark", 7, "Ada", "hush").await;
+    ada.send(ClientMsg::SetDusk { step: 2 }).await;
+    ada.until(|m| matches!(m, ServerMsg::Dusk { step: 2, .. }).then_some(())).await;
+    ada.is(31, "Lamplighter").await;
+    ada.leaves().await;
+
+    // The other one: Ada makes it, Cleo is given something, takes something she never confirms, and goes.
+    let mut ada = Client::join(&addr, "old", 7, "Ada", "").await;
+    let mut cleo = Client::join(&addr, "old", 9, "Cleo", "").await;
+    let done = StoreAnswer::Done;
+    let gift = put(Place::Player(cleo.who), "gift", "For the road");
+    assert_eq!(ada.does(101, goods(&[&items[0]], 75), gift).await, done);
+    assert_eq!(ada.does(102, goods(&[&items[1]], 0), put(chest(), "chest", "")).await, done);
+    let held = cleo.shelf(chest()).await[0].id;
+    assert_eq!(cleo.does(301, goods(&[], 0), StoreOp::Take { from: chest(), held }).await, done);
+    cleo.leaves().await;
+
+    // Ben takes her place.
+    let mut ben = Client::join(&addr, "old", 8, "Ben", "").await;
+    ada.is(31, "Lamplighter").await;
+    ben.is(12, "").await;
+    let (a, b) = (goods(&[&items[2], &items[3]], 120), goods(&[], 4321));
+    assert_eq!(ada.does(103, a, put(chest(), "chest", "Help yourselves")).await, done);
+    assert_eq!(ben.does(201, b, put(chest(), "chest", "")).await, done);
+    let gift = put(Place::Player(ben.who), "gift", "Mind the \"nets\", é!");
+    assert_eq!(ada.does(104, goods(&[&items[1]], 5), gift).await, done);
+    for (id, n, price) in [(105, 0, 250), (106, 2, 900)] {
+        assert_eq!(ada.does(id, goods(&[&items[n]], 0), StoreOp::MarketList { price }).await, done);
+    }
+    // He buys one of two things, and his game never says that it saved it. One that isn't there he doesn't get.
+    ben.send(ClientMsg::MarketLook { watch: false }).await;
+    let sold = ben.until(|m| if let ServerMsg::Market(v) = m { Some(v.goods) } else { None }).await;
+    let listing = sold.iter().find(|l| l.price == 250).unwrap().id;
+    assert_eq!(ben.does(202, goods(&[], 250), StoreOp::MarketBuy { listing }).await, done);
+    let none = ben.does(203, goods(&[], 7), StoreOp::MarketBuy { listing: 1 }).await;
+    assert_eq!(none, StoreAnswer::Refused(StoreRefusal::Gone));
+    let lodging = serde_json::json!({
+        "rev": 6, "door": 1, "wall": 2, "floor": 3, "mood": 1, "music": 4, "companion": 7,
+        "items": [{"id": 3, "x": 4, "y": 1, "flags": 1}, {"id": 12, "x": 9, "y": 0, "shown": [101, 301]}],
+        "trophies": [1, 6],
+    });
+    ada.send(ClientMsg::KeepLodging(serde_json::from_value(lodging).unwrap())).await;
+
+    // The zones, as the game had them; and what fights leave.
+    for line in &zones {
+        let v: serde_json::Value = serde_json::from_str(line).unwrap();
+        let zone = v["zone"].as_str().unwrap();
+        let mut foes: Vec<EntityState> = serde_json::from_value(v["entities"].clone()).unwrap();
+        let mut props: Vec<(String, u8)> =
+            v["props"].as_object().unwrap().iter().map(|(k, s)| (k.clone(), s.as_u64().unwrap() as u8)).collect();
+        let foe = |foes: &mut Vec<EntityState>, id: u32, f: &dyn Fn(&mut EntityState)| {
+            f(foes.iter_mut().find(|e| e.id.0 == id).unwrap());
+        };
+        ada.enters(zone).await;
+        match zone {
+            "rootwound" => {
+                ben.enters(zone).await;
+                foe(&mut foes, 1, &|e| e.hp = 50);
+                foe(&mut foes, 2, &|e| e.shield = e.shield.min(2));
+                foe(&mut foes, 5, &|e| (e.hp, e.ai.t, e.anim) = (0, -1.0, AnimState::Dead));
+                // The rare foe that is out has been struck once.
+                let rare = foes.iter_mut().find(|e| e.kind == 80).unwrap();
+                rare.hp -= rare.max_hp / 3;
+                // (No game ever sent one, but the server would have kept it.)
+                let memo = ZoneMemo { key: "rare".into(), value: vec![3, 80], until_rest: true };
+                ada.send(ClientMsg::ZoneMemo(memo)).await;
+            }
+            "shardcrown_arena" => {
+                foe(&mut foes, 3, &|e| (e.hp, e.ai.phase, e.ai.mode) = (40_000, 1, 1));
+                props.retain(|(id, _)| id != "shardcrown_arena/gate1");
+                props.push(("shardcrown_arena/gate1".into(), 2));
+            }
+            _ => {}
+        }
+        for (id, state) in props {
+            ada.send(ClientMsg::Event(GameEvent::PropChanged { id, state })).await;
+        }
+        ada.send(ClientMsg::EntityStates(foes)).await;
+        ada.waits(500).await;
+    }
+    ada.enters("old_hall").await;
+    ada.send(ClientMsg::Event(GameEvent::PropChanged { id: "old_hall/door".into(), state: 1 })).await;
+    // Ada's side of a trade is with the server when it ends; Ben's never comes.
+    let op = StoreOp::Trade { trade: 77, peer: ben.who, want: goods(&[], 30) };
+    ada.asks(107, goods(&[&items[3]], 0), op).await;
+    ada.waits(1000).await;
+    ben.leaves().await;
+    ada.leaves().await;
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    stop.send(()).unwrap();
+    served.await.unwrap().unwrap();
+}

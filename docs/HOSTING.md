@@ -1,9 +1,13 @@
 # Hosting a server
 
 The server (`coop-server`) is a single small binary: it groups players into worlds by world code,
-forwards their traffic ([ARCHITECTURE.md](ARCHITECTURE.md)) and keeps the worlds in a folder on
+simulates every zone that has players in it (foes, bosses, gates, trials, world events), passes on what
+players do ([ARCHITECTURE.md](ARCHITECTURE.md)) and keeps the worlds in a folder on
 its disk, so they go on when nobody is online ([WORLD_STORE.md](WORLD_STORE.md)). Players need its
 address; there are no accounts.
+
+**The server runs the fights** (network protocol 31). Up to 0.3.0 a player's game did. So everybody updates at
+once: the server and every player, or the game says which side has to ([below](#updating-from-030-or-older)).
 
 | Setting | Flag | Environment | Default |
 | --- | --- | --- | --- |
@@ -15,6 +19,7 @@ address; there are no accounts.
 | Delete unvisited worlds | `--expire-days` | `COOP_EXPIRE_DAYS` | never |
 | Most connections | `--max-connections` | `COOP_MAX_CONNECTIONS` | `1024` |
 | Limits for visitors | see [Limits](#limits) | | far above what the game needs |
+| Developer tools for everybody | `--allow-dev` | `COOP_ALLOW_DEV=true` | off for everybody |
 | Log level | | `RUST_LOG` | `info` (`debug` for per-connection detail) |
 
 Built with one more feature, the server can also be joined by a code, without an open port:
@@ -30,13 +35,20 @@ Built with one more feature, the server can also be joined by a code, without an
   still open to the disk and exits: normally all of it well within a second. The writing has no
   time limit, since what it gave up would be lost; on a slow disk it says so in the log every
   5 s. After a crash or a power cut at most the last second or two of a fight is missing; items never are.
-- **Traffic:** while in a zone each player sends its state 20 times a second and the zone's
-  authority sends enemy snapshots 15 times a second; the server forwards them to the others in
-  the zone, at full rate only between players near each other (far or idle players less often,
-  far enemies not at all) and bundled into one message per flush. About 4-10 KB/s per player
-  for parties of 2-8, ~22 KB/s in a 30-player crowd in one zone ([COOP.md](COOP.md#scale)).
-  `--plain-relay` (`COOP_PLAIN_RELAY`) turns that off for comparisons.
-- **Security:** the server trusts clients (it is a relay, not a referee). Anyone who knows the
+- **Traffic:** while in a zone each player sends its state 20 times a second; the server passes it on to the
+  others in the zone, at full rate only between players near each other (far or idle players less often), and
+  sends the foes 15 times a second (far ones not at all), bundled into one message per flush. About 5-13 KB/s to each
+  player for parties of 1-8, ~23 KB/s in a 30-player crowd in one zone, and about 5 KB/s from each, packet headers included.
+  `--plain-relay` (`COOP_PLAIN_RELAY`) turns the savings off for comparisons.
+- **Load:** each zone with players in it costs well under 1% of a core for one or two players, about 2% for eight
+  ([numbers](#what-it-costs)). Zones nobody is in cost nothing. They run on two to four threads, one per core. If the
+  machine can't keep up, foes get slower than the clock and the log says `zones can't keep up`, at most every 30 s.
+- **A zone that breaks** (a bug) breaks alone: it is made again where it was, and if that fails again and again its foes start over. The log has
+  `a zone panicked` or `a zone hangs`, and everything needed to find out why: please send it with a report.
+- **Developer tools** (spawning enemies, items, god mode, travel...) are off for everybody in every world, its founder too.
+  `--allow-dev` turns them on for everybody in all worlds of the server; the log says so at the start. Everybody in the world reads who
+  uses them. The server itself refuses commands for a zone's foes; a player's own character is in the hands of their own game.
+- **Security:** the server trusts clients with their own character and with what their blows do (it is no referee). Anyone who knows the
   address and a world code can join that world, unless it has a password: whoever makes a world
   sets one by joining as `code#password` the first time. Later they join in the same way, open **World** in the pause
   menu and choose "Set the password you typed" (not for `public`, the world of those who name none). That is the first player with a key to enter it, not the host of the
@@ -94,6 +106,14 @@ worlds had keys doesn't start on a folder that has them.
 
 **When the disk is full** everybody plays on. Players are told that the world isn't saved at the
 moment, trades and chests wait, and the server writes everything as soon as there is room.
+
+### Updating from 0.3.0 or older
+
+- The server and all players update together: older and newer games are refused, with a sentence that says who has to update.
+- Worlds of 0.2.0 and 0.3.0 load as they are: the fallen, wounds, a rare foe that is out, gates, goods. Make a copy of the folder first, as always.
+- Reckon with more load than before ([numbers](#what-it-costs)): a server that was at its limit needs more CPU, a small one won't notice.
+- Docker: build the image anew (`docker compose build --pull && docker compose up -d`). The build needs `godot/levels`, `godot/data` and
+  `godot/assets` of the repository besides `crates/`: with a `.dockerignore` of your own, let them through.
 
 ### Upgrading a server from before worlds were kept
 
@@ -241,7 +261,7 @@ not exposed directly.
 
 ## 4. Free or cheap places to run it
 
-Offers change; check the provider's current terms. The relay needs a long-lived **WebSocket /
+Offers change; check the provider's current terms. The server needs a long-lived **WebSocket /
 TCP** service, not a request-per-function platform (no AWS Lambda / Cloudflare Workers).
 
 - **A home PC or a Raspberry Pi** (free): see section 1. On a Pi, build from source
@@ -311,7 +331,7 @@ set; `0` turns a rate off.
 | Joins from one public address within a minute | `--joins-per-address` | `COOP_JOINS_PER_ADDRESS` | 300 |
 | Events and requests from one connection, a second | `--events-per-sec` | `COOP_EVENTS_PER_SEC` | 5000 |
 | The same in KB | `--event-kb-per-sec` | `COOP_EVENT_KB_PER_SEC` | 256 |
-| Snapshots (of itself, of the foes) from one connection, a second | `--states-per-sec` | `COOP_STATES_PER_SEC` | 500 |
+| Snapshots of itself from one connection, a second | `--states-per-sec` | `COOP_STATES_PER_SEC` | 500 |
 | The same in KB | `--state-kb-per-sec` | `COOP_STATE_KB_PER_SEC` | 1024 |
 | New worlds within an hour | `--new-worlds-per-hour` | `COOP_NEW_WORLDS_PER_HOUR` | 360 |
 | The same from one public address | `--new-worlds-per-address` | `COOP_NEW_WORLDS_PER_ADDRESS` | 20 |
@@ -326,6 +346,8 @@ set; `0` turns a rate off.
   each, for all that time), those go instead. If many did it together, each with less, they stay, but what
   the largest of them sent is left out for that player. Nobody goes for what others can make their
   game send (answers to blows and knocks, anything meant for one player): what is over the same rate is left out.
+- **Too much for a zone**: of one player at most 1024 blows and the like wait for the zone's next step (there are 60 a second); it settles 400
+  blows a second of each, 2000 at once. More are left out. There is always room for everybody else's.
 - **New worlds** beyond the limit are refused with a sentence; worlds that exist (also only in memory,
   with `--no-store`) are never affected. The hour's number may come at once and then grows back
   evenly.
@@ -351,6 +373,27 @@ own, 20 KB for each of the known players' lodgings and 350 KB for each of the ga
 a server open to everybody, a patient stranger can still use up the number of worlds;
 `--expire-days`, a higher `--max-worlds` or fewer new worlds an hour help.
 
-Measured with `cargo run --release -p coop-server --example soak` on a shared
-4-core machine: 100 clients (25 worlds of 4) used about 18% of one core and 8 MiB; 400 clients
-(50 worlds of 8) about 50% of one core and 16 MiB.
+## What it costs
+
+Measured with fake players who walk up to foes and strike them, on a shared 4-core machine that also ran the players:
+
+| Players | CPU, of one core | Memory |
+| --- | --- | --- |
+| 8 zones with 2 players each | 6% (0.7% a zone) | 11 MiB |
+| 4 zones with 8 each | 9% (2.1% a zone) | 12 MiB |
+| 42 zones with 1 each | 17% (0.4% a zone) | 17 MiB |
+| 30 in one zone | 9% | 11 MiB |
+| 100 in 25 worlds of 4 | 26% | 16 MiB |
+
+A step of a zone takes 0.03-0.05 ms on average, and 99 of 100 less than 0.2 ms; there is time for 16 ms. A blow is answered after 8 ms on
+average, plus the way there and back. A zone takes 0.15-0.5 MiB. Measure yours:
+
+```sh
+cargo build --release -p coop-server --bin coop-server --example load --example crowd --example soak
+target/release/examples/load target/release/coop-server            # many zones; its own server
+target/release/examples/load target/release/coop-server 10 4 60    # 10 zones of 4 for a minute
+```
+
+On a running server `RUST_LOG=info,zones=debug` logs every ten seconds how long steps take, `RUST_LOG=info,zone=debug` everything that
+happens in the zones (much). `--sim-flags` (`COOP_SIM_FLAGS`) hands the simulation options of the game's own tests, such as
+`"--all-elite --enemies=shellgrub"`: for tests only.

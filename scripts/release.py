@@ -32,7 +32,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(os.environ.get("RELEASE_ROOT") or Path(__file__).resolve().parent.parent)
-CRATES = ("coop-client", "coop-protocol", "coop-server")
+CRATES = ("coop-client", "coop-protocol", "coop-server", "coop-sim")
 ZIPS = {
     part: sorted(f"{kind}-{p}.zip" for kind in ("coop-action-rpg", "coop-server") for p in on)
     for part, on in {"main": ("linux-x86_64", "windows-x86_64"),

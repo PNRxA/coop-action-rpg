@@ -21,6 +21,9 @@ use super::zone_view::z;
 use super::{gv, layers};
 use crate::logic::interact::{Candidate, Source};
 use crate::logic::math::{Rect, V2};
+use crate::logic::terrain::{
+    CRUMBLE_GONE, CRUMBLE_REFORM, CRUMBLE_SHAKE, CrumbleStage, platform_at,
+};
 use crate::logic::zone::{GateTrigger, ObjKind, Station, TILE, ZoneDef, ZoneObject};
 
 const SPIKE_DAMAGE: i32 = 3;
@@ -145,10 +148,6 @@ pub struct PropCtx<'a> {
     pub target: Option<usize>,
     /// Scripted bots open chests just by standing next to them.
     pub auto_open: bool,
-    /// Zone has enemies and all of them are currently down.
-    pub enemies_cleared: bool,
-    /// Spawn point and alive flag of every enemy (room gates), dormant boss minions excluded.
-    pub enemies: &'a [(V2, bool)],
     /// A screenshot tour shows the whole zone: draw every basin, however far.
     pub wide_view: bool,
     /// The zone boss's flood, 0..1 (`flood` basins).
@@ -262,19 +261,6 @@ pub enum PropLight {
     StarJar,
 }
 
-/// Crumbling ledge life cycle.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CrumbleStage {
-    Solid,
-    /// Shaking (the warning), about to give way.
-    Shaking,
-    Gone,
-    Reforming,
-}
-
-const CRUMBLE_SHAKE: f32 = 0.5;
-const CRUMBLE_GONE: f32 = 3.5;
-const CRUMBLE_REFORM: f32 = 0.4;
 const VENT_WARN: f64 = 0.8;
 const VENT_BLAST: f64 = 1.0;
 const VENT_DAMAGE: i32 = 3;
@@ -865,6 +851,33 @@ impl ZoneProps {
         self.boss_gates().iter().any(|(g, _)| g == id)
     }
 
+    /// A lock of a trial, which follows the run.
+    pub fn is_trial_gate(&self, id: &str) -> bool {
+        self.props.iter().any(|p| {
+            let trial = matches!(
+                p.kind,
+                Kind::Gate {
+                    trigger: GateTrigger::Trial(_),
+                    ..
+                }
+            );
+            trial && p.id == id
+        })
+    }
+
+    /// Levers that are pulled and gates that are open for good (not a boss's, not a trial's).
+    pub fn opened(&self) -> Vec<String> {
+        let for_good = |p: &&Prop| match &p.kind {
+            Kind::Lever { .. } => true,
+            Kind::Gate { trigger, .. } => {
+                !matches!(trigger, GateTrigger::Boss | GateTrigger::Trial(_))
+            }
+            _ => false,
+        };
+        let open = self.props.iter().filter(|p| p.done).filter(for_good);
+        open.map(|p| p.id.clone()).collect()
+    }
+
     /// Seals (`true`) or opens the boss arena gates. Returns true if anything changed.
     pub fn set_boss_gates(&mut self, sealed: bool) -> bool {
         let mut changed = false;
@@ -1171,19 +1184,6 @@ impl ZoneProps {
             .map(|p| p.id.as_str())
     }
 
-    /// Ids of the closed gates a player can open (levers, cleared rooms), not a boss arena's or a
-    /// trial's.
-    pub fn closed_gate_ids(&self) -> impl Iterator<Item = &str> {
-        self.props
-            .iter()
-            .filter(|p| {
-                !p.done
-                    && matches!(&p.kind, Kind::Gate { trigger, .. }
-                        if !matches!(trigger, GateTrigger::Boss | GateTrigger::Trial(_)))
-            })
-            .map(|p| p.id.as_str())
-    }
-
     /// Feet position of every chest (id, pos, opened).
     pub fn chests(&self) -> impl Iterator<Item = (&str, V2, bool)> {
         self.props
@@ -1357,26 +1357,8 @@ impl ZoneProps {
                         s.play("on");
                     }
                 }
-                Kind::Gate { trigger, .. } => {
-                    if !p.done && *trigger == GateTrigger::Clear && ctx.enemies_cleared {
-                        p.done = true;
-                    }
-                    let latch = matches!(trigger, GateTrigger::RoomLatch(_));
-                    if let GateTrigger::Room(tiles) | GateTrigger::RoomLatch(tiles) = trigger
-                        && !p.done
-                        && (crate::logic::zone::room_cleared(p.pos, *tiles, ctx.enemies)
-                            || (latch
-                                && ctx.player_alive
-                                && crate::logic::zone::latch_opens(
-                                    p.pos,
-                                    ctx.player_feet,
-                                    *tiles,
-                                    ctx.enemies,
-                                )))
-                    {
-                        p.done = true;
-                    }
-                }
+                // (The zone says when one opens; a lever's opens below.)
+                Kind::Gate { .. } => {}
                 Kind::Breakable { anim } => {
                     let body = Rect::from_feet(p.pos, 14.0, 16.0);
                     if !p.done && blows.breaks(&body) {
@@ -1410,15 +1392,7 @@ impl ZoneProps {
                     delta,
                     period,
                 } => {
-                    let phase = (ctx.clock % *period) / *period;
-                    // Triangle wave with eased turnarounds.
-                    let tri = if phase < 0.5 {
-                        phase * 2.0
-                    } else {
-                        2.0 - phase * 2.0
-                    };
-                    let eased = (tri * tri * (3.0 - 2.0 * tri)) as f32;
-                    let pos = V2::new(start.x + delta.x * eased, start.y + delta.y * eased);
+                    let pos = platform_at(*start, *delta, *period, ctx.clock);
                     body.set_position(gv(pos).round());
                     p.pos = pos;
                 }

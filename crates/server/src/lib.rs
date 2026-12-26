@@ -1,13 +1,12 @@
-//! Relay server for coop-action-rpg.
+//! Server for coop-action-rpg.
 //!
 //! The server knows about *worlds* (keyed by a normalised join code, created on first join and
 //! kept in a [`store`], or dropped when the last player leaves) and the players in them. It:
-//! - hands each newcomer a snapshot of the world (players + last entity states),
-//! - relays player/entity snapshots latest-wins and gameplay events reliably,
-//! - designates one client per world as the entity *authority* and migrates that role when the
-//!   authority leaves.
+//! - runs every zone that has players in it (`zones.rs`): foes, gates, trials, world events,
+//! - hands each newcomer to a zone all that is in it,
+//! - relays players' snapshots latest-wins and what they do reliably.
 //!
-//! It performs no gameplay validation: each client is trusted with its own character.
+//! Each client is trusted with its own character, and with what its blows do.
 
 mod guests;
 mod hub;
@@ -15,6 +14,7 @@ mod interest;
 mod limits;
 mod outbox;
 pub mod store;
+mod zones;
 
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
@@ -37,11 +37,15 @@ use tokio_tungstenite::tungstenite::http::StatusCode;
 use tokio_tungstenite::tungstenite::{Bytes, Message};
 use tracing::{debug, info, warn};
 
-pub use guests::{Control, Guest};
+pub use coop_sim::content::Content;
+pub use coop_sim::zone_sim::Hooks;
+pub use guests::{Control, DevTools, Guest};
 pub use hub::{Hub, OnlyWorld};
 pub use limits::Limits;
 use limits::{Load, Pace, Places, Rarely};
 use outbox::Outbox;
+#[doc(hidden)]
+pub use zones::Trip;
 
 static PLAIN_RELAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -86,8 +90,8 @@ const LAST_WORDS: Duration = Duration::from_secs(4);
 /// kept by somebody who doesn't listen.
 const LAST_WORDS_TO_GUESTS: Duration = Duration::from_millis(1000);
 
-/// Largest WebSocket message (and frame) a client may send. The biggest legitimate one is an
-/// authority's entity snapshot (a few KB); tungstenite's default (64 MiB) let one client make
+/// Largest WebSocket message (and frame) a client may send. The biggest legitimate one is a request
+/// with goods (some 16 KB); tungstenite's default (64 MiB) let one client make
 /// the server buffer that much.
 pub const MAX_MESSAGE_BYTES: usize = 256 * 1024;
 
@@ -118,12 +122,12 @@ pub async fn serve_with(
     serve_stored(listener, shutdown, limits, None).await
 }
 
-/// How often changed zones are written and empty worlds put away.
+/// How often changed zones are written, empty worlds put away and the zones' threads looked after.
 const UPKEEP: Duration = Duration::from_secs(1);
 /// How often worlds are checked for expiry (`store::Config::expire_days`).
 const EXPIRY: Duration = Duration::from_secs(6 * 60 * 60);
 
-/// [`serve_with`], keeping the worlds in `store` (`None`: a plain relay). Everything is on the
+/// [`serve_with`], keeping the worlds in `store` (`None`: nothing is kept). Everything is on the
 /// disk when it returns.
 pub async fn serve_stored(
     listener: TcpListener,
@@ -151,8 +155,7 @@ pub async fn serve_bound(
         entrances: vec![entrance],
         limits,
         store,
-        only: None,
-        control: Control::default(),
+        ..Default::default()
     };
     serve_entrances(serving, shutdown).await
 }
@@ -171,10 +174,10 @@ pub struct Entrance {
     /// after it was accepted.
     pub who: Arc<Counted>,
     /// For the guests of a hosted world: they have few connections each and in all (and none of
-    /// the other entrances'), take a seat ([`Control::set_seats`]), can be removed, and their
-    /// developer lines are not passed on. Plain HTTP, `/health` too, gets no answer.
+    /// the other entrances'), take a seat ([`Control::set_seats`]) and can be removed. Plain HTTP,
+    /// `/health` too, gets no answer.
     pub guests: bool,
-    /// For the game this server runs in: `way` is a secret that only it knows. Without a key nobody
+    /// For the game this server runs in, the host ([`DevTools::HostOnly`]): `way` is a secret that only it knows. Without a key nobody
     /// comes in, the world's code is told to nobody, there are few places (none of the other
     /// entrances'), and silence is no reason to drop somebody (a computer that has slept). Plain
     /// HTTP gets no answer.
@@ -214,14 +217,19 @@ impl Entrance {
 }
 
 /// What [`serve_entrances`] serves.
+#[derive(Default)]
 pub struct Serving {
     pub entrances: Vec<Entrance>,
     pub limits: Limits,
-    /// `None`: a plain relay.
+    /// `None`: nothing is kept.
     pub store: Option<store::Store>,
     /// `None`: as many worlds as people name.
     pub only: Option<OnlyWorld>,
     pub control: Control,
+    /// The levels and numbers the zones run on. `None`: those the game was built with.
+    pub content: Option<Arc<Content>>,
+    /// Options for tests ([`Hooks::parse`]).
+    pub hooks: Hooks,
 }
 
 /// Several listeners on the same worlds; else as [`serve`]. All other `serve_*` end here.
@@ -232,9 +240,12 @@ pub async fn serve_entrances(s: Serving, shutdown: impl Future<Output = ()>) -> 
         store,
         only,
         control,
+        content,
+        hooks,
     } = s;
     let store = store.map(Arc::new);
-    let hub = Arc::new(Hub::limited(store.clone(), &limits, only, control));
+    let play = (content.unwrap_or_else(Content::built_in), hooks);
+    let hub = Arc::new(Hub::limited(store.clone(), &limits, only, control, play));
     if let Some(store) = &store {
         let weak = Arc::downgrade(&hub);
         store.on_written(move |w| {
@@ -288,7 +299,10 @@ pub async fn serve_entrances(s: Serving, shutdown: impl Future<Output = ()>) -> 
                 doors.set(futures_util::future::join_all(Vec::new()));
                 break;
             }
-            _ = upkeep.tick(), if store.is_some() => hub.upkeep(),
+            _ = upkeep.tick() => {
+                hub.watch();
+                hub.upkeep();
+            }
             _ = expiry.tick(), if store.is_some() => {
                 let hub = hub.clone();
                 tokio::spawn(async move { hub.expire().await });
@@ -301,6 +315,7 @@ pub async fn serve_entrances(s: Serving, shutdown: impl Future<Output = ()>) -> 
     stop_tx.send(true).ok();
     doors.await;
     hub.control().ended();
+    hub.put_zones_down().await;
     if let Some(store) = store {
         hub.upkeep();
         // Every file is tried once more, however long the disk takes over it: what is given up
@@ -819,7 +834,11 @@ async fn greet(
             key_hash,
             character: who.character,
             transcript,
-            guest: rules.guests.then_some(peer),
+            door: match (rules.guests, rules.own) {
+                (true, _) => hub::DoorKind::Guest(peer),
+                (_, true) => hub::DoorKind::Own,
+                _ => hub::DoorKind::Open,
+            },
             dusk: who.dusk,
         };
         match hub.join(
@@ -945,7 +964,7 @@ async fn handle_connection(
                 // Too far behind on reliable traffic, a flooder, or a ghost: the hub kicked us.
                 () = outbox.closed() => break,
                 // Not even an answer to our pings: the other end is gone (a cut line says
-                // nothing), and must not go on simulating a zone for others.
+                // nothing), and must not stand in the way of others.
                 () = tokio::time::sleep(silence), if !silence.is_zero() => {
                     info!(player = id.0, "nothing heard for {silence:?}; dropped");
                     break;
@@ -990,7 +1009,7 @@ async fn handle_connection(
                 }
             };
             let load = match &msg {
-                ClientMsg::State(_) | ClientMsg::EntityStates(_) => Load::State,
+                ClientMsg::State(_) => Load::State,
                 ClientMsg::SetZone { .. } => Load::Zone,
                 _ => Load::Event,
             };
@@ -1047,7 +1066,13 @@ mod tests {
     impl Far {
         async fn new(limits: Limits) -> Self {
             let (stop, stopped) = watch::channel(false);
-            let hub = Hub::limited(None, &limits, None, Control::default());
+            let hub = Hub::limited(
+                None,
+                &limits,
+                None,
+                Control::default(),
+                (Content::built_in(), Hooks::default()),
+            );
             let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
             let Entrance {
                 listener,

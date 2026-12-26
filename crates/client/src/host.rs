@@ -14,11 +14,11 @@ use std::time::Duration;
 
 use coop_protocol::{Binding, PlayerKey};
 use coop_server::store::{self, InUse, Store};
-use coop_server::{Control, Entrance, OnlyWorld, Serving, serve_entrances};
+use coop_server::{Content, Control, Entrance, Hooks, OnlyWorld, Serving, serve_entrances};
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
-use crate::logic::online::{HOSTED_RANDOM, is_hosted_code};
+use crate::logic::online::{DevTools, HOSTED_RANDOM, is_hosted_code};
 use crate::logic::savefile;
 use crate::tunnel::Doorkeeper;
 
@@ -39,6 +39,10 @@ pub struct HostPlan {
     pub seats: usize,
     /// Knows whose the connections at the guest door are.
     pub keeper: Doorkeeper,
+    /// The flags of this game: the test hooks for the zones are among them.
+    pub flags: Vec<String>,
+    /// The levels and numbers it plays with. `None`: those it was built with.
+    pub content: Option<Arc<Content>>,
 }
 
 /// Why there is no server.
@@ -100,12 +104,14 @@ struct Ready {
     secret: [u8; 32],
     own: SocketAddr,
     guests: SocketAddr,
+    dev: DevTools,
 }
 
 /// A running server. Dropped, it stops too, but nobody waits for it: use [`Self::stop`].
 pub struct Hosted {
     ready: Ready,
     world: String,
+    folder: Option<PathBuf>,
     control: Control,
     stop: oneshot::Sender<()>,
     /// Why it has ended; `Some` as soon as it has.
@@ -124,6 +130,7 @@ impl Hosted {
         let ended = Arc::new(Mutex::new(None));
         let control = Control::default();
         control.set_seats(plan.seats);
+        let folder = plan.folder.clone();
         let (why, ctl) = (ended.clone(), control.clone());
         let run = move || {
             // (Dropped last, also after a panic: whoever waits for us goes on.)
@@ -147,6 +154,7 @@ impl Hosted {
         Ok(Hosted {
             ready,
             world,
+            folder,
             control,
             stop,
             ended,
@@ -176,6 +184,21 @@ impl Hosted {
     /// The code of the world. Players never see it.
     pub fn world(&self) -> &str {
         &self.world
+    }
+
+    /// Who may use the developer tools, as it was with this world the last time.
+    pub fn dev_tools(&self) -> DevTools {
+        self.ready.dev
+    }
+
+    /// From now on that is so, and the next time this world is opened.
+    pub fn set_dev_tools(&mut self, who: DevTools) {
+        self.ready.dev = who;
+        let_use(&self.control, who);
+        if let Some(dir) = &self.folder {
+            // (Not kept: the next time it is as it was before.)
+            write_file(dir, &self.world, who).ok();
+        }
     }
 
     pub fn control(&self) -> &Control {
@@ -217,6 +240,38 @@ impl Drop for Ending {
     }
 }
 
+/// Tells the server who may use the developer tools.
+fn let_use(control: &Control, who: DevTools) {
+    control.set_dev_tools(match who {
+        DevTools::Off => coop_server::DevTools::Off,
+        DevTools::Host => coop_server::DevTools::HostOnly,
+        DevTools::Everyone => coop_server::DevTools::Everyone,
+    });
+}
+
+/// Who may use the developer tools in the world of this folder, the next time it is opened.
+pub fn dev_tools_in(dir: &Path) -> DevTools {
+    let text = std::fs::read_to_string(dir.join(FILE)).unwrap_or_default();
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+    let key = v["dev_tools"].as_str().and_then(DevTools::from_key);
+    key.unwrap_or_default()
+}
+
+/// That is to be `who`. (The folder is made if it isn't there.)
+pub fn set_dev_tools_in(dir: &Path, who: DevTools) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)?;
+    write_file(dir, &world_code(dir)?, who)
+}
+
+fn write_file(dir: &Path, world: &str, dev: DevTools) -> std::io::Result<()> {
+    let dev = match dev {
+        DevTools::Off => String::new(),
+        on => format!(",\n  \"dev_tools\": \"{}\"", on.key()),
+    };
+    let text = format!("{{\n  \"version\": 1,\n  \"world\": \"{world}\"{dev}\n}}\n");
+    savefile::write_atomic(&dir.join(FILE), &text)
+}
+
 type Tell = mpsc::Sender<Result<(Ready, String), HostError>>;
 
 fn run(
@@ -237,6 +292,8 @@ fn run(
             new_code().map_err(|e| HostError::Other(e.to_string()))?,
         ),
     };
+    let dev = plan.folder.as_deref().map_or(DevTools::Off, dev_tools_in);
+    let_use(&control, dev);
     let other = |e: std::io::Error| HostError::Other(e.to_string());
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -251,6 +308,7 @@ fn run(
             secret,
             own: own.local_addr().map_err(other)?,
             guests: guests.local_addr().map_err(other)?,
+            dev,
         };
         let (way, who) = (plan.keeper.clone(), plan.keeper);
         let guests = Entrance {
@@ -273,6 +331,8 @@ fn run(
                 host: plan.host,
             }),
             control,
+            content: plan.content,
+            hooks: Hooks::parse(plan.flags.iter().map(String::as_str)),
         };
         tell.send(Ok((ready, world))).ok();
         let stop = async {
@@ -313,8 +373,7 @@ fn world_code(dir: &Path) -> std::io::Result<String> {
         (Ok((code, _)), _) | (Err(_), Some(code)) => code,
         (Err(_), None) => new_code()?,
     };
-    let text = format!("{{\n  \"version\": 1,\n  \"world\": \"{code}\"\n}}\n");
-    savefile::write_atomic(&path, &text)?;
+    write_file(dir, &code, DevTools::Off)?;
     Ok(code)
 }
 
@@ -373,7 +432,31 @@ mod tests {
             key: Some(PlayerKey([1; 32])),
             seats: 7,
             keeper: Doorkeeper::default(),
+            flags: Vec::new(),
+            content: None,
         }
+    }
+
+    #[test]
+    fn a_world_remembers_who_may_use_the_developer_tools() {
+        let dir = std::env::temp_dir().join(format!("coop-dev-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(dev_tools_in(&dir), DevTools::Off, "no world yet");
+        set_dev_tools_in(&dir, DevTools::Host).unwrap();
+        let code = world_code(&dir).unwrap();
+        assert_eq!(dev_tools_in(&dir), DevTools::Host);
+        let mut hosted = Hosted::start(plan(Some(dir.clone()))).unwrap();
+        assert_eq!(
+            (hosted.dev_tools(), hosted.world()),
+            (DevTools::Host, &*code)
+        );
+        hosted.set_dev_tools(DevTools::Everyone);
+        assert!(hosted.stop().wait(Duration::from_secs(10)));
+        assert_eq!(dev_tools_in(&dir), DevTools::Everyone);
+        assert_eq!(world_code(&dir).unwrap(), code, "the same world");
+        set_dev_tools_in(&dir, DevTools::Off).unwrap();
+        assert_eq!(dev_tools_in(&dir), DevTools::Off);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

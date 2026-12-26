@@ -493,11 +493,14 @@ impl Game {
             2 => {
                 let killed = self
                     .with_session(|g, s| {
-                        if !s.is_authority() {
-                            return false;
+                        let up = s
+                            .enemies
+                            .get(&EntityId(0))
+                            .is_some_and(|e| e.bind().alive());
+                        if up {
+                            g.damage_enemy(s, EntityId(0), 9_999, V2::ZERO);
                         }
-                        g.damage_enemy(s, EntityId(0), 9_999, V2::ZERO);
-                        true
+                        up
                     })
                     .unwrap_or(false);
                 godot_print!("[selftest] online kill sent: {killed}");

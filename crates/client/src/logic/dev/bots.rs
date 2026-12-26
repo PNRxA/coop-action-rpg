@@ -50,7 +50,6 @@ pub fn bot_args(l: &Launch, p: &Plan, n: u32, log: Option<&Path>) -> Vec<String>
     a.push(format!("--zone={}", p.zone));
     a.push(format!("--name={}", bot_name(n)));
     a.push(format!("--profile=devbot{n}"));
-    // (Its dev tools stay on: as the zone's authority it runs the lines you send there.)
     a.push("--dev-bot".into());
     let more: &[String] = &match p.kind.as_str() {
         "pilot" => vec![
@@ -105,8 +104,9 @@ pub fn server_places(l: &Launch) -> Vec<PathBuf> {
     v
 }
 
+/// (Whoever starts it from here has the developer tools, and is to have them there too.)
 pub fn server_args(port: u16) -> Vec<String> {
-    ["--bind", "127.0.0.1", "--port"]
+    ["--allow-dev", "--bind", "127.0.0.1", "--port"]
         .into_iter()
         .map(str::to_owned)
         .chain([port.to_string()])

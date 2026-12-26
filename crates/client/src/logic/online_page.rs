@@ -3,7 +3,7 @@
 
 use coop_protocol::StoreState;
 
-use super::online::{self, LIKE_THIS, Line, Target, Typed, read_code};
+use super::online::{self, DevTools, LIKE_THIS, Line, Target, Typed, read_code};
 
 /// What the page to join with a code says under its field while one types.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,6 +43,22 @@ pub fn code_note(typed: &str, done: bool) -> Note {
 /// The box on the page where one starts hosting, and on the one where one types a code. Each is a
 /// choice of its own.
 pub const HIDE_ADDRESS: &str = "Hide my IP address (slower)";
+
+/// The button that says who may use the developer tools in our world.
+pub fn dev_button(who: DevTools) -> String {
+    format!("Developer tools: {}", who.label())
+}
+
+/// Under it, before hosting.
+pub fn dev_note(who: DevTools) -> &'static str {
+    match who {
+        DevTools::Off => "Nobody can use them in your world, you neither.",
+        DevTools::Host => "You can use them in your world (F1). The others are told when you do.",
+        DevTools::Everyone => {
+            "Everybody in your world can use them (F1): foes, items, levels, all of it."
+        }
+    }
+}
 
 /// Under the box when hosting: who can see whose address. A host who hides covers the guests too.
 pub fn host_address_note(hide: bool) -> &'static str {

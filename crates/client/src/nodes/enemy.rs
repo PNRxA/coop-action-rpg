@@ -1,8 +1,9 @@
-//! `EnemyNode`: a world enemy of any kind in `data/enemies.json`. Simulated (AI + physics) only
-//! on the zone's authority client; a replicated puppet everywhere else.
+//! `EnemyNode`: a foe of the zone on the screen, of any kind in `data/enemies.json`. The zone's simulation
+//! (`coop_sim::zone_sim`) decides everything about it; this node shows what it is told.
 //!
-//! The brain (`logic::enemy_ai`) decides; this node senses (floor/wall/ceiling contacts,
-//! targets), applies the brain's [`Drive`] with `move_and_slide`, and draws: sprite sheet
+//! It is told with snapshots ([`EntityState`]) and events. From our own simulation they are how things are
+//! this very tick ([`Told::Now`]); from the server they come late and now and then, and positions in between
+//! are made up ([`Told::Late`]). It draws: sprite sheet
 //! aligned so the sheet's `sprite_feet` pixel sits on the hurtbox's bottom-centre, facing,
 //! telegraphs (the held wind-up pose in a red rim, `logic/telegraph_look.rs`, + a warning mark, the boss's ground warning), elite tint/scale/shield,
 //! the dropper's hidden ceiling pose (dim body, glinting eyes) and a health bar.
@@ -10,6 +11,10 @@
 //! HP changes arrive reliably (`HitResolved`) and are applied immediately; the latest-wins
 //! snapshots also carry HP, but are ignored for a short window after a reliable update so a
 //! stale snapshot can't roll the bar back.
+//!
+//! One that our own hits have felled, as far as we can tell, goes down before the zone says so
+//! ([`EnemyNode::fall_ahead`]): to everything here it is dead, and what the zone says of it meanwhile is kept
+//! for the case that it isn't.
 
 use coop_protocol::{AnimState, EntityId, EntityState};
 use godot::classes::{
@@ -23,49 +28,47 @@ use super::{gv, layers, lv, rect_points};
 use crate::logic::access::Outline;
 use crate::logic::enemy_ai::beacon::{self, Beam};
 use crate::logic::enemy_ai::cues;
-use crate::logic::enemy_ai::keep;
 use crate::logic::enemy_ai::pose::{self, Clip};
 use crate::logic::enemy_ai::{
-    Archetype, Around, AttackId, BrainEvent, Elite, EnemyBrain, HitResult, Mode, Sense, blinker,
-    champion, enemy_def, leaper, rare, scales, wraith,
+    Archetype, AttackId, Elite, EnemyBrain, HitResult, Mode, blinker, champion, enemy_def, leaper,
+    rare, scales, wraith,
 };
 use crate::logic::feel::HitStop;
+pub use crate::logic::foe::Blow;
+use crate::logic::foe::{self, Contacts, Slide};
 use crate::logic::interp::InterpBuffer;
-use crate::logic::math::{Rect, V2, between};
+use crate::logic::magic::brighter;
+use crate::logic::math::{Rect, V2};
+use crate::logic::rules;
 use crate::logic::telegraph_look::{self, Options, Tell, look};
+use crate::logic::warned::Warned;
 
-const GRAVITY: f32 = 900.0;
 /// After a reliable HP update, snapshot HP is ignored for this long (seconds).
 const HP_LOCK: f64 = 0.4;
 
-/// What happened during one enemy tick / state application.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct EnemyTick {
+/// Where a snapshot comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Told {
+    /// From our own simulation: this is how it stands.
+    Now,
+    /// From the server, a while ago.
+    Late,
+}
+
+/// What a snapshot showed to have happened.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct News {
     pub respawned: bool,
     /// Put back at its home, alive.
     pub returned: bool,
-    pub died: bool,
-    /// Brain events (authority only): telegraphs, projectiles, cues, summons.
-    pub events: Vec<BrainEvent>,
 }
 
-impl EnemyTick {
-    pub fn is_empty(&self) -> bool {
-        !self.respawned && !self.returned && !self.died && self.events.is_empty()
-    }
-}
+/// How far a blow of ours throws the picture of a foe before the zone has said so (px), and how long until
+/// that has faded into what the zone says (s): about a round trip and the delay it is shown with.
+const NUDGE: f32 = 6.0;
+const NUDGE_SECS: f32 = 0.28;
 
-/// How an enemy spawner was set up (from the zone file + level).
-#[derive(Debug, Clone, Copy, Default)]
-pub struct SpawnInfo {
-    pub level: u16,
-    /// Feet position while hanging from the ceiling found above the spawner (droppers).
-    pub ceiling: Option<V2>,
-    pub forced_elite: bool,
-    pub summon_only: bool,
-    /// Percent of its harm (0: all of it).
-    pub harm_pct: i32,
-}
+pub use coop_sim::zone_sim::SpawnInfo;
 
 /// After a boss's death row ends, its last frame stays this long (s from the death), then the
 /// heap fades away over the next moment.
@@ -85,10 +88,10 @@ pub struct EnemyNode {
     pub id: EntityId,
     #[init(val = EnemyBrain::new(enemy_def(1), V2::ZERO, 1))]
     brain: EnemyBrain,
+    #[init(val = InterpBuffer::steady())]
     interp: InterpBuffer,
-    wall: i8,
+    /// (Of a body that falls.)
     on_floor: bool,
-    on_ceiling: bool,
     shape: Option<Gd<RectangleShape2D>>,
     col: Option<Gd<CollisionShape2D>>,
     visual: Option<Gd<Node2D>>,
@@ -137,20 +140,21 @@ pub struct EnemyNode {
     rim_held: bool,
     /// Last wind-up logged (`[pose]`, one line per row and clip).
     logged_pose: Option<(&'static str, Clip)>,
-    /// Set while following snapshots (non-authority).
-    puppet_mode: bool,
-    /// Status effects: simulated on the authority (DoT, chill, stagger), shown elsewhere from
-    /// the replicated mask (see `game/kit.rs`).
-    pub statuses: crate::logic::kit::status::StatusSet,
-    /// Replicated status mask (puppets).
-    pub shown_status: u16,
-    /// Replicated status durations / strengths (protocol v9), continued on take-over.
+    told: Option<Told>,
+    /// Statuses on it as told: which, how long yet, how strong.
+    shown_status: u16,
     shown_status_secs: [u8; 8],
     shown_status_power: [u16; 8],
-    knockback: V2,
+    /// It is down by our count alone: what the zone last said of it.
+    ahead: Option<EntityState>,
+    /// A blow of ours threw it: which way, and how long ago.
+    nudge: (V2, f32),
     stop: HitStop,
     hp_lock_until: f64,
-    /// Puppet: animation from the latest snapshot.
+    spent: i32,
+    /// Keeps its strikes from coming too soon after their warning.
+    warned: Warned,
+    /// Animation from the latest snapshot.
     snap_anim: AnimState,
     /// Remaining telegraph flash (seconds).
     telegraph_t: f32,
@@ -166,13 +170,6 @@ pub struct EnemyNode {
     /// It was alive on this client (its death is one to show; the zone's memory of the dead and
     /// sleeping minions are not).
     seen_alive: bool,
-    /// Its state is settled: rolled by us, or told by the zone's authority. Otherwise whoever
-    /// runs the zone next still has to roll it.
-    pub known: bool,
-    /// Horizontal limits (zone edges minus a tile): enemies never wander out through exits.
-    bounds: Option<(f32, f32)>,
-    /// Authority: whether it has to be put back at its home.
-    keep: keep::Keep,
 }
 
 #[godot_api]
@@ -339,11 +336,54 @@ pub fn elite_tint(e: Elite) -> Color {
     }
 }
 
+/// A foe's box, slid by the engine.
+pub struct EngineBody(pub Gd<CharacterBody2D>);
+
+impl Slide for EngineBody {
+    fn feet(&self) -> V2 {
+        lv(self.0.get_global_position())
+    }
+
+    fn place(&mut self, feet: V2) {
+        self.0.set_global_position(gv(feet));
+    }
+
+    fn vel(&self) -> V2 {
+        lv(self.0.get_velocity())
+    }
+
+    fn set_vel(&mut self, vel: V2) {
+        self.0.set_velocity(gv(vel));
+    }
+
+    fn slide(&mut self) -> Contacts {
+        let b = &mut self.0;
+        b.move_and_slide();
+        let wall = match b.is_on_wall() {
+            true if b.get_wall_normal().x > 0.0 => -1,
+            true => 1,
+            false => 0,
+        };
+        Contacts {
+            wall,
+            floor: b.is_on_floor(),
+            ceiling: b.is_on_ceiling(),
+        }
+    }
+
+    fn blocked(&self, from: V2, way: V2) -> bool {
+        let mut b = self.0.clone();
+        let mut xf = b.get_global_transform();
+        xf.origin = gv(from);
+        b.test_move(xf, gv(way))
+    }
+}
+
 impl EnemyNode {
     pub fn setup(&mut self, id: EntityId, kind: u16, home: V2, info: SpawnInfo) {
         self.id = id;
         let def = enemy_def(kind);
-        let mut brain = EnemyBrain::new(def, home, info.level);
+        let mut brain = EnemyBrain::with_rules(def, home, info.level, rules::current());
         brain.forced_elite = info.forced_elite;
         brain.set_ceiling(info.ceiling);
         if info.summon_only {
@@ -611,16 +651,6 @@ impl EnemyNode {
         self.refresh_elite_visual();
     }
 
-    /// Keeps the enemy inside `[min_x, max_x]` (feet), treating the limits as walls.
-    pub fn set_bounds(&mut self, min_x: f32, max_x: f32) {
-        self.bounds = Some((min_x, max_x));
-    }
-
-    /// Authority: where it patrols / converges (world events steer their creatures).
-    pub fn set_home(&mut self, home: V2) {
-        self.brain.home = home;
-    }
-
     pub fn brain(&self) -> &EnemyBrain {
         &self.brain
     }
@@ -629,25 +659,15 @@ impl EnemyNode {
         self.brain.def.id
     }
 
-    /// Statuses to draw: the simulated set on the authority, the replicated mask elsewhere.
+    /// Statuses to draw, by bit.
     pub fn status_mask(&self) -> u16 {
-        if self.puppet_mode {
-            self.shown_status
-        } else {
-            self.statuses.mask()
-        }
+        self.shown_status
     }
 
     /// The light a focus left on it: seconds left, and how much more (percent) the blow that
     /// strikes it out does.
     pub fn limned(&self) -> Option<(f32, i32)> {
         use crate::logic::kit::data::StatusKind;
-        if !self.puppet_mode {
-            return self
-                .statuses
-                .get(StatusKind::Limned)
-                .map(|st| (st.secs, st.power));
-        }
         let d = crate::logic::kit::kit().status_by_kind(StatusKind::Limned)?;
         let i = usize::from(d.num);
         (self.shown_status & (1 << d.num) != 0).then(|| {
@@ -656,6 +676,14 @@ impl EnemyNode {
                 i32::from(self.shown_status_power[i]),
             )
         })
+    }
+
+    /// That light is out.
+    pub fn unlight(&mut self) {
+        use crate::logic::kit::data::StatusKind;
+        if let Some(d) = crate::logic::kit::kit().status_by_kind(StatusKind::Limned) {
+            self.shown_status &= !(1 << d.num);
+        }
     }
 
     pub fn kind_key(&self) -> &'static str {
@@ -670,12 +698,28 @@ impl EnemyNode {
         self.brain.alive()
     }
 
+    /// Alive by the zone's word: also one that is down by our count alone.
+    pub fn stands(&self) -> bool {
+        self.alive() || self.ahead.is_some()
+    }
+
     pub fn hp(&self) -> i32 {
         self.brain.hp
     }
 
+    /// Its health by the zone's last word.
+    pub fn told_hp(&self) -> i32 {
+        self.ahead.map_or(self.brain.hp, |s| s.hp)
+    }
+
     pub fn max_hp(&self) -> i32 {
         self.brain.max_hp
+    }
+
+    /// The zone's rules have changed under it: its harm and what its health is worked out from follow; the
+    /// health it has stays until the next scaling.
+    pub fn heed_rules(&mut self) {
+        self.brain.rules = rules::current();
     }
 
     /// Unscaled max HP (kind x level x elite); callers apply player-count scaling.
@@ -687,18 +731,13 @@ impl EnemyNode {
         self.brain.aggro
     }
 
-    /// Alive, near `at` and after someone (whom it hunts is only known where it is simulated;
-    /// elsewhere: close enough to notice `at`).
+    /// Alive, near `at` and after someone.
     pub fn threatens(&self, at: V2) -> bool {
-        let d = (self.feet() - at).length();
         self.alive()
             // (A mini-boss lets everyone be until it is struck.)
             && !champion::asleep(&self.brain)
-            && if self.puppet_mode {
-                d < self.brain.def.aggro
-            } else {
-                self.brain.aggro && d < 260.0
-            }
+            && self.brain.aggro
+            && (self.feet() - at).length() < 260.0
     }
 
     pub fn elite(&self) -> Elite {
@@ -778,34 +817,24 @@ impl EnemyNode {
         self.brain.weak_spot(self.feet())
     }
 
-    /// Any client: a splicer's line holds on it (from the splicers' replicated state).
+    /// A splicer's line holds on it (from the splicers' own state).
     pub fn set_tied(&mut self, tied: bool) {
         self.brain.tied = tied;
     }
 
-    /// Any client: a Warding elite covers it, or no longer.
+    /// A Warding elite covers it, or no longer.
     pub fn set_warded(&mut self, on: bool) {
         self.brain.warded = on;
     }
 
-    /// The sound of what it just did, since the last call (any client).
+    /// The sound of what it just did, since the last call.
     pub fn take_changed(&mut self) -> Option<&'static str> {
         self.changed.take()
     }
 
-    /// An attack that went live since the last call (any client).
+    /// An attack that went live since the last call.
     pub fn take_started(&mut self) -> Option<AttackId> {
         self.started.take()
-    }
-
-    /// Authority: a choir's chord. Returns the HP it got back.
-    pub fn heal(&mut self, pct: u8) -> i32 {
-        let gain = self.brain.heal(pct);
-        if gain > 0 {
-            self.bar_t = 3.0;
-            self.refresh_bar();
-        }
-        gain
     }
 
     /// Contact damage (level + elite applied; callers scale it for the player count) and its
@@ -831,121 +860,110 @@ impl EnemyNode {
         self.brain.level
     }
 
-    /// Authority: changes max HP (player-count scaling), keeping the HP fraction.
-    pub fn rescale(&mut self, new_max: i32) {
-        self.brain.rescale(new_max);
-        self.refresh_bar();
-    }
-
-    /// Puppet: max HP used for the health bar (HP itself comes from the authority).
+    /// Its health for another number of players, until the next snapshot has it.
     pub fn set_display_max(&mut self, max: i32) {
-        self.brain.max_hp = max.max(1);
+        self.brain.rescale(max);
         self.refresh_bar();
     }
 
-    /// Authority: sets the elite modifier (on spawn/respawn). Returns true if it changed.
-    pub fn set_elite(&mut self, e: Elite) -> bool {
-        let changed = self.brain.set_elite(e);
-        if changed {
-            self.refresh_elite_visual();
-        }
-        changed
+    /// What a blow of ours will come to, as far as we can tell: how much it takes from its health, and how
+    /// it is pushed. `spent`: what our blows that nobody has answered yet take. The rules are the zone's own,
+    /// on what we know of the foe.
+    pub fn foresee(&self, blow: &Blow, strikes: bool, spent: i32) -> (i32, V2) {
+        let mut b = self.brain.clone();
+        b.hp = (b.hp - spent).max(0);
+        let before = b.hp;
+        let more = self.limned().filter(|_| strikes);
+        let damage = more.map_or(blow.damage, |(_, more)| brighter(blow.damage, more));
+        let s = foe::struck(&mut b, self.feet(), &Blow { damage, ..*blow });
+        let hurt = matches!(s.result, HitResult::Damaged | HitResult::Killed);
+        let worth = if hurt { before - b.hp } else { 0 };
+        (worth.max(0), s.push.unwrap_or(V2::ZERO))
     }
 
-    /// Authority only: apply a hit. `shooter`: where the attacker stands and with what, if
-    /// they wield a ranged weapon. Returns the outcome and the damage it was worth (less behind a guard).
-    pub fn take_hit(
-        &mut self,
-        damage: i32,
-        knockback: V2,
-        shooter: Option<(V2, crate::logic::stats::WeaponClass)>,
-    ) -> (HitResult, i32) {
-        let feet = self.feet();
-        // On its way to a far shooter: arrows don't push it back.
-        let steady =
-            self.brain.roused() && shooter.is_some_and(|(p, _)| self.brain.far_from(feet, p));
-        let (r, damage) = match shooter {
-            Some((from, class)) => {
-                self.brain.blow_pct = crate::logic::ranged::ranged(class).map_or_else(
-                    || crate::logic::magic::magic(class).map_or(100, |d| d.focus.stagger_pct),
-                    |d| d.stagger_pct,
-                );
-                let worth = self.brain.shot_damage(damage, feet, from);
-                let worth = self.brain.worth(worth, knockback);
-                (self.brain.take_shot(damage, knockback, feet, from), worth)
-            }
-            None => {
-                // (What a splicer's line or a mini-boss's shell takes off it, as it stands now.)
-                let worth = self.brain.worth(damage, knockback);
-                (self.brain.take_hit_from(damage, knockback), worth)
-            }
-        };
+    /// A blow of ours throws it, before the zone has said so.
+    pub fn nudge(&mut self, push: V2) {
+        let n = push.length();
+        if n > 1.0 {
+            self.nudge = (push * (NUDGE * (n / 160.0).min(1.0) / n), 0.0);
+        }
+    }
 
-        if matches!(
-            r,
-            HitResult::Damaged | HitResult::Killed | HitResult::Shielded
-        ) {
-            let def = self.brain.def;
-            let k = if def.is_boss()
-                || def.archetype == Archetype::Champion
-                || self.brain.hanging()
-                || def.archetype == crate::logic::enemy_ai::Archetype::Ambusher
-            {
-                0.0
-            } else if def.poise || steady {
-                0.25
-            } else {
-                1.0
-            };
-            self.knockback = knockback * k;
-            self.keep.touched();
-            self.bar_t = 3.0;
+    /// It is down by our count, before the zone has said so.
+    pub fn fall_ahead(&mut self) {
+        if self.alive() && self.ahead.is_none() {
+            self.ahead = Some(self.state());
+            self.warned.clear();
+            self.brain.mark_dead();
             self.refresh_bar();
         }
-        (r, damage)
     }
 
-    /// Authority: it was called by a foe someone shoots at from afar.
-    pub fn rouse(&mut self) {
-        self.brain.rouse();
+    /// The zone knows better: up again, as it says.
+    pub fn get_up(&mut self, now: f64) {
+        if let Some(st) = self.ahead.take() {
+            // (It was up all the time: this is no return.)
+            self.brain.hp = st.hp;
+            self.apply_state(now, &st, Told::Late);
+        }
     }
 
-    /// Authority: somebody struck one of its shots (its key) out of the air.
-    pub fn shot_struck(&mut self, key: &str) {
-        champion::struck(&mut self.brain, key);
+    /// It fell before anybody saw it: no body to show.
+    pub fn fell_unseen(&mut self) {
+        self.brain.despawn();
+        self.refresh_bar();
     }
 
-    /// Authority: where its shots still lie (x, seconds left), from what is really there.
-    pub fn set_spots(&mut self, spots: Vec<V2>) {
-        self.brain.mini.spots = spots;
+    /// The zone says how it stands. True: that shows later ([`Self::due_state`]), for its strike came too soon
+    /// after the warning.
+    pub fn keeps_state(&mut self, now: f64, s: &EntityState) -> bool {
+        self.ahead.is_none() && self.warned.keeps(now, s)
     }
 
-    /// Drains the brain's pending events (hits can cause cues: stagger, phase change).
-    pub fn take_events(&mut self) -> Vec<BrainEvent> {
-        std::mem::take(&mut self.brain.events)
+    /// The next state it kept back, once its time has come.
+    pub fn due_state(&mut self, now: f64) -> Option<EntityState> {
+        self.warned.due(now)
     }
 
-    /// Any client: the authority's verdict on a hit (reliable). Returns true if it died now.
+    /// How long a shot it has fired waits, likewise (s).
+    pub fn shot_waits(&self, now: f64) -> f64 {
+        if self.alive() {
+            self.warned.shot_waits(now)
+        } else {
+            0.0
+        }
+    }
+
+    /// The zone's verdict on a hit (reliable). Returns true if it died now.
     pub fn apply_resolved(&mut self, now: f64, hp: i32, max_hp: i32, killed: bool) -> bool {
         let was_alive = self.brain.alive();
         self.hp_lock_until = now + HP_LOCK;
         self.brain.max_hp = max_hp.max(1);
-        if killed || hp <= 0 {
+        let dead = killed || hp <= 0;
+        if let Some(st) = &mut self.ahead {
+            (st.hp, st.max_hp) = (hp, max_hp);
+            if dead {
+                self.ahead = None;
+            }
+            return false;
+        }
+        if dead {
+            self.warned.clear();
             self.brain.mark_dead();
         } else {
             self.brain.hp = hp;
         }
         self.bar_t = 3.0;
         self.refresh_bar();
-        was_alive && !self.brain.alive()
+        was_alive && dead
     }
 
-    /// Any client: instant local feedback.
+    /// Instant local feedback.
     pub fn flash(&mut self) {
         self.brain.flash();
     }
 
-    /// Hit-stop: hold this enemy for `secs` (simulation on the authority, display elsewhere).
+    /// Hit-stop: it is held for `secs` on the screen (the zone holds it by itself).
     pub fn freeze(&mut self, secs: f32) {
         self.stop.add(secs);
     }
@@ -955,270 +973,70 @@ impl EnemyNode {
         self.brain.alive() && (self.telegraph_t > 0.0 || self.brain.winding_up())
     }
 
-    /// Puppet: show the attack telegraph (from `EnemyTelegraph`).
-    pub fn telegraph(&mut self, secs: f32) {
+    /// Shows an attack's telegraph (`EnemyTelegraph`).
+    pub fn telegraph(&mut self, now: f64, secs: f32) {
+        self.warned.warns(now, secs);
         self.telegraph_t = secs;
         self.telegraph_len = secs.max(0.01);
     }
 
-    /// Zone memory: a dead enemy's remaining countdown (if its kind has one).
-    pub fn set_respawn_in(&mut self, secs: f32) {
-        self.brain.set_respawn_in(secs);
+    /// Where its picture stands (its feet), with the push of a blow of ours.
+    pub fn drawn(&self) -> V2 {
+        let off = self
+            .visual
+            .as_ref()
+            .map_or(V2::ZERO, |v| lv(v.get_position()));
+        self.feet() + off
     }
 
-    /// Someone rested: a dead regular enemy is called back (true if so).
-    pub fn rest(&mut self) -> bool {
-        self.brain.rest()
+    /// The health its bar shows: what our blows take that nobody has answered yet is off it already.
+    pub fn bar_hp(&self) -> i32 {
+        (self.brain.hp - self.spent).max(0)
     }
 
-    /// Authority: a dead regular enemy returns on the next tick (true if it does).
-    pub fn return_now(&mut self) -> bool {
-        self.brain.return_now()
-    }
-
-    /// Authority, picking a zone up from memory: whole and back in its place, as if nothing had been.
-    pub fn start_over(&mut self, max_hp: i32) {
-        self.brain.start_over(max_hp);
-        self.statuses = Default::default();
-        self.shown_status = 0;
-        self.knockback = V2::ZERO;
-        let home = self.brain.home;
-        self.interp = InterpBuffer::default();
-        let mut base = self.base_mut();
-        base.set_global_position(gv(home));
-        base.set_velocity(Vector2::ZERO);
-        drop(base);
-        self.refresh_bar();
-    }
-
-    /// Zone memory: a boss everyone left mid-fight goes home (`EnemyBrain::left_alone`).
-    pub fn left_alone(&mut self, empty_secs: f32) -> bool {
-        let over = self.brain.left_alone(empty_secs);
-        if over {
-            let home = self.brain.home;
-            self.base_mut().set_position(gv(home));
+    /// What our unanswered blows take from it.
+    pub fn set_spent(&mut self, spent: i32) {
+        if self.spent != spent {
+            self.bar_t = if spent > self.spent { 3.0 } else { self.bar_t };
+            self.spent = spent;
             self.refresh_bar();
         }
-        over
     }
 
-    /// Developer tools (authority): the next hit lands.
-    pub fn expose(&mut self) {
-        self.brain.expose();
+    /// How long the warning that still shows was said to be, and what is left of it (s); 0: none does.
+    pub fn warned(&self) -> (f32, f32) {
+        if self.telegraph_t > 0.0 {
+            (self.telegraph_len, self.telegraph_t)
+        } else {
+            (0.0, 0.0)
+        }
     }
 
-    /// Developer tools (authority): a boss just before phase `n`: the next hit starts it.
-    pub fn before_phase(&mut self, n: u8) {
-        self.brain.before_phase(n);
-    }
-
-    /// Authority: silently remove a boss minion.
-    pub fn despawn(&mut self) {
-        self.brain.despawn();
-        self.refresh_bar();
-    }
-
-    /// Authority: wake a dormant boss minion at `pos`.
-    pub fn activate(&mut self, pos: V2) {
-        self.brain.activate(pos);
-        let mut base = self.base_mut();
-        base.set_global_position(gv(pos));
-        base.set_velocity(Vector2::ZERO);
-    }
-
-    /// Stands at `pos` from now on, as it is (a remembered place).
-    pub fn stand_at(&mut self, pos: V2) {
-        let mut base = self.base_mut();
-        base.set_global_position(gv(pos));
-        base.set_velocity(Vector2::ZERO);
-    }
-
-    /// Authority: factor on the wind-ups that start from now on (assist option).
+    /// Factor on the wind-ups of foes here, as the zone has them (assist option).
     pub fn set_windups(&mut self, mul: f32) {
         self.brain.windup_mul = mul;
     }
 
-    /// Authority: AI + physics.
-    pub fn simulate(
-        &mut self,
-        dt: f32,
-        targets: &[V2],
-        airborne: &[bool],
-        around: &Around,
-        players: u32,
-    ) -> EnemyTick {
-        let mut out = EnemyTick::default();
-        self.puppet_mode = false;
-        if self.stop.tick(dt) {
-            self.brain.tick_cosmetic(dt);
-            self.refresh_visual(dt);
-            return out;
-        }
-        let was_alive = self.brain.alive();
-        let pos = self.feet();
-        let mut vel = lv(self.base().get_velocity());
-        let ledge = self.on_floor && self.brain.alive() && self.ledge_ahead();
-        let sense = Sense {
-            dt,
-            pos,
-            vel,
-            on_floor: self.on_floor,
-            wall: self.wall,
-            on_ceiling: self.on_ceiling,
-            ledge,
-            targets,
-            players,
-            airborne,
-            partner: around.partner,
-            wounded: around.wounded,
-            allies: around.allies,
-            footing: around.footing,
-            hazards: around.hazards,
-            water: around.water,
-        };
-        if let Some(why) = around
-            .bounds
-            .and_then(|z| self.keep.tick(&self.brain, &z, &sense))
-        {
-            godot_print!(
-                "[foe] e={} brought home from ({:.0},{:.0}): {why:?}",
-                self.id.0,
-                pos.x,
-                pos.y
-            );
-            let mut to = self.brain.home;
-            if let Some(z) = around.bounds {
-                // (One made over a shaft gets the floor beside it for a home.)
-                to = z.settle(to, self.brain.size(), self.brain.def.flies());
-                self.brain.home = to;
-                to = z.way_back(&self.brain, targets).unwrap_or(to);
-            }
-            self.brain.brought_home();
-            self.knockback = V2::ZERO;
-            self.wall = 0;
-            self.stand_at(to);
-            out.returned = true;
-            self.refresh_visual(dt);
-            return out;
-        }
-        let drive = self.brain.tick(&sense);
-        out.events = std::mem::take(&mut self.brain.events);
-        if out.events.contains(&BrainEvent::Respawned) {
-            out.respawned = true;
-            self.bar_t = 0.0;
-            vel = V2::ZERO;
-        }
-        if let Some(p) = drive.snap {
-            self.base_mut().set_global_position(gv(p));
-            if !out.respawned {
-                vel = V2::ZERO;
-            }
-        }
-        for e in &out.events {
-            if let BrainEvent::Telegraph { secs, .. } = e {
-                self.telegraph(*secs);
-            }
-        }
-        out.died = was_alive && !self.brain.alive();
-        if self.brain.alive() {
-            vel.x = drive.vx;
-            if let Some(vy) = drive.vy {
-                vel.y = vy;
-            }
-            let struck = self.knockback != V2::ZERO;
-            let legs = self.keep.legs(drive.vy, self.on_floor, struck);
-            if struck {
-                vel = self.knockback;
-                self.knockback = V2::ZERO;
-            }
-            if drive.gravity {
-                vel.y = (vel.y + GRAVITY * dt).min(400.0);
-                if let Some(z) = &around.bounds {
-                    let step = self.base().get_physics_process_delta_time() as f32;
-                    let size = self.brain.size();
-                    if let Some(vx) = keep::brink(z, pos, vel, size, legs, step) {
-                        vel.x = vx;
-                    }
-                }
-            }
-            let mut base = self.base_mut();
-            base.set_velocity(gv(vel));
-            base.move_and_slide();
-            let wall = if base.is_on_wall() {
-                if base.get_wall_normal().x > 0.0 {
-                    -1
-                } else {
-                    1
-                }
-            } else {
-                0
-            };
-            let (floor, ceiling) = (base.is_on_floor(), base.is_on_ceiling());
-            drop(base);
-            let mut wall = wall;
-            if let Some((lo, hi)) = self.bounds {
-                let half = self.brain.size().x / 2.0;
-                let mut p = self.feet();
-                if p.x - half < lo || p.x + half > hi {
-                    wall = if p.x - half < lo { -1 } else { 1 };
-                    p.x = between(p.x, lo + half, (hi - half).max(lo + half));
-                    let mut base = self.base_mut();
-                    base.set_global_position(gv(p));
-                    let v = base.get_velocity();
-                    base.set_velocity(Vector2::new(0.0, v.y));
-                }
-            }
-            // What flies doesn't leave through an exit in the floor or the ceiling either. (Bosses and
-            // mini-bosses have moves of their own up there.)
-            let mut ceiling = ceiling;
-            let big = self.brain.def.is_boss() || self.brain.def.archetype == Archetype::Champion;
-            if let Some(z) = around.bounds.filter(|_| !drive.gravity && !big) {
-                let mut p = self.feet();
-                let y = between(p.y, self.brain.size().y, z.height);
-                if y != p.y {
-                    ceiling |= y > p.y;
-                    p.y = y;
-                    let mut base = self.base_mut();
-                    base.set_global_position(gv(p));
-                    let v = base.get_velocity();
-                    base.set_velocity(Vector2::new(v.x, 0.0));
-                }
-            }
-            self.wall = wall;
-            self.on_floor = floor;
-            self.on_ceiling = ceiling;
-        } else if self.seen_alive && !self.on_floor {
-            self.drop_body(vel.y, dt);
-        }
-        self.refresh_visual(dt);
-        out
-    }
-
     /// Killed in the air: the body drops while its death row plays.
     fn drop_body(&mut self, vy: f32, dt: f32) {
-        let mut base = self.base_mut();
-        base.set_velocity(Vector2::new(0.0, (vy + GRAVITY * dt).clamp(0.0, 400.0)));
-        base.move_and_slide();
-        let floor = base.is_on_floor();
-        drop(base);
-        self.on_floor = floor;
+        // (No borrow of ours is held while the engine moves it.)
+        let mut body = EngineBody(self.base().clone().upcast());
+        self.on_floor = foe::drop_body(&mut body, vy, dt);
     }
 
-    /// No floor just in front of the feet (a ledge or a pit), probed with a short test move.
-    fn ledge_ahead(&mut self) -> bool {
-        let half = self.brain.size().x / 2.0;
-        let facing = f32::from(self.brain.facing);
-        let mut base = self.base_mut();
-        let mut xf = base.get_global_transform();
-        xf.origin += Vector2::new(facing * (half + 3.0), -2.0);
-        !base.test_move(xf, Vector2::new(0.0, 10.0))
-    }
-
-    /// Non-authority: follow replicated state.
-    pub fn puppet(&mut self, now: f64, dt: f32) {
+    /// One frame of it.
+    pub fn show(&mut self, now: f64, dt: f32) {
+        let held = self.stop.tick(dt);
+        if self.told == Some(Told::Now) {
+            // (Its simulation holds it.)
+            self.brain.tick_cosmetic(dt);
+            self.refresh_visual(dt);
+            return;
+        }
         self.brain.tick_puppet(dt);
-        self.puppet_mode = true;
-        if self.stop.tick(dt) {
+        if held {
+            // (It goes on from there, and doesn't snap to where it would be.)
+            self.interp.pause(f64::from(dt));
             self.refresh_visual(dt);
             return;
         }
@@ -1235,12 +1053,24 @@ impl EnemyNode {
         self.refresh_visual(dt);
     }
 
-    /// Applies an authority snapshot. Reports deaths/respawns seen through snapshots.
-    pub fn apply_state(&mut self, now: f64, s: &EntityState) -> EnemyTick {
-        let mut out = EnemyTick::default();
+    /// Applies a snapshot of the zone's. Reports what it showed to have happened.
+    pub fn apply_state(&mut self, now: f64, s: &EntityState, told: Told) -> News {
+        let mut out = News::default();
         let pos = V2::from_arr(s.pos);
+        if let Some(st) = &mut self.ahead {
+            let hp = st.hp;
+            *st = *s;
+            if now < self.hp_lock_until {
+                st.hp = hp;
+            }
+            if st.hp <= 0 {
+                self.ahead = None;
+            }
+            self.interp.push(now, pos, V2::from_arr(s.vel));
+            return out;
+        }
+        self.told = Some(told);
         let was_dead = !self.brain.alive();
-        self.known = true;
         if self.brain.set_elite(Elite::from_u8(s.elite)) {
             self.refresh_elite_visual();
         }
@@ -1251,16 +1081,13 @@ impl EnemyNode {
         if s.max_hp > 0 {
             self.brain.max_hp = s.max_hp;
         }
-        if now >= self.hp_lock_until {
+        self.brain.aggro = s.aggro;
+        if told == Told::Now || now >= self.hp_lock_until {
             if s.hp <= 0 {
                 if !was_dead {
                     self.brain.mark_dead();
-                    out.died = true;
                 }
-                // The authority's countdown, if any, and whether a rest called it back (zone
-                // memory / hand-over).
-                // (A regular enemy without `--respawn` or a room's timer has none, whatever an
-                // older client says.)
+                // Its countdown, if it has one, and whether a rest called it back.
                 if s.ai.t >= 0.0 && self.brain.respawn_secs().is_finite() {
                     self.brain.set_respawn_in(s.ai.t);
                 }
@@ -1278,36 +1105,51 @@ impl EnemyNode {
             self.brain.restore(&s.ai);
             if self.brain.winding_up() && !was_windup && self.telegraph_t <= 0.0 {
                 // Missed the telegraph event (late joiner): show the rest of it.
-                self.telegraph(self.brain.t);
+                self.telegraph(now, self.brain.t);
             }
         }
         self.brain.facing = s.facing;
         self.snap_anim = s.anim;
         // Teleports (respawn, dropper snapping to its ceiling, boss reset) don't interpolate.
-        let leap = self.interp.sample(now).map_or(0.0, |p| (p - pos).length());
-        let jump = leap > 48.0;
-        // (Its authority put it back: it is calm, at home, and came a long way at once.)
+        let from = match told {
+            Told::Now => Some(self.feet()),
+            Told::Late => self.interp.sample(now),
+        };
+        let leap = from.map_or(0.0, |p| (p - pos).length());
+        let jump = self.interp.leaps(now, pos, self.brain.reached(pos));
+        // (The zone put it back: it is calm, at home, and came a long way at once.)
         out.returned = !out.respawned
             && self.brain.alive()
             && self.brain.is_ordinary()
             && leap > 96.0
             && matches!(self.brain.mode, Mode::Idle | Mode::Prowl)
             && (pos - self.brain.home).length() < 200.0;
-        if out.respawned || self.interp.is_empty() || jump {
+        if told == Told::Now {
             self.interp.reset(now, pos);
+            self.base_mut().set_global_position(gv(pos));
+        } else if out.respawned || self.interp.is_empty() || jump {
+            self.interp.reset(now, pos);
+            // (At once: a blow of ours in this very frame would find it where its body lay.)
+            self.base_mut().set_global_position(gv(pos));
         } else {
             self.interp.push(now, pos, V2::from_arr(s.vel));
         }
-        // Keep velocity so a future authority migration continues smoothly.
+        // (What it is drawn doing goes by its speed, and so does a body that falls.)
         self.base_mut()
             .set_velocity(Vector2::new(s.vel[0], s.vel[1]));
         self.refresh_bar();
         out
     }
 
+    /// How it stands here, for a simulation that goes on from the screen.
     pub fn state(&self) -> EntityState {
         let vel = lv(self.base().get_velocity());
-        let (status_secs, status_power) = self.statuses.wire();
+        if let Some(st) = self.ahead {
+            return EntityState {
+                pos: self.feet().arr(),
+                ..st
+            };
+        }
         EntityState {
             id: self.id,
             kind: self.brain.def.id,
@@ -1320,29 +1162,11 @@ impl EnemyNode {
             ai: self.brain.wire(),
             elite: self.brain.elite as u8,
             shield: self.brain.shield,
-            status: self.statuses.mask(),
-            status_secs,
-            status_power,
+            status: self.shown_status,
+            status_secs: self.shown_status_secs,
+            status_power: self.shown_status_power,
+            aggro: self.brain.aggro,
         }
-    }
-
-    /// Called when this client becomes the authority, so simulation starts from what we see:
-    /// the displayed position, the last replicated velocity, HP, AI state and respawn countdown.
-    pub fn take_over(&mut self) {
-        self.interp = InterpBuffer::default();
-        self.keep = keep::Keep::default();
-        // (From here on `statuses` is the truth, for the hits replayed before the first tick too.)
-        self.puppet_mode = false;
-        // Statuses continue with their replicated durations and strengths (protocol v9);
-        // anything without a duration gets a short tail at a nominal strength.
-        let dot = (self.brain.max_hp / 60).max(1);
-        self.statuses = crate::logic::kit::status::StatusSet::from_wire(
-            self.shown_status,
-            &self.shown_status_secs,
-            &self.shown_status_power,
-            1.0,
-            dot,
-        );
     }
 
     fn refresh_elite_visual(&mut self) {
@@ -1393,7 +1217,7 @@ impl EnemyNode {
     }
 
     fn refresh_bar(&mut self) {
-        let frac = (self.brain.hp as f32 / self.brain.max_hp.max(1) as f32).clamp(0.0, 1.0);
+        let frac = (self.bar_hp() as f32 / self.brain.max_hp.max(1) as f32).clamp(0.0, 1.0);
         if let Some(f) = &mut self.bar_fill {
             f.set_scale(Vector2::new(frac.max(0.001), 1.0));
         }
@@ -1450,7 +1274,7 @@ impl EnemyNode {
         // nothing touches the body any more: only the picture stays.
         // (A rare foe that got away leaves no body.)
         let gone = rare::gone(&self.brain);
-        self.seen_alive |= alive && (!self.puppet_mode || !self.interp.is_empty());
+        self.seen_alive |= alive && self.told.is_some();
         self.seen_alive &= !gone;
         // (when it starts to fade, when it is gone)
         let (death_fade, death_end) = self
@@ -1469,7 +1293,6 @@ impl EnemyNode {
         let death_shown = !alive && self.seen_alive && self.dead_t < death_end;
         self.seen_alive &= alive || death_shown;
         let hurt_snap = alive
-            && self.puppet_mode
             && self.snap_anim == AnimState::Hurt
             && self.brain.mode != Mode::Stunned
             && !def.is_boss();
@@ -1527,10 +1350,9 @@ impl EnemyNode {
                     "[pose] e={} k={} {} {}: row {anim} {clip:?}",
                     self.id.0,
                     def.key,
-                    if self.puppet_mode {
-                        "puppet"
-                    } else {
-                        "authority"
+                    match self.told {
+                        Some(Told::Late) => "late",
+                        _ => "now",
                     },
                     self.brain.n.name()
                 );
@@ -1571,7 +1393,11 @@ impl EnemyNode {
                 (1.0, 0.0)
             };
             v.set_scale(Vector2::new(side * sx * scale, sy * scale * flip));
-            v.set_position(Vector2::new(shake, up));
+            let (push, t) = self.nudge;
+            // (Out at once, and back into what the zone says.)
+            let k = (1.0 - t / NUDGE_SECS).clamp(0.0, 1.0) * (t / 0.03).min(1.0);
+            self.nudge.1 += dt;
+            v.set_position(Vector2::new(shake, up) + (gv(push) * k).round());
             v.set_rotation(p.tilt);
         }
         if let Some(w) = &mut self.warn {

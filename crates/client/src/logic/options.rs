@@ -15,6 +15,9 @@ pub struct LaunchOptions {
     pub world: Option<String>,
     /// Host our world online at once (docs/HOST_ONLINE.md).
     pub host_online: bool,
+    /// Testing: with `--host-online`: who may use the developer tools there (`off`, `host`, `everyone`),
+    /// as if chosen on the page before.
+    pub host_dev: Option<super::online::DevTools>,
     /// Join a friend's world at once: with this code, or with the one in this file as soon as it
     /// is there (tests: the code is never logged, so a second game reads it from the first).
     pub join_code: Option<String>,
@@ -99,10 +102,6 @@ pub struct LaunchOptions {
     /// Testing (windowed): screenshots of the Skills screen, two trees, a level-up toast in
     /// play and the HUD, saved here (`game/skills_menu.rs`).
     pub skills_shot: Option<String>,
-    /// Testing (authority hand-over): from this many seconds in, the authority holds other
-    /// players' hits without resolving them, then leaves the world 0.6 s after the first, so their
-    /// in-flight hits must be replayed by the next authority (exactly once).
-    pub hold_hits_after: Option<f32>,
     /// Testing: the bot policy plays every professions check (mini-game) that's started.
     pub prof_bot: bool,
     /// Testing: the professions self-test (`solo` or `coop`, see `nodes/game/prof_test.rs`).
@@ -115,6 +114,9 @@ pub struct LaunchOptions {
     pub monkey: Option<f32>,
     /// Seed of the monkey's presses.
     pub monkey_seed: u32,
+    /// Testing: our own foe bodies beside the engine's (`nodes/game/foe_physics.rs`), in the zones whose
+    /// id has one of these in it (none: in all).
+    pub foe_physics: Option<Vec<String>>,
     /// Test hook: the bot stands still until this many players (itself included) are in its
     /// zone (a stage that needs a teammate present before the fight starts).
     pub wait_for_party: Option<usize>,
@@ -123,6 +125,12 @@ pub struct LaunchOptions {
     pub soak_hop: Option<f32>,
     /// Testing: log how smoothly remote players move on screen every 5 s (`[interp]`).
     pub interp_log: bool,
+    /// Testing: our own count takes every blow of ours for so many times what it does, so that foes go down by
+    /// it which the zone knows to stand.
+    pub overcount: Option<i32>,
+    /// Testing: `.0` seconds into the session the game stands still for `.1` (its main thread is blocked, as
+    /// when somebody drags the window).
+    pub block_after: Option<(f32, f32)>,
     /// Testing: after `.0` seconds the fight bot stops fighting and walks to x = `.1` (px).
     pub walk_to: Option<(f32, f32)>,
     /// Developer tools: commands to run at start (`--console="god; tp hub"`), a script file
@@ -189,6 +197,7 @@ impl LaunchOptions {
             || self.cosmetics_test.is_some()
             || self.prof_test.is_some()
             || self.monkey.is_some()
+            || self.foe_physics.is_some()
             || self.shot_storm.is_some()
     }
 
@@ -207,6 +216,9 @@ impl LaunchOptions {
             match key {
                 "--connect" => o.connect = val.filter(|v| !v.is_empty()),
                 "--world" => o.world = val,
+                "--host-dev" => {
+                    o.host_dev = val.as_deref().and_then(super::online::DevTools::from_key);
+                }
                 "--host-online" => o.host_online = true,
                 "--join-code" => o.join_code = val.filter(|v| !v.is_empty()),
                 "--join-code-file" => o.join_code_file = val.filter(|v| !v.is_empty()),
@@ -254,6 +266,13 @@ impl LaunchOptions {
                 }
                 "--shot-storm" => o.shot_storm = val.and_then(|v| v.parse().ok()),
                 "--interp-log" => o.interp_log = true,
+                "--overcount" => o.overcount = val.and_then(|v| v.parse().ok()),
+                "--block-after" => {
+                    o.block_after = val.and_then(|v| {
+                        let (t, secs) = v.split_once(':')?;
+                        Some((t.parse().ok()?, secs.parse().ok()?))
+                    })
+                }
                 "--walk-to" => {
                     o.walk_to = val.and_then(|v| {
                         let (t, x) = v.split_once(':')?;
@@ -285,6 +304,11 @@ impl LaunchOptions {
                     o.monkey = Some(val.and_then(|v| v.parse().ok()).unwrap_or(120.0));
                 }
                 "--monkey-seed" => o.monkey_seed = val.and_then(|v| v.parse().ok()).unwrap_or(0),
+                "--foe-physics" => {
+                    let list = val.unwrap_or_default();
+                    let zones = list.split(',').filter(|z| !z.is_empty());
+                    o.foe_physics = Some(zones.map(str::to_owned).collect());
+                }
                 "--soak-hop" => o.soak_hop = val.and_then(|v| v.parse().ok()),
                 "--wait-for-party" => o.wait_for_party = val.and_then(|v| v.parse().ok()),
                 "--prof-feast" => o.prof_feast = true,
@@ -312,7 +336,6 @@ impl LaunchOptions {
                 "--bar" => o.bar = list(val),
                 "--relics" => o.relics = list(val),
                 "--hurt-self" => o.hurt_self = val.and_then(|v| v.parse().ok()),
-                "--hold-hits-after" => o.hold_hits_after = val.and_then(|v| v.parse().ok()),
                 "--shot-every" => {
                     o.shot_every = val.and_then(|v| v.parse().ok()).filter(|v: &f32| *v > 0.05)
                 }

@@ -6,9 +6,6 @@ use std::collections::BTreeMap;
 use super::names::{Found, Named, Names, find};
 use super::registry::{Args, Domain, Kind, Spec, Val};
 
-/// Longest line another client's console may send us.
-pub const MAX_NET_LINE: usize = 200;
-
 /// A word and where it is on the line (bytes, quotes included).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Word {

@@ -6,6 +6,8 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
+pub use coop_sim::limn::*;
+
 use super::access::AimAssist;
 use super::enemy_ai::footing::segment_hits;
 use super::hands::{Body, LOOSE_AT};
@@ -36,14 +38,6 @@ pub struct GlowDef {
     pub strike_vent: f32,
     /// Strength of a special poured from an empty glow, percent (100 from a full one).
     pub special_floor_pct: f32,
-}
-
-/// The mark a focus's hits leave (`statuses.json` `limned`: how much more the blow does).
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
-pub struct LimnDef {
-    pub secs: f32,
-    /// A foe whose light was struck out can't be limned again for this long.
-    pub again_secs: f32,
 }
 
 /// One family.
@@ -114,26 +108,6 @@ pub fn magic(c: WeaponClass) -> Option<&'static MagicDef> {
     static CATALOG: OnceLock<[MagicDef; 3]> = OnceLock::new();
     let i = WeaponClass::MAGIC.iter().position(|m| *m == c)?;
     Some(&CATALOG.get_or_init(|| parse(MAGIC_EMBEDDED).expect("embedded magic.json parses"))[i])
-}
-
-// ---------------------------------------------------------------------------------------------
-// The mark, on the wire
-// ---------------------------------------------------------------------------------------------
-
-/// Flags in the status byte of a hit (`EntityHitStatus::status`): it limns the foe / it strikes
-/// its light out. The low bits are the status it carries itself, [`NO_STATUS`] for none.
-pub const LIMNS: u8 = 0x80;
-pub const STRIKES: u8 = 0x40;
-pub const NO_STATUS: u8 = 0x3f;
-
-/// (the status it carries, limns, strikes) of a hit's status byte.
-pub fn split_status(b: u8) -> (Option<u8>, bool, bool) {
-    let st = b & NO_STATUS;
-    (
-        (st != NO_STATUS).then_some(st),
-        b & LIMNS != 0,
-        b & STRIKES != 0,
-    )
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -823,7 +797,7 @@ pub enum Lit {
     Turned,
     /// A smoulder went out.
     Out,
-    /// The authority: the light on a limned foe was struck out.
+    /// The light on a limned foe was struck out.
     Struck,
 }
 
@@ -1239,15 +1213,6 @@ mod tests {
         assert_eq!(knotted(&k), vec![(1, 1), (2, 1), (3, 1)]);
         assert!(pull_pct(2, 1) > pull_pct(1, 1));
         assert!(pull_pct(1, 3) > pull_pct(1, 1));
-    }
-
-    #[test]
-    fn status_bytes_keep_the_status_and_the_flags_apart() {
-        for st in 0..=6 {
-            assert_eq!(split_status(st), (Some(st), false, false));
-            assert_eq!(split_status(st | LIMNS), (Some(st), true, false));
-        }
-        assert_eq!(split_status(NO_STATUS | STRIKES), (None, false, true));
     }
 
     #[test]

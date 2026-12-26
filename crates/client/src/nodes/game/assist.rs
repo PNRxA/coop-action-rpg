@@ -30,7 +30,7 @@ pub(super) fn shares() -> Shares {
 struct Seen {
     attack: AttackId,
     at: f32,
-    /// The length it was given (on a puppet: what was left when it was first seen).
+    /// The length it was given.
     set: f32,
     others: usize,
 }
@@ -84,7 +84,7 @@ impl Game {
     }
 
     /// `--assist-log`: how long each wind-up really was on this screen (with every hit-stop in
-    /// it) and how long it was set to be, authority or not.
+    /// it) and how long it was set to be.
     pub(super) fn assist_log(&self, s: &Session) {
         WINDUPS.with_borrow_mut(|open| {
             let Some(open) = open else { return };
@@ -115,7 +115,7 @@ impl Game {
                     let seen = Seen {
                         attack: n,
                         at: s.time,
-                        set: b.t,
+                        set: b.t.max(e.warned().0),
                         others: s.remotes.len(),
                     };
                     open.insert(*id, seen);

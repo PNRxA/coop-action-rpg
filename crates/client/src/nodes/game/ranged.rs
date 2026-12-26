@@ -1247,10 +1247,9 @@ impl Game {
         self.combat_shot_stop(s, stop * 0.35);
         s.combat.camera.bind_mut().add_trauma(trauma);
         if let Some(e) = s.enemies.get_mut(&eid) {
-            let mut e = e.bind_mut();
-            e.flash();
-            e.freeze(stop);
+            e.bind_mut().flash();
         }
+        s.hold_foe(eid, stop);
         audio::play_at(ev::SHOT_HIT_FLESH, center);
         s.ranged
             .fx
@@ -1258,7 +1257,7 @@ impl Game {
             .impact("shot_hit", "flesh", f.pos, push);
         let fb = s.combat.tuning.feedback.clone();
         let shown = self.coop_kindred_preview(s, eid, damage);
-        // (Less behind a guard; the full damage is sent, the authority takes off the same.)
+        // (Less behind a guard; the full damage is sent, the zone takes off the same.)
         let shown = s.enemies.get(&eid).map_or(shown, |e| {
             let e = e.bind();
             let b = e.brain();

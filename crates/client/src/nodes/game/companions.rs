@@ -2,7 +2,7 @@
 //! petting and calling, what each does for its owner, and other players' companions.
 //!
 //! The local companion's perk only ever touches what is this player's own (their drops, their copy
-//! of a chest or a node), so nothing here needs an authority. The only message is
+//! of a chest or a node), so nothing here is the zone's business. The only message is
 //! `GameEvent::Companion`, for a petting or a call; how a companion looks is part of its owner's
 //! `Appearance`, which the relay hands to whoever joins later.
 

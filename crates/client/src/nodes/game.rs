@@ -20,8 +20,10 @@ mod coop_trade;
 mod custody;
 mod dev;
 mod encounter;
+mod feel;
 mod kit;
 mod kit_menu;
+mod local;
 mod lodging;
 mod lodging_edit;
 mod lodging_test;
@@ -41,6 +43,7 @@ mod duel_ui;
 mod dusk;
 mod econ;
 mod econ_selftest;
+mod foe_physics;
 mod frontend;
 mod frontend_selftest;
 mod hints;
@@ -94,8 +97,8 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use coop_protocol::{
-    Appearance, ClientMsg, EntityId, EquipSlot, GameEvent, PROTOCOL_VERSION, PartRef, PlayerId,
-    PlayerInfo, ServerMsg, Slot, normalize_player_name, normalize_world_code,
+    Appearance, EntityId, EquipSlot, GameEvent, PROTOCOL_VERSION, PartRef, PlayerId, PlayerInfo,
+    ServerMsg, Slot, normalize_player_name, normalize_world_code,
 };
 use godot::classes::{
     CanvasLayer, Control, INode, Input, Label, LineEdit, Node2D, Os, ProjectSettings,
@@ -123,7 +126,6 @@ use crate::logic::world_page::code_of;
 use crate::net::{NetClient, NetEvent};
 
 const STATE_RATE: f32 = 1.0 / 20.0;
-const ENTITY_RATE: f32 = 1.0 / 15.0;
 const DEFAULT_SERVER: &str = "ws://127.0.0.1:7777";
 
 /// One play session (solo or online). Lives only while playing.
@@ -145,14 +147,14 @@ struct Session {
     /// Messages that stopped the game and were skipped (`game/broken.rs`).
     skipped: u32,
     my_id: Option<PlayerId>,
-    authority: Option<PlayerId>,
+    /// The server lets us use the developer tools in this world.
+    dev_let: bool,
+    /// The zone's simulation, when there is no server to run it (`game/local.rs`).
+    local: local::Local,
     /// Emote wheel, bubbles, chat, profiles, inspect (see `game/social.rs`).
     social: social::SocialSession,
     sent_appearance: Appearance,
     state_timer: f32,
-    entity_timer: f32,
-    /// Enemy snapshots sent (every `FULL_EVERY`-th is complete; see `logic::coop`).
-    entity_sends: u32,
     log_timer: f32,
     time: f32,
     rng: Rng,
@@ -202,14 +204,6 @@ struct Session {
 }
 
 impl Session {
-    /// Offline sessions (or ones that lost the connection) simulate their own world.
-    fn is_authority(&self) -> bool {
-        match &self.net {
-            None => true,
-            Some(_) => self.my_id.is_some() && self.my_id == self.authority,
-        }
-    }
-
     /// The way we came, to go it again. (`None`: solo.)
     fn trip(&self) -> Option<Trip> {
         Some(Trip {
@@ -224,12 +218,6 @@ impl Session {
         let msg = msg.into();
         godot_print!("[game] {msg}");
         self.rpg.hud.message(&msg);
-    }
-
-    fn send(&self, msg: ClientMsg) {
-        if let Some(n) = &self.net {
-            n.send(msg);
-        }
     }
 
     fn remote_name(&self, id: PlayerId) -> String {
@@ -295,6 +283,8 @@ pub struct Game {
     cos: cosmetics_play::CosPlay,
     /// `--contrast-shots` (see `game/contrast.rs`).
     contrast: contrast::ContrastTour,
+    /// `--foe-physics` (see `game/foe_physics.rs`).
+    foe_physics: Option<foe_physics::FoePhysics>,
     /// `--ui-tour`: every screen, checked and captured (see `game/ui_tour.rs`).
     tour: Option<ui_tour::UiTour>,
     /// Sound captions of the session (Settings -> Access).
@@ -402,7 +392,7 @@ impl INode for Game {
         } else if let Some(url) = self.opts.connect.clone() {
             let world = self.last_world.clone();
             self.begin_join(Trip::to_address(url, world));
-        } else if self.online_launch() {
+        } else if self.online_launch() || self.foe_physics_start() {
         } else if self.opts.solo {
             self.start_session(None);
         } else if self.opts.customise {
@@ -609,6 +599,7 @@ fn interp_log(s: &mut Session, dt: f32) {
     thread_local! {
         static T: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
     }
+    local::watch_foes(s, dt);
     let t = T.with(|c| {
         let t = c.get() + dt;
         c.set(if t >= 5.0 { 0.0 } else { t });
@@ -617,6 +608,12 @@ fn interp_log(s: &mut Session, dt: f32) {
     if t < 5.0 {
         return;
     }
+    let silence = s.local.watch.silence(crate::nodes::now_secs());
+    godot_print!(
+        "[foes] in={} {} here, longest silence {silence:.2} s",
+        s.zone.zone_id,
+        s.enemies.len()
+    );
     let me = s.player.bind().feet();
     for (id, r) in s.remotes.iter_mut() {
         let m = std::mem::take(&mut r.bind_mut().motion);
@@ -864,6 +861,22 @@ impl Game {
     }
 }
 
+/// What only the zone itself can say.
+fn zone_says(ev: &GameEvent) -> bool {
+    use crate::logic::projectile::FRIENDLY_BIT;
+    match ev {
+        GameEvent::HitResolved { .. }
+        | GameEvent::EntityDied { .. }
+        | GameEvent::EnemyScale { .. }
+        | GameEvent::EnemyTelegraph { .. }
+        | GameEvent::EnemyCue { .. }
+        | GameEvent::TrialState(_)
+        | GameEvent::WorldEventState { .. } => true,
+        GameEvent::ProjectileFired { kind, .. } => kind & FRIENDLY_BIT == 0,
+        _ => false,
+    }
+}
+
 /// The left mouse button is down.
 fn left_button() -> bool {
     use godot::global::MouseButton;
@@ -933,6 +946,7 @@ impl Game {
         super::appearance_rig::pump();
         self.dev_tick(delta as f32);
         self.ui_tour_tick();
+        self.foe_physics_tick();
         self.monkey_tick(delta as f32);
         self.selftest_tick(delta as f32);
         self.frontend_test_tick(delta as f32);
@@ -1395,12 +1409,11 @@ impl Game {
             heard,
             skipped: 0,
             my_id: None,
-            authority: None,
+            dev_let: false,
+            local: Default::default(),
             social,
             sent_appearance: look,
             state_timer: 0.0,
-            entity_timer: 0.0,
-            entity_sends: 0,
             log_timer: 0.0,
             time: 0.0,
             rng: Rng::new(seed),
@@ -1639,11 +1652,10 @@ impl Game {
         // Relic waves, class specials, plunges.
         self.named_after_player(s, &out, dt);
         self.kit_after_player(s, &out);
-        // Swing/hit/move feedback, combat events and hits (authority applies, others send).
+        // Swing/hit/move feedback, combat events and hits.
         self.combat_after_player(s, &out, dt);
         self.ranged_after_player(s, &out, dt);
         self.magic_after_player(s, dt);
-        self.combat_hold_hits_tick(s, dt);
         // Skill XP from moving/fighting, sprint, auras, toasts (`game/skills.rs`).
         self.skills_after_player(s, &out, dt);
         self.quests_after_player(s, &out);
@@ -1678,12 +1690,14 @@ impl Game {
         let span = perf::span(Sys::Enemies);
         self.combat_contact_damage(s);
 
-        // 5. Enemies (simulated + scaled by the authority, puppets elsewhere).
+        // 5. The zone, if it is ours to run, and its foes.
+        self.zone_tick(s, dt, now);
         self.combat_enemies(s, dt, now);
         drop(span);
         // 5b. Projectiles, elites, the boss fight.
         let span = perf::span(Sys::Encounter);
         self.enc_tick(s, dt);
+        feel::frame(s, now);
         self.minis_tick(s, dt);
         self.ranged_tick(s, dt);
         self.magic_tick(s, dt);
@@ -1701,6 +1715,11 @@ impl Game {
             r.bind_mut().update(now, dt);
         }
         self.ranged_remote_whirl(s);
+        if let Some((_, secs)) = self.opts.block_after.take_if(|b| s.time >= b.0) {
+            godot_print!("[game] test hook: standing still for {secs} s");
+            std::thread::sleep(std::time::Duration::from_secs_f32(secs.clamp(0.0, 60.0)));
+            godot_print!("[game] test hook: going on");
+        }
         if self.opts.interp_log {
             interp_log(s, dt);
         }
@@ -1740,28 +1759,9 @@ impl Game {
             s.state_timer += dt;
             if s.state_timer >= STATE_RATE {
                 s.state_timer = 0.0;
-                let st = s.player.bind().state();
+                let st = s.my_state();
                 if let Some(n) = &s.net {
                     n.send_state(st);
-                }
-            }
-            if s.is_authority() {
-                s.entity_timer += dt;
-                if s.entity_timer >= ENTITY_RATE {
-                    s.entity_timer = 0.0;
-                    // Dead and dormant enemies only in every full snapshot (v13: the relay
-                    // merges snapshots by id, so its zone memory stays complete).
-                    let n = s.entity_sends;
-                    s.entity_sends = s.entity_sends.wrapping_add(1);
-                    let states = s
-                        .enemies
-                        .values()
-                        .filter(|e| crate::logic::coop::in_snapshot(e.bind().alive(), n))
-                        .map(|e| e.bind().state())
-                        .collect();
-                    if let Some(n) = &s.net {
-                        n.send_entities(states);
-                    }
                 }
             }
         }
@@ -1786,12 +1786,11 @@ impl Game {
                 })
                 .collect();
             godot_print!(
-                "[status] t={:.1} me={:?} pos=({:.0},{:.0}) authority={} online={} remotes=[{}]",
+                "[status] t={:.1} me={:?} pos=({:.0},{:.0}) online={} remotes=[{}]",
                 s.time,
                 s.my_id.map(|i| i.0),
                 p.x,
                 p.y,
-                s.is_authority(),
                 s.net.is_some(),
                 others.join(", ")
             );
@@ -1872,20 +1871,14 @@ impl Game {
         self.duel_broken(s);
         s.net = None;
         s.store = Default::default();
-        s.my_id = None;
-        s.authority = None;
+        let was = s.my_id.take();
         for (id, mut r) in std::mem::take(&mut s.remotes) {
             s.quests.stops_talking(id);
             r.queue_free();
         }
-        for e in s.enemies.values_mut() {
-            e.bind_mut().take_over();
-        }
-        self.enc_roll_elites(s);
-        self.combat_on_authority(s);
-        self.music_on_disconnected(s);
-        s.zone.awaiting_welcome = false;
         s.zone.party.clear();
+        self.zone_takes_over(s, was);
+        self.music_on_disconnected(s);
     }
 
     fn handle_net(&mut self, s: &mut Session, ev: NetEvent, now: f64) {
@@ -1934,8 +1927,7 @@ impl Game {
             | ServerMsg::PlayerLeft { .. }
             | ServerMsg::PlayerState { .. }
             | ServerMsg::AppearanceChanged { .. }
-            | ServerMsg::EntityStates { .. }
-            | ServerMsg::AuthorityChanged { .. } => true,
+            | ServerMsg::EntityStates { .. } => true,
             ServerMsg::Event { event, .. } => !matches!(
                 event,
                 GameEvent::Chat { .. }
@@ -1960,15 +1952,14 @@ impl Game {
                     .map(|p| format!("{}#{}", p.name, p.id.0))
                     .collect();
                 godot_print!(
-                    "[net] welcome: id={} world='{}' authority={} present=[{}] entities={}",
+                    "[net] welcome: id={} world='{}' present=[{}]",
                     w.your_id.0,
                     w.world,
-                    w.authority.0,
-                    names.join(", "),
-                    w.entities.len()
+                    names.join(", ")
                 );
                 s.my_id = Some(w.your_id);
                 s.world_code = w.world.clone();
+                s.dev_let = w.dev;
                 Self::music_on_welcome(s);
                 // Shop stock / bounties roll from the server's day (protocol v9).
                 econ::set_server_time((w.server_time > 0).then_some(w.server_time));
@@ -2015,14 +2006,13 @@ impl Game {
                 godot_print!("[net] player joined: {}#{}", info.name, info.id.0);
                 let (id, name) = (info.id, info.name.clone());
                 self.spawn_remote(s, info, now);
-                self.combat_on_player_joined(s);
+                self.combat_on_player_joined();
                 s.social.resend_profile();
                 if s.remotes.contains_key(&id) {
                     self.coop_on_player_joined(s, id);
                     self.lodging_on_player_joined(s, id);
                     self.music_on_player_joined(s);
                 }
-                self.dev_on_player_joined(s);
                 if !self.host_window_said(s, id) {
                     s.toast(format!("{name} dropped in"));
                 }
@@ -2079,10 +2069,8 @@ impl Game {
                 }
                 Self::companion_seen(s, id);
             }
-            ServerMsg::EntityStates { states, .. } => {
-                if !s.is_authority() {
-                    self.combat_apply_entity_states(s, &states, now);
-                }
+            ServerMsg::EntityStates { states } => {
+                self.zone_states(s, &states, now, false);
             }
             ServerMsg::Event { from, event } => self.handle_event(s, from, event),
             ServerMsg::ZoneWelcome(zw) => {
@@ -2100,7 +2088,6 @@ impl Game {
             | ServerMsg::DeliveriesDone { .. }
             | ServerMsg::Shelf { .. }
             | ServerMsg::StoreChanged(_)
-            | ServerMsg::ZoneMemo(_)
             | ServerMsg::StoredLodging { .. }
             | ServerMsg::WorldPage(_)
             | ServerMsg::Market(_)
@@ -2111,49 +2098,22 @@ impl Game {
             ServerMsg::Prove { .. } | ServerMsg::TheWorld { .. } => {}
             // Unpacked by the network thread (`net.rs`).
             ServerMsg::Bundle { .. } => {}
-            ServerMsg::AuthorityChanged { authority } => {
-                s.authority = Some(authority);
-                godot_print!("[net] authority -> #{}", authority.0);
-                Self::duel_say_again(s);
-                if Some(authority) == s.my_id {
-                    for e in s.enemies.values_mut() {
-                        e.bind_mut().take_over();
-                    }
-                    self.enc_roll_elites(s);
-                    self.combat_on_authority(s);
-                } else {
-                    // (They may have come too late to be told by the last one.)
-                    self.trials_on_new_authority(s);
-                    self.wev_on_new_authority(s);
-                }
-            }
+            ServerMsg::DevTools { allowed } => self.dev_on_let(s, allowed),
+            ServerMsg::DevUsed { id, name } => self.dev_on_used(s, id, &name),
+            ServerMsg::Gone8 | ServerMsg::Gone18 => {}
         }
     }
 
+    /// Something happened in the zone or the world: said by another player, or by the zone itself
+    /// ([`PlayerId::ZONE`]), whoever runs it.
     fn handle_event(&mut self, s: &mut Session, from: PlayerId, event: GameEvent) {
+        if from != PlayerId::ZONE && zone_says(&event) {
+            return;
+        }
         self.coop_observe(s, from, &event);
-        self.trials_observe(s, from, &event);
         match event {
             GameEvent::Attack { .. } => {
                 // Remote slash VFX hook; the puppet's anim state already shows the swing.
-            }
-            GameEvent::HitEntity {
-                entity,
-                damage,
-                knockback,
-            } => {
-                // Protocol v1 hit (no sequence number); v2 clients send `EntityHit`.
-                if s.is_authority() {
-                    self.apply_hit(
-                        s,
-                        from,
-                        None,
-                        entity,
-                        damage,
-                        false,
-                        V2::from_arr(knockback),
-                    );
-                }
             }
             GameEvent::EntityDied {
                 entity,
@@ -2200,7 +2160,11 @@ impl Game {
             GameEvent::Companion { act } => self.companion_on_event(s, from, act),
             GameEvent::Music { msg, .. } => self.music_on_event(s, from, msg),
             GameEvent::Duel { to, msg } => self.duel_on_event(s, from, to, msg),
-            GameEvent::Dev { line } => self.dev_on_net(s, from, &line),
+            GameEvent::Dev { line } => {
+                if from == PlayerId::ZONE {
+                    self.dev_told(&line);
+                }
+            }
             ev @ (GameEvent::Gathering { .. }
             | GameEvent::Gathered { .. }
             | GameEvent::CampFeast { .. }) => self.prof_on_event(s, from, ev),
@@ -2235,8 +2199,8 @@ impl Game {
                 relayed: matches!(s.online.target, Some(Target::Code(_)))
                     && matches!(self.online_route(), Some((Route::Relayed, _))),
                 silent: Self::online_silence(s),
+                host: matches!(s.online.target, Some(Target::Own)),
                 players: s.zone.party.len().max(s.remotes.len() + 1),
-                host: s.is_authority(),
             },
         }
     }

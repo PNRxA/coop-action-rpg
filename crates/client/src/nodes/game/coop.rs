@@ -1373,14 +1373,12 @@ impl Game {
     // -----------------------------------------------------------------------------------------
 
     /// Someone entered our zone: things they need from us that are only sent on change (our
-    /// dialogue bubble, the world event state).
+    /// dialogue bubble).
     pub(super) fn coop_on_player_joined(&mut self, s: &mut Session, _id: PlayerId) {
         if s.quests.dialogue_open() {
             s.send(ClientMsg::Event(GameEvent::Talking { active: true }));
         }
         self.prof_on_player_joined(s);
-        self.wev_on_player_joined(s);
-        self.trials_on_player_joined(s);
         Self::duel_say_again(s);
     }
 
@@ -1408,9 +1406,16 @@ impl Game {
                 goal,
                 participants,
                 done,
-            } => self.wev_on_state(s, from, slot, kind, progress, goal, participants, done),
-            GameEvent::WorldEventPoints { slot, amount } => {
-                self.wev_on_points(s, from, slot, amount)
+            } => {
+                let told = coop_protocol::EventSnap {
+                    slot,
+                    kind,
+                    progress,
+                    goal,
+                    participants,
+                    done,
+                };
+                self.wev_on_state(s, &told);
             }
             _ => {}
         }

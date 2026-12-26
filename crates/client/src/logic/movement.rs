@@ -1931,4 +1931,20 @@ mod tests {
         let (v, _) = c.step(DT, &input, GROUND, vel);
         assert!(v.x > 200.0);
     }
+
+    /// Both relics at once: the Loose Thread eases how heavy you are, the Plumb Bob still goes by
+    /// the place.
+    #[test]
+    fn the_loose_thread_leaves_the_plumb_bob_its_heavy_places() {
+        use crate::logic::weight::{HEAVY, LIGHT, eased, swings};
+        let mut c = Controller::default();
+        c.set_weight(HEAVY, 70);
+        assert_eq!((c.place_weight, c.weight), (HEAVY, eased(HEAVY, 70)));
+        assert!(!swings(c.weight, 300.0), "the eased weight isn't heavy");
+        assert!(c.swings(300.0) && !c.swings(0.0));
+        c.set_weight(LIGHT, 70);
+        assert!(c.swings(0.0));
+        c.set_weight(1.0, 70);
+        assert!(!c.swings(380.0));
+    }
 }

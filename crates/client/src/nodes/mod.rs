@@ -91,6 +91,12 @@ pub(crate) fn rect_points(r: [f32; 4]) -> PackedVector2Array {
     .collect()
 }
 
+/// The user arguments this game was started with.
+pub(crate) fn args() -> Vec<String> {
+    let args = godot::classes::Os::singleton().get_cmdline_user_args();
+    args.as_slice().iter().map(|a| a.to_string()).collect()
+}
+
 /// Was this user argument given on the command line?
 pub(crate) fn arg_given(name: &str) -> bool {
     arg_value(name).is_some()

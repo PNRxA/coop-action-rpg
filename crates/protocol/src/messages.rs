@@ -1,7 +1,7 @@
 //! Network messages in both directions.
 //!
 //! Delivery classes (the server decides, based on the variant):
-//! - **State** (`ClientMsg::State`, `ClientMsg::EntityStates`): high-frequency snapshots.
+//! - **State** (`ClientMsg::State`, `ServerMsg::EntityStates`): high-frequency snapshots.
 //!   Latest-wins: if a recipient is slow, older undelivered snapshots are replaced.
 //! - **Reliable** (everything else): delivered in order, never dropped.
 
@@ -13,14 +13,19 @@ use crate::market::{ChestLine, MarketNews, MarketView};
 use crate::secure::HostProof;
 use crate::store::{
     Delivery, Held, Identity, Place, Proof, PublicId, StoreAnswer, StoreInfo, StoreReq, WorldPage,
-    WorldPassword, ZoneMemo,
+    WorldPassword,
 };
 
 /// Server-assigned player id, unique for the lifetime of the server process.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct PlayerId(pub u32);
 
-/// Id of a world entity (enemy, pickup...). Allocated by the world's authority client.
+impl PlayerId {
+    /// Whoever simulates the zone, as the sender of what its foes do. No player ever has this id.
+    pub const ZONE: PlayerId = PlayerId(u32::MAX);
+}
+
+/// Id of a world entity (enemy, pickup...). Allocated by the zone's simulation.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize,
 )]
@@ -93,9 +98,43 @@ pub struct PlayerState {
     pub glow: u8,
     /// Where the sender's wisp flies, px from `pos` (none = it is in its lamp).
     pub wisp: Option<[i16; 2]>,
+    // ---- Protocol v31: the server simulates the zones ----
+    /// What foes have to know besides ([`state_flags`]).
+    pub flags: u8,
 }
 
-/// State of one world entity, simulated by the world's authority client.
+/// Bits of [`PlayerState::flags`].
+pub mod state_flags {
+    /// In the air (jumping, falling, dashing up there).
+    pub const AIR: u8 = 1;
+    /// Foes leave them alone (in a duel).
+    pub const SPARED: u8 = 2;
+    /// Small foes go for their wisp.
+    pub const LURES: u8 = 4;
+}
+
+/// What a zone has to know of a player's game besides their state.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Visitor {
+    /// Still in the opening quests: no rare foes for them.
+    pub novice: bool,
+    /// No world event starts around them (they learn the game, alone).
+    pub spared: bool,
+    /// The assist option's factor on foes' wind-ups; heeded only while they are alone in the zone.
+    pub windups: f32,
+}
+
+impl Default for Visitor {
+    fn default() -> Self {
+        Self {
+            novice: false,
+            spared: false,
+            windups: 1.0,
+        }
+    }
+}
+
+/// State of one world entity, as the zone's simulation has it.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct EntityState {
@@ -108,9 +147,9 @@ pub struct EntityState {
     pub hp: i32,
     pub anim: AnimState,
     // ---- Protocol v4: enemy roster ----
-    /// Current max HP (kind, level, elite and player-count scaling applied by the authority).
+    /// Current max HP (kind, level, elite and player-count scaling applied).
     pub max_hp: i32,
-    /// AI state machine, so other clients animate/telegraph it and a new authority continues it.
+    /// AI state machine, so games animate/telegraph it and a zone taken up again continues it.
     pub ai: EnemyAi,
     /// Elite modifier (0 = normal; client-side catalogue).
     pub elite: u8,
@@ -121,16 +160,19 @@ pub struct EntityState {
     pub status: u16,
     // ---- Protocol v11: status durations ----
     /// Seconds left of each active status, in tenths (index = status `num`, saturating at
-    /// 25.5 s), so a client that takes over the enemy continues its statuses instead of
-    /// restarting them as short tails.
+    /// 25.5 s), so a zone taken up again continues its statuses instead of restarting them as
+    /// short tails.
     pub status_secs: [u8; 8],
     /// Strength of each active status (damage per tick x stacks, or percent).
     pub status_power: [u16; 8],
+    // ---- Protocol v31 ----
+    /// It has noticed somebody.
+    pub aggro: bool,
 }
 
 /// Replicated AI state of one enemy (client-side meaning per AI archetype). Carries everything
-/// the state machine needs to continue seamlessly on another client after an authority
-/// hand-over.
+/// the state machine needs to continue seamlessly where a zone is taken up again: after a lost
+/// connection, a restart, an empty hour.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct EnemyAi {
@@ -176,21 +218,16 @@ pub struct PlayerInfo {
     pub state: Option<PlayerState>,
 }
 
-/// Gameplay events, relayed reliably to everyone else in the world. The server does not
-/// interpret them.
+/// Gameplay events, reliable. What a player says goes to the others in the zone, to the zone's
+/// simulation or to both (some of it world-wide); the rest only the zone itself says
+/// ([`PlayerId::ZONE`]).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum GameEvent {
     /// A player started a slash. `dir` is (x, y) in -1..=1, used for remote VFX.
     Attack {
         dir: [i8; 2],
     },
-    /// A player hit an entity. The authority client applies the damage.
-    HitEntity {
-        entity: EntityId,
-        damage: i32,
-        knockback: [f32; 2],
-    },
-    /// The authority reports an entity died at `pos`; every client rolls its own loot.
+    /// The zone: an entity died at `pos`; every client rolls its own loot.
     EntityDied {
         entity: EntityId,
         pos: [f32; 2],
@@ -215,18 +252,8 @@ pub enum GameEvent {
         dir: [i8; 2],
         weapon: u8,
     },
-    /// A player's swing connected with an entity. Every client receives it; only the world's
-    /// authority applies it. `seq` is unique per attacker, so (sender, seq) identifies the hit
-    /// for acknowledgement and for replay after an authority migration.
-    EntityHit {
-        seq: u32,
-        entity: EntityId,
-        damage: i32,
-        crit: bool,
-        knockback: [f32; 2],
-    },
-    /// Authority: outcome of one hit (from `attacker`, possibly the authority itself). Doubles as
-    /// the acknowledgement of `(attacker, seq)`. `applied == false` means the hit was ignored
+    /// The zone: outcome of one [`Hit`] of `attacker`'s. Doubles as the acknowledgement of
+    /// `(attacker, seq)`. `applied == false` means the hit was ignored
     /// (target already dead); `kill_no` counts deaths of this entity and identifies a kill.
     HitResolved {
         attacker: PlayerId,
@@ -241,14 +268,9 @@ pub enum GameEvent {
         killed: bool,
         kill_no: u32,
     },
-    /// Authority: the number of players enemy HP/damage are currently scaled for.
+    /// The zone: the number of players enemy HP/damage are currently scaled for.
     EnemyScale {
         players: u8,
-    },
-    /// Authority: an enemy started an attack (telegraph + sound on every screen).
-    EnemyAttack {
-        entity: EntityId,
-        facing: i8,
     },
     /// Victim-authoritative: the sender's character took damage. `source` is the enemy, if any.
     PlayerHurt {
@@ -293,7 +315,7 @@ pub enum GameEvent {
         state: u8,
     },
     // ---- Enemy roster (protocol v4). Append new variants below; never reorder. ----
-    /// Authority: an enemy started a telegraphed attack (`attack` is a client-side attack id;
+    /// The zone: an enemy started a telegraphed attack (`attack` is a client-side attack id;
     /// `secs` the telegraph length; `aim` the locked target point, if any).
     EnemyTelegraph {
         entity: EntityId,
@@ -301,7 +323,7 @@ pub enum GameEvent {
         secs: f32,
         aim: [f32; 2],
     },
-    /// Authority: an enemy launched a projectile. Every client simulates it from these initial
+    /// The zone: an enemy launched a projectile. Every client simulates it from these initial
     /// conditions; `(sender, seq)` identifies it. `delay` holds it (telegraphed) before it moves.
     ProjectileFired {
         seq: u32,
@@ -312,13 +334,13 @@ pub enum GameEvent {
         delay: f32,
     },
     /// A projectile was destroyed (struck down by a slash, or it hit the sender). `by` is the
-    /// player whose `ProjectileFired` created it.
+    /// sender of the `ProjectileFired` that created it.
     ProjectileGone {
         by: PlayerId,
         seq: u32,
         struck: bool,
     },
-    /// Authority: a one-off moment of an enemy's fight (boss intro, phase change, stagger,
+    /// The zone: a one-off moment of an enemy's fight (boss intro, phase change, stagger,
     /// summon, reset...). `cue` is a client-side id, `arg` its parameter (e.g. the new phase).
     EnemyCue {
         entity: EntityId,
@@ -328,8 +350,8 @@ pub enum GameEvent {
     // ---- Abilities and statuses (protocol v5). Append new variants below; never reorder. ----
     /// The sender started an ability (client-side ability id; 0 = the channelled self-heal,
     /// 200+ = weapon-class specials). Everyone shows its telegraph for `windup` seconds, then
-    /// replays its effect cosmetically from `pos` / `dir`; the zone's authority also uses lures
-    /// (decoys enemies chase). Hits are sent separately (`EntityHit` / `EntityHitStatus`).
+    /// replays its effect cosmetically from `pos` / `dir`. Hits ([`Hit`]) and decoys enemies chase
+    /// (`Lure`) are sent separately.
     AbilityCast {
         ability: u8,
         pos: [f32; 2],
@@ -339,20 +361,6 @@ pub enum GameEvent {
     /// The sender's channel/cast was broken (damage, stagger).
     AbilityCancelled {
         ability: u8,
-    },
-    /// Like `EntityHit`, plus a status the authority applies to the entity (`status` = client
-    /// status id, `secs` duration, `power` per-tick damage or strength, `stacks` applications).
-    /// Acknowledged by `HitResolved` like any hit.
-    EntityHitStatus {
-        seq: u32,
-        entity: EntityId,
-        damage: i32,
-        crit: bool,
-        knockback: [f32; 2],
-        status: u8,
-        secs: f32,
-        power: i32,
-        stacks: u8,
     },
     /// A support ability (party heal, party buff) went off at `pos`. Every player within
     /// `radius` (as their own client sees it) applies it to themselves (victim-authoritative):
@@ -450,9 +458,8 @@ pub enum GameEvent {
         to: PlayerId,
         step: TradeStep,
     },
-    /// The zone's authority: state of the world event running in this zone (sent every
-    /// couple of seconds and on every change, so late joiners and a new authority continue
-    /// it). `slot` identifies the event (server-clock schedule); `kind` is a client-side id.
+    /// The zone: state of the world event running in it (sent every couple of seconds and on
+    /// every change). `slot` identifies the event (server-clock schedule); `kind` is a client-side id.
     WorldEventState {
         slot: u64,
         kind: u8,
@@ -461,20 +468,19 @@ pub enum GameEvent {
         participants: u16,
         done: bool,
     },
-    /// A participant's progress the authority can't see itself (items gathered from their
-    /// own copies of resource nodes during a gathering rush). The authority adds it.
+    /// A participant's progress the zone can't see itself (items gathered from their own copies
+    /// of resource nodes during a gathering rush). The zone adds it.
     WorldEventPoints {
         slot: u64,
         amount: u16,
     },
     // ---- Lantern Trials (protocol v15). Append new variants below; never reorder. ----
-    /// The trial zone's authority: the shared state of the trial run in this zone (sent every
-    /// couple of seconds, on every change and when someone enters the zone, so late joiners
-    /// and a new authority continue it). The relay does not look inside.
+    /// The trial zone: the shared state of its trial run (sent every couple of seconds, on every
+    /// change and when someone enters the zone).
     TrialState(TrialSnap),
-    /// A player in a trial zone asks the zone's authority for something only it decides
+    /// A player in a trial zone asks the zone for something only it decides
     /// (`act` is a client-side id: begin the run, take or set down the lantern, ...; `arg` its
-    /// parameter, `pos` where the sender stands). Relayed in the zone.
+    /// parameter, `pos` where the sender stands).
     TrialAct {
         act: u8,
         arg: u32,
@@ -499,17 +505,16 @@ pub enum GameEvent {
         msg: LodgingMsg,
     },
     // ---- Developer tools (protocol v17). Append new variants below; never reorder. ----
-    /// A console command for the zone's authority or everyone in the zone (spawn an enemy, start
-    /// a world event; docs/DEVTOOLS.md). Relayed in the sender's zone; the relay does not look
-    /// inside. Receivers accept one short line of the few commands about the zone, and none if
-    /// their developer tools are off.
+    /// A console command for the sender's zone (spawn an enemy, start a world event;
+    /// docs/DEVTOOLS.md): one short line of the few commands about the zone. Refused if the
+    /// sender may not use the developer tools. From the zone: what became of it.
     Dev {
         line: String,
     },
     // ---- Ranged combat (protocol v18). Append new variants below; never reorder. ----
     /// The sender loosed a shot. Every client in the zone flies the same shot from these initial
     /// conditions (`coop_client::logic::ranged`); only the sender's client tests it against foes
-    /// (its hits follow as `EntityHit` / `EntityHitStatus`). `seq` counts the sender's shots.
+    /// (its hits follow as [`Hit`]). `seq` counts the sender's shots.
     /// `shot`: weapon class id as in `AttackStarted`, top bit = a full-draw special. `aim` is the
     /// pose (`PlayerState::aim`) it was loosed in.
     ShotLoosed {
@@ -576,6 +581,87 @@ pub enum GameEvent {
         to: Option<PlayerId>,
         msg: crate::duel::DuelMsg,
     },
+    // ---- The server simulates the zones (protocol v31). Append new variants below. ----
+    /// A blow of the sender's on a foe, for whoever simulates the zone.
+    Hit(Hit),
+    /// A decoy of the sender's stands now: foes within `radius` go for it.
+    Lure {
+        pos: [f32; 2],
+        radius: f32,
+        secs: f32,
+        /// Only ordinary foes heed it.
+        small: bool,
+    },
+    /// What the zone has to know of the sender's game has changed.
+    Visits(Visitor),
+}
+
+/// One blow on a foe: what only the attacker's game knows. Answered by `HitResolved`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Hit {
+    /// The attacker's count, from 1. (0 in a `HitResolved`: harm over time of a status they put there.)
+    pub seq: u32,
+    pub entity: EntityId,
+    pub damage: i32,
+    pub crit: bool,
+    pub knockback: [f32; 2],
+    /// Milliseconds the foe is held still (hit-stop).
+    pub hold_ms: u8,
+    /// Struck from afar.
+    pub shooter: Option<Shooter>,
+    pub status: Option<HitStatus>,
+    pub limn: Option<Limn>,
+    /// It takes a limning off the foe.
+    pub strikes: bool,
+}
+
+/// Where somebody stands who fights from afar.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Shooter {
+    pub from: [f32; 2],
+    pub stagger_pct: u8,
+}
+
+/// A status a blow leaves.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct HitStatus {
+    pub status: u8,
+    pub secs: f32,
+    pub power: i32,
+    pub stacks: u8,
+}
+
+/// A blow leaves the foe limned.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Limn {
+    pub secs: f32,
+    /// Percent more, from relics.
+    pub more: u8,
+}
+
+/// A foe's shot in the air, for whoever comes in.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ShotSnap {
+    pub seq: u32,
+    pub owner: EntityId,
+    pub kind: u8,
+    /// As it was fired.
+    pub pos: [f32; 2],
+    pub vel: [f32; 2],
+    pub delay: f32,
+    /// Seconds since then.
+    pub age: f32,
+}
+
+/// How a world event stands (the fields of `GameEvent::WorldEventState`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EventSnap {
+    pub slot: u64,
+    pub kind: u8,
+    pub progress: u16,
+    pub goal: u16,
+    pub participants: u16,
+    pub done: bool,
 }
 
 /// Most notes one [`MusicMsg::Notes`] carries.
@@ -692,7 +778,7 @@ pub struct LodgingItem {
 }
 
 /// Shared state of a Lantern Trial run (`GameEvent::TrialState`, protocol v15), owned by the
-/// trial zone's authority. One shape for every trial kind; fields a kind doesn't use stay at
+/// trial zone's simulation. One shape for every trial kind; fields a kind doesn't use stay at
 /// their defaults (see `coop_client::logic::trials`).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct TrialSnap {
@@ -826,32 +912,31 @@ pub struct PartyMember {
 }
 
 /// Server's answer to `SetZone`: the zone you are now in. Zone-scoped traffic (player states,
-/// entity snapshots, gameplay events, joins/leaves, authority) only flows between players in the
-/// same zone of a world; each zone has its own enemy authority.
+/// entity snapshots, gameplay events, joins/leaves) only flows between players in the same zone of a
+/// world.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ZoneWelcome {
     pub zone: String,
-    /// Client simulating this zone's enemies (may be you).
-    pub authority: PlayerId,
     /// Everyone else in this zone.
     pub players: Vec<PlayerInfo>,
-    /// Last entity snapshot of this zone's authority.
+    /// Its entities as they stand.
     pub entities: Vec<EntityState>,
     /// Shared prop states of this zone (`GameEvent::PropChanged`), sorted by id.
     pub props: Vec<(String, u8)>,
-    // ---- Protocol v7: zone memory ----
-    /// How long the zone sat empty before this entry (seconds; 0 if someone was there or it
-    /// was never visited). `entities` is then the snapshot it was left with: the new
-    /// authority continues from it (the dead stay dead until someone rests; an enemy with a
-    /// finite countdown in `EnemyAi::t` had it running meanwhile).
-    pub empty_secs: f32,
     // ---- Protocol v22: stored worlds ----
     /// A random number of this zone's current population: new when the zone is first visited
     /// and when a rest renews it while empty, else the same for everyone and across restarts.
     /// Whatever a client rolls for the zone's foes (elites, rare ones) starts from it.
     pub seed: u64,
-    /// What the zone's authorities asked the server to remember ([`crate::ClientMsg::ZoneMemo`]).
-    pub memos: Vec<ZoneMemo>,
+    // ---- Protocol v31: the server simulates the zones ----
+    /// How many players its foes are scaled for.
+    pub scale: u8,
+    /// Shots of foes in the air.
+    pub shots: Vec<ShotSnap>,
+    pub trial: Option<TrialSnap>,
+    pub event: Option<EventSnap>,
+    /// An abandoned trial: it can't go on. (Whoever is in one when it breaks gets another welcome that says so.)
+    pub stale: bool,
 }
 
 /// Server's answer to a successful `Hello`.
@@ -860,12 +945,8 @@ pub struct Welcome {
     pub your_id: PlayerId,
     /// Normalised world code actually joined.
     pub world: String,
-    /// Client currently simulating world entities (may be `your_id`).
-    pub authority: PlayerId,
     /// Everyone already present (excluding you).
     pub players: Vec<PlayerInfo>,
-    /// Last entity snapshot the authority sent, so newcomers see enemies immediately.
-    pub entities: Vec<EntityState>,
     /// Protocol v11: the server's clock (Unix seconds) when it sent this. Clients seed daily
     /// rotations (shop stock, bounties) from it, so a party agrees on "today" whatever their
     /// own clocks and time zones say.
@@ -882,6 +963,9 @@ pub struct Welcome {
     // ---- After protocol v28: darker worlds (docs/DUSK.md) ----
     /// How dark this world is, 0 (as usual) to [`crate::store::MAX_DUSK`].
     pub dusk: u8,
+    // ---- Protocol v31 ----
+    /// You may use the developer tools here (`ServerMsg::DevTools` when that changes).
+    pub dev: bool,
 }
 
 /// Why a world stays as dark as it is ([`ServerMsg::DuskRefused`]). Append only.
@@ -924,7 +1008,9 @@ pub enum RejectReason {
     },
 }
 
-/// Client → server.
+/// Client → server. `Hello`, `WhichWorld` and `Proof` keep their number for good: what another
+/// version says first is understood by it. So does whatever stands before them: a message that is no
+/// longer sent leaves a `GoneN` in its place (N: its number), which means nothing.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ClientMsg {
     /// First message on a connection. Joins (creating if needed) `world`.
@@ -938,8 +1024,8 @@ pub enum ClientMsg {
     },
     /// Own character snapshot (latest-wins).
     State(PlayerState),
-    /// Entity snapshot; only relayed when sent by the world's authority (latest-wins).
-    EntityStates(Vec<EntityState>),
+    /// (Until v31: foes, from the player whose game ran them.)
+    Gone2,
     /// Reliable gameplay event for everyone else in the world.
     Event(GameEvent),
     /// Appearance/equipment changed (reliable).
@@ -949,7 +1035,7 @@ pub enum ClientMsg {
     // ---- Protocol v3 ----
     /// Move to another zone of the same world on this connection (in-place; no reconnect).
     /// Answered with `ServerMsg::ZoneWelcome`. Clients start in zone `""`.
-    SetZone { zone: String },
+    SetZone { zone: String, visitor: Visitor },
     // ---- Protocol v21 ----
     /// Asks for the server's clock (`ServerMsg::Clock`); `sent` comes back untouched.
     Clock { sent: f64 },
@@ -964,9 +1050,8 @@ pub enum ClientMsg {
     /// change until the next `StoreLook` for it without. (Your own waiting parcels are always
     /// watched.)
     StoreLook { place: Place, watch: bool },
-    /// The zone's authority: something the next one must know. Kept with the zone, relayed to
-    /// the others in it as `ServerMsg::ZoneMemo`.
-    ZoneMemo(ZoneMemo),
+    /// (Until v31: something for the player whose game would run the zone next.)
+    Gone11,
     /// Your lodging as it is now, for visitors while you are away. Sent on joining and when a
     /// change has settled.
     KeepLodging(LodgingLayout),
@@ -1000,9 +1085,14 @@ pub enum ClientMsg {
     SetDusk { step: u8 },
     /// The sender is in a fight now, or no longer. Sent when it changes.
     Fighting(bool),
+    // ---- Protocol v31 ----
+    /// The sender used the developer tools in a way that only touches their own character. (Commands
+    /// for the zone are `GameEvent::Dev`; the server sees those itself.)
+    DevUsed,
 }
 
-/// Server → client.
+/// Server → client. `Welcome`, `Rejected`, `Prove` and `TheWorld` keep their number for good, with
+/// `GoneN` in the places of messages that are no more (as in [`ClientMsg`]).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ServerMsg {
     Welcome(Welcome),
@@ -1019,18 +1109,16 @@ pub enum ServerMsg {
         id: PlayerId,
         appearance: Appearance,
     },
+    /// The foes of your zone.
     EntityStates {
-        from: PlayerId,
         states: Vec<EntityState>,
     },
     Event {
         from: PlayerId,
         event: GameEvent,
     },
-    /// Your zone's entity authority changed (the previous one left the zone or the world).
-    AuthorityChanged {
-        authority: PlayerId,
-    },
+    /// (Until v31: another player's game runs the zone.)
+    Gone8,
     // ---- Protocol v3 ----
     /// You entered a zone (answer to `SetZone`).
     ZoneWelcome(ZoneWelcome),
@@ -1073,7 +1161,8 @@ pub enum ServerMsg {
     /// The state of the store changed (the disk filled up, or works again). On
     /// `StoreState::Kept`, send unanswered requests again.
     StoreChanged(StoreInfo),
-    ZoneMemo(ZoneMemo),
+    /// (Until v31: as `ClientMsg::Gone11`.)
+    Gone18,
     /// The stored lodging of `owner`; `None` with the reason (as `LodgingMsg::Refused`) if its
     /// door isn't open to you, 255 if there is none.
     StoredLodging {
@@ -1106,18 +1195,27 @@ pub enum ServerMsg {
         host: String,
     },
     // ---- After protocol v28: darker worlds (docs/DUSK.md) ----
-    /// `by` has made the world this dark. Every zone's foes start over: the empty ones on the server,
-    /// the others at their authority.
+    /// `by` has made the world this dark. Every zone's foes start over.
     Dusk {
         step: u8,
         by: String,
     },
     DuskRefused(DuskRefusal),
+    // ---- Protocol v31 ----
+    /// You may use the developer tools in this world from now on, or no longer.
+    DevTools {
+        allowed: bool,
+    },
+    /// Somebody uses the developer tools. Once for each player and a while.
+    DevUsed {
+        id: PlayerId,
+        name: String,
+    },
 }
 
 impl ClientMsg {
     /// Whether the server may coalesce this message (latest-wins) instead of queueing it.
     pub fn is_state(&self) -> bool {
-        matches!(self, ClientMsg::State(_) | ClientMsg::EntityStates(_))
+        matches!(self, ClientMsg::State(_))
     }
 }

@@ -169,7 +169,7 @@ The frame counts are fixed (`layout.json`), so every frame has to do work.
   red for a wind-up, gold for an opening, and the colour-blind, reduced-flash and high-contrast
   versions). It recolours the outline and adds 1-2 px outside, so leave 2 px free around a wind-up
   pose inside its cell. It stays on until the blow lands, not just until the strike starts.
-- Which row and frames are held is decided in `logic/enemy_ai/pose.rs` (`windup`, `clip`): a
+- Which row and frames are held is decided in `crates/sim/src/enemy_ai/pose.rs` (`windup`, `clip`): a
   `windup`-type row plays once and holds its last frame; an attack row without one holds its
   frame 0 or 1 and the strike goes on from there. A test walks every kind and attack: add new
   ones there.

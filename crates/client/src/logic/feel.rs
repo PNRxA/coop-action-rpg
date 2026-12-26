@@ -1,6 +1,9 @@
 //! Game-feel math, engine-free: trauma camera shake, hit-stop timers, camera follow with
 //! look-ahead and a vertical dead zone, and damage-number formatting.
 
+pub use coop_sim::hitstop::HitStop;
+pub use coop_sim::view::{VIEW, clamp_view, zone_view_limits};
+
 use super::math::V2;
 use super::tuning::{CameraTuning, ShakeTuning};
 
@@ -51,31 +54,6 @@ pub fn noise(t: f32, seed: f32) -> f32 {
         + (t * 2.31 + seed * 1.7).sin() * 0.3
         + (t * 4.79 + seed * 0.3).sin() * 0.2;
     v.clamp(-1.0, 1.0)
-}
-
-/// A freeze timer. Freezes never shorten: a new, shorter freeze doesn't cut a longer one.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct HitStop {
-    remaining: f32,
-}
-
-impl HitStop {
-    pub fn add(&mut self, seconds: f32) {
-        self.remaining = self.remaining.max(seconds);
-    }
-
-    /// Advances by `dt`; returns true while frozen (the caller skips its simulation step).
-    pub fn tick(&mut self, dt: f32) -> bool {
-        if self.remaining <= 0.0 {
-            return false;
-        }
-        self.remaining = (self.remaining - dt).max(0.0);
-        true
-    }
-
-    pub fn active(&self) -> bool {
-        self.remaining > 0.0
-    }
 }
 
 /// Exponential smoothing factor for rate `k` (1/s) over `dt`.
@@ -139,44 +117,12 @@ impl CameraFollow {
     }
 }
 
-/// Base viewport size (`project.godot`).
-pub const VIEW: V2 = V2::new(640.0, 360.0);
-
-/// Camera bounds `[left, top, right, bottom]` for a `w`x`h` px zone: the zone itself, or a
-/// view-sized box centred on it when the zone is smaller than the screen.
-pub fn zone_view_limits(w: f32, h: f32) -> [f32; 4] {
-    let span = |size: f32, view: f32| {
-        if size < view {
-            let a = ((size - view) / 2.0).floor();
-            (a, a + view)
-        } else {
-            (0.0, size)
-        }
-    };
-    let (l, r) = span(w, VIEW.x);
-    let (t, b) = span(h, VIEW.y);
-    [l, t, r, b]
-}
-
 /// How much further down the view may go at a UI scale over 100 % (px): the quick bar at the bottom edge
 /// grows by that much, and the lowest floor of a zone (its spikes!) must not lie behind it.
 pub fn room_for_bar(ui_scale: f32) -> f32 {
     /// The quick bar with its keys and its gap to the edge.
     const BAR: f32 = 38.0;
     (BAR * (ui_scale - 1.0).clamp(0.0, 1.0)).ceil()
-}
-
-/// Keeps a view centred at `c` inside `limits` (centred when the bounds are only view-sized).
-pub fn clamp_view(c: V2, [l, t, r, b]: [f32; 4]) -> V2 {
-    let (hw, hh) = (VIEW.x / 2.0, VIEW.y / 2.0);
-    let axis = |v: f32, lo: f32, hi: f32, half: f32| {
-        if hi - lo <= 2.0 * half {
-            (lo + hi) / 2.0
-        } else {
-            v.clamp(lo + half, hi - half)
-        }
-    };
-    V2::new(axis(c.x, l, r, hw), axis(c.y, t, b, hh))
 }
 
 /// Text for a floating damage number.
@@ -247,20 +193,6 @@ mod tests {
     }
 
     #[test]
-    fn hitstop_freezes_then_releases_and_never_shortens() {
-        let mut h = HitStop::default();
-        assert!(!h.tick(0.016));
-        h.add(0.05);
-        h.add(0.01);
-        let mut frozen = 0;
-        while h.tick(1.0 / 60.0) {
-            frozen += 1;
-        }
-        assert_eq!(frozen, 3, "0.05 s = 3 ticks at 60 Hz");
-        assert!(!h.active());
-    }
-
-    #[test]
     fn camera_looks_ahead_and_ignores_small_hops() {
         let t = CameraTuning::default();
         let mut c = CameraFollow::new(V2::new(100.0, 200.0), &t);
@@ -306,25 +238,6 @@ mod tests {
     }
 
     #[test]
-    fn view_stays_inside_the_zone() {
-        let big = zone_view_limits(2000.0, 800.0);
-        assert_eq!(big, [0.0, 0.0, 2000.0, 800.0]);
-        assert_eq!(clamp_view(V2::new(10.0, 10.0), big), V2::new(320.0, 180.0));
-        assert_eq!(
-            clamp_view(V2::new(1990.0, 790.0), big),
-            V2::new(1680.0, 620.0)
-        );
-        assert_eq!(
-            clamp_view(V2::new(900.0, 400.0), big),
-            V2::new(900.0, 400.0)
-        );
-        // A small zone is centred, whatever the target.
-        let small = zone_view_limits(400.0, 200.0);
-        assert_eq!(small, [-120.0, -80.0, 520.0, 280.0]);
-        assert_eq!(clamp_view(V2::new(0.0, 0.0), small), V2::new(200.0, 100.0));
-    }
-
-    #[test]
     fn the_lowest_floor_stays_above_a_grown_quick_bar() {
         assert_eq!(room_for_bar(1.0), 0.0);
         assert_eq!(room_for_bar(1.5), 19.0);
@@ -341,5 +254,29 @@ mod tests {
         assert_eq!(damage_number_rise(0.0, 1.0, 20.0), 0.0);
         assert_eq!(damage_number_rise(1.0, 1.0, 20.0), 20.0);
         assert!(damage_number_rise(0.5, 1.0, 20.0) > 10.0, "eases out");
+    }
+
+    #[test]
+    fn what_a_rest_keeps_clear_covers_the_real_camera() {
+        use crate::logic::rest::view_rect;
+        const ZONE: V2 = V2::new(4000.0, 720.0);
+        let c = CameraTuning::default();
+        let limits = zone_view_limits(ZONE.x, ZONE.y);
+        let mut f = CameraFollow::new(V2::new(300.0, 600.0), &c);
+        let mut feet = V2::new(300.0, 600.0);
+        for i in 0..2400 {
+            // Runs back and forth, jumping.
+            let dir = if (i / 600) % 2 == 0 { 1.0 } else { -1.0 };
+            let vel = V2::new(170.0 * dir, 0.0);
+            feet.x += vel.x / 60.0;
+            feet.y = 600.0 - 60.0 * ((i % 60) as f32 / 60.0 * std::f32::consts::PI).sin();
+            let pos = f.update(1.0 / 60.0, feet, vel, dir as i8, i % 60 == 0, &c);
+            let mid = clamp_view(pos, limits);
+            let r = view_rect(feet, ZONE, &c);
+            for (sx, sy) in [(-1.0, -1.0), (1.0, 1.0)] {
+                let corner = mid + V2::new(sx * (VIEW.x / 2.0 - 1.0), sy * (VIEW.y / 2.0 - 1.0));
+                assert!(r.contains(corner), "step {i}: {corner:?} outside {r:?}");
+            }
+        }
     }
 }

@@ -35,25 +35,22 @@ const FLOOD_BYTES: f64 = 64.0 * 1024.0;
 pub(crate) enum Cause {
     /// Their own doing.
     Own,
-    /// An answer their game gives by itself (a blow resolved, a knock at the door), or meant for
-    /// one player. Whoever asks a thousand times a second would otherwise get them thrown out:
-    /// by not reading the answers, or for a third player's slow line.
+    /// An answer their game gives by itself (a knock at the door), one the zone gives to what they did (a
+    /// blow resolved), or something meant for one player. Whoever asks a thousand times a second would
+    /// otherwise get somebody thrown out: by not reading the answers, or for a third player's slow line.
     Answer,
     /// The party roster, sent because they changed zone. Only the newest counts, but in its
     /// place: whoever hears that they left the zone must know where to.
     Roster,
 }
 
-/// Who caused a frame, and whom to spare.
+/// Who caused a frame. (What a zone says by itself is the server's own word.)
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Sender {
     pub from: PlayerId,
     pub cause: Cause,
     /// Players in the world.
     pub players: usize,
-    /// Who simulates the foes where the recipient is: they have the most to say, and without it
-    /// the recipient sees no fight.
-    pub authority: Option<PlayerId>,
 }
 
 /// Something sent whole each time: only the newest counts.
@@ -113,9 +110,8 @@ struct Inner {
     since: Option<Instant>,
     /// Who sent how much in that time.
     sent: HashMap<PlayerId, Sent>,
-    /// [`Sender::players`] and [`Sender::authority`], as last heard.
+    /// [`Sender::players`], as last heard.
     players: usize,
-    authority: Option<PlayerId>,
     player_states: BTreeMap<PlayerId, Bytes>,
     entity_states: Option<Bytes>,
     closed: bool,
@@ -137,7 +133,7 @@ impl Inner {
     /// Counts a frame of `bytes`. `false`: one answer too many, to be left out.
     fn count(&mut self, s: &Sender, bytes: usize, now: Instant) -> bool {
         self.since.get_or_insert(now);
-        (self.players, self.authority) = (s.players, s.authority);
+        self.players = s.players;
         let secs = self.secs(now);
         let sent = self.sent.entry(s.from).or_default();
         if s.cause == Cause::Answer {
@@ -175,7 +171,7 @@ impl Inner {
         if all.is_flood(secs) {
             let mut waiting: HashMap<PlayerId, Load> = HashMap::new();
             for f in &self.reliable {
-                if let Some((from, _)) = f.from.filter(|(p, _)| Some(*p) != self.authority) {
+                if let Some((from, _)) = f.from {
                     waiting.entry(from).or_default().add(f.bytes.len());
                 }
             }
@@ -315,14 +311,12 @@ impl Outbox {
         self.with(|i| i.player_states.remove(&from));
     }
 
-    /// Zone change: drops every undelivered snapshot (they belong to the old zone) and queues
-    /// `bytes` (the `ZoneWelcome`) in one step, so no old-zone snapshot can follow it.
-    pub fn reset_states_then_push(&self, bytes: Bytes) {
+    /// Zone change: drops every undelivered snapshot (they belong to the old zone).
+    pub fn reset_states(&self) {
         self.with(|i| {
             i.player_states.clear();
             i.entity_states = None;
         });
-        self.push_reliable(bytes);
     }
 
     pub fn set_entity_states(&self, bytes: Bytes) {
@@ -436,11 +430,8 @@ mod tests {
             from,
             cause,
             players,
-            authority: Some(AUTHORITY),
         }
     }
-
-    const AUTHORITY: PlayerId = PlayerId(1);
 
     /// Fills `ob` for `secs` seconds with `per_sec` messages of `size` bytes from each of `who`.
     /// Returns who had to go.
@@ -583,7 +574,7 @@ mod tests {
         ob.with(|i| assert!(i.reliable_bytes < 512 * 1024, "{}", i.reliable_bytes));
     }
 
-    /// What friends see of all this: nothing. A hundred in one zone, its authority answering
+    /// What friends see of all this: nothing. A hundred in one zone, somebody's game answering
     /// every blow, for a fast line, one of 1 Mbit/s, and a dead one.
     #[test]
     fn a_hundred_friends_lose_nothing() {
@@ -611,7 +602,7 @@ mod tests {
     }
 
     /// Many connections of one visitor, each below the rate: the slow line they fill keeps
-    /// what the friends and the authority say, and nobody is blamed.
+    /// what the friends say, and nobody is blamed.
     #[test]
     fn many_small_floods_cost_nobody_the_connection() {
         let evil = (10..43).map(|n| talks(n, Cause::Own, 14, 8000));
@@ -643,7 +634,7 @@ mod tests {
         }
         ob.push_reliable(Bytes::from(vec![0; 8000]));
         assert!(!ob.is_closed());
-        assert!(count(&ob, None) == 1 && count(&ob, Some(AUTHORITY)) > 10);
+        assert!(count(&ob, None) == 1 && count(&ob, Some(PlayerId(1))) > 10);
     }
 
     /// Of the rosters somebody caused who has to go, or whose frames are left out, the newest

@@ -32,7 +32,7 @@ use super::station::Screen;
 use crate::logic::access::Group;
 use crate::logic::companion::{Bond, bond};
 use crate::logic::items::Item;
-use crate::logic::online::{self, Line, Removal, Route, Row, Trip, Trouble};
+use crate::logic::online::{self, DevTools, Line, Removal, Route, Row, Trip, Trouble};
 use crate::logic::stats::WeaponClass;
 use crate::nodes::combat_hud::PartyEntry;
 
@@ -192,7 +192,6 @@ fn party_row(i: u32, name: &str, elsewhere: Option<&str>) -> PartyEntry {
         downed: i == 3,
         dead: false,
         is_me: false,
-        authority: i == 1,
         elsewhere: elsewhere.map(str::to_owned),
         kindle: elsewhere.is_none().then_some(0.3 + 0.1 * i as f32),
         bearing: if elsewhere.is_none() {
@@ -702,7 +701,7 @@ fn hosting(line: Line, n: usize) -> host_window::Shown {
         seats: 7,
         code_seats: 7,
         kept: true,
-        dev: false,
+        dev: DevTools::Off,
     }
 }
 
@@ -1300,7 +1299,7 @@ fn steps() -> Vec<Step> {
         }),
         ("host_closed", 30, |g| {
             let mut v = hosting(Line::Online, 2);
-            (v.open, v.dev) = (false, true);
+            (v.open, v.dev) = (false, DevTools::Everyone);
             host_page(g, v, Page::Main);
         }),
         ("host_hidden", 30, |g| {

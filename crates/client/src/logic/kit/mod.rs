@@ -8,12 +8,12 @@ pub mod drops;
 pub mod kindle;
 pub mod progress;
 pub mod relic;
-pub mod status;
 
 use std::sync::OnceLock;
 
 use coop_protocol::Rarity;
 
+pub use coop_sim::status;
 pub use data::{LORESTONE_ITEM_BASE, RELIC_ITEM_BASE, kit};
 
 use super::items::{DefId, ItemDef, ItemKind};

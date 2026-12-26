@@ -3,14 +3,14 @@
 //!
 //! Message flow (details in docs/ARCHITECTURE.md, "Shared combat"):
 //! - swings: `AttackStarted` (everyone shows the arc and plays the swing);
-//! - hits on enemies: attacker → `EntityHit` → authority applies → `HitResolved` (HP, kill,
-//!   acknowledgement) → everyone; un-acked hits are replayed by a new authority;
+//! - hits on enemies: attacker → `Hit` → the zone applies it → `HitResolved` (HP, kill) → everyone. The
+//!   attacker feels it at once, and sees a foe fall that it must have felled (`logic/own_hits.rs`);
 //! - hits on players: victim-authoritative (`PlayerHurt`, `PlayerDowned`, `PlayerDied`...);
 //! - revive: reviver channels locally → `ReviveRequest` → the downed player's client applies it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use coop_protocol::{AnimState, EntityId, EntityState, GameEvent, PlayerId};
+use coop_protocol::{AnimState, EntityId, GameEvent, Hit, Limn, PlayerId, Shooter};
 use godot::classes::{FileAccess, Input, InputEventJoypadButton, InputEventKey, InputMap, Node2D};
 use godot::global::{JoyButton, Key};
 use godot::prelude::*;
@@ -19,26 +19,23 @@ use super::{Game, Session};
 use crate::logic::assist::{self, Harm};
 use crate::logic::audio::{MusicDirector, StepTracker, Track, ev};
 use crate::logic::coop::{
-    HitLedger, HitStatus, KillBook, LifeEvent, PendingHit, ReviveChannel, ReviveUpdate, Vitals,
-    life_travels, revive_candidate, revive_hp, scaled_damage, scaled_max_hp, threat_nearby,
-    weapon_class,
+    HitStatus, KillBook, LifeEvent, ReviveChannel, ReviveUpdate, Vitals, life_travels,
+    revive_candidate, revive_hp, scaled_damage, scaled_max_hp, threat_nearby, weapon_class,
 };
 use crate::logic::deeds::notes;
-use crate::logic::enemy_ai::{Archetype, Around, Footing, HitResult, splicer};
 use crate::logic::feel::HitStop;
-use crate::logic::inbound::Answers;
+use crate::logic::magic;
 use crate::logic::math::{Rect, V2};
 use crate::logic::movement::{AttackDir, MoveInput};
+use crate::logic::own_hits::OwnHits;
 use crate::logic::tuning::{TUNING_PATH, Tuning};
-use crate::logic::zone::TILE;
 use crate::nodes::audio;
 use crate::nodes::camera::GameCamera;
 use crate::nodes::combat_hud::{CombatHud, PartyEntry};
-use crate::nodes::enemy::EnemyNode;
+use crate::nodes::enemy::{Blow, EnemyNode};
 use crate::nodes::fx::{Dust, FxLayer};
 use crate::nodes::hands;
 use crate::nodes::player::{PlayerAvatar, TickOut};
-use crate::nodes::prefs;
 
 /// Reads `res://data/tuning.json` (defaults for anything missing), with the player's
 /// hit-stop setting applied.
@@ -92,7 +89,7 @@ pub(super) struct Combat {
     /// damage over time or the gloom): the lantern dims once per blow.
     pub(super) blows: u32,
     /// Enemies whose kill rewards were just granted (entity -> session time): a second death
-    /// report for the same enemy (e.g. around an authority hand-over) pays nothing.
+    /// report for the same enemy (the connection went as it fell) pays nothing.
     pub(super) rewarded: std::collections::HashMap<coop_protocol::EntityId, f32>,
     pub tuning: Tuning,
     pub(super) fx: Gd<FxLayer>,
@@ -100,12 +97,13 @@ pub(super) struct Combat {
     pub(super) hud: CombatHud,
     pub(super) vitals: Vitals,
     revive: ReviveChannel,
-    ledger: HitLedger,
-    /// Other players' hits we settle and answer.
-    answers: Answers,
+    /// Our hits the zone hasn't answered yet.
+    pub(super) own: OwnHits,
+    /// How long our blow at this foe holds it (s): goes with the hit that is sent next.
+    held: Option<(EntityId, f32)>,
     kills: KillBook,
     hit_seq: u32,
-    /// Player count enemies are scaled for (as announced by the authority).
+    /// Player count enemies are scaled for (as the zone says).
     pub(super) scale_players: u32,
     music: MusicDirector,
     pub(super) last_fight_t: f32,
@@ -171,8 +169,8 @@ impl Combat {
             hud,
             vitals: Vitals::default(),
             revive: ReviveChannel::default(),
-            ledger: HitLedger::default(),
-            answers: Answers::hits(),
+            own: OwnHits::default(),
+            held: None,
             kills: KillBook::default(),
             hit_seq: 0,
             scale_players: 1,
@@ -243,15 +241,6 @@ fn dir_vec(dir: AttackDir, facing: i8) -> [i8; 2] {
 }
 
 impl Session {
-    /// Players currently in the world (1 offline).
-    fn player_count(&self) -> u32 {
-        if self.net.is_some() && self.my_id.is_some() {
-            self.remotes.len() as u32 + 1
-        } else {
-            1
-        }
-    }
-
     pub(super) fn me(&self) -> PlayerId {
         self.my_id.unwrap_or(PlayerId(0))
     }
@@ -260,24 +249,18 @@ impl Session {
         self.net.is_some() && !self.remotes.is_empty()
     }
 
-    fn auth_label(&self) -> String {
-        match (self.net.is_some(), self.authority) {
-            (true, Some(a)) => format!("#{}", a.0),
-            _ => "solo".to_owned(),
+    /// Our blow holds foe `eid` for `secs`: here at once, in the zone with the hit that follows.
+    pub(super) fn hold_foe(&mut self, eid: EntityId, secs: f32) {
+        if let Some(e) = self.enemies.get_mut(&eid) {
+            e.bind_mut().freeze(secs);
         }
+        self.combat.held = Some((eid, secs));
     }
 }
 
 // ---------------------------------------------------------------------------------------------
 // Hooks called from the session tick
 // ---------------------------------------------------------------------------------------------
-
-thread_local! {
-    /// Hits held by the `--hold-hits-after` test hook.
-    static HELD_HITS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
-    /// Session time of the first held hit (-1: none yet).
-    static HELD_FIRST: std::cell::Cell<f32> = const { std::cell::Cell::new(-1.0) };
-}
 
 impl Game {
     /// Before the local player's tick: fight bot, downed lock-out, interact/ping, hit-stop.
@@ -491,8 +474,8 @@ impl Game {
             Self::named_echo(s, eid, damage);
             let seq = Self::next_hit_seq(s);
 
-            // A guard's shield turns side hits from the front aside: clank, no number (the
-            // authority decides; this is the same rule on the replicated state).
+            // A guard's shield turns side hits from the front aside: clank, no number (the zone
+            // decides; this is the same rule on what we know of the foe).
             let blocked = s.enemies.get(&eid).and_then(|e| {
                 let e = e.bind();
                 e.brain().blocks(knock).then(|| {
@@ -515,15 +498,14 @@ impl Game {
             }
             Self::named_goes_on(s, eid, damage);
 
-            // Instant local feedback (the HP change itself waits for the authority).
+            // Felt at once (what it takes from its health is the zone's to say).
             let hs = &s.combat.tuning.hitstop;
             let stop = if crit { hs.crit } else { hs.hit };
             s.combat.player_stop.add(stop);
             if let Some(e) = s.enemies.get_mut(&eid) {
-                let mut e = e.bind_mut();
-                e.flash();
-                e.freeze(stop);
+                e.bind_mut().flash();
             }
+            s.hold_foe(eid, stop);
             // (Iron, plumage, a hand in the way: hardly anything gets through.)
             let rings = s
                 .enemies
@@ -538,8 +520,8 @@ impl Game {
             s.combat.camera.bind_mut().add_trauma(trauma);
             // (With Kindred Strike's bonus, as the hit will land.)
             let shown = self.coop_kindred_preview(s, eid, damage);
-            // (Tied to a splicer, a mini-boss's shell: the full damage is sent, the authority takes
-            // off the same.)
+            // (Tied to a splicer, a mini-boss's shell: the full damage is sent, the zone takes off
+            // the same.)
             let shown = s
                 .enemies
                 .get(&eid)
@@ -589,8 +571,7 @@ impl Game {
         s.combat.player_stop.add(secs);
     }
 
-    /// One of our hits on an enemy: the authority applies it, everyone else asks the authority
-    /// (`EntityHit`) and keeps it in the ledger until acknowledged.
+    /// One of our hits on an enemy, for the zone to settle.
     pub(super) fn send_enemy_hit(
         &mut self,
         s: &mut Session,
@@ -603,8 +584,8 @@ impl Game {
         self.send_enemy_hit_ex(s, seq, eid, damage, crit, knock, None);
     }
 
-    /// [`Self::send_enemy_hit`] with a status the authority applies to the enemy
-    /// (`EntityHitStatus`).
+    /// [`Self::send_enemy_hit`] with a status it puts on the enemy (a focus's mark is packed into it:
+    /// `logic::magic::limning`).
     #[allow(clippy::too_many_arguments)]
     pub(super) fn send_enemy_hit_ex(
         &mut self,
@@ -616,46 +597,147 @@ impl Game {
         knock: V2,
         status: Option<HitStatus>,
     ) {
+        if let Some(e) = s.enemies.get(&eid) {
+            super::feel::hits(eid, &e.bind(), knock, super::now_secs());
+        }
+        let hold = s.combat.held.take().filter(|(e, _)| *e == eid);
         // Co-op synergies (Kindred Strike) see every hit of ours first.
-        let own = status.and_then(|st| crate::logic::magic::split_status(st.status).0);
+        let own = status.and_then(|st| magic::split_status(st.status).0);
         let damage = self.coop_our_hit(s, eid, damage, own);
+        let limns = status.is_some_and(|st| magic::split_status(st.status).1);
         // A limned foe's light is struck out by any hit but a focus's.
-        let status = Self::magic_striking(s, eid, status);
-        let me = s.me();
-        if s.is_authority() {
-            self.apply_hit_ex(s, me, Some(seq), eid, damage, crit, knock, status);
-        } else {
-            s.combat.ledger.record(PendingHit {
-                attacker: me,
-                seq,
-                entity: eid,
-                damage,
-                crit,
-                knockback: knock.arr(),
-                status,
-                t: super::now_secs(),
-            });
-            let event = match status {
-                None => GameEvent::EntityHit {
-                    seq,
-                    entity: eid,
-                    damage,
-                    crit,
-                    knockback: knock.arr(),
-                },
-                Some(st) => GameEvent::EntityHitStatus {
-                    seq,
-                    entity: eid,
-                    damage,
-                    crit,
-                    knockback: knock.arr(),
-                    status: st.status,
-                    secs: st.secs,
-                    power: st.power,
-                    stacks: st.stacks,
-                },
+        let strikes = self.magic_strikes(s, eid, limns);
+        let shooter = self.shooting(s);
+        let blow = Blow {
+            damage,
+            knock,
+            shooter,
+        };
+        let hit = Hit {
+            seq,
+            entity: eid,
+            damage,
+            crit,
+            knockback: knock.arr(),
+            hold_ms: hold.map_or(0, |(_, secs)| {
+                (secs * 1000.0).round().clamp(0.0, 255.0) as u8
+            }),
+            shooter: shooter.map(|(p, stagger_pct)| Shooter {
+                from: p.arr(),
+                stagger_pct,
+            }),
+            status: status.and_then(|st| self.own_status(st)),
+            limn: status.filter(|_| limns).map(|st| Limn {
+                secs: magic::limn_def().secs,
+                more: magic::unpack(st.stacks, true).1.clamp(0, 255) as u8,
+            }),
+            strikes,
+        };
+        if s.online() {
+            self.hit_ahead(s, &hit, &blow);
+        }
+        if strikes && let Some(e) = s.enemies.get_mut(&eid) {
+            // (One blow strikes it out. If ours doesn't, the next snapshot says so.)
+            e.bind_mut().unlight();
+        }
+        self.zone_hit(s, hit);
+    }
+
+    /// The status a hit carries besides a focus's mark.
+    fn own_status(&self, st: HitStatus) -> Option<HitStatus> {
+        use crate::logic::kit::data::StatusKind;
+        let (own, limns, _) = magic::split_status(st.status);
+        let def = crate::logic::kit::kit().status_by_num(own?)?;
+        let power = match def.kind {
+            StatusKind::Burn | StatusKind::Poison => self.test_hit_mul(st.power),
+            _ => st.power,
+        };
+        Some(HitStatus {
+            status: def.num,
+            stacks: magic::unpack(st.stacks, limns).0.max(1),
+            power,
+            ..st
+        })
+    }
+
+    /// Where we stand and what a hit counts towards a stagger (percent), with a ranged weapon or a focus in
+    /// hand.
+    fn shooting(&self, s: &Session) -> Option<(V2, u8)> {
+        let class = self.weapon_class().filter(|c| c.is_far())?;
+        let shot = crate::logic::ranged::ranged(class).map(|d| d.stagger_pct);
+        let pct = shot.or_else(|| magic::magic(class).map(|d| d.focus.stagger_pct));
+        let pct = pct.unwrap_or(100);
+        Some((s.player.bind().feet(), pct))
+    }
+
+    /// A hit of ours is on its way to the server: what it must come to shows already. The foe is pushed, and
+    /// falls if our hits take all it has.
+    fn hit_ahead(&mut self, s: &mut Session, hit: &Hit, blow: &Blow) {
+        let eid = hit.entity;
+        let spent = s.combat.own.worth_on(eid);
+        let mended = Self::is_sung_to(s, eid);
+        let Some(e) = s.enemies.get_mut(&eid) else {
+            return;
+        };
+        let sure = !mended && !e.bind().brain().may_foil(blow.knock);
+        let (worth, push) = e.bind().foresee(blow, hit.strikes, spent);
+        let worth = worth.saturating_mul(self.opts.overcount.unwrap_or(1));
+        e.bind_mut().nudge(push);
+        e.bind_mut().set_spent(spent.saturating_add(worth));
+        s.combat.own.sent(*hit, worth, sure, super::now_secs());
+        let (hp, feet, center, color) = {
+            let e = e.bind();
+            (e.told_hp(), e.feet(), e.center(), e.body_color())
+        };
+        if s.combat.own.fells(eid, hp, super::now_secs()) {
+            super::feel::down(eid);
+            e.bind_mut().fall_ahead();
+            self.enemy_death_feedback(s, feet, center, color, true);
+        }
+    }
+
+    /// A chant that is about to mend it is under way.
+    fn is_sung_to(s: &Session, eid: EntityId) -> bool {
+        let Some(at) = s.enemies.get(&eid).map(|e| e.bind().feet()) else {
+            return false;
+        };
+        s.enemies.iter().any(|(id, e)| {
+            let e = e.bind();
+            // (Both are drawn a little behind where they stand.)
+            let near = |range| (e.feet() - at).length() <= range + 32.0;
+            *id != eid
+                && e.alive()
+                && crate::logic::enemy_ai::mender::chanting(e.brain()).is_some_and(near)
+        })
+    }
+
+    /// Foes that are down by our count: do they stay so? And hits nobody will answer any more.
+    fn own_hits_tick(&mut self, s: &mut Session, now: f64) {
+        let ttl = f64::from(s.combat.tuning.coop.hit_ledger_ttl);
+        s.combat.own.expire(now, ttl);
+        for (id, e) in &mut s.enemies {
+            e.bind_mut().set_spent(s.combat.own.worth_on(*id));
+        }
+        for (eid, since) in s.combat.own.downed() {
+            let Some(e) = s.enemies.get_mut(&eid) else {
+                s.combat.own.settles(eid, 0);
+                continue;
             };
-            s.send(coop_protocol::ClientMsg::Event(event));
+            // (Whatever of it stands here now: it may be another one already.)
+            let hp = if e.bind().alive() {
+                0
+            } else {
+                e.bind().told_hp()
+            };
+            if s.combat.own.settles(eid, hp) == Some(false) {
+                e.bind_mut().get_up(now);
+                let (n, of) = s.combat.own.wrong_downs();
+                let after = now - since;
+                godot_print!(
+                    "[feel] wrong down e={} n={n} of {of} after {after:.2} s",
+                    eid.0
+                );
+            }
         }
     }
 
@@ -888,260 +970,16 @@ impl Game {
         }
     }
 
-    /// Enemies: simulate (authority, with player-count scaling) or follow snapshots.
+    /// The foes on the screen.
     pub(super) fn combat_enemies(&mut self, s: &mut Session, dt: f32, now: f64) {
-        if s.is_authority() {
-            let n = s.player_count();
-            if n != s.combat.scale_players {
-                let old = s.combat.scale_players;
-                s.combat.scale_players = n;
-                for e in s.enemies.values_mut() {
-                    let base = e.bind().base_max_hp();
-                    let max = scaled_max_hp(base, n, &s.combat.tuning.coop);
-                    e.bind_mut().rescale(max);
-                }
-                s.send(coop_protocol::ClientMsg::Event(GameEvent::EnemyScale {
-                    players: n.min(255) as u8,
-                }));
-                godot_print!("[combat] enemies scaled for {n} players (was {old})");
-            }
-            let mut targets = Vec::new();
-            // Who is in the air (skimmers rake airborne players), same order as `targets`.
-            let mut airborne = Vec::new();
-            // (Who fights a friendly duel is no foe's business.)
-            let feet = s.player.bind().feet();
-            let spared = s.my_id.is_some_and(|me| s.coop.duel.spared(me, feet));
-            if !spared && s.combat.vitals.is_alive() && s.player.bind().alive() {
-                targets.push(s.player.bind().feet());
-                airborne.push(s.player.bind().airborne());
-            }
-            for (id, r) in &s.remotes {
-                let r = r.bind();
-                if let Some(st) = r
-                    .last_state()
-                    .filter(|st| st.hp > 0 && st.anim != AnimState::Downed)
-                    .filter(|_| !s.coop.duel.spared(*id, r.feet()))
-                {
-                    targets.push(r.feet());
-                    airborne.push(matches!(
-                        st.anim,
-                        AnimState::Jump
-                            | AnimState::Fall
-                            | AnimState::Dash
-                            | AnimState::AttackDown
-                            | AnimState::WallSlide
-                    ));
-                }
-            }
-            // Wardens: where every living warden stands (each one's partner is the nearest).
-            let wardens: Vec<(EntityId, V2)> = s
-                .enemies
-                .iter()
-                .filter(|(_, e)| {
-                    let e = e.bind();
-                    e.alive()
-                        && e.brain().def.archetype == crate::logic::enemy_ai::Archetype::Warden
-                })
-                .map(|(id, e)| (*id, e.bind().feet()))
-                .collect();
-            self.zone_return_rested(s);
-            let windups = assist::windups(prefs::windups(), true, s.remotes.len());
-            // Menders: every living foe they can heal, and whether it is hurt.
-            let patients: Vec<(V2, bool)> = s
-                .enemies
-                .values()
-                .filter_map(|e| {
-                    let e = e.bind();
-                    (e.alive() && crate::logic::enemy_ai::mender::can_heal(e.brain().def))
-                        .then(|| (e.feet(), e.hp() < e.max_hp()))
-                })
-                .collect();
-            // Splicers: every living foe they can tie, who ties whom already, and the terrain for
-            // the kinds that look along lines or step to places (`Sense::footing`).
-            let tieable: Vec<(u32, V2)> = s
-                .enemies
-                .iter()
-                .filter_map(|(id, e)| {
-                    let e = e.bind();
-                    (e.alive() && splicer::can_tie(e.brain().def)).then(|| (id.0, e.feet()))
-                })
-                .collect();
-            let lines: Vec<(EntityId, u32)> = s
-                .enemies
-                .iter()
-                .filter_map(|(id, e)| Some((*id, splicer::link(e.bind().brain())?)))
-                .collect();
-            let gates = s
-                .zone
-                .props
-                .as_ref()
-                .map(|p| p.closed_gate_rects())
-                .unwrap_or_default();
-            let level = s.level.clone();
-            let footing = Footing {
-                solids: &level.solids,
-                platforms: &level.platforms,
-                gates: &gates,
-                span: (TILE, level.pixel_size().x - TILE),
-            };
-            let bounds = crate::logic::enemy_ai::keep::Bounds {
-                ground: footing,
-                deepest: &level.deepest,
-                height: level.pixel_size().y,
-            };
-            let hazards = if s.enemies.values().any(|e| e.bind().brain().def.is_rare()) {
-                crate::logic::enemy_ai::rare::spikes(s.zone.zone())
-            } else {
-                Vec::new()
-            };
-            let mut ticks = Vec::new();
-            // A sealed boss arena: enemies inside it don't see players outside the gate (a
-            // player who fell and respawned at the shrine outside). Otherwise a solo wipe never
-            // reset the fight: the boss kept its HP and its targets through the gate.
-            let arena = Self::sealed_arena(s);
-            let inside = |p: V2| arena.is_none_or(|a| a.inside(p));
-            let (in_targets, in_air): (Vec<V2>, Vec<bool>) = targets
-                .iter()
-                .zip(airborne.iter())
-                .filter(|(t, _)| inside(**t))
-                .map(|(t, a)| (*t, *a))
-                .unzip();
-            // Lures: enemies near a decoy chase it instead of the players.
-            let mut decoys = s.kit.decoys();
-            decoys.extend(Self::named_lures(s));
-            for (id, e) in s.enemies.iter_mut() {
-                let (feet, speed, big) = {
-                    let e = e.bind();
-                    let d = e.brain().def;
-                    let big = d.is_boss() || d.is_mini();
-                    (e.feet(), e.statuses.speed_mul(), big)
-                };
-                let lured: Vec<V2> = decoys
-                    .iter()
-                    .filter(|d| d.pulls(feet) && !(d.small && big))
-                    .map(|d| d.pos)
-                    .take(1)
-                    .collect();
-                let (aim, air): (&[V2], &[bool]) = if !lured.is_empty() {
-                    (&lured, &[])
-                } else if arena.is_some_and(|a| a.inside(feet)) {
-                    (&in_targets, &in_air)
-                } else {
-                    (&targets, &airborne)
-                };
-                let near = |a: &V2, b: &V2| (a.x - feet.x).abs().total_cmp(&(b.x - feet.x).abs());
-                let mender = {
-                    let e = e.bind();
-                    let d = e.brain().def;
-                    (d.archetype == crate::logic::enemy_ai::Archetype::Mender)
-                        .then_some(d.ai.heal_range)
-                };
-                let (partner, wounded) = if let Some(range) = mender {
-                    let close = |p: &V2, r: f32| (*p - feet).length() <= r;
-                    (
-                        patients
-                            .iter()
-                            .map(|(p, _)| *p)
-                            .filter(|p| close(p, range * 2.0))
-                            .min_by(near),
-                        patients.iter().any(|(p, hurt)| *hurt && close(p, range)),
-                    )
-                } else {
-                    let p = wardens
-                        .iter()
-                        .filter(|(wid, _)| wid != id)
-                        .map(|(_, p)| *p)
-                        .min_by(near);
-                    (p, false)
-                };
-                let (ties, looks) = {
-                    let e = e.bind();
-                    let d = e.brain().def;
-                    (d.archetype == Archetype::Splicer, d.needs_footing())
-                };
-                // (One line on a foe is enough: another splicer looks for someone else.)
-                let allies: Vec<(u32, V2)> = if ties {
-                    tieable
-                        .iter()
-                        .copied()
-                        .filter(|(a, _)| !lines.iter().any(|(by, to)| by != id && to == a))
-                        .collect()
-                } else {
-                    Vec::new()
-                };
-                let own = e.bind().brain().def.own();
-                let water = (own == crate::logic::enemy_ai::defs::Own::Tide)
-                    .then(|| s.zone.props.as_ref()?.tide_at(feet, s.zone.clock))
-                    .flatten();
-                let around = Around {
-                    partner,
-                    wounded,
-                    allies: &allies,
-                    footing: looks.then_some(footing),
-                    hazards: &hazards,
-                    water,
-                    bounds: Some(bounds),
-                };
-                // Chill slows everything the enemy does (haste quickens it).
-                let mut e = e.bind_mut();
-                e.set_windups(windups);
-                let t = e.simulate(dt * speed, aim, air, &around, n);
-                drop(e);
-                if !t.is_empty() {
-                    ticks.push((*id, t));
-                }
-            }
-            for (id, t) in ticks {
-                if t.returned {
-                    let feet = s.enemies[&id].bind().feet();
-                    s.combat.fx.bind_mut().enemy_spawn(feet);
-                }
-                if t.respawned {
-                    let feet = s.enemies[&id].bind().feet();
-                    // Its next death is a new kill.
-                    s.combat.rewarded.remove(&id);
-                    self.forget_hits(s, Some(id));
-                    self.enc_on_respawn(s, id);
-                    audio::play_at(ev::ENEMY_SPAWNED, feet);
-                    s.combat.fx.bind_mut().enemy_spawn(feet);
-                }
-                self.enc_enemy_events(s, id, t.events);
-            }
-        } else {
-            for e in s.enemies.values_mut() {
-                e.bind_mut().puppet(now, dt);
-            }
+        self.own_hits_tick(s, now);
+        for e in s.enemies.values_mut() {
+            e.bind_mut().show(now, dt);
         }
         self.enc_links(s, dt);
         self.assist_log(s);
         let active = s.enemies.values().filter(|e| e.bind().alive()).count() as u32;
         crate::logic::perf::update_scene(|sc| sc.enemies_active = active);
-    }
-
-    /// Applies an entity snapshot from the authority (puppets only).
-    pub(super) fn combat_apply_entity_states(
-        &mut self,
-        s: &mut Session,
-        states: &[EntityState],
-        now: f64,
-    ) {
-        for st in states {
-            self.dev_adopt_enemy(s, st);
-            self.rare_adopt(s, st);
-            let Some(e) = s.enemies.get_mut(&st.id) else {
-                continue;
-            };
-            let t = e.bind_mut().apply_state(now, st);
-            let feet = e.bind().feet();
-            if t.returned {
-                s.combat.fx.bind_mut().enemy_spawn(feet);
-            }
-            if t.respawned {
-                self.forget_hits(s, Some(st.id));
-                audio::play_at(ev::ENEMY_SPAWNED, feet);
-                s.combat.fx.bind_mut().enemy_spawn(feet);
-            }
-        }
     }
 
     /// After remote puppets: remote audio, life cycle, revive, camera, music, HUD, logging.
@@ -1237,9 +1075,7 @@ impl Game {
             }
         }
 
-        // Ledger housekeeping + periodic status log.
-        let ttl = f64::from(s.combat.tuning.coop.hit_ledger_ttl);
-        s.combat.ledger.expire(super::now_secs(), ttl);
+        // Periodic status log.
         s.combat.status_t += dt;
         if s.combat.status_t >= 2.0 {
             s.combat.status_t = 0.0;
@@ -1262,12 +1098,12 @@ impl Game {
                 })
                 .collect();
             godot_print!(
-                "[combat-status] t={:.1} auth={} scale={} kills={} ledger={} me={}/{} life={:?} enemies=[{}]",
+                "[combat-status] t={:.1} by={} scale={} kills={} unanswered={} me={}/{} life={:?} enemies=[{}]",
                 s.time,
-                s.auth_label(),
+                s.zone_by(),
                 s.combat.scale_players,
                 s.combat.kills.total,
-                s.combat.ledger.pending_len(),
+                s.combat.own.len(),
                 s.player.bind().hp,
                 s.player.bind().max_hp,
                 s.combat.vitals.life,
@@ -1321,7 +1157,6 @@ impl Game {
                 downed: s.combat.vitals.is_downed(),
                 dead: matches!(s.combat.vitals.life, crate::logic::coop::Life::Dead { .. }),
                 is_me: true,
-                authority: s.net.is_some() && s.is_authority(),
                 elsewhere: None,
                 kindle: Some(s.kit.kindle.frac()),
                 bearing: String::new(),
@@ -1340,7 +1175,6 @@ impl Game {
                 downed: st.anim == AnimState::Downed,
                 dead: st.anim == AnimState::Dead,
                 is_me: false,
-                authority: s.authority == Some(*id),
                 elsewhere: None,
                 kindle: Some(f32::from(st.kindle) / 100.0),
                 bearing: crate::logic::party::bearing(my_feet, r.feet()),
@@ -1361,7 +1195,6 @@ impl Game {
                     downed: false,
                     dead: false,
                     is_me: false,
-                    authority: false,
                     elsewhere: Some(z),
                     kindle: None,
                     bearing: String::new(),
@@ -1579,168 +1412,98 @@ impl Game {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Authority-side hit application and network handlers
+// What the zone and the others say
 // ---------------------------------------------------------------------------------------------
 
-impl Game {
-    /// Authority-local hit with no attacker swing (debug/self-test kills).
-    pub(super) fn damage_enemy(&mut self, s: &mut Session, eid: EntityId, damage: i32, knock: V2) {
-        s.combat.hit_seq = s.combat.hit_seq.wrapping_add(1);
-        let (me, seq) = (s.me(), s.combat.hit_seq);
-        self.apply_hit(s, me, Some(seq), eid, damage, false, knock);
-    }
-
-    /// Authority: applies one hit (own or relayed), broadcasts the outcome, grants kill rewards.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn apply_hit(
-        &mut self,
-        s: &mut Session,
-        attacker: PlayerId,
-        seq: Option<u32>,
-        eid: EntityId,
-        damage: i32,
-        crit: bool,
-        knock: V2,
-    ) {
-        self.apply_hit_ex(s, attacker, seq, eid, damage, crit, knock, None);
-    }
-
-    /// [`Self::apply_hit`] with a status to put on the enemy if the hit lands (not a kill).
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn apply_hit_ex(
-        &mut self,
-        s: &mut Session,
-        attacker: PlayerId,
-        seq: Option<u32>,
-        eid: EntityId,
-        damage: i32,
-        crit: bool,
-        knock: V2,
-        status: Option<HitStatus>,
-    ) {
-        if let Some(seq) = seq {
-            let (own, now) = (attacker == s.me(), s.time);
-            let c = &mut s.combat;
-            let answers = (!own).then_some(&mut c.answers);
-            if !c.ledger.admit((attacker, seq), answers, now) {
-                return;
-            }
+impl Session {
+    /// Whoever is down gets up where they are, whole: they are taken elsewhere.
+    pub(super) fn gets_up(&mut self) {
+        if self.combat.vitals.is_alive() && self.player.bind().alive() {
+            return;
         }
-        if attacker != s.me() {
+        self.combat.vitals.life = crate::logic::coop::Life::Alive;
+        {
+            let mut p = self.player.bind_mut();
+            let hp = p.max_hp;
+            p.revive_in_place(hp);
+        }
+        self.send(coop_protocol::ClientMsg::Event(GameEvent::PlayerRespawned));
+    }
+}
+
+impl Game {
+    /// A blow of ours without a swing (self-test).
+    pub(super) fn damage_enemy(&mut self, s: &mut Session, eid: EntityId, damage: i32, knock: V2) {
+        let seq = Self::next_hit_seq(s);
+        self.send_enemy_hit(s, seq, eid, damage, false, knock);
+    }
+
+    /// The zone settled a hit, ours or a friend's.
+    #[allow(clippy::too_many_arguments)]
+    fn hit_resolved(
+        &mut self,
+        s: &mut Session,
+        attacker: PlayerId,
+        seq: u32,
+        eid: EntityId,
+        damage: i32,
+        crit: bool,
+        knock: V2,
+        (hp, max_hp): (i32, i32),
+        kill_no: Option<u32>,
+    ) {
+        let (mine, online) = (attacker == s.me(), s.online());
+        if !mine {
             // Someone else hit it too (Kinship assists).
             s.skills.trainer.other_hit(eid.0);
         }
-        let (damage, struck) = self.magic_struck(s, eid, damage, status);
-        // (Damage over time, without a number, comes from nowhere.)
-        let shooter = seq.and_then(|_| {
-            self.magic_caster(s, attacker, status)
-                .or_else(|| self.shooter_at(s, attacker))
-        });
+        if online {
+            godot_print!(
+                "[combat] hit e={} by=#{}:{seq} dmg={damage} hp={hp}/{max_hp} auth=zone",
+                eid.0,
+                attacker.0
+            );
+        }
         let Some(e) = s.enemies.get_mut(&eid) else {
             return;
         };
-        let (result, damage) = e.bind_mut().take_hit(damage, knock, shooter);
-        let events = e.bind_mut().take_events();
-        let (hp, max_hp, feet, center, color, xp, kind, kind_no) = {
+        let died = e
+            .bind_mut()
+            .apply_resolved(super::now_secs(), hp, max_hp, kill_no.is_some());
+        let (feet, center, color, kind) = {
             let e = e.bind();
-            (
-                e.hp(),
-                e.max_hp(),
-                e.feet(),
-                e.center(),
-                e.body_color(),
-                e.xp(),
-                e.kind_key(),
-                e.kind(),
-            )
+            (e.feet(), e.center(), e.body_color(), e.kind_key())
         };
-        let applied = result != HitResult::Ignored;
-        let killed = result == HitResult::Killed;
-        let kill_no = if killed { s.combat.kills.next(eid) } else { 0 };
-        let me = s.me();
-        if let Some(seq) = seq {
-            s.send(coop_protocol::ClientMsg::Event(GameEvent::HitResolved {
-                attacker,
-                seq,
-                entity: eid,
-                applied,
+        if seq == 0 {
+            // Harm of a status: nobody has shown it yet, and nobody struck.
+            let fb = &s.combat.tuning.feedback;
+            s.combat.fx.bind_mut().damage_number(
+                center - V2::new(0.0, 10.0),
                 damage,
-                crit,
-                knockback: knock.arr(),
-                hp,
-                max_hp,
-                killed,
-                kill_no,
-            }));
-        }
-        if !applied {
-            return;
-        }
-        // Hits can trigger boss moments (stagger, next phase).
-        self.enc_enemy_events(s, eid, events);
-        godot_print!(
-            "[combat] hit e={} by=#{}:{} dmg={damage} hp={hp}/{max_hp} auth={}",
-            eid.0,
-            attacker.0,
-            seq.unwrap_or(0),
-            s.auth_label()
-        );
-        if attacker != me {
+                false,
+                false,
+                fb.damage_number_life * 0.7,
+                fb.damage_number_rise,
+            );
+        } else if mine {
+            s.combat.last_fight_t = s.time;
+        } else {
             self.remote_hit_feedback(s, attacker, eid, damage, crit, knock);
         }
-        if struck && matches!(result, HitResult::Damaged | HitResult::Killed) {
-            self.magic_strike_out(s, eid, attacker);
-        }
-        if let Some(st) = status
-            && !killed
-            && let Some(st) = self.magic_limn(s, eid, st, attacker, result)
-        {
-            self.kit_apply_enemy_status(s, eid, st, attacker);
-        }
-        if killed {
+        let Some(kill_no) = kill_no.filter(|n| s.combat.kills.observe(eid, *n)) else {
+            return;
+        };
+        if online {
             godot_print!(
-                "[combat] kill e={} n={kill_no} by=#{} max={max_hp} k={kind} auth={}",
+                "[combat] kill e={} n={kill_no} by=#{} max={max_hp} k={kind} auth=zone",
                 eid.0,
-                attacker.0,
-                s.auth_label()
+                attacker.0
             );
-            self.enemy_death_feedback(s, feet, center, color, attacker == me);
-            let seed = s.rng.next_u32();
-            s.send(coop_protocol::ClientMsg::Event(GameEvent::EntityDied {
-                entity: eid,
-                pos: feet.arr(),
-                xp,
-                seed,
-                kind: kind_no,
-            }));
-            self.enc_on_kill(s, eid);
-            self.enc_kill_rewards(s, eid, xp, feet);
         }
-    }
-
-    /// Where a player stands who wields a ranged weapon or a focus, and which (`None`: any other weapon,
-    /// unknown).
-    fn shooter_at(
-        &self,
-        s: &Session,
-        id: PlayerId,
-    ) -> Option<(V2, crate::logic::stats::WeaponClass)> {
-        if id == s.me() {
-            let class = self.weapon_class().filter(|c| c.is_far())?;
-            return Some((s.player.bind().feet(), class));
+        // (One that went down by our count has had its death.)
+        if died {
+            self.enemy_death_feedback(s, feet, center, color, mine);
         }
-        let r = s.remotes.get(&id)?.bind();
-        // (By the look in their hand; one they hide shows while it aims.)
-        let look = r
-            .appearance
-            .get(coop_protocol::Slot::Weapon)
-            .and_then(|p| crate::logic::cosmetic_catalog::weapon_variant_class(p.id))
-            .filter(|c| c.is_far());
-        let class = look.or_else(|| {
-            let aim = r.last_state().map_or(0, |st| st.aim);
-            (aim != 0).then(|| crate::logic::ranged::pose_class(aim))
-        })?;
-        Some((r.feet(), class))
     }
 
     fn enemy_death_feedback(
@@ -1805,96 +1568,17 @@ impl Game {
     }
 
     /// Test hook `--wait-for-party=N`: fewer than N players share our zone. The clocks of
-    /// `--hold-hits-after`, `--zone-hop-after` and `--pull-levers-after` stand still until then.
+    /// `--zone-hop-after` and `--pull-levers-after` stand still until then.
     pub(super) fn party_missing(&self, s: &Session) -> bool {
         self.opts
             .wait_for_party
             .is_some_and(|n| s.remotes.len() + 1 < n)
     }
 
-    /// Test hook `--hold-hits-after=T`: the authority sits on other players' hits (never
-    /// resolving them) from T, and leaves the world 0.6 s after the first.
-    fn combat_holding_hits(&mut self, s: &mut Session, from: PlayerId, seq: u32) -> bool {
-        let Some(t) = self.opts.hold_hits_after else {
-            return false;
-        };
-        if !s.is_authority() || s.time < t {
-            return false;
-        }
-        godot_print!("[combat] test hook: holding hit #{}:{seq}", from.0);
-        HELD_HITS.with(|h| h.set(h.get() + 1));
-        HELD_FIRST.with(|h| {
-            if h.get() < 0.0 {
-                h.set(s.time);
-            }
-        });
-        true
-    }
-
-    /// Test hook: leave the world soon after the first held hit (well inside the ledger's
-    /// time-to-live, as when an authority quits or crashes between a hit and its ack).
-    pub(super) fn combat_hold_hits_tick(&mut self, s: &mut Session, dt: f32) {
-        let first = HELD_FIRST.with(std::cell::Cell::get);
-        if first < 0.0
-            && self.party_missing(s)
-            && let Some(t) = &mut self.opts.hold_hits_after
-        {
-            *t += dt;
-        }
-        if let Some(t) = self.opts.hold_hits_after
-            && ((first >= 0.0 && s.time >= first + 0.6) || s.time >= t + 30.0)
-            && s.net.is_some()
-        {
-            godot_print!("[combat] test hook: leaving with held hits");
-            self.opts.hold_hits_after = None;
-            self.rpg.quit_requested = true;
-        }
-    }
-
-    /// We just became the authority (migration or lost connection): replay un-acked hits.
-    pub(super) fn combat_on_authority(&mut self, s: &mut Session) {
-        let replay = s.combat.ledger.take_for_replay();
-        godot_print!(
-            "[combat] took over authority: replaying {} pending hit(s); scaled for {}",
-            replay.len(),
-            s.combat.scale_players
-        );
-        // What we continue from (the smoke stages compare it with the old authority's view).
-        let mut dead: Vec<u32> = s
-            .enemies
-            .iter()
-            .filter(|(_, e)| !e.bind().alive())
-            .map(|(id, _)| id.0)
-            .collect();
-        dead.sort_unstable();
-        let dead: Vec<String> = dead.iter().map(u32::to_string).collect();
-        godot_print!("[combat] took over: dead=[{}]", dead.join(","));
-        for h in replay {
-            let alive = s.enemies.get(&h.entity).is_some_and(|e| e.bind().alive());
-            // One line per replayed hit (the smoke stage checks each in-flight hit is
-            // processed exactly once: applied, or ignored because its enemy is down).
-            godot_print!(
-                "[combat] replay #{}:{} e={} enemy_alive={alive}",
-                h.attacker.0,
-                h.seq,
-                h.entity.0
-            );
-            self.apply_hit_ex(
-                s,
-                h.attacker,
-                Some(h.seq),
-                h.entity,
-                h.damage,
-                h.crit,
-                V2::from_arr(h.knockback),
-                h.status,
-            );
-        }
-    }
-
     /// We changed zone: hits, kill numbers, scaling and revive state belonged to the old one.
     pub(super) fn combat_zone_reset(&mut self, s: &mut Session) {
-        s.combat.ledger = HitLedger::default();
+        s.combat.own.zone_left();
+        s.combat.held = None;
         s.combat.kills = KillBook::default();
         s.combat.scale_players = 1;
         self.enc_zone_reset(s);
@@ -1945,15 +1629,8 @@ impl Game {
         self.challenges_unmark(eid);
     }
 
-    pub(super) fn combat_on_player_joined(&mut self, s: &mut Session) {
+    pub(super) fn combat_on_player_joined(&mut self) {
         audio::play(ev::JOINED);
-        // Said on a change of the number too, but one may leave and another come between two
-        // ticks (somebody who reconnects): the number stays, and who came doesn't know it.
-        if s.is_authority() {
-            s.send(coop_protocol::ClientMsg::Event(GameEvent::EnemyScale {
-                players: s.player_count().min(255) as u8,
-            }));
-        }
     }
 
     pub(super) fn combat_end(&mut self, s: &mut Session) {
@@ -1985,83 +1662,6 @@ impl Game {
                     s.combat.fx.bind_mut().slash(feet, dir, weapon, tint);
                 }
             }
-            GameEvent::EntityHit {
-                seq,
-                entity,
-                damage,
-                crit,
-                knockback,
-            } => {
-                if self.combat_holding_hits(s, from, seq) {
-                    return;
-                }
-                if s.is_authority() {
-                    self.apply_hit(
-                        s,
-                        from,
-                        Some(seq),
-                        entity,
-                        damage,
-                        crit,
-                        V2::from_arr(knockback),
-                    );
-                } else {
-                    s.combat.ledger.record(PendingHit {
-                        attacker: from,
-                        seq,
-                        entity,
-                        damage,
-                        crit,
-                        knockback,
-                        status: None,
-                        t: super::now_secs(),
-                    });
-                }
-            }
-            GameEvent::EntityHitStatus {
-                seq,
-                entity,
-                damage,
-                crit,
-                knockback,
-                status,
-                secs,
-                power,
-                stacks,
-            } => {
-                let st = HitStatus {
-                    status,
-                    secs,
-                    power,
-                    stacks,
-                };
-                if self.combat_holding_hits(s, from, seq) {
-                    return;
-                }
-                if s.is_authority() {
-                    self.apply_hit_ex(
-                        s,
-                        from,
-                        Some(seq),
-                        entity,
-                        damage,
-                        crit,
-                        V2::from_arr(knockback),
-                        Some(st),
-                    );
-                } else {
-                    s.combat.ledger.record(PendingHit {
-                        attacker: from,
-                        seq,
-                        entity,
-                        damage,
-                        crit,
-                        knockback,
-                        status: Some(st),
-                        t: super::now_secs(),
-                    });
-                }
-            }
             GameEvent::AbilityCast { .. }
             | GameEvent::AbilityCancelled { .. }
             | GameEvent::SupportPulse { .. }
@@ -2079,69 +1679,28 @@ impl Game {
                 killed,
                 kill_no,
             } => {
-                s.combat.ledger.ack((attacker, seq));
-                if !applied || s.is_authority() {
-                    return;
+                if attacker == s.me() {
+                    s.combat.own.answered(seq);
                 }
-                let me = s.me();
-                if attacker != me {
-                    s.skills.trainer.other_hit(entity.0);
-                }
-                godot_print!(
-                    "[combat] hit e={} by=#{}:{seq} dmg={damage} hp={hp}/{max_hp} auth=#{}",
-                    entity.0,
-                    attacker.0,
-                    from.0
-                );
-                let now = super::now_secs();
-                let Some(e) = s.enemies.get_mut(&entity) else {
-                    return;
-                };
-                e.bind_mut().apply_resolved(now, hp, max_hp, killed);
-                let (feet, center, color) = {
-                    let e = e.bind();
-                    (e.feet(), e.center(), e.body_color())
-                };
-                if attacker != me {
-                    self.remote_hit_feedback(
-                        s,
-                        attacker,
-                        entity,
-                        damage,
-                        crit,
-                        V2::from_arr(knockback),
-                    );
-                } else {
-                    s.combat.last_fight_t = s.time;
-                }
-                if killed && s.combat.kills.observe(entity, kill_no) {
-                    let kind = s.enemies.get(&entity).map_or("?", |e| e.bind().kind_key());
-                    godot_print!(
-                        "[combat] kill e={} n={kill_no} by=#{} max={max_hp} k={kind} auth=#{}",
-                        entity.0,
-                        attacker.0,
-                        from.0
-                    );
-                    self.enemy_death_feedback(s, feet, center, color, attacker == me);
+                if applied {
+                    let (knock, hp) = (V2::from_arr(knockback), (hp, max_hp));
+                    let kill = killed.then_some(kill_no);
+                    self.hit_resolved(s, attacker, seq, entity, damage, crit, knock, hp, kill);
                 }
             }
             GameEvent::EnemyScale { players } => {
-                if s.is_authority() {
-                    return;
-                }
-                s.combat.scale_players = u32::from(players).max(1);
-                let n = s.combat.scale_players;
+                let n = u32::from(players).max(1);
+                let was = std::mem::replace(&mut s.combat.scale_players, n);
                 for e in s.enemies.values_mut() {
+                    // (By as much as the others, whatever made it tougher than its kind.)
                     let base = e.bind().base_max_hp();
-                    let max = scaled_max_hp(base, n, &s.combat.tuning.coop);
-                    e.bind_mut().set_display_max(max);
+                    let of = |n| i64::from(scaled_max_hp(base, n, &s.combat.tuning.coop).max(1));
+                    let max = i64::from(e.bind().max_hp()) * of(n) / of(was);
+                    e.bind_mut()
+                        .set_display_max(max.clamp(1, i64::from(i32::MAX)) as i32);
                 }
-                godot_print!("[combat] authority scaled enemies for {n} players");
-            }
-            GameEvent::EnemyAttack { entity, .. } => {
-                // Pre-v4 telegraph (kept for completeness): a short generic warning.
-                if let Some(e) = s.enemies.get_mut(&entity) {
-                    e.bind_mut().telegraph(0.38);
+                if s.online() {
+                    godot_print!("[combat] the zone scaled enemies for {n} players");
                 }
             }
             GameEvent::ProjectileGone { by, seq, struck } => {

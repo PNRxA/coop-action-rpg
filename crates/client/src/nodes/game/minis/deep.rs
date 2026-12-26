@@ -30,9 +30,6 @@ const HEAVY_SECS: f32 = 4.0;
 const HEARD: f32 = 360.0;
 const GLINT_HEARD: f32 = 180.0;
 
-/// An anchor another client strikes this long after it left our own air still trips her (s).
-const LATE: f32 = 0.5;
-
 /// Something drawn on a player for a while; gone with this.
 struct Worn(Gd<Node2D>);
 
@@ -86,8 +83,6 @@ pub struct State {
     bubble: Option<Bubble>,
     /// The others'.
     theirs: BTreeMap<PlayerId, Bubble>,
-    /// Authority: anchors of a moment ago, whose they were and how long they still count.
-    anchors: BTreeMap<ShotKey, (EntityId, f32)>,
     /// Attack was pressed since the last tick (a bubble holds the swing itself back).
     lashed: bool,
     heavy: f32,
@@ -146,7 +141,7 @@ impl Game {
     pub(super) fn minis_deep_tick(&mut self, s: &mut Session, dt: f32) {
         self.mini_bubbles(s, dt);
         self.mini_mortar(s, dt);
-        Self::mini_anchors(s, dt);
+        Self::mini_anchors(s);
         Self::mini_tides(s);
         Self::rare_sounds(s, dt);
     }
@@ -227,7 +222,7 @@ impl Game {
     }
 
     /// Another client says that a shot is gone (before it goes here): the bubble that landed on somebody
-    /// closes round them, and an anchor they still saw in the air when they struck it counts.
+    /// closes round them.
     pub(in crate::nodes::game) fn minis_shot_gone(
         s: &mut Session,
         from: PlayerId,
@@ -235,12 +230,8 @@ impl Game {
         struck: bool,
     ) {
         let kind = s.enc.shots.get(key).map(|x| x.p.kind);
-        if struck {
-            let late = s.minis.deep.anchors.remove(key);
-            if let (None, Some((owner, _))) = (kind, late) {
-                Self::minis_shot_struck(s, owner, projectile_id(ANCHOR));
-            }
-        } else if kind == Some(projectile_id(BUBBLE))
+        if !struck
+            && kind == Some(projectile_id(BUBBLE))
             && let Some(r) = s.remotes.get(&from)
         {
             let mut who = r.clone().upcast::<Node2D>();
@@ -271,12 +262,8 @@ impl Game {
 
     /// The Figurehead's anchor is a shot, so that a slash meets it; once she has it back in her fist (or
     /// it bit), what is left of it in the air or on the floor goes, on every client alike.
-    fn mini_anchors(s: &mut Session, dt: f32) {
+    fn mini_anchors(s: &mut Session) {
         let kind = projectile_id(ANCHOR);
-        s.minis.deep.anchors.retain(|_, (_, left)| {
-            *left -= dt;
-            *left > 0.0
-        });
         for k in s.enc.shots.keys() {
             let Some(sh) = s.enc.shots.get(&k).filter(|sh| sh.p.kind == kind) else {
                 continue;
@@ -286,9 +273,6 @@ impl Game {
                 let b = e.brain();
                 b.alive() && at_it(b) && (b.r == 0 || sh.p.vel == V2::ZERO)
             });
-            if !sh.p.friendly {
-                s.minis.deep.anchors.insert(k, (sh.owner, LATE));
-            }
             // (Young ones may be ahead of the state that throws them.)
             if !holds && sh.p.age > 0.3 && !sh.p.friendly {
                 s.enc.shots.remove(&k);

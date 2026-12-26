@@ -693,19 +693,10 @@ impl Game {
         let home = s.enemies[&id].bind().brain().home;
         let feet = places::beside_boss(zone, home, gate);
         s.player.bind_mut().teleport(feet);
-        s.enemies[&id].clone().bind_mut().before_phase(phase);
-        self.damage_enemy(s, id, 1, V2::ZERO);
+        self.dev_asks_zone(s, format!("phase {phase}"));
         if phase > 1 {
             // (It calls its helpers when it pleases: one of each kind is there at once.)
-            let mut kinds = Vec::new();
-            for e in s.enemies.values_mut() {
-                let mut e = e.bind_mut();
-                if e.brain().summon_only && !e.alive() && !kinds.contains(&e.kind()) {
-                    kinds.push(e.kind());
-                    let home = e.brain().home;
-                    e.activate(home);
-                }
-            }
+            self.dev_asks_zone(s, "helpers".to_owned());
         }
         self.contrast.fight = Some(phase);
         self.contrast.phase = Phase::Fight(0, 0);
@@ -809,6 +800,7 @@ impl Game {
             r.queue_free();
         }
         s.enc.shots.clear();
+        s.enc.kept_shots.clear();
         s.combat.fx.set_visible(true);
         if let Some(phase) = self.contrast.fights.pop() {
             return self.contrast_wake(s, phase);

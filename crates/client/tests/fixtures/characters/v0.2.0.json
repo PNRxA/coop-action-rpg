@@ -1,0 +1,698 @@
+{
+  "version": 5,
+  "character": {
+    "name": "Ada",
+    "appearance": {
+      "skin": {
+        "r": 224,
+        "g": 172,
+        "b": 130,
+        "a": 255
+      },
+      "parts": [
+        [
+          "Body",
+          {
+            "id": 1,
+            "tint": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ],
+        [
+          "Bottom",
+          {
+            "id": 1,
+            "tint": {
+              "r": 60,
+              "g": 60,
+              "b": 70,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ],
+        [
+          "Top",
+          {
+            "id": 1,
+            "tint": {
+              "r": 60,
+              "g": 110,
+              "b": 170,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ],
+        [
+          "Face",
+          {
+            "id": 1,
+            "tint": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ],
+        [
+          "Hair",
+          {
+            "id": 1,
+            "tint": {
+              "r": 70,
+              "g": 45,
+              "b": 30,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ],
+        [
+          "Weapon",
+          {
+            "id": 1,
+            "tint": {
+              "r": 200,
+              "g": 200,
+              "b": 210,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ],
+        [
+          "Mouth",
+          {
+            "id": 1,
+            "tint": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 255
+            },
+            "dye2": null,
+            "dye3": null,
+            "pattern": 0
+          }
+        ]
+      ],
+      "v": 1,
+      "style": {
+        "stance": 0,
+        "companion": 2,
+        "companion_name": "",
+        "badge": 0,
+        "plate": 0,
+        "companion_colour": 0,
+        "companion_wears": 0,
+        "companion_bond": 1
+      }
+    },
+    "skills": {
+      "xp": {
+        "anvilwork": 52804,
+        "barkhide": 949489,
+        "emberlore": 949489,
+        "gleaning": 52804,
+        "haggling": 52804,
+        "kinship": 52804,
+        "stride": 510775,
+        "tending": 52804,
+        "thornblade": 949489,
+        "vaulting": 510775,
+        "wayfaring": 53254
+      },
+      "trees": {
+        "anvilwork": {
+          "bellows": 3,
+          "careful_hands": 3,
+          "flux": 3,
+          "masters_eye": 1,
+          "thrifty": 1
+        },
+        "barkhide": {
+          "bark_reflex": 1,
+          "bracing": 3,
+          "hardy": 3,
+          "heartwood": 3,
+          "iron_bark": 4,
+          "stalwart": 4,
+          "thick_skin": 3,
+          "thornhide": 1
+        },
+        "emberlore": {
+          "barkward": 1,
+          "cinder_bolt": 1,
+          "deep_kindle": 4,
+          "frugal_flame": 2,
+          "glare_lure": 1,
+          "kindled_power": 5,
+          "rootquake": 1,
+          "spark_gatherer": 4,
+          "swift_rites": 3,
+          "wisp_step": 1
+        },
+        "gleaning": {
+          "coin_sense": 3,
+          "forager": 3,
+          "keen_nose": 3,
+          "lucky_find": 1,
+          "pocket_lint": 1
+        },
+        "haggling": {
+          "appraiser": 3,
+          "back_room": 1,
+          "hard_bargain": 1,
+          "regular": 3,
+          "smooth_talk": 3
+        },
+        "kinship": {
+          "quickening_chime": 1,
+          "rallying_presence": 1,
+          "shoulder_to_shoulder": 3,
+          "steadfast_ally": 3,
+          "warm_company": 3
+        },
+        "stride": {
+          "dashing_spark": 1,
+          "fleet": 4,
+          "ground_eater": 4,
+          "light_feet": 3,
+          "quick_recovery": 3,
+          "runners_heart": 3,
+          "second_wind": 1,
+          "sure_stride": 3
+        },
+        "tending": {
+          "gentle_ember": 1,
+          "lantern_pulse": 1,
+          "quick_kneel": 3,
+          "tonic_lore": 3,
+          "warm_hands": 3
+        },
+        "thornblade": {
+          "thornblade_combo": 1,
+          "thornblade_edge": 3,
+          "thornblade_eye": 3,
+          "thornblade_form": 3,
+          "thornblade_grip": 3,
+          "thornblade_reach": 4,
+          "thornblade_speed": 4,
+          "thornblade_xa": 1
+        },
+        "vaulting": {
+          "acrobat": 5,
+          "air_step": 3,
+          "light_landing": 3,
+          "mossgrip": 1,
+          "pogo_sense": 4,
+          "twin_gust": 1,
+          "updraft": 1,
+          "wind_catch": 4
+        },
+        "wayfaring": {
+          "lantern_map": 1,
+          "old_roads": 3,
+          "surefoot": 3,
+          "trailwise": 3,
+          "wanderers_stride": 1
+        }
+      },
+      "last": "wayfaring"
+    },
+    "coins": 4321,
+    "bag": [
+      {
+        "def": 901,
+        "rarity": "Common",
+        "ilvl": 1,
+        "count": 7
+      },
+      {
+        "def": 101,
+        "rarity": "Uncommon",
+        "ilvl": 26,
+        "affixes": [
+          {
+            "stat": "DashCooldown",
+            "value": 24
+          }
+        ],
+        "count": 1
+      },
+      {
+        "def": 955,
+        "rarity": "Common",
+        "ilvl": 1,
+        "count": 30
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "equipment": {
+      "Weapon": {
+        "def": 108,
+        "rarity": "Legendary",
+        "ilvl": 40,
+        "affixes": [
+          {
+            "stat": "Defence",
+            "value": 17
+          },
+          {
+            "stat": "MaxHp",
+            "value": 73
+          },
+          {
+            "stat": "DashCooldown",
+            "value": 70
+          }
+        ],
+        "count": 1
+      },
+      "Head": {
+        "def": 201,
+        "rarity": "Uncommon",
+        "ilvl": 26,
+        "affixes": [
+          {
+            "stat": "DashCooldown",
+            "value": 24
+          }
+        ],
+        "count": 1
+      },
+      "Body": {
+        "def": 301,
+        "rarity": "Uncommon",
+        "ilvl": 26,
+        "affixes": [
+          {
+            "stat": "DashCooldown",
+            "value": 24
+          }
+        ],
+        "count": 1
+      },
+      "Legs": {
+        "def": 401,
+        "rarity": "Uncommon",
+        "ilvl": 26,
+        "affixes": [
+          {
+            "stat": "DashCooldown",
+            "value": 24
+          }
+        ],
+        "count": 1
+      }
+    },
+    "wardrobe": {},
+    "owned_looks": [
+      [
+        "Cape",
+        11
+      ],
+      [
+        "Cape",
+        12
+      ],
+      [
+        "Bottom",
+        1
+      ],
+      [
+        "Bottom",
+        27
+      ],
+      [
+        "Bottom",
+        28
+      ],
+      [
+        "Top",
+        1
+      ],
+      [
+        "Top",
+        22
+      ],
+      [
+        "Top",
+        37
+      ],
+      [
+        "Top",
+        38
+      ],
+      [
+        "Top",
+        39
+      ],
+      [
+        "Headgear",
+        17
+      ],
+      [
+        "Headgear",
+        22
+      ],
+      [
+        "Headgear",
+        29
+      ],
+      [
+        "Headgear",
+        31
+      ],
+      [
+        "Headgear",
+        34
+      ],
+      [
+        "Headgear",
+        35
+      ],
+      [
+        "Headgear",
+        37
+      ],
+      [
+        "Headgear",
+        38
+      ],
+      [
+        "Weapon",
+        1
+      ],
+      [
+        "Weapon",
+        8
+      ],
+      [
+        "Weapon",
+        9
+      ],
+      [
+        "FaceAcc",
+        4
+      ],
+      [
+        "Hip",
+        5
+      ],
+      [
+        "Hip",
+        13
+      ]
+    ],
+    "dyes": {},
+    "dye_ext": {},
+    "econ": {
+      "title": null,
+      "buyback": [],
+      "shop_day": 0,
+      "shop_bought": [],
+      "bounties": [],
+      "bounty_day": 0,
+      "bounties_taken": [],
+      "haggle_debt": 0,
+      "bought": []
+    },
+    "bosses_defeated": [
+      "colossus"
+    ],
+    "kit": {
+      "learned": [
+        "cinder_bolt",
+        "gyre_cut",
+        "moonhook"
+      ],
+      "bar": [
+        "gyre_cut",
+        "cinder_bolt",
+        "moonhook"
+      ],
+      "relics": [
+        {
+          "def": 710,
+          "rarity": "Rare",
+          "ilvl": 1,
+          "count": 1
+        },
+        {
+          "def": 712,
+          "rarity": "Uncommon",
+          "ilvl": 1,
+          "count": 1
+        },
+        {
+          "def": 714,
+          "rarity": "Rare",
+          "ilvl": 1,
+          "count": 1
+        },
+        {
+          "def": 701,
+          "rarity": "Uncommon",
+          "ilvl": 1,
+          "count": 1
+        }
+      ],
+      "moves": {
+        "wall_jump": false,
+        "double_jump": false
+      }
+    },
+    "quests": {
+      "started": true,
+      "active": {
+        "shardcrown": {
+          "step": 1,
+          "counts": [
+            0
+          ],
+          "failed": false
+        }
+      },
+      "done": [
+        "down_the_hollow",
+        "first_light",
+        "glimmer_and_grief",
+        "hammer_proof",
+        "kindred_flames",
+        "lost_lines",
+        "moss_and_teeth",
+        "the_dimming"
+      ],
+      "flags": [
+        "fen_rescued",
+        "tamsin_rescued"
+      ],
+      "tracked": "shardcrown",
+      "talked": {},
+      "training_weapon": null
+    },
+    "prof": {
+      "harvested": {},
+      "cycles": {},
+      "gathered": {},
+      "crafted": {}
+    },
+    "coop": {
+      "trades": [],
+      "events": {
+        "paid": [],
+        "current": null
+      },
+      "id": 0,
+      "custody": {
+        "open": [],
+        "saved": [],
+        "owed": []
+      }
+    },
+    "sounding": {
+      "best": 0,
+      "week": 0,
+      "week_best": 0,
+      "paid": [
+        0,
+        0,
+        0
+      ],
+      "runs": []
+    },
+    "hints": {
+      "seen": [
+        "companion_met"
+      ]
+    },
+    "trials": {
+      "seals": 0,
+      "bests": {},
+      "day": 0,
+      "today": 0,
+      "featured_week": null,
+      "paid": []
+    },
+    "lodging": {
+      "owned": {
+        "colossus_core": 1
+      },
+      "claimed": [
+        "colossus_core"
+      ],
+      "room": {
+        "items": [
+          {
+            "key": "straw_cot",
+            "x": 26,
+            "y": 0,
+            "flags": 0,
+            "shown": [],
+            "text": ""
+          },
+          {
+            "key": "pine_crate",
+            "x": 34,
+            "y": 0,
+            "flags": 0,
+            "shown": [],
+            "text": ""
+          },
+          {
+            "key": "tallow_lamp",
+            "x": 34,
+            "y": 2,
+            "flags": 0,
+            "shown": [],
+            "text": ""
+          },
+          {
+            "key": "plain_stool",
+            "x": 40,
+            "y": 0,
+            "flags": 0,
+            "shown": [],
+            "text": ""
+          }
+        ],
+        "wall": 0,
+        "floor": 0,
+        "mood": 0,
+        "music": 0
+      },
+      "door": 0,
+      "book": [],
+      "admire": {
+        "day": 0,
+        "given": [],
+        "received": [],
+        "earlier": {}
+      },
+      "rev": 0,
+      "visited": false
+    },
+    "challenges": {
+      "daily": [],
+      "weekly": []
+    },
+    "music": {
+      "instruments": [],
+      "sheets": [],
+      "learned": [],
+      "last": "",
+      "full": false,
+      "own": [],
+      "waiting": [],
+      "made": 0
+    },
+    "minis_beaten": {},
+    "minis_met": [],
+    "minis_owed": [],
+    "toll_held": 0,
+    "ledger": {
+      "who": 7191403679410750696,
+      "account": 16576388601160434661,
+      "last": 2,
+      "moves": [
+        {
+          "at": 1,
+          "who": 7191403679410750696,
+          "prev": 0,
+          "purse": 270,
+          "unlocks": [
+            "milestone:combat_10",
+            "milestone:combat_25",
+            "milestone:skill_10",
+            "milestone:skill_25",
+            "milestone:total_150",
+            "milestone:total_60",
+            "title:adept",
+            "title:hearthguard",
+            "title:many_hands"
+          ]
+        },
+        {
+          "at": 2,
+          "who": 7191403679410750696,
+          "prev": 1,
+          "unlocks": [
+            "dye:gloam",
+            "milestone:looks_12",
+            "milestone:looks_20",
+            "title:dapper"
+          ]
+        }
+      ]
+    }
+  }
+}

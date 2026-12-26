@@ -1,5 +1,5 @@
 //! Interest management (protocol v13): what each recipient in a zone needs of the zone's
-//! snapshots. Routing decisions only (the relay still never looks at gameplay):
+//! snapshots. Routing decisions only:
 //!
 //! - **Player states** are relayed at the full 20 Hz between players near each other. A player
 //!   far from the recipient (off their screen by a margin) is relayed at most every
@@ -253,7 +253,7 @@ mod tests {
         let first = entities_for_member(&live, &stored, v, &mut seen).unwrap();
         assert_eq!(first.iter().map(|e| e.id.0).collect::<Vec<_>>(), vec![0]);
         // The recipient teleports next to the dead one: it gets the remembered (dead) state
-        // with the next snapshot even though the authority left it out.
+        // with the next snapshot even though that one leaves it out.
         let v = Some([3050.0, 100.0]);
         let next = entities_for_member(&live, &stored, v, &mut seen).unwrap();
         let mut ids: Vec<u32> = next.iter().map(|e| e.id.0).collect();

@@ -1,12 +1,10 @@
 //! Darker worlds in play (docs/DUSK.md; the rules in `logic/dusk.rs`): the page where the world's owner
-//! sets how dark it is, what changes in the zone one stands in when that happens, the dark elites'
-//! doings, and the dark that falls in a boss's arena.
+//! sets how dark it is, and what changes in the zone one stands in when that happens. (What the dark does in
+//! a zone, the zone does: `coop_sim::zone_sim`.)
 //!
 //! The step reaches a client in the `Welcome` and in `ServerMsg::Dusk`, alone from the character's save.
-//! Everybody builds the zone's foes anew at once; the zone's authority then rolls and sends them, as for a
-//! zone nobody had been in.
-
-use std::collections::HashMap;
+//! Everybody builds the zone's foes anew at once; the zone rolls them and tells, as for one nobody had been
+//! in.
 
 use coop_protocol::{ClientMsg, DuskRefusal, EntityId, RejectReason, ServerMsg};
 use godot::prelude::*;
@@ -14,8 +12,8 @@ use godot::prelude::*;
 use super::station::{Act, Entry, Key, Screen};
 use super::{Game, Session};
 use crate::logic::audio::ev;
-use crate::logic::dusk::{self, Falls, Strength};
-use crate::logic::enemy_ai::{Elite, Mode, projectile_id};
+use crate::logic::dusk::{self, Strength};
+use crate::logic::enemy_ai::Elite;
 use crate::logic::math::V2;
 use crate::logic::party;
 use crate::net::NetEvent;
@@ -26,9 +24,6 @@ const STORY_ENDS: &str = "counterpoise";
 
 #[derive(Default)]
 pub(super) struct DuskSession {
-    falls: Falls,
-    /// Smouldering elites: seconds to the next flame, and where the last one burns.
-    flames: HashMap<EntityId, (f32, V2)>,
     /// What we last told the server (`ClientMsg::Fighting`).
     fighting: bool,
     look_t: f32,
@@ -83,34 +78,33 @@ impl Game {
             return;
         }
         dusk::set(step);
-        godot_print!("[dusk] step {} now", dusk::now());
+        if !s.local.runs() {
+            godot_print!("[dusk] step {} now", dusk::now());
+        }
         if dusk::reaches(&s.zone.zone_id) {
-            dusk::rule(&s.zone.zone_id);
+            crate::logic::rules::enter(&s.zone.zone_id, None);
+            // (Most are built anew below; those of an event under way fight on by the new rules.)
+            for e in s.enemies.values_mut() {
+                e.bind_mut().heed_rules();
+            }
         }
         s.dusk = DuskSession {
             fighting: s.dusk.fighting,
             ..Default::default()
         };
         // (Alone: what we remember of other zones is of another world.)
-        s.zone.forget_zones();
+        s.local.forget_foes();
+        s.local.set_dusk(step);
         let zone = s.zone.zone().clone();
         s.zone.lighting.set_ambient_of(&zone);
         if !dusk::reaches(&zone.id) {
             return;
         }
         s.enc.shots.clear();
+        s.enc.kept_shots.clear();
         self.rare_all_anew(s);
         s.combat.rewarded.clear();
         self.forget_hits(s, None);
-        if s.is_authority() && !s.zone.awaiting_welcome {
-            s.combat.scale_players = 0;
-            // (`enc_roll_elites` does it for a zone where nobody is known; an event's foes may be.)
-            if s.enemies.values().any(|e| e.bind().known) {
-                self.rare_afresh(s);
-            }
-            self.enc_roll_elites(s);
-            s.entity_sends = 0;
-        }
     }
 
     pub(super) fn dusk_on_msg(&mut self, s: &mut Session, msg: ServerMsg) {
@@ -350,13 +344,9 @@ impl Game {
         let been = &mut self.character.named.dark;
         *been = (*been).max(dusk::now());
         self.dusk_wards(s);
-        if s.is_authority() {
-            self.dusk_flames(s, dt);
-            self.dusk_falls(s, dt);
-        }
     }
 
-    /// Every client, from what everybody knows: who stands near a Warding elite.
+    /// Who stands near a Warding elite.
     fn dusk_wards(&self, s: &mut Session) {
         let wards: Vec<(EntityId, V2)> = s
             .enemies
@@ -370,82 +360,10 @@ impl Game {
                 let d = e.brain().def;
                 (e.feet(), e.brain().warded, !d.is_boss() && !d.is_mini())
             };
-            let on = plain
-                && wards
-                    .iter()
-                    .any(|(w, p)| w != id && (*p - at).length() <= dusk::WARD_RADIUS);
+            let on = plain && dusk::covered(*id, at, &wards);
             if on != was {
                 e.bind_mut().set_warded(on);
             }
-        }
-    }
-
-    fn dusk_flames(&mut self, s: &mut Session, dt: f32) {
-        let hot: Vec<(EntityId, V2)> = s
-            .enemies
-            .iter()
-            .filter(|(_, e)| {
-                let e = e.bind();
-                e.alive() && e.elite() == Elite::Smouldering && e.brain().mode != Mode::Idle
-            })
-            .map(|(id, e)| (*id, e.bind().feet()))
-            .collect();
-        s.dusk
-            .flames
-            .retain(|id, _| hot.iter().any(|(h, _)| h == id));
-        let mut lit = Vec::new();
-        for (id, at) in hot {
-            if !s.dusk.flames.contains_key(&id) {
-                godot_print!("[dusk] e={} burns the floor", id.0);
-            }
-            let f = s.dusk.flames.entry(id).or_insert((0.0, V2::new(-1e6, 0.0)));
-            f.0 -= dt;
-            if f.0 <= 0.0 && (f.1 - at).length() >= dusk::FLAME_APART {
-                *f = (dusk::FLAME_EVERY, at);
-                lit.push((id, at));
-            }
-        }
-        for (id, at) in lit {
-            let at = at - V2::new(0.0, 6.0);
-            self.enc_fire(s, id, projectile_id("ember_trail"), at, V2::ZERO, 0.35);
-        }
-    }
-
-    fn dusk_falls(&mut self, s: &mut Session, dt: f32) {
-        let boss = s.enemies.iter().find(|(_, e)| {
-            let e = e.bind();
-            e.is_boss() && e.alive() && e.brain().fight_active()
-        });
-        let Some(boss) = boss.map(|(id, _)| *id) else {
-            s.dusk.falls = Falls::default();
-            return;
-        };
-        // (Whoever waits outside the gate is left alone.)
-        let arena = Self::sealed_arena(s);
-        let mut feet = Vec::new();
-        if s.combat.vitals.is_alive() && s.player.bind().alive() {
-            feet.push(s.player.bind().feet());
-        }
-        feet.extend(s.remotes.values().filter_map(|r| {
-            let r = r.bind();
-            r.last_state().filter(|st| st.hp > 0).map(|_| r.feet())
-        }));
-        feet.retain(|p| arena.is_none_or(|a| a.inside(*p)));
-        let marks = s.dusk.falls.tick(dt, dusk::now(), &feet);
-        if !marks.is_empty() {
-            godot_print!("[dusk] the dark falls on {} mark(s)", marks.len());
-            audio::play(ev::ENEMY_ATTACK);
-        }
-        for at in marks {
-            let at = at - V2::new(0.0, 14.0);
-            self.enc_fire(
-                s,
-                boss,
-                projectile_id("dusk_fall"),
-                at,
-                V2::ZERO,
-                dusk::FALL_WARNS,
-            );
         }
     }
 }

@@ -8,7 +8,7 @@ friends' connections to it, directly or through a small online server.
 - What stays as it was: solo, joining by address, LAN play, dedicated servers. Without a configured online
   server the two new ways are not shown.
 - Who may play: whoever has the code, while the game is hosted. A new code every time.
-- What it is not: protection from cheats. A friend's machine still simulates foes and is trusted with its
+- What it is not: protection from cheats. A friend's machine is trusted with its
   own character ([ARCHITECTURE.md](ARCHITECTURE.md)).
 
 What players read about it: [PLAYING.md](PLAYING.md#play-with-friends). In texts for players the Lilypad server is
@@ -44,6 +44,17 @@ has rules of its own: the session's key in the login proof, limits per guest (4 
 bytes, made at every start and handed over in the process (`Hosted::own_way`, `Binding::OWN_GAME`; it is never shown, saved or logged). Without a player key
 nobody gets in either, and it tells nobody the world's code. It has 8 places, and nobody is dropped for being silent: on Windows the clock
 goes on while the computer sleeps. The developers' `bots` get the secret in an environment variable (`COOP_OWN_DOOR`), never on their command line.
+
+**The host's computer runs every zone somebody is in** ([SIMULATION.md](SIMULATION.md)), on up to four threads of the server's own: not on
+the game's, so nobody else's fight waits while the host's window is dragged, minimised or loading. That costs it little: under 1% of a core for a zone with
+one or two in it, 2% for one with eight. `Serving::content` gives the server the levels and numbers the host plays with (`None`: those compiled in),
+`Serving::hooks` the test options from the game's command line (`Hooks::parse`).
+
+**Developer tools** are off for everybody, the host too, until the game says otherwise: `Control::set_dev_tools(DevTools::Off | HostOnly | Everyone)`,
+at any time and from any thread. The host is whoever came by the own door (so the developers' `bots` count as the host). Whom a change concerns is told at once
+(`Welcome::dev`, `ServerMsg::DevTools`); the server refuses commands for a zone from everybody else, and tells everybody who uses the tools
+(`ServerMsg::DevUsed`, once in five minutes for each). It remembers nothing of this: the game does, with the world (`dev_tools` in `hosted.json`; the page to start hosting shows it and can change it before anybody
+is in). The world begins with *Off*. `--host-dev=off|host|everyone` sets it for tests.
 
 **No door is for web pages.** A page in any browser may connect to ports of its own computer: to both doors at the host's, and at a guest's to the
 port their tunnel begins at. A browser always sends the header `Origin` with that, and our game never does. So both doors, and the one for codes of a dedicated
@@ -102,8 +113,8 @@ worlds has asked for one, or for a password (`code#password` as everywhere). The
 
 **The host's window**, from the last row of the Party window (closing it leads back there): the code at 16 px, *Copy code*,
 *Hide code* (`****-****` in window, row and feed, for streams; copying gives it all the same; also in the settings, to be set before the first code is there), *New code* with its question, who is in with way and ping, *Remove*,
-*Close to new guests*, *Friends at most* while nobody is in, *Stop hosting* with its question. *Guests may use developer
-commands* is there only for a host who has the developer tools on. Going online never holds up the host. The row of the Party window says how it stands while that is open.
+*Close to new guests*, *Friends at most* while nobody is in, *Stop hosting* with its question. *Developer tools: Off / Only me /
+Everyone* goes on to the next at each press, and counts at once; F1 while they are off leads the host here. Going online never holds up the host. The row of the Party window says how it stands while that is open.
 
 | Lilypad says | Window | Feed, once |
 | --- | --- | --- |

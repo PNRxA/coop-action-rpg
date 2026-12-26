@@ -1,13 +1,13 @@
 //! Enemy projectiles in the current zone: flight (`logic::projectile`), visuals and the
 //! telegraph markers of delayed ones (falling shards, volatile-elite blasts).
 //!
-//! Every client runs the same flights from the authority's `ProjectileFired`; a projectile is
+//! Every client runs the same flights from the zone's `ProjectileFired`; a projectile is
 //! identified by `(sender, seq)`. The game glue (`game/encounter.rs`) checks the local player
 //! against hostile ones, lets slashes strike them down, and sends `ProjectileGone`.
 
 use std::collections::BTreeMap;
 
-use coop_protocol::{EntityId, PlayerId};
+use coop_protocol::{EntityId, PlayerId, ShotSnap};
 use godot::classes::{CanvasItem, Line2D, Node2D, Polygon2D};
 use godot::prelude::*;
 
@@ -32,6 +32,8 @@ pub type ShotKey = (PlayerId, u32);
 
 pub struct Shot {
     pub p: Projectile,
+    /// How it was fired, and how long ago.
+    from: ShotSnap,
     /// Enemy that fired it (damage source for `PlayerHurt`).
     pub owner: EntityId,
     pub handle: u32,
@@ -357,6 +359,15 @@ impl ProjectileLayer {
             key,
             Shot {
                 p,
+                from: ShotSnap {
+                    seq: key.1,
+                    owner,
+                    kind,
+                    pos: pos.arr(),
+                    vel: vel.arr(),
+                    delay,
+                    age: 0.0,
+                },
                 owner,
                 handle,
                 hit_me: false,
@@ -374,6 +385,26 @@ impl ProjectileLayer {
             },
         );
         true
+    }
+
+    /// The shots of `by` in the air, for whoever has to know them from now on.
+    pub fn snaps(&self, by: PlayerId) -> Vec<ShotSnap> {
+        let own = self.shots.iter().filter(|(k, _)| k.0 == by);
+        own.map(|(_, s)| s.from).collect()
+    }
+
+    /// Brings a shot that has just been put there up to its `age`. One that is over by then is gone.
+    pub fn catch_up(&mut self, key: &ShotKey, age: f32, solids: &[Rect]) {
+        const STEP: f32 = 1.0 / 60.0;
+        let Some(s) = self.shots.get_mut(key) else {
+            return;
+        };
+        let most = s.p.delay + s.p.life;
+        s.from.age = age.clamp(0.0, most);
+        let steps = (s.from.age / STEP).round() as u32;
+        if (0..steps).any(|_| s.p.step(STEP, solids) != Step::Flying) {
+            self.remove(key);
+        }
     }
 
     /// Removes one (struck, landed, hit someone). Returns where it was.
@@ -397,6 +428,7 @@ impl ProjectileLayer {
     pub fn step(&mut self, dt: f32, solids: &[Rect]) -> Vec<(ShotKey, V2, Step, u8)> {
         let mut ended = Vec::new();
         for (k, s) in &mut self.shots {
+            s.from.age += dt;
             let r = s.p.step(dt, solids);
             if r != Step::Flying {
                 ended.push((*k, s.p.pos, r, s.p.kind));

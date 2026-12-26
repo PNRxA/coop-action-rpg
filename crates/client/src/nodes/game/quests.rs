@@ -861,14 +861,14 @@ impl Game {
             if e.brain().summon_only || e.is_boss() || e.id.0 == crate::logic::minis::MINI_ID {
                 continue;
             }
-            if !e.alive() {
+            if !e.stands() {
                 down.insert(e.kind_key());
             }
             let shut_in = near.as_ref().is_some_and(|n| {
                 let c = e.center();
                 !n.contains(&((c.x / TILE).floor() as i32, (c.y / TILE).floor() as i32))
             });
-            if (e.alive() || e.brain().rest_pending()) && !shut_in {
+            if (e.stands() || e.brain().rest_pending()) && !shut_in {
                 standing.insert(e.kind_key());
             }
         }

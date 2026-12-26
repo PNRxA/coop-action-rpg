@@ -105,10 +105,7 @@ impl Game {
         s.sounding.cleared = false;
         s.sounding.t = 0.0;
         let rules = room.map(|r| r.scaling());
-        match &rules {
-            Some(r) => crate::logic::enemy_ai::set_room_rules(Some(r)),
-            None => crate::logic::dusk::rule(zone),
-        }
+        crate::logic::rules::enter(zone, rules.as_ref());
         if let Some(r) = room {
             let s2 = r.scaling();
             godot_print!(
@@ -177,7 +174,7 @@ impl Game {
                 continue; // world-event pool (never runs here)
             }
             any = true;
-            if e.alive() {
+            if e.stands() {
                 left += 1;
             }
         }
@@ -517,7 +514,7 @@ impl Game {
                 .values()
                 .filter(|e| {
                     let e = e.bind();
-                    e.alive() && !e.brain().summon_only
+                    e.stands() && !e.brain().summon_only
                 })
                 .map(|e| e.bind().feet())
                 .min_by(|a, b| (*a - me).length().total_cmp(&(*b - me).length()));
