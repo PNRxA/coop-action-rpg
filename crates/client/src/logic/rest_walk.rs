@@ -41,7 +41,7 @@ const MAX_FOES: usize = 14;
 type Trip = &'static [(&'static str, &'static [&'static str])];
 
 /// The main quests in order. Fast travel (to a lit waypoint) lies between the trips.
-const MAIN: [Trip; 18] = [
+const MAIN: [Trip; 22] = [
     // The Dimming: find Mott, tell Wick.
     &[
         ("hub", &[]),
@@ -164,13 +164,44 @@ const MAIN: [Trip; 18] = [
         ("long_plumb", &[]),
         ("great_balance", &[]),
     ],
+    // Dust on the Lamps: up the Long Rope to the Landing.
+    &[
+        ("great_balance", &[]),
+        ("long_rope", &[]),
+        ("the_landing", &[]),
+    ],
+    // Swept Under: Whisk, and back to Nan.
+    &[
+        ("the_landing", &[]),
+        ("covered_rooms", &[WHISK]),
+        ("the_landing", &[]),
+    ],
+    // Lights Out: the lamps of the Rafter Walk, and back.
+    &[
+        ("the_landing", &[]),
+        ("covered_rooms", &[]),
+        ("rafter_walk", &["wakelamp3"]),
+        ("covered_rooms", &[]),
+        ("the_landing", &[]),
+    ],
+    // The Caretaker.
+    &[
+        ("the_landing", &[]),
+        ("covered_rooms", &[]),
+        ("rafter_walk", &[]),
+        ("clock_case", &[]),
+        ("last_shutter", &[]),
+    ],
 ];
+
+/// Where Whisk hides in the Covered Rooms.
+const WHISK: &str = "56,49";
 
 /// Where Farthing sits in Upside Row.
 const FARTHING: &str = "79,13";
 
 /// The ways round, and the zones no main quest needs.
-const SIDE: [Trip; 3] = [
+const SIDE: [Trip; 4] = [
     &[
         ("hub", &[]),
         ("rootwound", &[]),
@@ -191,6 +222,12 @@ const SIDE: [Trip; 3] = [
         ("slack_lines", &[]),
         ("assay_room", &["chest0"]),
         ("slack_lines", &[]),
+    ],
+    // The Lumber Room.
+    &[
+        ("rafter_walk", &[]),
+        ("lumber_room", &["chest0"]),
+        ("rafter_walk", &[]),
     ],
 ];
 
