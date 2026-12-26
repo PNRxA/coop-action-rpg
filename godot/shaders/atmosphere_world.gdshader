@@ -9,7 +9,8 @@ uniform sampler2D screen : hint_screen_texture, filter_nearest, repeat_disable;
 uniform vec2 origin;
 // The view's upper left corner in the world.
 uniform vec2 corner;
-uniform float time = 0.0;
+// The same clock for the mist: weather makes it run faster, or the other way.
+uniform float drift = 0.0;
 uniform float dim = 1.0;
 uniform float shade = 0.0;
 uniform vec3 cold = vec3(0.4, 0.45, 0.65);
@@ -73,8 +74,8 @@ void fragment() {
 	c *= 1.0 - hush * stepped(map.a * map.a, 8.0, w) * (1.0 - cell.g);
 	c *= 1.0 + 0.06 * cell.g;
 	if (ground > 0.0) {
-		vec2 u = (w + vec2(floor(time * 9.0), 0.0)) / vec2(256.0, 96.0);
-		float n = texture(mist_tex, u).g * 0.6 + texture(mist_tex, u * 0.5 + vec2(time * 0.013, 0.0)).r * 0.4;
+		vec2 u = (w + vec2(floor(drift * 9.0), 0.0)) / vec2(256.0, 96.0);
+		float n = texture(mist_tex, u).g * 0.6 + texture(mist_tex, u * 0.5 + vec2(drift * 0.013, 0.0)).r * 0.4;
 		// (The ragged top: the mist reaches higher where it is thick.)
 		float lies = texture(cells, (w + vec2((texture(mist_tex, u * 1.7).r - 0.5) * 22.0, 0.5 + (n - 0.5) * 16.0)) / zone_size).r;
 		float a = lies * (0.3 + 0.9 * n) * (1.0 - smoothstep(0.35, 0.7, cell.g)) * (1.0 - 0.8 * map.a);

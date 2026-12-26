@@ -583,6 +583,9 @@ pub struct Lighting {
     pub(super) seen: Vec<V2>,
     pub(super) walls: Vec<f32>,
     pub(super) whole: bool,
+    /// The weather, and the water it falls on (from x, to x, its surface, its bed).
+    pub(super) sky: super::weather::Sky,
+    pub(super) waters: Vec<[f32; 4]>,
     /// Test hook `--contrast-shots`: lights that burn on though whoever carried them is taken away.
     pub(super) left: Vec<Source>,
     /// A photo shows these cells as rock (`logic/photo/veil.rs`): no light from in there.
@@ -658,6 +661,8 @@ impl Lighting {
             left: Vec::new(),
             veil: None,
             whole: false,
+            sky: Default::default(),
+            waters: Vec::new(),
         }
     }
 
@@ -747,8 +752,9 @@ impl Lighting {
         self.clear.clear();
         self.seen.clear();
         self.walls.clear();
+        self.waters.clear();
         let Some(air) = &mut self.air else { return };
-        air.sync(self.whole);
+        air.sync(self.whole, self.sky);
         for (at, tone) in air.lamps() {
             let mut s = Source::new(at, tone, 0.78, LightSize::Medium).flicker(0.05);
             s.facet = true;
@@ -865,6 +871,10 @@ impl Lighting {
             if self.darkness != was {
                 let k = self.dimmed(DARK_FLAT);
                 self.canvas.set_color(Color::from_rgb(k, k, k));
+            }
+            if self.sky.picture {
+                self.glows.clear();
+                self.breathe(view, dt);
             }
             return;
         }
@@ -1024,6 +1034,8 @@ impl Lighting {
                 clear: &self.clear,
                 seen: &self.seen,
                 walls: &self.walls,
+                sky: self.sky,
+                waters: &self.waters,
             });
         }
     }

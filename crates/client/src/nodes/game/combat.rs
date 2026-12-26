@@ -79,6 +79,8 @@ pub(super) fn ensure_combat_actions() {
 
 /// `--down-after` waits this long (s) for an ally to be beside us.
 const DOWN_WAIT: f32 = 10.0;
+/// How much quieter than a kick in deep water a step on a wet floor is.
+const WET_STEP_DB: f32 = -9.0;
 
 /// Per-session combat state.
 pub(super) struct Combat {
@@ -398,6 +400,9 @@ impl Game {
         let (fps, frames) = (s.combat.run_fps, s.combat.run_frames);
         if s.combat.steps.update(running, dt, fps, frames, &[0, 3]) {
             audio::play(Self::footstep_event(s, feet));
+            if Self::rains_on_floor(s) {
+                audio::play_db(ev::WATER_KICK, WET_STEP_DB);
+            }
         }
         if out.wall_sliding {
             audio::set_loop("wall_slide_me", ev::WALL_SLIDE, Some(feet), true);
