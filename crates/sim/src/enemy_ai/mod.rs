@@ -34,6 +34,7 @@ mod ground;
 mod guard;
 mod jetter;
 pub mod keep;
+pub mod keeper;
 pub mod leaper;
 mod lobber;
 pub mod mender;
@@ -1023,6 +1024,10 @@ impl EnemyBrain {
         if self.n == AttackId::Whirl {
             return [0.0, -64.0];
         }
+        // (So is the Caretaker behind its broom.)
+        if keeper::cleaning(self) {
+            return [10.0, -66.0];
+        }
         self.def.warn_at.unwrap_or([0.0, -self.def.size[1]])
     }
 
@@ -1096,6 +1101,7 @@ impl EnemyBrain {
         self.mode == Mode::Stunned
             || (self.def.ai.boss.style == "sough" && sough::inhaling(self))
             || beacon::lamp_open(self)
+            || keeper::tangled(self)
             || champion::open(self)
             || rare::open(self)
             || (matches!(
@@ -1127,15 +1133,18 @@ impl EnemyBrain {
             let l = beacon::lamp(self, feet);
             return union(&body, &Rect::new(l.x - 16.0, l.y - 16.0, 32.0, 32.0));
         }
-        scales::hurt_rect(self, feet).unwrap_or(body)
+        scales::hurt_rect(self, feet)
+            .or_else(|| keeper::hurt_rect(self, feet))
+            .unwrap_or(body)
     }
 
-    /// An open weak spot (the scales boss's eye while its arena is tipped): its box, and what a
+    /// An open weak spot (the scales boss's eye while its arena is tipped, the keeper boss's light while it is tangled): its box, and what a
     /// slash on it and a shot through it are worth, percent. The attacker's client looks and puts it in the hit's damage
     /// (the zone doesn't know where on the body a hit landed).
     pub fn weak_spot(&self, feet: V2) -> Option<(Rect, [i32; 2])> {
         let bp = &self.def.ai.boss;
-        scales::eye_box(self, feet).map(|r| (r, [bp.eye_pct, bp.eye_shot_pct]))
+        let spot = scales::eye_box(self, feet).or_else(|| keeper::light_box(self, feet));
+        spot.map(|r| (r, [bp.eye_pct, bp.eye_shot_pct]))
     }
 
     /// What `damage` is worth on it while it is tied to a splicer.
@@ -1167,6 +1176,7 @@ impl EnemyBrain {
         let s = self.size();
         beacon::contact_rect(self, feet)
             .or_else(|| scales::contact_rect(self, feet))
+            .or_else(|| keeper::contact_rect(self, feet))
             .unwrap_or_else(|| Rect::from_feet(feet, s.x, s.y).inset(self.def.contact_inset))
     }
 
@@ -1192,7 +1202,7 @@ impl EnemyBrain {
         if self.def.archetype == Archetype::Rare {
             return rare::strike(self, feet).map(|r| (r, dmg, self.def.knockback));
         }
-        if let Some(r) = scales::pan_rect(self) {
+        if let Some(r) = scales::pan_rect(self).or_else(|| keeper::beat_rect(self)) {
             return Some((r, dmg, self.def.knockback));
         }
         let b = match self.n {
@@ -1204,6 +1214,7 @@ impl EnemyBrain {
             AttackId::Snuff if self.k == 1 => ap.strike,
             AttackId::Pincer => ap.boss.pincer_box,
             AttackId::Swing => scales::swing_box(self)?,
+            AttackId::Broom => keeper::broom_box(self)?,
             _ => return None,
         };
         Some((self.front_box(b, feet), dmg, self.def.knockback))
@@ -1240,7 +1251,11 @@ impl EnemyBrain {
                 }
             }
             Archetype::Boss => {
-                if self.phase == 0 || self.mode == Mode::Intro || scales::harmless(self) {
+                if self.phase == 0
+                    || self.mode == Mode::Intro
+                    || scales::harmless(self)
+                    || keeper::harmless(self)
+                {
                     (0, 1.0)
                 } else if self.mode == Mode::Attack
                     && matches!(
@@ -1251,6 +1266,7 @@ impl EnemyBrain {
                             | AttackId::Inhale
                             | AttackId::Scuttle
                             | AttackId::Whirl
+                            | AttackId::SpringClean
                     )
                     || sough::dropping(self)
                 {
@@ -1366,7 +1382,7 @@ impl EnemyBrain {
             Archetype::Guard | Archetype::Warden => sideways,
             Archetype::Roller => knock != V2::ZERO && !roller::from_above(knock),
             Archetype::Bearer => knock != V2::ZERO && (sideways || knock.y > 0.0),
-            Archetype::Boss => scales::is(self) && knock != V2::ZERO,
+            Archetype::Boss => (scales::is(self) || keeper::is(self)) && knock != V2::ZERO,
             // (Loose, it can only be thicker by then. Gathering or rolling, it stays thick long enough.)
             Archetype::Drifter => {
                 drifter::thick(self) && !matches!(self.mode, Mode::Windup | Mode::Attack)
@@ -1394,7 +1410,9 @@ impl EnemyBrain {
                 roller::rolling(self) && knock != V2::ZERO && !roller::from_above(knock)
             }
             // As its chain frays or its line snaps: everything rings off the pillar.
-            Archetype::Boss => scales::ringing(self) && knock != V2::ZERO,
+            Archetype::Boss => {
+                (scales::ringing(self) || keeper::ringing(self)) && knock != V2::ZERO
+            }
             // The keystone on its back, until a butt has made it slip.
             Archetype::Bearer => {
                 self.alive()
@@ -1457,6 +1475,7 @@ impl EnemyBrain {
         match self.def.archetype {
             Archetype::Boss if beacon::is(self) => beacon::on_hit(self, blow),
             Archetype::Boss if scales::is(self) => scales::on_hit(self, blow),
+            Archetype::Boss if keeper::is(self) => keeper::on_hit(self, blow),
             Archetype::Boss => boss::on_hit(self, blow),
             Archetype::Roller => roller::on_hit(self, knock),
             Archetype::Champion => champion::on_hit(self, knock),
@@ -1491,6 +1510,8 @@ impl EnemyBrain {
     fn keep_arena(&mut self) {
         if scales::is(self) {
             scales::on_death(self);
+        } else if keeper::is(self) {
+            keeper::on_death(self);
         } else {
             beacon::on_death(self);
         }
@@ -1680,7 +1701,7 @@ impl EnemyBrain {
     /// two phases).
     pub fn expose(&mut self) {
         self.shield = 0;
-        if scales::ringing(self) {
+        if scales::ringing(self) || keeper::ringing(self) {
             self.mode = Mode::Idle;
             self.t = 0.0;
         }
@@ -1721,12 +1742,13 @@ impl EnemyBrain {
             self.respawn_t = (self.respawn_t - dt).max(0.0);
         } else if beacon::is(self)
             || scales::is(self)
+            || keeper::is(self)
             || matches!(
                 self.def.archetype,
                 Archetype::Blinker | Archetype::Champion | Archetype::Rare
             )
         {
-            // The beam, the flood, the tip (and a hole folding shut) are functions of `t`: keep it
+            // The beam, the flood, the tip, the great sheet (and a hole folding shut) are functions of `t`: keep it
             // running between snapshots.
             // (Looking for someone to get at, a mini-boss counts up.)
             if self.mode != Mode::Chase {
@@ -1808,6 +1830,7 @@ impl EnemyBrain {
             Archetype::Boss if self.def.ai.boss.style == "sough" => sough::tick(self, s),
             Archetype::Boss if beacon::is(self) => beacon::tick(self, s),
             Archetype::Boss if scales::is(self) => scales::tick(self, s),
+            Archetype::Boss if keeper::is(self) => keeper::tick(self, s),
             Archetype::Boss => boss::tick(self, s),
             Archetype::Guard => guard::tick(self, s),
             Archetype::Burrower => burrower::tick(self, s),
@@ -2024,6 +2047,7 @@ impl EnemyBrain {
             Archetype::Boss if self.def.ai.boss.style == "sough" => sough::sprite_anim(self),
             Archetype::Boss if beacon::is(self) => beacon::sprite_anim(self, moving),
             Archetype::Boss if scales::is(self) => scales::sprite_anim(self, moving),
+            Archetype::Boss if keeper::is(self) => keeper::sprite_anim(self, moving),
             Archetype::Boss => match self.mode {
                 Mode::Attack => match self.n {
                     AttackId::Slam => "slam",
@@ -2251,6 +2275,9 @@ mod tests_dusk;
 
 #[cfg(test)]
 mod tests_eaves;
+
+#[cfg(test)]
+mod tests_keeper;
 
 #[cfg(test)]
 mod tests_rare;

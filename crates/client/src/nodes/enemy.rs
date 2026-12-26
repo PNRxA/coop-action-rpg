@@ -31,7 +31,7 @@ use crate::logic::enemy_ai::cues;
 use crate::logic::enemy_ai::pose::{self, Clip};
 use crate::logic::enemy_ai::{
     Archetype, AttackId, Elite, EnemyBrain, HitResult, Mode, blinker, champion, douser, enemy_def,
-    leaper, rare, scales, shroud, wraith,
+    keeper, leaper, rare, scales, shroud, wraith,
 };
 use crate::logic::feel::HitStop;
 pub use crate::logic::foe::Blow;
@@ -48,6 +48,9 @@ const HP_LOCK: f64 = 0.4;
 
 /// The middle of a wakelamp's glass over its feet (px).
 const LAMP_HEAD: f32 = 26.0;
+
+/// The frame of a swathe's `hidden` row in which it breathes.
+const BREATH: i32 = 2;
 
 /// Where a snapshot comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,6 +127,8 @@ pub struct EnemyNode {
     /// The spot a bound or a step is headed for.
     mark: Option<SheetSprite>,
     mark_loop: Option<LoopSprite>,
+    /// The frame of its hidden row it last showed (a swathe).
+    breath: i32,
     /// The ring that closes round a lamp about to be capped.
     cap_ring: Option<SheetSprite>,
     /// Mini-bosses: the marks of their moves and what only they have.
@@ -562,9 +567,13 @@ impl EnemyNode {
                 self.mark = SheetSprite::new(ENEMIES_MANIFEST, "douser_mark", "warn");
                 self.cap_ring = SheetSprite::new(ENEMIES_MANIFEST, "caretaker_cap", "warn");
                 for m in [&mut self.mark, &mut self.cap_ring].into_iter().flatten() {
-                    m.sprite.set_material(&super::lighting::unshaded_material());
-                    m.sprite.set_visible(false);
-                    m.sprite.set_z_index(2);
+                    lay_mark(m);
+                }
+            }
+            Archetype::Boss if keeper::is(&self.brain) => {
+                self.cap_ring = SheetSprite::new(ENEMIES_MANIFEST, "caretaker_cap", "warn");
+                if let Some(m) = &mut self.cap_ring {
+                    lay_mark(m);
                 }
             }
             Archetype::Crusher => {
@@ -1371,6 +1380,18 @@ impl EnemyNode {
             } else {
                 Color::WHITE
             });
+            // (Its breath is all that gives a piece of furniture away: every other lap of its row.)
+            if shroud::hidden(&self.brain) {
+                let row = s.def.animations.get(anim);
+                let at = row.map_or(0, |a| {
+                    s.sprite.get_frame() - (a.row * s.def.columns + a.col) as i32
+                });
+                let lap = (self.clock / 3.0) as u32 % 2 == self.id.0 % 2;
+                if at == BREATH && self.breath != at && lap {
+                    self.changed = self.brain.def.sounds.idle.as_deref();
+                }
+                self.breath = at;
+            }
             if let Some(g) = &mut self.glow {
                 g.play_clip(anim, clip);
                 g.advance(dt);
@@ -1580,7 +1601,7 @@ impl EnemyNode {
         let spot = leaper::marked(&self.brain)
             .or_else(|| blinker::marked(&self.brain))
             .or_else(|| douser::marked(&self.brain));
-        let capping = douser::capping(&self.brain);
+        let capping = douser::capping(&self.brain).or_else(|| keeper::capping(&self.brain));
         if let Some(m) = &mut self.cap_ring {
             m.sprite.set_visible(capping.is_some());
             if let Some((lamp, k)) = capping {
@@ -1614,7 +1635,7 @@ impl EnemyNode {
                 l.set_default_color(Color::from_rgba(1.0, 0.32, 0.24, 0.25 + 0.5 * (1.0 - left)));
             }
         }
-        let panned = scales::marked(&self.brain);
+        let panned = scales::marked(&self.brain).or_else(|| keeper::marked(&self.brain));
         if let Some(g) = &mut self.ground_warn {
             let n = self.brain.n;
             let slam = alive
@@ -1722,6 +1743,13 @@ impl EnemyNode {
             }
         }
     }
+}
+
+/// A mark over everything, in any light, until it is wanted.
+fn lay_mark(m: &mut SheetSprite) {
+    m.sprite.set_material(&super::lighting::unshaded_material());
+    m.sprite.set_visible(false);
+    m.sprite.set_z_index(2);
 }
 
 /// Where the line a boss hangs on leaves the top of every frame (px from the feet, facing right).

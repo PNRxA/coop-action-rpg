@@ -623,6 +623,12 @@ impl Daylight {
         })
     }
 
+    /// The feet of the lamp without a cap nearest to somebody at `p`.
+    pub fn nearest_free(&self, p: V2) -> Option<V2> {
+        let free = self.lamps.iter().filter(|l| !l.capped()).map(|l| l.at);
+        free.min_by(|a, b| (*a - p).length().total_cmp(&(*b - p).length()))
+    }
+
     /// Whether a foe may cap lamp `i` and leave everybody of `people` another within `secs` (what its
     /// next blow warns). Never the last one that is free.
     pub fn may_cap(&self, i: usize, people: &[V2], secs: f32) -> bool {

@@ -127,12 +127,15 @@ impl World {
         if let Some(d) = &mut self.day {
             d.tick(DT, self.clock, |l| targets.iter().any(|t| l.wakes(*t)));
             for e in &ev {
+                let on = |i: &u8| usize::from(*i);
                 match e {
                     BrainEvent::CapLamp { lamp, secs, blows } => {
-                        d.lamps_mut()[usize::from(*lamp)].put_cap(*secs, *blows);
+                        d.lamps_mut()[on(lamp)].put_cap(*secs, *blows);
                     }
                     BrainEvent::UncapLamp { lamp } => {
-                        d.lamps_mut()[usize::from(*lamp)].take_cap();
+                        if let Some(l) = d.lamps_mut().get_mut(on(lamp)) {
+                            l.take_cap();
+                        }
                     }
                     _ => {}
                 }

@@ -22,6 +22,7 @@ pub mod game;
 pub mod giant_view;
 pub mod glow_hud;
 pub mod glyphs;
+pub mod great_sheet;
 pub mod hands;
 pub mod hollow;
 pub mod hud;

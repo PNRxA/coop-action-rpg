@@ -332,6 +332,14 @@ pub const LODE_HEART: DefId = 987;
 pub const OXBLOOD_LINE: DefId = 988;
 pub const ASSAY_WEIGHT: DefId = 989;
 pub const COUNTERPOISE_EYE: DefId = 990;
+pub const DUST_SKEIN: DefId = 991;
+pub const DOUSER_CONE: DefId = 992;
+pub const LINEN_HEM: DefId = 993;
+pub const CASTOR_WHEEL: DefId = 994;
+pub const BENT_PINS: DefId = 995;
+pub const JACKS_HAMMER: DefId = 996;
+pub const TALLBOY_HANDLE: DefId = 997;
+pub const CARETAKERS_KEY: DefId = 998;
 pub const MOSSGRIP_CLAWS: DefId = 851;
 pub const UPDRAFT_PLUME: DefId = 852;
 
@@ -643,6 +651,47 @@ pub const ITEM_DB: &[ItemDef] = &[
         "Counterpoise Eye",
         "It looks at you, and then a little to one side, for comparison.",
     ),
+    // The Eaves (act 7): one material per new enemy kind, the Tallboy's handle and the Caretaker's key.
+    material(
+        41,
+        "Dust Skein",
+        "Fluff, spun by nobody. It weighs what a week weighs.",
+    ),
+    material(
+        42,
+        "Douser's Cone",
+        "Dented tin. Hold it to your ear and it says: that will do.",
+    ),
+    material(
+        43,
+        "Linen Hem",
+        "Cut from a swathe. Something is still folded into it, politely.",
+    ),
+    material(
+        44,
+        "Castor Wheel",
+        "It turns up wherever you put it down, a little further left.",
+    ),
+    material(
+        45,
+        "Bent Pins",
+        "A pincushion's. It has thought of a use for every one of them.",
+    ),
+    material(
+        46,
+        "Jack's Hammer",
+        "Every four seconds it wants to be somewhere.",
+    ),
+    material(
+        47,
+        "Tallboy Handle",
+        "Brass, and worn on one side. Somebody was left-handed.",
+    ),
+    material(
+        48,
+        "Caretaker's Key",
+        "One of a hundred. The label says: spare.",
+    ),
     // Movement unlocks (850 + n): used from the bag, saved per character.
     unlock(
         1,
@@ -829,6 +878,14 @@ pub fn icon_hint(id: DefId) -> Option<&'static str> {
         OXBLOOD_LINE => "mat_oxblood_line",
         ASSAY_WEIGHT => "mat_assay_weight",
         COUNTERPOISE_EYE => "mat_counterpoise_eye",
+        DUST_SKEIN => "mat_dust_skein",
+        DOUSER_CONE => "mat_dousers_cone",
+        LINEN_HEM => "mat_linen_hem",
+        CASTOR_WHEEL => "mat_castor_wheel",
+        BENT_PINS => "mat_bent_pins",
+        JACKS_HAMMER => "mat_jacks_hammer",
+        TALLBOY_HANDLE => "mat_tallboy_handle",
+        CARETAKERS_KEY => "mat_caretakers_key",
         MOSSGRIP_CLAWS => "unlock_wall_jump",
         UPDRAFT_PLUME => "unlock_double_jump",
         601 => "trinket_01",

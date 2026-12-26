@@ -12,6 +12,9 @@ pub struct Look {
     n: AttackId,
     tied: bool,
     bounced: bool,
+    /// The keeper boss: its sheet is on the floor, and the shakes of its cloth to come.
+    down: bool,
+    shakes: u8,
     phase: u8,
 }
 
@@ -23,6 +26,12 @@ impl Look {
             n: b.n,
             tied: b.def.archetype == Archetype::Splicer && b.r == 1,
             bounced: super::rebounder::bouncing(b),
+            down: matches!(super::keeper::sheet(b), Some(super::keeper::Sheet::Lies(_))),
+            shakes: if super::keeper::is(b) && b.mode == Mode::Attack && b.n == AttackId::Shake {
+                b.k
+            } else {
+                0
+            },
             phase: b.phase,
         }
     }
@@ -59,6 +68,17 @@ pub fn sound(was: Look, b: &EnemyBrain) -> Option<&'static str> {
         Archetype::Bristler if began(Mode::Attack) && now.n == AttackId::Pins => "pincushion_pins",
         Archetype::Chimer if began(Mode::Attack) && now.n == AttackId::Strike => {
             "quarterjack_strike"
+        }
+        Archetype::Boss if super::keeper::is(b) => {
+            if now.phase == 3 && was.phase == 2 {
+                "keeper_unveil"
+            } else if now.down && !was.down {
+                "keeper_sheet_fall"
+            } else if now.shakes < was.shakes {
+                "keeper_shake"
+            } else {
+                return None;
+            }
         }
         Archetype::Boss if super::scales::is(b) => {
             if now.phase == 3 && was.phase == 2 {

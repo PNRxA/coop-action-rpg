@@ -77,6 +77,7 @@ pub fn windup(def: &EnemyDef, attack: AttackId, phase: u8) -> Option<(&'static s
             "sough" => (super::sough::windup_row(attack, phase), Clip::Row),
             "beacon" => (super::beacon::windup_row(attack, phase), Clip::Row),
             "scales" => (super::scales::windup_row(attack, phase), Clip::Row),
+            "keeper" => (super::keeper::windup_row(attack, phase), Clip::Row),
             // Fists overhead.
             _ if attack == A::Slam => ("slam", Clip::UpTo(1)),
             // The core blazes, no orb yet (summons and shards are cast from it too).
@@ -140,8 +141,13 @@ pub fn pre_impact(b: &EnemyBrain) -> bool {
         (Archetype::Douser, AttackId::Snuff) => b.k == 0,
         (Archetype::Boss, AttackId::Slam) => b.t > ai.boss.slam_time - ai.boss.slam_impact_at,
         (Archetype::Boss, AttackId::Perch) => b.cd > 0.0,
-        (Archetype::Boss, AttackId::Swing) => b.t > ai.boss.swing_time - ai.boss.swing_from,
-        (Archetype::Boss, AttackId::Pan) => b.t > ai.boss.pan_time - ai.boss.pan_impact,
+        (Archetype::Boss, AttackId::Swing | AttackId::Broom) => {
+            b.t > ai.boss.swing_time - ai.boss.swing_from
+        }
+        (Archetype::Boss, AttackId::Pan | AttackId::Beat) => {
+            b.t > ai.boss.pan_time - ai.boss.pan_impact
+        }
+        (Archetype::Boss, AttackId::Cover) => b.t > ai.boss.cover_time - ai.boss.cover_fall,
         _ => false,
     }
 }
@@ -171,7 +177,7 @@ pub fn clip(b: &EnemyBrain) -> Clip {
             (Archetype::Boss, n)
                 if !matches!(
                     b.def.ai.boss.style.as_str(),
-                    "wraith" | "sough" | "beacon" | "scales"
+                    "wraith" | "sough" | "beacon" | "scales" | "keeper"
                 ) =>
             {
                 match n {
@@ -338,7 +344,7 @@ mod tests {
     fn every_windup_holds_a_drawn_pose() {
         let sheets = sheets();
         let kinds = &catalog().kinds;
-        assert_eq!(kinds.len(), 91);
+        assert_eq!(kinds.len(), 92);
         for k in kinds {
             let def = enemy_def(k.id);
             let sheet = &sheets[&def.sprite];
@@ -352,7 +358,7 @@ mod tests {
                 for phase in phases {
                     // (An attack only the later phases know has no row for the earlier ones.)
                     let known = def.ai.boss.patterns.get(usize::from(phase).wrapping_sub(1));
-                    if matches!(def.ai.boss.style.as_str(), "beacon" | "scales")
+                    if matches!(def.ai.boss.style.as_str(), "beacon" | "scales" | "keeper")
                         && !known.is_some_and(|p| p.iter().any(|a| a == n.name()))
                     {
                         continue;

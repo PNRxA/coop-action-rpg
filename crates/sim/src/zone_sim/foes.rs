@@ -1,14 +1,14 @@
 //! The foes: what they see, how they move, what they do.
 
-use super::ZoneSim;
 use super::dev::is_dev;
+use super::{Person, ZoneSim};
 use crate::body::Body;
 use crate::coop::Arena;
 use crate::enemy_ai::defs::Own;
 use crate::enemy_ai::keep::{Bounds, Keep, Lost};
 use crate::enemy_ai::{
-    Archetype, BrainEvent, Cue, Elite, EnemyBrain, Footing, Sense, catalog, enemy_def, mender,
-    rare, splicer,
+    Archetype, BrainEvent, Cue, Elite, EnemyBrain, Footing, Sense, catalog, enemy_def, keeper,
+    mender, rare, splicer,
 };
 use crate::foe::{self, InTerrain, Order};
 use crate::hitstop::HitStop;
@@ -526,12 +526,28 @@ impl ZoneSim {
                 BrainEvent::Heal { range, pct } => self.foe_mends(id, range, pct),
                 BrainEvent::Call { range } => self.foe_calls(id, range),
                 BrainEvent::CapLamp { lamp, secs, blows } => {
-                    self.lamp_cap(usize::from(lamp), secs, blows);
+                    if self.may_be_capped(id, usize::from(lamp)) {
+                        self.lamp_cap(usize::from(lamp), secs, blows);
+                    }
                 }
                 BrainEvent::UncapLamp { lamp } => self.lamp_uncap(usize::from(lamp)),
                 BrainEvent::Respawned => {}
             }
         }
+    }
+
+    /// Where a boss covers the whole room but for the light of its lamps, its helpers leave them alone while it
+    /// does, and never take one that somebody needs.
+    fn may_be_capped(&self, by: EntityId, lamp: usize) -> bool {
+        let mut all = self.foes.iter();
+        let Some((id, f)) = all.find(|(_, f)| keeper::is(&f.brain) && f.brain.fight_active())
+        else {
+            return true;
+        };
+        let up = |p: &&Person| p.stands() && !p.spared();
+        let people: Vec<V2> = self.people.values().filter(up).map(|p| p.feet).collect();
+        let secs = keeper::run_secs(&f.brain, f.brain.phase);
+        *id == by || !keeper::covering(&f.brain) && self.lights.day.may_cap(lamp, &people, secs)
     }
 
     fn foe_cue(&mut self, id: EntityId, cue: Cue, arg: u8) {

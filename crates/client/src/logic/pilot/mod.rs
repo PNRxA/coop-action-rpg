@@ -1100,7 +1100,7 @@ impl Pilot {
                 f.winding.then_some(k)
             }
             // Out from under the hauled-up pan (its waves are shots like any other).
-            AttackId::Pan => {
+            AttackId::Pan | AttackId::Beat => {
                 let Threat::Mark(p, r) = f.threat else {
                     return None;
                 };
@@ -1115,8 +1115,17 @@ impl Pilot {
                 });
                 Some(k)
             }
+            // The great sheet: to the lamp it leaves us, and stay there until it is down. Then it is open.
+            AttackId::Cover if f.winding || f.mode_left > 0.25 => {
+                let d = f.aim.x - v.feet.x;
+                if d.abs() > 14.0 {
+                    k.x(d.signum());
+                }
+                Some(k)
+            }
+            AttackId::Cover => None,
             // The low sweep: over it, or be behind.
-            AttackId::Swing => {
+            AttackId::Swing | AttackId::Broom => {
                 let front = f32::from(f.facing) * dx < 0.0 && dx.abs() < 104.0;
                 if !front {
                     return None;
@@ -1134,7 +1143,7 @@ impl Pilot {
                 (f.winding && f.mode_left < 0.3).then_some(k)
             }
             // Spinning at us: over it as it comes.
-            AttackId::Whirl => {
+            AttackId::Whirl | AttackId::SpringClean => {
                 let Threat::Roll(speed) = f.threat else {
                     return None;
                 };

@@ -449,6 +449,24 @@ pub struct BossParams {
     pub eye_tip: Vec<[f32; 2]>,
     pub eye_whirl: [f32; 2],
     pub eye_rest: [f32; 2],
+    // Keeper style (the Caretaker): its Beat has the numbers of the pan, its Broom those of the swing (`swing_range`
+    // = where the dust leaves it), its Shake those of the weights, its Spring Clean those of the whirl; `eye` is
+    // its night-light, `eye_tip` while it is tangled.
+    pub reach_windup: f32,
+    /// How far in front of it the cone on its pole comes down.
+    pub reach_at: f32,
+    /// Lamps it caps in a row by phase, for how long (s), and the blows that knock a cone off.
+    pub cap_count: Vec<u8>,
+    pub cap_secs: f32,
+    pub cap_blows: u8,
+    /// The sheet is held up for so long, by phase; then it falls, lies, and it stands tangled in it.
+    pub cover_windup: Vec<f32>,
+    pub cover_fall: f32,
+    pub cover_time: f32,
+    pub tangled_time: f32,
+    pub cover_damage: i32,
+    /// But never more than this share of anybody's Max HP, percent.
+    pub cover_most_pct: i32,
     /// What a slash on the open eye is worth, percent (it takes a jump each time), and a shot
     /// through it.
     pub eye_pct: i32,
@@ -588,6 +606,17 @@ impl Default for BossParams {
             eye_tip: vec![[5.0, -98.0]],
             eye_whirl: [0.0, -30.0],
             eye_rest: [0.0, -82.0],
+            reach_windup: 1.0,
+            reach_at: 75.0,
+            cap_count: vec![1, 2, 2],
+            cap_secs: 14.0,
+            cap_blows: 3,
+            cover_windup: vec![2.6, 2.6, 2.0],
+            cover_fall: 0.35,
+            cover_time: 0.8,
+            tangled_time: 4.0,
+            cover_damage: 6,
+            cover_most_pct: 60,
             eye_pct: 300,
             eye_shot_pct: 160,
         }
@@ -1436,6 +1465,7 @@ mod tests {
             ("splicer", Archetype::Splicer),
             ("assayer", Archetype::Blinker),
             ("counterpoise", Archetype::Boss),
+            ("caretaker", Archetype::Boss),
             ("dustkin", Archetype::Drifter),
             ("douser", Archetype::Douser),
             ("swathe", Archetype::Shroud),
