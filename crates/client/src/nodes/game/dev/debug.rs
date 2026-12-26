@@ -83,6 +83,26 @@ pub(super) const COMMANDS: &[Command] = &[
         },
     ),
     Command::session(
+        Spec::new("weather", Section::Debug, "The weather: what there is, or another one for this run")
+            .args(&[
+                opt("kind", Kind::Word(&["clear", "rain", "spores", "ash", "mist", "glass", "draught", "setting"])),
+                opt("strength", Kind::Num(0.0, 1.0)),
+            ])
+            .harmless()
+            .more("Looks and sound only, and only for you. setting: the zone's own again. How much of it shows is up to Settings, Graphics, Weather."),
+        |g, s, a| {
+            use crate::logic::weather::{Kind, Weather};
+            if let Some(what) = a.str("kind") {
+                g.weather.instead = Kind::named(what).map(|kind| Weather {
+                    kind,
+                    strength: a.num("strength").unwrap_or(1.0),
+                });
+                g.tick_weather(s, 0.0);
+            }
+            say(g.weather_say(s))
+        },
+    ),
+    Command::session(
         Spec::new("freecam", Section::Debug, "Flies the camera with the move keys; your character stands still")
             .args(&[ON])
             .harmless()

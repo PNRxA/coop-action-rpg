@@ -18,7 +18,7 @@ use godot::prelude::*;
 
 use crate::logic::access::{AimAssist, Outline};
 use crate::logic::bindings::{ACTIONS, Bind, Device, Prompt};
-use crate::logic::prefs::{Atmosphere, HoldMode, PromptStyle, Settings, WindowMode};
+use crate::logic::prefs::{Atmosphere, HoldMode, PromptStyle, Settings, WeatherLevel, WindowMode};
 
 pub const SETTINGS_PATH: &str = "user://settings.json";
 
@@ -338,6 +338,11 @@ pub fn atmosphere() -> Atmosphere {
 /// with the calm picture everything stands still.
 pub fn atmosphere_moves() -> bool {
     atmosphere() != Atmosphere::Off && ambient()
+}
+
+/// The weather in effect: Off without atmosphere, at most Light with a reduced one.
+pub fn weather() -> WeatherLevel {
+    with(Settings::weather)
 }
 
 /// What the display layout depends on (read every frame by `nodes::display`; no allocation):

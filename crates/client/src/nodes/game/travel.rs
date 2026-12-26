@@ -295,6 +295,7 @@ pub(super) struct ZoneFlow {
     /// Water around our player last tick, and who among the others was wet (splashes).
     pub(super) wet: Wet,
     pub(super) felt: Felt,
+    pub(super) weather: super::weather::Watch,
     /// The shared clock of the last tick (tides, hollows, platforms).
     pub(super) clock: f64,
     route: Option<RouteBot>,
@@ -544,6 +545,7 @@ impl ZoneFlow {
             wind_logged: 0,
             wet: Wet::default(),
             felt: Felt::default(),
+            weather: Default::default(),
             clock: 0.0,
             route: args.route.map(|exits| RouteBot {
                 exits,
@@ -2580,6 +2582,7 @@ impl Game {
     /// The light, the air and the scenery of a view with this middle. (`scenery`: it moves along too; its
     /// drift goes by the wall clock.)
     pub(super) fn look_from(&mut self, s: &mut Session, view: Vector2, dt: f32, scenery: bool) {
+        self.tick_weather(s, dt);
         self.tick_lighting(s, view, dt);
         let tint = s.zone.lighting.backdrop_tint();
         if let Some(b) = &mut s.zone.backdrop {
@@ -2605,11 +2608,14 @@ impl Game {
         let lodge_mood = s.lodging.mood();
         let beacon = Self::wev_light(s);
         let zoom = s.combat.camera.get_zoom().x;
+        let (clock, flood) = (self.cycle_of(s), self.enc_boss_flood(s));
         let props = s.zone.props.as_ref();
         let l = &mut s.zone.lighting;
         l.whole = zoom < 0.99;
         l.begin(|id| props.is_some_and(|p| p.is_done(id)));
         l.walls.extend(s.zone.secrets.solid());
+        l.waters
+            .extend(props.into_iter().flat_map(|p| p.surfaces(clock, flood)));
         l.seen.extend(s.rpg.pickups.iter().map(|p| p.body.pos));
         l.seen.extend(s.quests.light_spots());
         for shot in s.enc.shots.iter() {
