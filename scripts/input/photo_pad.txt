@@ -58,6 +58,7 @@ clickon Pose
 wait 0.2
 state mouse-row
 clickon Zoom
+wait 0.2
 mouse 300 200
 mousedown
 wait 0.1

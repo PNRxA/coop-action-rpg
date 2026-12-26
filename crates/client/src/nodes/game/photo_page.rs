@@ -243,7 +243,10 @@ impl Page {
     }
 
     pub(super) fn free(&mut self) {
-        self.layer.set_visible(false);
+        // (Out of the tree at once: its name is free for the next one.)
+        if let Some(mut p) = self.layer.get_parent() {
+            p.remove_child(&self.layer);
+        }
         self.layer.queue_free();
     }
 
