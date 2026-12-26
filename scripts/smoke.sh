@@ -56,7 +56,7 @@ prof-migrate|60|core|a pre-professions v5 save loads with the new skills at 1 an
 prof|240|core|professions solo: mine, forage, fish, scrounge; cook, brew, smelt; eat, coat, learn, throw; a fishing check cut by a hit, then quit (no leak)
 prof-coop|150||professions co-op: two players work the same node; a camp-fire feast feeds both
 zones|120||route bot walks hub -> rootwound -> hub
-multiplayer|420|core|two clients: drop-in, zone changes, party, travel to ally, migration, shared XP
+multiplayer|420|core|two clients: drop-in, zone changes, party, travel to ally, one leaves, shared XP
 ally-late|180|core|travel to an ally who entered the zone just before and says where they stand only later
 talk-quit|240|core|somebody leaves in the middle of a talk; whoever saw it changes zones after
 social|240||emotes, chat bubbles, profiles, inspect between two clients

@@ -189,7 +189,7 @@ fn waitfor(g: &mut Game, _: &mut Session, a: &Args) -> Out {
             file.is_some_and(|f| std::path::Path::new(f).exists())
         },
         "reach" => |g, _| !g.dev.debug.view.checking_reach(),
-        "event" => |_, s| s.coop.wev.running_here(),
+        "event" => |_, s| s.coop.wev.zone_runs_it(),
         "noevent" => |_, s| !s.coop.wev.running_here(),
         "welcome" => |_, s| s.net.is_none() || s.my_id.is_some(),
         _ => |_, s| s.combat.vitals.is_alive() && s.player.bind().alive(),

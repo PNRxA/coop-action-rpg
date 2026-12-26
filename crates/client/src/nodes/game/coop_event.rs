@@ -243,6 +243,11 @@ impl EventSession {
         self.active.as_ref().is_some_and(|a| !a.away && !a.finished)
     }
 
+    /// It does by the zone's own word. (By the schedule we may know of it a moment before the zone begins it.)
+    pub(super) fn zone_runs_it(&self) -> bool {
+        self.running_here() && self.active.as_ref().is_some_and(|a| a.synced)
+    }
+
     /// The event running in this zone.
     pub fn kind_here(&self) -> Option<EventKind> {
         let a = self.active.as_ref().filter(|a| !a.away && !a.finished)?;
@@ -1221,10 +1226,10 @@ impl Game {
 
     /// A quarter of the goal as our doing. (The zone counts it by itself.) `None`: no event runs here.
     pub(super) fn wev_dev_advance(s: &mut Session) -> Option<()> {
-        let a = s.coop.wev.active.as_mut()?;
-        if a.finished || a.away {
+        if !s.coop.wev.zone_runs_it() {
             return None;
         }
+        let a = s.coop.wev.active.as_mut()?;
         let n = a.progress.goal.div_ceil(4).max(1);
         match a.kind {
             EventKind::Rush => a.mine.gather(n),

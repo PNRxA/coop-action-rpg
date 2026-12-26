@@ -206,7 +206,7 @@ pub struct CoopTuning {
     pub revive_hp: f32,
     /// Delay before a fully dead player respawns at the spawn point.
     pub respawn_delay: f32,
-    /// Unacknowledged hits older than this are forgotten (migration replay window).
+    /// Hits the zone left unanswered for longer than this are forgotten.
     pub hit_ledger_ttl: f32,
 }
 
