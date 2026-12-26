@@ -65,6 +65,7 @@ w-giant|windowed|900|900|--solo --zone=lowest_landing --giant-bot --giant-call -
 w-sounding|windowed|900|3000|--solo --bot --fight --zone=windbreak_gallery --sounding-bot=9 --hit-mul=8 --invulnerable
 net-crowd30|net|1200|300|@crowd 30
 net-coop8|net|1200|300|@coop8
+net-giant30|net|4000|2600|@crowd 30 lowest_landing
 combat-magic|headless budget|2400|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --weapon=censer
 town-band|net budget|1200|600|@band --zone=hub --route= --cosmetics-test=crowd=30,pets
 boss5-party|net budget|1200|420|@party --zone=great_balance --bot --fight --hit-mul=4 --invulnerable
@@ -175,14 +176,18 @@ run_scene() { # scene rep
   case "$flags" in
     "@crowd "*)
       local port=$((30000 + RANDOM % 20000))
-      "$SERVER_BIN" --bind 127.0.0.1 --port "$port" --data "$d/worlds" --sim-flags="--rare=off" >"$d/server.log" 2>&1 &
+      # "@crowd N [ZONE]": at the landing they call Old Fathom.
+      local n zone _ play=(--bot --fight --hit-mul=9)
+      read -r _ n zone <<<"$flags"; zone="${zone:-rootwound}"
+      [ "$zone" != lowest_landing ] || play=(--giant-bot --giant-level=66 --no-access-step)
+      NO_COLOR=1 RUST_LOG=info,zone=debug "$SERVER_BIN" --bind 127.0.0.1 --port "$port" --data "$d/worlds" --sim-flags="--rare=off --giant-in=2" >"$d/server.log" 2>&1 &
       local sp=$!; PIDS+=("$sp"); sleep 0.5
       PACE=()
-      run_godot headless "$d" "$d/game.log" -- --connect="ws://127.0.0.1:$port" --world=crowd --zone=rootwound \
-        --bot --fight --hit-mul=9 --invulnerable --profile=perf "${H[@]}" &
+      run_godot headless "$d" "$d/game.log" -- --connect="ws://127.0.0.1:$port" --world=crowd --zone="$zone" \
+        "${play[@]}" --invulnerable --profile=perf "${H[@]}" &
       local gp=$!
-      wait_for "$d/game.log" "zone welcome: zone=rootwound" 60
-      "$CROWD_BIN" "ws://127.0.0.1:$port" "${flags#@crowd }" 40 "$sp" >"$d/crowd.txt" 2>&1 &
+      wait_for "$d/game.log" "zone welcome: zone=$zone" 60
+      "$CROWD_BIN" "ws://127.0.0.1:$port" "$n" 70 "$sp" "zone=$zone" >"$d/crowd.txt" 2>&1 &
       local cp=$!
       wait "$gp"; kill "$cp" 2>/dev/null; wait "$cp" 2>/dev/null; kill "$sp" 2>/dev/null; wait "$sp" 2>/dev/null
       ;;

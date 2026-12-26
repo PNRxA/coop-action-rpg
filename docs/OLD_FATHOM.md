@@ -36,7 +36,7 @@ Low Line**, a winch in Riggers' Rest, and while Old Fathom is on its way from ev
 - **After a defeat** it hasn't gone far: the next call within a quarter of an hour is free. So is the next one for whoever paid for a fight that broke off.
 - Nothing about it runs out: no season, no list for today, no reward that can be missed.
 
-## The fight (6 to 10 minutes; alone up to 12)
+## The fight (6 to 10 minutes; alone up to 11)
 
 What has to come down isn't its life but its **hold**. The bar says so. Each part goes on at several places at once, so there is always something of use to do: strike, shoot,
 climb, crank, carry, or guard whoever does.
@@ -131,14 +131,19 @@ By `--giant-bot`, which moves and is hurt like a player (a character of level 66
 
 | Players | Gear | Time |
 |---|---|---|
-| 1 | usual | 11.8 min, four falls |
-| 1 | forged | 8.5 min |
-| 3 | usual | about 9 min |
-| 8 | usual | 8.1 min, 33 falls among them |
+| 1 | usual | 10.6 and 10.9 min, three or four falls |
+| 1 | forged | 7.6 and 7.9 min |
+| 1 | best | 6.6 min |
+| 3 | usual | 9.7 and 10.1 min, 14 falls among them |
+| 8 | usual | 8.7 min, 38 falls among them |
 
-The model party of the tests (`crates/sim/src/giant/tests.rs`) takes 9.5 min alone, 8.1 for two, 7.6 for eight and 6.9 for thirty; in the best gear there is 8.0 to 4.3.
+All of these were won. A bot does what is to be done without a word; people who don't know it yet will lose some.
 
-A step of the fight costs the server 8 us alone, 30 us with eight and 56 us with thirty players on the landing (mean of the dearest part; a release build, one core).
+The model party of the tests (`crates/sim/src/giant/tests.rs`) takes 8.8 min alone, 8.2 for two, 7.8 for eight and 6.9 for thirty; in the best gear there is 7.3 to 4.4.
+
+A step of the fight costs the server 7 us alone, 24 us with eight and 54 us with thirty players on the landing who all fight (mean of the dearest part; a release build, one
+core; 99 % of the steps with thirty take less than 0.11 ms). With thirty connections (`scripts/perf.sh net-giant30`) it is 28 us for the whole zone, and a game among them needs
+1.7 ms of processor time a frame, 5.3 at the 99th percentile.
 
 ## Tests
 
