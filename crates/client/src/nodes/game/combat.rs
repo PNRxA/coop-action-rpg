@@ -990,7 +990,9 @@ impl Game {
 
     /// After remote puppets: remote audio, life cycle, revive, camera, music, HUD, logging.
     pub(super) fn combat_post(&mut self, s: &mut Session, dt: f32) {
+        s.combat.fx.bind_mut().others = true;
         self.combat_remote_audio(s, dt);
+        s.combat.fx.bind_mut().others = false;
         self.combat_life(s, dt);
         self.combat_revive(s, dt);
 

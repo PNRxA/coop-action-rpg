@@ -704,7 +704,8 @@ impl Display {
         let tree = self.base().get_tree();
         let mut root = tree.get_root();
         // The root draws everything but the world, at the window's resolution.
-        root.set_canvas_cull_mask(!WORLD_VIS);
+        // (Companions place themselves: they hang on the canvas, not on `world_root`.)
+        root.set_canvas_cull_mask(!(WORLD_VIS | part::OTHERS | part::PET));
         let mut sv = SubViewport::new_alloc();
         sv.set_name("WorldView");
         sv.set_size(Vector2i::new(VIEW_W as i32, VIEW_H as i32));
