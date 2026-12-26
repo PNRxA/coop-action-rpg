@@ -216,7 +216,7 @@ pub const TELLS: &[Tell] = &[
     tell("fathom_content", "it is content: the fight is won", "the empty bar, it looks at the lamp", Always("a low, content murmur", Main)),
     tell("fathom_gives", "it leaves something for everybody", "the finger, and what lies there after", Always("something is set down, very carefully", Near)),
     tell("fathom_goes", "it is gone", "the hands let go, it sinks", Always("it sinks away, a low, sad note", Main)),
-    tell("ravel_hop", "a ravel is near", "the foe", Unseen("felt hops on slate")),
+    wind_up("ravel_hop"),
     tell("ravel_idle", "a ravel is near", "the foe", Always("a tangle of line shuffles about", Small)),
     // -- the player's life
     warn("player_low_health", "one more blow may be the last", "a red edge around the view, the health bar", Always("heartbeat: low health", Vital)),

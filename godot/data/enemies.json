@@ -6164,7 +6164,7 @@
       "sprite": "ravel",
       "size": [16, 14],
       "sprite_feet": [16, 31],
-      "hp": 34,
+      "hp": 20,
       "contact": 2,
       "attack": 3,
       "xp": 2,

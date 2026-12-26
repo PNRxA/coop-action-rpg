@@ -27,7 +27,7 @@ pub fn toward(crew: f32, n: u32, dt: f32) -> f32 {
 /// more of them carry, crank and run, and there is room at a knot only for so many.
 pub fn health(crew: f32) -> f32 {
     let extra = (crew - 1.0).max(0.0);
-    0.86 + 0.14 * extra.min(1.0) + 0.78 * extra.min(7.0) + 0.62 * (extra - 7.0).max(0.0)
+    0.72 + 0.28 * extra.min(1.0) + 0.78 * extra.min(7.0) + 0.62 * (extra - 7.0).max(0.0)
 }
 
 /// A part can't come undone in fewer seconds of blows than this.
@@ -106,7 +106,7 @@ pub fn ravels(crew: f32) -> usize {
 
 /// Seconds a winch takes with one at it who never lets go, and what more of them are worth.
 pub fn winch_secs(crew: f32) -> f32 {
-    34.0 + 2.0 * (crew - 1.0).clamp(0.0, 8.0)
+    24.0 + 3.0 * (crew - 1.0).clamp(0.0, 8.0)
 }
 
 pub fn turners(n: u8) -> f32 {
