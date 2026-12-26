@@ -390,7 +390,7 @@ fn base_mix(event: &str, category: &str) -> EventMix {
         },
         RARE_ITEM => EventMix::ui(-3.0, 0.3),
         AMBIENCE_CAVE | AMBIENCE_CRYSTAL | AMBIENCE_FOUNDRY | AMBIENCE_GALE | AMBIENCE_TIDE
-        | AMBIENCE_DUSK => EventMix {
+        | AMBIENCE_DUSK | AMBIENCE_EAVES => EventMix {
             bus: Bus::Ambience,
             ..EventMix::ui(-8.0, 0.0)
         },

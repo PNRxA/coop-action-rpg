@@ -97,7 +97,7 @@ use Rank::{Main, Near, Small, Vital};
 pub const TELLS: &[Tell] = &[
     // -- bosses
     roar("boss_roar"), roar("kilnwraith_roar"), roar("sough_roar"), roar("false_roar"), roar("poise_roar"),
-    warn("keeper_wake", "a boss wakes", "the boss rises, its bar", Always("the Caretaker straightens up", Main)),
+    warn("keeper_wake", "a boss wakes", "the boss rises, its bar", Always("the Caretaker wakes", Main)),
     // -- foes about to strike
     wind_up("flyer_dive_attack"), wind_up("bulwark_bash"), wind_up("burrower_erupt"),
     wind_up("lobber_launch"), wind_up("swarm_dart"), wind_up("kilnwraith_dash"),

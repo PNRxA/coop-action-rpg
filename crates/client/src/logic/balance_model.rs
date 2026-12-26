@@ -504,7 +504,7 @@ pub struct BossFight {
     pub cast_kit: f64,
 }
 
-pub const BOSS_FIGHTS: [BossFight; 5] = [
+pub const BOSS_FIGHTS: [BossFight; 6] = [
     BossFight {
         key: "colossus",
         swings: 0.52,
@@ -544,6 +544,16 @@ pub const BOSS_FIGHTS: [BossFight; 5] = [
     // (Its open eye is in it: a blade is at it three times as hard now and then.)
     BossFight {
         key: "counterpoise",
+        swings: 0.53,
+        shots: 0.87,
+        swing_kit: 0.24,
+        shot_kit: 0.23,
+        casts: 0.77,
+        cast_kit: 0.13,
+    },
+    // (Not measured yet: as the Counterpoise, which walks and stands open much as it does.)
+    BossFight {
+        key: "caretaker",
         swings: 0.53,
         shots: 0.87,
         swing_kit: 0.24,
@@ -1288,6 +1298,8 @@ pub fn uptime(key: &str) -> f64 {
             "falselight" => 0.8,
             // It walks too, but half of its arena is heavy while it tips.
             "counterpoise" => 0.8,
+            // It strides about, and nobody is at it while they run to a lamp.
+            "caretaker" => 0.8,
             _ => 0.85,
         };
     }
@@ -1380,6 +1392,7 @@ pub fn bosses() -> Vec<(String, f64, u16)> {
         ("soughmother", "sough_arena"),
         ("falselight", "false_harbour"),
         ("counterpoise", "great_balance"),
+        ("caretaker", "last_shutter"),
     ];
     catalog()
         .kinds

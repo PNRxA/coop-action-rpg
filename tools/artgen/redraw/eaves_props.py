@@ -2,7 +2,7 @@
 
 `dust_ledge` is drawn by the engine, a cell for every cell of a ledge; its four columns are not frames but parts: left
 end, middle, right end, single. Its stages are told apart by outline alone. The things that hang (`hung_coat`,
-`clock_weight`, `pendulum`, `cobweb_corner`) go into the air cell under a ceiling, the top of the sheet is the top of
+`clock_weight`, `great_rope`, `pendulum`, `cobweb_corner`) go into the air cell under a ceiling, the top of the sheet is the top of
 that cell (anchor y 16, like `plumb_line`). What hangs on a wall (`stopped_clock`, `slatted_hatch`, `nailed_note`) has its
 anchor at the foot. Scenery stays in the middle tones of its ramps; only the wakelamp and the ledge are bright.
 """
@@ -583,6 +583,20 @@ def clock_weight(_f=0):
     return s
 
 
+def great_rope(_f=0):
+    """The Long Rope, as thick as a wrist down here: three strands laid to the right, one of them blue. Repeats every 48 px."""
+    s = Spr(16, 48)
+    s.put(s.rect(3, 0, 12, 47), INK)
+    for y in range(48):
+        for x in range(4, 12):
+            k = (y + (x - 4)) % 16                      # where in the lay: three strands, a dark seam between two
+            seam = k % 8 == 0
+            r = TICK if k < 3 and k % 8 else LINEN
+            t = 1 if seam else 2 if x in (4, 11) else 4 if x in (6, 7) and k % 8 in (3, 4) else 3
+            s.rgba[y, x] = r[t]
+    return s
+
+
 def pendulum(_f=0):
     """A clock's pendulum at rest: a long rod, a dull disc with a face that has worn off."""
     s = Spr(32, 96)
@@ -676,6 +690,7 @@ ROWS = {
     "nailed_note": ((16, 16), (8, 15), WALL, ONE, None),
     "hung_coat": ((32, 48), (16, 16), HANGS, ONE, None),
     "clock_weight": ((16, 64), (8, 16), HANGS, ONE, None),
+    "great_rope": ((16, 48), (8, 16), HANGS + "; repeats downwards every 48 px", ONE, None),
     "pendulum": ((32, 96), (16, 16), HANGS, ONE, None),
     "cobweb_corner": ((48, 48), (8, 16), HANGS + ", in its left corner; flip it for the right one", ONE, None),
     "spikes_eaves": ((16, 16), (8, 15), "`spikes` of the Eaves: same cell, rows and anchor", {"static": (1, 1), "retract_cycle": (6, 8)},
@@ -691,6 +706,6 @@ def _sheet(name):
 
 PROPS = {k: _sheet(k) for k in ROWS}
 EDGE_OK = {"dust_ledge": ("top", "bottom", "left", "right"), "spikes_eaves": ("bottom", "left", "right"), "cobweb_corner": ("top", "left", "right", "bottom"),
-           **dict.fromkeys(("hung_coat", "clock_weight", "pendulum"), ("top",)), "wakelamp": ("bottom", "left", "right"),
+           **dict.fromkeys(("hung_coat", "clock_weight", "pendulum"), ("top",)), "great_rope": ("top", "bottom"), "wakelamp": ("bottom", "left", "right"),
            **dict.fromkeys(("sheeted_armchair", "sheeted_table", "hat_stand", "loft_trunk", "book_stack", "loft_ladder", "great_reel", "button_pile", "linen_pile",
                             "jar_of_buttons", "broken_toy"), ("top", "bottom", "left", "right"))}

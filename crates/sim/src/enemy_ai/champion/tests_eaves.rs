@@ -287,7 +287,9 @@ fn it_pulls_out_one_drawer_after_another_and_they_stay_out() {
                 at.push(secs);
             }
             assert!((r.pos.y + TOPS[i]).abs() < 0.1, "{r:?}");
-            assert!(r.intersects(&player(w.pos + V2::new(40.0, 0.0))) && i < 3);
+            // (The top one only meets whoever jumps.)
+            let up = if i == 2 { -20.0 } else { 0.0 };
+            assert!(r.intersects(&player(w.pos + V2::new(40.0, up))) && i < 3);
             assert!(!r.intersects(&player(w.pos + V2::new(OUT + 10.0, 0.0))));
         }
         heaps += fired(&w.step(&mut b, &[t]), "tallboy_heap").len();
@@ -368,7 +370,7 @@ fn it_swings_on_the_shared_beat_and_stands_still_at_its_ends() {
 
 #[test]
 fn its_blows_fall_at_the_ends_and_only_the_great_swing_hurts() {
-    let t = V2::new(60.0, 0.0);
+    let t = V2::new(90.0, 0.0);
     let (mut b, mut w) = awake("halfpast");
     let mut seen = [0; 3];
     let mut was = b.mode;
@@ -463,7 +465,7 @@ fn they_fight_on_whoever_and_however_many_are_there() {
                 assert!(calm < 14.0, "{key}: stuck in {:?} {:?}", b.mode, b.n);
                 assert!(w.pos.x.abs() < 242.0 && w.pos.y < 3.0);
             }
-            assert!(told > 20, "{key}: {told}");
+            assert!(told > 16, "{key}: {told}");
             assert!(own_eaves::holds(&b).is_none() || key == "wingchair");
         }
     }

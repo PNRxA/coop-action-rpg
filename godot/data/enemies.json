@@ -6227,7 +6227,7 @@
           "leash": 300.0,
           "reward": "Minute Hand",
           "stagger_hits": 0,
-          "moves": [{"anim": "a", "pattern": "nova", "windup": 0.8, "range": [0, 999], "radius": 74, "time": 0.3, "recover": 0.5}, {"anim": "b", "pattern": "barrage", "windup": 0.6, "range": [0, 999], "proj": "halfpast_hand", "shots": 2, "gap": 0.2, "fan": 0.2, "speed": 215, "recover": 0.5}, {"anim": "c", "pattern": "own", "windup": 0.9, "range": [0, 999], "time": 2.0, "recover": 0.6}]
+          "moves": [{"anim": "a", "pattern": "nova", "windup": 0.8, "range": [0, 999], "radius": 74, "time": 0.3, "recover": 0.5}, {"anim": "b", "pattern": "barrage", "windup": 0.6, "range": [0, 999], "proj": "halfpast_hand", "shots": 2, "gap": 0.2, "fan": 0.12, "speed": 215, "recover": 0.5}, {"anim": "c", "pattern": "own", "windup": 0.9, "range": [0, 999], "time": 2.0, "recover": 0.6, "cooldown": 6}]
         }
       }
     },

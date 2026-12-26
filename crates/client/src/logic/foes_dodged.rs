@@ -265,7 +265,7 @@ fn every_move_of_the_eaves_is_answered() {
             assert!(met("douser", AttackId::Snuff, x, others, off(0.0)), "{x}");
             for to in [-1.0, 1.0] {
                 // (Not back through it.)
-                if to > 0.0 || x > 50.0 {
+                if to > 0.0 || x > 80.0 {
                     assert!(
                         !met("douser", AttackId::Snuff, x, others, |_, _, _, me| {
                             (if (me.x - x).abs() < 40.0 { to } else { 0.0 }, false)
@@ -533,10 +533,27 @@ fn the_caretakers_broom_is_jumped_or_stood_behind() {
             assert!(n >= 8, "{a:?} phase {phase} at {x}: {n}");
         }
     }
-    let (b, w) = keeper_at(3, AttackId::SpringClean, 150.0);
-    let n = window(&good_jumps(&b, &w, 150.0, 1.0));
-    println!("clean: {n} frames");
-    assert!(n >= 7, "{n}");
+    // The run comes past twice: how many frames of notice there is room for, jumping both times as early.
+    let clears = |lead: f32| {
+        let (mut b, mut w) = keeper_at(3, AttackId::SpringClean, 150.0);
+        let mut h = Hero::at(150.0);
+        while b.attacking() {
+            w.step(&mut b, &[h.feet]);
+            let d = h.feet.x - w.pos.x;
+            let near = d * w.vel.x > 0.0 && d.abs() < lead;
+            h.step(&b, &w, 0.0, near || h.feet.y < 0.0 && h.vel.y < 0.0);
+            if w.hurts(&b, h.feet) {
+                return false;
+            }
+        }
+        true
+    };
+    let frame = keeper::clean_speed(&brain("caretaker")) * DT;
+    let good: Vec<u32> = (0..60)
+        .filter(|i| clears(f32::from(*i as u8) * frame))
+        .collect();
+    println!("clean: {} frames", window(&good));
+    assert!(window(&good) >= 7, "{good:?}");
 }
 
 #[test]

@@ -22,6 +22,7 @@ struct World {
     ledges: Vec<(f32, f32, f32)>,
     pit: Option<(f32, f32)>,
     shots: Vec<Projectile>,
+    clock: f64,
 }
 
 impl World {
@@ -35,6 +36,7 @@ impl World {
             ledges: Vec::new(),
             pit: None,
             shots: Vec::new(),
+            clock: 0.0,
         }
     }
 
@@ -64,6 +66,8 @@ impl World {
             .map(|(a, b, h)| Rect::new(*a, -h, b - a, 16.0))
             .collect();
         let mut s = Sense::new(DT, self.pos, targets);
+        self.clock += f64::from(DT);
+        (s.clock, s.time) = (self.clock, self.clock);
         s.footing = b.def.needs_footing().then_some(Footing {
             solids: &ground,
             platforms: &ledges,
