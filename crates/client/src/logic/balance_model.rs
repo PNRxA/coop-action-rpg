@@ -1446,8 +1446,9 @@ pub fn named_gain(p: named::Power, class: WeaponClass) -> f64 {
         P::Juggler => 2.0,
         // One blow in six fells something, half the time with another foe near.
         P::LongShadow => f64::from(f::REACH_PCT) / 12.0,
-        // A shot in the pocket every six seconds, among foes of which some shoot.
-        P::DeepPockets => every(6.0, f64::from(f::POCKET_PCT)),
+        // A shot in the pocket every six seconds, among foes of which some shoot: what it does more than one
+        // that is sent back at once (`parry_damage_mul`).
+        P::DeepPockets => every(6.0, f64::from(f::POCKET_PCT - 150)),
         // An elite every other minute, a burst or a guard from it.
         P::CandleThief => 1.0,
         _ => 0.0,

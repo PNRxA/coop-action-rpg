@@ -571,19 +571,24 @@ fn one_light_pays_at_a_time_and_door_and_boots_go_together() {
 #[test]
 fn deep_pockets_hold_three_and_give_them_back_at_once() {
     let w = worn(&[Power::DeepPockets]);
+    let shot = |kind| fight::Caught {
+        kind,
+        owner: 7,
+        timed: true,
+    };
     let mut f = Fighter::new();
-    assert!(!f.pocket(&Worn::default(), 4));
+    assert!(!f.pocket(&Worn::default(), shot(4)));
     for kind in 1..=fight::POCKETS as u8 {
-        assert!(f.pocket(&w, kind));
+        assert!(f.pocket(&w, shot(kind)));
     }
-    assert!(!f.pocket(&w, 9), "full");
+    assert!(!f.pocket(&w, shot(9)), "full");
     assert_eq!(f.pocketed(), fight::POCKETS);
     // Through a door they stay where they are.
     f.new_zone();
-    assert_eq!(f.turn_out(&w), [1, 2, 3]);
+    assert_eq!(f.turn_out(&w), [shot(1), shot(2), shot(3)]);
     assert!(f.turn_out(&w).is_empty() && f.pocketed() == 0);
     // Taken off, they are gone.
-    f.pocket(&w, 1);
+    f.pocket(&w, shot(1));
     assert!(f.turn_out(&Worn::default()).is_empty() && f.pocketed() == 0);
 }
 

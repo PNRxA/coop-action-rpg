@@ -21,6 +21,7 @@ use crate::logic::inbound;
 use crate::logic::loot::{Drop, roll_equipment, roll_kill_in};
 use crate::logic::math::V2;
 use crate::logic::movement::AttackDir;
+use crate::logic::named::fight::Caught;
 use crate::logic::projectile::FRIENDLY_BIT;
 use crate::nodes::audio;
 use crate::nodes::bead_line::BeadLine;
@@ -577,7 +578,19 @@ impl Game {
             .hit_spark(pos, V2::new(0.0, -80.0), false);
         s.combat.last_fight_t = s.time;
         godot_print!("[combat] struck down a projectile ({dir:?})");
-        if age <= window && dir != AttackDir::Down {
+        let timed = age <= window && dir != AttackDir::Down;
+        let xp = crate::logic::skills::skills().xp.deflect;
+        let caught = Caught {
+            kind,
+            owner: owner.0,
+            timed,
+        };
+        if self.named_pockets(s, caught) {
+            // The Deep Pockets have it, however well it was struck. (It is learned from all the same.)
+            if timed {
+                s.skills.trainer.acrobatics(xp);
+            }
+        } else if timed {
             // Deflect: back at whoever threw it.
             let toward = s
                 .enemies
@@ -590,11 +603,8 @@ impl Game {
             audio::play(ev::CLANK);
             s.combat.camera.bind_mut().add_trauma(0.2);
             godot_print!("[combat] deflected a projectile");
-            let x = crate::logic::skills::skills().xp.deflect;
-            s.skills.trainer.acrobatics(x);
+            s.skills.trainer.acrobatics(xp);
             self.deeds_deflected(s, seq, owner);
-        } else {
-            self.named_pockets(s, kind);
         }
         true
     }
@@ -635,7 +645,11 @@ impl Game {
         let Some(key) = s.enc.shots.key_for(eid) else {
             return false;
         };
-        let kind = s.enc.shots.get(&key).map_or(0, |x| x.p.kind);
+        let caught = s.enc.shots.get(&key).map(|x| Caught {
+            kind: x.p.kind,
+            owner: x.owner.0,
+            timed: false,
+        });
         let Some(pos) = s.enc.shots.remove(&key) else {
             return false;
         };
@@ -650,7 +664,9 @@ impl Game {
             .hit_spark(pos, V2::new(0.0, -80.0), false);
         s.combat.last_fight_t = s.time;
         godot_print!("[combat] shot down a projectile");
-        self.named_pockets(s, kind);
+        if let Some(c) = caught {
+            self.named_pockets(s, c);
+        }
         true
     }
 
