@@ -24,11 +24,18 @@
 //! from the start of its heavy half (a player can always wait for either), with the clock running
 //! on during the hop, so two hollows that are never light together never count as such. Boss
 //! hollows (`scale`) don't count.
+//!
+//! Dust (`logic/daylight.rs`) that always has light on it is a plank. The rest counts as far as a player alone
+//! gets over it in time, played through by the planner that knows the lights (`pilot/nav/lit.rs`): from a
+//! wakelamp to firm ground within [`super::daylight::BURN_SHARE`] of its burn, in the clock's light as long as it
+//! lasts, waiting for it on firm ground. Nobody ever *stands* there for good, so it is no spot of its own.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+use super::daylight::Daylight;
 use super::math::V2;
 use super::movement::{Contacts, Controller, MoveInput, MoveParams};
+use super::pilot::nav::Nav;
 use super::tide::{self, Tide};
 use super::weight::{self, Hollow, Pull};
 use super::zone::{Cell, ObjKind, Side, TILE, ZoneDef};
@@ -91,18 +98,23 @@ pub struct Collider {
 }
 
 impl Collider {
-    /// The zone at low water (basins are pits).
+    /// The zone at low water (basins are pits), with only the dust that always has light on it.
     pub fn new(z: &ZoneDef) -> Self {
-        Self::build(z, &[])
+        Self::build(z, &[], false)
+    }
+
+    /// The same with all its dust there, whatever light it needs (`pilot/nav/lit.rs` knows when that is so).
+    pub(crate) fn dusty(z: &ZoneDef) -> Self {
+        Self::build(z, &[], true)
     }
 
     /// The zone with a one-way floor wherever a swimmer can float (`None` without water).
     pub(crate) fn wet(z: &ZoneDef) -> Option<Self> {
         let basins = basins(z);
-        (!basins.is_empty()).then(|| Self::build(z, &basins))
+        (!basins.is_empty()).then(|| Self::build(z, &basins, false))
     }
 
-    fn build(z: &ZoneDef, basins: &[Tide]) -> Self {
+    fn build(z: &ZoneDef, basins: &[Tide], dusty: bool) -> Self {
         let mut solid = vec![false; (z.width * z.height) as usize];
         let mut extra = Vec::new();
         for y in 0..z.height {
@@ -122,6 +134,12 @@ impl Collider {
                     _ => {}
                 }
             }
+        }
+        let day = Daylight::new(z);
+        let there = day.dust().iter().filter(|c| dusty || day.always(c));
+        for c in there {
+            let (x0, y0) = (c.cell.0 as f32 * TILE, c.cell.1 as f32 * TILE);
+            extra.push(Floor::OneWay(y0, x0, x0 + TILE));
         }
         for o in &z.objects {
             let (x, y) = o.cell;
@@ -226,6 +244,18 @@ impl Collider {
         let r0 = ((y0 / TILE).floor() as i32).clamp(0, last) as usize;
         let r1 = ((y1 / TILE).floor() as i32).clamp(0, last) as usize;
         self.rows[r0..=r1].iter().flatten()
+    }
+
+    /// `bare` with the dust there that bears just now.
+    #[cfg(test)]
+    pub(crate) fn relight(&mut self, bare: &Self, day: &Daylight) {
+        self.rows.clone_from(&bare.rows);
+        for c in day.dust().iter().filter(|c| day.left(c) > 0.0) {
+            let (x, y) = (c.cell.0 as f32 * TILE, c.cell.1 as f32 * TILE);
+            for row in &mut self.rows[(c.cell.1 - 1).max(0) as usize..=c.cell.1 as usize] {
+                row.push(Floor::OneWay(y, x, x + TILE));
+            }
+        }
     }
 
     /// Makes a cell solid (a closed gate, for the player bot's planner: `logic/pilot`).
@@ -640,6 +670,8 @@ pub struct ZoneGraph<'a> {
     /// Exact feet positions a spot was first stood at.
     pos: BTreeMap<Spot, Vec<(f32, f32)>>,
     edges: BTreeMap<Spot, Edges>,
+    /// For the ways over dust that comes and goes (`None`: there is none).
+    lit: Option<Box<Nav>>,
 }
 
 impl<'a> ZoneGraph<'a> {
@@ -653,7 +685,15 @@ impl<'a> ZoneGraph<'a> {
             pats: patterns(params),
             pos: BTreeMap::new(),
             edges: BTreeMap::new(),
+            lit: Self::over_dust(zone, params),
         }
+    }
+
+    fn over_dust(zone: &ZoneDef, params: MoveParams) -> Option<Box<Nav>> {
+        if !zone.objects.iter().any(|o| o.kind == ObjKind::Dust) {
+            return None;
+        }
+        Some(Box::new(Nav::new(zone, params, &[]))).filter(|n| n.is_lit())
     }
 
     /// Did a hop pass through (or right by) a basin's water?
@@ -790,6 +830,12 @@ impl<'a> ZoneGraph<'a> {
             next.insert(spot);
             cells.insert((spot.0, ((nf - 12.0) / TILE).floor() as i32));
         }
+        if let Some(nav) = &mut self.lit {
+            for s in nav.crossings(s) {
+                next.insert(s);
+                cells.extend([s, (s.0, s.1 - 1)]);
+            }
+        }
         for h in hops {
             self.note(&h);
             next.extend(h.spots.iter().map(|t| t.0));
@@ -863,6 +909,9 @@ impl ZoneGraph<'_> {
             if let Some(wet) = &mut self.wet {
                 wet.block(x, y);
             }
+            if let Some(nav) = &mut self.lit {
+                nav.block(x, y);
+            }
         }
         // (Cells are crossed with the body's middle: its feet and head are within two of it.)
         let by = |c: &(i32, i32)| {
@@ -885,6 +934,7 @@ impl ZoneGraph<'_> {
             pats: self.pats.clone(),
             pos: self.pos.clone(),
             edges: self.edges.clone(),
+            lit: None,
         };
         let new = Collider::new(zone);
         let filled: Vec<(i32, i32)> = (0..new.solid.len())
@@ -896,6 +946,7 @@ impl ZoneGraph<'_> {
         // (Planks in a filled shaft are gone.)
         g.c = new;
         g.wet = Collider::wet(zone);
+        g.lit = Self::over_dust(zone, self.params);
         g
     }
 
