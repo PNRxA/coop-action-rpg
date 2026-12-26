@@ -1,7 +1,7 @@
 // The Landing: up one flight, down the other, and in between a floor where somebody has kept a light
 // on. Nan Tallow minds it. No fights. The roof comes down to the floor on both sides; under it two lofts,
 // one up a stair of daylight, one that only the landing light shows the way to.
-// Clear for people: Nan at (45,26), Whisk (later) at (49,26).
+// Clear for people: Nan at (49,26), Whisk (later) at (56,26), each with a corner of their own to the right.
 zone the_landing
 name The Landing
 biome eaves
@@ -31,8 +31,8 @@ place 38 26 station campfire
 place 26 26 shaft 9 9
 place 69 15 node beeswort
 place 14 16 node button_tin
-place 45 26 npc nan
-place 49 26 npc whisk
+place 49 26 npc nan
+place 56 26 npc whisk
 grid
 ####################################################################################
 ####################################################################################

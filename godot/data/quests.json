@@ -4555,7 +4555,7 @@
       },
       {
        "type": "kill",
-       "text": "Tip over a castor (jump it, it comes back) (optional)",
+       "text": "Tip over a castor on its way back (optional)",
        "kind": "castor",
        "optional": true
       },
