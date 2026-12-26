@@ -3525,6 +3525,7 @@ stage_photo-pad() {
   photo_state mouse-row "$L" | grep -q "row=Pose" || fail "a click did not choose the row"
   [ "$(at dragged)" != "$(at mouse-row)" ] || fail "the picture was not dragged"
   [ "$(zoom wheel)" = "zoom=3" ] && [ "$(zoom wheel-back)" = "zoom=2" ] || fail "the wheel: $(zoom wheel), $(zoom wheel-back)"
+  [ "$(zoom closest)" = "zoom=4" ] && [ "$(zoom round)" = "zoom=1" ] || fail "from the closest: $(zoom closest), $(zoom round)"
   photo_state mouse-away "$L" | grep -q "page=false" && photo_state mouse-back "$L" | grep -q "page=true" &&
     photo_state right-click "$L" | grep -q "page=false" || fail "the page did not come and go by the mouse"
   [ "$(photo_state mouse-closed "$L")" = "photo: none" ] || fail "Leave did not"
@@ -3583,15 +3584,26 @@ stage_photo-coop() {
   kill "$SERVER_PID"
   wait_log "$L" "\[input\] done" 200 || fail "the script did not finish"
   stop_client "$A"; stop_client "$B"
-  photo_whole "$L" 7
+  photo_whole "$L" 8
   why=$(grep -o "\[photo\] closed: .*" "$L" | sed 's/.*: //' | paste -sd' ')
-  [ "$why" = "Left Hit Asked Zone Down Lost Left" ] || fail "closed by: $why"
+  [ "$why" = "Left Left Hit Asked Zone Down Lost Left" ] || fail "closed by: $why"
   # While it was open the world went on, and stood still once Alpha was alone.
   local moved
   moved=$(paste <(grep "\[photo\] before" "$L" | grep -o " t=[0-9.]*") <(grep "\[photo\] after" "$L" | grep -o " t=[0-9.]*") | sed 's/t=//g' |
     awk '{ printf "%s", ($2 > $1 ? "on " : "still ") }')
-  [ "$moved" = "on on on on on on still " ] || fail "the clock: $moved"
+  [ "$moved" = "on on on on on on on still " ] || fail "the clock: $moved"
   grep -q "\[photo\] Others: Hidden" "$L" || fail "Bravo was not hidden"
+  at_x() { grep "\[input\] state $1:" "$L" | grep -o "pos=[-0-9]*"; }
+  # No key of the game's did anything of the game's.
+  local during
+  during=$(sed -n '/\[input\] every key$/,/\[input\] every key was pressed/p' "$L")
+  [ "$(echo "$during" | grep -c "\[input\] key ")" -ge 45 ] || fail "not every key was pressed"
+  ! echo "$during" | grep -v "\[input\]\|\[photo\]\|\[status\]\|\[net\]\|\[perf\]\|\[zone\] in=\|\[combat-status\]\|\[audio\] music=\|\[fx\] \|^ *$" | grep . || fail "a key did something under photo mode"
+  photo_state all-keys "$L" | grep -q "at=" && ! grep -q "SOMETHING UNDER IT" "$L" || fail "something opened under it: $(photo_state all-keys "$L")"
+  ! grep -q "\[social\] sent" "$L" && ! grep -q "\[social\] emote from\|ping from" "$D/b.log" || fail "something was sent"
+  grep "\[input\] state let-go" "$L" | grep -q "screen=none .*blank=false" || fail "the input is not back: $(grep "\[input\] state let-go" "$L")"
+  [ "$(at_x let-go)" != "$(at_x at-once)" ] || fail "left, and the character does not move"
+  [ "$(at_x left)" != "$(at_x ran-on)" ] || fail "a key held on leaving does not count"
   # Bravo noticed nothing but the pose.
   ! grep -q "\[photo\]" "$D/b.log" || fail "Bravo has a part in it"
   pos() { grep "\[input\] state $1:" "$L" | grep -o "pos=[^ ]*"; }
@@ -5244,6 +5256,11 @@ stage_panic-kept() {
   find "$D" -path "*characters_pk/ann.json" | grep -q . || fail "no character saved"
   URL="" gd --quit-after 900 -- --solo --bot --profile=pk2 --test-panic=9999,3 >"$D/solo.log" 2>&1
   grep -q "\[ui\] connect screen: Something went wrong" "$D/solo.log" || fail "solo: no way back to the menu"
+  # In the middle of photo mode: nothing of it stays, and the page that comes can be used.
+  URL="" gd --quit-after 3000 -- --solo --zone=hub --name=Ann --profile=pk3 --test-panic=9999,9999,3 --input-script="$ROOT/scripts/input/photo_panic.txt" >"$D/photo.log" 2>&1
+  grep -q "\[photo\] open" "$D/photo.log" && grep -q "\[ui\] connect screen: Something went wrong" "$D/photo.log" || fail "photo mode: no panic, or no way back"
+  grep "\[input\] state broken" "$D/photo.log" | grep -q "blank=false .*photo: none" || fail "photo mode: the input or the page stayed"
+  grep -q "\[ui-check\] photo_broken: 0 issue" "$D/photo.log" && grep -q "clickon 'Back': /root/Main/UiLayer" "$D/photo.log" || fail "photo mode: the page that came cannot be used"
 }
 
 stage_reconnect() {

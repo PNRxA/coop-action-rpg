@@ -8,8 +8,9 @@ pause menu. Keys, gamepad and mouse: [CONTROLS.md](CONTROLS.md#photo-mode).
 Alone, the game stands still as it does behind the pause menu; the air, the lights and the weather go on. In a shared
 world everything goes on ("The world keeps running!"), one's own character stands, and photo mode closes by itself, with one
 line saying why, when they are hit or fall, a friend goes down, somebody asks for a trade or a duel, a boss fight begins,
-the zone changes or the connection breaks. It doesn't open while down, in a duel, on the way to another zone,
-in talk, a trade or another window, with a trial's lantern in hand, within 6 s of a blow, or with the developer tools'
+a Lantern Trial begins, the zone changes or the connection breaks. It doesn't open while down, in a duel, on the way to another zone,
+in talk, a trade or another window, with a trial's lantern in hand, in a shared world while a Lantern Trial runs (for everybody in it: nobody scouts
+the course for the others), within 6 s of a blow, or with the developer tools'
 free camera or debug view on (`hud off` stays off afterwards).
 
 ### What can be chosen
@@ -39,7 +40,8 @@ The world's view (640x360) goes through the look's shader (`godot/shaders/photo.
 
 The file is `lanterns_below_<date>_<time>.png` (`_2`, `_3`... in the same second; no file is ever written over) in *Lanterns Below* in the system's
 pictures folder, else in `photos` in the game's data folder; the page says which folder and file (*Saved: Pictures / Lanterns Below / ...*, read aloud without the file's name), and *Open folder* shows it. It has no text and no names in it but those one can see.
-The log has the file's name and the kind of folder, not the path. It is packed on a thread of its own.
+The log has the file's name and the kind of folder, not the path. It is packed on a thread of its own. How it went is said wherever
+the player is by then, a failure on the title screen too; quitting waits 10 s at most for it.
 
 ### What it doesn't show
 
@@ -54,6 +56,10 @@ Rules: `logic/photo/` (`mod.rs` choices, camera, opening and closing; `keys.rs`;
 `photo_page.rs`. It hardly changes anything: the world view leaves out parts by the bits in `display::part`, the rig holds the pose
 (`AppearanceRig::set_photo`), the weather is `weather::set_picture`. `Game::photo_close` takes all of it back, whatever ends it.
 
+- **The keys** are read by themselves (`hands::is_down`), and no action is heard meanwhile (`prefs::blank_for_photo`, the same blank input
+  map as under the developer tools): whatever asks for an action, now or later, gets nothing. The game has its input back when the
+  keys that did something here are up, after 1 s at the latest.
+- **A panic** in the middle of it leaves nothing behind: what needs no session is put back by `Open`'s `Drop`.
 - **A new name or mark in the world** gets `set_visibility_layer(part::NAMES)`; a number or bubble that belongs in no photo `part::NEVER`; what hangs
   on another player's node goes with it. An effect that another player starts is made while `fx::by_other(true)` lives
   (events from players do that by themselves), what is refilled every tick asks `display::shows_others()`.

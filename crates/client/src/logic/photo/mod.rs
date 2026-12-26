@@ -37,6 +37,8 @@ pub struct Situation {
     pub busy: bool,
     /// Carrying a trial's lantern.
     pub lantern: bool,
+    /// A Lantern Trial runs here, in a shared world: nobody in it looks around with a free camera.
+    pub trial: bool,
     /// A boss fight in a shared world (alone it stands still like everything else).
     pub boss_fight: bool,
     /// Seconds since a blow was dealt or taken.
@@ -63,6 +65,8 @@ pub fn refusal(s: &Situation) -> Option<&'static str> {
         "Your hands are full just now"
     } else if s.lantern {
         "Set the lantern down first"
+    } else if s.trial {
+        "Not during a Lantern Trial"
     } else if s.boss_fight {
         "Not during a boss fight"
     } else if s.since_combat < super::stuck::CALM_SECS {
@@ -85,6 +89,7 @@ pub enum Why {
     Asked,
     FriendDown,
     Boss,
+    Trial,
     Lost,
     /// Something else came up on the screen.
     Window,
@@ -93,7 +98,7 @@ pub enum Why {
 }
 
 impl Why {
-    pub const ALL: [Why; 10] = [
+    pub const ALL: [Why; 11] = [
         Why::Left,
         Why::Hit,
         Why::Down,
@@ -101,6 +106,7 @@ impl Why {
         Why::Asked,
         Why::FriendDown,
         Why::Boss,
+        Why::Trial,
         Why::Lost,
         Why::Window,
         Why::Ended,
@@ -116,6 +122,7 @@ impl Why {
             Why::Asked => "Photo mode closed: somebody asks you something",
             Why::FriendDown => "Photo mode closed: a friend is down",
             Why::Boss => "Photo mode closed: a boss fight begins",
+            Why::Trial => "Photo mode closed: a Lantern Trial begins",
             Why::Lost => "Photo mode closed: the connection is gone",
         })
     }
@@ -131,6 +138,7 @@ pub struct Watch {
     pub blows: u32,
     pub online: bool,
     pub boss: bool,
+    pub trial: bool,
     /// Friends in the zone who are down.
     pub friends_down: u32,
     /// An invitation to a trade or a duel is waiting.
@@ -151,6 +159,8 @@ pub fn ends(then: &Watch, now: &Watch) -> Option<Why> {
         Some(Why::Hit)
     } else if now.boss && !then.boss {
         Some(Why::Boss)
+    } else if now.trial && !then.trial {
+        Some(Why::Trial)
     } else if now.friends_down > then.friends_down {
         Some(Why::FriendDown)
     } else if now.asked {
@@ -224,6 +234,16 @@ impl Camera {
         self.zoom = to;
         self.keep();
         moved
+    }
+
+    /// The step of the row itself (its value clicked, or chosen): closer, and from the closest all the way
+    /// back, so that one button is enough. The wheel and the zoom keys stop there.
+    pub fn round(&self) -> i32 {
+        if self.zoom < ZOOMS {
+            1
+        } else {
+            1 - i32::from(ZOOMS)
+        }
     }
 
     /// Back to the player: `me`, the middle of their body, in the middle as far as it goes.
@@ -761,6 +781,7 @@ mod tests {
             Situation { trading: true, ..c },
             Situation { busy: true, ..c },
             Situation { lantern: true, ..c },
+            Situation { trial: true, ..c },
             Situation {
                 boss_fight: true,
                 ..c
@@ -827,6 +848,13 @@ mod tests {
             (Watch { boss: true, ..then }, Why::Boss),
             (
                 Watch {
+                    trial: true,
+                    ..then
+                },
+                Why::Trial,
+            ),
+            (
+                Watch {
                     friends_down: 2,
                     ..then
                 },
@@ -850,7 +878,7 @@ mod tests {
             assert_eq!(ends(&then, &now), Some(why));
         }
         let said: Vec<_> = Why::ALL.into_iter().filter_map(Why::text).collect();
-        assert_eq!(said.len(), 7);
+        assert_eq!(said.len(), 8);
         assert!(said.iter().all(|t| t.len() <= 60));
     }
 
@@ -900,6 +928,20 @@ mod tests {
         let mut c = Camera::new(V2::new(200.0, 180.0), V2::new(400.0, 360.0));
         c.pan(V2::new(500.0, 0.0));
         assert_eq!(c.world(), V2::new(200.0, 180.0));
+    }
+
+    #[test]
+    fn only_the_row_itself_goes_round() {
+        let mut c = Camera::new(V2::new(700.0, 400.0), V2::new(1600.0, 800.0));
+        let mut seen = vec![c.zoom];
+        for _ in 0..ZOOMS {
+            assert!(c.zoom_by(c.round()));
+            seen.push(c.zoom);
+        }
+        assert_eq!(seen, [1, 2, 3, 4, 1]);
+        c.zoom_by(3);
+        assert!(!c.zoom_by(1));
+        assert_eq!(c.zoom, ZOOMS);
     }
 
     #[test]

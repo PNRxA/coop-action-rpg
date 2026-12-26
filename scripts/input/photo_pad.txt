@@ -75,6 +75,17 @@ state wheel
 wheel 1
 wait 0.2
 state wheel-back
+wheel -1
+wheel -1
+wait 0.1
+wheel -1             # the closest: it stays there
+wait 0.2
+state closest
+clickon 4x           # its value goes round
+wait 0.2
+state round
+wheel -1
+wait 0.2
 clickon Hide the page
 wait 0.3
 state mouse-away
