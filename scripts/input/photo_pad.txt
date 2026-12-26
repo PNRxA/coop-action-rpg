@@ -1,0 +1,99 @@
+# Smoke stage "photo-pad": photo mode with nothing but a gamepad, then with nothing but the mouse.
+wait 4.0
+state start
+pad 6                # Start
+wait 0.4
+pad 12
+pad 12
+pad 12
+pad 12
+pad 14               # Help, and beside it
+wait 0.1
+focus
+pad 0
+wait 0.6
+state open
+check photo_pad
+shot pad
+pad 12               # Look
+pad 14
+pad 12               # Frame
+pad 14
+wait 0.2
+state rows
+axis 0 1.0 0.5       # the left stick, the right one
+state left-stick
+axis 2 -1.0 0.3
+axis 3 -1.0 0.3
+state right-stick
+pad 10               # RB, then the trigger
+axis 5 1.0 0.2
+state closer
+pad 8                # R3
+state home
+axis 4 1.0 0.2
+state farther
+pad 3                # Y: the page away
+wait 0.3
+state away
+pad 13 0.4           # the D-pad is the camera's now
+state d-pad
+pad 2                # X
+wait 1.5
+pad 3
+wait 0.3
+pad 1                # B
+wait 0.3
+state closed
+pad 6                # Start opens the pause menu, not anything else
+wait 0.4
+state pause
+log mouse
+clickon Photo mode
+wait 0.6
+state mouse-open
+clickon Lamplight    # the last look is kept; its value steps on
+wait 0.2
+clickon Pose
+wait 0.2
+state mouse-row
+clickon Zoom
+wait 0.2
+mouse 300 200
+mousedown
+wait 0.1
+mouse 260 190
+wait 0.1
+mouse 220 180
+wait 0.1
+mouseup
+wait 0.1
+state dragged
+wheel -2
+wait 0.2
+state wheel
+wheel 1
+wait 0.2
+state wheel-back
+clickon Hide the page
+wait 0.3
+state mouse-away
+click 200 150
+wait 0.3
+state mouse-back
+click 200 150 2
+wait 0.3
+state right-click
+click 200 150 2
+wait 0.3
+clickon Take the photo
+wait 1.5
+clickon Open folder
+wait 0.2
+clickon Back to me
+wait 0.2
+clickon Leave
+wait 0.4
+state mouse-closed
+log done
+quit

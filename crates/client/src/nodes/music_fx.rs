@@ -8,6 +8,7 @@ use godot::classes::{Node2D, Sprite2D, Texture2D};
 use godot::prelude::*;
 use serde::Deserialize;
 
+use super::display::part;
 use super::gv;
 use crate::logic::math::V2;
 use crate::logic::music::Instrument;
@@ -196,7 +197,8 @@ impl NotesInAir {
 
     /// A note rises from the instrument of somebody standing at `feet`. Low notes are amber, high
     /// ones pale blue.
-    pub fn rise(&mut self, inst: Instrument, note: u8, feet: V2, facing: i8) {
+    /// (`theirs`: another player's.)
+    pub fn rise(&mut self, inst: Instrument, note: u8, feet: V2, facing: i8, theirs: bool) {
         if super::prefs::particles() <= 0.0 {
             return;
         }
@@ -242,6 +244,8 @@ impl NotesInAir {
             _ => Color::from_rgba8(176, 212, 255, 255),
         };
         f.node.set_self_modulate(c);
+        let layer = if theirs { part::OTHERS } else { 1 };
+        f.node.set_visibility_layer(layer);
         f.node.set_visible(true);
         f.node.set_position(gv(from));
     }

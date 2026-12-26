@@ -32,7 +32,7 @@ use crate::logic::prof::nodes::{self, Gate};
 use crate::logic::zone::ObjKind;
 use crate::nodes::sheet_sprite::{PROPS_MANIFEST, SheetSprite};
 use crate::nodes::zone_view::z;
-use crate::nodes::{audio, glyphs, gv, prefs, theme};
+use crate::nodes::{audio, fx, glyphs, gv, prefs, theme};
 
 /// How close (px, feet to node) you must stand to work a node / use a station.
 const REACH: f32 = 26.0;
@@ -1685,6 +1685,7 @@ impl Game {
 
     /// Other players' gathering: sparks / leaves at the node, a fishing line from them.
     fn prof_remotes_tick(&mut self, s: &mut Session, dt: f32) {
+        let _by = fx::by_other(true);
         let ids: Vec<PlayerId> = s.prof.remotes.keys().copied().collect();
         for id in ids {
             let Some(feet) = s.remotes.get(&id).map(|r| r.bind().feet()) else {

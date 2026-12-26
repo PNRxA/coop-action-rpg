@@ -757,6 +757,7 @@ impl Game {
         arrival: Arrival,
         announce: bool,
     ) {
+        self.photo_close(s, crate::logic::photo::Why::Zone);
         let load_t0 = std::time::Instant::now();
         // Zone load breakdown for the perf harness (cumulative ms at each step).
         let mut load_marks: Vec<(&str, std::time::Duration)> = Vec::new();
@@ -2599,6 +2600,7 @@ impl Game {
     /// boss-phase mood; then the rig assigns its light pool (see `nodes/lighting.rs`).
     fn tick_lighting(&mut self, s: &mut Session, view: Vector2, dt: f32) {
         use crate::logic::atmosphere::Clear;
+        use crate::nodes::display::part;
         /// Half of a person.
         const BODY: V2 = V2::new(9.0, 17.0);
         // Lantern Trials: the lantern and the altar; the gloom darkens the crossing.
@@ -2615,6 +2617,8 @@ impl Game {
         l.whole = zoom < 0.99;
         l.begin(|id| props.is_some_and(|p| p.is_done(id)));
         l.walls.extend(s.zone.secrets.solid());
+        // (What a photo hides is as solid as any rock.)
+        l.walls.extend(l.veil.is_some().then_some(1.0));
         l.waters
             .extend(props.into_iter().flat_map(|p| p.surfaces(clock, flood)));
         l.seen.extend(s.rpg.pickups.iter().map(|p| p.body.pos));
@@ -2643,7 +2647,10 @@ impl Game {
             l.clear
                 .push(Clear::new(p.feet() - V2::new(0.0, 16.0), BODY, 46.0));
         }
-        for (id, r) in &s.remotes {
+        // (A photo may be without the others, or without one's own companion.)
+        let left_out = crate::nodes::display::mask();
+        let others = left_out & part::OTHERS == 0;
+        for (id, r) in s.remotes.iter().filter(|_| others) {
             let r = r.bind();
             l.push(lighting::lantern(gv(r.feet()), id.0 as f32 * 3.7));
             l.bodies.push((r.feet(), V2::ZERO));
@@ -2651,9 +2658,11 @@ impl Game {
                 .push(Clear::new(r.feet() - V2::new(0.0, 16.0), BODY, 40.0));
         }
         // Glowing companions (cosmetic) carry a small light of their own colour.
-        let pets = s.player.bind().companion_light().into_iter().chain(
+        let own = s.player.bind().companion_light();
+        let pets = own.filter(|_| left_out & part::PET == 0).into_iter().chain(
             s.remotes
                 .values()
+                .filter(|_| others)
                 .filter_map(|r| r.bind().companion_light()),
         );
         for (pos, color, k) in pets {

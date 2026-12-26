@@ -48,6 +48,7 @@ pub fn sync_badge(owner: &mut Gd<Node2D>, slot: &mut Option<Gd<TextureRect>>, nu
             r.set_texture(&icon);
             r.set_position(Vector2::new(-40.0, y));
             r.set_material(&super::lighting::unshaded_material());
+            r.set_visibility_layer(super::display::part::NAMES);
             owner.add_child(&r);
             *slot = Some(r);
         }

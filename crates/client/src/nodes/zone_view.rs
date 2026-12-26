@@ -388,6 +388,131 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls 
     secrets
 }
 
+/// Draws the cells of `veil` as rock, for a photo (`logic/photo/veil.rs`), with the rock about them
+/// redrawn as it would be if they were: no edge and no lit rim tells where they are. Only what lies in
+/// `window` (cells: left, top, right, bottom). `before`: its place among the zone's nodes (the air has to
+/// come after it). The caller frees it.
+pub fn lay_veil(
+    zone: &ZoneDef,
+    parent: &mut Gd<Node2D>,
+    veil: &std::collections::HashSet<(i32, i32)>,
+    window: [i32; 4],
+    before: Option<i32>,
+) -> Option<Veil> {
+    /// How far into the rock its shading knows of open air.
+    const DEEP: i32 = 6;
+    let bt = biome_tiles(zone.biome)?;
+    let cat = &bt.catalog;
+    let rock = |x: i32, y: i32| zone.looks_solid(x, y) || veil.contains(&(x, y));
+    let [l, t, r, b] = window;
+    let inside = |(x, y): (i32, i32)| x >= l && y >= t && x < r && y < b;
+    let mut cells = std::collections::HashSet::new();
+    let near = |v: i32, d: i32| v - d..=v + d;
+    for &(x, y) in veil {
+        if x < l - DEEP || y < t - DEEP || x > r + DEEP || y > b + DEEP {
+            continue;
+        }
+        for c in near(y, DEEP).flat_map(|y| near(x, DEEP).map(move |x| (x, y))) {
+            if inside(c) && rock(c.0, c.1) {
+                cells.insert(c);
+            }
+        }
+    }
+    if cells.is_empty() {
+        return None;
+    }
+    let mut root = Node2D::new_alloc();
+    root.set_name("PhotoVeil");
+    // In front: the pocket with all that stands in it, the secret walls, which hang there as well, and the
+    // rock about them, for some of it stands out of the pocket. But where one can be, the rock stays behind.
+    let mut over = tile_layer(&bt, "Over", z::FOREGROUND, false);
+    let mut under = tile_layer(&bt, "Under", z::TERRAIN, false);
+    let front: std::collections::HashSet<_> = (cells.iter().copied())
+        .filter(|c| {
+            let open = |(x, y): (i32, i32)| !zone.looks_solid(x, y) && !veil.contains(&(x, y));
+            veil.contains(c)
+                || zone.hidden(c.0, c.1)
+                || !near(c.1, 2).any(|y| near(c.0, 2).any(|x| open((x, y))))
+        })
+        .collect();
+    let set = |layer: &mut Gd<TileMapLayer>, (x, y): (i32, i32), a: [i32; 2]| {
+        layer
+            .set_cell_ex(Vector2i::new(x, y))
+            .source_id(bt.source_id)
+            .atlas_coords(Vector2i::new(a[0], a[1]))
+            .done();
+    };
+    for c in &cells {
+        let mask = neighbour_mask(c.0, c.1, rock);
+        let t = cat.resolve(mask, cell_hash(zone.seed, c.0, c.1));
+        set(
+            if front.contains(c) {
+                &mut over
+            } else {
+                &mut under
+            },
+            *c,
+            t.atlas,
+        );
+    }
+    for layer in [&under, &over] {
+        root.add_child(layer);
+    }
+    if super::prefs::detail() {
+        let none = |_: i32, _: i32| false;
+        let p = plan(
+            &DetailInput {
+                seed: zone.seed,
+                x0: l - DEEP,
+                y0: t - DEEP,
+                x1: r + DEEP,
+                y1: b + DEEP,
+                rock: &rock,
+                open: &none,
+                floor_free: &none,
+                inlay_area: [0, 0, zone.width, zone.height],
+            },
+            &cat.details,
+        );
+        for (what, tone) in [(&p.shade, 1.0f32), (&p.inlay, 0.82)] {
+            let mut over = tile_layer(&bt, "OverDetail", z::FOREGROUND, false);
+            let mut under = tile_layer(&bt, "UnderDetail", z::TERRAIN_DETAIL, false);
+            for (c, a) in what.iter().filter(|(c, _)| cells.contains(c)) {
+                set(
+                    if front.contains(c) {
+                        &mut over
+                    } else {
+                        &mut under
+                    },
+                    *c,
+                    *a,
+                );
+            }
+            for mut layer in [under, over] {
+                layer.set_modulate(Color::from_rgb(tone, tone, tone));
+                root.add_child(&layer);
+            }
+        }
+    }
+    parent.add_child(&root);
+    if let Some(i) = before {
+        parent.move_child(&root, i);
+    }
+    // (The secret ones have the air over them already.)
+    let front = front.into_iter().filter(|c| !zone.hidden(c.0, c.1));
+    Some(Veil {
+        root,
+        front: front.collect(),
+    })
+}
+
+/// Rock over what a photo doesn't show ([`lay_veil`]).
+pub struct Veil {
+    pub root: Gd<Node2D>,
+    /// The cells of it that hang in front of everybody, where the air has to be laid over them.
+    pub front: Vec<(i32, i32)>,
+}
+
 /// Secret walls of a zone: each group turns see-through while the player is inside it (and
 /// stays a little translucent once found).
 /// One secret-wall group: (layer, cells, found, alpha).

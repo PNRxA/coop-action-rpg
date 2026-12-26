@@ -45,6 +45,8 @@ struct Mark {
     flip: [f32; 2],
     turn: f32,
     age: f32,
+    /// A friend's.
+    theirs: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,6 +124,7 @@ impl RangedFx {
             flip,
             turn: 0.0,
             age: 0.0,
+            theirs: super::fx::is_theirs(),
         });
     }
 
@@ -140,6 +143,7 @@ impl RangedFx {
             flip,
             turn,
             age: 0.0,
+            theirs: super::fx::is_theirs(),
         });
     }
 
@@ -191,6 +195,7 @@ impl INode2D for RangedFx {
 
     fn draw(&mut self) {
         let frame = std::mem::take(&mut self.frame);
+        let all = super::display::shows_others();
         let at = |art, row, pos, age| Mark {
             art,
             row,
@@ -198,6 +203,7 @@ impl INode2D for RangedFx {
             flip: [1.0, 1.0],
             turn: 0.0,
             age,
+            theirs: false,
         };
         for (pos, dot) in &frame.dots {
             let row = match dot {
@@ -212,7 +218,9 @@ impl INode2D for RangedFx {
         }
         for i in 0..self.marks.len() {
             let m = self.marks[i];
-            self.cell(&m, 1.0);
+            if all || !m.theirs {
+                self.cell(&m, 1.0);
+            }
         }
         for s in &frame.shots {
             let mut m = at(s.art, "", s.pos, s.age);

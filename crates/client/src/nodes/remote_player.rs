@@ -6,6 +6,7 @@ use godot::classes::{Label, Node2D, Polygon2D, ShaderMaterial};
 use godot::prelude::*;
 
 use super::appearance_rig::AppearanceRig;
+use super::display::part;
 use super::fx::{flash_material, inherit_material, set_flash};
 use super::{gv, rect_points};
 use crate::logic::interp::InterpBuffer;
@@ -126,6 +127,11 @@ impl RemotePlayer {
         bar_root.set_material(&ui);
         back.set_use_parent_material(true);
         fill.set_use_parent_material(true);
+        for n in [&mut label, &mut title] {
+            n.set_visibility_layer(part::NAMES);
+        }
+        bar_root.set_visibility_layer(part::NAMES);
+        self.base_mut().set_visibility_layer(part::OTHERS);
         // Hidden until the first snapshot places the puppet.
         self.base_mut().set_visible(false);
         self.base_mut().add_child(&rig);
@@ -211,6 +217,9 @@ impl RemotePlayer {
         let style = self.appearance.style.clone();
         let mut owner = self.to_gd().upcast::<godot::classes::Node>();
         super::companion::sync(&mut owner, &mut self.companion, &style);
+        if let Some(c) = &mut self.companion {
+            c.set_visibility_layer(part::OTHERS);
+        }
         let plate = super::nameplate::plate_color(style.plate);
         if let Some(t) = &mut self.title {
             t.add_theme_color_override("font_color", plate);

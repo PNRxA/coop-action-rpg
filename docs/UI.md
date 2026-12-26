@@ -148,6 +148,12 @@ the details stands what the next step brings if there is something to see (`Entr
 there is to do (track, or no longer), without a button in between. The tracked deed is one dim line at the end of the quest
 tracker (`QuestHud::set_deed`): it stays when the list folds and never unfolds it.
 
+**Photo mode** (`nodes/game/photo_page.rs`, [WEATHER_AND_PHOTOS.md](WEATHER_AND_PHOTOS.md#photo-mode)): a list at the right edge with a cursor of its own (nothing on it
+takes the engine's focus, so the camera's keys can't move it; `speech::choice` reads it), as high as the view lets it be at the UI scale and scrolling
+beyond that, and a strip with the keys in the room beside it. Rows that would do nothing are left out. All other layers of the interface are hidden while it is
+open; its own (`PhotoPage`, layer 55) is no part of the picture. UI tour: `photo_page`, `photo_away`, `photo_one_hand`; `Page::show` is called every tick
+and builds only what changed.
+
 **World page** (`nodes/game/world_page.rs`, words in `logic/world_page.rs`): online only, from the pause
 menu and the last row of the Party window (closing it leads back there). Its list has seven row
 controls and writes other players into them when it scrolls. Names are strangers' text: every label of
@@ -280,7 +286,7 @@ What a new screen, sound or effect owes to players who use the Access page ([SET
   with the longest line and the longest choice list,
   every menu tab, the challenge pages with made-up challenges (`station_challenges*`, `station_shelf*`; the save is not touched), the Companions tab with made-up companions (`menu_companions*`: nobody met, some, an unmet one, a locked colour, a name being typed; the save is not touched), a skill tree, everything a focus shows in (`*magic*`: the glow calm, bright and dark, tip, world event, tooltip, trees, stations, looks), everything a ranged weapon shows in (`*ranged*`: quiver, world event, dialogue, tip, tooltip, trees, stations, looks), the dressing room, every station, the world map, a waypoint
   menu, both and the party window again with every zone known (`map_world_full`,
-  `map_waypoint_full`, `map_party_full`: made-up party and quests, the save is not touched), the World page (`world_*`: 60 made-up players with the longest names, not kept, and every trouble a server can have), the pause menu as it is online (`pause_menu_online`), a refused join (`front_play_refused`), the Sounding well and a landing vote, the trial board, shop and bell, pause, Help, the
+  `map_waypoint_full`, `map_party_full`: made-up party and quests, the save is not touched), the World page (`world_*`: 60 made-up players with the longest names, not kept, and every trouble a server can have), the pause menu as it is online (`pause_menu_online`), a refused join (`front_play_refused`), the Sounding well and a landing vote, the trial board, shop and bell, pause, photo mode (`photo_*`), Help, the
   emote wheel, chat, a hint card, every tab of the dev menu with searches, the console with
   its log, help and options, the DEV marker, a trial's tracker and results, event results, a busy HUD with a boss bar, a world event, a party of eight, toasts, a
   quest banner and chat, the inspect panel on a made-up player beside us, a trade at its fullest (`trade_window*`, `hud_trade_invitation`: made-up bag and offers), and the lodging

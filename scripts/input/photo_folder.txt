@@ -1,0 +1,23 @@
+# Smoke stage "photo-folder": a photo into the system's pictures folder, and "Open folder"; the HUD was off
+# before (`hud off`) and never comes back.
+wait 4.0
+state start
+key H
+wait 0.6
+key J
+wait 2.0
+shot saved
+clickon Open folder
+wait 2.0
+state opened
+key T                # what became of the next one is told without the page as well
+wait 6.0
+key J
+wait 2.0
+shot saved-away
+key Escape
+wait 0.5
+state closed
+shot closed
+log done
+quit

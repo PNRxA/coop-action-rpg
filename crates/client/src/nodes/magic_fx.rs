@@ -68,6 +68,8 @@ struct Flash {
     pos: V2,
     flip: f32,
     age: f32,
+    /// A friend's.
+    theirs: bool,
 }
 
 type Sheet = Rc<(Gd<Texture2D>, SheetDef)>;
@@ -93,14 +95,15 @@ impl MagicFx {
         self.trail_t -= dt;
         if self.trail_t <= 0.0 {
             self.trail_t = 0.06;
-            let wisps: Vec<V2> = self
+            let wisps: Vec<(V2, bool)> = self
                 .view
                 .things
                 .iter()
                 .filter(|o| o.art == "wisp")
-                .map(|o| o.pos)
+                .map(|o| (o.pos, o.mine))
                 .collect();
-            for p in wisps {
+            for (p, mine) in wisps {
+                let _by = super::fx::by_other(!mine);
                 self.once("wisp_trail", "", p);
             }
         }
@@ -147,6 +150,7 @@ impl MagicFx {
             pos,
             flip: if dir.x < 0.0 { -1.0 } else { 1.0 },
             age: 0.0,
+            theirs: super::fx::is_theirs(),
         });
     }
 
@@ -222,12 +226,14 @@ impl INode2D for MagicFx {
 
     fn draw(&mut self) {
         let view = std::mem::take(&mut self.view);
+        let all = super::display::shows_others();
         let at = |art, row, pos, age| Flash {
             art,
             row,
             pos,
             flip: 1.0,
             age,
+            theirs: false,
         };
         for t in &view.tied {
             let c = if t.bright { THREAD_BRIGHT } else { THREAD };
@@ -270,7 +276,9 @@ impl INode2D for MagicFx {
         }
         for i in 0..self.flashes.len() {
             let f = self.flashes[i];
-            self.cell(&f, 1.0, 1.0);
+            if all || !f.theirs {
+                self.cell(&f, 1.0, 1.0);
+            }
         }
         self.view = view;
     }
