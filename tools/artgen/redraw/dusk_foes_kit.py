@@ -53,15 +53,17 @@ class D(T.Q):
     ink = INK
     seam = hx("1d1230")
     keep = (*GLOWING, RIM_D, PEWTER[6], STONE[6], OXBLOOD[5])
+    lights = (S_D, S_M, S_C, S_W)       # a light gone out, then dim, bright, white (another biome's painter has its own)
+    out = ((S_M, S_D), (S_C, S_D), (S_W, CORD[5]), (RIM, RIM_D))
 
     def dull(self):
-        """All starlight in the picture goes out."""
-        for c, d in ((S_M, S_D), (S_C, S_D), (S_W, CORD[5]), (RIM, RIM_D)):
+        """All light in the picture goes out."""
+        for c, d in self.out:
             self.rgba[np.all(self.rgba == np.array(c, np.uint8), axis=-1)] = d
 
     def pixels_(self, dull=False):
         """A copy of the picture, with its lights out if `dull`."""
-        p = D(self.w, self.h)
+        p = type(self)(self.w, self.h)
         p.rgba = self.rgba.copy()
         if dull:
             p.dull()
@@ -69,13 +71,14 @@ class D(T.Q):
 
     def eye(self, x, y, hot=0.0, w=2, h=2, shut=False):
         """A star eye of w x h pixels; `hot` >= 1 burns white with a halo of flat tones."""
+        dead, dim, lit, white = self.lights
         x, y = math.floor(x), math.floor(y)
         if shut:
-            self.put(self.rect(x, y + h - 1, x + w - 1, y + h - 1), S_D)
+            self.put(self.rect(x, y + h - 1, x + w - 1, y + h - 1), dead)
             return
         if hot >= 1:
-            self.put(self.rect(x - 1, y, x + w, y + h - 1) | self.rect(x, y - 1, x + w - 1, y + h), S_C)
-        self.put(self.rect(x, y, x + w - 1, y + h - 1), S_W if hot >= 1 else S_C if hot > 0.3 else S_M)
+            self.put(self.rect(x - 1, y, x + w, y + h - 1) | self.rect(x, y - 1, x + w - 1, y + h), lit)
+        self.put(self.rect(x, y, x + w - 1, y + h - 1), white if hot >= 1 else lit if hot > 0.3 else dim)
 
     def star(self, x, y, r=1, col=S_C, arm=S_M):
         """A far light: a point, or with r >= 1 a small four-armed star."""
@@ -86,9 +89,9 @@ class D(T.Q):
 
     def mote(self, x, y, r=1.6):
         """A freed light rising, with a short tail."""
-        self.under(self.line((x, y + r), (x, y + r + 3)), S_D)
-        self.put(self.ell(x, y, r, r * 1.15), S_M)
-        self.put(self.ell(x, y, r * 0.6, r * 0.7), S_W)
+        self.under(self.line((x, y + r), (x, y + r + 3)), self.lights[0])
+        self.put(self.ell(x, y, r, r * 1.15), self.lights[1])
+        self.put(self.ell(x, y, r * 0.6, r * 0.7), self.lights[3])
 
     def block(self, pts, rmp, lip=True, bias=0.0, radius=3, cuts=(0.24, 0.45, 0.70, 0.96)):
         """A dressed stone: flat faces, a thin even lit lip on its upper edge."""
@@ -135,7 +138,7 @@ def fall_apart(src, seeds, floor, ground=True, tag="", motes=(), dull_from=1, st
     """The last frames of a death: breaking, falling, a settled heap with its light gone."""
     out = []
     for k, t in enumerate(steps):
-        p = D(src.w, src.h)
+        p = type(src)(src.w, src.h)
         s = src.pixels_(dull=k >= dull_from)
         shatter(p, s, seeds, t, floor)
         if extra:

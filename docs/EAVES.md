@@ -117,6 +117,50 @@ Goals: solo typical gear 2 to 6 attempts and a winning fight of 4 to 5.5 minutes
 
 Rare: 98 `silverfish` Silverfish (*flee*), 99 `buttonjar` Button Jar (*hide*), 105 `dinnergong` Dinner Gong (*call*).
 
+## Sheets
+
+`tools/artgen/redraw/eaves_foes*.py` on the ramps of `eaves_kit.py`; cells, rows and speeds in `tools/artgen/layout.json`, so in `enemies.json` under
+`assets/enemies`. Everything faces right; `~` marks a row that loops, the number is its frames. A `*windup` row, `swell` and `raise` play once and hold their last frame.
+The glow overlay is exactly the three daylight tones (`eaves_foes_kit.GLOWING`).
+
+| Sheet | Cell | Feet | Rows |
+| --- | --- | --- | --- |
+| `dustkin` | 40x40 | (20, 39) | `idle` 4~ `walk` 6~ `windup` 3 `roll` 4~ `recover` 3 `hurt` 2 `death` 5 `idle_thick` 4~ `walk_thick` 6~ |
+| `douser` | 48x48 | (24, 47) | `idle` 4~ `walk` 6~ `windup` 3 `drop` 3 `stuck` 4~ `cap_windup` 3 `capping` 4~ `recover` 4~ `hurt` 2 `death` 5 |
+| `swathe` | 96x64 | (48, 63) | `hidden` 6~ `rise` 3 `walk` 6~ `windup` 3 `billow` 3 `flat` 4~ `hurt` 2 `death` 5 |
+| `castor` | 56x48 | (28, 47) | `idle` 4~ `walk` 6~ `windup` 3 `run` 4~ `bounce` 3 `tipped` 4~ `hurt` 2 `death` 5 |
+| `pincushion` | 56x48 | (27, 47) | `idle` 4~ `walk` 6~ `windup` 3 `jab` 3 `swell` 3 `pins` 3 `bare` 4~ `recover` 3 `hurt` 2 `death` 5 |
+| `quarterjack` | 80x72 | (36, 71) | `idle` 4~ `walk` 6~ `raise` 3 `strike` 4 `shove_windup` 3 `shove` 3 `recover` 4~ `hurt` 2 `death` 5 |
+| `caretaker` | 192x176 | (96, 175) | packed in 8 columns (`col`). Per phase (none, `_2`, `_3`): `idle` 4~ `walk` 6~ `sweep_windup` 3 `sweep` 4 `beat_windup` 3 `beat` 3 `cap_windup` 3 `cap` 3 `cover_windup` 3 `cover` 3 `tangled` 4~ `hurt` 2. Phases 2 and 3: `shake_windup` 3 `shake` 3 `turnout_windup` 3 `turnout` 3. Phase 3: `clean_windup_3` 3 `clean_3` 4~. Once: `rest` 4~ `roar` 4 `unveil` 4 `death` 8 |
+
+- **Dustkin**: `idle` / `walk` are the loose look (pale, asleep), `idle_thick` / `walk_thick` the same in a light (dark, eyes). `windup` gathers, `recover` shakes it loose again.
+- **Douser**: `windup` then `drop` (0 leap, 1 fall: hold it, 2 landed), then `stuck`. `cap_windup` holds the cone out, `capping` sits on the lamp while its ring closes; tired after either: `recover`.
+- **Swathe**: `hidden` is an armchair under its sheet and breathes once in its three seconds. `billow`: 0 falling, 1 down (as wide as it gets, 90 px, 36 high), 2 settling; `flat` is the opening.
+- **Castor**: `bounce`: 0 against the wall, 1 thrown back, 2 landed; the engine turns it round between 0 and 1. **Quarterjack**: the hammer is on the floor from frame 1 of `strike`.
+- **Pincushion**: `pins` 0 is the moment they leave; `bare` is the opening, `recover` grows new ones.
+- **Caretaker**: whole; `_2` the sheet torn and off one shoulder; `_3` a bare frame. Broom down on the boards from frame 1 of `sweep` and `beat`, cone on the lamp from frame 1 of `cap`; in `cover_windup`'s
+  held frame its hands are at (32, 23) and (164, 21), where the great sheet is held; `cover` lets go in frame 0. `clean` is about 60 px high. `unveil` starts in the look of phase 2 and ends in that of phase 3.
+  In `death` it folds itself up and puts the night-light down: the light still burns at the end, lying low at (136, 163).
+- `meta.points` of the Caretaker (sheet pixels in the row's last frame, the one a wind-up holds): `light_tangled`, `light_tangled_2` and `light_<row>_3` for every row of phase 3, the night-light (its weak spot; in the other
+  rows of phases 1 and 2 it can't be seen); `cone_cap*`, `cone_cap_windup*`, the middle of the cone's rim.
+
+| Effect | For | Cell | Anchor | Rows |
+| --- | --- | --- | --- | --- |
+| `douser_mark` | the mark under a Douser's Drop, on the floor | 40x16 | (20, 10) | `warn` 4 |
+| `pincushion_pin` | projectile 73 `pin`, point to the right | 24x16 | (12, 8) | `fly` 4~ |
+| `quarterjack_ring` | projectile 72 `chime_ring` (ground) | 32x24 | (16, 23) | `roll` 4~ |
+| `caretaker_mothball` | projectile 74 `mothball` | 24x24 | (12, 12) | `fly` 4~ `burst` 4 |
+| `caretaker_dust` | projectile 75 `dust_roll` (ground) | 40x24 | (20, 23) | `roll` 4~ |
+| `caretaker_wave` | projectile 76 `beat_wave` (ground) | 32x24 | (16, 23) | `roll` 4~ |
+| `caretaker_cap` | the ring round a lamp about to be capped, by a Douser or the Caretaker: stretch `warn` over the wind-up | 64x64 | (32, 32) | `warn` 6 |
+| `caretaker_cone` | the cone left on a lamp until it is struck off; anchored at the middle of its rim | 40x40 | (20, 39) | `sit` 4~ `knock` 2 `off` 4 |
+| `caretaker_sheet` | the great sheet, see below | 64x48 | (0, 32) | `edge` 4~ `body` 4~ `top` 4~ `lie` 4~ `lift` 4 |
+
+**The great sheet** is cloth in pieces that repeat every 64 px sideways and stand on each other every 48 px, all at the same frame: `edge` its lower front
+(bright hem with weights; the hem swings between y 24 and 40), `body` any number of rows above it, `top` where it is held, all opaque. Lay eleven across and move them down;
+what is above the hem is hidden, so draw it behind the players in the light and clip the lamps' pools out, or thin it with `modulate`. `lie` is the sheet on the floor (floor line = the
+cell's lower edge), `lift` the same being drawn away.
+
 ## People
 
 - **Nan Tallow** (`nan`). The first lamp there ever was in the Underways, a stub of candle in a tin holder grown into a small round old woman with a
