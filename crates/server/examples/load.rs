@@ -152,7 +152,7 @@ async fn main() -> anyhow::Result<()> {
         .unwrap_or_else(|| "target/release/coop-server".into());
     let n: Vec<usize> = args.iter().skip(1).filter_map(|v| v.parse().ok()).collect();
     let secs = if n.len() % 2 == 1 { n[n.len() - 1] } else { 30 };
-    let mut runs: Vec<(usize, usize)> = n.chunks_exact(2).map(|c| (c[0], c[1])).collect();
+    let mut runs: Vec<(usize, usize)> = n.as_chunks::<2>().0.iter().map(|c| (c[0], c[1])).collect();
     if runs.is_empty() {
         runs = vec![(8, 2), (4, 8), (42, 1)];
     }
