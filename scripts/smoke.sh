@@ -125,6 +125,7 @@ first-play|60|core|a fresh install: only Enter (then a gamepad) from the title m
 first-minutes|420||a fresh install played for ten minutes by the human-like pilot after real menu keys (new character, Wick, the tutorial, the first companion, the belfry), once with the blade (Wick's training weapon declined) and once with the bow taken from Wick: at most 2 tips and 10 notices in any minute, nothing said twice, no HUD piece on another, no key name that doesn't exist, the first kill quest done within two minutes, few falls
 weapon-gift|240|core|Wick's free training weapon: with real keys declined, looked at, the bow taken off his rack (in hand and in the save together), with a gamepad after a restart not offered again; a skipper picks with the mouse; a character from an old save takes one into the bag; two clients: a friend's choice leaves one's own
 quest-ff|600||quests: the main chain fast-forwarded to its end (real travel and dialogue)
+quest-eaves|900||quests: the six side quests of the Eaves, each asked for and handed in through real dialogue; a save that finished act six starts act seven by itself and still travels where it could; the stripe of morning in Lanternrest for who opened the shutter, not for others
 quest-coop|240||quests co-op: shared kills count for both, hand-ins are individual
 trials-input|240||real keys, then a gamepad: Trial Gate board, trial shop (buy the badge, wear it from the dressing room), open a trial, ring the bell, leave from the bell, Help and its topics; a restart keeps the seals and shows no hint card twice
 challenges-solo|240|core|challenges solo: a fight bot finishes a forced daily, paid once; after a restart progress and glints are kept and it isn't paid again; a second character of the account finishes the same slot and is refused; with an account of a newer game version nothing is paid until that file can be written again
@@ -5846,6 +5847,36 @@ stage_quest-ff() {
   grep -q "\[quest\] main chain complete" "$L" || fail "the last main quest did not report the end"
   no_errors "$L" || fail "errors in the main chain run"
   echo "   $(grep -c "\[dialogue\] end" "$L") dialogues"
+}
+
+stage_quest-eaves() {
+  local L q done6 done7 list
+  # Main quests in their order, up to the end of act six and of act seven.
+  list=$(python3 - "$ROOT/godot/data/quests.json" <<'PY'
+import json, sys
+q = json.load(open(sys.argv[1]))["quests"]
+main = sorted((v["order"], k) for k, v in q.items() if v["kind"] == "main")
+print(",".join(k for o, k in main if o <= 37))
+print(",".join(k for o, k in main))
+PY
+)
+  done6=$(sed -n 1p <<<"$list"); done7=$(sed -n 2p <<<"$list")
+  for q in spring_cleaning odd_buttons beeswax good_timber on_the_stroke the_lumber_room; do
+    L="$D/$q.log"
+    gd --quit-after 30000 -- --solo --zone=hub --name=Wren --invulnerable --quest-done="$done7,first_light" --quest-play=$q --profile=smoke-qe >"$L" 2>&1
+    grep -q "\[quest\] complete $q" "$L" || { grep -E "quest|dialogue" "$L" | tail -10; fail "$q did not finish"; }
+    grep -q "\[quest-test\] $q done" "$L" || fail "$q: the driver did not see its end"
+    no_errors "$L" || fail "$q: errors in the run"
+  done
+  grep -q "\[companion\] met tuffet" "$D/odd_buttons.log" || fail "nobody met the footstool"
+  # (All six ran in one save: the last one is only offered once the other five are done.)
+  L="$D/after6.log"
+  gd --quit-after 900 -- --solo --zone=great_balance --stay --profile=smoke-qe6 --quest-done="$done6" >"$L" 2>&1
+  gd --quit-after 900 -- --solo --zone=hub --stay --profile=smoke-qe6 >"$L" 2>&1
+  grep -q "\[quest\] started dust_on_the_lamps" "$L" || { grep "\[quest" "$L" | tail; fail "act seven did not start for a save from act six"; }
+  ! grep -q "\[light\] morning" "$L" || fail "a morning before the shutter was opened"
+  gd --quit-after 900 -- --solo --zone=hub --stay --profile=smoke-qe7 --quest-flags=whisk_home,shutter_two >"$D/morning.log" 2>&1
+  no_errors "$D/morning.log" || fail "errors with the morning"
 }
 
 stage_quest-coop() {

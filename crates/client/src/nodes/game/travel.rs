@@ -297,6 +297,10 @@ pub(super) struct ZoneFlow {
     pub(super) felt: Felt,
     /// Sounds of the daylight already logged in this zone visit.
     lit: HashSet<&'static str>,
+    /// Wakelamps that came alight near us in this zone visit (where their flames are).
+    woken: HashSet<(i32, i32)>,
+    /// Lanternrest's stripe of morning.
+    morning: Option<crate::nodes::morning::Morning>,
     /// The shared clock of the last tick (tides, hollows, platforms).
     pub(super) clock: f64,
     route: Option<RouteBot>,
@@ -547,6 +551,8 @@ impl ZoneFlow {
             wet: Wet::default(),
             felt: Felt::default(),
             lit: HashSet::new(),
+            woken: HashSet::new(),
+            morning: None,
             clock: 0.0,
             route: args.route.map(|exits| RouteBot {
                 exits,
@@ -813,6 +819,8 @@ impl Game {
         s.zone.wet = Wet::default();
         s.zone.felt = Felt::default();
         s.zone.lit.clear();
+        s.zone.woken.clear();
+        s.zone.morning = None;
         // Hits, kill numbers, scaling, revive state belong to the zone we left.
         self.combat_zone_reset(s);
 
@@ -821,6 +829,9 @@ impl Game {
         s.world_root.add_child(&root);
         s.world_root.move_child(&root, 0);
         s.zone.secrets = build_zone_tiles(zone, &mut root);
+        if zone.start {
+            s.zone.morning = Some(crate::nodes::morning::Morning::new(zone, &mut root));
+        }
         load_marks.push(("tiles", load_t0.elapsed()));
         // Secrets this character found before start translucent (and give no XP again).
         let prefix = format!("{}#", zone.id);
@@ -2186,6 +2197,12 @@ impl Game {
         // The shared clock everything that cycles runs on.
         let clock = self.cycle_of(s);
         s.zone.clock = clock;
+        if let Some(m) = &mut s.zone.morning {
+            let seen = crate::nodes::morning::seen_by(&self.character.quests);
+            if m.tick(dt, clock, seen) {
+                godot_print!("[light] morning in {}", s.zone.zone_id);
+            }
+        }
         let tilt = self.enc_boss_tilt(s);
         let (events, prompt) = match &mut s.zone.props {
             Some(props) => props.tick(&mut PropCtx {
@@ -2475,6 +2492,12 @@ impl Game {
                     Turn::Struck(_) => return,
                 };
                 crate::nodes::audio::play_at(sound, pos);
+                if turn == Turn::Woke && s.zone.woken.insert((pos.x as i32, pos.y as i32)) {
+                    s.quests.push(crate::logic::quests::QuestEvent::Discover {
+                        what: crate::logic::quests::data::DiscoverWhat::Lamp,
+                        zone: s.zone.zone_id.clone(),
+                    });
+                }
                 // (Once per zone visit and kind: smoke tests watch for them.)
                 if s.zone.lit.insert(sound) {
                     godot_print!("[light] {sound} in {}", s.zone.zone_id);
@@ -2482,6 +2505,7 @@ impl Game {
             }
             PropEvent::LampStruck { id, pos } => {
                 crate::nodes::audio::play_at(crate::logic::audio::ev::LAMP_CAP, pos);
+                self.deeds_cone(&id);
                 s.send(ClientMsg::Event(GameEvent::HazardTriggered { id }));
             }
             PropEvent::SoundingUsed { pos } => {
@@ -2668,6 +2692,9 @@ impl Game {
         }
         if let Some(d) = props.and_then(ZoneProps::daylight) {
             d.sources().for_each(|t| l.push(t));
+        }
+        if let Some(m) = &s.zone.morning {
+            m.sources().for_each(|t| l.push(t));
         }
         {
             let p = s.player.bind();

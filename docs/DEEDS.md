@@ -1,6 +1,6 @@
 # Deeds
 
-The game's achievements: 84 of them in ten groups. Each is something worth doing or a nudge towards something
+The game's achievements: 89 of them in ten groups. Each is something worth doing or a nudge towards something
 players miss. A deed is a small lantern on a string: dark until it is done, lit bit by bit when it has
 steps, behind a shutter while it is a secret.
 
@@ -34,13 +34,13 @@ anyone stronger.
 | | |
 | --- | --- |
 | Worn | Paper Boat (hat), Tin Mug (hip), Scarf for Two and Lantern-Strung Cloak (back), Moonless Blindfold (face) |
-| Name | badges Two Notes and Strung Lanterns, title style Shuttered, 21 titles |
+| Name | badges Two Notes and Strung Lanterns, title style Shuttered, 22 titles |
 | Stance | Off Duty: leaning on nothing (the row of the *lean* emote) |
-| Dyes | Cistern Green, Facet Violet, Soot Plum, Pennant Rose, Salt Crust, Lilac Slate, Paprika, Moonless Blue |
+| Dyes | Cistern Green, Facet Violet, Soot Plum, Pennant Rose, Salt Crust, Lilac Slate, Ticking Blue, Paprika, Moonless Blue |
 | Furnishing | Five Lantern Pegs, for the room of every character |
 
-All coins together come to about 8200, over the whole game: a third of what the foes of a single hour leave at
-level 50 ([GAMEPLAY.md](GAMEPLAY.md#coins-in-and-out)). A test holds them under 8200, a single step under 400.
+All coins together come to about 9000, over the whole game: a third of what the foes of a single hour leave at
+level 50 ([GAMEPLAY.md](GAMEPLAY.md#coins-in-and-out)). A test holds them to 9000, a single step under 400.
 
 ## Counting
 
@@ -67,8 +67,11 @@ Details:
 - **Dodges**: a blow or a shot that meets you while you dash. One blow is one dodge.
 - **Friendly duels** ([DUELS.md](DUELS.md)) count for *No Hard Feelings* and *Nothing Personal*, when they were fought to the end, and for
   nothing else: no dodge, bounce or tile run in one counts, and none ends a run. A real wound does as ever.
+- **Hats Off**: a cone counts when it comes off a lamp after a blow of yours, whoever landed the last one.
+- **The Last of the Light, Somebody's Minding It**: dust bears by what your own game sees of the lights, as it does when you stand on it. A lamp is a friend's while
+  somebody is beside it and you are not.
 - **Meals**: recipes of the kitchen and the camp-fire (`cook_...`), not feasts.
-- **Fish**: the eleven kinds, not what else a pool gives up.
+- **Fish**: the thirteen kinds, not what else a pool gives up.
 
 ## Per account
 

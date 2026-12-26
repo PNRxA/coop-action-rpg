@@ -147,6 +147,47 @@ impl INode2D for DayBeams {
     }
 }
 
+impl DayBeams {
+    /// One light that no zone file knows: where it falls and how bright (`nodes/morning.rs`).
+    pub(super) fn show_one(&mut self, light: Option<(Rect, f32)>, dt: f32) {
+        self.beams.clear();
+        if let Some((area, on)) = light {
+            self.beams.push(Beam {
+                area,
+                top: area.pos.y,
+                on,
+                going: 0.0,
+                coming: 0.0,
+                flame: None,
+            });
+            self.view = area.grown();
+        }
+        self.drift += f64::from(dt);
+        self.motes = super::prefs::particles();
+        self.clear = super::prefs::high_contrast();
+        self.base_mut().queue_redraw();
+    }
+}
+
+/// Warm pools of light along a light that falls on `a`, `on` of it there.
+pub(super) fn pools(a: &Rect, on: f32) -> impl Iterator<Item = Source> + use<> {
+    let a = *a;
+    let day = Color::from_rgba(DAY.0, DAY.1, DAY.2, 1.0);
+    let n = (a.size.x / 150.0).ceil().max(1.0);
+    let size = if a.size.x > 96.0 {
+        LightSize::Large
+    } else {
+        LightSize::Medium
+    };
+    (0..n as u32).map(move |k| {
+        let at = Vector2::new(
+            a.pos.x + a.size.x * (k as f32 + 0.5) / n,
+            a.pos.y + a.size.y * 0.72,
+        );
+        Source::new(at, day, 0.62 * on, size).halo(0.0)
+    })
+}
+
 /// A rectangle with room for its lean and what shows above it.
 trait Grown {
     fn grown(&self) -> Rect;
@@ -731,22 +772,7 @@ impl DaylightBody {
         let all = self.day.lights().iter().zip(&self.lights).enumerate();
         let lit = all.filter(|(_, (_, l))| l.0 > 0.05);
         let day = Color::from_rgba(DAY.0, DAY.1, DAY.2, 1.0);
-        let pools = lit.flat_map(move |(_, (l, (on, ..)))| {
-            let a = l.area_at(clock);
-            let n = (a.size.x / 150.0).ceil().max(1.0);
-            let at = move |k: f32| {
-                Vector2::new(
-                    a.pos.x + a.size.x * (k + 0.5) / n,
-                    a.pos.y + a.size.y * 0.72,
-                )
-            };
-            let size = if a.size.x > 96.0 {
-                LightSize::Large
-            } else {
-                LightSize::Medium
-            };
-            (0..n as u32).map(move |k| Source::new(at(k as f32), day, 0.62 * on, size).halo(0.0))
-        });
+        let pools = lit.flat_map(move |(_, (l, (on, ..)))| pools(&l.area_at(clock), *on));
         let flames = self
             .lamps
             .iter()

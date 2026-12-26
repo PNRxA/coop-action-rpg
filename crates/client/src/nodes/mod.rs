@@ -12,6 +12,7 @@ pub mod captions;
 pub mod combat_hud;
 pub mod companion;
 pub mod daylight;
+pub mod morning;
 pub mod dev_input;
 pub mod dialogue_box;
 pub mod display;

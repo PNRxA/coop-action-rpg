@@ -858,6 +858,47 @@ fn act_six_continues_old_saves_and_bootstraps_after_the_counterpoise() {
 }
 
 #[test]
+fn act_seven_continues_old_saves_and_bootstraps_after_the_caretaker() {
+    let cat = quests();
+    // A save from act 6 that finished Even Keel: dust on the lamps on the next load, and nothing
+    // it had is taken back.
+    let mut w = Mock::new();
+    for b in [
+        "colossus",
+        "kilnwraith",
+        "soughmother",
+        "falselight",
+        "counterpoise",
+    ] {
+        w.bosses.insert(b.into());
+    }
+    let mut q = QuestSave::default();
+    q.bootstrap(cat, true, &mut w);
+    q.mark_done(cat, AFTER_COUNTERPOISE);
+    let json = serde_json::to_string(&q).unwrap();
+    let mut old: QuestSave = serde_json::from_str(&json).unwrap();
+    assert_eq!(
+        old.continue_chains(cat, &mut w),
+        vec!["dust_on_the_lamps".to_owned()]
+    );
+    assert!(old.continue_chains(cat, &mut w).is_empty());
+    assert!(old.is_done("even_keel") && old.flag("keel_even") && old.flag("farthing_home"));
+    // A returning character who already beat the Caretaker lands on the epilogue: Whisk stands by
+    // the note, and nothing it leads to has happened yet.
+    w.bosses.insert("caretaker".into());
+    let mut q = QuestSave::default();
+    q.bootstrap(cat, true, &mut w);
+    assert!(q.is_active(AFTER_CARETAKER));
+    assert!(q.is_done("the_caretaker") && q.flag("whisk_met") && q.flag("knows_nightlight"));
+    assert!(q.flag("keel_even") && !q.flag("shutter_open") && !q.flag("whisk_home"));
+    let whisk = &cat.npc("whisk").unwrap().appear;
+    let at: Vec<&String> = (whisk.iter().filter(|(_, c)| q.check(cat, c, &w)))
+        .map(|(z, _)| z)
+        .collect();
+    assert_eq!(at, ["last_shutter"]);
+}
+
+#[test]
 fn skipping_the_tutorial() {
     let cat = quests();
     let mut q = QuestSave::default();
@@ -988,8 +1029,8 @@ fn content_size() {
     assert!(cat.npcs.len() >= 8, "at least 8 NPCs");
     let main = cat.main_chain();
     assert!(
-        (12..=40).contains(&main.len()),
-        "main chain 12-40 ({})",
+        (12..=50).contains(&main.len()),
+        "main chain 12-50 ({})",
         main.len()
     );
     let side = cat.quests.values().filter(|q| !q.is_main()).count();
@@ -1562,7 +1603,7 @@ fn main_chain_plays_through_without_dead_ends() {
     let mut sim = Sim::new(cat);
     sim.s.bootstrap(cat, false, &mut sim.w);
     let mut order = Vec::new();
-    for _ in 0..40 {
+    for _ in 0..50 {
         let Some(q) = sim
             .s
             .active
@@ -1595,13 +1636,18 @@ fn main_chain_plays_through_without_dead_ends() {
         "knows_hung",
         "balance_level",
         "keel_even",
+        "nan_met",
+        "knows_nightlight",
+        "shutter_open",
+        "morning_comes",
     ] {
         assert!(sim.s.flag(f), "{f}");
     }
     assert_eq!(sim.where_is("dregs").as_deref(), Some("lantern_quay"));
     assert_eq!(sim.where_is("edda").as_deref(), Some("riggers_rest"));
+    assert_eq!(sim.where_is("nan").as_deref(), Some("the_landing"));
     // Everyone rescued lives in the hub now.
-    for npc in ["tamsin", "fen", "nell", "mott", "farthing"] {
+    for npc in ["tamsin", "fen", "nell", "mott", "farthing", "whisk"] {
         assert_eq!(sim.where_is(npc).as_deref(), Some("hub"), "{npc}");
     }
 }
@@ -1746,6 +1792,110 @@ fn an_act_six_choice_takes_back_the_other_one() {
             }
             assert!(!sim.s.flag(flags[first]), "{id}: {}", flags[first]);
         }
+    }
+}
+
+/// Act 7's choices: each takes back the other one, and is heard of again later.
+#[test]
+fn an_act_seven_choice_is_kept_alone_and_heard_of_again() {
+    let cat = quests();
+    let w = Mock::new();
+    for (id, flags) in [
+        ("whisk_meet", ["whisk_led", "whisk_sheeted"]),
+        ("whisk_note", ["told_waking", "told_living"]),
+        ("whisk_note", ["shutter_one", "shutter_two"]),
+        ("whisk_ready", ["whisk_carried", "whisk_walked"]),
+    ] {
+        let sets = |e: &Effect| matches!(e, Effect::Flag(f) if f == flags[0]);
+        let mut lines = cat.dialogues[id].lines.iter();
+        let choices = &lines
+            .find(|l| l.choices.iter().any(|c| c.effects.iter().any(sets)))
+            .unwrap()
+            .choices;
+        assert_eq!(choices.len(), 2, "{id}");
+        for (first, last) in [(0, 1), (1, 0)] {
+            let mut sim = Sim::new(cat);
+            for c in [first, last] {
+                choices[c].effects.iter().for_each(|e| sim.apply(e));
+                assert!(sim.s.flag(flags[c]), "{id}: {}", flags[c]);
+            }
+            assert!(!sim.s.flag(flags[first]), "{id}: {}", flags[first]);
+        }
+    }
+    // (The width of the shutter also shows: `nodes/morning.rs`.)
+    let hears = |id: &str, flags: &[&str]| {
+        let mut s = QuestSave::default();
+        s.flags.extend(flags.iter().map(|f| (*f).to_owned()));
+        let said = cat.dialogues[id].lines.iter().map(|l| {
+            let hit = l.alt.iter().find(|a| s.check(cat, &a.when, &w));
+            hit.map_or(&l.say, |a| &a.say).clone()
+        });
+        said.collect::<Vec<_>>()
+    };
+    for (id, rest, [a, b]) in [
+        ("nan_whisk", &[][..], ["whisk_led", "whisk_sheeted"]),
+        ("nan_after", &[], ["told_waking", "told_living"]),
+        ("wick_morning", &[], ["shutter_one", "shutter_two"]),
+        ("whisk_greet", &["whisk_home"], ["whisk_carried", "whisk_walked"]),
+    ] {
+        let with = |f: &'static str| hears(id, &[rest, &[f]].concat());
+        assert_ne!(with(a), with(b), "{id}");
+    }
+}
+
+/// Whisk is in one place at a time, at every moment of the story, and so is everybody's talk.
+#[test]
+fn whisk_is_always_somewhere_and_only_there() {
+    let cat = quests();
+    let mut sim = Sim::new(cat);
+    sim.s.bootstrap(cat, false, &mut sim.w);
+    let whisk = &cat.npc("whisk").unwrap().appear;
+    let mut seen = BTreeSet::new();
+    for q in cat.main_chain() {
+        let there = |sim: &Sim| -> Vec<String> {
+            let on = |(_, c): &(&String, &Cond)| sim.s.check(cat, c, &sim.w);
+            whisk.iter().filter(on).map(|(z, _)| z.clone()).collect()
+        };
+        let before = there(&sim);
+        assert_eq!(before.len(), 1, "{}: {before:?}", q.id);
+        seen.extend(before);
+        sim.play(&q.id, 0);
+        let after = there(&sim);
+        assert_eq!(after.len(), 1, "{}: {after:?}", q.id);
+        seen.extend(after);
+    }
+    assert_eq!(seen.len(), 4, "{seen:?}");
+}
+
+/// Small talk of act 7: the dust is spoken of while it falls, and the morning once it comes.
+#[test]
+fn act_seven_small_talk_follows_the_story() {
+    let cat = quests();
+    let w = Mock::new();
+    let first = |s: &QuestSave, id: &str| {
+        let (run, _) = Run::start(cat, id).unwrap();
+        run.view(cat, s, &w).unwrap().text
+    };
+    let talks = [
+        "wick", "bran", "tamsin", "fen", "nell", "hask", "marl", "mott", "corra", "dregs", "odile",
+        "pell", "edda", "farthing",
+    ];
+    for who in talks {
+        let id = format!("{who}_greet");
+        let mut s = QuestSave::default();
+        for f in ["keel_even", "balance_level", "farthing_home", "edda_met"] {
+            s.flags.insert(f.into());
+        }
+        for n in ["bran", "odile", "pell", "hask"] {
+            s.record_talk(n, w.now);
+        }
+        let before = first(&s, &id);
+        s.flags.insert("dust_fell".into());
+        let dusty = first(&s, &id);
+        s.flags.insert("shutter_open".into());
+        s.flags.insert("morning_comes".into());
+        let morning = first(&s, &id);
+        assert!(before != dusty && dusty != morning && before != morning, "{id}");
     }
 }
 

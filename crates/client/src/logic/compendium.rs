@@ -38,7 +38,7 @@ pub struct Compendium {
 }
 
 /// Enemy kinds tracked by the compendium: (kind id, display name).
-pub const ENEMY_KINDS: [(&str, &str); 33] = [
+pub const ENEMY_KINDS: [(&str, &str); 40] = [
     ("shellgrub", "Shellgrub"),
     ("gloam_moth", "Gloam Moth"),
     ("bloomspitter", "Bloomspitter"),
@@ -75,15 +75,62 @@ pub const ENEMY_KINDS: [(&str, &str); 33] = [
     ("splicer", "Splicer"),
     ("assayer", "Assayer"),
     ("counterpoise", "Counterpoise"),
+    // The Eaves (act 7).
+    ("dustkin", "Dustkin"),
+    ("douser", "Douser"),
+    ("swathe", "Swathe"),
+    ("castor", "Castor"),
+    ("pincushion", "Pincushion"),
+    ("quarterjack", "Quarterjack"),
+    ("caretaker", "Caretaker"),
 ];
 /// How many of [`ENEMY_KINDS`] the first three acts have (the Bestiary trophy; the kinds added
 /// later have their own, so nobody loses a plaque they earned).
 pub const FIRST_KINDS: usize = 11;
 /// How many the first five acts have (the Deep Bestiary ends there, for the same reason).
 pub const DEEP_KINDS: usize = 25;
+/// How many the first six acts have (the Loose Bestiary ends there, for the same reason).
+pub const DUSK_KINDS: usize = 33;
+
+/// What the page says about a kind once one of it is down.
+const LORE: [(&str, &str); 7] = [
+    (
+        "dustkin",
+        "Forty years of nobody looking under the bed. It would like to be a carpet.",
+    ),
+    (
+        "douser",
+        "It can't bear waste. It has never seen anybody use a lamp, so it takes them for one.",
+    ),
+    (
+        "swathe",
+        "There was an armchair in it once. The armchair left. The sheet didn't notice.",
+    ),
+    (
+        "castor",
+        "A footstool that was only ever pushed. It has taken it up on its own account.",
+    ),
+    (
+        "pincushion",
+        "Everybody who ever sewed here left it something to remember them by. It does.",
+    ),
+    (
+        "quarterjack",
+        "Never early, never late, never asked what for. The hour it strikes was over long ago.",
+    ),
+    (
+        "caretaker",
+        "It never lost a thing it was given to look after. Nobody came back to say that would do.",
+    ),
+];
+
+/// The line for `kind`, if it has one.
+pub fn lore(kind: &str) -> Option<&'static str> {
+    LORE.iter().find(|(k, _)| *k == kind).map(|(_, t)| *t)
+}
 
 /// Number of zones in the world (for "x / N" display; the game passes the real count).
-pub const ZONE_COUNT_HINT: usize = 40;
+pub const ZONE_COUNT_HINT: usize = 47;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Metric {
@@ -183,6 +230,7 @@ pub const MILESTONES: &[Milestone] = &[
     ms("kinds_16", EnemyKinds, 16, Coins(400)),
     ms("kinds_24", EnemyKinds, 24, StashRow),
     ms("kinds_32", EnemyKinds, 32, Coins(900)),
+    ms("kinds_39", EnemyKinds, 39, Coins(1000)),
     ms("kills_25", Kills, 25, Title("grub_squasher")),
     ms("kills_150", Kills, 150, Dye("rootheart")),
     ms("kills_600", Kills, 600, Title("relentless")),
@@ -193,6 +241,7 @@ pub const MILESTONES: &[Milestone] = &[
     ms("zones_20", Zones, 20, Coins(400)),
     ms("zones_30", Zones, 30, StashRow),
     ms("zones_38", Zones, 38, Coins(900)),
+    ms("zones_45", Zones, 45, Coins(1000)),
     ms("chests_3", Chests, 3, Coins(60)),
     ms("chests_8", Chests, 8, Title("treasure_nose")),
     ms("chests_15", Chests, 15, StashRow),
@@ -242,6 +291,8 @@ pub const TITLES: &[(&str, &str)] = &[
     ("harbourmaster", "Harbourmaster"),
     ("plumbwright", "Plumbwright"),
     ("levelheaded", "the Levelheaded"),
+    ("nightlight", "Nightlight"),
+    ("kept_in_use", "Still In Use"),
     // The challenges' glint shelf.
     ("day_keeper", "Day-Keeper"),
     ("wick_trimmer", "Wick-Trimmer"),
@@ -259,6 +310,7 @@ pub const TITLES: &[(&str, &str)] = &[
     ("hanging_by_a_thread", "Hanging by a Thread"),
     // Deeds (`logic/deeds/list.rs`).
     ("long_way_down", "of the Long Way Down"),
+    ("back_up_again", "and Back Up Again"),
     ("odd_jobber", "Odd-Jobber"),
     ("wall_walker", "Wall-Walker"),
     ("twice_shy", "Twice for Luck"),
@@ -439,6 +491,18 @@ mod tests {
                 "{}",
                 d.id
             );
+        }
+    }
+
+    #[test]
+    fn lore_is_about_kinds_there_are_and_fits() {
+        for (k, t) in LORE {
+            assert!(ENEMY_KINDS.iter().any(|(id, _)| *id == k), "{k}");
+            assert!(t.is_ascii() && t.len() <= 100 && t.ends_with('.'), "{k}");
+        }
+        // Whoever comes after the Plumbless has one.
+        for (k, _) in &ENEMY_KINDS[DUSK_KINDS..] {
+            assert!(lore(k).is_some(), "{k}");
         }
     }
 

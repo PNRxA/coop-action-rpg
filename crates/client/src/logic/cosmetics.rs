@@ -55,7 +55,7 @@ const fn mk_dye(
 
 use DyeSource::{Challenge, Craft, Deed, Free, Quest, Reward, Shop};
 
-/// Every dye. Append only: ids are saved.
+/// Every dye. Append only: ids are saved, and outfit codes carry the place in this list.
 pub const DYE_CATALOG: &[Dye] = &[
     // The original free palette (same colours as `paperdoll::DYES`).
     mk_dye("chalk", "Chalk", 240, 240, 235, Free),
@@ -159,6 +159,9 @@ pub const DYE_CATALOG: &[Dye] = &[
     mk_dye("lilac_slate", "Lilac Slate", 134, 126, 172, Deed),
     mk_dye("paprika", "Paprika", 212, 84, 30, Deed),
     mk_dye("moonless_blue", "Moonless Blue", 20, 30, 66, Deed),
+    // The Eaves (act 7): the act's quest dye, and a deed's.
+    mk_dye("first_morning", "First Morning", 255, 206, 150, Quest),
+    mk_dye("ticking_blue", "Ticking Blue", 112, 122, 206, Deed),
 ];
 
 pub fn dye(id: &str) -> Option<&'static Dye> {
