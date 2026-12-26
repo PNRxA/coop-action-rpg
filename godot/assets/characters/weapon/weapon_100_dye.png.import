@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://6k23bu6r1n2q"
+path="res://.godot/imported/weapon_100_dye.png-d4cfba8491bd8be442356895a658ea47.image"
+
+[deps]
+
+source_file="res://assets/characters/weapon/weapon_100_dye.png"
+dest_files=["res://.godot/imported/weapon_100_dye.png-d4cfba8491bd8be442356895a658ea47.image"]
+
+[params]
+
