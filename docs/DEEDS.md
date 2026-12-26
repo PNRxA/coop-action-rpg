@@ -1,6 +1,6 @@
 # Deeds
 
-The game's achievements: 84 of them in ten groups. Each is something worth doing or a nudge towards something
+The game's achievements: 89 of them in ten groups. Each is something worth doing or a nudge towards something
 players miss. A deed is a small lantern on a string: dark until it is done, lit bit by bit when it has
 steps, behind a shutter while it is a secret.
 
@@ -34,13 +34,13 @@ anyone stronger.
 | | |
 | --- | --- |
 | Worn | Paper Boat (hat), Tin Mug (hip), Scarf for Two and Lantern-Strung Cloak (back), Moonless Blindfold (face) |
-| Name | badges Two Notes and Strung Lanterns, title style Shuttered, 21 titles |
+| Name | badges Two Notes and Strung Lanterns, title style Shuttered, 22 titles |
 | Stance | Off Duty: leaning on nothing (the row of the *lean* emote) |
-| Dyes | Cistern Green, Facet Violet, Soot Plum, Pennant Rose, Salt Crust, Lilac Slate, Paprika, Moonless Blue |
+| Dyes | Cistern Green, Facet Violet, Soot Plum, Pennant Rose, Salt Crust, Lilac Slate, Ticking Blue, Paprika, Moonless Blue |
 | Furnishing | Five Lantern Pegs, for the room of every character |
 
-All coins together come to about 8200, over the whole game: a third of what the foes of a single hour leave at
-level 50 ([GAMEPLAY.md](GAMEPLAY.md#coins-in-and-out)). A test holds them under 8200, a single step under 400.
+All coins together come to about 9000, over the whole game: a third of what the foes of a single hour leave at
+level 50 ([GAMEPLAY.md](GAMEPLAY.md#coins-in-and-out)). A test holds them to 9000, a single step under 400.
 
 ## Counting
 
@@ -67,8 +67,11 @@ Details:
 - **Dodges**: a blow or a shot that meets you while you dash. One blow is one dodge.
 - **Friendly duels** ([DUELS.md](DUELS.md)) count for *No Hard Feelings* and *Nothing Personal*, when they were fought to the end, and for
   nothing else: no dodge, bounce or tile run in one counts, and none ends a run. A real wound does as ever.
+- **Hats Off**: a cone counts when it comes off a lamp after a blow of yours, whoever landed the last one.
+- **The Last of the Light, Somebody's Minding It**: dust bears by what your own game sees of the lights, as it does when you stand on it. A lamp is a friend's while
+  somebody is beside it and you are not.
 - **Meals**: recipes of the kitchen and the camp-fire (`cook_...`), not feasts.
-- **Fish**: the eleven kinds, not what else a pool gives up.
+- **Fish**: the thirteen kinds, not what else a pool gives up.
 
 ## Per account
 
@@ -105,13 +108,13 @@ What is credited from an old save is never sent.
 
 | No. | Deed | What to do | Steps and what they bring | Counted |
 | --- | --- | --- | --- | --- |
-| 1 | **The Long Way Down** `long_way_down` | Finish the acts of the story, one after the other. There are six. | 1: 40 coins, friends hear; 2: 60 coins, friends hear; 3: 80 coins, friends hear; 4: 100 coins, friends hear; 5: 120 coins, friends hear; 6: of the Long Way Down (title), friends hear | from the save, also what was before |
+| 1 | **The Long Way Down** `long_way_down` | Finish the acts of the story, one after the other. There are seven. | 1: 40 coins, friends hear; 2: 60 coins, friends hear; 3: 80 coins, friends hear; 4: 100 coins, friends hear; 5: 120 coins, friends hear; 6: of the Long Way Down (title), friends hear; 7: and Back Up Again (title), friends hear | from the save, also what was before |
 | 2 | **Odd Jobs** `odd_jobs` | Finish side quests. Somebody always needs something carried, cooked or put down. | 5: 40 coins; 20: 120 coins; 40: Odd-Jobber (title) | from the save, also what was before |
-| 3 | **On First-Name Terms** `first_names` | Talk with everybody who has a name. Fifteen people do; most of them come home to Lanternrest. | 8: 40 coins; 15: 120 coins | from the save, also what was before |
+| 3 | **On First-Name Terms** `first_names` | Talk with everybody who has a name. Seventeen people do; most of them come home to Lanternrest. | 8: 40 coins; 15: 120 coins; 17: 40 coins | from the save, also what was before |
 | 4 | **The Small Print** `small_print` | Read the signs of different places. Whoever put them up went to some trouble. | 10: 40 coins; 30: 120 coins | in play, from version 0.3 (different ones) |
 | 5 | **Settled In** `settled_in` | Have ten furnishings standing or hanging in your own room in Lanternrest. | 10: 60 coins | from the save, also what was before |
 
-### Places (14)
+### Places (16)
 
 | No. | Deed | What to do | Steps and what they bring | Counted |
 | --- | --- | --- | --- | --- |
@@ -127,10 +130,12 @@ What is credited from an old save is never sent.
 | 29 | **Against the Wind** `against_wind` | Dash into a gust of the Galewell while it blows. It gives way sooner than you would think. | 1: 40 coins | in play, from version 0.3 |
 | 30 | **A Rising Tide** `rising_tide` | Float in the Slackwater and let the tide carry you up eight tiles. No swimming, no hurry. | 1: Paper Boat (hat) | in play, from version 0.3 |
 | 31 | **Hang Time** `hang_time` | Stay in the air of the Plumbless for four seconds, touching neither floor nor wall. | 4: 60 coins | in play, from version 0.3 |
-| 32 | **Every Beacon** `every_beacon` | Light the waypoints, so that you can come back the short way. | 4: 40 coins; 9: 120 coins | from the save, also what was before |
-| 33 | **Behind the Wallpaper** `wallpaper` | Find the hidden passages. Some rock is only painted on. | 1: 20 coins; 6: 80 coins; 12: Wall-Walker (title), friends hear | from the save, also what was before |
+| 32 | **Every Beacon** `every_beacon` | Light the waypoints, so that you can come back the short way. | 4: 40 coins; 9: 120 coins; 10: 40 coins | from the save, also what was before |
+| 33 | **Behind the Wallpaper** `wallpaper` | Find the hidden passages. Some rock is only painted on. | 1: 20 coins; 6: 80 coins; 12: Wall-Walker (title), friends hear; 14: 60 coins | from the save, also what was before |
+| 34 | **Upstairs, Mind Your Head** `all_eaves` | Find all seven places of the Eaves. One of them has been boarded up, a little too neatly. | 7: Ticking Blue (dye) | from the save, also what was before |
+| 35 | **The Last of the Light** `last_of_light` | Jump off a ledge of dust in the Eaves in the last half-second before its light goes. | 1: 50 coins | in play, from version 0.3 |
 
-### Big ones (11)
+### Big ones (12)
 
 | No. | Deed | What to do | Steps and what they bring | Counted |
 | --- | --- | --- | --- | --- |
@@ -139,14 +144,15 @@ What is credited from an old save is never sent.
 | 52 | **And Breathe Out** `soughmother` | Defeat the Soughmother. | 1: 100 coins | from the save, also what was before |
 | 53 | **No Such Harbour** `falselight` | Defeat the Falselight. | 1: 120 coins | from the save, also what was before |
 | 54 | **On the Level** `counterpoise` | Defeat the Counterpoise. | 1: 200 coins, friends hear | from the save, also what was before |
-| 55 | **Let Sleeping Things Lie** `sleeping_things` | Wake the big sleepers off the beaten way and beat them. There are thirty-one, and they were asleep. | 1: 30 coins; 10: 120 coins; 31: 400 coins, friends hear | from the save, also what was before |
+| 55 | **Let Sleeping Things Lie** `sleeping_things` | Wake the big sleepers off the beaten way and beat them. There are thirty-six, and they were asleep. | 1: 30 coins; 10: 120 coins; 31: 400 coins, friends hear; 36: 100 coins, friends hear | from the save, also what was before |
 | 56 | **Blink and You'd Miss It** `blink` | Catch different rare foes. They look almost like the others, and leave when noticed. | 1: 30 coins; 6: 80 coins; 12: 200 coins | from the save, also what was before |
 | 57 | **Not a Scratch** `not_a_scratch` | Beat one of the big sleepers without being hurt once in the whole fight. | 1: 150 coins, friends hear | in play, from version 0.3 |
-| 58 | **Second Helping** `second_helping` | Defeat each of the five great bosses twice. The first time might have been luck. | 5: Twice for Luck (title) | from the save, also what was before |
+| 58 | **Second Helping** `second_helping` | Defeat each of the six great bosses twice. The first time might have been luck. | 5: Twice for Luck (title); 6: 100 coins | from the save, also what was before |
 | 59 | **Arms Wide** `arms_wide` | See Old Fathom off, so that it lets go. | 1: 150 coins, friends hear | from the save, also what was before |
 | 60 | **All of Its Pockets** `its_pockets` | Get everything back that Old Fathom kept for you. | 10: Finder's Keeper (title) | from the save, also what was before |
+| 61 | **In Writing** `caretaker` | Defeat the Caretaker, who is only putting things away. | 1: 200 coins, friends hear | from the save, also what was before |
 
-### Fighting (6)
+### Fighting (7)
 
 | No. | Deed | What to do | Steps and what they bring | Counted |
 | --- | --- | --- | --- | --- |
@@ -156,6 +162,7 @@ What is credited from an old save is never sent.
 | 73 | **Jack of All Blades** `jack` | Fell foes with different kinds of weapon. There are fourteen; bows, slings and lamps are among them. | 3: 30 coins; 8: 80 coins; 14: Jack of All Blades (title), friends hear | in play, from version 0.3 (different ones) |
 | 74 | **In Fine Company** `fine_company` | Wear a relic in every slot. The fifth slot opens as your skills add up. | 5: 80 coins | from the save, also what was before |
 | 75 | **A Clean Room** `clean_room` | Fell foes one after the other without being hurt in between. | 10: 40 coins; 25: 120 coins | in play, from version 0.3 |
+| 76 | **Hats Off** `hats_off` | Knock the cones off lamps that a douser or the Caretaker has put out. | 1: 20 coins; 10: 80 coins | in play, from version 0.3 |
 
 ### Skills and trades (8)
 
@@ -164,7 +171,7 @@ What is credited from an old save is never sent.
 | 90 | **Well Rounded** `well_rounded` | Bring different skills to level 10. There are thirty to choose from. | 5: 40 coins; 12: 120 coins; 20: the Well-Rounded (title) | from the save, also what was before |
 | 91 | **Master of Something** `master` | Bring one skill to level 50, where there is nothing left to teach you. | 50: 300 coins, friends hear | from the save, also what was before |
 | 92 | **A Full Larder** `larder` | Cook different meals, in the kitchen or over a camp-fire. | 5: Paprika (dye); 10: Tin Mug (hip) | in play, from version 0.3 (different ones) |
-| 93 | **One of Each** `one_of_each` | Land the different fish. Every country has its own, and the last ones swim in the dusk. | 3: 40 coins; 7: 100 coins; 11: Odd Fish (title) | from the save, also what was before |
+| 93 | **One of Each** `one_of_each` | Land the different fish. Every country has its own, and the last ones swim in an old bath. | 3: 40 coins; 7: 100 coins; 11: Odd Fish (title); 13: 60 coins | from the save, also what was before |
 | 94 | **Perfect Timing** `perfect_timing` | Hit the middle of the mark while you mine, pick, fish or rummage. | 10: 40 coins; 100: 120 coins | in play, from version 0.3 |
 | 95 | **Signature Piece** `signature_piece` | Upgrade one piece of gear at the forge, as far as Bran will go. | 5: 50 coins; 10: 150 coins | from the save, also what was before |
 | 96 | **Something with a Name** `with_a_name` | Find named gear. The Compendium knows the rumours of where each piece is. | 1: 50 coins; 8: 120 coins; 20: 250 coins | from the save, also what was before |
@@ -180,7 +187,7 @@ What is credited from an old save is never sent.
 | 113 | **Last One Off** `last_one_off` | Jump off a crumbling ledge at the very moment it goes. The Cinderworks have plenty. | 1: 50 coins | in play, from version 0.3 |
 | 114 | **Worn Soles** `worn_soles` | Cover ground on your own two feet. Counted in tiles. | 5000: 40 coins; 20000: 100 coins; 50000: the Footsore (title) | in play, from version 0.3 |
 
-### Together (13)
+### Together (14)
 
 | No. | Deed | What to do | Steps and what they bring | Counted |
 | --- | --- | --- | --- | --- |
@@ -197,6 +204,7 @@ What is credited from an old save is never sent.
 | 148 | **No Hard Feelings** `no_hard_feelings` | Fight friendly duels with a friend to the end. Losing counts just as much. | 1: 40 coins; 10: Good Sport (title) | in play, from version 0.3 |
 | 149 | **Nothing Personal** `nothing_personal` | Fight a friendly duel to the end with three different friends. | 3: 80 coins | in play, from version 0.3 (different ones) |
 | 140 | **Lamp-Bearers** `lamp_bearers` | Carry lost lanterns to the Low Lamp while Old Fathom holds on. | 5: 20 coins; 40: of the Low Lamp (title) | in play, from version 0.3 |
+| 141 | **Somebody's Minding It** `minding_it` | In the Eaves, cross dust held up by a lamp that a friend stays beside. | 1: 50 coins | in play, from version 0.3 |
 
 ### The deep (5)
 

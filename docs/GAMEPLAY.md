@@ -132,7 +132,7 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   plain draw; a bounty already taken stays as it was. Its other
   tabs are the [daily and weekly challenges](CHALLENGES.md) and the glint shelf.
 - **Compendium** (character menu -> Compendium): companions met, items found, gear looks and dyes, foes
-  defeated, zones found, milestones with permanent rewards (dyes, titles, stash rows, coins) and
+  defeated (those of the Eaves with a line about each), zones found, milestones with permanent rewards (dyes, titles, stash rows, coins) and
   **titles** (pick one on the character sheet; they show under your nameplate).
 - **Challenges** (character menu -> Challenges, or the Bounty Board): three small goals a day and three
   bigger ones a week, picked to suit the character, for coins, a material and glints, which buy looks:

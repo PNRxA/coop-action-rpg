@@ -206,6 +206,13 @@ pub const HINTS: &[Hint] = &[
         true,
     ),
     h(
+        "lamp_capped",
+        "World",
+        "A cone on the lamp",
+        "Something has put this lamp out, and it stays out for a while. Strike the cone and it comes off. Lamps with somebody beside them are left alone.",
+        true,
+    ),
+    h(
         "world_event",
         "Together",
         "World event",

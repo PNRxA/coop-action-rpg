@@ -2508,6 +2508,9 @@ impl Game {
                     if n > 0 {
                         out.push((name.to_string(), theme::COL_ACCENT));
                         out.push(norm(format!("Defeated {n}")));
+                        if let Some(line) = compendium::lore(id) {
+                            out.push(norm(line.to_owned()));
+                        }
                         if let Some(t) = b.loot.kinds.get(*id) {
                             out.push(dim("Drops:".into()));
                             for (d, _) in &t.table {

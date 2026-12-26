@@ -598,6 +598,24 @@ impl Daylight {
         (left > 0.0).then_some(left)
     }
 
+    /// Whether the dust under `feet` bears by lamps alone, and others stay beside one of them, not we.
+    pub fn minded_by_others(&self, feet: V2) -> bool {
+        let Some(c) = self.dust_at(feet) else {
+            return false;
+        };
+        let falls = |i: &usize| c.lights >> i & 1 == 1;
+        let mut minded = false;
+        for i in (0..self.lights.len()).filter(falls) {
+            let Way::Lamp(n) = self.lights[i].way else {
+                return false;
+            };
+            let l = &self.lamps[n];
+            let held = matches!(l.state(), LampState::Burning { held: true, .. });
+            minded |= held && !l.wakes(feet);
+        }
+        minded
+    }
+
     /// Whether `p` is in a light: a shaft that is open, a lamp that burns (not one that is capped).
     pub fn lit(&self, p: V2) -> bool {
         self.lights.iter().any(|l| match l.way {

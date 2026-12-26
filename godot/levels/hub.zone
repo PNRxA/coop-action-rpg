@@ -57,6 +57,8 @@ place 44 17 market
 place 38 17 friends_chest
 // Farthing, once home: on the ledge between the gate and the cart (nothing to fall off).
 place 58 19 npc farthing
+// Whisk, at the end of act 7: on the ledge over Wick.
+place 20 19 npc whisk
 grid
 ########################################################################
 ########################################################################

@@ -209,6 +209,10 @@ impl Game {
                     .find(|x| x.id == id)
                     .map_or(id, |x| x.name)
                     .to_owned(),
+                "zone" => (self.session.as_ref())
+                    .and_then(|s| s.zone.world.zone(id))
+                    .map_or(id, |z| &z.name)
+                    .to_owned(),
                 _ => id.to_owned(),
             },
         );

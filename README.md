@@ -11,7 +11,7 @@ any time, with no lobby and no player cap.
 - Professions: mine, forage, fish and scrounge resource nodes with quick skill checks; cook, brew and smith at stations.
 - Instanced loot, fourteen weapon classes (three shoot, three cast), abilities, relics and status effects.
 - A hub town with a merchant, forge, shared stash, daily bounties and a compendium.
-- Fifteen NPCs with dialogue, a 37-quest story in six acts, side quests, a quest log and a skippable tutorial.
+- Seventeen NPCs with dialogue, a 44-quest story in seven acts, side quests, a quest log and a skippable tutorial.
 - Forty zones across six biomes, five bosses, 31 [mini-bosses](docs/MINIBOSSES.md) and rare foes, waypoints, secrets, gusts, updrafts, tides and places where weight comes loose.
 - The Sounding: a weekly-seeded endgame dive through remixed rooms with voted modifiers, solo or with friends.
 - Lantern Trials: short co-op challenge rooms (carry a lantern, paired plates, tethered foes) with ranks, a weekly featured trial and a seal shop ([docs/TRIALS.md](docs/TRIALS.md)).

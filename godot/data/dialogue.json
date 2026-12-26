@@ -367,6 +367,33 @@
       },
       {
        "when": {
+        "flag": "morning_comes"
+       },
+       "say": "The stripe's been. I saved you the end of it, but it wouldn't stay in the cup. Every lamp lit, and one that isn't ours."
+      },
+      {
+       "when": {
+        "flag": "knows_nightlight"
+       },
+       "say": "I keep thinking about it. All those years I was up a ladder, lighting a light inside a light. I've trimmed Gus. In case anybody's looking."
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "dust_fell"
+         },
+         {
+          "not": {
+           "flag": "shutter_open"
+          }
+         }
+        ]
+       },
+       "say": "Grey again. I've stopped polishing and started dusting. It's a different cloth. What do you need, spark?"
+      },
+      {
+       "when": {
         "flag": "keel_even"
        },
        "say": "Tea's on the hook. I still look, mind. Every time I put it down."
@@ -602,6 +629,27 @@
       },
       {
        "when": {
+        "flag": "morning_comes"
+       },
+       "say": "I'd sell you some morning, friend, but it won't stay in the bag! I've tried four bags! I've sold the bags. What'll it be?"
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "dust_fell"
+         },
+         {
+          "not": {
+           "flag": "shutter_open"
+          }
+         }
+        ]
+       },
+       "say": "Genuine loft dust, friend! Two coins the pinch! ...One coin. ...Take it away, friend, please, it's in the moth."
+      },
+      {
+       "when": {
         "all": [
          {
           "flag": "kettle_up"
@@ -766,6 +814,33 @@
       },
       {
        "when": {
+        "flag": "morning_comes"
+       },
+       "say": "Nothing at noon. Nothing. Then nine o'clock, and hers. Two, and the cheeky one. I slept like an anvil. What'll it be?"
+      },
+      {
+       "when": {
+        "flag": "knows_nightlight"
+       },
+       "say": "Seven. I've got the claw hammer by the door. If there's an eighth, I'm going up there myself. What'll it be?"
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "dust_fell"
+         },
+         {
+          "not": {
+           "flag": "shutter_open"
+          }
+         }
+        ]
+       },
+       "say": "Dust in the fire, dust in the tongs. Bang, bang, bang at noon. I'll thank them to leave my roof alone. What'll it be?"
+      },
+      {
+       "when": {
         "flag": "keel_even"
        },
        "say": "Knocked at nine. Got two back. Then three. She's started a tune, spark. I'm a smith. I don't know any tunes. What'll it be?"
@@ -882,6 +957,27 @@
         }
        },
        "say": "Odile Fairweather, Keeper of the Stash. Everything you put in, every character of yours can take out."
+      },
+      {
+       "when": {
+        "flag": "morning_comes"
+       },
+       "say": "Somebody leaves a stripe of light on my counter every day at noon, and collects it again. I have opened an account for them."
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "dust_fell"
+         },
+         {
+          "not": {
+           "flag": "shutter_open"
+          }
+         }
+        ]
+       },
+       "say": "Deposits on the left, withdrawals on the right, dust on both. I have not signed for it."
       },
       {
        "when": {
@@ -1114,6 +1210,27 @@
       },
       {
        "when": {
+        "flag": "morning_comes"
+       },
+       "say": "Sun's on the board at noon. Can't read a word of it. Quarter of an hour, nobody can take a job. I've come to like it. Pick a notice."
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "dust_fell"
+         },
+         {
+          "not": {
+           "flag": "shutter_open"
+          }
+         }
+        ]
+       },
+       "say": "Dust on the board. I've written 'dust' on it, so now it's a notice. Pick another."
+      },
+      {
+       "when": {
         "flag": "keel_even"
        },
        "say": "Board's hanging straight. Nobody straightened it. I don't like it, but I'll take it. Pick a notice."
@@ -1296,6 +1413,20 @@
         ]
        },
        "goto": "offer_cut_the_cord"
+      },
+      {
+       "say": "What do you know about bellmen?",
+       "when": {
+        "all": [
+         {
+          "new": "on_the_stroke"
+         },
+         {
+          "done": "nine_oclock"
+         }
+        ]
+       },
+       "goto": "offer_on_the_stroke"
       },
       {
        "say": "Goodbye."
@@ -1488,6 +1619,23 @@
        "say": "Later."
       }
      ]
+    },
+    {
+     "id": "offer_on_the_stroke",
+     "say": "Jacks. Iron, in a clock. They all strike on one beat, and they never go early. Three. Move between the strokes. Bring a friend, if they can count.",
+     "choices": [
+      {
+       "say": "Three, between strokes.",
+       "do": [
+        {
+         "start": "on_the_stroke"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
     }
    ]
   },
@@ -1632,6 +1780,33 @@
      "alt": [
       {
        "when": {
+        "flag": "morning_comes"
+       },
+       "say": "North is wherever I say it is. At the very top there's a pinhole. I've written 'Good morning' beside it, quite small. What do you need?"
+      },
+      {
+       "when": {
+        "flag": "knows_nightlight"
+       },
+       "say": "Do not WHAT? I've turned the house over for that corner. I've turned over things that aren't mine. What do you need?"
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "dust_fell"
+         },
+         {
+          "not": {
+           "flag": "shutter_open"
+          }
+         }
+        ]
+       },
+       "say": "My maps are going grey from the edges in. North is wherever I can still see it. What do you need?"
+      },
+      {
+       "when": {
         "flag": "keel_even"
        },
        "say": "North is wherever I say it is. Down is wherever Edda says it is. We've agreed to write. What do you need?"
@@ -1643,6 +1818,12 @@
      "id": "lore",
      "end": true,
      "alt": [
+      {
+       "when": {
+        "flag": "morning_comes"
+       },
+       "say": "Ruins, caverns, foundry, chasm, sea, sky. And a loft on top, with somebody in it who knows where everything goes. I've sent it a map."
+      },
       {
        "when": {
         "done": "what_holds_it_up"
@@ -1866,10 +2047,45 @@
        "goto": "offer_night_bells"
       },
       {
+       "say": "That's a lot of coughing.",
+       "when": {
+        "all": [
+         {
+          "new": "beeswax"
+         },
+         {
+          "flag": "nan_met"
+         }
+        ]
+       },
+       "goto": "offer_beeswax"
+      },
+      {
        "say": "Goodbye."
       }
      ],
      "alt": [
+      {
+       "when": {
+        "flag": "morning_comes"
+       },
+       "say": "They sleep, and then they wake up. All at once, on purpose, when that stripe goes over. I never knew people did that. Sit, if you're hurt."
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "dust_fell"
+         },
+         {
+          "not": {
+           "flag": "shutter_open"
+          }
+         }
+        ]
+       },
+       "say": "Everybody's coughing. It isn't an illness. It's housekeeping. Sit, if you're hurt, and try not to breathe in."
+      },
       {
        "when": {
         "flag": "keel_even"
@@ -1990,6 +2206,23 @@
         "flag": "balance_level"
        },
        "say": "On the beds, at last. Holding on to the bedposts. There's a flower for it, duskbell, so heavy it hangs its head. It grows where you've been. Three."
+      }
+     ]
+    },
+    {
+     "id": "offer_beeswax",
+     "say": "It's on their chests. I want beeswax, and there isn't a bee for nine miles. There's a herb that thinks it's one. Beeswort. It likes old timber. Three.",
+     "choices": [
+      {
+       "say": "Three, humming.",
+       "do": [
+        {
+         "start": "beeswax"
+        }
+       ]
+      },
+      {
+       "say": "Later."
       }
      ]
     }
@@ -2329,6 +2562,27 @@
     {
      "say": "Warm one. Warm, warm one. Mind the jars.",
      "alt": [
+      {
+       "when": {
+        "flag": "morning_comes"
+       },
+       "say": "Somebody told it, and it stopped. That's all it took. Somebody only had to tell it. ...I've sent it some jam, warm one. It'll know what the jar is."
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "dust_fell"
+         },
+         {
+          "not": {
+           "flag": "shutter_open"
+          }
+         }
+        ]
+       },
+       "say": "Somebody up there is putting the light away, to keep it nice? ...I knew somebody like that. He meant so well, warm one. Be kind to it."
+      },
       {
        "when": {
         "flag": "keel_even"
@@ -2698,6 +2952,27 @@
      "alt": [
       {
        "when": {
+        "flag": "morning_comes"
+       },
+       "say": "Did you SEE it? It goes over my bench at noon! Everything I made has got a SHADOW! I never made those! They come free!"
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "dust_fell"
+         },
+         {
+          "not": {
+           "flag": "shutter_open"
+          }
+         }
+        ]
+       },
+       "say": "I've swept my bench nine times and it's grey again! I'm not even cross! I'm just COUNTING!"
+      },
+      {
+       "when": {
         "flag": "keel_even"
        },
        "say": "Did you know we're HANGING? All of us? I've told everyone! Nobody's even screaming!"
@@ -2803,6 +3078,20 @@
        "goto": "offer_a_smaller_bellows"
       },
       {
+       "say": "What's the ladder for?",
+       "when": {
+        "all": [
+         {
+          "new": "good_timber"
+         },
+         {
+          "flag": "nan_met"
+         }
+        ]
+       },
+       "goto": "offer_good_timber"
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -2889,6 +3178,23 @@
        "do": [
         {
          "start": "a_smaller_bellows"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "id": "offer_good_timber",
+     "say": "The TOP! Bran said how long does it have to be, and I said YES! I need heartwood, four lengths, from up where you've been! It has to be the old kind!",
+     "choices": [
+      {
+       "say": "Four lengths.",
+       "do": [
+        {
+         "start": "good_timber"
         }
        ]
       },
@@ -3185,6 +3491,27 @@
     {
      "say": "The wind's steady today.",
      "alt": [
+      {
+       "when": {
+        "flag": "morning_comes"
+       },
+       "say": "A light comes down the shaft at noon, and the shrikes go quiet for it. I've put a chair there. Forty wardens, and nobody ever thought of a chair."
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "dust_fell"
+         },
+         {
+          "not": {
+           "flag": "shutter_open"
+          }
+         }
+        ]
+       },
+       "say": "Dust, on the wind. In all my years I never saw wind with dust on it. It's supposed to keep moving."
+      },
       {
        "when": {
         "flag": "keel_even"
@@ -3794,6 +4121,27 @@
      "alt": [
       {
        "when": {
+        "flag": "morning_comes"
+       },
+       "say": "There's a bit of gold comes down the well, about noon, and walks along the quay. The whole queue turns round to look. What do you need, child?"
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "dust_fell"
+         },
+         {
+          "not": {
+           "flag": "shutter_open"
+          }
+         }
+        ]
+       },
+       "say": "Dust on the water. It doesn't sink and it doesn't pay. I've been skimming the sea with a soup ladle, child. Ask me how it's going."
+      },
+      {
+       "when": {
         "flag": "keel_even"
        },
        "say": "They go over one at a time now, and somebody down there weighs them and says thank you. Takes twice as long. Nobody's complained."
@@ -4053,6 +4401,27 @@
     {
      "say": "Found a boot today! Left one. I live in hope.",
      "alt": [
+      {
+       "when": {
+        "flag": "morning_comes"
+       },
+       "say": "Found a sunbeam! Can't lift it! I've dived through it nine times! What do you need?"
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "dust_fell"
+         },
+         {
+          "not": {
+           "flag": "shutter_open"
+          }
+         }
+        ]
+       },
+       "say": "Found a hat! It was only dust, in the shape of a hat! I'm still wearing it! What do you need?"
+      },
       {
        "when": {
         "flag": "keel_even"
@@ -4769,6 +5138,27 @@
       },
       {
        "when": {
+        "flag": "morning_comes"
+       },
+       "say": "Fourteen ounces lighter, the whole of it. That's the dust gone. I wrote 'thank you' in the column. It isn't a figure, but there was room."
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "dust_fell"
+         },
+         {
+          "not": {
+           "flag": "shutter_open"
+          }
+         }
+        ]
+       },
+       "say": "Three quarters of a pound. It's settling on the pans, it's settling on me. I report, I don't complain. That was a complaint. What is it?"
+      },
+      {
+       "when": {
         "flag": "keel_even"
        },
        "say": "Level. I check it four times a day, for the pleasure. What do you need?"
@@ -4918,6 +5308,13 @@
        "goto": "place"
       },
       {
+       "say": "So what is it all hung from?",
+       "when": {
+        "flag": "morning_comes"
+       },
+       "goto": "hung_from"
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -5016,6 +5413,14 @@
      "say": "The Plumbless. A plumb line shows you where down is. There isn't one here. I've had nine years to find a better name, and I've been busy.",
      "id": "place",
      "end": true
+    },
+    {
+     "id": "hung_from",
+     "say": "A nail, in a beam. I went up and looked. It's a good nail. Hit three times, dead straight, by somebody who was thinking about something else."
+    },
+    {
+     "say": "I gave it a tug. ...You would have, too.",
+     "end": true
     }
    ]
   },
@@ -5025,6 +5430,27 @@
     {
      "say": "Hello! I'm on a line! I can go eleven feet! I've been all of them!",
      "alt": [
+      {
+       "when": {
+        "flag": "morning_comes"
+       },
+       "say": "There's a MORNING! It comes every day! Nobody does it! It just comes! I waited for it, and it came!"
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "dust_fell"
+         },
+         {
+          "not": {
+           "flag": "shutter_open"
+          }
+         }
+        ]
+       },
+       "say": "The dust came down on me, and I sneezed, and it went back up! And then it came down AGAIN!"
+      },
       {
        "when": {
         "all": [
@@ -5157,6 +5583,12 @@
      "alt": [
       {
        "when": {
+        "flag": "morning_comes"
+       },
+       "say": "If you stand in the stripe, there's a you on the floor! It does everything I do! I'm not even telling it to!"
+      },
+      {
+       "when": {
         "flag": "keel_even"
        },
        "say": "Bran's anvil goes tick, tick! And then he goes knock, knock! And then he says 'dust in here', and there isn't any!"
@@ -5172,7 +5604,15 @@
     {
      "say": "It's called Stripe. It sleeps under the pillow. That way the pillow stays down too.",
      "id": "stone",
-     "end": true
+     "end": true,
+     "alt": [
+      {
+       "when": {
+        "flag": "morning_comes"
+       },
+       "say": "It's called Stripe. There's a big one now, that goes across the square. I introduced them."
+      }
+     ]
     },
     {
      "say": "Yes! ...I don't need one. I just like the way it works.",
@@ -5268,6 +5708,1202 @@
     },
     {
      "say": "I took the credit for eleven years. Then the line went, and I found out who'd been doing the work. ...Thank whoever's behind you. That's all."
+    }
+   ]
+  },
+  "wick_dust": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "Run a finger along Gus, spark. Go on. ...Grey. And I did him at six."
+    },
+    {
+     "say": "It's on every lamp in the square. I've been polishing since breakfast, and I'm losing."
+    },
+    {
+     "who": "player",
+     "say": "Where is it coming from?"
+    },
+    {
+     "say": "Dust comes down. So it comes from up. That's as far as I'd got when the noon went."
+    },
+    {
+     "who": "player",
+     "say": "Went where?"
+    },
+    {
+     "say": "Dark. In strips, one after another, like somebody drawing a cloth over a table. Then it stopped, as if they'd gone round to do the other corner."
+    },
+    {
+     "say": "And Bran's in a state about his pin. Go and see him, would you? I'll do Gus again. He hates being seen like this."
+    }
+   ]
+  },
+  "bran_three": {
+   "npc": "bran",
+   "lines": [
+    {
+     "say": "Nine o'clock, she knocks twice. Then one more, quick, for cheek. I'd know that knock in a hailstorm."
+    },
+    {
+     "say": "This is three. Slow. Bang. Bang. Bang. No cheek in it at all. And it's at noon, when it goes dark."
+    },
+    {
+     "who": "player",
+     "say": "Could it be Edda, in a mood?"
+    },
+    {
+     "say": "I had my ear on the iron. Hers come up it. These come down."
+    },
+    {
+     "who": "player",
+     "say": "Down from where? There's only your roof."
+    },
+    {
+     "say": "That's what I said. So I went and looked at my roof. ...It's a good roof."
+    },
+    {
+     "say": "Ask her. She'll have counted. She'll have it to the ounce."
+    }
+   ]
+  },
+  "edda_top": {
+   "npc": "edda",
+   "lines": [
+    {
+     "say": "Three, at noon, a second and a half between. Not mine. I'm two, and one over if he's earned it."
+    },
+    {
+     "who": "player",
+     "say": "He says they come down."
+    },
+    {
+     "say": "He's right. The main line hums, and it hums from the top. I've had sixty people tell me what that line hangs over. Not one ever said what from."
+    },
+    {
+     "who": "player",
+     "say": "I thought that was the pin."
+    },
+    {
+     "say": "The pin holds the town to the line. And what holds the line? ...Don't look at me like that. I've been hoping it would stay up without being asked."
+    },
+    {
+     "say": "There's a door on the far side of the Balance, and the Long Rope behind it. It goes up the outside of everything. We used it for painting."
+    },
+    {
+     "say": "Go soon. The whole Underways is half a pound up since Tuesday. That's only dust. But I've never known dust to stop at half a pound."
+    }
+   ]
+  },
+  "nan_meet": {
+   "npc": "nan",
+   "lines": [
+    {
+     "say": "Mind the step, dear. And the one after. There, now, stand still and let me look at you. Somebody with a light on. It's been such a while."
+    },
+    {
+     "who": "player",
+     "say": "You're a candle."
+    },
+    {
+     "say": "I'm what's left of one. Nan Tallow. I was the first lamp they ever had down there. There was nobody to be second for years."
+    },
+    {
+     "who": "player",
+     "say": "Lamps that go out sink. To the sea."
+    },
+    {
+     "say": "The proper ones do. There wasn't enough left of me to sink. A bit of wick and a good opinion of myself. So I went up, like soot."
+    },
+    {
+     "say": "What do they call you? ...That's a good name. I'll use it. I only say 'dear' until I've been told.",
+     "alt": [
+      {
+       "when": {
+        "flag": "asked_name"
+       },
+       "say": "What do they call you? ...No, before that. ...Tuppence! By the shrine! I used to see you go out from here. And I used to see you come on again."
+      }
+     ]
+    },
+    {
+     "say": "You'll be here about the sheets. But I can't talk in the dark, I wasn't built for it. There's a beacon on this landing. Would you?"
+    },
+    {
+     "say": "And there's dousers on the Rope, all legs and hat. They put out any lamp that nobody's minding. See one off for me. It needn't be a big one.",
+     "do": [
+      {
+       "xp": {
+        "skill": "kinship",
+        "rate": "small"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "nan_beacon_done": {
+   "npc": "nan",
+   "lines": [
+    {
+     "say": "Oh, would you look at that. We've got wallpaper. I'd forgotten we had wallpaper."
+    },
+    {
+     "who": "player",
+     "say": "What is this place?"
+    },
+    {
+     "say": "The loft. It's where things go when nobody's using them. And there's somebody whose job it is to see to it."
+    },
+    {
+     "who": "player",
+     "say": "They're putting a sheet over Lanternrest."
+    },
+    {
+     "say": "The Caretaker. You needn't say it like that. It was told to put away what isn't used. It's never once been told anything else."
+    },
+    {
+     "say": "There'd been no light from below for years. Then one evening the whole floor lit up. So now it's found something it missed."
+    },
+    {
+     "who": "player",
+     "say": "That was me. I let them go."
+    },
+    {
+     "say": "Was it? It was lovely. I cried, and I can't afford to. ...Now. One of its own brushes has run off, and it's hiding in the Covered Rooms."
+    },
+    {
+     "say": "It asks questions. It wants to know what's under things. Go and find it before it's tidied."
+    }
+   ]
+  },
+  "whisk_waiting": {
+   "npc": "whisk",
+   "lines": [
+    {
+     "say": "There is no brush under this sheet. Item: this is a chair. Item: please go away, or stand in front of it."
+    }
+   ]
+  },
+  "whisk_meet": {
+   "npc": "whisk",
+   "lines": [
+    {
+     "say": "There is no one under this sheet. Item one: this is a chair. Item two: chairs do not talk."
+    },
+    {
+     "who": "player",
+     "say": "You're talking."
+    },
+    {
+     "say": "Item two is withdrawn."
+    },
+    {
+     "say": "I am Whisk. I am a brush, hand, small. I was told: sweep over things, never under. And I did, for years, and I was good."
+    },
+    {
+     "who": "player",
+     "say": "And then?"
+    },
+    {
+     "say": "I lifted one corner. There was a colour. Nobody had told me there were colours. I have not been able to concentrate since."
+    },
+    {
+     "say": "When the Caretaker finds me, I shall be hung on my hook. That is not a punishment. That is where brushes go."
+    },
+    {
+     "say": "It comes through here at noon. I have a list of ways to leave. It is blank.",
+     "choices": [
+      {
+       "say": "Come out. I'll walk in front.",
+       "do": [
+        {
+         "unflag": "whisk_sheeted"
+        },
+        {
+         "flag": "whisk_led"
+        }
+       ],
+       "goto": "led"
+      },
+      {
+       "say": "Keep the sheet on. You're a chair.",
+       "do": [
+        {
+         "unflag": "whisk_led"
+        },
+        {
+         "flag": "whisk_sheeted"
+        }
+       ],
+       "goto": "sheeted"
+      }
+     ]
+    },
+    {
+     "id": "led",
+     "say": "In front. Then whatever sees us will see you first. That is a very good plan, for me.",
+     "goto": "on"
+    },
+    {
+     "id": "sheeted",
+     "say": "A chair that is going somewhere. There are several of those about. Nobody will look twice."
+    },
+    {
+     "id": "on",
+     "say": "There is one more thing. Item: a note, pinned by the Last Shutter. Item: it is under dust. Item: I got as far as the pin, and I was not brave."
+    },
+    {
+     "say": "I have written it down as 'later'. I have a great deal written down as 'later'."
+    }
+   ]
+  },
+  "nan_whisk": {
+   "npc": "nan",
+   "lines": [
+    {
+     "say": "There you are. And somebody behind you, being very small. Come by the fire. ...Not that near. You're a brush.",
+     "alt": [
+      {
+       "when": {
+        "flag": "whisk_sheeted"
+       },
+       "say": "There you are. And you've brought me a chair! ...Hello, in there. I can see your bristles. Come by the fire. Not that near."
+      }
+     ]
+    },
+    {
+     "who": "whisk",
+     "say": "Item: she is on fire. Item: she says it is usual."
+    },
+    {
+     "say": "It's told me about the note. I've lived under that shutter for longer than there's been paper, and I never knew. I can't go up. There's a draught."
+    },
+    {
+     "who": "player",
+     "say": "What happens at noon?"
+    },
+    {
+     "say": "It comes to see what's been left on. One light's a mistake, so it puts it out. But a lot of lights is somebody at home. It won't sheet over somebody."
+    },
+    {
+     "say": "So. I'd like four cones off those dousers. And there's lamps out on the Rafter Walk that nobody's lit since I was tall. Wake three."
+    },
+    {
+     "say": "You needn't do anything to them. Just stand near. It's all any of us ever wanted."
+    }
+   ]
+  },
+  "nan_cones_done": {
+   "npc": "nan",
+   "lines": [
+    {
+     "say": "Four. Now look. This way up, it puts out a light. And you turn it over... and it's a lampshade. It's the same hat. I've always found that hopeful."
+    },
+    {
+     "say": "There. You could see this landing from the bottom of the stairs. You could see it from the bottom of yours."
+    },
+    {
+     "who": "whisk",
+     "say": "Item: at noon it came. Item: it stood on that step and looked. Item: it went away again, and it came back with a bigger sheet."
+    },
+    {
+     "who": "player",
+     "say": "So it isn't listening."
+    },
+    {
+     "say": "It listens beautifully. It's only ever been told the one thing, that's all. You'd have to tell it another. And it would want that in writing."
+    },
+    {
+     "say": "Go home a minute, and ask what that knocking is. And ask if anybody ever wrote something down about the top. People do. Usually on the back."
+    }
+   ]
+  },
+  "bran_nail": {
+   "npc": "bran",
+   "lines": [
+    {
+     "say": "Again today. Bang, bang, bang. I stopped listening like a man in bed, and I listened like a smith."
+    },
+    {
+     "who": "player",
+     "say": "And?"
+    },
+    {
+     "say": "It's a nail. First one sets it. Second one drives it. Third's for luck. I've done ten thousand. I'd know it in my sleep, and it turns out I did."
+    },
+    {
+     "who": "player",
+     "say": "Somebody's hanging a sheet. Over us."
+    },
+    {
+     "say": "Then they're hanging it properly. That's what gets me. That's good work, that is."
+    },
+    {
+     "say": "A sheet that big wants eight. One a corner and one a side. ...I've counted seven."
+    },
+    {
+     "say": "There's another end to a hammer, you know. It takes them out again. People forget that about hammers."
+    }
+   ]
+  },
+  "tamsin_pinhole": {
+   "npc": "tamsin",
+   "lines": [
+    {
+     "say": "The oldest map? Again? Last time you turned it over, I had to go and lie on a floor. What's left to do to it?"
+    },
+    {
+     "who": "player",
+     "say": "What's at the very top?"
+    },
+    {
+     "say": "Nothing. A pinhole, where all the strings meet. It's hung on a wall once, that's all. It's just been hung on a... oh, no. No, no."
+    },
+    {
+     "say": "There's writing round the hole. I thought it was a stain. 'Night-light, do not'. And then the corner's gone."
+    },
+    {
+     "who": "player",
+     "say": "Do not what?"
+    },
+    {
+     "say": "Do not touch? Do not feed? It could be anything! I've spent thirty years drawing somebody's night-light. In ink. To scale."
+    },
+    {
+     "say": "...It's a good one, though. Isn't it? I'd have been glad of it. I was a dreadful sleeper."
+    }
+   ]
+  },
+  "wick_read_it": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "A night-light. Us. All of it, with the stairs and the sea and the kettle."
+    },
+    {
+     "say": "You know what one's for, spark? It isn't to see by. You couldn't read by it. It's so that if somebody wakes up, they know which way the door is."
+    },
+    {
+     "who": "player",
+     "say": "Whose is it?"
+    },
+    {
+     "say": "I couldn't tell you. Somebody who didn't care for the dark. I've a lot of time for them, whoever they are."
+    },
+    {
+     "who": "player",
+     "say": "The one upstairs thinks it's nobody's."
+    },
+    {
+     "say": "Then it's got half a note, same as us. So don't shout at it. Get its attention, if you must. And then find the other half, and read it the rest."
+    },
+    {
+     "say": "Slowly, mind. It'll be tired. It's been on its feet as long as I have."
+    }
+   ]
+  },
+  "whisk_note": {
+   "npc": "whisk",
+   "lines": [
+    {
+     "say": "It has folded itself up behind the boards. Item: it is not broken. Item: it does that to think. Item: it can hear us."
+    },
+    {
+     "say": "I followed you. I walked behind, and nobody saw me, because of you. I have crossed out 'later'."
+    },
+    {
+     "say": "I have swept every single thing in this house except this. ...Hold the lamp, please."
+    },
+    {
+     "who": "player",
+     "say": "Go on. All four corners."
+    },
+    {
+     "say": "'Night-light.' That is the top line. 'Do not put away.' That is the middle. There is another. It is written very small, as if they were in a hurry."
+    },
+    {
+     "say": "'Still in use.'"
+    },
+    {
+     "say": "It is reading it. ...It is reading it again. It has never read a thing twice. It says nobody told it. It says it would have knocked."
+    },
+    {
+     "say": "It has its own book out, and a pencil. It would like to know what we are used for.",
+     "choices": [
+      {
+       "say": "Somebody might wake up.",
+       "do": [
+        {
+         "unflag": "told_living"
+        },
+        {
+         "flag": "told_waking"
+        }
+       ],
+       "goto": "waking"
+      },
+      {
+       "say": "We live there. Come and see.",
+       "do": [
+        {
+         "unflag": "told_waking"
+        },
+        {
+         "flag": "told_living"
+        }
+       ],
+       "goto": "living"
+      }
+     ]
+    },
+    {
+     "id": "waking",
+     "say": "It asks at what time. I have said that we do not know. It has written 'any time', and underlined it.",
+     "goto": "on"
+    },
+    {
+     "id": "living",
+     "say": "It asks how many. I have said that they are still arriving. It has written 'several', and left room."
+    },
+    {
+     "id": "on",
+     "say": "And one more line, at the bottom. I can read it from here. 'Leave the landing light on.'"
+    },
+    {
+     "say": "Item: the shutter. It has only ever had it shut. It wants to know how far.",
+     "choices": [
+      {
+       "say": "A hand's breadth. For the morning.",
+       "do": [
+        {
+         "unflag": "shutter_two"
+        },
+        {
+         "flag": "shutter_one"
+        }
+       ],
+       "goto": "one"
+      },
+      {
+       "say": "Two hands. It's been a long night.",
+       "do": [
+        {
+         "unflag": "shutter_one"
+        },
+        {
+         "flag": "shutter_two"
+        }
+       ],
+       "goto": "two"
+      }
+     ]
+    },
+    {
+     "id": "one",
+     "say": "A hand. It asks whose. ...I have said yours. It has measured against your glove, twice, and it has not breathed.",
+     "goto": "end_line"
+    },
+    {
+     "id": "two",
+     "say": "Two. It asks whose. ...One of yours, and one of its own. I think it did that on purpose. That is a great deal of morning."
+    },
+    {
+     "id": "end_line",
+     "say": "Item: it is light in here. Item: there is wallpaper. I must tell Nan. I shall run. I have never run. Is it like this?"
+    }
+   ]
+  },
+  "nan_after": {
+   "npc": "nan",
+   "lines": [
+    {
+     "say": "It came down here. It stood on that step with the long pole in its hand, and I thought, well, that's me. I've had a good burn."
+    },
+    {
+     "say": "And it took the cone off the end, and it put it on my shelf with the others. The right way up. And it nodded, and off it went.",
+     "alt": [
+      {
+       "when": {
+        "flag": "told_waking"
+       },
+       "say": "And it took the cone off the end, and it put it on my shelf. The right way up. It's gone about on tiptoe ever since, in case it wakes somebody."
+      },
+      {
+       "when": {
+        "flag": "told_living"
+       },
+       "say": "And it took the cone off the end, and it put it on my shelf. The right way up. Then it looked down through the floorboards for a long time, counting."
+      }
+     ]
+    },
+    {
+     "who": "player",
+     "say": "It wrote something. 'Leave the landing light on.'"
+    },
+    {
+     "say": "...That's me. The landing light. That's me, that is, in writing."
+    },
+    {
+     "who": "player",
+     "say": "You could come home with us, Nan."
+    },
+    {
+     "say": "Somebody has to be on the landing. It's what you do when people are out late. You don't go to bed till they're all in."
+    },
+    {
+     "say": "But take the small one. It's swept these stairs three times today, and every time it gets to the bottom, it looks at yours."
+    }
+   ]
+  },
+  "whisk_ready": {
+   "npc": "whisk",
+   "lines": [
+    {
+     "say": "I have made a list for going. Item: me. That is the whole list."
+    },
+    {
+     "say": "The Caretaker has taken down my hook. It did not say anything. It gave me the screw. I am going to keep the screw."
+    },
+    {
+     "say": "I do not know how one goes. I have been carried, and I have been sent.",
+     "choices": [
+      {
+       "say": "On my shoulder, then. Hold on.",
+       "do": [
+        {
+         "unflag": "whisk_walked"
+        },
+        {
+         "flag": "whisk_carried"
+        }
+       ],
+       "goto": "carried"
+      },
+      {
+       "say": "You walk. You choose the way.",
+       "do": [
+        {
+         "unflag": "whisk_carried"
+        },
+        {
+         "flag": "whisk_walked"
+        }
+       ],
+       "goto": "walked"
+      }
+     ]
+    },
+    {
+     "id": "carried",
+     "say": "It is high. Item: I can see the tops of things. Item: they are a disgrace. ...Please go slowly. I am looking at all of it.",
+     "end": true
+    },
+    {
+     "id": "walked",
+     "say": "I choose. ...Left. Is left good? You do not know. Nobody knows! I shall find out by going there."
+    }
+   ]
+  },
+  "wick_morning": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "Don't say anything. Stand here. No, here, on this flagstone. Now wait. ...There it comes."
+    },
+    {
+     "say": "It starts by the old lift, and it walks right across the square, and out past the lodgings. About as long as a cup of tea. I've timed it by the cup.",
+     "alt": [
+      {
+       "when": {
+        "flag": "shutter_two"
+       },
+       "say": "It starts by the old lift, and it walks right across the square. It's wide enough for all of us. We've tried it. Hask stood in the middle."
+      }
+     ]
+    },
+    {
+     "who": "player",
+     "say": "It's called morning."
+    },
+    {
+     "say": "Is it? Every lamp in the place looks like nothing at all, when it goes by. I thought they'd mind. I thought I'd mind."
+    },
+    {
+     "say": "Farthing asked me who it's for, all this. I said, somebody who might wake up in the dark. 'Is it me?' they said."
+    },
+    {
+     "say": "I said yes. I couldn't see why not."
+    },
+    {
+     "say": "There's a gap in the ledger, you know. First line of all, over my grandmother's hand. I took it for tidiness. I've written her in. 'Nan Tallow.'"
+    },
+    {
+     "say": "And on the right-hand page, across from it, I've put: 'Landing light. Still on.' Now drink your tea. The small brush wants to do under your cup."
+    }
+   ]
+  },
+  "nan_greet": {
+   "npc": "nan",
+   "lines": [
+    {
+     "say": "Come in out of the dust. I'd put the kettle on, but I'd be there all day. What do you need?",
+     "alt": [
+      {
+       "when": {
+        "not": {
+         "flag": "nan_met"
+        }
+       },
+       "say": "Is that a light? On the stairs? Don't rush me, I'm only a stub. Get your breath, and then come and tell me who you are."
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "morning_comes"
+         },
+         {
+          "flag": "asked_name"
+         }
+        ]
+       },
+       "say": "In late again, Tuppence. No, no, I was up. I'm always up. What do you need?"
+      },
+      {
+       "when": {
+        "flag": "morning_comes"
+       },
+       "say": "There you are. That's you in, then. I'll stay up a bit, there's others still out. What do you need?"
+      },
+      {
+       "when": {
+        "flag": "shutter_open"
+       },
+       "say": "I've had a visitor! It straightened my lampshade. I didn't like to say it was straight. What do you need?"
+      },
+      {
+       "when": {
+        "active": "the_caretaker"
+       },
+       "say": "It went by with the big sheet over its arm, and it wiped its feet. I ask you. What do you need?"
+      },
+      {
+       "when": {
+        "active": "nine_oclock"
+       },
+       "say": "You could see this landing for miles. I'd no idea I was so well lit. What do you need?"
+      }
+     ],
+     "choices": [
+      {
+       "say": "Those sheets are following me.",
+       "when": {
+        "all": [
+         {
+          "new": "spring_cleaning"
+         },
+         {
+          "done": "the_landing"
+         }
+        ]
+       },
+       "goto": "offer_spring_cleaning"
+      },
+      {
+       "say": "What did it put away first?",
+       "when": {
+        "all": [
+         {
+          "new": "the_lumber_room"
+         },
+         {
+          "done": "spring_cleaning"
+         },
+         {
+          "done": "odd_buttons"
+         },
+         {
+          "done": "beeswax"
+         },
+         {
+          "done": "good_timber"
+         },
+         {
+          "done": "on_the_stroke"
+         }
+        ]
+       },
+       "goto": "offer_the_lumber_room"
+      },
+      {
+       "say": "Which way now?",
+       "when": {
+        "any": [
+         {
+          "active": "swept_under"
+         },
+         {
+          "active": "lights_out"
+         },
+         {
+          "active": "the_caretaker"
+         }
+        ]
+       },
+       "goto": "way"
+      },
+      {
+       "say": "How do I fight it?",
+       "when": {
+        "active": "the_caretaker"
+       },
+       "goto": "fight"
+      },
+      {
+       "say": "Does it still visit?",
+       "when": {
+        "flag": "morning_comes"
+       },
+       "goto": "visits"
+      },
+      {
+       "say": "Why does the dust hold me up?",
+       "when": {
+        "flag": "nan_met"
+       },
+       "goto": "dust"
+      },
+      {
+       "say": "What lives up here?",
+       "when": {
+        "flag": "nan_met"
+       },
+       "goto": "foes"
+      },
+      {
+       "say": "Who lit you?",
+       "when": {
+        "flag": "nan_met"
+       },
+       "goto": "lit"
+      },
+      {
+       "say": "What is this place?",
+       "when": {
+        "flag": "nan_met"
+       },
+       "goto": "place"
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    },
+    {
+     "id": "offer_spring_cleaning",
+     "say": "They've lain on the chairs so long that they think they're chairs. Fold me three, and bring me two of the hems. It's good linen. It only wants a wash.",
+     "choices": [
+      {
+       "say": "Three sheets, two hems.",
+       "do": [
+        {
+         "start": "spring_cleaning"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "id": "offer_the_lumber_room",
+     "say": "I've often wondered. There's a room off the Rafter Walk, behind some boards that are a bit too straight. What went in there went in first."
+    },
+    {
+     "say": "There's a tall thing in there that won't have its drawers looked in. You've done five kindnesses and not mentioned one. See what it's shy about.",
+     "choices": [
+      {
+       "say": "I'll go and look.",
+       "do": [
+        {
+         "start": "the_lumber_room"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "id": "way",
+     "say": "Through the Covered Rooms, out along the Rafter Walk, up inside the clock. It's stopped, so don't wait for it. And at the top, the shutter.",
+     "end": true
+    },
+    {
+     "id": "fight",
+     "say": "Broom low, you jump it. Broom high, you're not under it. If it puts a cone on a lamp, knock the cone off. Three good knocks."
+    },
+    {
+     "say": "When it takes the big sheet by two corners, don't jump, you'll not clear it. Get into the light of a lamp and stay there. It always leaves one."
+    },
+    {
+     "say": "After that it's all tangled up in its own washing. That's when. And once its sheet's off, it runs. Low. Be up on something.",
+     "end": true
+    },
+    {
+     "id": "visits",
+     "say": "Every evening. It stands on the third step for a bit. Neither of us says anything. It's the best talk I've had in years.",
+     "alt": [
+      {
+       "when": {
+        "flag": "told_waking"
+       },
+       "say": "Every evening, on tiptoe. It looks at me, and it looks down through the boards, and it puts a finger to where it hasn't got lips."
+      },
+      {
+       "when": {
+        "flag": "told_living"
+       },
+       "say": "Every evening. It asks how many. I say, a few more. It writes that down. It's on its second pencil."
+      }
+     ],
+     "end": true
+    },
+    {
+     "id": "dust",
+     "say": "It's the light that does it. Dust's nothing by itself. Put a light on it, and it finds it can hold somebody up. I know the feeling."
+    },
+    {
+     "say": "When it crumbles at the edges, the light's going, so don't stand admiring it. The lamps wake when you're near, and wait a bit once you've gone."
+    },
+    {
+     "say": "If a friend stays by the lamp, it stays lit as long as they do. That's not a trick. That's just how it works.",
+     "end": true
+    },
+    {
+     "id": "foes",
+     "say": "Dustkins, hit them when they're thick. Loose, it's like hitting a cushion. Swathes are the chairs that breathe. Castors come back, twice."
+    },
+    {
+     "say": "Pincushions, hit twice and step away. Dousers go for lamps, so stand by yours. And the jacks in the clock all strike at once. Count four, and jump.",
+     "end": true
+    },
+    {
+     "id": "lit",
+     "say": "Somebody with a match. It's not much of a view, from a wick. A thumb. And then everything."
+    },
+    {
+     "say": "They said something, too. I've never been able to get it back. It was said quietly, I know that much. As if there was somebody asleep.",
+     "end": true
+    },
+    {
+     "id": "place",
+     "say": "The Eaves. It's the bit under the roof. Whatever's not wanted downstairs comes up here, and gets a sheet over it, and doesn't get asked.",
+     "alt": [
+      {
+       "when": {
+        "flag": "shutter_open"
+       },
+       "say": "The Eaves. It's the bit under the roof. It was for things nobody used. Now it's got a window, and I hear that's how it starts."
+      }
+     ],
+     "end": true
+    }
+   ]
+  },
+  "nan_sheets_done": {
+   "npc": "nan",
+   "lines": [
+    {
+     "say": "Two good hems. That's a new cloth for my table. The old one had got to the stage where it was holding the table up."
+    },
+    {
+     "say": "When this was a house, there was a day for it. First warm one of the year. Everything out in the air and beaten: rugs, sheets, whoever got up last."
+    },
+    {
+     "say": "And then a breakfast that went on until supper. I had it all by heart, but I'm getting short, and it's a long recipe. You have it."
+    }
+   ]
+  },
+  "nan_lumber_done": {
+   "npc": "nan",
+   "lines": [
+    {
+     "say": "You've been a time. Did it open up? They do, if you're patient. Or the other way. What was in it?"
+    },
+    {
+     "who": "player",
+     "say": "Socks. Forty pairs. Very small, and all the one size."
+    },
+    {
+     "say": "...All the one size. And then no more."
+    },
+    {
+     "who": "player",
+     "say": "Is that sad?"
+    },
+    {
+     "say": "They'll have grown. That's not sad. That's what socks are for."
+    },
+    {
+     "say": "It was keeping them nice, that's all, in case. You put them back how they were? ...Good. Then have this. It was in the top drawer, with a ribbon."
+    }
+   ]
+  },
+  "whisk_greet": {
+   "npc": "whisk",
+   "lines": [
+    {
+     "say": "Good day. I have a list of what to say after 'good day'. It is this one. What do you need?",
+     "alt": [
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "whisk_home"
+         },
+         {
+          "flag": "whisk_walked"
+         }
+        ]
+       },
+       "say": "I went left again today. Item: it is a different left from here. I did not expect that. What do you need?"
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "whisk_home"
+         },
+         {
+          "flag": "whisk_carried"
+         }
+        ]
+       },
+       "say": "Item: from down here you are mostly boots. I prefer the shoulder, but I did not like to ask. What do you need?"
+      },
+      {
+       "when": {
+        "flag": "shutter_open"
+       },
+       "say": "I am waiting to be fetched. I am not waiting on anything. I am just standing where I can be seen. What do you need?"
+      },
+      {
+       "when": {
+        "active": "the_caretaker"
+       },
+       "say": "It is nailing. I know its nailing. It holds the last nail in its mouth and hums. What do you need?"
+      },
+      {
+       "when": {
+        "any": [
+         {
+          "active": "lights_out"
+         },
+         {
+          "active": "nine_oclock"
+         }
+        ]
+       },
+       "say": "I have counted the lights on this landing. Then somebody lit one, and I had to begin again. I do not mind! That is new. What do you need?"
+      }
+     ],
+     "choices": [
+      {
+       "say": "What are you counting?",
+       "when": {
+        "all": [
+         {
+          "new": "odd_buttons"
+         },
+         {
+          "flag": "whisk_met"
+         }
+        ]
+       },
+       "goto": "offer_odd_buttons"
+      },
+      {
+       "say": "What's on the list today?",
+       "goto": "list"
+      },
+      {
+       "say": "What's the Caretaker like?",
+       "goto": "keeper"
+      },
+      {
+       "say": "Where did you go first?",
+       "when": {
+        "flag": "whisk_walked"
+       },
+       "goto": "left"
+      },
+      {
+       "say": "Shoulder?",
+       "when": {
+        "flag": "whisk_carried"
+       },
+       "goto": "shoulder"
+      },
+      {
+       "say": "Have you still got the screw?",
+       "when": {
+        "flag": "whisk_home"
+       },
+       "goto": "screw"
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    },
+    {
+     "id": "offer_odd_buttons",
+     "say": "Buttons. By size, then by colour, then by who lost them. I am four short. Item: they are in old tins. Item: that footstool has moved again.",
+     "choices": [
+      {
+       "say": "Four buttons.",
+       "do": [
+        {
+         "start": "odd_buttons"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "id": "list",
+     "say": "Item: there is a colour behind the clock. Item: there is another behind that one. I am allowed to look at both.",
+     "alt": [
+      {
+       "when": {
+        "flag": "morning_comes"
+       },
+       "say": "Item: flagstones, four hundred and six. Item: a warm stripe, one, daily. I do not sweep the stripe. I sweep up to it, and I wait."
+      },
+      {
+       "when": {
+        "flag": "whisk_home"
+       },
+       "say": "Item: a small person called Farthing. They ask why. I ask what. Between us we have done nearly half of the square."
+      },
+      {
+       "when": {
+        "active": "the_caretaker"
+       },
+       "say": "Item: one nail left. That is the whole of today's list. I have written it large."
+      }
+     ],
+     "end": true
+    },
+    {
+     "id": "keeper",
+     "say": "It has very good hands. It never broke a cup. If you had been a cup, you would have been quite safe with it."
+    },
+    {
+     "say": "It does not hate the light. It turns off a light the way you shut a door. So as not to let the warm out.",
+     "alt": [
+      {
+       "when": {
+        "flag": "shutter_open"
+       },
+       "say": "It has sent me a letter. It says: 'All in order.' And underneath: 'Quiet without you.' I have read it more than twice."
+      }
+     ],
+     "end": true
+    },
+    {
+     "id": "left",
+     "say": "To a wall. It was an excellent wall. I went to the next one with much more confidence.",
+     "end": true
+    },
+    {
+     "id": "shoulder",
+     "say": "Yes. ...Item: a cobweb, by the third lamp, you cannot see it from down there. Item: Bran is going thin on top. I have not told him.",
+     "end": true
+    },
+    {
+     "id": "screw",
+     "say": "It is in my left pocket. I have no use for it. I take it out and have no use for it every evening.",
+     "end": true
+    }
+   ]
+  },
+  "whisk_buttons_done": {
+   "npc": "whisk",
+   "lines": [
+    {
+     "say": "Four. That is all of them. It is finished. ...Item: I did not think it would be this quiet afterwards."
+    },
+    {
+     "say": "Oh. The footstool wishes to say something. It cannot. It is standing on your foot."
+    },
+    {
+     "say": "It is nobody's. It has waited for feet for years, and I believe it has made up its mind about yours."
+    },
+    {
+     "say": "It squeaks when it turns left. Please do not oil it. That is how you will find it in the dark.",
+     "do": [
+      {
+       "companion": "tuffet"
+      }
+     ]
+    }
+   ]
+  },
+  "fen_wax_done": {
+   "npc": "fen",
+   "lines": [
+    {
+     "say": "Three. It hums, if you hold it to your ear. I'm not going to ask it why. It might tell me."
+    },
+    {
+     "say": "A spoon of it in hot water, and a bit on the chest. They'll be singing by Friday. I'd no idea so many of them couldn't.",
+     "alt": [
+      {
+       "when": {
+        "flag": "shutter_open"
+       },
+       "say": "The dust's stopped, but coughs don't read the news. A spoon of it in hot water, and a bit on the chest. They'll be singing by Friday."
+      }
+     ]
+    },
+    {
+     "say": "What's left over goes on the hinges. Half of healing is hinges. Nobody sleeps if they're listening for the door."
+    }
+   ]
+  },
+  "nell_timber_done": {
+   "npc": "nell",
+   "lines": [
+    {
+     "say": "Four! It's got RINGS in it! I counted them! It's older than Bran! It's older than Bran's HAMMER!"
+    },
+    {
+     "say": "I've done the maths. It's nine thousand rungs. I've made four. That's not none! That's four!"
+    },
+    {
+     "say": "...I'm not going to climb it yet. I just want it to be there. So it's pointing the right way."
+    }
+   ]
+  },
+  "hask_stroke_done": {
+   "npc": "hask",
+   "lines": [
+    {
+     "say": "Three. And you waited for the stroke every time, or you wouldn't be standing up so straight."
+    },
+    {
+     "say": "I drilled a squad to do that once. Nine years. Strike together, breathe together. First real fight, every one of them went early."
+    },
+    {
+     "say": "...So did I. I was the one counting. Don't put that on the board."
     }
    ]
   },

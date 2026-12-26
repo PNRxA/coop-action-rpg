@@ -24,6 +24,8 @@ legend D prop cobweb_corner
 legend E enemy caretaker
 legend V enemy dustkin summon
 legend W enemy douser summon
+// Whisk, for the length of one talk (docs/QUESTS.md): outside the gate, where no fight reaches.
+place 17 35 npc whisk
 grid
 ##############################################################################
 ##############################################################################

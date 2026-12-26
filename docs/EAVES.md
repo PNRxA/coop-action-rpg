@@ -170,7 +170,8 @@ cell's lower edge), `lift` the same being drawn away.
   flame that bends when she laughs. When she went out she didn't sink: she was lighter than the rest, and went *up*. Minds the landing light. Calls everybody "dear" once and by
   their name after. In the Landing.
 - **Whisk** (`whisk`), one of the Caretaker's own hand-brushes, knee-high, which began to wonder what was under the dust. Speaks in lists. It/its. Found in the Covered Rooms
-  under a sheet of its own, then in the Landing, at the end in Lanternrest, sweeping.
+  under a sheet of its own, then in the Landing, for one talk by the gate of the Last Shutter, at the end in Lanternrest, sweeping.
+- **The Caretaker** never says a word: what it does and wants to know, Whisk tells.
 
 ## Main line (act 7, orders 38 to 44)
 
@@ -180,7 +181,7 @@ cell's lower edge), `lift` the same being drawn away.
 4. `lights_out` (dousers: four of their cones for Nan's landing light; light three lamps on the Rafter Walk)
 5. `nine_oclock` (home: Bran's three knocks are a hammer putting in a nail; Tamsin's oldest map has a pinhole at the top and half a line of writing: *night-light, do not*; Wick: read the rest to it)
 6. `the_caretaker` (the Clock Case, the Last Shutter)
-7. `still_in_use` (Whisk dusts the note: *Night-light. Do not put away. Still in use.* The Caretaker reads it, twice, and writes a line in its own book: *leave the landing light on*. Home with Whisk; Wick. Title **Nightlight**. The shutter stays open a hand's breadth, and once a day a stripe of morning walks across Lanternrest.)
+7. `still_in_use` (Whisk dusts the note: *Night-light. Do not put away. Still in use.* The Caretaker reads it, twice, and writes a line in its own book: *leave the landing light on*. Home with Whisk; Wick. Title **Nightlight**. The shutter stays open, a hand's breadth or two as you say, and now and then a stripe of morning walks across Lanternrest, for whoever has opened it: every ten minutes, `nodes/morning.rs`.)
 
 Sides: `spring_cleaning` (Nan, combat with swathes), `odd_buttons` (Whisk, Scrounging; companion Tuffet), `the_lumber_room` (Nan; the secret room and the Tallboy, once the others are done; title),
 `beeswax` (Fen, Foraging), `good_timber` (Nell, Delving), `on_the_stroke` (Hask, quarterjacks, optional co-op).
@@ -211,7 +212,9 @@ Sides: `spring_cleaning` (Nan, combat with swathes), `odd_buttons` (Whisk, Scrou
 | Story dye | `first_morning` First Morning, rgb 226 208 238, from `still_in_use`: hyacinth with the morning on it (a dye is one colour, and plain butter would be Tallowlight again) |
 | Icons | materials `mat_dust_skein mat_dousers_cone mat_linen_hem mat_castor_wheel mat_bent_pins mat_jacks_hammer mat_tallboy_handle mat_caretakers_key ore_heartwood herb_beeswort mat_bone_button fish_rafter_bream fish_dustfin bar_heartwood`; `meal_bream_paper meal_dustfin_toast feast_long_breakfast tonic_beeswax bomb_pin`; `gear_daybright_{shortblade,longblade,maul,pike,dagger,hatchet,staff,scythe,bow,arbalest,sling,wisplamp,spindle,censer,hood,coat,leggings,cloak}` (all by name: the bows and focuses too need an `icon`, there is no `weapon_95`); `relic_{wake_taper,dust_cloth,pin_cushion,bellmans_beat,landing_light,night_light,frayed_tassel,borrowed_teaspoon}`; `gear_mini_{wingchair,tallboy,halfpast}` |
 | Furnishings | 98 `sheeted_chair`, 99 `landing_light`; the boss's trophy 6, compendium trophy 36 |
-| Titles | `nightlight` Nightlight (story), `kept_in_use` Still In Use (`the_lumber_room`) |
+| Titles | `nightlight` Nightlight (story), `kept_in_use` Still In Use (`the_lumber_room`), `back_up_again` (deed) |
+| Dyes | `first_morning` First Morning (story), `ticking_blue` Ticking Blue (deed) |
+| Deeds | 34 `all_eaves`, 35 `last_of_light`, 61 `caretaker`, 76 `hats_off`, 141 `minding_it` |
 | Trial | kind 3, letter `b`: **Borrowed Light** ([TRIALS.md](TRIALS.md)) |
 | Sounds (events) | `light_on light_going lamp_wake lamp_out lamp_cap`; `dustkin_gather dustkin_roll dustkin_death douser_step douser_cap douser_drop douser_death swathe_breath swathe_billow swathe_fall swathe_death castor_run castor_bounce castor_tip castor_death pincushion_swell pincushion_pins pincushion_death quarterjack_raise quarterjack_strike quarterjack_death`; `keeper_wake keeper_sweep keeper_beat keeper_cap keeper_sheet_up keeper_sheet_fall keeper_shake keeper_clean keeper_unveil keeper_death`; `ambience_eaves footstep_wood`; mini-bosses' `<key>_wake`, `<key>_own`, `bellpull_rung housemartlet_drop halfpast_tock`, rare foes' `<key>_idle`, `mini_eaves_swing/_fall`, `rare_eaves_act/_fall` (moments: `when` in the SFX manifest) |
 | Music | `exploration_eaves`, `boss_caretaker` |

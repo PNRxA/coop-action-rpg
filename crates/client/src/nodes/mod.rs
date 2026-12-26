@@ -33,6 +33,7 @@ pub mod loot_visuals;
 pub mod magic_fx;
 pub mod mini_fx;
 pub mod monkey;
+pub mod morning;
 pub mod music_fx;
 pub mod music_hud;
 pub mod music_input;
