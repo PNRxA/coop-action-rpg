@@ -40,7 +40,7 @@ Built with one more feature, the server can also be joined by a code, without an
   sends the foes 15 times a second (far ones not at all), bundled into one message per flush. About 5-13 KB/s to each
   player for parties of 1-8, ~23 KB/s in a 30-player crowd in one zone, and about 5 KB/s from each, packet headers included.
   `--plain-relay` (`COOP_PLAIN_RELAY`) turns the savings off for comparisons.
-- **Load:** each zone with players in it costs well under 1% of a core for one or two players, about 2% for eight
+- **Load:** each zone with players in it costs up to 1% of a core for one or two players, about 3% for eight
   ([numbers](#what-it-costs)). Zones nobody is in cost nothing. They run on two to four threads, one per core. If the
   machine can't keep up, foes get slower than the clock and the log says `zones can't keep up`, at most every 30 s.
 - **A zone that breaks** (a bug) breaks alone: it is made again where it was, and if that fails again and again its foes start over. The log has
@@ -379,14 +379,14 @@ Measured with fake players who walk up to foes and strike them, on a shared 4-co
 
 | Players | CPU, of one core | Memory |
 | --- | --- | --- |
-| 8 zones with 2 players each | 6% (0.7% a zone) | 11 MiB |
-| 4 zones with 8 each | 9% (2.1% a zone) | 12 MiB |
-| 42 zones with 1 each | 17% (0.4% a zone) | 17 MiB |
-| 30 in one zone | 9% | 11 MiB |
-| 100 in 25 worlds of 4 | 26% | 16 MiB |
+| 8 zones with 2 players each | 7-8% (1% a zone) | 12 MiB |
+| 4 zones with 8 each | 11-12% (3% a zone) | 12 MiB |
+| 42 zones with 1 each | 22-24% (0.6% a zone) | 17 MiB |
+| 30 in one zone | 11-12% | 11 MiB |
+| 100 in 25 worlds of 4 | 31-35% | 16 MiB |
 
-A step of a zone takes 0.03-0.05 ms on average, and 99 of 100 less than 0.2 ms; there is time for 16 ms. A blow is answered after 8 ms on
-average, plus the way there and back. A zone takes 0.15-0.5 MiB. Measure yours:
+A step of a zone takes 0.02-0.04 ms on average, and 99 of 100 less than 0.1 ms; there is time for 16 ms. A blow is answered after 8 ms on
+average, at most about 18 ms, plus the way there and back. A zone takes 0.15-0.5 MiB. Measure yours:
 
 ```sh
 cargo build --release -p coop-server --bin coop-server --example load --example crowd --example soak

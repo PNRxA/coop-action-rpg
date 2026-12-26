@@ -382,3 +382,29 @@ Four runs each, before and after, by turns (CPU of single runs scatters by sever
 Bundles save less than one might think: most messages of a crowd are events, 40 to 70 bytes each and one
 frame each. Making a tag takes 0.2 us for a position and 0.8 us for 1000 bytes (with the
 processor's SHA instructions); a join costs each side about 0.1 ms more.
+
+## Fights, before and after the zones moved to the server
+
+The rules of the foes were moved, not changed ([ARCHITECTURE.md](ARCHITECTURE.md)). Whether fights still play the same was measured with
+the same test player (`--pilot`) in builds from before and after, by turns: the simulation as it was a few fixes before it was finished.
+
+| Shift of the mean, before to after | runs a side | shift | a shift would show from about |
+| --- | --- | --- | --- |
+| 5 bosses alone: boss health taken a minute | 24 each | +0.1 % | 2 % |
+| damage to the player a minute | | -0.4 % | 5 % |
+| won | 120 in all | 92 -> 93 | 18 |
+| 8 mini-bosses alone: time to the win | 24-56 each | +1.4 % | 2 % |
+| 7 zones swept alone: kills | 9 each | -5.5 % (chance: p 0.16) | 11 % |
+| Story path alone, 30 zones: kills | 5 each | -4 % (chance: p 0.27) | 11 % |
+| 6 trials alone: blows taken | 21-51 each | +5 % (95 %: -3 to +14) | 12 % |
+| 2 bosses with two players: time to the win | 24 each | **-4.5 %** (p < 0.001) | 3 % |
+| damage to the players a minute | | -4.5 % (chance: p 0.38) | 15 % |
+
+- **Two players win about 5 % sooner.** The one whose game used to run the foes fights as before; the guest swung 6-7 % less often
+  and now swings as often. What held a guest back wasn't found: that it never knew which foes were awake explains little of it.
+- **Trials are not settled.** With the ticks of burns and poison counted as blows, the shift is +9 % (p 0.035), mostly in the plates trial, where a few
+  more bombs hit. Rules, warnings and their timing are the same, and in zones with nothing but bomb throwers as many hit as before.
+- **Not measured:** more than two players, a real connection, bows, slings and focuses, dark worlds, the Sounding, world events; and
+  whether people, not the test player, feel a difference.
+
+`scripts/boss_measure.sh`, `scripts/trial_measure.sh` and `--pilot-sweep`, `--pilot-mini`, `--pilot-story` ([DEVELOPMENT.md](DEVELOPMENT.md)) make such runs.
