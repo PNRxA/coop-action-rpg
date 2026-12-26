@@ -217,6 +217,9 @@ impl RemotePlayer {
         let style = self.appearance.style.clone();
         let mut owner = self.to_gd().upcast::<godot::classes::Node>();
         super::companion::sync(&mut owner, &mut self.companion, &style);
+        if let Some(c) = &mut self.companion {
+            c.set_visibility_layer(part::OTHERS);
+        }
         let plate = super::nameplate::plate_color(style.plate);
         if let Some(t) = &mut self.title {
             t.add_theme_color_override("font_color", plate);

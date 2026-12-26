@@ -346,6 +346,8 @@ pub struct FxLayer {
     /// Short light pops for the lighting rig (hits, kills, heals): a fixed ring, no allocation.
     flashes: [LightFlash; FLASH_SLOTS],
     next_flash: usize,
+    /// What starts now is another player's doing (a photo may be without them).
+    pub others: bool,
     /// Counters for headless verification.
     pub spawned: HashMap<&'static str, u32>,
 }
@@ -440,6 +442,9 @@ impl FxLayer {
         // Combat VFX are emissive (the layer's unshaded material): bright under the lighting.
         node.set_use_parent_material(true);
         inherit_material(&node.clone().upcast());
+        if self.others && node.get_visibility_layer() == 1 {
+            node.set_visibility_layer(part::OTHERS);
+        }
         self.base_mut().add_child(&node);
         *self.spawned.entry(name).or_default() += 1;
         self.items.push(Transient {

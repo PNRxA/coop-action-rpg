@@ -2100,7 +2100,11 @@ impl Game {
             ServerMsg::EntityStates { states } => {
                 self.zone_states(s, &states, now, false);
             }
-            ServerMsg::Event { from, event } => self.handle_event(s, from, event),
+            ServerMsg::Event { from, event } => {
+                s.combat.fx.bind_mut().others = from != PlayerId::ZONE;
+                self.handle_event(s, from, event);
+                s.combat.fx.bind_mut().others = false;
+            }
             ServerMsg::ZoneWelcome(zw) => {
                 self.on_zone_welcome(s, zw, now);
                 s.social.resend_profile();
