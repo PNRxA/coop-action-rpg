@@ -39,6 +39,8 @@ pub(super) struct Lit {
     times: BTreeMap<usize, Vec<(f64, f64)>>,
     /// Hops that go through where dust would be, and which cell that is, how far into the hop.
     through: BTreeMap<Spot, Vec<(Edge, usize, f32)>>,
+    /// No route goes below this row (a check of a span leaves out the floor under it).
+    deepest: i32,
 }
 
 /// What a spot stands on.
@@ -74,6 +76,14 @@ impl Ord for Item {
     }
 }
 
+/// What [`Nav::lamp_run`] found: cells of dust and firm spots, with the seconds from the lamp.
+#[cfg(test)]
+#[derive(Default)]
+pub struct LampRun {
+    pub dust: Vec<((i32, i32), Option<f64>)>,
+    pub beyond: Vec<(Spot, f64)>,
+}
+
 /// Where a search ends.
 enum End<'a> {
     /// At the first spot that will do.
@@ -102,6 +112,7 @@ impl Lit {
             fleeting,
             times: BTreeMap::new(),
             through: BTreeMap::new(),
+            deepest: i32::MAX,
         })
     }
 
@@ -320,6 +331,61 @@ impl Nav {
         out
     }
 
+    /// From beside lamp `n`, cold until then, at an ordinary run: how long to each cell that only its light
+    /// makes a ledge (`None`: not in its burn's share), and to firm ground one gets to over those.
+    #[cfg(test)]
+    pub fn lamp_run(&mut self, n: usize) -> LampRun {
+        let mut run = LampRun::default();
+        let Some(lit) = &mut self.lit else {
+            return run;
+        };
+        lit.burns.fill((0.0, false));
+        let l = &lit.day.lamps()[n];
+        let share = f64::from(l.burn * BURN_SHARE);
+        let from = super::spot_of(l.at);
+        let only: Vec<usize> = (0..lit.day.dust().len())
+            .filter(|i| lit.fleeting[*i])
+            .filter(|i| {
+                let mut on = lit.day.lights_on(*i);
+                on.all(|l| l.way == Way::Lamp(n))
+            })
+            .collect();
+        let cells: Vec<Spot> = only.iter().map(|i| lit.day.dust()[*i].cell).collect();
+        run.dust = cells.iter().map(|c| (*c, None)).collect();
+        // (Not through the pit under it. And where one gets to as fast without the light isn't beyond it.)
+        lit.deepest = cells.iter().map(|c| c.1).max().unwrap_or(0) + 3;
+        let burn = std::mem::replace(&mut lit.day.lamps_mut()[n].burn, 0.0);
+        let (plain, _) = self.spread(from, &End::Within(share, true), 40_000, false);
+        if let Some(lit) = &mut self.lit {
+            lit.day.lamps_mut()[n].burn = burn;
+        }
+        let (labels, _) = self.spread(from, &End::Within(share, true), 40_000, false);
+        for l in &labels {
+            let cell = (l.spot.0, l.spot.1 + 1);
+            if let Some((_, t)) = run.dust.iter_mut().find(|(c, _)| *c == cell) {
+                *t = Some(t.map_or(l.at, |t: f64| t.min(l.at)));
+                continue;
+            }
+            // Over dust, and not back on the side of the lamp.
+            let (mut n, mut over) = (l, false);
+            while n.edge.is_some() {
+                n = &labels[n.prev];
+                over |= cells.contains(&(n.spot.0, n.spot.1 + 1));
+            }
+            let same = |p: &&Label| p.spot == l.spot && p.at <= l.at;
+            // (Half off its edge isn't on it yet.)
+            let f = spot_feet(l.spot);
+            let on = |lit: &Lit| lit.bare.on_floor(f.x, f.y);
+            if over && self.lit.as_deref().is_some_and(on) && !plain.iter().any(|p| same(&p)) {
+                run.beyond.push((l.spot, l.at));
+            }
+        }
+        if let Some(lit) = &mut self.lit {
+            lit.deepest = i32::MAX;
+        }
+        run
+    }
+
     /// Every place at every time it can be reached in, the soonest first. The label the search ended at.
     fn spread(
         &mut self,
@@ -400,11 +466,19 @@ impl Nav {
         let all = all.chain(through.into_iter().map(|(e, i, t)| (e, Some((i, t)))));
         for (e, past) in all {
             let pen = self.failed.get(&(e.from, e.to)).copied().unwrap_or(0);
-            if pen >= 3 {
+            let lowest = self.lit.as_ref().map_or(0, |l| l.deepest);
+            if pen >= 3 || e.to.1 > lowest {
                 continue;
             }
+            // (A hop shows a cell reached as soon as its edge is crossed: on foot it is a whole cell.)
+            let paced = (e.to.0 - e.from.0).abs() as f32 * TILE / self.params.run_speed.max(60.0);
+            let secs = if e.is_walk() {
+                paced.max(e.secs)
+            } else {
+                e.secs
+            };
             let start = l.at + f64::from(self.wait(&e, now + l.at));
-            let takes = f64::from(e.secs * (1.0 + 2.0 * pen as f32));
+            let takes = f64::from(secs * (1.0 + 2.0 * pen as f32));
             let Some(lit) = &mut self.lit else {
                 break;
             };
@@ -414,6 +488,8 @@ impl Nav {
                 let lamp = beside.map(|n| (n, leave)).or(l.lamp);
                 let at = leave + takes;
                 let until = match lit.ground(e.to) {
+                    // (Over before the light one comes from is out, too.)
+                    Ground::Firm if at > l.until => return false,
                     Ground::Firm => f64::INFINITY,
                     Ground::Dust(i) => lit.until(i, at, now, lamp),
                 };

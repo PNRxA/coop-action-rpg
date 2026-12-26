@@ -3162,7 +3162,11 @@ fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
     if let Some(d) = props.daylight() {
         p.nav.see_lamps(&d.day);
     }
+    p.pilot.debug = plan;
     let k = p.pilot.tick(&view, &mut p.nav, &order);
+    for n in std::mem::take(&mut p.pilot.notes) {
+        godot_print!("[zone] route bot: {n}");
+    }
     let was = std::mem::replace(&mut p.held, k);
     r.t += dt;
     Some(MoveInput {

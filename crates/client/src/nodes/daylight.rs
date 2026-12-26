@@ -34,6 +34,8 @@ const HEAR: f32 = 260.0;
 /// A beam leans to the right: px a px of height, and at most to either side of where it really falls.
 const LEAN: f32 = 0.22;
 const MOST_LEAN: f32 = 7.0;
+/// Past its ends a light fades over so many px.
+const FADE: f32 = 22.0;
 /// How far a shaft can be seen to come from above where it falls (px).
 const ABOVE: f32 = 10.0 * TILE;
 /// Dust gathers over this long when a light comes. (It bears from the first moment.)
@@ -184,7 +186,7 @@ pub(super) fn pools(a: &Rect, on: f32) -> impl Iterator<Item = Source> + use<> {
             a.pos.x + a.size.x * (k as f32 + 0.5) / n,
             a.pos.y + a.size.y * 0.72,
         );
-        Source::new(at, day, 0.62 * on, size).halo(0.0)
+        Source::new(at, day, 0.4 * on, size).halo(0.0)
     })
 }
 
@@ -236,7 +238,19 @@ fn draw_beam(b: &mut Gd<Node2D>, l: &Beam, drift: f64, clear: bool) {
             let up = corners(a, l.top, y0);
             quad(b, up, tint(DAY, 0.0), tint(DAY, 0.17 * k));
         }
-        quad(b, [tl, tr, br, bl], tint(DAY, 0.2 * k), tint(DAY, 0.31 * k));
+        quad(
+            b,
+            [tl, tr, br, bl],
+            tint(DAY, 0.24 * k),
+            tint(DAY, 0.38 * k),
+        );
+        // It doesn't stop in the air as if cut off: below, and over a lamp's, it fades.
+        let foot = corners(a, y1, y1 + FADE);
+        quad(b, foot, tint(DAY, 0.3 * k), tint(DAY, 0.0));
+        if l.flame.is_some() {
+            let head = corners(a, y0 - FADE, y0);
+            quad(b, head, tint(DAY, 0.0), tint(DAY, 0.24 * k));
+        }
         // Brighter stripes in it, as the slit has splinters.
         let wide = a.size.x;
         for i in 0..((wide / 40.0).ceil() as u32).clamp(2, 14) {
@@ -253,8 +267,12 @@ fn draw_beam(b: &mut Gd<Node2D>, l: &Beam, drift: f64, clear: bool) {
             ];
             quad(b, c, tint(HOT, 0.05 * k), tint(HOT, 0.16 * k));
         }
-        let edge = tint(HOT, if clear { 1.0 } else { 0.62 } * l.on);
-        for (p, q) in [(tl, bl), (tr, br)] {
+        let edge = tint(HOT, if clear { 1.0 } else { 0.85 } * l.on);
+        let rim = tint(INK, if clear { 0.9 } else { 0.3 } * l.on);
+        for (p, q, out) in [(tl, bl, -1.0), (tr, br, 1.0)] {
+            // (A thin dark line outside it: up here the air itself is bright.)
+            let off = Vector2::new(out * thick, 0.0);
+            b.draw_line_ex(p + off, q + off, rim).width(thick).done();
             if l.going > 0.0 {
                 dashes(
                     b,
@@ -502,6 +520,9 @@ impl DaylightBody {
             node.set_position(gv(l.at));
             let sprite = SheetSprite::new(PROPS_MANIFEST, "wakelamp", "cold");
             if let Some(s) = &sprite {
+                // (Its own flame would bleach it.)
+                node.set_material(&super::lighting::unshaded_material());
+                s.sprite.clone().set_use_parent_material(true);
                 node.add_child(&s.sprite);
             }
             parent.add_child(&node);
