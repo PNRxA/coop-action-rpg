@@ -171,6 +171,17 @@
    "suggested_loop_end_s": 66.38,
    "loop_note": "32 bars (53.33 s, measured by self-similarity) from just before the lead's first entry, so the beat carries over. Measured, not listened to.",
    "loop_start_s": 13.0
+  },
+  {
+   "name": "boss_fathom",
+   "path": "res://assets/audio/music/boss_fathom.ogg",
+   "format": "ogg vorbis stereo 44.1kHz, -16 LUFS",
+   "duration_s": 99.21,
+   "use": "Old Fathom's fight at the Lowest Landing (loop)",
+   "made_by": "tools/audiogen/fathom_theme.py: composed and synthesised in code, with the game's own instrument samples; no service involved",
+   "suggested_loop_end_s": 96.761,
+   "loop_start_s": 1.974,
+   "loop_note": "One whole round of 40 bars at 76 beats a minute, so the crossfade lays equal bars on each other. Measured, not listened to."
   }
  ],
  "generated_round2": "2026-12-21"
