@@ -570,7 +570,13 @@ fn sweeps(b: &EnemyBrain) -> bool {
 }
 
 impl Halves {
-    /// The next of its moves in turn that gets at somebody from where it turns next.
+    /// Its wind-up, begun now, ends as it turns.
+    fn fits(b: &EnemyBrain, s: &Sense, m: &MoveDef) -> bool {
+        (until_turn(s.clock) - m.windup * b.windup_mul).abs() <= s.dt * 0.75
+    }
+
+    /// The next of its moves in turn that gets at somebody from where it turns next. (Once it has waited for a
+    /// while: of those whose wind-up fits right now.)
     fn next(b: &EnemyBrain, s: &Sense, end: V2, wide: f32, foes: &[V2]) -> Option<(usize, V2)> {
         let moves = &params(b).moves;
         let t = nearest(end, foes)?;
@@ -581,7 +587,9 @@ impl Halves {
                 let m = &moves[*i];
                 // (With nobody else to get at it swings at them again sooner.)
                 let again = m.pattern == Pattern::Own && b.t > 1.5;
+                let fits = b.t < 1.5 || Self::fits(b, s, m);
                 (b.mini.ready[*i] <= 0.0 || again)
+                    && fits
                     && match m.pattern {
                         Pattern::Nova => {
                             (t - V2::new(0.0, 13.0) - middle(b, end)).length() < m.radius + 12.0
@@ -679,8 +687,7 @@ impl Hooks for Halves {
                     && let Some((i, t)) = Self::next(b, s, end, full, foes)
                 {
                     let m = &params(b).moves[i];
-                    let secs = m.windup * b.windup_mul;
-                    if (left - secs).abs() <= s.dt * 0.75 {
+                    if Self::fits(b, s, m) {
                         b.face_toward(t.x, end.x);
                         b.k = i as u8;
                         b.w = ((i + 1) % params(b).moves.len()) as u8;
