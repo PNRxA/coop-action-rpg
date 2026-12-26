@@ -119,7 +119,7 @@
     "mossgate_walk": { "lamps": [[77, 20, "stand"], [65, 14, "hang"], [55, 10, "hang"], [39, 15, "hang"], [29, 20, "stand"], [13, 20, "stand"]] },
     "pearl_cellar": { "lamps": [[56, 6, "stand"], [29, 26, "stand"]] },
     "prism_chimney": { "lamps": [[20, 7, "hang"], [11, 31, "hang"], [17, 39, "hang"], [9, 51, "hang"]] },
-    "rafter_walk": { "lamps": [[2, 21, "hang"], [50, 29, "stand"], [114, 29, "stand"], [48, 59, "stand"], [94, 59, "stand"], [139, 14, "stand"], [109, 59, "stand"]] },
+    "rafter_walk": { "lamps": [[2, 21, "hang"], [50, 29, "stand"], [114, 29, "stand"], [48, 59, "stand"], [94, 59, "stand"], [139, 14, "stand"]] },
     "riggers_rest": { "lamps": [[6, 8, "stand"], [61, 25, "stand"], [79, 26, "hang"]] },
     "rootwound": { "lamps": [[15, 19, "hang"], [28, 22, "stand"], [50, 18, "hang"], [60, 14, "hang"], [73, 20, "hang"]] },
     "shardcrown_arena": { "region": "crystal", "look": { "fight": 1.3, "spot": 0.42, "spot_tone": [0.2, 0.2, 0.42], "depth": 0.72, "edges": 0.46 }, "lamps": [[12, 16, "stand"], [42, 16, "stand"], [2, 19, "hang"]] },

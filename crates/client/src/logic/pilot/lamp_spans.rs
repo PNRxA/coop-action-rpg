@@ -12,7 +12,7 @@ use crate::logic::barriers::{godot_dir, level_files};
 use crate::logic::daylight::{BURN_SHARE, Daylight};
 use crate::logic::movement::MoveParams;
 use crate::logic::reach::{ZoneGraph, par_map, unreachable};
-use crate::logic::zone::{TILE, ZoneDef, cell_feet};
+use crate::logic::zone::{GateTrigger, ObjKind, TILE, ZoneDef, cell_feet};
 
 const ROOM: &str = include_str!("../../../../sim/tests/data/dust_room.zone");
 
@@ -46,6 +46,11 @@ fn check(z: &ZoneDef) -> (Vec<String>, Vec<String>) {
                 l.id,
                 late.len()
             ));
+            continue;
+        }
+        // (In a boss's arena its ledges are only out of the way of a blow; they lead nowhere.)
+        let arena = |o: &crate::logic::zone::ZoneObject| o.kind == ObjKind::Gate(GateTrigger::Boss);
+        if z.objects.iter().any(arena) {
             continue;
         }
         let Some((to, secs)) = run.beyond.iter().min_by(|a, b| a.1.total_cmp(&b.1)) else {
