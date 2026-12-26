@@ -89,10 +89,19 @@ The bar is empty, everything stops. It looks at the lamp. One finger puts someth
 
 ## Rewards
 
-Everybody who took part is paid, by what they did and for how long they were there: blows count, and so do cranking, carrying, guarding and getting friends up, each only up to a fair share. Nobody
-sees a table of who did most.
+Everybody who took part is paid, once for each fight, by what they did for the time they were there: blows count, and so do cranking, carrying, guarding and getting friends up, each only up to a cap. Nobody
+sees a table of who did most. (Rules: `crates/client/src/logic/giant.rs`; handed out in `nodes/game/giant_pay.rs`.)
 
-- **The first time**: *the Fathomed* (title), **Thumbprint** (for the lodging: a slab of slate it leaned on), a named piece.
-- **Every first win of a day**: coins, good loot, and one more thing out of the beard that this character doesn't have yet: the other named piece, the looks of the set *Lost Property*, the companion **Ravel**. After some eight wins one has it all.
-- **More wins on the same day**: a little coin and loot, less a minute than any zone. A thing that was missed today is there tomorrow and next year.
-- **Darker worlds**: it is as much stronger as every boss, and may bring what those bring.
+- **The share** goes from 0.5 (only stood there) to 1.2. One kind of work done well is a full share, two or three are the most; more damage than a fair part
+  adds nothing. Whoever comes for the last two minutes and lends a hand has a good share. Whoever did nothing and was there for less than 30 seconds took no part.
+- **The first win ever**: *the Fathomed* (title), **Thumbprint** (for the lodging: a slab of slate it leaned on) and the named coat **Deep Pockets**.
+- **Every first win of a day** after that, one more thing out of the beard, in this order: **Someone's Kettle**, the companion **Ravel**, the named cape **Owed and Paid**, **Crooked Chimney**,
+  **Rope-Bound Coat**, **Beard of Lines**, **Lost Door** (for the lodging). After eight such wins one has it all; from then on it is one more lot of loot. Looks, title and companion belong to the
+  account: another character gets what it still lacks.
+- **What a first win of a day pays** besides: 68 coins and 570 XP (before the skill's own scaling) for each level of the fight, times the share, and four lots of good loot. That is what twelve to fifteen minutes
+  in the last zones bring. With friends there, half of the XP goes to Kinship.
+- **More wins on the same day**: 1.9 coins and 60 XP for each level, and one ordinary lot of loot: less than a third of what the same time in a zone brings, and less than a call costs. A thing that was missed today is
+  there tomorrow and next year.
+- **A defeat** pays up to six tenths of the coins and XP of such a win, by how far its hold came down. It brings no gift and doesn't use up the day's first win.
+- **Darker worlds**: it is as much stronger as every boss, and the first win of a day may bring what those bring there.
+- **Deeds**: *Arms Wide*, *All of Its Pockets*, *Lamp-Bearers*, and a shuttered one ([DEEDS.md](DEEDS.md)).

@@ -26,13 +26,13 @@ pub fn by_act() -> Vec<(u8, Vec<&'static CosExtra>)> {
 /// An act and the companions whose home it is.
 pub type Act = (u8, Vec<&'static CosExtra>);
 
-/// The acts as the tab shows them, one to a row; two with no more than two companions each share one
-/// (there is room for five rows).
+/// The acts as the tab shows them, one to a row; one with two companions at most shares its row with
+/// the next if that has no more than three (there is room for five rows).
 pub fn act_rows() -> Vec<Vec<Act>> {
     let mut rows: Vec<Vec<Act>> = Vec::new();
     for act in by_act() {
         match rows.last_mut() {
-            Some(r) if r.len() == 1 && r[0].1.len() <= 2 && act.1.len() <= 2 => r.push(act),
+            Some(r) if r.len() == 1 && r[0].1.len() <= 2 && act.1.len() <= 3 => r.push(act),
             _ => rows.push(vec![act]),
         }
     }
