@@ -1062,6 +1062,20 @@
     "loop": true,
     "note": "a small travelling light"
   },
+  "named_pocket": {
+    "cell": [
+      17,
+      6
+    ],
+    "anchor": [
+      8,
+      3
+    ],
+    "frames": 3,
+    "fps": 1,
+    "loop": false,
+    "note": "frame n = n + 1 shots in the Deep Pockets"
+  },
   "named_quake": {
     "cell": [
       112,

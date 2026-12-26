@@ -257,6 +257,18 @@
           "name": "Scarf for Two",
           "path": "res://assets/characters/cape/cape_38.png",
           "slot": "back"
+        },
+        {
+          "id": "cape_39",
+          "name": "Owed and Paid",
+          "path": "res://assets/characters/cape/cape_39.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_40",
+          "name": "Beard of Lines",
+          "path": "res://assets/characters/cape/cape_40.png",
+          "slot": "back"
         }
       ]
     },
@@ -1074,6 +1086,18 @@
           "name": "Yesterday's Coat",
           "path": "res://assets/characters/top/top_54.png",
           "slot": "chest"
+        },
+        {
+          "id": "top_55",
+          "name": "Deep Pockets",
+          "path": "res://assets/characters/top/top_55.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_56",
+          "name": "Rope-Bound Coat",
+          "path": "res://assets/characters/top/top_56.png",
+          "slot": "chest"
         }
       ]
     },
@@ -1194,6 +1218,12 @@
           "id": "hip_19",
           "name": "Tin Mug",
           "path": "res://assets/characters/hip/hip_19.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_20",
+          "name": "Someone's Kettle",
+          "path": "res://assets/characters/hip/hip_20.png",
           "slot": "appearance"
         }
       ]
@@ -2286,6 +2316,12 @@
           "id": "headgear_56",
           "name": "Paper Boat",
           "path": "res://assets/characters/headgear/headgear_56.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_57",
+          "name": "Crooked Chimney",
+          "path": "res://assets/characters/headgear/headgear_57.png",
           "slot": "head"
         }
       ]

@@ -34,7 +34,7 @@ CELL = 8
 #         music_box, stash, or None
 #   light: (r, g, b, size) size 1 small .. 3 large; costs budget like any piece
 #   source: starter | quest:<id> | vendor | seals | glints | craft:<skill>:<station>:<level>:[[item,n],...]:coins
-#           | boss:<kind> | event:<kind> | sounding:<depth> | deed:<id>/<step>
+#           | boss:<kind> | event:<kind> | sounding:<depth> | deed:<id>/<step> | giant:<gift>
 V, S, G, Q = "vendor", "seals", "glints", "quest:a_place_of_your_own"
 
 
@@ -258,6 +258,11 @@ FURNISHINGS = [
     # Deeds (docs/DEEDS.md).
     ("lantern_pegs", "Five Lantern Pegs", "Lights", 6, 3, "wall", 2, None, (255, 206, 120, 2), "deed:windows/2", 0,
      "A lantern for every finished thing, or as many as there are pegs. The last one is still thinking about it."),
+    # Old Fathom (docs/OLD_FATHOM.md).
+    ("thumbprint", "Thumbprint", "Curios", 5, 5, "floor", 2, None, None, "giant:thumbprint", 0,
+     "A slab of the landing that it leaned on for a moment. It fits nobody's thumb."),
+    ("lost_door", "Lost Door", "Curios", 3, 6, "floor", 2, None, (255, 214, 130, 1), "giant:lost_door", 0,
+     "Somebody's front door. It leads to a wall, and now and then somebody knocks."),
 ]
 
 WALL_STYLES = ["Lamplit Plaster", "Oak Panelling", "Blue Stripe Paper", "Old Stone", "Moss Damask", "Plum Velvet"]
@@ -304,6 +309,8 @@ def source_of(src):
         out["event"] = rest
     elif kind == "deed":
         out["deed"] = rest
+    elif kind == "giant":
+        out["gift"] = rest
     elif kind == "sounding":
         out["depth"] = int(rest)
     return out
