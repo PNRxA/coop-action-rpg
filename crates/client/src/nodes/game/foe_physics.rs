@@ -256,9 +256,11 @@ impl Walker {
     }
 }
 
-/// Every kind but the ones that are only a pose (none in the roster is).
+/// Every kind but the parts of Old Fathom: the fight puts those where its hands and head are, they never go anywhere by
+/// themselves.
 fn all_kinds() -> Vec<u16> {
-    let mut all: Vec<u16> = catalog().kinds.iter().map(|d| d.id).collect();
+    let bodies = catalog().kinds.iter().filter(|d| !d.is_part());
+    let mut all: Vec<u16> = bodies.map(|d| d.id).collect();
     all.sort_unstable();
     all
 }
