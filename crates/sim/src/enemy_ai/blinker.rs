@@ -212,6 +212,11 @@ pub fn folded(b: &EnemyBrain) -> bool {
         }
 }
 
+/// See [`EnemyBrain::reached`]: it stands still where it steps out.
+pub(super) fn reached(b: &EnemyBrain) -> Option<(f32, f32)> {
+    (stepping(b) && b.mode == Mode::Attack).then_some((8.0, 0.0))
+}
+
 /// Where it is about to step out (its ring, on every client).
 pub fn marked(b: &EnemyBrain) -> Option<V2> {
     (stepping(b) && b.mode == Mode::Windup).then_some(b.aim)

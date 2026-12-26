@@ -1790,6 +1790,20 @@ impl EnemyBrain {
         rouse::restore(self);
     }
 
+    /// How far it can have come to `at`, where it stands, by itself, going by what it does there: so many px,
+    /// and so many more for each second. From further off it was set down there.
+    pub fn reached(&self, at: V2) -> (f32, f32) {
+        // Whatever is put back at home is calm there, and no move ends without a pause: it only walks, or a blow
+        // threw it.
+        let calm = matches!(self.mode, Mode::Idle | Mode::Chase | Mode::Prowl);
+        let home = calm && (at - self.home).length() < 16.0;
+        blinker::reached(self)
+            .or_else(|| champion::reached(self))
+            .or(home.then_some((48.0, 160.0)))
+            // (Faster than anybody runs or is thrown.)
+            .unwrap_or((0.0, 720.0))
+    }
+
     /// Sheet animation for the current state, and whether it is drawn hanging (droppers).
     pub fn sprite_anim(&self, vel: V2) -> &'static str {
         if !self.alive() {

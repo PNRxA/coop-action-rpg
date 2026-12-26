@@ -1116,7 +1116,7 @@ impl EnemyNode {
             Told::Late => self.interp.sample(now),
         };
         let leap = from.map_or(0.0, |p| (p - pos).length());
-        let jump = self.interp.leaps(now, pos);
+        let jump = self.interp.leaps(now, pos, self.brain.reached(pos));
         // (The zone put it back: it is calm, at home, and came a long way at once.)
         out.returned = !out.respawned
             && self.brain.alive()

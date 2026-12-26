@@ -81,6 +81,9 @@ sim.states(full) -> Vec<EntityState> ; sim.kept() -> Kept   // snapshot; what th
   the server's place of 100 ms ago or more (`InterpBuffer`). A round trip shifts both alike. A warning that had to be sent again comes late, and its strike
   would come early: so a strike or a shot waits until the wind-up and a little more (`LEAD`) have passed since the warning was seen (`logic/warned.rs`).
   That holds for everybody, the host too, and rests on the zone never striking before its own warning is over (a test in `enemy_ai/tests.rs`).
+- **Set down or running**: a foe that changes places in a fight, or is put back at home, is there at once; one that runs never hops, however late its
+  snapshot. No message says which it was: what the foe does there tells how far it can have come by itself (`EnemyBrain::reached`, `InterpBuffer::leaps`).
+  One nobody told of for more than a second (it was out of range) is where it is.
 - **Losing the connection**: a local simulation starts from what is on the screen (foes, shots in the air, trial, event, gates, scaling) and is given
   our own unanswered hits. Coming back drops it.
 - **Alone**: the simulation's states are shown as they are, without the 100 ms of interpolation.

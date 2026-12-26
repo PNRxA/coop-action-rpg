@@ -837,6 +837,20 @@ pub fn burst(b: &EnemyBrain, feet: V2) -> Option<(V2, f32)> {
     Some((middle(b, feet), r))
 }
 
+/// See [`EnemyBrain::reached`]: of those whose own thing sets them down somewhere else.
+pub(super) fn reached(b: &EnemyBrain) -> Option<(f32, f32)> {
+    let own = b.n == AttackId::Own && matches!(b.mode, Mode::Attack | Mode::Recover);
+    match b.def.own() {
+        // They stand still from its wind-up to its end.
+        Own::Mirrors | Own::Statues if engaged(b) && own => Some((8.0, 0.0)),
+        // It steps up to somebody out of a walk.
+        Own::Dark if own_early::dark_left(b) > 0.0 && b.mode == Mode::Chase => {
+            Some((8.0, b.chase_speed() * b.speed_mul()))
+        }
+        _ => None,
+    }
+}
+
 pub fn middle(b: &EnemyBrain, feet: V2) -> V2 {
     feet - V2::new(0.0, b.def.size[1] * 0.5)
 }
