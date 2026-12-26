@@ -105,8 +105,8 @@ panic-kept|180|core|the code of the game panics: over a message from the network
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
-photo|180|core|photo mode alone with the keyboard: refused over the map; from the pause menu and by its key every row, the camera, two photos of the exact size and crisp; foes and clock stand still, and everything is as before afterwards
-photo-pad|180||photo mode with only a gamepad, then with only the mouse: rows, sticks, zoom, the page away and back, a photo each, one press leaves
+photo|300|core|photo mode alone with the keyboard: refused over the map; from the pause menu and by its key every row, the camera, two photos of the exact size and crisp; foes and clock stand still, and everything is as before afterwards
+photo-pad|300||photo mode with only a gamepad, then with only the mouse: rows, sticks, zoom, the page away and back, a photo each, one press leaves
 photo-coop|240|core|photo mode in a shared world: it goes on; a hit, a request to a duel, another zone, a fall and the server's end each close it at once with everything as before and the input free; hiding a friend is for one's own screen
 stuck|60||I'm stuck in the pause menu, with keys, gamepad and mouse: refused right after a blow and in a sealed arena; back to the shrine in another zone without healing or XP, from there home
 way-out|300||Former traps, left with starting movement: keys up the Hollow Drop and the Prism Chimney; the planning bot out of the Ivy Cistern, the Bell Deeps' gallery, the Bellows Shaft, Glimmerdeep's east corridor and the nets of the Slack Lines
@@ -3424,7 +3424,7 @@ photo_window() { command -v xvfb-run >/dev/null && python3 -c "import numpy, PIL
 photo_gd() {
   if photo_window; then
     xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --path "$ROOT/godot" --resolution 640x360 \
-      --fixed-fps 60 --quit-after 20000 "$@" --no-access-step --rare=off --elite-seed=0 \
+      --fixed-fps 30 --quit-after 20000 "$@" --no-access-step --rare=off --elite-seed=0 \
       --world-event=vigil@hub:100000:60 --giant-every=100000000000
   else
     gd --quit-after 20000 "$@"

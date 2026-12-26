@@ -88,7 +88,7 @@ pub fn write_png(to: impl Write, rgb: &[u8], w: u32, h: u32, times: u32) -> Resu
     let mut line = Vec::with_capacity((w * times * 3) as usize);
     for row in rgb.chunks_exact((w * 3) as usize) {
         line.clear();
-        for px in row.chunks_exact(3) {
+        for px in row.as_chunks::<3>().0 {
             for _ in 0..times {
                 line.extend_from_slice(px);
             }
