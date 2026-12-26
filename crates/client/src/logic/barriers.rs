@@ -8,7 +8,7 @@
 //! - the body is one 10x26 box (`nodes/player.rs`), and every way to move (run, dash, lunge,
 //!   blink, knockback, reel, plunge) collides with rock and closed gates;
 //! - a closed gate is only as tall as its collision box in `props.json`, less than its three cells;
-//! - secret walls are air. One-way platforms, conveyors, crumbles, moving platforms and
+//! - secret walls are air. One-way platforms, conveyors, crumbles, dust, moving platforms and
 //!   breakables are taken as air too, which can only find more ways, never fewer;
 //! - rock and gates sit on even pixels and are far thicker than the 2 px lattice step.
 //!

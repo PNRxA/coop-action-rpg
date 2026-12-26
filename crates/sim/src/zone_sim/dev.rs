@@ -94,6 +94,7 @@ impl ZoneSim {
                 let (levers, gates) = self.gates_open_all();
                 Ok(format!("{levers} lever(s) pulled, {gates} gate(s) opened"))
             }
+            "cap" => self.dev_cap(by, args),
             "event" => self.event_dev(by, args),
             "giant" => self.giant_dev(args),
             "trial_rules" => self.trial_dev(by, args),
@@ -288,6 +289,20 @@ impl ZoneSim {
         // A real hit starts it: cues, banners and everyone's health bar follow.
         self.strike_plain(by, id, 1, V2::ZERO);
         Ok(format!("{name}: phase {n} of {phases}"))
+    }
+
+    /// `cap [blows]`: on the wakelamp nearest to them.
+    fn dev_cap(&mut self, by: PlayerId, args: &[&str]) -> Answer {
+        let blows = num(args, 0, 1.0, 9.0)?.unwrap_or(3.0) as u8;
+        let at = self.dev_at(by);
+        let lamps = self.daylight().lamps().iter().enumerate();
+        let near = lamps.min_by(|a, b| {
+            let far = |l: &crate::daylight::Lamp| (l.at - at).length();
+            far(a.1).total_cmp(&far(b.1))
+        });
+        let i = near.ok_or("cap: there is no wakelamp here")?.0;
+        self.lamp_cap(i, 14.0, blows);
+        Ok(format!("a cap on it: {blows} blow(s)"))
     }
 
     /// Before the foes move.
