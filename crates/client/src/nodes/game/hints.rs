@@ -200,6 +200,15 @@ impl Game {
         if s.interact.of(Source::Trial).is_some() {
             due.push("trial_lantern");
         }
+        if prompt.contains("the Low Line") || s.giant.here() && prompt.contains("the bell") {
+            due.push("giant");
+        }
+        if prompt.contains("to the Low Lamp") {
+            due.push("giant_light");
+        }
+        if prompt.contains("turn the winch") {
+            due.push("giant_winch");
+        }
         if prompt.contains("lodging door") || prompt.contains("furnishing cart") {
             due.push("lodging");
         }
@@ -247,6 +256,9 @@ impl Game {
             "mirror" => any(&[self.dressing_is_open()]),
             "sounding" => any(&[s.zone.titled_menu_open()]),
             "trials" => any(&[s.zone.titled_menu_open(), s.trials.room.is_some()]),
+            "giant" => any(&[s.zone.titled_menu_open(), s.giant.fights()]),
+            "giant_light" => any(&[s.giant.carried_by(s.me()).is_some()]),
+            "giant_winch" => any(&[s.giant.turning.is_some()]),
             "trial_lantern" => any(&[s.trials.carrying(s.my_id)]),
             "world_event" => any(&[s.coop.wev.running_here(), s.coop.window.is_some()]),
             "player_near" => any(&[

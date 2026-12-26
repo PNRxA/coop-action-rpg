@@ -67,6 +67,12 @@ pub(super) const COMMANDS: &[Command] = &[
             .more("One of the biome's, or the one named; any other rare foe here is an ordinary one again.")
             .examples(&["rare", "rare cutpurse"]),
     ),
+    Command::zone(
+        Spec::new("giant", Section::World, "Old Fathom, at the Lowest Landing")
+            .args(&[req("what", Kind::Word(&["call", "now", "next", "flare", "out"]))])
+            .more("call: it is on its way; now: it is here; next: what holds in this part comes undone; flare: the Low Lamp flares; out: the lamp goes out. (To go there: tp lowest_landing.)")
+            .examples(&["giant now", "giant next"]),
+    ),
     Command::session(
         Spec::new("freeze", Section::World, "Enemies stand still, or move again")
             .args(&[opt("on", Kind::OnOff)])

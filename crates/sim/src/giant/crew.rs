@@ -92,7 +92,7 @@ pub fn need(crew: f32) -> u8 {
 
 /// Seconds between two lanterns that drop by themselves, and how many lie about at once.
 pub fn lantern_every(crew: f32) -> f32 {
-    (13.0 / (1.0 + 0.3 * (crew - 1.0).max(0.0))).max(3.6)
+    (20.0 / (1.0 + 0.5 * (crew - 1.0).max(0.0))).max(3.6)
 }
 
 pub fn lanterns_at_once(crew: f32) -> usize {

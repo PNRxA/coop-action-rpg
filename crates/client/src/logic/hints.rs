@@ -227,6 +227,27 @@ pub const HINTS: &[Hint] = &[
         true,
     ),
     h(
+        "giant",
+        "Together",
+        "Old Fathom",
+        "{move_up} at the bell of the Lowest Landing calls it. Undo what it holds on by; mind the marks on the floor. Whoever falls is up again at the shrine in a moment.",
+        true,
+    ),
+    h(
+        "giant_light",
+        "Together",
+        "The Low Lamp",
+        "{move_up} picks up a lost lantern: carry it to the Low Lamp. Enough of them and it flares, and all of Old Fathom lies open. If the lamp goes out, it leaves.",
+        true,
+    ),
+    h(
+        "giant_winch",
+        "Together",
+        "The winches",
+        "{move_up} at a winch takes hold, and you turn it until you move. Others keep the ravels off you.",
+        true,
+    ),
+    h(
         "lodging",
         "World",
         "Your lodging",

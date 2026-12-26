@@ -217,11 +217,11 @@ gone-trial|300||Gloam Crossing with three: the bearer's client dies (the lantern
 trials-eight|300||eight players start the Tethered Hall together: tethers of four, all eight see it start and finish
 trials-pilot-lantern|420||Gloam Crossing with two human-like pilots (real keys, real damage, no teamwork): the gloom bites whoever leaves the light, hits on the bearer dim the flame on both clients, no trade prompt mid-run
 trials-week|150||trials solo: the week turns while the featured trial runs; the bonus it began with is still paid
-giant-solo|300|core|Old Fathom alone, from Riggers' Rest: down the Low Line, called for 400 coins, fought by a bot through all three parts and seen off; paid once with the first three gifts, up again to where it came from; the next one the same day pays little
+giant-solo|420|core|Old Fathom alone, from Riggers' Rest: down the Low Line, called for 400 coins, fought by a bot through all three parts and seen off; paid once with the first three gifts, up again to where it came from; the next one the same day pays little
 giant-clock|180||Old Fathom comes by the clock: horns before it to whoever is far enough, none to a beginner; it waits for somebody and comes up when one goes down
-giant-coop|420||Old Fathom with three: called by one, the world hears of it; a second is there from the start, a third comes in late and finds it as it stands; one's game dies and is back in the same fight; everybody is paid once
+giant-coop|600||Old Fathom with three: called by one, the world hears of it; a second is there from the start, a third comes in late and finds it as it stands; one's game dies and is back in the same fight; everybody is paid once
 giant-fall|240||everybody falls: Old Fathom withdraws, nobody loses coins, all stand at the landing's shrine within seconds, and the next call is free
-giant-lost|300|core|the server dies in the middle of the fight with Old Fathom: it goes on in the game from where it stood, and pays once
+giant-lost|420|core|the server dies in the middle of the fight with Old Fathom: it goes on in the game from where it stood, and pays once
 giant-broken|300||the landing breaks in the middle of the fight: once, and the fight goes on; for good, and both are told, the caller has the next one free, and it can be called again
 giant-crowd|180||thirty at the landing at once: nobody is thrown out, and what the server needs for it
 trials-abandon|180||a run everyone left mid-way, entered again by its id while the relay remembers it: no stale lobby, back to the Trial Gate
@@ -2815,7 +2815,7 @@ giant_won() { # log times
 
 stage_giant-solo() {
   local L="$D/solo.log"
-  gd --quit-after 40000 -- --solo --zone=riggers_rest --giant-bot --giant-go=1 --giant-call --giant-again --giant-in=2 --giant-hold=0.15 \
+  gd --quit-after 70000 -- --solo --zone=riggers_rest --giant-bot --giant-go=1 --giant-call --giant-again --giant-in=2 --giant-hold=0.1 \
     --giant-level=66 --giant-coins=1000 --invulnerable --giant-fights=2 --profile=giant-solo >"$L" 2>&1
   grep -q "\[zone\] entered lowest_landing from riggers_rest" "$L" || fail "never came down"
   grep -q "\[giant\] called for 400 coins" "$L" || fail "the call was not paid"
@@ -2890,10 +2890,10 @@ stage_giant-fall() {
 }
 
 stage_giant-lost() {
-  SIM="--giant-in=2 --giant-hold=0.3" start_server
+  SIM="--giant-in=2 --giant-hold=0.1" start_server
   local L="$D/a.log" A was
   gd --quit-after 200000 -- --connect="$URL" --world=glost --zone=lowest_landing --name=Alpha --giant-bot --giant-call --giant-coins=1000 --giant-beaten --giant-level=66 \
-    --giant-in=2 --giant-hold=0.3 --invulnerable --profile=glost-a >"$L" 2>&1 &
+    --giant-in=2 --giant-hold=0.1 --invulnerable --profile=glost-a >"$L" 2>&1 &
   A=$!
   wait_log "$L" "\[giant\] .* -> Haul " 900 || fail "no second part while online"
   sleep 1
@@ -2919,7 +2919,7 @@ stage_giant-broken() {
   B=$!
   wait_log "$D/a.log" "\[giant\] .* -> Hands " 400 || fail "no fight"
   id=$(grep -oE "\-> Hands fight=[0-9]+" "$D/a.log" | grep -oE "[0-9]+$" | head -1)
-  wait_log "$D/server.log" "panicked\|broke" 300 || fail "the zone never broke"
+  wait_log "$D/server.log" "a zone panicked" 300 || fail "the zone never broke"
   sleep 6
   grep "\[giant\] the landing: .* fight $id" "$D/server.log" | grep -vq Calm || fail "the fight did not go on"
   ! grep -q "Hands -> Calm" "$D/a.log" || fail "Alpha saw it end"

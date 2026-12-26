@@ -132,8 +132,8 @@ pub struct Fight {
     dice: u32,
     /// Its warnings take so much longer (an option of whoever is alone here).
     pub windups: f32,
-    /// How much faster its winches go (tests).
-    pub winches: f32,
+    /// How much lighter it is to undo: 1, but in tests that can't wait.
+    pub light: f32,
 }
 
 fn low(up: f32) -> bool {
@@ -181,7 +181,7 @@ impl Fight {
             last: [None; 2],
             dice: seed | 1,
             windups: 1.0,
-            winches: 1.0,
+            light: 1.0,
             s,
             g,
         }
@@ -635,7 +635,7 @@ impl Fight {
             };
             pace.was = left;
             pace.rate += (took / dt - pace.rate) * (dt / RATE_WINDOW).min(1.0);
-            self.gives[p as usize] = crew::giving(p, pace.rate / tired, dazzled) * tired;
+            self.gives[p as usize] = crew::giving(p, pace.rate / tired / self.light, dazzled) * tired;
         }
     }
 
@@ -706,7 +706,7 @@ impl Fight {
             }
             let n = self.turns.iter().filter(|(_, s)| *s == side).count() as u8;
             let turns =
-                crew::turners(n) * 100.0 / crew::winch_secs(self.crew) * tired * self.winches;
+                crew::turners(n) * 100.0 / crew::winch_secs(self.crew) * tired * self.light;
             // (It runs back slowly, but not past a quarter it had reached: a pawl holds there.)
             let pawl = (was / 25.0).floor() * 25.0;
             let now = if n > 0 {

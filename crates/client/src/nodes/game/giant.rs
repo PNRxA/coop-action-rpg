@@ -43,6 +43,8 @@ const WAVE: f32 = 185.0;
 const OWN_SHOTS: PlayerId = PlayerId(u32::MAX - 7);
 /// Whoever has levelled the Great Balance can call it.
 pub(super) const GATE_BOSS: &str = "counterpoise";
+/// A character that isn't that far is paid as at most so many levels above its own.
+const ALONG: u16 = 15;
 /// Where the Low Line hangs.
 pub(super) const TOP: &str = "riggers_rest";
 
@@ -997,7 +999,8 @@ impl Game {
             won,
             secs: was.secs,
             hold: was.hold,
-            level: crate::logic::dusk::foe_level(ZONE),
+            // (Whoever was brought along by friends is paid as somebody a little further than they are.)
+            level: crate::logic::dusk::foe_level(ZONE).min(self.character.combat_level() + ALONG),
         };
         // (An end is what the caller paid for.)
         self.character.giant.credit = false;
