@@ -74,7 +74,7 @@ when the mouse moves (the camera follows the cursor, so a resting mouse never pu
   A room at the budget stays inside the performance budgets (perf scene `lodge-full`, below).
 - You can place as many of a piece as you own (up to 9 of each).
 
-## Furnishings (94)
+## Furnishings (96)
 
 | Source | Count | How |
 | --- | --- | --- |
@@ -85,12 +85,13 @@ when the mouse moves (the camera follows the cursor, so a resting mouse never pu
 | The trial shop (seals) | 4 | sold at Bram's cart for trial seals (20-40) |
 | The challenges' shelf (glints) | 2 | the Almanac Board (90) and the Jar of Glints (70), bought with glints |
 | [Deeds](DEEDS.md) | 1 | Five Lantern Pegs, for 25 finished deeds |
+| [Old Fathom](OLD_FATHOM.md#rewards) | 2 | the Thumbprint with the first win ever, the Lost Door with a later one |
 | Bosses | 5 | the first victory over the Lantern Colossus, the Kilnwraith, the Soughmother, the Falselight, the Counterpoise |
 | World events | 3 | the first Lantern Vigil, Elite Hunt and Glowfall completed |
 | The Sounding | 3 | fathoms 5, 10 and 15 |
 | Your instruments | 6 | a stand for each instrument you own, as soon as you own it ([INSTRUMENTS.md](INSTRUMENTS.md)) |
 
-Earned pieces (quest, boss, event, depth, instrument) are granted by rule from the save every couple of
+Earned pieces (quest, boss, event, depth, instrument, Old Fathom) are granted by rule from the save every couple of
 seconds, once each (`LodgingSave::claimed`), so a character from before lodgings gets what it
 already earned the first time it plays.
 
