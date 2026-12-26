@@ -156,10 +156,33 @@ pub struct HollowBounds {
     pull: f32,
     /// A boss's: which way each side pulls.
     tilt: Option<Tilt>,
+    /// The two sides run into each other over so many px, if they do (the landing: its middle is a face).
+    soft: Option<f32>,
     /// Trembling: the step of it (0: still, [`TURNING`]: about to turn, without trembling).
     shake: i64,
     /// High contrast: a brighter, thicker edge.
     clear: bool,
+}
+
+/// `r`, beside the line at `x`, in upright pieces: how much each has of what lies `over` px away from the line.
+fn fading(r: Rect, x: f32, over: f32, mut each: impl FnMut(Rect, f32)) {
+    const STEP: f32 = 8.0;
+    let (from, to) = (r.pos.x, r.pos.x + r.size.x);
+    let mut at = from;
+    while at < to {
+        // (All that is far enough away is one piece.)
+        let end = if at >= x + over {
+            to
+        } else if at < x - over {
+            (x - over).min(to)
+        } else {
+            (((at / STEP).floor() + 1.0) * STEP).min(to)
+        };
+        let k = (((at + end) / 2.0 - x).abs() / over).min(1.0);
+        let part = Rect::new(at, r.pos.y, end - at, r.size.y);
+        each(part, k * k * (3.0 - 2.0 * k));
+        at = end;
+    }
 }
 
 /// About to turn, for whoever wants nothing to shiver: the edge stands thick and bright.
@@ -171,6 +194,7 @@ impl INode2D for HollowBounds {
         let runs = std::mem::take(&mut self.runs);
         let dots = std::mem::take(&mut self.dots);
         let (shake, pull, tilt, clear) = (self.shake, self.pull, self.tilt, self.clear);
+        let soft = self.soft;
         let thick = f32::from(clear || shake == TURNING);
         let pull_at = |x: f32| tilt.map_or(pull, |t| pull_of(t.weight_at(x)));
         let mut b = self.base_mut();
@@ -186,7 +210,12 @@ impl INode2D for HollowBounds {
         for r in &runs {
             // (A tipped arena is dark on its heavy side only, from the boss's feet on.)
             match tilt {
-                Some(t) => t.cut(*r).for_each(|(part, w)| veil(&part, pull_of(w))),
+                Some(t) => t.cut(*r).for_each(|(part, w)| match soft {
+                    Some(over) => {
+                        fading(part, t.x, over, |part, k| veil(&part, pull_of(w) * k));
+                    }
+                    None => veil(&part, pull_of(w)),
+                }),
                 None => veil(r, pull),
             }
         }
@@ -312,6 +341,7 @@ impl HollowBody {
                 bounds.set_z_index(z::DECOR + 1);
                 {
                     let mut b = bounds.bind_mut();
+                    b.soft = coop_sim::giant::is_landing(&zone.id).then_some(220.0);
                     b.runs = ground.runs();
                     b.dots = ground.dots(hollow.area);
                 }
@@ -448,6 +478,22 @@ impl HollowBody {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_sides_of_the_landing_run_into_each_other() {
+        let mut parts = Vec::new();
+        fading(Rect::new(500.0, 0.0, 900.0, 16.0), 500.0, 220.0, |r, k| {
+            parts.push((r, k));
+        });
+        assert_eq!(parts[0].0.pos.x, 500.0);
+        assert!(parts[0].1 < 0.01 && parts.last().unwrap().1 == 1.0);
+        for w in parts.windows(2) {
+            assert_eq!(w[0].0.pos.x + w[0].0.size.x, w[1].0.pos.x);
+            assert!((0.0..0.08).contains(&(w[1].1 - w[0].1)));
+        }
+        let wide: f32 = parts.iter().map(|p| p.0.size.x).sum();
+        assert_eq!(wide, 900.0);
+    }
 
     #[test]
     fn the_edge_runs_through_the_open_only() {

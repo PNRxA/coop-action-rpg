@@ -1274,7 +1274,7 @@ impl GiantView {
             )
             .flicker(0.05)
             .tier(0)
-            .halo(if flare { 0.45 } else { 0.3 }),
+            .halo(if flare { 0.22 } else { 0.2 }),
         );
         // What it puts down shines for a moment.
         let right = &s.hands[1];

@@ -205,7 +205,7 @@ pub fn giant_material() -> Gd<ShaderMaterial> {
         m.borrow_mut()
             .get_or_insert_with(|| {
                 let mut m = super::fx::shader_material("res://shaders/soft_light.gdshader");
-                m.set_shader_parameter("most", &0.8f32.to_variant());
+                m.set_shader_parameter("most", &0.42f32.to_variant());
                 m
             })
             .clone()
