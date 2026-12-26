@@ -1035,6 +1035,32 @@ impl Lighting {
         }
     }
 
+    /// A photo shows the cells of `veil` as rock: no light from in there, and the air as it is in rock.
+    /// `walls`: the zone's secret ones, and the cells drawn in front. `None`: the zone is as it is again.
+    pub fn set_veil(
+        &mut self,
+        zone: &ZoneDef,
+        walls: Vec<Vec<(i32, i32)>>,
+        veil: Option<std::rc::Rc<std::collections::HashSet<(i32, i32)>>>,
+    ) {
+        if self.veil.is_none() && veil.is_none() {
+            return;
+        }
+        if let Some(a) = &mut self.air {
+            let zone = match &veil {
+                Some(v) => zone.with_rock(v),
+                None => zone.clone(),
+            };
+            a.set_zone(zone, walls);
+        }
+        self.veil = veil;
+    }
+
+    /// Where the air's node is among the zone's, if there is air.
+    pub fn air_place(&self) -> Option<i32> {
+        self.air.as_ref().map(super::atmosphere::Air::place)
+    }
+
     /// How the far scenery looks through the air, and the air's clock.
     pub fn haze(&self) -> (super::atmosphere::Haze, f32) {
         self.air
