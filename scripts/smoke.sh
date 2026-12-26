@@ -217,6 +217,13 @@ gone-trial|300||Gloam Crossing with three: the bearer's client dies (the lantern
 trials-eight|300||eight players start the Tethered Hall together: tethers of four, all eight see it start and finish
 trials-pilot-lantern|420||Gloam Crossing with two human-like pilots (real keys, real damage, no teamwork): the gloom bites whoever leaves the light, hits on the bearer dim the flame on both clients, no trade prompt mid-run
 trials-week|150||trials solo: the week turns while the featured trial runs; the bonus it began with is still paid
+giant-solo|300|core|Old Fathom alone, from Riggers' Rest: down the Low Line, called for 400 coins, fought by a bot through all three parts and seen off; paid once with the first three gifts, up again to where it came from; the next one the same day pays little
+giant-clock|180||Old Fathom comes by the clock: horns before it to whoever is far enough, none to a beginner; it waits for somebody and comes up when one goes down
+giant-coop|420||Old Fathom with three: called by one, the world hears of it; a second is there from the start, a third comes in late and finds it as it stands; one's game dies and is back in the same fight; everybody is paid once
+giant-fall|240||everybody falls: Old Fathom withdraws, nobody loses coins, all stand at the landing's shrine within seconds, and the next call is free
+giant-lost|300|core|the server dies in the middle of the fight with Old Fathom: it goes on in the game from where it stood, and pays once
+giant-broken|300||the landing breaks in the middle of the fight: once, and the fight goes on; for good, and both are told, the caller has the next one free, and it can be called again
+giant-crowd|180||thirty at the landing at once: nobody is thrown out, and what the server needs for it
 trials-abandon|180||a run everyone left mid-way, entered again by its id while the relay remembers it: no stale lobby, back to the Trial Gate
 critical-path|7200|nightly measure|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Long Plumb swept for 4 min, the five bosses fought to the end, in the gear one finds and, after 25 minutes without a win, in forged gear as a player would who went to the forge; prints downs per zone (difficulty spikes) and who needed the forge; fails on a zone that can't be played or a boss that isn't beaten in forged gear either
 lodge-solo|90|core|lodgings solo: the hub door into your own room, a sparse room bought and placed through the room rules; after a restart the room is the same (hash); Odile's quest counts it and pays its five furnishings
@@ -2797,6 +2804,148 @@ stage_trials-eight() {
     no_errors "$D/p$i.log" || fail "errors in P$i"
   done
   echo "   $(grep -o "result [^ ]* rank=[A-Za-z]* score=[0-9]* time=[0-9.]*" "$D/p1.log")"
+}
+
+# Old Fathom (docs/OLD_FATHOM.md). --giant-bot fights it by a player's own input, --giant-go goes down the Low Line,
+# --giant-call calls it, --giant-wait=N rings the bell with so many there (game/giant_bot.rs). --giant-in=S: it comes S seconds after a
+# call; --giant-hold=X: its hold is so much weaker.
+giant_won() { # log times
+  [ "$(grep -c "\[giant\] settled .*won=true .*paid=true" "$1")" = "${2:-1}" ] || { grep "\[giant\]" "$1" | grep -v status | tail -8; return 1; }
+}
+
+stage_giant-solo() {
+  local L="$D/solo.log"
+  gd --quit-after 40000 -- --solo --zone=riggers_rest --giant-bot --giant-go=1 --giant-call --giant-again --giant-in=2 --giant-hold=0.15 \
+    --giant-level=66 --giant-coins=1000 --invulnerable --giant-fights=2 --profile=giant-solo >"$L" 2>&1
+  grep -q "\[zone\] entered lowest_landing from riggers_rest" "$L" || fail "never came down"
+  grep -q "\[giant\] called for 400 coins" "$L" || fail "the call was not paid"
+  for p in Rising Hands Haul Over LetsGo; do grep -q "\[giant\] .* -> $p fight=" "$L" || fail "no $p"; done
+  giant_won "$L" 2 || fail "not two fights won and paid"
+  [ "$(grep -c "\[giant\] pays .*first_ever=true first_today=true" "$L")" = 1 ] || fail "the first win did not pay as the first"
+  grep -q "\[giant\] pays .*Title, Thumbprint, DeepPockets" "$L" || fail "the first gifts are missing"
+  grep -q "\[giant\] pays .*gifts=\[\] first_ever=false first_today=false" "$L" || fail "the second win of the day paid like the first"
+  grep -q "\[zone\] entered riggers_rest from lowest_landing" "$L" || fail "did not get up again"
+  no_errors "$L" || fail "errors"
+}
+
+stage_giant-clock() {
+  local L="$D/far.log" N="$D/new.log"
+  gd --quit-after 12000 -- --solo --zone=hub --giant-every=120 --giant-bot --giant-go=100 --giant-hold=0.15 --giant-level=66 --giant-beaten --giant-off=5 \
+    --invulnerable --profile=giant-clk >"$L" 2>&1 &
+  local A=$!
+  gd --quit-after 7400 -- --solo --zone=hub --giant-every=120 --bot --route= --profile=giant-new >"$N" 2>&1
+  wait "$A"
+  grep -qE "\[giant\] clock: slot [0-9]+ In\([0-9]+\)" "$L" || fail "no horn before it"
+  grep -qE "\[giant\] clock: slot [0-9]+ Here\([0-9]+\)" "$L" || fail "nobody said that it waits"
+  grep -q "\[giant\] fight [0-9]*: it comes, by the clock" "$L" || fail "it did not come by the clock"
+  ! grep -q "\[giant\] clock:" "$N" || fail "a beginner was told"
+  no_errors "$L" && no_errors "$N" || fail "errors"
+}
+
+stage_giant-coop() {
+  SIM="--giant-in=100 --giant-hold=0.5" start_server
+  local C=(--connect="$URL" --world=giant --giant-bot --giant-level=66 --invulnerable) A B X id
+  gd --quit-after 90000 -- "${C[@]}" --zone=lowest_landing --name=Alpha --giant-coins=1000 --giant-beaten --giant-call --giant-wait=2 --profile=giant-a >"$D/a.log" 2>&1 &
+  A=$!
+  gd --quit-after 90000 -- "${C[@]}" --zone=hub --giant-beaten --name=Gamma --giant-go=1000 --giant-go-when="$D/go" --profile=giant-c >"$D/c.log" 2>&1 &
+  X=$!
+  wait_log "$D/a.log" "\[giant\] called for 400 coins" 300 || fail "Alpha did not call it"
+  wait_log "$D/c.log" "\[giant\] notice Coming" 100 || fail "Gamma heard nothing of it in the hub"
+  gd --quit-after 90000 -- "${C[@]}" --zone=lowest_landing --name=Bravo --giant-leave=25 --profile=giant-b >"$D/b.log" 2>&1 &
+  B=$!
+  wait_log "$D/server.log" "\[giant\] the bell: it comes now" 300 || fail "nobody rang"
+  wait_log "$D/a.log" "\[giant\] .* -> Hands " 300 || fail "no fight"
+  id=$(grep -oE "\-> Hands fight=[0-9]+" "$D/a.log" | grep -oE "[0-9]+$")
+  touch "$D/go"
+  wait_log "$D/c.log" "\[giant\] state Hands .*fight=$id" 300 || fail "Gamma does not find it as it stands"
+  wait_log "$D/b.log" "bot: this game ends here" 400 || fail "Bravo is still there"
+  wait "$B" 2>/dev/null
+  gd --quit-after 90000 -- "${C[@]}" --zone=lowest_landing --name=Bravo --profile=giant-b >"$D/b2.log" 2>&1 &
+  B=$!
+  wait_log "$D/b2.log" "\[giant\] state [A-Za-z]* .*fight=$id" 300 || fail "Bravo is not back in the same fight"
+  for l in a b2 c; do wait_log "$D/$l.log" "\[giant\] settled fight=$id won=true" 1500 || { grep "\[giant\] status" "$D/server.log" | tail -2; fail "$l: not won"; }; done
+  sleep 2
+  for p in "$A" "$B" "$X"; do stop_client "$p"; done
+  for l in a b2 c; do giant_won "$D/$l.log" || fail "$l was not paid once"; no_errors "$D/$l.log" || fail "errors in $l"; done
+  # Its hold never jumps, whoever comes and goes.
+  grep -oE "\[giant\] status [A-Za-z]+ .*hold=[0-9]+%" "$D/server.log" | grep -oE "[0-9]+%" | tr -d % |
+    awk '{ if (NR > 1 && $1 > last + 1) { print "its hold went from " last " to " $1; bad = 1 } last = $1 } END { exit bad }' || fail "its hold jumped"
+  echo "   $(grep "\[giant\] settled" "$D/a.log" | cut -c1-150)"
+}
+
+stage_giant-fall() {
+  SIM="--giant-in=2" start_server
+  local C=(--connect="$URL" --world=gfall --zone=lowest_landing --giant-bot --giant-lie --max-hp=20) A B l
+  gd --quit-after 60000 -- "${C[@]}" --name=Alpha --giant-coins=1000 --giant-beaten --giant-call --giant-again --profile=gfall-a >"$D/a.log" 2>&1 &
+  A=$!
+  gd --quit-after 60000 -- "${C[@]}" --name=Bravo --giant-coins=500 --profile=gfall-b >"$D/b.log" 2>&1 &
+  B=$!
+  for l in a b; do wait_log "$D/$l.log" "\[giant\] settled .*won=false" 900 || fail "$l: it never went"; done
+  wait_count "$D/a.log" "\[giant\] called for 0 coins" 1 300 || fail "the next call was not free"
+  stop_client "$A"; stop_client "$B"
+  grep -qE "\[giant\] it goes: (nobody stands|the lamp is out)" "$D/server.log" || fail "it went for another reason"
+  grep -q "\[giant\] up again at the shrine" "$D/b.log" || fail "Bravo never got up"
+  ! grep -h "Dropped .* coins" "$D/a.log" "$D/b.log" || fail "a fall cost coins"
+  for l in a b; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_giant-lost() {
+  SIM="--giant-in=2 --giant-hold=0.3" start_server
+  local L="$D/a.log" A was
+  gd --quit-after 200000 -- --connect="$URL" --world=glost --zone=lowest_landing --name=Alpha --giant-bot --giant-call --giant-coins=1000 --giant-beaten --giant-level=66 \
+    --giant-in=2 --giant-hold=0.3 --invulnerable --profile=glost-a >"$L" 2>&1 &
+  A=$!
+  wait_log "$L" "\[giant\] .* -> Haul " 900 || fail "no second part while online"
+  sleep 1
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  wait_log "$L" "\[zone\] goes on here" 200 || fail "the zone did not go on"
+  wait_log "$L" "\[giant\] settled .*won=true" 900 || fail "the fight never came to its end"
+  sleep 2
+  stop_client "$A"
+  giant_won "$L" || fail "not paid once"
+  [ "$(grep -c "\[giant\] .* -> Hands " "$L")" = 1 ] || fail "the fight began anew"
+  was=$(grep -oE "\-> [A-Za-z]+ fight=[0-9]+" "$L" | grep -v "fight=0" | grep -oE "[0-9]+$" | sort -u | wc -l)
+  [ "$was" = 1 ] || fail "$was fights instead of one"
+  no_errors "$L" || fail "errors"
+}
+
+stage_giant-broken() {
+  # (It breaks once and goes on; much later it breaks for good.)
+  SIM="--giant-in=2 --trip=lowest_landing:25:1" start_server --allow-dev
+  local C=(--connect="$URL" --world=gbroken --zone=lowest_landing --giant-bot --giant-level=66 --invulnerable) A B id
+  gd --quit-after 90000 -- "${C[@]}" --name=Alpha --giant-call --giant-again --giant-coins=1000 --giant-beaten --profile=gbr-a >"$D/a.log" 2>&1 &
+  A=$!
+  gd --quit-after 90000 -- "${C[@]}" --name=Bravo --profile=gbr-b >"$D/b.log" 2>&1 &
+  B=$!
+  wait_log "$D/a.log" "\[giant\] .* -> Hands " 400 || fail "no fight"
+  id=$(grep -oE "\-> Hands fight=[0-9]+" "$D/a.log" | grep -oE "[0-9]+$" | head -1)
+  wait_log "$D/server.log" "panicked\|broke" 300 || fail "the zone never broke"
+  sleep 6
+  grep "\[giant\] the landing: .* fight $id" "$D/server.log" | grep -vq Calm || fail "the fight did not go on"
+  ! grep -q "Hands -> Calm" "$D/a.log" || fail "Alpha saw it end"
+  stop_client "$A"; stop_client "$B"
+  kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  mv "$D/server.log" "$D/server1.log"; for l in a b; do no_errors "$D/$l.log" || fail "errors in $l"; mv "$D/$l.log" "$D/$l.1"; done
+  SIM="--giant-in=2 --trip=lowest_landing:25:4" start_server --allow-dev
+  C[1]=--world=gbroken2
+  gd --quit-after 90000 -- "${C[@]}" --name=Alpha --giant-call --giant-again --giant-coins=1000 --profile=gbr-a2 --giant-beaten >"$D/a.log" 2>&1 &
+  A=$!
+  gd --quit-after 90000 -- "${C[@]}" --name=Bravo --profile=gbr-b >"$D/b.log" 2>&1 &
+  B=$!
+  for l in a b; do wait_log "$D/$l.log" "The line went slack" 500 || fail "$l was not told"; done
+  wait_log "$D/a.log" "\[giant\] called for 0 coins" 300 || fail "the next call was not free"
+  wait_count "$D/a.log" "\[giant\] .* -> Hands " 2 300 || fail "it did not come again"
+  stop_client "$A"; stop_client "$B"
+  for l in a b; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_giant-crowd() {
+  SIM="--giant-in=1" start_server
+  local CROWD; crowd_bin
+  "$CROWD" "$URL" 30 40 "$SERVER_PID" zone=lowest_landing >"$D/crowd.txt" 2>&1 || fail "crowd benchmark failed"
+  sed 's/^/   /' "$D/crowd.txt"
+  grep -q "failures 0" "$D/crowd.txt" || fail "some could not stay"
+  grep -q "\[giant\] status Hands .*crew=[23][0-9]" "$D/server.log" || { grep "\[giant\]" "$D/server.log" | tail -4; fail "it did not fight thirty"; }
 }
 
 stage_trials-input() {

@@ -7,6 +7,8 @@
 //! - `--giant-bot[=0..1]` plays (how many of its blows it sees coming; 0.75 without a number).
 //! - `--giant-go[=SECS]` goes down the Low Line, SECS into the session. `--giant-call`: calls it. `--giant-wait=N`: rings the bell when
 //!   so many are here.
+//! - `--giant-coins=N`: so many coins; `--giant-beaten`: the Great Balance is level, so that it may be called. `--giant-fights=N`: after so
+//!   many it goes up the line again and quits. `--giant-go-when=FILE`: goes down once that file is there.
 //! - `--giant-level=N` `--giant-gear=forged|best`: the typical character of that level, in that gear.
 //! - `--giant-again`: goes on to the next fight. Without it the bot stops after the first.
 //! - `--giant-leave=SECS`: its game is gone SECS into the fight. `--giant-off=SECS`: it goes up the line then.
@@ -38,6 +40,8 @@ pub(in crate::nodes) struct GiantBot {
     idle: bool,
     lie: bool,
     quit: bool,
+    fights: u32,
+    when: Option<String>,
     shots: Option<String>,
     shot: std::collections::BTreeSet<String>,
     shot_t: f32,
@@ -76,6 +80,8 @@ impl GiantBot {
             idle: val("--giant-idle").is_some(),
             lie: val("--giant-lie").is_some(),
             quit: val("--giant-quit").is_some(),
+            fights: num("--giant-fights").map_or(0, |n| n as u32),
+            when: val("--giant-go-when"),
             shots: val("--giant-shots"),
             dice: std::process::id() | 1,
             ..Self::default()
@@ -118,6 +124,20 @@ impl Game {
         s.giant.bot.t += dt;
         let (t, done) = (s.giant.bot.t, s.giant.bot.done);
         if !s.giant.here() {
+            let due = s
+                .giant
+                .bot
+                .when
+                .as_ref()
+                .is_some_and(|f| std::path::Path::new(f).exists());
+            if due {
+                (s.giant.bot.when, s.giant.bot.go) = (None, Some(0.0));
+            }
+            if s.giant.bot.fights > 0 && done >= s.giant.bot.fights && !s.zone.fade_active() {
+                self.save_character_now();
+                self.base().get_tree().quit();
+                return;
+            }
             if let Some(at) = s.giant.bot.go
                 && t >= at
                 && !s.zone.fade_active()
@@ -145,6 +165,16 @@ impl Game {
             s.giant.bot.off = None;
             return self.giant_go_up(s);
         }
+        if s.giant.bot.fights > 0
+            && done >= s.giant.bot.fights
+            && s.giant.settled_now()
+            && stage == Stage::Calm
+        {
+            if !s.zone.fade_active() {
+                self.giant_go_up(s);
+            }
+            return;
+        }
         if s.giant.settled_now() && s.giant.bot.quit && stage != Stage::LetsGo {
             s.giant.bot.quit = false;
             self.save_character_now();
@@ -158,7 +188,9 @@ impl Game {
         s.giant.bot.think_t = 1.0;
         let here = s.remotes.len() + 1;
         match stage {
-            Stage::Calm if s.giant.bot.call && (done == 0 || s.giant.bot.again) => {
+            Stage::Calm
+                if s.giant.bot.call && s.giant.idle() && (done == 0 || s.giant.bot.again) =>
+            {
                 s.giant.bot.done += 1;
                 self.giant_menu_pick(s, Pick::Call);
             }
@@ -172,6 +204,13 @@ impl Game {
     /// `--giant-level=N`: the typical character of that level, `--giant-gear=forged|best`: in the best that is forged for it.
     pub(super) fn giant_preset(&mut self) {
         let arg = crate::nodes::arg_value;
+        if let Some(n) = arg("--giant-coins").and_then(|v| v.parse().ok()) {
+            self.character.coins = n;
+        }
+        if arg("--giant-beaten").is_some() {
+            let key = super::giant::GATE_BOSS.to_owned();
+            self.character.bosses_defeated.insert(key);
+        }
         let Some(level) = arg("--giant-level").and_then(|v| v.parse().ok()) else {
             return;
         };

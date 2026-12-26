@@ -87,7 +87,7 @@ pub const FLARE_GIVES: f32 = 25.0;
 
 /// Lanterns the lamp takes until it flares.
 pub fn need(crew: f32) -> u8 {
-    (2.0 + crew).round().clamp(3.0, 14.0) as u8
+    (3.0 + crew).round().clamp(4.0, 14.0) as u8
 }
 
 /// Seconds between two lanterns that drop by themselves, and how many lie about at once.
@@ -101,7 +101,7 @@ pub fn lanterns_at_once(crew: f32) -> usize {
 
 /// Ravels that are up at once.
 pub fn ravels(crew: f32) -> usize {
-    (2.0 + crew * 0.7).min(16.0) as usize
+    (0.4 + crew * 0.7).min(16.0) as usize
 }
 
 /// Seconds a winch takes with one at it who never lets go, and what more of them are worth.

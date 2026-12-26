@@ -234,6 +234,11 @@ fall back to the table above. Names must match the table.
   `meta.points` holds the sheet pixel of the eye: `eye`, `eye_tip` (with `_2`, `_3`), `eye_whirl_3`, `eye_rest`. The look:
   pewter, lead and night slate with plum shadows, one oxblood accent, primrose starlight; the glow overlay is exactly the
   tones in `dusk_foes_kit.GLOWING` (the starlight, and the lit edge of a Lacuna).
+- What can be struck of **Old Fathom** ([OLD_FATHOM.md](OLD_FATHOM.md), `tools/artgen/redraw/fathom_foes.py`): `fathom_knot` (64x64), `fathom_snag`
+  (64x80, drawn for the right temple: mirror it for the left), `fathom_keeping` (112x96), `fathom_line` (64x64), each with `idle`, `idle_2`,
+  `idle_1` (that many windings hold), `hurt`, `death`; and `ravel` (32x32: `idle`, `walk`, `windup`, `hurt`, `death`). Projectiles under
+  `fathom_knot`: `fathom_stone` (`fly`, `burst`), `fathom_wreck` (`fly` a chimney pot, `fly_2` a door, `fly_3` a tread, `burst`), `fathom_wave`
+  (ground: `shockwave`). The giant itself is no enemy sheet: see "The giant" below.
 - The **Kilnwraith** is drawn at boss scale: 96x96 cells, anchor (48, 95), same rows as above
   (`sprite_feet` [48, 95] in `godot/data/enemies.json`; its hurtbox there is 36x64).
 - **Emissive overlays**: `enemies.build` derives a `<kind>_glow.png` for every kind without a
@@ -369,6 +374,21 @@ fall back to the table above. Names must match the table.
   `reform`), `conveyor` (16x16 belt in the top half, `run`; flipped for left), decorative
   `furnace` (48x48), `anvil_stack`, `crucible`, `pipe_valve` (32x32) and `chain_hoist` (32x48,
   hangs from the ceiling: the top of the sheet is the top of its cell).
+
+## The giant (`assets/giant/`, `tools/artgen/giant_art.py`)
+
+Old Fathom ([OLD_FATHOM.md](OLD_FATHOM.md)) is a cut-out figure: every piece is a sheet of its own, set on whole pixels, never turned or scaled.
+The drawings are `tools/artgen/redraw/fathom_*.py`, the manifest is `giant/giant.json`:
+
+- `pieces`: `file`, `cell`, `anchor` (where the piece's point lies in its cell), `frames`, `cols`, `names`, `glow` (the starlight of it, drawn unlit, or null).
+- `points`: places on the head, counted from the point between its eyes (`chin` 105 px below); `walks`, the pale edges one can stand on, left end and width; `strands` of
+  the beard with what hangs in them (five frames each, blown aside by `drift`); `hands`, for every frame its sheet, the wrist, the way the forearm runs and where the knot
+  lies; `arm`, the drawn angles (clockwise, 0 = right) with their piece and frame, the lengths, and the steps in the sleeve.
+- `does` and `looks`: which frames belong to what a hand or the head does (`Does`, `Looks` in `crates/sim/src/giant/mod.rs`).
+
+The arm is set backwards: wrist, forearm (nearest drawn angle), elbow, upper arm, shoulder; what is left over lies in the dusk under the landing.
+Heights and widths belong to `crates/sim/src/giant/pose.rs`: change both. `verify.py` holds all of it under 20 MB of textures.
+Its props (`low_lamp`, `landing_winch`, `landing_bell`, `low_line`, `lost_lantern`) are in `props.json`; `ui/giant_marks.png` has two 16x16 signs, its hand and a lost lantern.
 
 ## Tiles (original suggestion)
 
