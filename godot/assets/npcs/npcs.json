@@ -337,6 +337,58 @@
       }
     }
   },
+  "nan": {
+    "sheet": "res://assets/npcs/nan.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      46
+    ],
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "talk": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      }
+    }
+  },
+  "whisk": {
+    "sheet": "res://assets/npcs/whisk.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      46
+    ],
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "talk": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      }
+    }
+  },
   "mott": {
     "sheet": "res://assets/npcs/mott.png",
     "cell": [
@@ -465,6 +517,18 @@
         "frames": 2,
         "fps": 6,
         "loop": true
+      },
+      "nan": {
+        "row": 15,
+        "frames": 2,
+        "fps": 6,
+        "loop": true
+      },
+      "whisk": {
+        "row": 16,
+        "frames": 2,
+        "fps": 6,
+        "loop": true
       }
     },
     "note": "dialogue portraits: one row per NPC, frame 0 neutral, frame 1 talking"
@@ -498,9 +562,27 @@
         "frames": 2,
         "fps": 2,
         "loop": true
+      },
+      "nan_stall": {
+        "row": 3,
+        "frames": 2,
+        "fps": 2,
+        "loop": true
+      },
+      "whisk_stall": {
+        "row": 4,
+        "frames": 2,
+        "fps": 2,
+        "loop": true
+      },
+      "whisk_sheet": {
+        "row": 5,
+        "frames": 2,
+        "fps": 2,
+        "loop": true
       }
     },
-    "note": "hub furniture of rescued NPCs, drawn beside them"
+    "note": "furniture of the people, drawn beside them (whisk_sheet: what Whisk hides under)"
   },
   "marks": {
     "sheet": "res://assets/npcs/marks.png",
