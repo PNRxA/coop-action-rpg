@@ -752,7 +752,7 @@ fn a_friend_is_heard_of_for_the_big_ones_and_not_too_often() {
     let of = |id: &str, step| herald::friend_line("Ada", deed(id).unwrap().num, step);
     assert_eq!(
         of("long_way_down", 2).as_deref(),
-        Some("Ada: The Long Way Down (3 of 6)")
+        Some("Ada: The Long Way Down (3 of 7)")
     );
     assert_eq!(
         of("long_way_down", 5).as_deref(),
