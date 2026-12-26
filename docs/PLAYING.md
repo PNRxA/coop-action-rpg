@@ -125,6 +125,12 @@ bell in the trial's antechamber to begin; friends can join before or after. Clea
 (and, once a day per trial, coins, XP and trial caches) by rank; spend seals on trial-only looks.
 Details: [TRIALS.md](TRIALS.md).
 
+## Old Fathom
+
+A giant for a group of friends (one can do it alone, too). It comes up to the **Lowest Landing** every two hours, and whenever somebody who has levelled the Great Balance
+sends a light down the line at the landing's bell. The way down is the Low Line in Riggers' Rest, or any shrine while it is on its way. Undo what it holds on by, carry lost lanterns to the
+Low Lamp, turn the winches. Details: [OLD_FATHOM.md](OLD_FATHOM.md).
+
 Launch flags that start a session (`--solo`, `--connect=`, `--customise`, the self-tests) skip
 the menus; see [DEVELOPMENT.md](DEVELOPMENT.md#launch-flags).
 

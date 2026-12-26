@@ -913,7 +913,8 @@ impl GiantView {
         let a = &mut self.arms[side];
         let h: &GiantHand = &s.hands[side];
         let now = pose::hand(side, h);
-        let there = up && now.does != Does::Away && now.does != Does::Wave;
+        let sunk = now.does == Does::Sink && now.k >= 1.0;
+        let there = up && !sunk && !matches!(now.does, Does::Away | Does::Wave);
         let key = format!("{:?}", now.does);
         let every = [5.3, 7.1][side];
         let name = (m.does.get(&key)).map_or("grip_0", |d| d.at(h.t, now.k, every));

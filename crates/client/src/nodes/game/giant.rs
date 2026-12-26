@@ -1383,7 +1383,11 @@ impl Game {
                 NAME.to_owned(),
                 "It lets go".to_owned(),
                 None,
-                "Wave?".to_owned(),
+                if snap.t > 11.0 {
+                    "Far down, it waves".to_owned()
+                } else {
+                    String::new()
+                },
             ),
             Stage::Goes => (NAME.to_owned(), "It goes".to_owned(), None, String::new()),
         };

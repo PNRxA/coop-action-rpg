@@ -576,6 +576,12 @@ kind, phase, players }`, which the relay passes to the whole world like chat (th
 change: routing). Runs are instanced zones built from their id like the Sounding's rooms; see
 [TRIALS.md](TRIALS.md#co-op-and-the-netcode-protocol-v15).
 
+## Old Fathom (protocol v32)
+
+Three events were appended, like the trials': `GiantState(GiantSnap)` from the landing's zone, `GiantAct { act, arg, pos }` to it, and `GiantNotice { stage, secs,
+players }` to the whole world. `ZoneWelcome.giant` has the state for whoever comes in. The landing is one room for a world, built from `godot/levels/landing/`; see
+[OLD_FATHOM.md](OLD_FATHOM.md#how-it-is-built-protocol-32).
+
 ## Lodgings (protocol v16)
 
 One event was appended: `Lodging { to, msg: LodgingMsg }`. With `to` the relay delivers it to
