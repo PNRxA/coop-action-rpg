@@ -107,6 +107,7 @@ rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, afte
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
 photo|300|core|photo mode alone with the keyboard: refused over the map; from the pause menu and by its key every row, the camera, two photos of the exact size and crisp; foes and clock stand still, and everything is as before afterwards
 photo-pad|300||photo mode with only a gamepad, then with only the mouse: rows, sticks, zoom, the page away and back, a photo each, one press leaves
+photo-folder|120||a photo goes to Lanterns Below in the system's pictures folder, the page says which folder and file, and Open folder shows that folder; with the HUD off it stays off
 photo-coop|240|core|photo mode in a shared world: it goes on; a hit, a request to a duel, another zone, a fall and the server's end each close it at once with everything as before and the input free; hiding a friend is for one's own screen
 stuck|60||I'm stuck in the pause menu, with keys, gamepad and mouse: refused right after a blow and in a sealed arena; back to the shrine in another zone without healing or XP, from there home
 way-out|300||Former traps, left with starting movement: keys up the Hollow Drop and the Prism Chimney; the planning bot out of the Ivy Cistern, the Bell Deeps' gallery, the Bellows Shaft, Glimmerdeep's east corridor and the nets of the Slack Lines
@@ -3532,6 +3533,38 @@ stage_photo-pad() {
   grep "\[ui-check\]" "$L" | grep -v " 0 issue" && fail "layout issues"
   no_errors_window "$L" || fail "errors in the photo run"
   rm -rf "$D/shots" "$D/photos"
+}
+
+# A home of its own, and stand-ins for the two programs of the desktop that are asked: where pictures go, and to
+# open a folder.
+stage_photo-folder() {
+  local L="$D/folder.log" to file
+  photo_window || { echo "  no window: skipped"; return 0; }
+  mkdir -p "$D/bin" "$D/home/Bilder"
+  printf '#!/bin/sh\n[ "$1" = PICTURES ] && echo "%s" || echo "%s"\n' "$D/home/Bilder" "$D/home" >"$D/bin/xdg-user-dir"
+  printf '#!/bin/sh\necho "$1" >>"%s"\n' "$D/opened" >"$D/bin/xdg-open"
+  chmod +x "$D/bin/"*
+  (
+    export HOME="$D/home" PATH="$D/bin:$PATH"
+    unset XDG_DATA_HOME XDG_CONFIG_HOME XDG_CACHE_HOME
+    photo_gd -- --solo --zone=hub --name=Ash --profile=photo-folder --console="hud off" --speech-log \
+      --input-script="$ROOT/scripts/input/photo_folder.txt" --input-shots="$D/shots" >"$L" 2>&1
+  )
+  grep -q "\[input\] done" "$L" || fail "the script did not finish"
+  to="$D/home/Bilder/Lanterns Below"
+  [ "$(grep -c "\[photo\] saved lanterns_below_.* in pictures" "$L")" = 2 ] || fail "not saved in the pictures folder: $(grep "\[photo\] .*saved" "$L")"
+  photo_files "$to" 1920x1080 1920x1080
+  for file in "$to"/*; do
+    grep -qF "[photo] saved $(basename "$file") in" "$L" || fail "the log has another name than $file"
+  done
+  # (As a path or as an address of a file.)
+  [ "$(python3 -c "import sys, urllib.parse; print(urllib.parse.unquote(sys.stdin.read()).strip().removeprefix('file://').rstrip('/'))" <"$D/opened")" = "$to" ] ||
+    fail "opened: $(cat "$D/opened" 2>&1), not $to"
+  grep -q "\[speech\] note | Saved in Pictures, Lanterns Below" "$L" || fail "not read aloud"
+  grep -q "Bilder" "$L" && fail "the folder's name is in the log"
+  photo_whole "$L" 1 still
+  grep "\[photo\] after" "$L" | grep -q "hidden=\[.*UiLayer" || fail "the HUD came back: $(grep "\[photo\] after" "$L")"
+  no_errors_window "$L" || fail "errors in the photo run"
 }
 
 stage_photo-coop() {

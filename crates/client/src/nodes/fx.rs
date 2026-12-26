@@ -295,6 +295,31 @@ pub struct LightFlash {
     pub energy: f32,
     pub age: f32,
     pub life: f32,
+    /// Another player's doing.
+    pub theirs: bool,
+}
+
+thread_local! {
+    static THEIRS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// What starts while this lives is another player's doing, or (`false`) our own: a photo may be without
+/// the others. Then it is again as it was before.
+#[must_use]
+pub struct By(bool);
+
+pub fn by_other(theirs: bool) -> By {
+    By(THEIRS.replace(theirs))
+}
+
+pub fn is_theirs() -> bool {
+    THEIRS.get()
+}
+
+impl Drop for By {
+    fn drop(&mut self) {
+        THEIRS.set(self.0);
+    }
 }
 
 impl LightFlash {
@@ -346,8 +371,6 @@ pub struct FxLayer {
     /// Short light pops for the lighting rig (hits, kills, heals): a fixed ring, no allocation.
     flashes: [LightFlash; FLASH_SLOTS],
     next_flash: usize,
-    /// What starts now is another player's doing (a photo may be without them).
-    pub others: bool,
     /// Counters for headless verification.
     pub spawned: HashMap<&'static str, u32>,
 }
@@ -429,20 +452,22 @@ impl FxLayer {
             energy: energy * scale * share,
             age: 0.0,
             life,
+            theirs: is_theirs(),
         };
         self.next_flash = (self.next_flash + 1) % FLASH_SLOTS;
     }
 
-    /// Light pops still glowing.
+    /// Light pops still glowing, of whoever is to be seen.
     pub fn light_pops(&self) -> impl Iterator<Item = &LightFlash> {
-        self.flashes.iter().filter(|f| f.strength() > 0.02)
+        let all = super::display::shows_others();
+        (self.flashes.iter()).filter(move |f| f.strength() > 0.02 && (all || !f.theirs))
     }
 
     fn add(&mut self, name: &'static str, mut node: Gd<Node2D>, life: f32, motion: Motion) {
         // Combat VFX are emissive (the layer's unshaded material): bright under the lighting.
         node.set_use_parent_material(true);
         inherit_material(&node.clone().upcast());
-        if self.others && node.get_visibility_layer() == 1 {
+        if is_theirs() && node.get_visibility_layer() == 1 {
             node.set_visibility_layer(part::OTHERS);
         }
         self.base_mut().add_child(&node);

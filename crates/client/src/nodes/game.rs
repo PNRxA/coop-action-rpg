@@ -115,6 +115,7 @@ use godot::prelude::*;
 
 use super::appearance_rig::{AppearanceRig, variant_count};
 use super::enemy::EnemyNode;
+use super::fx;
 use super::now_secs;
 use super::player::PlayerAvatar;
 use super::remote_player::RemotePlayer;
@@ -2101,9 +2102,8 @@ impl Game {
                 self.zone_states(s, &states, now, false);
             }
             ServerMsg::Event { from, event } => {
-                s.combat.fx.bind_mut().others = from != PlayerId::ZONE;
+                let _by = fx::by_other(from != PlayerId::ZONE);
                 self.handle_event(s, from, event);
-                s.combat.fx.bind_mut().others = false;
             }
             ServerMsg::ZoneWelcome(zw) => {
                 self.on_zone_welcome(s, zw, now);

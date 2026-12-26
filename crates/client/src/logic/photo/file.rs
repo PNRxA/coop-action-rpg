@@ -29,11 +29,11 @@ impl Place {
         }
     }
 
-    /// For the page.
+    /// In a few words, for the voice.
     pub fn label(self) -> &'static str {
         match self {
             Place::Given => "the folder asked for",
-            Place::Pictures => "Pictures / Lanterns Below",
+            Place::Pictures => "Pictures, Lanterns Below",
             Place::Data => "the game's data folder",
         }
     }
@@ -52,6 +52,37 @@ impl Saved {
         self.path
             .file_name()
             .map_or(String::new(), |n| n.to_string_lossy().into_owned())
+    }
+
+    /// The folder as one finds it: the last names of its path. (`home`: the player's own folder, whose name
+    /// is that of their account.)
+    fn folder(&self, home: Option<&Path>) -> String {
+        let name = |d: Option<&Path>, or: &str| {
+            let n = d.filter(|d| Some(*d) != home).and_then(Path::file_name);
+            n.map_or(or.to_owned(), |n| n.to_string_lossy().into_owned())
+        };
+        let dir = self.path.parent();
+        match self.place {
+            Place::Given => name(dir, "home folder"),
+            Place::Pictures => {
+                let above = name(dir.and_then(Path::parent), "home folder");
+                format!("{above} / {FOLDER}")
+            }
+            Place::Data => format!("game data folder / {}", name(dir, "photos")),
+        }
+    }
+
+    /// What to say about it: on the page, with the file's name, and aloud.
+    pub fn notes(&self, home: Option<&Path>) -> (String, String) {
+        let first = if self.fell_back {
+            "The pictures folder didn't take it. "
+        } else {
+            ""
+        };
+        (
+            format!("{first}Saved: {} / {}", self.folder(home), self.name()),
+            format!("{first}Saved in {}", self.place.label()),
+        )
     }
 }
 
@@ -191,6 +222,43 @@ mod tests {
             }
         }
         assert!(write_png(Vec::new(), &rgb[1..], 4, 3, 1).is_err());
+    }
+
+    #[test]
+    fn it_says_where_to_look_and_nothing_of_the_account() {
+        let at = |place, path: &str, fell_back| Saved {
+            place,
+            path: path.into(),
+            fell_back,
+        };
+        let home = Some(Path::new("/home/ash"));
+        let f = at(
+            Place::Pictures,
+            "/home/ash/Bilder/Lanterns Below/a.png",
+            false,
+        );
+        assert_eq!(
+            f.notes(home),
+            (
+                "Saved: Bilder / Lanterns Below / a.png".into(),
+                "Saved in Pictures, Lanterns Below".into()
+            )
+        );
+        // (Without a folder for pictures the system names the home itself.)
+        let f = at(Place::Pictures, "/home/ash/Lanterns Below/a.png", false);
+        assert_eq!(
+            f.notes(home).0,
+            "Saved: home folder / Lanterns Below / a.png"
+        );
+        let f = at(
+            Place::Data,
+            "/home/ash/.local/share/game/photos/a.png",
+            true,
+        );
+        assert_eq!(
+            f.notes(home).0,
+            "The pictures folder didn't take it. Saved: game data folder / photos / a.png"
+        );
     }
 
     #[test]

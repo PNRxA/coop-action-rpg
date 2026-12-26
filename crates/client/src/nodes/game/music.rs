@@ -833,7 +833,7 @@ impl Game {
                 let p = s.player.bind();
                 (p.feet(), p.facing())
             };
-            s.music.air.rise(inst, k.note, feet, facing);
+            s.music.air.rise(inst, k.note, feet, facing, false);
             let step = s.music.notes;
             self.music_pose(s, step);
             if by_hand {
@@ -1103,7 +1103,7 @@ impl Game {
                     m.down.insert(k.note);
                     m.played += 1;
                     m.last = now;
-                    s.music.air.rise(inst, k.note, feet, facing);
+                    s.music.air.rise(inst, k.note, feet, facing, true);
                     let far = (feet - s.player.bind().feet()).length();
                     if far < music_voices::CARRY {
                         s.music.heard = now;

@@ -38,7 +38,7 @@ use crate::nodes::audio;
 use crate::nodes::glow_hud::{GlowHud, GlowView};
 use crate::nodes::lv;
 use crate::nodes::magic_fx::{MagicFx, Ornament, Tied, View};
-use crate::nodes::{prefs, speech};
+use crate::nodes::{display, fx, prefs, speech};
 
 /// Bolts kept in the air and lights kept lit per friend (more than anyone can honestly have).
 const MAX_PER_FRIEND: usize = 12;
@@ -1292,6 +1292,7 @@ impl Game {
                 // (Theirs starts when they say so: `FocusLit`.)
                 return true;
             }
+            let _by = fx::by_other(!l.mine);
             Self::magic_end_look(s, l.b.class, how, at, l.b.f.vel);
             false
         });
@@ -1819,6 +1820,7 @@ impl Game {
                 sm.left > 0.0
             });
         }
+        let _by = fx::by_other(true);
         for (art, at) in puffs {
             s.magic.fx.bind_mut().once(art, "", at);
         }
@@ -1905,7 +1907,8 @@ impl Game {
             }
             threads(v, hand, &m.knots, bright, None);
         }
-        for (id, f) in &m.friends {
+        let others = display::shows_others();
+        for (id, f) in m.friends.iter().filter(|_| others) {
             let bright = f.glow != magic::GUTTERED && f.glow >= 60;
             if let Some(w) = f.wisp {
                 let row = if bright { "bright" } else { "calm" };
@@ -1920,7 +1923,7 @@ impl Game {
                 threads(v, hand, &f.knots, bright, Some(*id));
             }
         }
-        for l in &m.bolts {
+        for l in m.bolts.iter().filter(|l| others || l.mine) {
             let mut o = Ornament::new(
                 if l.b.class == WeaponClass::Spindle {
                     "needle"

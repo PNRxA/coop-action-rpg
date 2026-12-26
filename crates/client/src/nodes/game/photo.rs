@@ -20,7 +20,7 @@ use super::{Game, Session};
 use crate::logic::audio::ev;
 use crate::logic::bindings::{Bind, Device};
 use crate::logic::math::V2;
-use crate::logic::photo::file::Saved;
+use crate::logic::photo::file::{Place, Saved};
 use crate::logic::photo::keys::{Keys, Repeat};
 use crate::logic::photo::{
     Camera, Choice, GRADES, Pose, Row, SPEED, Situation, There, Watch, Why, ends, refusal, veil,
@@ -31,7 +31,7 @@ use crate::logic::zone::TILE;
 use crate::nodes::appearance_rig::Posed;
 use crate::nodes::display::{self, part};
 use crate::nodes::enemy::EnemyNode;
-use crate::nodes::photo::{Picture, Writing, show_folder};
+use crate::nodes::photo::{Picture, Writing, home, show_folder};
 use crate::nodes::{audio, fx, gv, hands, lighting, lv, prefs, speech, theme, weather, zone_view};
 
 /// The white of the shutter: how long, and how strong at most.
@@ -378,9 +378,7 @@ impl Game {
                 n.free();
             }
         }
-        for l in o.layers.iter_mut().filter(|l| l.is_instance_valid()) {
-            l.set_visible(true);
-        }
+        self.dev_hud_back(std::mem::take(&mut o.layers));
         {
             let mut p = s.player.bind_mut();
             p.set_photo(None);
@@ -446,31 +444,30 @@ impl Game {
             return;
         };
         self.photo.writing = None;
-        let text = match done {
+        // (The voice and the log hear the kind of folder; its name may be the player's own.)
+        let (text, told) = match done {
             Ok(f) => {
                 godot_print!("[photo] saved {} in {}", f.name(), f.place.id());
-                let place = f.place.label();
-                // (Its name is as long as a line; the folder shows it.)
-                let text = if f.fell_back {
-                    format!("The pictures folder didn't take it. Saved in {place}")
-                } else {
-                    format!("Saved in {place}")
-                };
+                let both = f.notes(home().as_deref());
                 self.photo.last = Some(f);
-                text
+                both
             }
             Err(e) => {
                 godot_print!("[photo] not saved: {e}");
                 audio::play(ev::UI_LOCKED);
-                format!("The photo couldn't be saved ({e})")
+                let text = format!("The photo couldn't be saved ({e})");
+                (text.clone(), text)
             }
         };
         match &mut self.photo.open {
             Some(o) => {
-                speech::note(&text);
+                speech::note(&told);
                 o.note = text;
             }
-            None => s.toast(text),
+            None => {
+                godot_print!("[game] {told}");
+                s.rpg.hud.private_message(&text, &told);
+            }
         }
     }
 
@@ -857,7 +854,13 @@ impl Game {
             find(Row::Weather, "Drifting spores", &mut o.choice, &t);
             find(Row::Pose, "Dance", &mut o.choice, &t);
             find(Row::Frame, "Lantern corners", &mut o.choice, &t);
-            o.note = "Saved in Pictures / Lanterns Below".into();
+            let name = crate::logic::photo::file::name("2026-12-26T10:20:30", 2);
+            let f = Saved {
+                place: Place::Data,
+                path: ["photos", &name].iter().collect(),
+                fell_back: true,
+            };
+            o.note = f.notes(None).0;
             o.row = Row::Pose;
         }
         self.photo_show(&mut s, 0.0);

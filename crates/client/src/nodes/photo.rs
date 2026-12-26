@@ -161,6 +161,14 @@ impl Picture {
     }
 }
 
+/// The player's own folder: its name is no business of the page.
+pub fn home() -> Option<PathBuf> {
+    ["HOME", "USERPROFILE"]
+        .iter()
+        .find_map(|k| std::env::var_os(k).filter(|v| !v.is_empty()))
+        .map(PathBuf::from)
+}
+
 /// The folders for photos, the best one first.
 fn folders() -> Vec<(Place, PathBuf)> {
     let data = ProjectSettings::singleton()

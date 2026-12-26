@@ -581,6 +581,10 @@ impl Game {
     /// `hud off` hides canvas layers, and new ones too (a session makes its own); while a menu
     /// is open they come back, because the menus are on one of them.
     fn dev_hud_tick(&mut self) {
+        // (Photo mode puts away what is still there, and only that.)
+        if self.photo_is_open() {
+            return;
+        }
         let hide = self.dev_hud_hidden();
         if !hide {
             for mut l in std::mem::take(&mut self.dev.debug.hidden) {
@@ -600,6 +604,17 @@ impl Game {
             if hud && l.is_visible() && !l.get_name().to_string().starts_with("Dev") {
                 l.set_visible(false);
                 self.dev.debug.hidden.push(l);
+            }
+        }
+    }
+
+    /// Photo mode gives back the layers it put away: with `hud off` they stay away, and are ours.
+    pub(in crate::nodes::game) fn dev_hud_back(&mut self, layers: Vec<Gd<CanvasLayer>>) {
+        for mut l in layers.into_iter().filter(|l| l.is_instance_valid()) {
+            if self.dev.debug.hud_off {
+                self.dev.debug.hidden.push(l);
+            } else {
+                l.set_visible(true);
             }
         }
     }
