@@ -383,7 +383,7 @@ pub struct Dust {
 
 impl Dust {
     /// The point a light has to cover.
-    fn mid(&self) -> V2 {
+    pub fn mid(&self) -> V2 {
         cell_mid(self.cell)
     }
 }
@@ -558,8 +558,29 @@ impl Daylight {
         left as f32
     }
 
+    /// Whether dust `c` bears at any time, whoever is where.
+    pub fn always(&self, c: &Dust) -> bool {
+        let mut on = self.lights.iter().enumerate();
+        on.any(|(i, l)| {
+            let falls = c.lights & 1 << i != 0 && !matches!(l.way, Way::Lamp(_));
+            falls && l.stays(c.mid(), 0.0, &[]) == f64::INFINITY
+        })
+    }
+
+    /// The lights that can fall on cell `i` of [`Self::dust`].
+    pub fn lights_on(&self, i: usize) -> impl Iterator<Item = &Light> {
+        let bits = self.dust[i].lights;
+        let on = self.lights.iter().enumerate();
+        on.filter(move |(n, _)| bits & 1 << n != 0).map(|(_, l)| l)
+    }
+
     /// The cell of dust under whoever stands at `feet`.
     pub fn dust_at(&self, feet: V2) -> Option<&Dust> {
+        self.dust_index(feet).map(|i| &self.dust[i])
+    }
+
+    /// Its index.
+    pub fn dust_index(&self, feet: V2) -> Option<usize> {
         let row = (feet.y / TILE).round();
         if (feet.y - row * TILE).abs() > 3.0 {
             return None;
@@ -568,7 +589,7 @@ impl Daylight {
         let i = self
             .dust
             .binary_search_by_key(&key, |c| (c.cell.1, c.cell.0));
-        i.ok().map(|i| &self.dust[i])
+        i.ok()
     }
 
     /// How long the dust under `feet` bears yet; `None`: there is none, or it doesn't.

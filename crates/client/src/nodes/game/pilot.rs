@@ -454,6 +454,9 @@ impl Game {
         let Some((_, _, nav)) = run.nav.as_mut() else {
             return;
         };
+        if let Some(d) = s.zone.props.as_ref().and_then(|p| p.daylight()) {
+            nav.see_lamps(&d.day);
+        }
         let mut keys = run.pilot.tick(&view, nav, &order);
         for n in std::mem::take(&mut run.pilot.notes) {
             godot_print!("[pilot] {n}");

@@ -287,7 +287,7 @@ pub fn biome_ambient(biome: Biome, hub: bool) -> Color {
         // The Plumbless: an orchid dusk that comes from below.
         Biome::Dusk => Color::from_rgba(0.56, 0.47, 0.6, 1.0),
         // The Eaves: a pale dusty morning, high and open: the one bright region.
-        Biome::Eaves => Color::from_rgba(0.76, 0.71, 0.74, 1.0),
+        Biome::Eaves => Color::from_rgba(0.87, 0.83, 0.85, 1.0),
     };
     if hub {
         // The town is kept brighter: lamps everywhere, a safe place.

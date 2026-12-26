@@ -697,6 +697,44 @@
    ]
   },
   {
+   "id": "cape_41",
+   "slot": "Cape",
+   "variant": 41,
+   "name": "Broom and Beater",
+   "category": "back",
+   "source": {
+    "kind": "quest",
+    "quest": "still_in_use"
+   },
+   "hint": "Quest reward",
+   "thumb": 417,
+   "set": "housekeeper",
+   "dyes": [
+    "pewter",
+    "sand",
+    "tanbark"
+   ]
+  },
+  {
+   "id": "cape_42",
+   "slot": "Cape",
+   "variant": 42,
+   "name": "The Great Dust Sheet",
+   "category": "back",
+   "source": {
+    "kind": "boss",
+    "boss": "caretaker"
+   },
+   "hint": "First victory over the Caretaker",
+   "thumb": 418,
+   "set": "caretaker",
+   "dyes": [
+    "pewter",
+    "lilac_slate",
+    "tanbark"
+   ]
+  },
+  {
    "id": "body_01",
    "slot": "Body",
    "variant": 1,
@@ -1388,6 +1426,26 @@
     "pine",
     "tanbark",
     "shell_bone"
+   ]
+  },
+  {
+   "id": "bottom_36",
+   "slot": "Bottom",
+   "variant": 36,
+   "name": "Scrubbing Breeches",
+   "category": "bottom",
+   "source": {
+    "kind": "drop",
+    "biome": "eaves",
+    "per_mille": 6
+   },
+   "hint": "Rare find in the Eaves",
+   "thumb": 419,
+   "set": "housekeeper",
+   "dyes": [
+    "lilac_slate",
+    "shell_bone",
+    "tanbark"
    ]
   },
   {
@@ -2327,6 +2385,44 @@
    ]
   },
   {
+   "id": "top_57",
+   "slot": "Top",
+   "variant": 57,
+   "name": "Ticking Smock",
+   "category": "top",
+   "source": {
+    "kind": "quest",
+    "quest": "the_landing"
+   },
+   "hint": "Quest reward",
+   "thumb": 420,
+   "set": "housekeeper",
+   "dyes": [
+    "lilac_slate",
+    "shell_bone",
+    "tanbark"
+   ]
+  },
+  {
+   "id": "top_58",
+   "slot": "Top",
+   "variant": 58,
+   "name": "Coat of a Hundred Keys",
+   "category": "top",
+   "source": {
+    "kind": "boss",
+    "boss": "caretaker"
+   },
+   "hint": "First victory over the Caretaker",
+   "thumb": 421,
+   "set": "caretaker",
+   "dyes": [
+    "pewter",
+    "inkwash",
+    "tallowlight"
+   ]
+  },
+  {
    "id": "hip_01",
    "slot": "Hip",
    "variant": 1,
@@ -2692,6 +2788,26 @@
     "stray_pewter",
     "crimson",
     "shrimp_brass"
+   ]
+  },
+  {
+   "id": "hip_21",
+   "slot": "Hip",
+   "variant": 21,
+   "name": "Feather Duster",
+   "category": "accessory",
+   "source": {
+    "kind": "drop",
+    "biome": "eaves",
+    "per_mille": 6
+   },
+   "hint": "Rare find in the Eaves",
+   "thumb": 422,
+   "set": "housekeeper",
+   "dyes": [
+    "lavender",
+    "shell_bone",
+    "tanbark"
    ]
   },
   {
@@ -3634,6 +3750,25 @@
     "soot",
     "slate",
     "lavender"
+   ]
+  },
+  {
+   "id": "face_acc_21",
+   "slot": "FaceAcc",
+   "variant": 21,
+   "name": "A Fold for a Face",
+   "category": "accessory",
+   "source": {
+    "kind": "boss",
+    "boss": "caretaker"
+   },
+   "hint": "First victory over the Caretaker",
+   "thumb": 423,
+   "set": "caretaker",
+   "dyes": [
+    "shell_bone",
+    "tallowlight",
+    "tallowlight"
    ]
   },
   {
@@ -5007,6 +5142,44 @@
    ]
   },
   {
+   "id": "headgear_58",
+   "slot": "Headgear",
+   "variant": 58,
+   "name": "Housekeeper's Mob Cap",
+   "category": "head",
+   "source": {
+    "kind": "quest",
+    "quest": "spring_cleaning"
+   },
+   "hint": "Quest reward",
+   "thumb": 424,
+   "set": "housekeeper",
+   "dyes": [
+    "shell_bone",
+    "lilac_slate",
+    "tanbark"
+   ]
+  },
+  {
+   "id": "headgear_59",
+   "slot": "Headgear",
+   "variant": 59,
+   "name": "Lamp-Snuffer Cap",
+   "category": "head",
+   "source": {
+    "kind": "boss",
+    "boss": "caretaker"
+   },
+   "hint": "First victory over the Caretaker",
+   "thumb": 425,
+   "set": "caretaker",
+   "dyes": [
+    "pewter",
+    "stray_pewter",
+    "tallowlight"
+   ]
+  },
+  {
    "id": "weapon_01",
    "slot": "Weapon",
    "variant": 1,
@@ -6327,6 +6500,84 @@
    "thumb": 387,
    "set": "sickroom_candles",
    "weapon_class": "censer"
+  },
+  {
+   "id": "weapon_95",
+   "slot": "Weapon",
+   "variant": 95,
+   "name": "Daybright Bow",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 426,
+   "weapon_class": "bow"
+  },
+  {
+   "id": "weapon_96",
+   "slot": "Weapon",
+   "variant": 96,
+   "name": "Daybright Arbalest",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 427,
+   "weapon_class": "arbalest"
+  },
+  {
+   "id": "weapon_97",
+   "slot": "Weapon",
+   "variant": 97,
+   "name": "Daybright Sling",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 428,
+   "weapon_class": "sling"
+  },
+  {
+   "id": "weapon_98",
+   "slot": "Weapon",
+   "variant": 98,
+   "name": "Daybright Wisplamp",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 429,
+   "weapon_class": "wisplamp"
+  },
+  {
+   "id": "weapon_99",
+   "slot": "Weapon",
+   "variant": 99,
+   "name": "Daybright Spindle",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 430,
+   "weapon_class": "spindle"
+  },
+  {
+   "id": "weapon_100",
+   "slot": "Weapon",
+   "variant": 100,
+   "name": "Daybright Censer",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 431,
+   "weapon_class": "censer"
   }
  ],
  "sets": [
@@ -6619,6 +6870,29 @@
     "top_49",
     "cape_30",
     "face_acc_19"
+   ]
+  },
+  {
+   "id": "housekeeper",
+   "name": "Housekeeper",
+   "theme": "biome:eaves",
+   "pieces": [
+    "headgear_58",
+    "top_57",
+    "bottom_36",
+    "cape_41",
+    "hip_21"
+   ]
+  },
+  {
+   "id": "caretaker",
+   "name": "Caretaker",
+   "theme": "boss:caretaker",
+   "pieces": [
+    "headgear_59",
+    "top_58",
+    "cape_42",
+    "face_acc_21"
    ]
   },
   {

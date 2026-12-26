@@ -82,7 +82,8 @@ to the module's table: numbers are saved, so append only. In the layers `redraw/
 (cape, bottom, top, hip, face_acc, headgear) their `ROWS` come after the layers' own tables, and the `ROWS` of
 `redraw/doll_tally.py` (the challenges' shop) after those, then `redraw/doll_named.py` (named gear, weapons
 81-94 too; the pieces of a darkened world are the last rows of each layer), then `redraw/doll_deeds.py` (deeds),
-then `redraw/doll_giant.py` (Old Fathom: two named pieces and a set): new rows go into the last module. Look at it with `doll_look.py`, run
+then `redraw/doll_giant.py` (Old Fathom: two named pieces and a set), then `redraw/doll_eaves.py` (act 7: two sets, and
+weapons 95-100): new rows go into the last module. Look at it with `doll_look.py`, run
 `doll_check.py <layer>`, regenerate. Add a matching icon if it is an item: its id at the end of
 `icon_names.py`, its stamp in `redraw/icons_*.py`.
 New animation: add to `rig.ANIMS` + its poses in `poses.py` (max 6 frames per row).
@@ -94,8 +95,8 @@ with an elbow set by hand (`Pose.fore`). `Pose.draw` is how far the string is dr
 ordinary row), `Pose.nocked` whether an arrow lies on it, `Pose.throw` the phase of a sling in the
 slash rows. Bows, arbalests and slings are `redraw/doll_ranged.py` (weapon 33 and up, in threes):
 the wisplamps, spindles and censers of docs/MAGIC.md are `redraw/doll_magic.py` (57 and up, in threes; lamps and
-pots are hand-placed `Stamp`s); 81-94 are named gear, one per class, in `redraw/doll_named.py`: new weapon variants go in a
-module after that one, and `parts.weapon_class` has to know their classes. Strings and cords are `thread`s: outlined against
+pots are hand-placed `Stamp`s); 81-94 are named gear, one per class, in `redraw/doll_named.py`; 95-100 the Daybright bow, arbalest, sling, wisplamp,
+spindle and censer in `redraw/doll_eaves.py`. New weapon variants go in a module after that one, and `parts.weapon_class` has to know their classes. Strings and cords are `thread`s: outlined against
 the background, not on the body.
 
 ### Death / hats / ground

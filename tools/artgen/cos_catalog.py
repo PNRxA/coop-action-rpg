@@ -35,9 +35,9 @@ GEAR = ("headgear", "top", "bottom", "cape", "weapon")
 WEAPON_SKILLS = ["thornblade", "longedge", "stonebreak", "reedlance", "fangwork", "hewing", "rootstaff",
                  "reaping"]
 RANGED_SKILLS = ["quickstring", "windlass", "skipstone"]        # bow, arbalest, sling (docs/RANGED.md)
-RANGED_GEAR = (*range(33, 48), *range(54, 57))                  # tiers I to V, then VI: looks of items
+RANGED_GEAR = (*range(33, 48), *range(54, 57), *range(95, 98))  # tiers I to V, VI, then VII: looks of items
 MAGIC_SKILLS = ["mothlight", "threadwork", "smoulder"]          # wisplamp, spindle, censer (docs/MAGIC.md)
-MAGIC_GEAR = range(57, 75)                                      # tiers I to VI
+MAGIC_GEAR = (*range(57, 75), *range(98, 101))                  # tiers I to VI, then VII
 
 
 def dye_table():
@@ -171,6 +171,14 @@ SETS = [
      [("headgear", "Balance Crown"), ("top", "Coursed Stone Coat"), ("cape", "Plumb-Line Mantle"),
       ("face_acc", "Level Mask")],
      ["slate", "starsteel", "shell_bone"]),
+    ("housekeeper", "Housekeeper", "biome:eaves",
+     [("headgear", "Housekeeper's Mob Cap"), ("top", "Ticking Smock"), ("bottom", "Scrubbing Breeches"),
+      ("cape", "Broom and Beater"), ("hip", "Feather Duster")],
+     ["lilac_slate", "shell_bone", "tanbark"]),
+    ("caretaker", "Caretaker", "boss:caretaker",
+     [("headgear", "Lamp-Snuffer Cap"), ("top", "Coat of a Hundred Keys"), ("cape", "The Great Dust Sheet"),
+      ("face_acc", "A Fold for a Face")],
+     ["pewter", "inkwash", "tallowlight"]),
     ("foundry_hand", "Foundry Hand", "faction:foundry",
      [("headgear", "Foundry Soot Cap"), ("top", "Foundry Overalls"), ("face_acc", "Neck Scarf")],
      ["cornflower", "rust", "charcoal"]),
@@ -230,6 +238,12 @@ ITEM_DYES = {
     ("cape", "Owed and Paid"): ["sand", "inkwash", "crimson"],
     ("headgear", "Crooked Chimney"): ["slate", "lampblack_rose", "lantern_gold"],
     ("cape", "Beard of Lines"): ["shell_bone", "slate", "lantern_gold"],
+    ("headgear", "Housekeeper's Mob Cap"): ["shell_bone", "lilac_slate", "tanbark"],
+    ("cape", "Broom and Beater"): ["pewter", "sand", "tanbark"],
+    ("hip", "Feather Duster"): ["lavender", "shell_bone", "tanbark"],
+    ("headgear", "Lamp-Snuffer Cap"): ["pewter", "stray_pewter", "tallowlight"],
+    ("cape", "The Great Dust Sheet"): ["pewter", "lilac_slate", "tanbark"],
+    ("face_acc", "A Fold for a Face"): ["shell_bone", "tallowlight", "tallowlight"],
     ("hip", "Someone's Kettle"): ["stray_pewter", "crimson", "shrimp_brass"],
 }
 
@@ -303,7 +317,8 @@ BOSS_REWARDS = {
                    ("badge", "beacon"), ("companion", "drowned_wisp")],
     "counterpoise": [("headgear", "Balance Crown"), ("top", "Coursed Stone Coat"), ("cape", "Plumb-Line Mantle"),
                      ("face_acc", "Level Mask"), ("companion", "pennyweight")],
-    "caretaker": [("companion", "nightlight")],
+    "caretaker": [("headgear", "Lamp-Snuffer Cap"), ("top", "Coat of a Hundred Keys"), ("cape", "The Great Dust Sheet"),
+                  ("face_acc", "A Fold for a Face"), ("companion", "nightlight")],
 }
 SOUNDING_REWARDS = {   # deepest fathom of the Sounding ever cleared (character)
     5: [("cape", "Fathom Cloak")], 10: [("headgear", "Line-Walker's Lamp Hood")],
@@ -368,6 +383,10 @@ QUEST_REWARDS = {
     "dead_weight": [("headgear", "Rigger's Jib Cap")],
     "even_keel": [("cape", "Line-Coil Pack")],
     "loose_change": [("companion", "kiteling")],
+    # the Eaves (act 7)
+    "the_landing": [("top", "Ticking Smock")],
+    "spring_cleaning": [("headgear", "Housekeeper's Mob Cap")],
+    "still_in_use": [("cape", "Broom and Beater")],
     "odd_buttons": [("companion", "tuffet")],
 }
 BOUNTY_REWARDS = {   # bounties completed (account compendium)
@@ -404,6 +423,7 @@ DROP_SETS = {   # rare drops in a biome: per mille per kill
     "tide": [("headgear", "Saltworn Tricorn"), ("top", "Saltworn Oilcoat"), ("bottom", "Saltworn Breeches"),
              ("hip", "Glass Float"), ("face_acc", "Barnacle Half-Mask")],
     "dusk": [("bottom", "Ballast Breeches"), ("hip", "Plumb Bob")],
+    "eaves": [("bottom", "Scrubbing Breeches"), ("hip", "Feather Duster")],
 }
 COMPANION_DROPS = {   # companions some foes of a biome leave behind: foes (enemies.json ids), per mille per kill
     "geode_urchin": ("crystal", [4, 5], 20), "thistle_wren": ("gale", [12], 25),
@@ -581,7 +601,8 @@ def hint(s):
         return {"ruins": "Rare find in the Mossy Ruins", "crystal": "Rare find in the Crystal Caverns",
                 "foundry": "Rare find in the Cinderworks", "gale": "Rare find in the Galewell",
                 "tide": "Rare find in the Slackwater",
-                "dusk": "Rare find in the Plumbless"}[s["biome"]]
+                "dusk": "Rare find in the Plumbless",
+                "eaves": "Rare find in the Eaves"}[s["biome"]]
     if k == "sounding":
         return f"The Sounding: clear fathom {s['level']}"
     if k == "trial":
@@ -633,7 +654,9 @@ def catalogue():
     items = []
     thumb, late = 0, sum(THUMB_BASE.values())
     giant = sum(len(rows) for rows in P.doll_giant.ROWS.values())
-    last = sum(len(P.VARIANTS[layer]) for layer in P.LAYERS if layer != "hair_back") - giant - (GIANT_NAMED - NAMED_FIRST)
+    eaves = {layer: len(P.VARIANTS[layer]) - len(rows) for layer, rows in P.doll_eaves.ROWS.items()}      # numbers above these: act 7
+    act7 = sum(len(P.VARIANTS[layer]) for layer in P.LAYERS if layer != "hair_back") - sum(len(rows) for rows in P.doll_eaves.ROWS.values())
+    last = act7 - giant - (GIANT_NAMED - NAMED_FIRST)
     last -= sum(ref[0] in P.LAYERS for ref in DEED_REWARDS)
     fresh = last + GIANT_NAMED - NAMED_FIRST
     newest = fresh + sum(ref[0] in P.LAYERS for ref in DEED_REWARDS)
@@ -653,7 +676,10 @@ def catalogue():
                 s = src("shop", price=200)
             it = {"id": iid, "slot": SLOT[layer], "variant": num, "name": entry[0],
                   "category": CATEGORY[layer], "source": s, "hint": hint(s), "thumb": thumb if i < THUMB_BASE[layer] else late}
-            if s["kind"] == "giant" or s.get("item", 0) >= GIANT_NAMED:     # Old Fathom's last of all
+            if num > eaves.get(layer, num):                 # the Eaves' after every older cell
+                it["thumb"] = act7
+                act7 += 1
+            elif s["kind"] == "giant" or s.get("item", 0) >= GIANT_NAMED:     # Old Fathom's last of all
                 it["thumb"] = newest
                 newest += 1
             elif s["kind"] == "named":                      # after everything else, so no older cell moves
