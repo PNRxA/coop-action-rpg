@@ -14,7 +14,7 @@ import numpy as np
 import artkit as K
 import raster as R
 
-from .eaves_foes_kit import BEAT, BONE, DUST, DY_C, DY_D, DY_M, DY_W, INK, LINEN, SHEET, SOOT, TICK, TIN, WALNUT, WOOL, E, fade, fall_apart, glow_overlay, ik, local, cw, rows
+from .eaves_foes_kit import BEAT, DUST, LINEN, SHEET, SOOT, TICK, TIN, WALNUT, WOOL, E, fall_apart, glow_overlay, ik, local, cw, rows
 
 
 # --- Dustkin (40x40, box 20x18) -------------------------------------------------------------------

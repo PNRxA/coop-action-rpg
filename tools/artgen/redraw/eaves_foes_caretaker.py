@@ -17,7 +17,7 @@ import artkit as K
 import raster as R
 
 from .eaves_foes import _cone
-from .eaves_foes_kit import (BEAT, BONE, COAT, DUST, DY_C, DY_D, DY_M, DY_W, INK, SOOT, TICK, TIN, WALNUT, E, cw, glow_overlay, ik, local, ramp, rows)
+from .eaves_foes_kit import (BEAT, BONE, COAT, DUST, DY_C, DY_D, DY_M, DY_W, SOOT, TICK, TIN, WALNUT, E, cw, glow_overlay, ik, local, ramp, rows)
 
 W, H = 192, 176
 FL = 175.0
@@ -179,13 +179,10 @@ def _rack(p, q, light, f, hot, crown=True, scarf=0.0, dead=False, n=5, eyes=True
             for u in (0.2, 7.0):
                 c = q((u, -SHOULDER - 13.2))[0]
                 p.button(c[0], c[1], 2.5)
-    back = p.poly(q((-13, 4), (-14.6, -SHOULDER + 3), (14.6, -SHOULDER + 3), (13, 4)))
-    cav = back & (p.rgba[..., 3] == 0)
     for k in range(n):                                         # far ribs, seen between the near ones
         v = -6 - k * (SHOULDER - 10) / (n - 1)
         a, b = q((-13, v - 3), (13, v - 3))
         p.limb(a, b, 1.3, 1.3, FAR)
-    del cav
     if light is not None:
         night_light(p, light, 8.6, hot, f, dead)
     for k in range(n):                                         # near ribs bow round the light
@@ -348,7 +345,7 @@ def caretaker(phase=1, pose="idle", f=0, x=0.0, hip=HIP, lean=0.0, feet=STAND, n
     da = arm(0)
     _peg_hand(p, hands[0], pole[0] + 90 if pole else da, FAR, grip[0])
     if order == "broom_back" and broom:
-        POINTS_["broom"] = _broom(p, hands[1], *broom, *twigs)
+        _broom(p, hands[1], *broom, *twigs)
         d1 = arm(1)
         _peg_hand(p, hands[1], broom[0] + 90, WOOD, grip[1])
     if bones:
@@ -366,7 +363,7 @@ def caretaker(phase=1, pose="idle", f=0, x=0.0, hip=HIP, lean=0.0, feet=STAND, n
         front(p, q)
     if order == "near":
         if broom:
-            POINTS_["broom"] = _broom(p, hands[1], *broom, *twigs)
+            _broom(p, hands[1], *broom, *twigs)
         d1 = arm(1)
         _peg_hand(p, hands[1], broom[0] + 90 if broom else d1, WOOD, grip[1])
     if after:
@@ -379,9 +376,6 @@ def caretaker(phase=1, pose="idle", f=0, x=0.0, hip=HIP, lean=0.0, feet=STAND, n
         POINTS[f"cone_{key}"] = [math.floor(cone[0]), math.floor(cone[1])]
     p.done(True, f"{key}.{f}")
     return p
-
-
-POINTS_ = {}
 
 
 def _rags(p, q, f, tails=True):
@@ -521,7 +515,6 @@ def _phase(ph):
                       broom=(80 - 6 * c, 56, 34), pole=(-84 - 5 * c, 62, 60), jangle=1.2))
     out["walk"] = walk
     # the broom goes back along the floor as far as it will reach, the body wrung after it
-    low = lambda *a: tuple(a)  # noqa: E731
     out["sweep_windup"] = [
         B("sweep_windup", 0, hip=HIP - 2, lean=-3, near=(8, 58), broom=(104, 56, 34), pole=(-80, 62, 60), far=(-34, 84), sway=-2, order="broom_back"),
         B("sweep_windup", 1, hip=HIP - 7, lean=-9, near=(-16, 46), broom=(132, 58, 34), pole=(-66, 60, 60), far=(-30, 92), sway=-5, order="broom_back", twigs=(1, -10), bend=(1, 1), feet=((-19, 0), (17, 0), (-15, 0), (22, 0))),

@@ -14,7 +14,7 @@ import numpy as np
 import artkit as K
 import raster as R
 
-from .eaves_foes_kit import BONE, DUST, DY_C, DY_D, DY_M, DY_W, INK, IRON, LINEN, WASHED, SOOT, TICK, TIN, E, cw, fade, local, rows
+from .eaves_foes_kit import BONE, DUST, DY_C, DY_M, DY_W, INK, IRON, LINEN, WASHED, SOOT, TICK, TIN, E, cw, fade, local, rows
 
 
 def chime_ring_fx():
