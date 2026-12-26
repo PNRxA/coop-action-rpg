@@ -126,9 +126,7 @@ fn hud_layers(g: &Game, s: &Session) -> impl Iterator<Item = Gd<CanvasLayer>> {
     };
     of(g.base().clone().upcast())
         .chain(of(s.world_root.clone().upcast()))
-        .filter(|l| {
-            (0..100).contains(&l.get_layer()) && l.get_name().to_string() != Page::LAYER_NAME
-        })
+        .filter(|l| (0..100).contains(&l.get_layer()) && l.get_name() != Page::LAYER_NAME)
 }
 
 impl Open {

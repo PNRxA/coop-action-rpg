@@ -57,6 +57,8 @@ pub fn refusal(s: &Situation) -> Option<&'static str> {
         "Finish the talk first"
     } else if s.trading {
         "Finish the trade first"
+    } else if s.dev_camera {
+        "Free camera and debug view off first"
     } else if s.busy {
         "Your hands are full just now"
     } else if s.lantern {
@@ -65,8 +67,6 @@ pub fn refusal(s: &Situation) -> Option<&'static str> {
         "Not during a boss fight"
     } else if s.since_combat < super::stuck::CALM_SECS {
         "Too soon after a fight"
-    } else if s.dev_camera {
-        "Free camera and debug view off first"
     } else {
         return None;
     })
