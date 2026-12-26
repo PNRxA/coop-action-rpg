@@ -84,9 +84,10 @@ pub const REACH_PCT: i32 = 60;
 pub const REWIND_SHARE: i32 = 25;
 pub const REWIND_BACK: i32 = 2;
 pub const REWIND_EVERY: i32 = 20;
-/// Deep Pockets: how many shots they hold, and what one does when it is given back.
+/// Deep Pockets: how many shots they hold, and what one does when it is given back: somewhat more than the
+/// blow and a half of one that is struck in time and flies back by itself, for it had to wait.
 pub const POCKETS: usize = 3;
-pub const POCKET_PCT: i32 = 45;
+pub const POCKET_PCT: i32 = 195;
 /// How far off (px) a foe may be for one to fly at it.
 pub const POCKET_REACH: f32 = 280.0;
 /// Owed and Paid: a blow's part that is owed, how long it takes to come off, and what of it (percent) a
@@ -211,10 +212,20 @@ pub struct Fighter {
     through: HashMap<u32, f32>,
     held: HashMap<u32, f32>,
     hearth_t: f32,
-    /// Kinds of the shots in the Deep Pockets.
-    pockets: Vec<u8>,
+    /// The shots in the Deep Pockets.
+    pockets: Vec<Caught>,
     debt: Debt,
     paid_cd: f32,
+}
+
+/// A shot in a pocket.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Caught {
+    pub kind: u8,
+    /// Whose it was.
+    pub owner: u32,
+    /// Struck in time to send it back.
+    pub timed: bool,
 }
 
 /// What is still owed of the blows we took. (It stays when the cape comes off.)
@@ -554,11 +565,11 @@ impl Fighter {
         Some(to)
     }
 
-    /// We struck a shot of `kind` out of the air. True: it is in a pocket now.
-    pub fn pocket(&mut self, w: &Worn, kind: u8) -> bool {
+    /// We struck a shot out of the air. True: it is in a pocket now.
+    pub fn pocket(&mut self, w: &Worn, shot: Caught) -> bool {
         let room = w.has(Power::DeepPockets) && self.pockets.len() < POCKETS;
         if room {
-            self.pockets.push(kind);
+            self.pockets.push(shot);
         }
         room
     }
@@ -568,8 +579,8 @@ impl Fighter {
         self.pockets.len()
     }
 
-    /// A charged blow: everything that is in there, by kind.
-    pub fn turn_out(&mut self, w: &Worn) -> Vec<u8> {
+    /// A charged blow: everything that is in there.
+    pub fn turn_out(&mut self, w: &Worn) -> Vec<Caught> {
         let all = std::mem::take(&mut self.pockets);
         if w.has(Power::DeepPockets) {
             all

@@ -113,12 +113,13 @@ Only in darker worlds, and out of Old Fathom's beard.
 | 1730 | Candle Thief | head | When an elite falls near you, you take what made it one: its shell, haste or cover for 8 seconds, or its fire goes off among the others. | any act's boss, Dusk or darker |
 | 1731 | Long Shadow | cape | A blow of yours that fells a foe goes on: the next one within 5 tiles takes 60% of it. | any act's boss, Nightfall or darker |
 | 1732 | Yesterday's Coat | top | A blow that would cost you 25% of your health or more doesn't: you are where you stood 2 seconds ago. It needs 20 seconds for the next. | any act's boss, Moonless or darker |
-| 1733 | Deep Pockets | top | Shots you strike out of the air go into your pockets, up to 3. Your next charged blow gives them all back (45% each). | Old Fathom (one after the other, no dice) |
+| 1733 | Deep Pockets | top | Shots you strike out of the air go into your pockets, up to 3. Your next charged blow gives them all back (195% each). | Old Fathom (one after the other, no dice) |
 | 1734 | Owed and Paid | cape | A third of every blow you take is only owed: it comes off over 6 seconds. Every blow you land in that time pays off a part of it. | Old Fathom (one after the other, no dice) |
 
 Notes on the last two:
 
-- **Deep Pockets**: a shot that is struck early enough still flies straight back at whoever sent it; the pockets take the others, also
+- **Deep Pockets**: the pockets take every shot struck down as long as there is room, also one struck in time to send it straight back
+  (that does 150%; it counts as sent back, and for the deeds, when the pockets are turned out). With three in there the next flies back as ever. They also take
   what an arrow, a bolt or a light of ours meets in the air. Waves along the floor don't fit. The beads at the hip count
   what is in there. Given back, each one flies at another foe within 17 tiles, the nearest first.
 - **Owed and Paid**: foes' blows only. A blow of ours pays 8% of the debt, at most four times a second, so a slow
