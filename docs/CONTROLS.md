@@ -27,6 +27,7 @@ Default bindings. Every binding can be changed in **Settings -> Controls**.
 | Trade window: coins by 100 | hold Ctrl with Left / Right | hold LT with D-pad Left / Right |
 | Pet your companion | stand still, Up (when nothing and nobody else is in reach) | D-Up |
 | Take out an instrument ([INSTRUMENTS.md](INSTRUMENTS.md#playing): its own keys) | N | emote wheel, then Y |
+| Photo mode ([its keys](#photo-mode)) | H | Pause menu -> Photo mode |
 | Call your companion | emote wheel -> Call companion | same |
 | Inventory | Tab or I | Back / Select |
 | World map | M | Right stick press |
@@ -95,6 +96,7 @@ leaves the options. Single bindings can still be changed after.
 | Pause | Esc | Backspace or Esc | Back | Start |
 | Aim (ranged) | C | L or Num2 | - | - |
 | Emotes / chat / party / inspect | T / V / X / 5 | K / Enter / P / J | Pause menu: Chat, Party | Pause menu: Chat, Party |
+| Photo mode | Pause menu | H | Pause menu | Pause menu |
 | Menus: move | W A S D | arrows | left stick, D-pad | right stick |
 | Menus: select / back | Space / Esc | Enter / Backspace | LB / Back | A / B |
 | Menus: previous / next tab | Q / E | [ / ] | L3 / LT | RT / RB |
@@ -123,6 +125,25 @@ stick points). Up or Down tapped just before Attack still aims it.
   layouts turn on); the strip says `on`. Holding works too.
 - Whistle, fiddle and bellows still sound only while a note is held. The drum has five of its seven
   strokes on the keys, six on a gamepad.
+
+### Photo mode
+
+The arrows and the D-pad are the page's, what the character moves with is the camera's. Where one hand has only one set of
+directions, it is the page's while the page is up and the camera's while it is hidden.
+
+| | Keyboard | Gamepad | Left hand (keys) | Right hand (keys) | Left half (gamepad) | Right half (gamepad) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Rows of the page, their values | arrows | D-pad | W A S D | arrows | D-pad | right stick |
+| Camera | W A S D; page hidden: arrows too | either stick; page hidden: D-pad too | page hidden: W A S D | page hidden: arrows | left stick; page hidden: D-pad too | page hidden: right stick |
+| Hide / show the page | T | Y | T | K | L3 | Y |
+| Zoom out / in | Q / E, Page Down / Up | LB / RB, LT / RT | Q / E | ' / -, Page Down / Up | the row Zoom | RT / RB |
+| Take the photo | J; page hidden: Enter too | X; page hidden: A too | F | . | LT | X |
+| Back to me | R | R3 | 4 | = | the row Back to me | R3 |
+| Leave | Esc or H | B or Start | Esc | Backspace, Esc or H | Back | B or Start |
+
+They follow the bindings (Emote wheel, Tonic, Revive, Attack, Hearthmend...), and nothing is ever on two things at once
+(`logic/photo/keys.rs`). The mouse drags the picture, zooms with its wheel, hides and shows the page with the right
+button (a click on the picture brings it back too) and has every row to click.
 
 ### Menus
 

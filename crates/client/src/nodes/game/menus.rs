@@ -343,10 +343,11 @@ impl Game {
             || self.dressing_is_open()
     }
 
-    /// Solo play pauses the simulation while a menu is open; co-op never does.
+    /// Solo play pauses the simulation while a menu or photo mode is open; co-op never does.
     pub(super) fn sim_paused(&self) -> bool {
         self.dev_paused()
-            || self.menu_is_open() && self.session.as_ref().is_some_and(|s| s.net.is_none())
+            || (self.menu_is_open() || self.photo_is_open())
+                && self.session.as_ref().is_some_and(|s| s.net.is_none())
     }
 
     pub(super) fn open_menu(&mut self, tab: Tab) {
@@ -406,6 +407,9 @@ impl Game {
             return;
         }
         self.story_menu_tick();
+        if self.photo_key() {
+            return;
+        }
         // The dressing room handles its own keys (`game/dressing.rs`).
         if self.dressing_is_open() {
             return;

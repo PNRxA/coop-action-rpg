@@ -27,6 +27,7 @@ use crate::logic::social::{
     wheel_slot, wrap,
 };
 use crate::nodes::appearance_rig::AppearanceRig;
+use crate::nodes::display::part;
 use crate::nodes::hands;
 use crate::nodes::{glyphs, theme};
 
@@ -106,6 +107,8 @@ pub(in crate::nodes::game) struct SocialSession {
     pub dev_hold: bool,
     /// An instrument (or its book) has the keys (`game/music.rs`).
     pub music_hold: bool,
+    /// Photo mode has the keys (`game/photo.rs`).
+    pub photo_hold: bool,
     /// Last emote this player sent (tests).
     pub last_emote: Option<u8>,
 }
@@ -148,6 +151,7 @@ impl SocialSession {
             test,
             dev_hold: false,
             music_hold: false,
+            photo_hold: false,
             last_emote: None,
         }
     }
@@ -164,7 +168,11 @@ impl SocialSession {
     }
 
     pub fn captures_input(&self) -> bool {
-        self.wheel.is_some() || self.chat.is_some() || self.dev_hold || self.music_hold
+        self.wheel.is_some()
+            || self.chat.is_some()
+            || self.dev_hold
+            || self.music_hold
+            || self.photo_hold
     }
 
     /// The inspect panel is open (the quest tracker and hint cards step aside for it).
@@ -174,7 +182,11 @@ impl SocialSession {
 
     /// Chat line or inspect panel open: other hotkeys (menus) stay off.
     pub fn blocks_hotkeys(&self) -> bool {
-        self.wheel.is_some() || self.chat.is_some() || self.inspect.is_some() || self.music_hold
+        self.wheel.is_some()
+            || self.chat.is_some()
+            || self.inspect.is_some()
+            || self.music_hold
+            || self.photo_hold
     }
 
     /// Next profile tick re-sends (someone joined the zone / we entered one).
@@ -412,6 +424,7 @@ impl Game {
         });
         let mut node = node;
         node.set_z_index(30);
+        node.set_visibility_layer(part::NEVER);
         match owner {
             Owner::Me => {
                 node.set_position(Vector2::new(0.0, -40.0));

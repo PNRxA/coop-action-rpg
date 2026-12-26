@@ -661,12 +661,10 @@ pub struct Air {
 impl Air {
     pub fn new(zone: &ZoneDef, zone_root: &Gd<Node2D>) -> Self {
         let look = data(|a| a.of(zone));
-        let feet = |c: (i32, i32)| crate::logic::zone::cell_feet(c.0, c.1);
         let mut root = Node2D::new_alloc();
         root.set_name("Air");
         let mut zone_root = zone_root.clone();
         zone_root.add_child(&root);
-        let at = |o: &crate::logic::zone::ZoneObject| feet(o.cell) - V2::new(0.0, 8.0);
         // (Test hook `--air-time=SECONDS`: another moment for pictures of it standing still.)
         let start = super::arg_value("--air-time")
             .and_then(|v| v.parse().ok())
@@ -696,40 +694,13 @@ impl Air {
             taken: Vec::new(),
             lamps: Vec::new(),
             lamp_sprites: Vec::new(),
-            chests: zone
-                .objects
-                .iter()
-                .filter(|o| matches!(o.kind, ObjKind::Chest { .. }))
-                .map(|o| (o.id.clone(), at(o)))
-                .collect(),
+            chests: chests(zone),
             walls: Vec::new(),
             veil: None,
             fight: None,
             sent: None,
             fronts: false,
-            things: things(zone)
-                .map(|o| {
-                    // (Less for what is only useful: a black hole round every pot would be odd.)
-                    let vital = matches!(
-                        o.kind,
-                        ObjKind::Spikes { .. }
-                            | ObjKind::Vent { .. }
-                            | ObjKind::Crumble
-                            | ObjKind::Platform { .. }
-                    );
-                    let plain = matches!(o.kind, ObjKind::Sign(_) | ObjKind::Pot);
-                    Clear {
-                        at: at(o),
-                        half: THING,
-                        room: if vital { 30.0 } else { 38.0 },
-                        most: match (vital, plain) {
-                            (true, _) => 1.0,
-                            (_, true) => 0.65,
-                            _ => 0.85,
-                        },
-                    }
-                })
-                .collect(),
+            things: clearings(zone),
             kept: kept(zone),
             map: LightMap::new(),
             map_image: None,
@@ -762,6 +733,21 @@ impl Air {
     /// The zone's secret walls, told before the first frame.
     pub fn set_walls(&mut self, walls: Vec<Vec<(i32, i32)>>) {
         self.walls = walls;
+    }
+
+    /// The zone as a photo shows it (`Lighting::set_veil`): with rock where there is none, which is one of
+    /// the `walls`. Built anew.
+    pub fn set_zone(&mut self, zone: ZoneDef, walls: Vec<Vec<(i32, i32)>>) {
+        (self.chests, self.things, self.kept) = (chests(&zone), clearings(&zone), kept(&zone));
+        (self.zone, self.walls) = (zone, walls);
+        if !self.off() || self.posed {
+            self.build();
+        }
+    }
+
+    /// Its place among the zone's layers.
+    pub fn place(&self) -> i32 {
+        self.root.get_index()
     }
 
     /// How the backdrop looks through it.
@@ -1027,6 +1013,10 @@ impl Air {
             .unwrap_or(0) as f32;
         let mut swings = Vec::new();
         for lamp in data(|a| a.lamps(&self.zone.id).to_vec()) {
+            // (In a photo's rock.)
+            if self.zone.solid(lamp.0, lamp.1) {
+                continue;
+            }
             if let Some(why) = air::lamp_fault(&self.zone, &lamp) {
                 godot_warn!("[atmosphere] {}: {lamp:?} {why}", self.zone.id);
             }
@@ -1566,6 +1556,46 @@ fn things(z: &ZoneDef) -> impl Iterator<Item = &crate::logic::zone::ZoneObject> 
                 | ObjKind::Hidden
         )
     })
+}
+
+/// The middle of a thing.
+fn middle(o: &crate::logic::zone::ZoneObject) -> V2 {
+    o.feet() - V2::new(0.0, 8.0)
+}
+
+fn chests(z: &ZoneDef) -> Vec<(String, V2)> {
+    z.objects
+        .iter()
+        .filter(|o| matches!(o.kind, ObjKind::Chest { .. }))
+        .map(|o| (o.id.clone(), middle(o)))
+        .collect()
+}
+
+/// The room the things of a zone want.
+fn clearings(z: &ZoneDef) -> Vec<Clear> {
+    things(z)
+        .map(|o| {
+            // (Less for what is only useful: a black hole round every pot would be odd.)
+            let vital = matches!(
+                o.kind,
+                ObjKind::Spikes { .. }
+                    | ObjKind::Vent { .. }
+                    | ObjKind::Crumble
+                    | ObjKind::Platform { .. }
+            );
+            let plain = matches!(o.kind, ObjKind::Sign(_) | ObjKind::Pot);
+            Clear {
+                at: middle(o),
+                half: THING,
+                room: if vital { 30.0 } else { 38.0 },
+                most: match (vital, plain) {
+                    (true, _) => 1.0,
+                    (_, true) => 0.65,
+                    _ => 0.85,
+                },
+            }
+        })
+        .collect()
 }
 
 /// What front shapes must not cover, for as long as the zone stands.

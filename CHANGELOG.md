@@ -9,6 +9,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **Everyone needs this version to play together**: games and servers of 0.4.0 and 0.4.1 can't join it, nor it them. Update dedicated servers as well. Your characters and worlds stay.
 - **Old Fathom**: a giant fifteen times your height, to be met with friends (up to thirty) or alone. It comes up to the Lowest Landing every two hours, or whenever you send a light down the line: climb its sleeves, turn the winches, keep the lamp burning until it lets go. It gives back a title, looks, a companion, two named pieces and more, one with each day's first win.
 - **Weather underground**: rain off the roofs, drifting spores, falling ash, mist that rolls through, glass dust and strong draughts come and go, the same for everyone in a world. Settings, Graphics, Weather: Off, Light or Full.
+- **Photo mode**: press H, or open it from the pause menu. A free camera, poses, looks, frames and weather of your own choosing, and a crisp picture in up to 3840 x 2160 in your pictures folder.
 
 ## 0.4.1
 

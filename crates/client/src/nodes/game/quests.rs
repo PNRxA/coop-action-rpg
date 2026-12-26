@@ -98,6 +98,7 @@ impl NpcView {
         l.set_material(&crate::nodes::lighting::unshaded_material());
         l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         l.set_z_index(5);
+        l.set_visibility_layer(crate::nodes::display::part::NEVER);
         self.node.add_child(&l);
         let size = l.get_combined_minimum_size();
         l.set_size(size);
@@ -592,6 +593,8 @@ impl Game {
                 m.sprite.set_visible(false);
                 m.sprite
                     .set_material(&crate::nodes::lighting::unshaded_material());
+                m.sprite
+                    .set_visibility_layer(crate::nodes::display::part::NAMES);
                 node.add_child(&m.sprite);
             }
             let stall = def
@@ -1534,6 +1537,7 @@ impl Game {
         let mut n = Node2D::new_alloc();
         n.set_position(Vector2::new(10.0, -40.0));
         n.set_z_index(6);
+        n.set_visibility_layer(crate::nodes::display::part::NAMES);
         n.add_child(&sp.sprite);
         r.add_child(&n);
         s.quests.talking.insert(from, n);

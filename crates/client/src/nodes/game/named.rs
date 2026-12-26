@@ -27,6 +27,7 @@ use crate::nodes::audio;
 use crate::nodes::kit_fx::Loose;
 use crate::nodes::player::TickOut;
 use crate::nodes::theme;
+use crate::nodes::{display, fx};
 
 /// How long the beam stands where a piece turned up.
 const BEAM_SECS: f32 = 2.6;
@@ -53,6 +54,8 @@ struct Stays {
     left: bool,
     age: f32,
     secs: f32,
+    /// A friend's.
+    theirs: bool,
 }
 
 pub(super) struct NamedSession {
@@ -113,6 +116,7 @@ impl NamedSession {
                 left,
                 age: 0.0,
                 secs,
+                theirs: fx::is_theirs(),
             });
         }
     }
@@ -1198,7 +1202,8 @@ impl Game {
     fn named_draw(&mut self, s: &mut Session) {
         let w = s.named.worn;
         let mut out: Vec<Loose> = Vec::new();
-        for x in &s.named.stays {
+        let others = display::shows_others();
+        for x in s.named.stays.iter().filter(|x| others || !x.theirs) {
             let k = (x.age / x.secs).clamp(0.0, 1.0);
             // (A light flies in a low arc.)
             let at = x.to.map_or(x.at, |to| {
@@ -1289,7 +1294,7 @@ impl Game {
             }
         }
         // Friends who glide.
-        for (id, r) in &s.remotes {
+        for (id, r) in s.remotes.iter().filter(|_| others) {
             let r = r.bind();
             let Some(st) = r.last_state() else { continue };
             let falls = st.anim == coop_protocol::AnimState::Fall && st.vel[1] > 0.0;

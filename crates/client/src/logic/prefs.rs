@@ -737,6 +737,8 @@ pub struct Settings {
     pub online: OnlinePrefs,
     pub dev: DevPrefs,
     pub music: MusicPrefs,
+    /// Photo mode's last look, frame and size.
+    pub photo: super::photo::Kept,
 }
 
 fn section<T: for<'de> Deserialize<'de> + Default>(root: &serde_json::Value, key: &str) -> T {
@@ -796,6 +798,7 @@ impl Settings {
             online: online_section(&root),
             dev: section(&root, "dev"),
             music: section(&root, "music"),
+            photo: section(&root, "photo"),
         };
         // Settings saved before the first-launch step existed: this is no first launch.
         if root.pointer("/access/asked").is_none() && from_before_the_step(&root) {
@@ -918,6 +921,7 @@ impl Settings {
             put("online", serde_json::to_value(&self.online));
             put("dev", serde_json::to_value(&self.dev));
             put("music", serde_json::to_value(&self.music));
+            put("photo", serde_json::to_value(&self.photo));
         }
         serde_json::to_string_pretty(&root).unwrap_or_default()
     }

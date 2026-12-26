@@ -40,6 +40,7 @@ pub mod notices;
 pub mod osk;
 pub mod outline;
 pub mod perf;
+pub mod photo;
 pub mod player;
 pub mod prefs;
 pub mod projectiles;

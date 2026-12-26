@@ -124,6 +124,7 @@ impl PlayerMarker {
         m.set_z_as_relative(false);
         m.set_material(&super::lighting::unshaded_material());
         m.set_visible(false);
+        m.set_visibility_layer(super::display::part::NAMES);
         world.add_child(&m.clone().upcast::<Node>());
         m
     }

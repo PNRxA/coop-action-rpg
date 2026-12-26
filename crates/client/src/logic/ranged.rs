@@ -170,7 +170,7 @@ pub mod phase {
     pub const FOLLOW: u8 = 3;
 }
 
-const POSE_THROW: u8 = 1 << 5;
+pub const POSE_THROW: u8 = 1 << 5;
 
 /// The aiming pose for a direction (docs/RANGED.md, "Network").
 pub fn pose(dir: V2, phase: u8, class: WeaponClass) -> u8 {

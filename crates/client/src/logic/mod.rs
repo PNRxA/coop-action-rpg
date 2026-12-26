@@ -85,6 +85,7 @@ pub mod own_hits;
 pub mod paperdoll;
 pub mod party;
 pub mod perf;
+pub mod photo;
 pub mod pickups;
 pub mod pilot;
 pub mod plausible;

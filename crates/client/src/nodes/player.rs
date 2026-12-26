@@ -117,6 +117,9 @@ impl PlayerAvatar {
         self.flash_mat = Some(mat);
         let mut owner = self.to_gd().upcast::<godot::classes::Node>();
         super::companion::sync(&mut owner, &mut self.companion, &appearance.style);
+        if let Some(c) = &mut self.companion {
+            c.set_visibility_layer(super::display::part::PET);
+        }
     }
 
     pub fn set_appearance(&mut self, appearance: &Appearance) {
@@ -126,6 +129,9 @@ impl PlayerAvatar {
         }
         let mut owner = self.to_gd().upcast::<godot::classes::Node>();
         super::companion::sync(&mut owner, &mut self.companion, &appearance.style);
+        if let Some(c) = &mut self.companion {
+            c.set_visibility_layer(super::display::part::PET);
+        }
     }
 
     /// An instrument in hand (`game/music.rs`).
@@ -149,6 +155,23 @@ impl PlayerAvatar {
     pub fn set_pose(&mut self, pose: Option<AnimState>, secs: Option<f32>) {
         self.pose = pose;
         self.pose_t = secs.unwrap_or(f32::INFINITY);
+    }
+
+    /// Shows a pose for a photo, whatever the character does (`None`: that again). Only drawn: what
+    /// is sent and simulated knows nothing of it.
+    pub fn set_photo(&mut self, posed: Option<super::appearance_rig::Posed>) {
+        if let Some(rig) = &mut self.rig {
+            rig.bind_mut().set_photo(posed);
+        }
+    }
+
+    pub fn photo_held(&self) -> bool {
+        self.rig.as_ref().is_some_and(|r| r.bind().posed())
+    }
+
+    /// How many pictures `pose` has. (`throw`: the weapon is thrown, not drawn.)
+    pub fn moments(&self, pose: crate::logic::photo::Pose, throw: bool) -> u32 {
+        (self.rig.as_ref()).map_or(0, |r| r.bind().moments(pose, throw))
     }
 
     /// The companion that is out, if any.
