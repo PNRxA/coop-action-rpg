@@ -18,6 +18,8 @@
 //! to hold this frame. Never used in normal play (only with `--pilot`).
 
 pub mod archer;
+#[cfg(test)]
+mod lamp_spans;
 pub mod mage;
 pub mod mini;
 pub mod nav;
@@ -1719,7 +1721,9 @@ impl Pilot {
             h.airborne = true;
         }
         h.t += dt;
-        let landed = v.on_floor && (h.airborne || !p.jump) && h.t > 0.1;
+        // (A dash off an edge may begin well before it.)
+        let rolls = !p.jump && p.dash_t.is_none();
+        let landed = v.on_floor && (h.airborne || rolls) && h.t > 0.1;
         let walked_off = !p.jump && v.on_floor && !h.airborne && h.t > 0.6;
         if landed || walked_off || h.t > (h.edge.air + 0.4).max(2.8) {
             self.mover.hop = None;
@@ -1785,7 +1789,7 @@ mod tests {
 
     /// Plays the pilot's keys through the real controller against the tile collider (one
     /// frame of input lag, like key events), until it stands at `to` or time runs out.
-    fn walk(z: &ZoneDef, from: V2, to: V2, secs: f32) -> (bool, V2, Stats) {
+    pub(super) fn walk(z: &ZoneDef, from: V2, to: V2, secs: f32) -> (bool, V2, Stats) {
         walk_as(z, MoveParams::default(), from, to, secs)
     }
 

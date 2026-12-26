@@ -20,7 +20,7 @@ edge), the world-map rectangles don't overlap and every zone is reachable from t
 // Comments start with // (only in the header; `#` is solid rock in the grid).
 zone mossgate_walk           id: [a-z0-9_], must match the file name
 name Mossgate Walk           shown on the zone banner and world map
-biome ruins                  tileset + backdrop: ruins | crystal | foundry | gale | tide | dusk
+biome ruins                  tileset + backdrop: ruins | crystal | foundry | gale | tide | dusk | eaves
 map -250 -164                top-left of the zone in world tiles (world map layout)
 start                        exactly one zone: where new players arrive (the hub)
 seed 7                       optional: decoration randomness (defaults to a hash of the id)
@@ -78,6 +78,10 @@ through it). The validator fails if no floor is found.
 | — | flood (boss arenas): a dry basin the zone's boss fills to `high` (`enc_boss_flood`) | `flood <w> <high>` |
 | — | hollow (the Plumbless): `w` x `h` tiles from this cell (its bottom-left) in which players weigh 0.42 times (`light`: a full jump is 7.9 tiles) or 1.6 times (`heavy`: 2 tiles) the usual; `turn` is light for half of `period` and heavy for the other half on the wall clock, with a chime and trembling lines 1.6 s before each change. Foes, shots and loot don't care. Where two overlap, the stronger pull counts | `hollow <w> <h> light\|heavy\|turn [period] [phase]` (default period 16, at least 10) |
 | — | scale (boss arenas): a hollow the zone's boss tips, one side heavy, the other light (`enc_boss_tilt`) | `hollow <w> <h> scale` |
+| — | shaft of light (the Eaves): `w` x `h` tiles from this cell (its bottom-left) in which `dust` bears. Without `period` always there; with one open for `on` s of every `period` s (default half of it), at least 5 s, and shut for 2 at least | `shaft <w> <h> [period] [phase] [on]` |
+| — | sweeping shaft: the same, but it walks `dx` tiles (negative: left) and back in one `period`, resting 2 s at each end | `shaft <w> <h> sweep <dx> <period> [phase]` |
+| — | wakelamp (the Eaves), on a floor: burns while a player is beside it (26 px) and `burn` s after. Its light is `w` x `h` tiles; `dx` `dy` is the light's bottom-left cell from the lamp's, as in `platform` (`dy` negative = up, 1 = the row of the floor it stands on) | `wakelamp <dx> <dy> <w> <h> [burn]` (default 8, 4 to 15) |
+| — | dust: a cell of one-way ledge, surface on the cell's top, there while any light covers the cell's middle; dotted otherwise. Players only: foes, shots and loot go through it | `dust` |
 | — | the Sounding well (the endgame's entrance; Up = start or join a dive, [ENDGAME.md](ENDGAME.md)) | `sounding` |
 | — | Lantern Trials ([TRIALS.md](TRIALS.md)): the Trial Gate (hub; `place` allowed), a trial room's bell, its lantern's start and altar, a pressure plate of lock n | `trials` / `trial_bell` / `trial_lantern` / `trial_altar` / `plate <n>` |
 | `?` | secret wall: drawn as rock (autotiled with it), but you can walk through it; turns see-through while you're inside | `hidden` |
@@ -129,9 +133,33 @@ allowed. For routes, plan with less than the limit:
 - `plumb_line`, `hung_lamp`, `slab_chain`, `scale_pan` and `inverted_door` hang: their cell is the air
   cell right under the rock.
 
+**Designing with daylight.** `cargo test -p coop-client --lib lamp_spans -- --nocapture` runs each lamp's span
+(`LAMP_ZONE=<id>` one zone, no rebuild) and prints how much of the burn it takes; the same planner tells `reach`, `way_out`
+and the rest what light is worth. A player is always taken to be alone. What a level must keep:
+
+| | Limit | Who checks |
+| --- | --- | --- |
+| dust | some light falls on it at some time | parser |
+| wakelamp | rock or a plank under it; from beside it every ledge that only it lights, and firm ground beyond, within 65 % of its burn at an ordinary run | parser; `lamp_spans` |
+| its span | at the usual 8 s: 32 tiles of ledge without gaps, 24 with gaps; about 3 tiles more for each second of burn | `lamp_spans` |
+| shaft with a period | open 5 s or more, shut 2 s or more | parser |
+| sweeping shaft | at most 44 px/s: `period` >= 4 + 0.73 x tiles of way; wide enough that 3 tiles stay firm beside what crumbles behind it (8 tiles do at any speed) | parser |
+| between ledges | 3 tiles up, 4 across (a full jump is 3 and 5) | `reach` |
+
+- **Under every span a floor** with a way back up to both sides: planks 3 tiles apart, two tiles of the pit left open. Nobody
+  waits longer for the way back than for one round of a light.
+- Lights may overlap: dust goes only when the last of them does, and doesn't warn while another one takes over.
+- The end of a lamp's span is firm ground, with the next lamp there if the way goes on: nothing counts that needs two lamps at once,
+  or a friend. A lamp at *both* ends of a span lets one go back.
+- Put a lamp where the run begins: the burn runs from the moment one leaves its side. Line the first ledge up with the floor.
+- A shaft lies over anything, so set it with `place <x> <y> shaft ...` (any cell, rock too) where its corner is taken.
+- Beams lean to the right by up to 7 px at top and bottom; where they fall is exactly the rectangle. Let there be ten tiles of air over a
+  shaft or a ceiling near by: it is seen to come from there.
+- A light one only stands in (a boss's arena, a landing) needs no dust.
+
 **Placing without the grid.** `place <x> <y> <legend spec>` (header line) puts a `node`,
-`station` or `npc` at cell (x, y) without editing the grid (it must be a free air cell with something to
-stand on below). Their ids are `<zone>/node<n>` / `<zone>/station<n>` (own counters, so other
+`station`, `npc` or `wakelamp` at cell (x, y) without editing the grid (it must be a free air cell with something to
+stand on below; a `shaft` goes anywhere). Their ids are `<zone>/node<n>` / `<zone>/station<n>` (own counters, so other
 object ids never move). Keep nodes 3+ cells and stations 4+ cells from other interactables
 (signs, chests, shrines, waypoints, levers): `cargo test` checks it, along with known kinds,
 camp-fires only at rest waypoints, and every gathering skill having nodes in every biome. Put a
