@@ -268,8 +268,9 @@ fall back to the table above. Names must match the table.
   - `frame_<biome>.png` (640x200): two dark masses of 320x200, left the one for the upper left corner of
     the view, right the one for the upper right; gone 280 px along the top and 180 px down the side.
   - `ash.png`: three 8x8 frames of a tumbling flake.
-  - `weather.png` (`redraw/atmosphere_weather.py`; 48x96, cells of 12x12, four frames a row; grey, the game tints it): three clumps of
-    spores, two flakes of ash, two slivers of glass (much smaller than a pickup), a torn leaf.
+  - `weather.png` (`redraw/atmosphere_weather.py`; 48x108, cells of 12x12, four frames a row; grey, the game tints it): three clumps of
+    spores, two flakes of ash, two slivers of glass (much smaller than a pickup), a torn leaf, and plain
+    white, from which single pixels are drawn: one texture is one draw call.
   - `weather_far.png` (256x256, wraps both ways; data): what falls far behind the rock. R rain, G flakes and specks, B slivers.
   - `insects.png`: four 8x8 frames of a moth (wings up, half, down, half).
   - `lamps.png` (32x192): cells of 16x32, column 0 hanging (anchor top middle, flame 14 px below it),

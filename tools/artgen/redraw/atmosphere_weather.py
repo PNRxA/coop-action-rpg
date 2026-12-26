@@ -52,6 +52,8 @@ ROWS = (
      ("........", "....a...", "...ab...", "...bb...", "..bc....", "..c.....", "........"),
      ("........", "........", ".c.aa...", "..cabb..", "....bc..", "........", "........"),
      ("........", "..a.....", "..ab....", "...bb...", "...cb...", "....c...", "........")),
+    # plain: single pixels are drawn out of it, so that all of it is one texture and one draw call
+    (("aaaaaaaa",) * 7,) * 4,
 )
 
 
