@@ -156,7 +156,10 @@ pub fn sway(b: &EnemyBrain, steady: bool) -> f32 {
     let def = b.def;
     if def.is_boss()
         || b.hanging()
-        || matches!(def.archetype, Archetype::Champion | Archetype::Ambusher)
+        || matches!(
+            def.archetype,
+            Archetype::Champion | Archetype::Ambusher | Archetype::Part
+        )
     {
         0.0
     } else if def.poise || steady {

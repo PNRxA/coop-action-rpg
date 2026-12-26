@@ -1,5 +1,5 @@
 //! Named gear (docs/NAMED_GEAR.md): pieces with a name, a look, one source and one effect that
-//! changes how one fights; sets of them open more. Ids 1701-1729 (landing 2: from 1730).
+//! changes how one fights; sets of them open more. Ids 1701-1729 (landing 2: 1730-1732; Old Fathom: 1733, 1734).
 //!
 //! This module says what there is and what is worn ([`Worn`]); [`fight`] holds the rules of the
 //! effects, [`source`] where the pieces come from and how bad luck ends. What a session does with it
@@ -62,6 +62,8 @@ pub enum Power {
     CandleThief,
     LongShadow,
     Yesterday,
+    DeepPockets,
+    OwedAndPaid,
 }
 
 impl Power {
@@ -184,6 +186,14 @@ impl Power {
             Power::Yesterday => format!(
                 "A blow that would cost you {REWIND_SHARE}% of your health or more doesn't: you are where you \
                  stood {REWIND_BACK} seconds ago. It needs {REWIND_EVERY} seconds for the next."
+            ),
+            Power::DeepPockets => format!(
+                "Shots you strike out of the air go into your pockets, up to {POCKETS}. Your next charged blow \
+                 gives them all back ({POCKET_PCT}% each)."
+            ),
+            Power::OwedAndPaid => format!(
+                "A third of every blow you take is only owed: it comes off over {OWED_SECS} seconds. Every blow \
+                 you land in that time pays off a part of it."
             ),
             Power::StandIn => format!(
                 "When you are hit, a stand-in takes your place for {STANDIN_SECS} seconds and foes go for \
@@ -339,7 +349,7 @@ use SetId::*;
 
 /// Append only: the id is the place in the table.
 #[rustfmt::skip]
-const ROWS: [Row; 32] = [
+const ROWS: [Row; 34] = [
     Row("The Other Hand", "gear_named_1701", Weapon, Some(ShortBlade), (Slot::Weapon, 81), &[(ATK, 14), (CRIT, 4)],
         Power::Shade, Some(CloseShave), "The guard is a glove. It has never been found empty."),
     Row("The Long Pause", "gear_named_1702", Weapon, Some(LongBlade), (Slot::Weapon, 82), &[(ATK, 25), (CRIT, 3)],
@@ -405,6 +415,11 @@ const ROWS: [Row; 32] = [
         Power::LongShadow, None, "It is always late in the day where you stand."),
     Row("Yesterday's Coat", "gear_named_1732", Body, None, (Slot::Top, 54), &[(HP, 38), (DEF, 14)],
         Power::Yesterday, None, "One half remembers what the other half is about to do."),
+    // Out of Old Fathom's beard (docs/OLD_FATHOM.md); no set either.
+    Row("Deep Pockets", "gear_named_1733", Body, None, (Slot::Top, 55), &[(HP, 43), (DEF, 16)],
+        Power::DeepPockets, None, "Finders keepers, for a moment."),
+    Row("Owed and Paid", "gear_named_1734", Back, None, (Slot::Cape, 39), &[(DASH, 26), (SPD, 8)],
+        Power::OwedAndPaid, None, "Itemised, countersigned, and long enough to keep the wind out."),
 ];
 
 /// Their affixes are rolled as an Epic piece's, at the forge too: what is Legendary about them is what

@@ -1,6 +1,6 @@
 //! Every deed (docs/DEEDS.md lists them with how each is counted). Numbers go over the network and
 //! ids are saved: never change or reuse one; a new deed takes a free number of its group's block.
-//! The numbers 148 and 149 are kept for duels.
+//! The numbers 148 and 149 are the duels'; 59, 60, 140 and 199 are Old Fathom's.
 
 use super::measure as m;
 use super::{Count, Deed, Gift, Group, Step};
@@ -329,6 +329,24 @@ pub const DEEDS: &[Deed] = &[
         Save(m::encores),
         &[s(5, &[Title("twice_shy")])],
     ),
+    d(
+        59,
+        "arms_wide",
+        Bosses,
+        "Arms Wide",
+        "See Old Fathom off, so that it lets go.",
+        Save(m::fathom),
+        &[big(1, &[Coins(150)])],
+    ),
+    d(
+        60,
+        "its_pockets",
+        Bosses,
+        "All of Its Pockets",
+        "Get everything back that Old Fathom kept for you.",
+        Save(m::pockets),
+        &[s(10, &[Title("finders_keeper")])],
+    ),
     // -- Fighting --------------------------------------------------------------------------------
     d(
         70,
@@ -644,6 +662,15 @@ pub const DEEDS: &[Deed] = &[
         Set,
         &[s(3, &[Coins(80)])],
     ),
+    d(
+        140,
+        "lamp_bearers",
+        Together,
+        "Lamp-Bearers",
+        "Carry lost lanterns to the Low Lamp while Old Fathom holds on.",
+        Live,
+        &[s(5, &[Coins(20)]), s(40, &[Title("low_lamp")])],
+    ),
     // -- The deep --------------------------------------------------------------------------------
     d(
         150,
@@ -874,5 +901,17 @@ pub const DEEDS: &[Deed] = &[
             &[s(1, &[Coins(50)])],
         ),
         "What Pell calls the perfect sale: nothing over, nothing owed.",
+    ),
+    shut(
+        d(
+            199,
+            "it_waved",
+            Secrets,
+            "It Waved",
+            "Wave back when Old Fathom waves.",
+            Live,
+            &[s(1, &[Title("waving_terms")])],
+        ),
+        "Far down somebody lifts an arm. It would be rude to just stand there.",
     ),
 ];

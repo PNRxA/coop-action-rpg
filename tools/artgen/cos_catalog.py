@@ -197,6 +197,9 @@ SETS = [
      [("weapon", "The Other Hand"), ("weapon", "Running Repairs"), ("top", "Moth-Eaten Duster"), ("bottom", "Quick Goodbyes"),
       ("cape", "Stand-In")],
      ["sand", "cocoa", "shell_bone"]),
+    ("lost_property", "Lost Property", "boss:giant",
+     [("headgear", "Crooked Chimney"), ("top", "Rope-Bound Coat"), ("cape", "Beard of Lines"), ("hip", "Someone's Kettle")],
+     ["lampblack_rose", "shell_bone", "crimson"]),
 ]
 
 # Pieces that wear their own dyes rather than their set's.
@@ -223,6 +226,11 @@ ITEM_DYES = {
     ("headgear", "Candle Thief"): ["indigo", "sand", "lantern_gold"],
     ("cape", "Long Shadow"): ["inkwash", "quartzlight", "lantern_gold"],
     ("top", "Yesterday's Coat"): ["cornflower", "lavender", "lantern_gold"],
+    ("top", "Deep Pockets"): ["inkwash", "sand", "amber_glow"],
+    ("cape", "Owed and Paid"): ["sand", "inkwash", "crimson"],
+    ("headgear", "Crooked Chimney"): ["slate", "lampblack_rose", "lantern_gold"],
+    ("cape", "Beard of Lines"): ["shell_bone", "slate", "lantern_gold"],
+    ("hip", "Someone's Kettle"): ["stray_pewter", "crimson", "shrimp_brass"],
 }
 
 # ---------------------------------------------------------------------------
@@ -315,7 +323,8 @@ NAMED_GEAR = [*(("weapon", n) for n in range(81, 95)),
               ("headgear", "Prompter's Hat"), ("top", "Echo Waistcoat"), ("cape", "Cue Cloak"),
               ("bottom", "Stilt Breeches"), ("cape", "Paper Wings"), ("headgear", "Juggler's Cap"),
               ("top", "Moth-Eaten Duster"), ("bottom", "Quick Goodbyes"), ("cape", "Stand-In"),
-              ("headgear", "Candle Thief"), ("cape", "Long Shadow"), ("top", "Yesterday's Coat")]
+              ("headgear", "Candle Thief"), ("cape", "Long Shadow"), ("top", "Yesterday's Coat"),
+              ("top", "Deep Pockets"), ("cape", "Owed and Paid")]
 DEED_REWARDS = {    # deeds (docs/DEEDS.md): the step that brings it, `<id>/<step>` of logic/deeds/list.rs
     ("headgear", "Paper Boat"): "rising_tide/1", ("hip", "Tin Mug"): "larder/2", ("badge", "duet"): "in_time/1",
     ("cape", "Scarf for Two"): "all_hands/2", ("face_acc", "Moonless Blindfold"): "nothing_to_see_by/1",
@@ -323,6 +332,11 @@ DEED_REWARDS = {    # deeds (docs/DEEDS.md): the step that brings it, `<id>/<ste
     ("plate", "shuttered"): "loose_shutters/1", ("stance", "off_duty"): "nowhere_to_be/1",
 }
 DUSK_NAMED = 1730       # from this item id on: only from bosses in a darkened world, and in no set
+GIANT_NAMED = 1733      # and from this one on: out of Old Fathom's beard (docs/OLD_FATHOM.md), in no set either
+GIANT_REWARDS = {       # what else it gives back: the gift's id in logic/giant.rs
+    ("hip", "Someone's Kettle"): "kettle", ("companion", "ravel"): "ravel", ("headgear", "Crooked Chimney"): "chimney",
+    ("top", "Rope-Bound Coat"): "rope_coat", ("cape", "Beard of Lines"): "line_cape",
+}
 QUEST_REWARDS = {
     "kindred_flames": [("headgear", "Lamplighter's Peaked Hat")],
     "lamplighters_dash": [("hip", "Belt Lantern")],
@@ -460,6 +474,7 @@ COMPANION_HINTS = {   # where to find them, for the Companions tab (the rest: `h
     "thistle_wren": "Nests where the Galewell's Galeshrikes hunt",
     "kiteling": "Farthing's kite needs a weight. Find Farthing first, then ask what they are folding",
     "ink_bat": "It likes to be in pictures with friends",
+    "ravel": "Old Fathom has something small and tangled in its beard. See it off, and again another day",
 }
 
 
@@ -525,6 +540,8 @@ def sources():
         put(ref, src("challenge", price=price))
     for ref, step in DEED_REWARDS.items():
         put(ref, src("deed", deed=step))
+    for ref, gift in GIANT_REWARDS.items():
+        put(ref, src("giant", gift=gift))
     for k, ref in enumerate(NAMED_GEAR):
         put(ref, src("named", item=NAMED_FIRST + k))
     for (layer, name), price in SHOP.items():
@@ -570,6 +587,10 @@ def hint(s):
     if k == "deed":
         name = deed_names()[s["deed"].split("/")[0]]
         return f"Deeds: {name}" if name else "Deeds: a shuttered one"
+    if k == "giant":
+        return "Old Fathom: it gives something back on the first win of a day"
+    if k == "named" and s["item"] >= GIANT_NAMED:
+        return "Named gear: Old Fathom gives it back"
     if k == "named" and s["item"] >= DUSK_NAMED:
         return "Named gear: bosses in a darkened world"
     if k == "named":
@@ -607,9 +628,11 @@ def catalogue():
     free_ids = {by_name(l, n) for l, ns in FREE.items() for n in ns if any(e[0] == n for e in P.VARIANTS[l])}
     items = []
     thumb, late = 0, sum(THUMB_BASE.values())
-    last = sum(len(P.VARIANTS[layer]) for layer in P.LAYERS if layer != "hair_back") - len(NAMED_GEAR)
+    giant = sum(len(rows) for rows in P.doll_giant.ROWS.values())
+    last = sum(len(P.VARIANTS[layer]) for layer in P.LAYERS if layer != "hair_back") - giant - (GIANT_NAMED - NAMED_FIRST)
     last -= sum(ref[0] in P.LAYERS for ref in DEED_REWARDS)
-    fresh = last + len(NAMED_GEAR)
+    fresh = last + GIANT_NAMED - NAMED_FIRST
+    newest = fresh + sum(ref[0] in P.LAYERS for ref in DEED_REWARDS)
     for layer in P.LAYERS:
         if layer == "hair_back":
             continue
@@ -626,7 +649,10 @@ def catalogue():
                 s = src("shop", price=200)
             it = {"id": iid, "slot": SLOT[layer], "variant": num, "name": entry[0],
                   "category": CATEGORY[layer], "source": s, "hint": hint(s), "thumb": thumb if i < THUMB_BASE[layer] else late}
-            if s["kind"] == "named":                        # after everything else, so no older cell moves
+            if s["kind"] == "giant" or s.get("item", 0) >= GIANT_NAMED:     # Old Fathom's last of all
+                it["thumb"] = newest
+                newest += 1
+            elif s["kind"] == "named":                      # after everything else, so no older cell moves
                 it["thumb"] = last + s["item"] - NAMED_FIRST
             elif s["kind"] == "deed":                       # and these after those
                 it["thumb"] = fresh
@@ -677,7 +703,7 @@ def catalogue():
         "_doc": ("Generated by tools/artgen/cos_catalog.py - edit the tables there and regenerate. "
                  "Every paper-doll part (item id <layer>_NN), dye pattern, companion, nameplate badge, "
                  "title style and idle stance, with how it is earned (source.kind: free, gear, shop, skill, "
-                 "boss, quest, bounty, compendium, craft, drop, catch, event, secret, sounding, trial, challenge, named, deed). See "
+                 "boss, quest, bounty, compendium, craft, drop, catch, event, secret, sounding, trial, challenge, named, deed, giant). See "
                  "docs/COSMETICS.md."),
         "version": 1,
         "thumb_cell": 32,

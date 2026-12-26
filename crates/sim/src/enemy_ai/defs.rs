@@ -76,6 +76,9 @@ pub enum Archetype {
     Champion,
     /// Rare foe ([`super::rare`]; `ai.rare`): flees, hides or calls others.
     Rare,
+    /// A part of the giant ([`crate::giant`]): it neither moves nor thinks, the zone puts it where the giant has it. `w` is
+    /// what a blow on it counts for (percent), `k` 1 while it is out of reach.
+    Part,
 }
 
 /// Attack patterns of mini-bosses (`ai.mini.moves[].pattern`).
@@ -958,6 +961,11 @@ impl EnemyDef {
     /// A named mini-boss (bar with its name, reward once, on the map once met).
     pub fn is_mini(&self) -> bool {
         self.ai.mini.is_some()
+    }
+
+    /// A part of the giant.
+    pub fn is_part(&self) -> bool {
+        self.archetype == Archetype::Part
     }
 
     pub fn is_rare(&self) -> bool {

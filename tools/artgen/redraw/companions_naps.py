@@ -244,4 +244,14 @@ NAPS = {
         ".bbbbbpccxd.",
         "...bbqqqqR..",
         "rRqqq.pc.rq."], 2, 9, (8, 12), (12, 2)),
+    # run out over the cushion, the rest of it wound round the button
+    "ravel": nap([
+        "...44255....",
+        "..4424455...",
+        ".442444455..",
+        ".424KKKK45..",
+        ".244rRRW42..",
+        "2433444423..",
+        "3.1222233.44",
+        ".444422244.3"], 2, 8, (8, 13), (11, 4)),
 }

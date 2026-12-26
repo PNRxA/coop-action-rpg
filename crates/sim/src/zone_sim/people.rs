@@ -94,6 +94,7 @@ impl ZoneSim {
         self.people.insert(id, p);
         self.trial_enters(id);
         self.event_enters(id);
+        self.giant_enters(id);
     }
 
     pub(super) fn person_visits(&mut self, id: PlayerId, v: Visitor) {

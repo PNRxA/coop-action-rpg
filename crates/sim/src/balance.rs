@@ -16,6 +16,9 @@ pub fn zone_level(zone: &str) -> u16 {
     if super::sounding::is_room(zone) {
         return super::sounding::LEVEL;
     }
+    if super::giant::is_landing(zone) {
+        return super::giant::LEVEL;
+    }
     // A trial runs at the level its opener chose (their Combat level), carried in its id.
     if let Some(r) = super::trials::RunId::parse(zone) {
         return r.level;

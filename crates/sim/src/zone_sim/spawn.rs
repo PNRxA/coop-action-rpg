@@ -117,7 +117,10 @@ impl ZoneSim {
         let b = &f.brain;
         // (`forced` on a summoned one: the developer tools' `spawn ... elite`. Mini-bosses and rare foes
         // are none, whatever the dice say.)
-        let own_kind = matches!(b.def.archetype, Archetype::Champion | Archetype::Rare);
+        let own_kind = matches!(
+            b.def.archetype,
+            Archetype::Champion | Archetype::Rare | Archetype::Part
+        );
         let elite = if own_kind || (b.summon_only || calm && !all) && !b.forced_elite {
             Elite::None
         } else {
@@ -321,6 +324,7 @@ impl ZoneSim {
             f.brain.rules = self.rules;
         }
         self.shots.clear();
+        self.giant_darker();
         self.foes.remove(&EntityId(MINI_ID));
         self.spawn_all();
         // World events have a pool of their own; one under way keeps its foes.
@@ -343,6 +347,11 @@ impl ZoneSim {
     pub(super) fn scale_tick(&mut self) {
         let n = self.people.len().min(255) as u8;
         if n == 0 || n == self.scale {
+            return;
+        }
+        if self.giant.is_some() {
+            // (The giant grows by itself; its ravels are more, not stronger.)
+            self.scale = 1;
             return;
         }
         let old = std::mem::replace(&mut self.scale, n);

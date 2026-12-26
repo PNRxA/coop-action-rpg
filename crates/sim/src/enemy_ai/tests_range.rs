@@ -191,7 +191,10 @@ fn shoot_at(b: &mut EnemyBrain, w: &mut World, from: V2, secs: f32) -> Outcome {
 }
 
 fn ordinary() -> impl Iterator<Item = &'static EnemyDef> {
-    catalog().kinds.iter().filter(|k| !k.is_boss())
+    catalog()
+        .kinds
+        .iter()
+        .filter(|k| !k.is_boss() && !k.is_part())
 }
 
 /// Where the shooter stands: far off on the same floor, or up on a ledge nothing can climb.

@@ -38,6 +38,8 @@ pub enum Source {
     Node,
     /// A Lantern Trial's lantern (take, set down, deliver).
     Trial,
+    /// Something at the giant's landing (its lanterns, the winches, the bell), and the way down to it.
+    Giant,
     /// Something in a lodging (a seat, the trophy board, the mirror, a rack...).
     Lodging,
     /// Another player (trade).

@@ -1,4 +1,5 @@
-"""Named gear (docs/NAMED_GEAR.md): the 32 pieces, each the same object as its look in doll_named.py, and the
+"""Named gear (docs/NAMED_GEAR.md): the 34 pieces, each the same object as its look in doll_named.py
+(1733 and 1734: doll_giant.py), and the
 marks of the five sets. The keys are the pieces' item ids."""
 from __future__ import annotations
 
@@ -432,6 +433,42 @@ ARMOUR = {
 ...ccdd34444
 ...cccd34445
 ...b.cd33344
+"""),
+    # Deep Pockets: one of them is still warm.
+    "1733": (key(n0=NAVY, a=LEATHER, g=EMBER), """
+.
+.....33445
+...22#33#445
+..2223#3#4445
+..22333#344345
+..22.33#344.44
+..22.33#344.44
+.....33#k44
+...l.33#jl4.k
+..jkj33#4jkjj
+.ccdddd#ccddde
+.bbbbbb#bbbbbb
+.bcccdd#bcccdd
+.bccc3d#bcc4dd
+..bccd.#.bccd
+"""),
+    # Owed and Paid: long, itemised, and stamped at the end.
+    "1734": (key(n0=PAPER, a=NAVY, g=RED), """
+.
+..bcccccdddee
+..bccccccddde
+...44445555
+...4bbbbb55
+...44445555
+...4bbb4455
+...44444555
+...4bbbb4555
+..344444jjj5
+..34bb4jj5jj
+..344444jjj5
+.3344444555544
+.2233333333444
+..22222223333
 """),
 }
 

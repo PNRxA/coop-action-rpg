@@ -963,7 +963,7 @@ impl Game {
 
     /// The bearer casts nothing.
     pub(super) fn trials_blocks_casts(s: &Session) -> bool {
-        s.trials.carrying(s.my_id)
+        s.trials.carrying(s.my_id) || Self::giant_hands_full(s)
     }
 
     /// Interaction candidates: the lantern (take / set down / deliver).
@@ -1003,7 +1003,9 @@ impl Game {
         }
         self.trials_hub_bot(s, dt);
         let Some(room) = s.trials.room else {
-            self.trials_draw_tracker(s, None);
+            if !s.giant.here() {
+                self.trials_draw_tracker(s, None);
+            }
             self.trials_results_tick(s, dt);
             return;
         };
@@ -1579,7 +1581,7 @@ impl Game {
         Self::trials_results_show(s, &lines);
     }
 
-    fn trials_results_show(s: &mut Session, lines: &[(String, Color)]) {
+    pub(super) fn trials_results_show(s: &mut Session, lines: &[(String, Color)]) {
         s.trials.close_results();
         let mut root = Control::new_alloc();
         root.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
@@ -1591,10 +1593,14 @@ impl Game {
         col.add_theme_constant_override("separation", 2);
         let mut all: Vec<(String, Color)> = lines.to_vec();
         all.push((
-            format!(
-                "{}   Bell: leave",
+            if s.giant.here() {
                 super::coop::hint_line(&[("confirm", "close")])
-            ),
+            } else {
+                format!(
+                    "{}   Bell: leave",
+                    super::coop::hint_line(&[("confirm", "close")])
+                )
+            },
             theme::dim(),
         ));
         for (text, color) in &all {
@@ -1801,7 +1807,7 @@ impl Game {
         self.trials_draw_tracker(s, Some(view));
     }
 
-    fn trials_draw_tracker(
+    pub(super) fn trials_draw_tracker(
         &mut self,
         s: &mut Session,
         view: Option<(String, String, Option<f32>, String)>,

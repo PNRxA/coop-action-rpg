@@ -134,6 +134,8 @@ pub(super) enum MenuOpt {
     TrialShop,
     TrialBuy(String),
     TrialResults,
+    /// Old Fathom (`game/giant.rs`): down the Low Line, call it, the bell, up again.
+    Giant(super::giant::Pick),
     /// Lodgings (`game/lodging.rs`): the door, the ledger and their pickers.
     Lodge(super::lodging::LodgeAct),
 }
@@ -438,6 +440,7 @@ impl ZoneFlow {
                     || crate::logic::sounding::is_room(z)
                     || super::trials::build_zone(z).is_some()
                     || crate::logic::lodging::is_lodge(z)
+                    || coop_sim::giant::is_landing(z)
             })
             .unwrap_or_else(|| progress.entry_zone(&world).to_owned());
         if let Some(r) = crate::logic::sounding::RoomId::parse(&zone_id)
@@ -449,6 +452,13 @@ impl ZoneFlow {
                 .insert(room.id.clone(), room);
         }
         if let Some(room) = super::trials::build_zone(&zone_id) {
+            std::rc::Rc::make_mut(&mut world)
+                .zones
+                .insert(room.id.clone(), room);
+        }
+        if coop_sim::giant::is_landing(&zone_id)
+            && let Some(room) = super::giant::room()
+        {
             std::rc::Rc::make_mut(&mut world)
                 .zones
                 .insert(room.id.clone(), room);
@@ -751,6 +761,7 @@ impl Game {
         let _load_span = crate::logic::perf::span(crate::logic::perf::Sys::ZoneLoad);
         self.sounding_ensure(s, id);
         self.trials_ensure(s, id);
+        self.giant_ensure(s, id);
         self.lodging_ensure(s, id);
         let world = s.zone.world.clone();
         let Some(zone) = world.zone(id) else {
@@ -761,6 +772,7 @@ impl Game {
         // after it (its run state, its modifiers).
         self.sounding_entered(s, id);
         self.trials_entered(s, id);
+        self.giant_entered(s, id);
         self.lodging_entered(s, id);
         let from = if s.zone.root.is_some() {
             s.zone.zone_id.clone()
@@ -874,6 +886,8 @@ impl Game {
         self.wev_build_pool(s, &mut root);
         // Lantern Trials: the lantern, the altar, plates, tethers (`game/trials.rs`).
         self.trials_build_visuals(s, &mut root);
+        // Old Fathom: its parts, its picture, what of it one can stand on (`game/giant.rs`).
+        self.giant_build(s, &mut root);
         // Lodgings: the room's furnishings, styles and trophy board (`game/lodging.rs`).
         self.lodging_build_visuals(s, &mut root);
         load_marks.push(("enemies", load_t0.elapsed()));
@@ -940,6 +954,7 @@ impl Game {
 
         let room = crate::logic::sounding::is_room(id)
             || Self::trials_is_room(id)
+            || coop_sim::giant::is_landing(id)
             || crate::logic::lodging::is_lodge(id);
         if !room {
             s.zone.progress.last_zone = Some(id.to_owned());
@@ -1048,6 +1063,9 @@ impl Game {
         }
         if let Some(t) = zw.trial {
             self.handle_event(s, PlayerId::ZONE, GameEvent::TrialState(t));
+        }
+        if let Some(g) = zw.giant {
+            self.giant_on_state(s, *g);
         }
         if let Some(e) = zw.event {
             self.handle_event(s, PlayerId::ZONE, super::coop_event::state_of(&e));
@@ -1363,6 +1381,7 @@ impl Game {
                 options.push((format!("Travel: {name}"), MenuOpt::Waypoint(z.to_owned())));
             }
         }
+        options.extend(self.giant_way_down(s));
         for (label, zone, who) in ally_targets(s) {
             options.push((label, MenuOpt::Ally(zone, who)));
         }
@@ -1543,6 +1562,7 @@ impl Game {
             MenuOpt::TrialShop => self.trials_shop(s, 0),
             MenuOpt::TrialBuy(key) => self.trials_buy(s, &key),
             MenuOpt::TrialResults => self.trials_results_again(s),
+            MenuOpt::Giant(pick) => self.giant_menu_pick(s, pick),
             MenuOpt::Lodge(act) => self.lodging_menu_pick(s, act),
         }
     }
@@ -1953,6 +1973,7 @@ impl Game {
     pub(super) fn start_travel(&mut self, s: &mut Session, zone: &str, arrival: Arrival) {
         self.sounding_ensure(s, zone);
         self.trials_ensure(s, zone);
+        self.giant_ensure(s, zone);
         self.lodging_ensure(s, zone);
         if s.zone.fade.is_some() || s.zone.world.zone(zone).is_none() {
             return;
@@ -2184,6 +2205,7 @@ impl Game {
             .unwrap_or_default();
         air.add(self.enc_boss_air(s, feet));
         air.add(self.minis_air(s, feet));
+        air.add(s.giant.air(feet));
         // Galeglass Lens and the like: the wind moves you less.
         air.push *= (100 - s.kit.relics.wind_ward_pct.clamp(0, 80)) as f32 / 100.0;
         // Logged once per zone visit and kind (smoke tests watch for it).
@@ -2314,6 +2336,11 @@ impl Game {
 
     fn on_prop_event(&mut self, s: &mut Session, ev: PropEvent) {
         match ev {
+            // (The landing's shrine is for whoever falls there. It is no place of the world to come back to.)
+            PropEvent::ShrineActivated { pos, .. } if s.giant.here() => {
+                s.player.bind_mut().spawn = pos;
+            }
+            PropEvent::ShrineUsed { .. } if s.giant.here() => self.open_shrine_menu(s, false),
             PropEvent::ShrineActivated { pos, .. } => {
                 let zone = s.zone.zone_id.clone();
                 s.zone.progress.checkpoint = Some((zone.clone(), pos.arr()));
@@ -2570,6 +2597,7 @@ impl Game {
         // Lantern Trials: the lantern and the altar; the gloom darkens the crossing.
         let (trial_lights, gloam) = Self::trials_lights(s);
         let lodge_lights = Self::lodging_lights(s);
+        let giant_lights = Self::giant_lights(s);
         let lodge_mood = s.lodging.mood();
         let beacon = Self::wev_light(s);
         let zoom = s.combat.camera.get_zoom().x;
@@ -2587,7 +2615,10 @@ impl Game {
             let room = 34.0 + p.size.x.max(p.size.y) * 0.5;
             l.clear.push(Clear::aloft(p.pos, p.size * 0.5, room));
         }
-        for t in trial_lights.into_iter().chain(lodge_lights).chain(beacon) {
+        for t in (trial_lights.into_iter().chain(lodge_lights))
+            .chain(giant_lights)
+            .chain(beacon)
+        {
             l.push(t);
         }
         {
@@ -2923,6 +2954,9 @@ pub(super) fn zone_label(s: &Session, zone: &str) -> String {
             None => "a Lodging".to_owned(),
         };
     }
+    if coop_sim::giant::is_landing(zone) {
+        return "the Lowest Landing".to_owned();
+    }
     s.zone
         .world
         .zone(zone)
@@ -2949,7 +2983,8 @@ fn ally_targets(s: &Session) -> Vec<(String, String, PlayerId)> {
             .zone(z)
             .map(|d| d.name.clone())
             .or_else(|| crate::logic::sounding::RoomId::parse(z).map(|r| r.name()))
-            .or_else(|| crate::logic::lodging::is_lodge(z).then(|| zone_label(s, z)));
+            .or_else(|| crate::logic::lodging::is_lodge(z).then(|| zone_label(s, z)))
+            .or_else(|| coop_sim::giant::is_landing(z).then(|| zone_label(s, z)));
         if *z != s.zone.zone_id
             && let Some(name) = name
             && seen.insert((m.name.clone(), z.clone()))

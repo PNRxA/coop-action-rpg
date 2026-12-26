@@ -54,7 +54,7 @@ const NECK_FOLD: f32 = 0.33;
 pub fn windup(def: &EnemyDef, attack: AttackId, phase: u8) -> Option<(&'static str, Clip)> {
     use AttackId as A;
     Some(match def.archetype {
-        Archetype::Crawler => return None,
+        Archetype::Crawler | Archetype::Part => return None,
         // Wings up, eye lit.
         Archetype::Flyer => ("dive", Clip::Hold(0)),
         // The bloom swells shut.
@@ -233,6 +233,8 @@ mod tests {
                 .map(|m| super::super::champion::attack_id(m.pattern))
                 .collect(),
             Archetype::Rare => vec![A::Call],
+            // (Its hands and its head have blows of their own: `crate::giant`.)
+            Archetype::Part => vec![],
             Archetype::Boss => {
                 let mut v: Vec<A> = Vec::new();
                 for n in def.ai.boss.patterns.iter().flatten() {
@@ -296,7 +298,7 @@ mod tests {
     fn every_windup_holds_a_drawn_pose() {
         let sheets = sheets();
         let kinds = &catalog().kinds;
-        assert_eq!(kinds.len(), 80);
+        assert_eq!(kinds.len(), 85);
         for k in kinds {
             let def = enemy_def(k.id);
             let sheet = &sheets[&def.sprite];

@@ -594,6 +594,25 @@ pub enum GameEvent {
     },
     /// What the zone has to know of the sender's game has changed.
     Visits(Visitor),
+    // ---- Old Fathom (protocol v32, docs/OLD_FATHOM.md). Append new variants below; never reorder. ----
+    /// The landing's zone: how the fight with the giant stands (on every change of what it does, every couple
+    /// of seconds, and when somebody comes).
+    GiantState(Box<GiantSnap>),
+    /// A player at the landing asks its zone for something only it decides (`act`: client-side id: call it,
+    /// ring the bell, take, set down or bring a lantern, turn a winch; `arg` its parameter, `pos` where
+    /// the sender stands).
+    GiantAct {
+        act: u8,
+        arg: u32,
+        pos: [f32; 2],
+    },
+    /// The giant was called, or a fight with it goes on or is over: told to the whole world, like chat.
+    /// `stage` as in [`GiantSnap`], `secs` until it comes, or how long the fight has gone on; `players` at the landing.
+    GiantNotice {
+        stage: u8,
+        secs: u16,
+        players: u8,
+    },
 }
 
 /// One blow on a foe: what only the attacker's game knows. Answered by `HitResolved`.
@@ -777,6 +796,63 @@ pub struct LodgingItem {
     pub text: String,
 }
 
+/// What one hand of the giant does ([`GiantSnap`]).
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+pub struct GiantHand {
+    /// Client-side id of the move.
+    pub does: u8,
+    /// Counts its moves: another number is another move, begun `t` seconds ago, that takes `len`.
+    pub no: u16,
+    pub t: f32,
+    pub len: f32,
+    /// Where it was when the move began, and where it goes (world px).
+    pub from: f32,
+    pub to: f32,
+}
+
+/// A lost lantern at the landing.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct GiantLantern {
+    pub id: u8,
+    /// Its feet, while nobody carries it.
+    pub at: [f32; 2],
+    pub by: Option<PlayerId>,
+}
+
+/// How the fight with the giant stands (`GameEvent::GiantState`, protocol v32; rules: `coop_sim::giant`). The health of
+/// its parts is in the snapshots of the zone's foes, like any foe's.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct GiantSnap {
+    /// 0 = nobody has called it, 1 = it is on its way, 2 = it comes up, 3 to 5 = the parts of the fight,
+    /// 6 = it lets go, 7 = it goes without that.
+    pub stage: u8,
+    /// Seconds in the stage (1: until it is here), and of the whole fight.
+    pub t: f32,
+    pub secs: f32,
+    /// This fight's number: Unix seconds of when it was called. What a game was paid for goes by it.
+    pub fight: u64,
+    /// It came by the clock, not because somebody called; and the last of its times by the clock at which it did.
+    pub by_clock: bool,
+    pub slot: u64,
+    /// For how many players it is scaled, in tenths.
+    pub crew: u16,
+    /// The Low Lamp: its flame (0 to 100), lanterns brought since it last flared, how many it takes, and
+    /// tenths of a second it still flares.
+    pub flame: u8,
+    pub fed: u8,
+    pub need: u8,
+    pub flare: u8,
+    /// Left and right.
+    pub hands: [GiantHand; 2],
+    pub head: GiantHand,
+    /// How far each winch is home (percent), and how many turn it.
+    pub winch: [u8; 2],
+    pub turning: [u8; 2],
+    /// Bit mask of its parts that can't be got at for a moment.
+    pub shut: u8,
+    pub lanterns: Vec<GiantLantern>,
+}
+
 /// Shared state of a Lantern Trial run (`GameEvent::TrialState`, protocol v15), owned by the
 /// trial zone's simulation. One shape for every trial kind; fields a kind doesn't use stay at
 /// their defaults (see `coop_client::logic::trials`).
@@ -937,6 +1013,9 @@ pub struct ZoneWelcome {
     pub event: Option<EventSnap>,
     /// An abandoned trial: it can't go on. (Whoever is in one when it breaks gets another welcome that says so.)
     pub stale: bool,
+    // ---- Protocol v32 ----
+    /// The giant at the landing.
+    pub giant: Option<Box<GiantSnap>>,
 }
 
 /// Server's answer to a successful `Hello`.

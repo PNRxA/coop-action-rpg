@@ -63,10 +63,10 @@ fn helper_harm(zone: &ZoneDef) -> i32 {
         .map_or(100, |d| d.ai.boss.helper_harm_pct)
 }
 
-/// Not one of the zone's own: a world event's creature, or one the developer tools put there. No boss and
+/// Not one of the zone's own: a world event's creature, something of the giant's, or one the developer tools put there. No boss and
 /// no summoner calls them.
 pub(super) fn is_guest(id: EntityId) -> bool {
-    is_pool(id) || is_dev(id)
+    is_pool(id) || is_dev(id) || crate::giant::is_its(id)
 }
 
 pub struct Foe {
@@ -275,6 +275,8 @@ pub struct Senses {
     targets_in: Vec<V2>,
     airborne_in: Vec<bool>,
     lures: Vec<Decoy>,
+    /// Who turns a winch or carries a lantern: ravels go for those.
+    busy_people: Vec<V2>,
     wardens: Vec<(EntityId, V2)>,
     /// Whom a mender can mend, and whether they are hurt.
     patients: Vec<(V2, bool)>,
@@ -305,6 +307,8 @@ impl Senses {
                 s.airborne_in.push(p.airborne());
             }
         }
+        s.busy_people.clear();
+        s.busy_people.extend(z.giant_busy());
         for p in z.people.values() {
             s.lures.extend_from_slice(&p.decoys);
         }
@@ -409,6 +413,12 @@ impl ZoneSim {
         };
         for (id, f) in &mut self.foes {
             let d = f.brain.def;
+            if d.is_part() {
+                // (It is where the giant has it: `giant.rs`.)
+                f.hold.tick(dt);
+                f.brain.events.clear();
+                continue;
+            }
             let feet = f.feet();
             let mut sight = Sight {
                 terrain: &self.terrain,
@@ -431,6 +441,8 @@ impl ZoneSim {
             let lured = lured.map(|l| [l.pos]);
             let (aim, air): (&[V2], &[bool]) = if let Some(at) = &lured {
                 (at, &[])
+            } else if !s.busy_people.is_empty() && crate::giant::is_ravel(*id) {
+                (&s.busy_people, &[])
             } else if arena.is_some_and(|a| a.inside(feet)) {
                 // A sealed boss arena: enemies inside it don't see players outside the gate. Otherwise a
                 // wipe would never end the fight, with everybody back at the shrine out there.

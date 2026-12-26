@@ -321,7 +321,7 @@ impl ZoneSim {
         if d.kind == StatusKind::Limned || !f.alive() {
             return;
         }
-        let boss = f.is_boss();
+        let boss = f.is_boss() || f.brain.def.is_part();
         // Its harm is whoever's who makes it as strong as it is.
         if let Some(by) = b.by.filter(|_| f.statuses.outdone(d.num, st.power)) {
             f.owners.retain(|(n, _)| *n != d.num);

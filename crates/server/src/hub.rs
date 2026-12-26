@@ -30,9 +30,9 @@ use std::time::{Duration, Instant};
 use coop_protocol::secure::{HostProof, Role, Transcript};
 use coop_protocol::{
     Appearance, ClientMsg, DuelMsg, DuskRefusal, EntityId, EntityState, EventSnap, GameEvent,
-    LodgingLayout, MarketSale, PartyMember, Place, PlayerId, PlayerInfo, PublicId, RejectReason,
-    ServerMsg, ShotSnap, StoreInfo, StoreReq, StoreState, TrialSnap, Visitor, Welcome, WorldPage,
-    is_run_zone, normalize_zone,
+    GiantSnap, LodgingLayout, MarketSale, PartyMember, Place, PlayerId, PlayerInfo, PublicId,
+    RejectReason, ServerMsg, ShotSnap, StoreInfo, StoreReq, StoreState, TrialSnap, Visitor,
+    Welcome, WorldPage, is_run_zone, normalize_zone,
 };
 use coop_sim::content::Content;
 use coop_sim::zone_sim::Hooks;
@@ -146,6 +146,7 @@ struct Zone {
     /// Not on the disk, like everything below.
     event: Option<EventSnap>,
     trial: Option<TrialSnap>,
+    giant: Option<GiantSnap>,
     shots: Vec<ShotSnap>,
     scale: u8,
     stale: bool,
@@ -1255,7 +1256,10 @@ impl Hub {
                 z.entities.clear();
             }
             // (One that a rest made anew has no foes, but its gates stand as they did, and an event goes on.)
-            let bare = z.entities.is_empty() && z.props.is_empty() && z.event.is_none();
+            let bare = z.entities.is_empty()
+                && z.props.is_empty()
+                && z.event.is_none()
+                && z.giant.is_none();
             z.origin = match secs {
                 None if bare => Origin::New,
                 secs => Origin::Left(secs.unwrap_or(0.0)),

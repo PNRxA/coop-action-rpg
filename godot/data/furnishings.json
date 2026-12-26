@@ -2665,6 +2665,59 @@
     48,
     24
    ]
+  },
+  {
+   "id": 96,
+   "key": "thumbprint",
+   "name": "Thumbprint",
+   "cat": "Curios",
+   "w": 5,
+   "h": 5,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": null,
+   "source": {
+    "kind": "giant",
+    "gift": "thumbprint"
+   },
+   "price": 0,
+   "blurb": "A slab of the landing that it leaned on for a moment. It fits nobody's thumb.",
+   "atlas": [
+    176,
+    230,
+    40,
+    40
+   ]
+  },
+  {
+   "id": 97,
+   "key": "lost_door",
+   "name": "Lost Door",
+   "cat": "Curios",
+   "w": 3,
+   "h": 6,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": [
+    255,
+    214,
+    130,
+    1
+   ],
+   "source": {
+    "kind": "giant",
+    "gift": "lost_door"
+   },
+   "price": 0,
+   "blurb": "Somebody's front door. It leads to a wall, and now and then somebody knocks.",
+   "atlas": [
+    217,
+    230,
+    24,
+    48
+   ]
   }
  ]
 }

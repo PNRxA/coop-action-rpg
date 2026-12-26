@@ -516,6 +516,10 @@ impl ZoneProps {
             node.set_z_index(z::DECOR);
             node.set_position(gv(o.feet()));
             node.add_child(&sp.sprite);
+            // (The giant's view shows how these stand.)
+            if matches!(name.as_str(), "low_lamp" | "landing_winch") {
+                sp.sprite.set_visible(false);
+            }
             parent.add_child(&node);
             return Some(Prop {
                 id: o.id.clone(),

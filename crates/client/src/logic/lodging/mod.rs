@@ -220,6 +220,10 @@ pub fn claim_earned(
             Source::Event { event } => event_kinds_done.contains(event),
             Source::Sounding { depth } => c.sounding.best >= *depth,
             Source::Instrument { instrument } => c.music.instruments.contains(instrument),
+            Source::Giant { gift } => {
+                let gift = crate::logic::giant::Gift::from_id(gift);
+                gift.is_some_and(|g| c.giant.had.contains(&g))
+            }
             Source::Deed { deed } => crate::logic::deeds::step_done(a, deed),
             _ => false,
         };

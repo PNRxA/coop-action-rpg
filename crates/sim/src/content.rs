@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
+use super::giant;
 use super::sounding::{RoomId, build_room};
 use super::trials::{RunId, TrialKind, build_run};
 use super::tuning::Tuning;
@@ -19,6 +20,8 @@ pub struct Content {
     pub tuning: Tuning,
     /// The hand-made rooms of the trials (`levels/trials`), by id. They are no places of the world.
     pub trial_rooms: BTreeMap<String, ZoneDef>,
+    /// The giant's landing (`levels/landing`). Nor is this.
+    pub landing: Arc<ZoneDef>,
 }
 
 impl Content {
@@ -27,14 +30,22 @@ impl Content {
         let rooms = LEVELS
             .iter()
             .filter(|(name, _)| name.starts_with("trials/"));
+        let parse =
+            |name: &str, src: &str| ZoneDef::parse(src).unwrap_or_else(|e| panic!("{name}: {e}"));
         let trial_rooms = rooms
-            .map(|(name, src)| ZoneDef::parse(src).unwrap_or_else(|e| panic!("{name}: {e}")))
+            .map(|(name, src)| parse(name, src))
             .map(|z| (z.id.clone(), z))
             .collect();
+        let landing = LEVELS
+            .iter()
+            .find(|(name, _)| name.starts_with("landing/"))
+            .map(|(name, src)| parse(name, src))
+            .expect("levels/landing");
         Self {
             world,
             tuning,
             trial_rooms,
+            landing: Arc::new(landing),
         }
     }
 
@@ -54,9 +65,12 @@ impl Content {
         BUILT_IN.get_or_init(make).clone()
     }
 
-    /// The zone called `id`: a level, or a room made from its id (a dive's, a trial's). `None` for one
+    /// The zone called `id`: a level, the giant's landing, or a room made from its id (a dive's, a trial's). `None` for one
     /// that doesn't exist, and for lodgings, where there is nothing to simulate.
     pub fn zone(&self, id: &str) -> Option<Arc<ZoneDef>> {
+        if giant::is_landing(id) {
+            return Some(self.landing.clone());
+        }
         let made = || {
             if let Some(r) = RoomId::parse(id) {
                 return Some(build_room(self.world.zone(r.base_zone())?, &r));

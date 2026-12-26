@@ -116,6 +116,10 @@ COMPANIONS = [
      [("Letter Paper", (250, 230, 170)), ("Dusk", (250, 230, 170)), ("Rose Tissue", (250, 230, 170)),
       ("Newsprint", (250, 230, 170))], ("scarf", "bow", "bell"),
      "Farthing let the line out and it kept going. It has come back to show you where."),
+    # out of Old Fathom's beard (docs/OLD_FATHOM.md)
+    ("ravel", 23, "Ravel", "dusk", 6, False, "small", "fetch",
+     [("Undyed", None), ("Tarred", None), ("Oxblood", None), ("Evening", None)], ("scarf", "bow", "bell"),
+     "Line that nobody needed any more, and a button. It gets shorter when it runs and winds itself up again."),
 ]
 
 
