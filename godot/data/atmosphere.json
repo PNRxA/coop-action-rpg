@@ -72,6 +72,18 @@
       "insects": 0.0, "front": true, "sway": 0.5,
       "lamp_tone": [1.0, 0.95, 0.78],
       "depth": 0.58, "edges": 0.34, "glow": 0.55, "reach": 1.35, "banks": 0.36, "streaks": 0
+    },
+    "eaves": {
+      "shade": 0.2, "cold": [0.62, 0.55, 0.66],
+      "grade": 0.34, "low": [1.0, 0.94, 1.0], "high": [1.08, 1.04, 0.92], "sat": 1.02,
+      "haze": 0.2, "haze_tone": [0.6, 0.54, 0.52],
+      "mist": 0.16, "ground": 0.16, "mist_tone": [0.66, 0.6, 0.57],
+      "shafts": 0.2, "shaft_tone": [0.3, 0.26, 0.18],
+      "motes": 0.75, "mote_tone": [1.0, 0.95, 0.8], "rising": false,
+      "drips": 0.0, "drip_tone": [0.88, 0.85, 0.8],
+      "insects": 0.3, "front": true, "sway": 0.6,
+      "lamp_tone": [1.0, 0.84, 0.54],
+      "depth": 0.4, "edges": 0.16, "glow": 0.4, "reach": 1.3, "banks": 0.16, "streaks": 0, "ash": 0.4
     }
   },
   "zones": {

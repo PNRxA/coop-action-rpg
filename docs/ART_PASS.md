@@ -16,6 +16,7 @@ edit them by hand, and after a merge run it again.
 | people | 15 portraits, 14 NPC sprites, the merchant (Pell) | done |
 | slackwater | the Slackwater: tiles, parallax, props, enemies, the Falselight, its icons and cosmetics; companions, furnishings, fog, badge and map plate follow the sets above (`companions_tide.py`, `furnish_tide.py`, `lights.py`, `ui_marks.py`, `ui_map.py`) | done |
 | plumbless | the Plumbless: tiles, parallax, props, gate, nodes, Edda and Farthing, its foes and icons; markers, door surround, fog and map plate follow the sets above | done |
+| eaves | the Eaves: tiles, parallax, props, gate, nodes, its foes and icons; markers, door surround, fog, atmosphere and map plate follow the sets above | done |
 | doll | all paper-doll variants on the redrawn poses, thumbnails | done |
 | icons | the 252-cell icon atlas | done |
 | ui | frames, buttons, HUD, glyphs, fonts, badges, quest marks, title screen, world map | done |
@@ -60,11 +61,11 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 <!-- inventory:begin -->
 | Group | Done | Of |
 | --- | --- | --- |
-| Tilesets | 6 | 6 |
-| Parallax | 18 | 18 |
+| Tilesets | 7 | 7 |
+| Parallax | 21 | 21 |
 | Enemies | 74 | 74 |
 | Bosses | 11 | 11 |
-| Props | 99 | 99 |
+| Props | 124 | 124 |
 | NPC sprites | 14 | 14 |
 | Portraits | 15 | 15 |
 | UI kit | 11 | 11 |
@@ -81,6 +82,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | --- | --- | --- | --- |
 | crystal_tiles | 64 tiles | **done** | caverns |
 | dusk_tiles | 64 tiles | **done** | plumbless |
+| eaves_tiles | 64 tiles | **done** | eaves |
 | foundry_tiles | 64 tiles | **done** | cinderworks |
 | gale_tiles | 64 tiles | **done** | galewell |
 | ruins_tiles | 64 tiles | **done** | foundation |
@@ -108,6 +110,9 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | dusk_bg_far | 640x360 | **done** | plumbless |
 | dusk_bg_mid | 640x360 | **done** | plumbless |
 | dusk_bg_near | 640x360 | **done** | plumbless |
+| eaves_bg_far | 640x360 | **done** | eaves |
+| eaves_bg_mid | 640x360 | **done** | eaves |
+| eaves_bg_near | 640x360 | **done** | eaves |
 
 ### Enemies
 
@@ -186,7 +191,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | fathom_knot, fathom_stone, fathom_wreck, fathom_wave | 20 frames + 28 fx | **done** | its own session |
 | fathom_snag | 20 frames | **done** | its own session |
 | fathom_line | 20 frames | **done** | its own session |
-| ravel | 23 frames | **done** | its own session |
+| ravel | 20 frames | **done** | its own session |
 
 ### Bosses
 
@@ -232,10 +237,10 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | crucible | 4 frames | **done** | cinderworks |
 | chain_hoist | 4 frames | **done** | cinderworks |
 | pipe_valve | 4 frames | **done** | cinderworks |
-| node_vein | 37 frames | **done** | foundation |
-| node_plant | 41 frames | **done** | foundation |
-| node_pool | 29 frames | **done** | foundation |
-| node_scrap | 17 frames | **done** | foundation |
+| node_vein | 41 frames | **done** | foundation |
+| node_plant | 45 frames | **done** | foundation |
+| node_pool | 33 frames | **done** | foundation |
+| node_scrap | 19 frames | **done** | foundation |
 | kitchen_hearth | 4 frames | **done** | foundation |
 | copper_still | 4 frames | **done** | foundation |
 | campfire | 4 frames | **done** | foundation |
@@ -263,7 +268,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | gate_foundry | 7 frames | **done** | foundation |
 | gate_gale | 7 frames | **done** | foundation |
 | gate_tide | 7 frames | **done** | slackwater |
-| door_surround | 8 frames | **done** | foundation |
+| door_surround | 9 frames | **done** | foundation |
 | water_surface | 6 frames | **done** | slackwater |
 | water_bubble | 4 frames | **done** | slackwater |
 | tide_gauge | 10 frames | **done** | slackwater |
@@ -301,6 +306,31 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | checkpoint_shrine_gale | 7 frames | **done** | foundation |
 | checkpoint_shrine_tide | 7 frames | **done** | foundation |
 | checkpoint_shrine_dusk | 7 frames | **done** | foundation |
+| dust_ledge | 24 frames | **done** | eaves |
+| wakelamp | 10 frames | **done** | eaves |
+| sheeted_armchair | 1 frames | **done** | eaves |
+| sheeted_table | 1 frames | **done** | eaves |
+| hat_stand | 1 frames | **done** | eaves |
+| loft_trunk | 1 frames | **done** | eaves |
+| book_stack | 1 frames | **done** | eaves |
+| loft_ladder | 1 frames | **done** | eaves |
+| great_reel | 1 frames | **done** | eaves |
+| button_pile | 1 frames | **done** | eaves |
+| linen_pile | 1 frames | **done** | eaves |
+| jar_of_buttons | 1 frames | **done** | eaves |
+| broken_toy | 1 frames | **done** | eaves |
+| stopped_clock | 1 frames | **done** | eaves |
+| slatted_hatch | 1 frames | **done** | eaves |
+| nailed_note | 1 frames | **done** | eaves |
+| hung_coat | 1 frames | **done** | eaves |
+| clock_weight | 1 frames | **done** | eaves |
+| pendulum | 1 frames | **done** | eaves |
+| cobweb_corner | 1 frames | **done** | eaves |
+| spikes_eaves | 7 frames | **done** | eaves |
+| gate_eaves | 7 frames | **done** | eaves |
+| signpost_eaves | 1 frames | **done** | foundation |
+| waypoint_eaves | 7 frames | **done** | foundation |
+| checkpoint_shrine_eaves | 7 frames | **done** | foundation |
 | low_lamp | 16 frames | **done** | foundation |
 | landing_winch | 9 frames | **done** | foundation |
 | landing_bell | 7 frames | **done** | foundation |
@@ -360,7 +390,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | ui/kit: arrow, boss_frame, check_off, check_on, edit, edit_focus, focus, hint, hud_strip, inset, pip_off, pip_on, prompt, row_hover, row_normal, row_selected, scroll_grabber, scroll_grabber_hover, scroll_track, separator, slider, slider_fill, slider_grabber, slider_grabber_hover, toast | 25 files | **done** | ui |
 | ui/cosmetics badges | 28 cells | **done** | ui |
 | fonts: pixel_font_bold, pixel_font_large, pixel_font_large_outline, pixel_font_largest, pixel_font_outline, pixel_font_regular | 6 x 95 glyphs | **done** | ui |
-| world map (ui/map, nodes/world_map.rs) | 15 files | **done** | ui |
+| world map (ui/map, nodes/world_map.rs) | 16 files | **done** | ui |
 | app icon (godot/icon.png, icon.py) | 1 file | **done** | ui |
 
 ### Paper doll
@@ -559,7 +589,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | wisp_burst | 6 frames | **done** | effects |
 | wisp_out | 5 frames | **done** | effects |
 | wisp_trail | 5 frames | **done** | effects |
-| lights and fog: fog_crystal, fog_dusk, fog_foundry, fog_gale, fog_ruins, fog_tide, light_glint, light_l, light_m, light_s, shaft | 11 files | **done** | effects |
+| lights and fog: fog_crystal, fog_dusk, fog_eaves, fog_foundry, fog_gale, fog_ruins, fog_tide, light_glint, light_l, light_m, light_s, shaft | 12 files | **done** | effects |
 
 ### Companions
 

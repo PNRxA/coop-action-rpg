@@ -267,11 +267,11 @@ fall back to the table above. Names must match the table.
     shapes close to the camera, in front of the play; wrap sideways.
   - `frame_<biome>.png` (640x200): two dark masses of 320x200, left the one for the upper left corner of
     the view, right the one for the upper right; gone 280 px along the top and 180 px down the side.
-  - `ash.png`: three 8x8 frames of a tumbling flake.
+  - `ash.png`: three 8x8 frames of a tumbling flake. `dust.png`: the same cells, wisps of fluff that sink (the Eaves).
   - `insects.png`: four 8x8 frames of a moth (wings up, half, down, half).
-  - `lamps.png` (32x192): cells of 16x32, column 0 hanging (anchor top middle, flame 14 px below it),
+  - `lamps.png` (32x224): cells of 16x32, column 0 hanging (anchor top middle, flame 14 px below it),
     column 1 standing (foot at the bottom middle, flame 20 px above it); rows ruins, crystal, foundry,
-    gale, tide, dusk. Drawn unshaded. Every flame sits in a frame, so it can't pass for a shot or a pickup.
+    gale, tide, dusk, eaves. Drawn unshaded. Every flame sits in a frame, so it can't pass for a shot or a pickup.
 - **Soft light**: lit art has a material with a `light()` function
   (`godot/shaders/soft_light.gdshaderinc`) and the lights use the MIX blend: a light takes a pixel
   towards a ceiling below white, with a shoulder for bright tones, however many lights overlap.
@@ -293,11 +293,12 @@ fall back to the table above. Names must match the table.
   the terrain, in back wall values. A biome without a row gets none.
 - **Signposts, waypoints and shrines** (`redraw/markers.py`): `signpost_<biome>.png` (32x32: `idle`),
   `waypoint_<biome>.png` (32x48: `dormant`, `lit`) and `checkpoint_shrine_<biome>.png` (32x48: `inactive`, `active`)
-  for `crystal`, `foundry`, `gale`, `tide` and `dusk`, else the plain sheet (ruins, `redraw/ruins_props.py`); same cell,
+  for `crystal`, `foundry`, `gale`, `tide`, `dusk` and `eaves`, else the plain sheet (ruins, `redraw/ruins_props.py`); same cell,
   rows, frames and anchor. What must stay in each: the notice, square to the reader, with a few lines of writing
   (no arrow tip, no tail: a sign carries text, not a direction); the cage with the flame in the same place (the light sits there) and the eye rune; the wide bowl of teal fire on two stones, cup rune over eye.
   Crystal: quartz, frost, shards; foundry: iron, brass, soot and ash; gale: worn sandstone, bleached wood, rose cloth (limp until the waypoint or shrine is lit); tide: coral, tarred wood, salt, barnacles, weed;
-  dusk: dressed blocks, pewter, a street lamp turned over, plumb bobs that lie slack until the thing is lit. The light
+  dusk: dressed blocks, pewter, a street lamp turned over, plumb bobs that lie slack until the thing is lit;
+  eaves: walnut, folded linen, books, a cloth over the lantern that is tied back once it burns. The light
   of a shrine and the gold that swells in a rest lean to the biome: `shrine_glow`, `rest_glow` in `nodes/lighting.rs`.
 - **Players' market** (`market_stall.png`, 48x48, `idle` 6 frames, `redraw/hub_furniture.py`): a tarred cabinet of
   lockers with price tags on strings, a great price tag on top, a brass scale on the counter and a lantern on an
@@ -322,8 +323,12 @@ fall back to the table above. Names must match the table.
   sides, a cornice of dentils under every ceiling, a plum back wall in the same courses, polished slate slabs in
   pewter shoes as platforms; decorations as sedge that stands bolt upright, plumb lines instead of vines, a slack
   line between staples instead of roots, a pewter star lamp, oxblood wax stubs with pale flames, a splinter of
-  star, a stone that floats, trade weights, a carved face lying head-down).
-  All six share the 8x8 atlas layout (`tools/artgen/tiles.py`); rows 6-7 and the last cells of row 5 are
+  star, a stone that floats, trade weights, a carved face lying head-down), `eaves` (the Eaves: walnut beams with a board
+  under each, round end grain down the sides, a boarded underside with bent nails, grey dust lying unevenly on every floor,
+  bleached upright boarding as the back wall, a plank in two loops of cord as platform; decorations as fluff, a feather, a brush, blind-cords
+  with a rag of ticking and a wooden acorn, a cobweb, a candle in a jam jar, birthday candles, a chandelier drop, toy blocks, a thimble, a reel,
+  a hobby horse's head).
+  All seven share the 8x8 atlas layout (`tools/artgen/tiles.py`); rows 6-7 and the last cells of row 5 are
   the **detail tiles** (`kind: "detail"`, `role`: `shade` levels 1-3, `inlay` with
   `group`/`part`/`depth` for 2x2 and 1x1 buried features, `backwall` levels 1-2, `foreground`)
   plus `debris_1/2` floor clutter.
@@ -367,7 +372,22 @@ fall back to the table above. Names must match the table.
   (8,35)), `inverted_door` (32x48), `scale_pan` (48x64), `slab_chain` (16x48, repeats downwards every 48 px). These stand
   on the floor: `turn_chime` (16x32: `idle`, `ring`), `rigger_winch` (48x48), `lead_stack` (32x32), `star_jar` (16x16, star at
   (8,10)). Lamps shine in `fbf2c4`. Resource node rows `starlead`, `duskbell`, `dusk` and `counterweight`
-  (`redraw/dusk_nodes.py`) are the last row of each sheet.
+  (`redraw/dusk_nodes.py`) follow the Slackwater's on each sheet.
+- **Eaves drawing**: ramps and shared shapes (grain, end grain, pegs, settled dust, folds, buttons, stitches, ticking) are in
+  `redraw/eaves_kit.py`. `redraw/eaves_tiles.py` draws the tileset, with a ninth row of variants. Its beams (rows 0-9) and boards
+  (11-14) have seams on rows 10 and 15 and one line of grain that crosses every tile border on row 4. `redraw/eaves_bg.py` draws
+  `eaves_bg_*`: trusses one behind another to a round window in the far gable, slits of daylight, sheeted furniture as hills, lights
+  of the world below between the floorboards; an armchair, washing and a wardrobe on a joist; dark timbers in front. It is the one
+  bright backdrop (ART_STYLE.md section 8). `fog_eaves` is in `redraw/lights.py`.
+- **Eaves props (`tools/artgen/redraw/eaves_props.py`)**. `dust_ledge` (16x16, anchor (8,0) = the walk surface, collision the top 6 px):
+  the four **columns are parts**, left end, middle, right end, single; the rows are `unlit` (dotted outline), `solid`, `crumble_1` to
+  `crumble_4` (the last 1.6 s; backwards the gathering); every stage has an outline of its own. `wakelamp` (24x40, flame at (12,13), light
+  `f8e8ac`): `cold`, `lit`, `gutter`, `capped`. `spikes_eaves` has the cell, rows and anchor of `spikes`. On the floor: `sheeted_armchair` (64x64),
+  `sheeted_table` (96x48), `hat_stand` (32x64), `loft_trunk` (48x32), `book_stack`, `linen_pile` (32x32), `loft_ladder` (32x96), `great_reel` (48x64),
+  `button_pile` (32x16), `jar_of_buttons` (16x24), `broken_toy` (32x24). On a wall: `stopped_clock` (32x48, it says nine), `slatted_hatch` (48x32),
+  `nailed_note` (16x16). These hang, like `plumb_line`: `hung_coat` (32x48), `clock_weight` (16x64), `pendulum` (32x96), `cobweb_corner` (48x48, the
+  left corner; flip it for the right one). Resource node rows `heartwood_beam`, `beeswort`, `rain_bath` and `button_tin`
+  (`redraw/eaves_nodes.py`) are the last row of each sheet.
 - **Props of the Cinderworks (`tools/artgen/redraw/foundry_props.py`) and its round**: `waypoint` (32x48: `dormant`, `lit`),
   `steam_vent` (16x16: `idle`, `warn`, `blast`) + `steam_column` (16x64, stretched to the vent
   height), `crumble_ledge` (16x16, anchor = walk surface: `solid`, `shake`, `fall`, `gone`,

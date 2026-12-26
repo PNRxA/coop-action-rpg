@@ -297,7 +297,7 @@ info.append(f"background layers: {len(bgm['layers'])}")
 
 # --- props -------------------------------------------------------------------
 pm = jload("props/props.json")
-edge_ok_props = {**dict.fromkeys(("gate", "gate_crystal", "gate_foundry", "gate_gale", "gate_tide", "gate_dusk"), ("top", "bottom", "left", "right")),
+edge_ok_props = {**dict.fromkeys(("gate", "gate_crystal", "gate_foundry", "gate_gale", "gate_tide", "gate_dusk", "gate_eaves"), ("top", "bottom", "left", "right")),
                  "moving_platform": ("left", "right"),
                  "checkpoint_shrine": ("bottom",), "spikes": ("bottom", "left", "right"),
                  "merchant": ("bottom",), "chest": ("bottom",), "breakables": ("bottom",), "signpost": ("bottom",),
@@ -313,6 +313,8 @@ from redraw import tide_props as TI  # noqa: E402
 edge_ok_props.update(TI.EDGE_OK)
 from redraw import dusk_props as DU  # noqa: E402
 edge_ok_props.update(DU.EDGE_OK)
+from redraw import eaves_props as EA  # noqa: E402
+edge_ok_props.update(EA.EDGE_OK)
 from redraw import fathom_props as FT  # noqa: E402
 edge_ok_props.update(FT.EDGE_OK)
 for k, v in pm.items():
@@ -570,7 +572,7 @@ info.append(f"lodgings: {len(fd['furnishings'])} furnishings, {len(fd['walls'])}
 # --- the air in front of the play (redraw/atmosphere*.py) ----------------------
 from redraw import atmosphere as AT, atmosphere_frame as AR, atmosphere_front as AF, atmosphere_lamps as AL  # noqa: E402
 sizes = {"mist": AT.MIST, "shafts": (AT.SHAFTS, 2), "insects": (32, 8), "lamps": (32, 32 * len(AL.ORDER)), "mist_banks": AT.BANKS_SIZE,
-         "ash": (24, 8), **{f"frame_{b}": (2 * AR.WIDTH, AR.HEIGHT) for b in TL.BIOMES},
+         "ash": (24, 8), "dust": (24, 8), **{f"frame_{b}": (2 * AR.WIDTH, AR.HEIGHT) for b in TL.BIOMES},
          **{f"front_{b}_{part}": (AF.W, h) for b in TL.BIOMES for part, h in (("top", AF.TOP), ("bottom", AF.BOTTOM))}}
 for name, size in sizes.items():
     a = load(f"atmosphere/{name}.png")

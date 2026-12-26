@@ -26,6 +26,7 @@ TONES = {               # body, plane, rim
     "gale": ("080d15", "13202c", "2e4957"),
     "tide": ("020807", "08191a", "1d4842"),
     "dusk": ("07040d", "180f27", "433566"),
+    "eaves": ("0e0915", "211826", "574a58"),
 }
 
 
@@ -719,8 +720,97 @@ def dusk_bottom(c):
     block(c, 1163, b - 20, 1182, b - 12)
 
 
+# --- eaves ----------------------------------------------------------------------------------
+def timber(c, x0, y0, x1, y1, w, ph=0.0, part=True):
+    """A squared beam from end to end, its upper or right face lit; one long check in the wood."""
+    d = np.array([x1 - x0, y1 - y0], float)
+    d /= length(d)
+    n = np.array([d[1], -d[0]])
+    if n[0] - n[1] < 0:
+        n = -n
+    a, b = np.array([x0, y0], float), np.array([x1, y1], float)
+    band = lambda u, v, s=0.0, e=0.0: c.poly(a + d * s + n * u, b - d * e + n * u, b - d * e + n * v, a + d * s + n * v)
+    c.paint(band(-w / 2, w / 2), band(w / 2 - w * 0.36, w / 2 - 1), 0.55, ph, part=part)
+    run = length(b - a)
+    c.put(band(-w * 0.18, -w * 0.18 + 1.4, run * 0.2, run * 0.45), 1)
+
+
+def drape(c, top, bottom, folds, ph=0.0, part=True):
+    """A sheet hung from the points of `top` (left to right), its hem through `bottom` (right to left); folds: polylines."""
+    m = c.poly(*top, *bottom)
+    c.paint(m, None, 0.45, ph, part=part)
+    for pts in folds:
+        c.put(c.stroke(*[(x + w * 0.9, y, w) for x, y, w in pts]) & m, 1)
+        c.put(c.stroke(*pts) & m, 0)
+    return m
+
+
+def acorn(c, x, y0, ln, ph=0.0):
+    """The wooden acorn at the end of a blind-cord."""
+    c.put(c.box(x, y0, x + 1, y0 + ln), 0)
+    y = y0 + ln
+    c.paint(c.poly((x - 4, y + 5), (x - 2, y), (x + 3, y), (x + 5, y + 5)), None, 0.0)
+    c.paint(c.blob((x - 4, y + 6), (x + 5, y + 6), (x + 5, y + 12), (x + 1, y + 19), (x - 3, y + 12)), c.blob((x + 2, y + 7), (x + 5, y + 7), (x + 4, y + 13), (x + 2, y + 15)), 0.6, ph)
+
+
+def eaves_top(c):
+    # a line with two sheets pegged to it, one pulled half off
+    c.paint(c.stroke((84, -3, 2.4), (150, 13, 2.4), (214, 14, 2.4), (292, -3, 2.4)), None, 0.3)
+    drape(c, [(112, 5), (134, 10), (160, 13)], [(157, 40), (150, 62), (142, 58), (132, 66), (121, 60), (110, 64), (113, 34)],
+          [((120, 8, 4), (118, 34, 5), (120, 60, 3)), ((141, 12, 5), (143, 38, 5), (138, 62, 3))], 0.2)
+    drape(c, [(186, 14), (206, 14), (236, 9)], [(238, 30), (232, 44), (222, 41), (216, 56), (207, 74), (200, 84), (195, 60), (188, 40)],
+          [((196, 15, 4), (199, 40, 5), (201, 76, 2)), ((218, 13, 4), (216, 36, 4), (211, 60, 2))], 1.4)
+    for x, y in ((114, 4), (157, 11), (188, 12), (233, 7)):
+        c.paint(c.box(x, y - 4, x + 3, y + 5), None, 0.0, part=True)
+    # two blind-cords
+    acorn(c, 486, -2, 52, 0.4)
+    acorn(c, 509, -2, 24, 1.4)
+    # a rafter's foot with its brace
+    timber(c, 760, 2, 918, 2, 22, 0.3)
+    timber(c, 836, 4, 884, 62, 15, 1.1)
+    c.a[c.poly((872, 66), (884, 50), (898, 60), (894, 74), (878, 78))] = 0
+    # a wicker cage, nobody in it
+    c.put(c.box(1129, -2, 1130, 18), 0)
+    cage = c.poly((1112, 64), (1112, 34), (1118, 23), (1130, 18), (1142, 23), (1148, 34), (1148, 64))
+    hole = np.zeros_like(cage)
+    for x in range(1115, 1146, 6):
+        hole |= c.box(x, 28, x + 3, 45) | c.box(x, 48, x + 3, 61)
+    hole &= c.poly((1115, 62), (1115, 36), (1121, 26), (1130, 22), (1139, 26), (1145, 36), (1145, 62))
+    c.paint(cage & ~hole, c.box(1141, 20, 1148, 64), 0.5, 0.6)
+    c.paint(c.box(1108, 64, 1151, 68), c.box(1130, 64, 1150, 66), 0.4)
+
+
+def eaves_bottom(c):
+    b = c.h
+    # the back of a kitchen chair, one slat gone
+    for x, top in ((150, 54), (184, 51)):
+        c.paint(c.poly((x, b + 2), (x + 1, b - top), (x + 4, b - top - 4), (x + 7, b - top), (x + 7, b + 2)), c.box(x + 4, b - top, x + 5, b), 0.6, x)
+    for y, h in ((44, 8), (27, 5)):
+        c.paint(c.poly((156, b - y), (170, b - y - 3), (185, b - y + 1), (185, b - y + h), (170, b - y + h - 3), (156, b - y + h)), None, 0.5, y, part=True)
+    c.paint(c.box(146, b - 9, 194, b + 2), c.box(172, b - 7, 192, b - 4), 0.5, 0.2, part=True)
+    # a great reel of thread on its side, and what ran off it
+    c.lip([(520, 0), (544, 3), (590, 5), (640, 3), (668, 0)], 0.3)
+    body = c.box(560, b - 27, 606, b - 5)
+    c.paint(body, c.box(562, b - 26, 604, b - 20), 0.0)
+    for x in range(564, 606, 5):
+        c.put(c.box(x, b - 26, x + 1, b - 6), 0)
+    for x in (550, 606):
+        c.paint(c.poly((x, b - 2), (x, b - 34), (x + 3, b - 37), (x + 7, b - 37), (x + 10, b - 34), (x + 10, b - 2)), c.box(x + 5, b - 34, x + 8, b - 6), 0.6, x, part=True)
+    c.paint(c.stroke((600, b - 12, 2.6), (622, b - 3, 2.6), (640, b - 8, 2.6), (652, b - 2, 2.6), (672, b + 1, 2.6)), None, 0.4)
+    # a bedpost and its rail
+    c.paint(c.box(884, b - 38, 893, b + 2), c.box(889, b - 38, 891, b), 0.4)
+    c.paint(c.oval(889, b - 49, 8.5, 8), c.oval(892, b - 52, 4), 0.7, 0.4)
+    c.paint(c.box(881, b - 41, 897, b - 37) | c.box(882, b - 22, 896, b - 19), c.box(889, b - 41, 896, b - 39), 0.4, part=True)
+    c.paint(c.box(894, b - 16, 962, b - 8), c.box(900, b - 15, 958, b - 13), 0.4, 1.0)
+    c.a[c.poly((950, b - 20), (964, b - 20), (964, b), (954, b), (958, b - 9), (949, b - 13))] = 0
+    # hat boxes
+    for x0, x1, y0, y1 in ((1120, 1166, 0, 17), (1128, 1158, 17, 30)):
+        c.paint(c.box(x0, b - y1, x1, b - y0 + 1), c.box(x1 - 13, b - y1 + 6, x1 - 3, b - y0 - 2), 0.4, x0)
+        c.paint(c.box(x0 - 2, b - y1 - 1, x1 + 2, b - y1 + 4), c.box(x1 - 16, b - y1, x1, b - y1 + 1), 0.6, x0 + 1, part=True)
+
+
 DRAW = {"ruins": (ruins_top, ruins_bottom), "crystal": (crystal_top, crystal_bottom), "foundry": (foundry_top, foundry_bottom),
-        "gale": (gale_top, gale_bottom), "tide": (tide_top, tide_bottom), "dusk": (dusk_top, dusk_bottom)}
+        "gale": (gale_top, gale_bottom), "tide": (tide_top, tide_bottom), "dusk": (dusk_top, dusk_bottom), "eaves": (eaves_top, eaves_bottom)}
 
 
 def strip(biome, k):
