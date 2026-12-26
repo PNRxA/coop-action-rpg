@@ -192,6 +192,8 @@ for k, v in en.items():
             edge = ("top", "bottom", "left", "right")
         else:
             edge = ("bottom",) if fv["anchor"][1] == fv["cell"][1] - 1 else ()
+        if fk == "caretaker_sheet":               # cloth in pieces that continue each other
+            edge = ("top", "bottom", "left", "right")
         # Generated emissive overlays may have frames with nothing hot in them (e.g. dying).
         fpacked = any("col" in a for a in fv["animations"].values())
         check_cells(f"enemies/{fk}.png", fv["cell"],

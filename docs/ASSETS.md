@@ -234,6 +234,10 @@ fall back to the table above. Names must match the table.
   `meta.points` holds the sheet pixel of the eye: `eye`, `eye_tip` (with `_2`, `_3`), `eye_whirl_3`, `eye_rest`. The look:
   pewter, lead and night slate with plum shadows, one oxblood accent, primrose starlight; the glow overlay is exactly the
   tones in `dusk_foes_kit.GLOWING` (the starlight, and the lit edge of a Lacuna).
+- Act 7 (`tools/artgen/redraw/eaves_foes.py`, `eaves_foes_works.py`, the boss in `eaves_foes_caretaker.py`, effects in `eaves_foes_fx.py`, what they share
+  in `eaves_foes_kit.py`): `dustkin`, `douser`, `swathe`, `castor`, `pincushion`, `quarterjack`, `caretaker` (192x176). Cells, rows, effect sheets and points are
+  tabled in [EAVES.md](EAVES.md#sheets). The look: things of the house in walnut, tin and linen, mostly their two or three darkest tones, because the air is pale; the glow
+  overlay is exactly the daylight tones in `eaves_foes_kit.GLOWING`.
 - What can be struck of **Old Fathom** ([OLD_FATHOM.md](OLD_FATHOM.md), `tools/artgen/redraw/fathom_foes.py`): `fathom_knot` (64x64), `fathom_snag`
   (64x80, drawn for the right temple: mirror it for the left), `fathom_keeping` (112x96), `fathom_line` (64x64), each with `idle`, `idle_2`,
   `idle_1` (that many windings hold), `hurt`, `death`; and `ravel` (32x32: `idle`, `walk`, `windup`, `hurt`, `death`). Projectiles under

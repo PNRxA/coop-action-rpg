@@ -8087,6 +8087,110 @@
     "gift": "ravel"
    },
    "hint": "Old Fathom has something small and tangled in its beard. See it off, and again another day"
+  },
+  {
+   "id": "tuffet",
+   "num": 24,
+   "name": "Tuffet",
+   "sheet": "res://assets/companions/tuffet.png",
+   "glow": "res://assets/companions/tuffet_glow.png",
+   "light": null,
+   "biome": "eaves",
+   "act": 7,
+   "flies": false,
+   "size": "mid",
+   "perk": "fetch",
+   "colours": [
+    {
+     "name": "Ticking",
+     "light": null
+    },
+    {
+     "name": "Sat-Out Rose",
+     "light": null
+    },
+    {
+     "name": "Billiard Baize",
+     "light": null
+    },
+    {
+     "name": "Horsehair",
+     "light": null
+    }
+   ],
+   "wears": [
+    "bell",
+    "bow",
+    "scarf"
+   ],
+   "blurb": "A footstool that got tired of waiting for feet. It comes after yours now, just in case you sit down.",
+   "source": {
+    "kind": "quest",
+    "quest": "odd_buttons"
+   },
+   "hint": "Whisk is sorting buttons on the Landing and is a few short"
+  },
+  {
+   "id": "nightlight",
+   "num": 25,
+   "name": "Glim",
+   "sheet": "res://assets/companions/nightlight.png",
+   "glow": "res://assets/companions/nightlight_glow.png",
+   "light": [
+    255,
+    226,
+    150
+   ],
+   "biome": "eaves",
+   "act": 7,
+   "flies": false,
+   "size": "small",
+   "perk": "lamp",
+   "colours": [
+    {
+     "name": "Butter",
+     "light": [
+      255,
+      226,
+      150
+     ]
+    },
+    {
+     "name": "Rose Glass",
+     "light": [
+      255,
+      170,
+      170
+     ]
+    },
+    {
+     "name": "Forget-me-not",
+     "light": [
+      160,
+      190,
+      255
+     ]
+    },
+    {
+     "name": "Violet",
+     "light": [
+      214,
+      170,
+      255
+     ]
+    }
+   ],
+   "wears": [
+    "scarf",
+    "bow",
+    "crown"
+   ],
+   "blurb": "The Caretaker's own, off its shelf and on two feet. Somebody said it might go out for a bit. It didn't go out.",
+   "source": {
+    "kind": "boss",
+    "boss": "caretaker"
+   },
+   "hint": "First victory over the Caretaker"
   }
  ],
  "accessories": [
@@ -8165,6 +8269,13 @@
    "id": "latch_key",
    "num": 12,
    "name": "Latch Key",
+   "at": "neck",
+   "found": true
+  },
+  {
+   "id": "odd_button",
+   "num": 13,
+   "name": "Odd Button",
    "at": "neck",
    "found": true
   }

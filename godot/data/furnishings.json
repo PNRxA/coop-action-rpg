@@ -2718,6 +2718,76 @@
     24,
     48
    ]
+  },
+  {
+   "id": 98,
+   "key": "sheeted_chair",
+   "name": "Sheeted Chair",
+   "cat": "Seating",
+   "w": 3,
+   "h": 4,
+   "mount": "floor",
+   "cost": 2,
+   "func": "seat",
+   "light": null,
+   "source": {
+    "kind": "craft",
+    "skill": "anvilwork",
+    "station": "forge",
+    "level": 50,
+    "in": [
+     [
+      1114,
+      1
+     ],
+     [
+      1038,
+      3
+     ],
+     [
+      1006,
+      1
+     ]
+    ],
+    "coins": 200
+   },
+   "price": 0,
+   "blurb": "There is a chair under it. Probably. You may sit on it either way.",
+   "atlas": [
+    242,
+    230,
+    24,
+    32
+   ]
+  },
+  {
+   "id": 99,
+   "key": "landing_light",
+   "name": "Landing Light",
+   "cat": "Trophies",
+   "w": 3,
+   "h": 5,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": [
+    255,
+    226,
+    150,
+    2
+   ],
+   "source": {
+    "kind": "boss",
+    "boss": "caretaker"
+   },
+   "price": 0,
+   "blurb": "Left on. There is a note about it in a very tidy hand.",
+   "atlas": [
+    267,
+    230,
+    24,
+    40
+   ]
   }
  ]
 }

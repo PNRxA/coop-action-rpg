@@ -303,6 +303,7 @@ BOSS_REWARDS = {
                    ("badge", "beacon"), ("companion", "drowned_wisp")],
     "counterpoise": [("headgear", "Balance Crown"), ("top", "Coursed Stone Coat"), ("cape", "Plumb-Line Mantle"),
                      ("face_acc", "Level Mask"), ("companion", "pennyweight")],
+    "caretaker": [("companion", "nightlight")],
 }
 SOUNDING_REWARDS = {   # deepest fathom of the Sounding ever cleared (character)
     5: [("cape", "Fathom Cloak")], 10: [("headgear", "Line-Walker's Lamp Hood")],
@@ -367,6 +368,7 @@ QUEST_REWARDS = {
     "dead_weight": [("headgear", "Rigger's Jib Cap")],
     "even_keel": [("cape", "Line-Coil Pack")],
     "loose_change": [("companion", "kiteling")],
+    "odd_buttons": [("companion", "tuffet")],
 }
 BOUNTY_REWARDS = {   # bounties completed (account compendium)
     3: [("headgear", "Warden Kettle Helm")], 8: [("top", "Warden Brigandine")],
@@ -473,6 +475,7 @@ COMPANION_HINTS = {   # where to find them, for the Companions tab (the rest: `h
     "geode_urchin": "Stonehorns and Driplurks of the Crystal Caverns shelter it",
     "thistle_wren": "Nests where the Galewell's Galeshrikes hunt",
     "kiteling": "Farthing's kite needs a weight. Find Farthing first, then ask what they are folding",
+    "tuffet": "Whisk is sorting buttons on the Landing and is a few short",
     "ink_bat": "It likes to be in pictures with friends",
     "ravel": "Old Fathom has something small and tangled in its beard. See it off, and again another day",
 }
@@ -563,7 +566,8 @@ def hint(s):
                 "kilnwraith": "First victory over the Kilnwraith",
                 "soughmother": "First victory over the Soughmother",
                 "falselight": "First victory over the Falselight",
-                "counterpoise": "First victory over the Counterpoise"}[s["boss"]]
+                "counterpoise": "First victory over the Counterpoise",
+                "caretaker": "First victory over the Caretaker"}[s["boss"]]
     if k == "quest":
         return "Quest reward"
     if k == "bounty":

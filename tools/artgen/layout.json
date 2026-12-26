@@ -5569,6 +5569,1207 @@
     }
    }
   },
+  "dustkin": {
+   "name": "Dustkin",
+   "kind": "ground drifter (ball of fluff)",
+   "sheet": "res://assets/enemies/dustkin.png",
+   "cell": [
+    40,
+    40
+   ],
+   "columns": 6,
+   "anchor": [
+    20,
+    39
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "roll": {
+     "row": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": true
+    },
+    "recover": {
+     "row": 4,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "hurt": {
+     "row": 5,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 6,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    },
+    "idle_thick": {
+     "row": 7,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk_thick": {
+     "row": 8,
+     "frames": 6,
+     "fps": 9,
+     "loop": true
+    }
+   },
+   "hitbox": [
+    10,
+    21,
+    20,
+    18
+   ],
+   "hp_tier": "low",
+   "contact_damage": true,
+   "behaviour": "loose (idle, walk) a blow goes half through it; windup packs it dark and close, roll; recover shakes it loose; idle_thick / walk_thick: in a light",
+   "fx": {}
+  },
+  "douser": {
+   "name": "Douser",
+   "kind": "candle-snuffer on two legs",
+   "sheet": "res://assets/enemies/douser.png",
+   "cell": [
+    48,
+    48
+   ],
+   "columns": 6,
+   "anchor": [
+    24,
+    47
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 9,
+     "loop": true
+    },
+    "windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "drop": {
+     "row": 3,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "stuck": {
+     "row": 4,
+     "frames": 4,
+     "fps": 7,
+     "loop": true
+    },
+    "cap_windup": {
+     "row": 5,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "capping": {
+     "row": 6,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "recover": {
+     "row": 7,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 8,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 9,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    15,
+    21,
+    18,
+    26
+   ],
+   "hp_tier": "mid",
+   "contact_damage": true,
+   "behaviour": "windup tips its cone back and stands tall, drop: leap, fall, land; stuck: feet out on both sides; cap_windup holds the cone out, capping sits on the lamp",
+   "fx": {
+    "douser_mark": {
+     "sheet": "res://assets/enemies/douser_mark.png",
+     "cell": [
+      40,
+      16
+     ],
+     "anchor": [
+      20,
+      10
+     ],
+     "columns": 4,
+     "animations": {
+      "warn": {
+       "row": 0,
+       "frames": 4,
+       "fps": 6,
+       "loop": false
+      }
+     }
+    }
+   }
+  },
+  "swathe": {
+   "name": "Swathe",
+   "kind": "armchair under a sheet (ambusher)",
+   "sheet": "res://assets/enemies/swathe.png",
+   "cell": [
+    96,
+    64
+   ],
+   "columns": 6,
+   "anchor": [
+    48,
+    63
+   ],
+   "facing": "right",
+   "animations": {
+    "hidden": {
+     "row": 0,
+     "frames": 6,
+     "fps": 2,
+     "loop": true
+    },
+    "rise": {
+     "row": 1,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "walk": {
+     "row": 2,
+     "frames": 6,
+     "fps": 9,
+     "loop": true
+    },
+    "windup": {
+     "row": 3,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "billow": {
+     "row": 4,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "flat": {
+     "row": 5,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 6,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 7,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    35,
+    23,
+    26,
+    40
+   ],
+   "hp_tier": "mid",
+   "contact_damage": true,
+   "behaviour": "hidden breathes once a lap; rise; windup lifts the sheet over the bare frame, billow brings it down 90 px wide, flat: the frame sunk in it, open",
+   "fx": {}
+  },
+  "castor": {
+   "name": "Castor",
+   "kind": "footstool on wheels (rebounder)",
+   "sheet": "res://assets/enemies/castor.png",
+   "cell": [
+    56,
+    48
+   ],
+   "columns": 6,
+   "anchor": [
+    28,
+    47
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 9,
+     "loop": true
+    },
+    "windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "run": {
+     "row": 3,
+     "frames": 4,
+     "fps": 14,
+     "loop": true
+    },
+    "bounce": {
+     "row": 4,
+     "frames": 3,
+     "fps": 9,
+     "loop": false
+    },
+    "tipped": {
+     "row": 5,
+     "frames": 4,
+     "fps": 6,
+     "loop": true
+    },
+    "hurt": {
+     "row": 6,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 7,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    13,
+    21,
+    30,
+    26
+   ],
+   "hp_tier": "mid",
+   "contact_damage": true,
+   "behaviour": "windup digs in, tail up; run; bounce: squashed, flung back, landed; tipped: wheels in the air",
+   "fx": {}
+  },
+  "pincushion": {
+   "name": "Pincushion",
+   "kind": "pincushion (bristler)",
+   "sheet": "res://assets/enemies/pincushion.png",
+   "cell": [
+    56,
+    48
+   ],
+   "columns": 6,
+   "anchor": [
+    27,
+    47
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 9,
+     "loop": true
+    },
+    "windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "jab": {
+     "row": 3,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "swell": {
+     "row": 4,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "pins": {
+     "row": 5,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "bare": {
+     "row": 6,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "recover": {
+     "row": 7,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "hurt": {
+     "row": 8,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 9,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    15,
+    25,
+    24,
+    22
+   ],
+   "hp_tier": "mid",
+   "contact_damage": true,
+   "behaviour": "windup / jab with its needle; swell, pins fly, bare: slack, stuffing out; recover: new pins",
+   "fx": {
+    "pincushion_pin": {
+     "sheet": "res://assets/enemies/pincushion_pin.png",
+     "cell": [
+      24,
+      16
+     ],
+     "anchor": [
+      12,
+      8
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    }
+   }
+  },
+  "quarterjack": {
+   "name": "Quarterjack",
+   "kind": "iron bellman (chimer)",
+   "sheet": "res://assets/enemies/quarterjack.png",
+   "cell": [
+    80,
+    72
+   ],
+   "columns": 6,
+   "anchor": [
+    36,
+    71
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 9,
+     "loop": true
+    },
+    "raise": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "strike": {
+     "row": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "shove_windup": {
+     "row": 4,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "shove": {
+     "row": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "recover": {
+     "row": 6,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 7,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 8,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    25,
+    33,
+    22,
+    38
+   ],
+   "hp_tier": "high",
+   "contact_damage": true,
+   "behaviour": "raise: hammer straight up over its head; strike hits the floor in frame 1; shove_windup leans back, shove",
+   "fx": {
+    "quarterjack_ring": {
+     "sheet": "res://assets/enemies/quarterjack_ring.png",
+     "cell": [
+      32,
+      24
+     ],
+     "anchor": [
+      16,
+      23
+     ],
+     "columns": 4,
+     "animations": {
+      "roll": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    }
+   }
+  },
+  "caretaker": {
+   "name": "The Caretaker",
+   "kind": "boss (clothes-horse under a sheet)",
+   "sheet": "res://assets/enemies/caretaker.png",
+   "cell": [
+    192,
+    176
+   ],
+   "columns": 8,
+   "anchor": [
+    96,
+    175
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "col": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 0,
+     "col": 4,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "sweep_windup": {
+     "row": 1,
+     "col": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "sweep": {
+     "row": 1,
+     "col": 5,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "beat_windup": {
+     "row": 2,
+     "col": 1,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "beat": {
+     "row": 2,
+     "col": 4,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "cap_windup": {
+     "row": 2,
+     "col": 7,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "cap": {
+     "row": 3,
+     "col": 2,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "cover_windup": {
+     "row": 3,
+     "col": 5,
+     "frames": 3,
+     "fps": 4,
+     "loop": false
+    },
+    "cover": {
+     "row": 4,
+     "col": 0,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "tangled": {
+     "row": 4,
+     "col": 3,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "hurt": {
+     "row": 4,
+     "col": 7,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "idle_2": {
+     "row": 5,
+     "col": 1,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk_2": {
+     "row": 5,
+     "col": 5,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "sweep_windup_2": {
+     "row": 6,
+     "col": 3,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "sweep_2": {
+     "row": 6,
+     "col": 6,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "beat_windup_2": {
+     "row": 7,
+     "col": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "beat_2": {
+     "row": 7,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "cap_windup_2": {
+     "row": 8,
+     "col": 0,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "cap_2": {
+     "row": 8,
+     "col": 3,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "cover_windup_2": {
+     "row": 8,
+     "col": 6,
+     "frames": 3,
+     "fps": 4,
+     "loop": false
+    },
+    "cover_2": {
+     "row": 9,
+     "col": 1,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "tangled_2": {
+     "row": 9,
+     "col": 4,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "hurt_2": {
+     "row": 10,
+     "col": 0,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "shake_windup_2": {
+     "row": 10,
+     "col": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "shake_2": {
+     "row": 10,
+     "col": 5,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "turnout_windup_2": {
+     "row": 11,
+     "col": 0,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "turnout_2": {
+     "row": 11,
+     "col": 3,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "idle_3": {
+     "row": 11,
+     "col": 6,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk_3": {
+     "row": 12,
+     "col": 2,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "sweep_windup_3": {
+     "row": 13,
+     "col": 0,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "sweep_3": {
+     "row": 13,
+     "col": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "beat_windup_3": {
+     "row": 13,
+     "col": 7,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "beat_3": {
+     "row": 14,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "cap_windup_3": {
+     "row": 14,
+     "col": 5,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "cap_3": {
+     "row": 15,
+     "col": 0,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "cover_windup_3": {
+     "row": 15,
+     "col": 3,
+     "frames": 3,
+     "fps": 4,
+     "loop": false
+    },
+    "cover_3": {
+     "row": 15,
+     "col": 6,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "tangled_3": {
+     "row": 16,
+     "col": 1,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "hurt_3": {
+     "row": 16,
+     "col": 5,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "shake_windup_3": {
+     "row": 16,
+     "col": 7,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "shake_3": {
+     "row": 17,
+     "col": 2,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "turnout_windup_3": {
+     "row": 17,
+     "col": 5,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "turnout_3": {
+     "row": 18,
+     "col": 0,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "clean_windup_3": {
+     "row": 18,
+     "col": 3,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "clean_3": {
+     "row": 18,
+     "col": 6,
+     "frames": 4,
+     "fps": 14,
+     "loop": true
+    },
+    "rest": {
+     "row": 19,
+     "col": 2,
+     "frames": 4,
+     "fps": 2,
+     "loop": true
+    },
+    "roar": {
+     "row": 19,
+     "col": 6,
+     "frames": 4,
+     "fps": 4,
+     "loop": false
+    },
+    "unveil": {
+     "row": 20,
+     "col": 2,
+     "frames": 4,
+     "fps": 5,
+     "loop": false
+    },
+    "death": {
+     "row": 20,
+     "col": 6,
+     "frames": 8,
+     "fps": 6,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    72,
+    83,
+    48,
+    92
+   ],
+   "hp_tier": "boss",
+   "contact_damage": true,
+   "behaviour": "rows carry _2 / _3 for its phases: whole; torn, off one shoulder; bare frame, the night-light in the open. tangled*: open, the light shows. clean*: folded to under half its height",
+   "meta": {
+    "points": {
+     "feet": [
+      96,
+      175
+     ],
+     "cone_cap_windup": [
+      133,
+      69
+     ],
+     "cone_cap": [
+      171,
+      142
+     ],
+     "light_tangled": [
+      98,
+      107
+     ],
+     "cone_cap_windup_2": [
+      133,
+      69
+     ],
+     "cone_cap_2": [
+      171,
+      142
+     ],
+     "light_tangled_2": [
+      98,
+      107
+     ],
+     "light_idle_3": [
+      98,
+      93
+     ],
+     "light_walk_3": [
+      99,
+      90
+     ],
+     "light_sweep_windup_3": [
+      89,
+      109
+     ],
+     "light_sweep_3": [
+      102,
+      101
+     ],
+     "light_beat_windup_3": [
+      89,
+      90
+     ],
+     "light_beat_3": [
+      111,
+      108
+     ],
+     "light_cap_windup_3": [
+      82,
+      102
+     ],
+     "cone_cap_windup_3": [
+      133,
+      69
+     ],
+     "light_cap_3": [
+      107,
+      105
+     ],
+     "cone_cap_3": [
+      171,
+      142
+     ],
+     "light_cover_windup_3": [
+      94,
+      91
+     ],
+     "light_cover_3": [
+      104,
+      105
+     ],
+     "light_tangled_3": [
+      98,
+      107
+     ],
+     "light_hurt_3": [
+      91,
+      96
+     ],
+     "light_shake_windup_3": [
+      89,
+      101
+     ],
+     "light_shake_3": [
+      102,
+      100
+     ],
+     "light_turnout_windup_3": [
+      93,
+      90
+     ],
+     "light_turnout_3": [
+      98,
+      97
+     ],
+     "light_clean_windup_3": [
+      101,
+      146
+     ],
+     "light_clean_3": [
+      98,
+      147
+     ]
+    }
+   },
+   "fx": {
+    "caretaker_mothball": {
+     "sheet": "res://assets/enemies/caretaker_mothball.png",
+     "cell": [
+      24,
+      24
+     ],
+     "anchor": [
+      12,
+      12
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      },
+      "burst": {
+       "row": 1,
+       "frames": 4,
+       "fps": 14,
+       "loop": false
+      }
+     }
+    },
+    "caretaker_dust": {
+     "sheet": "res://assets/enemies/caretaker_dust.png",
+     "cell": [
+      40,
+      24
+     ],
+     "anchor": [
+      20,
+      23
+     ],
+     "columns": 4,
+     "animations": {
+      "roll": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    },
+    "caretaker_wave": {
+     "sheet": "res://assets/enemies/caretaker_wave.png",
+     "cell": [
+      32,
+      24
+     ],
+     "anchor": [
+      16,
+      23
+     ],
+     "columns": 4,
+     "animations": {
+      "roll": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    },
+    "caretaker_cap": {
+     "sheet": "res://assets/enemies/caretaker_cap.png",
+     "cell": [
+      64,
+      64
+     ],
+     "anchor": [
+      32,
+      32
+     ],
+     "columns": 6,
+     "animations": {
+      "warn": {
+       "row": 0,
+       "frames": 6,
+       "fps": 6,
+       "loop": false
+      }
+     }
+    },
+    "caretaker_cone": {
+     "sheet": "res://assets/enemies/caretaker_cone.png",
+     "cell": [
+      40,
+      40
+     ],
+     "anchor": [
+      20,
+      39
+     ],
+     "columns": 4,
+     "animations": {
+      "sit": {
+       "row": 0,
+       "frames": 4,
+       "fps": 5,
+       "loop": true
+      },
+      "knock": {
+       "row": 1,
+       "frames": 2,
+       "fps": 12,
+       "loop": false
+      },
+      "off": {
+       "row": 2,
+       "frames": 4,
+       "fps": 12,
+       "loop": false
+      }
+     }
+    },
+    "caretaker_sheet": {
+     "sheet": "res://assets/enemies/caretaker_sheet.png",
+     "cell": [
+      64,
+      48
+     ],
+     "anchor": [
+      0,
+      32
+     ],
+     "columns": 4,
+     "animations": {
+      "edge": {
+       "row": 0,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      },
+      "body": {
+       "row": 1,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      },
+      "top": {
+       "row": 2,
+       "frames": 4,
+       "fps": 6,
+       "loop": true
+      },
+      "lie": {
+       "row": 3,
+       "frames": 4,
+       "fps": 4,
+       "loop": true
+      },
+      "lift": {
+       "row": 4,
+       "frames": 4,
+       "fps": 10,
+       "loop": false
+      }
+     }
+    }
+   }
+  },
   "tollbar": {
    "name": "Old Tollbar",
    "kind": "mini-boss: a leaning toll-gate post grown into two root legs",
@@ -10326,6 +11527,870 @@
    "hp_tier": "rare",
    "contact_damage": false,
    "behaviour": "a darned doll of plum cloth with button eyes, a needle for a staff, threads leading off it in all directions"
+  },
+  "tallboy": {
+   "name": "The Tallboy",
+   "kind": "mini-boss: a walnut chest of drawers, its two small ones for eyes, that goes from foot to foot",
+   "sheet": "res://assets/enemies/tallboy.png",
+   "cell": [
+    112,
+    80
+   ],
+   "columns": 6,
+   "anchor": [
+    42,
+    79
+   ],
+   "facing": "right",
+   "animations": {
+    "rest": {
+     "row": 0,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "idle": {
+     "row": 1,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 2,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 3,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "a": {
+     "row": 4,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "b_windup": {
+     "row": 5,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "b": {
+     "row": 6,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "c_windup": {
+     "row": 7,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "c": {
+     "row": 8,
+     "frames": 4,
+     "fps": 10,
+     "loop": false
+    },
+    "open": {
+     "row": 9,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "tired": {
+     "row": 10,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 11,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 12,
+     "frames": 6,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    22,
+    23,
+    40,
+    56
+   ],
+   "hp_tier": "mini-boss",
+   "contact_damage": false,
+   "behaviour": "Pulls out one drawer after another (`open`: all three out): each is a step to stand on and its soft place; the top one empties itself on the floor.",
+   "fx": {
+    "tallboy_sock": {
+     "sheet": "res://assets/enemies/tallboy_sock.png",
+     "cell": [
+      16,
+      16
+     ],
+     "anchor": [
+      8,
+      8
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    },
+    "tallboy_wave": {
+     "sheet": "res://assets/enemies/tallboy_wave.png",
+     "cell": [
+      24,
+      16
+     ],
+     "anchor": [
+      12,
+      15
+     ],
+     "columns": 4,
+     "animations": {
+      "roll": {
+       "row": 0,
+       "frames": 4,
+       "fps": 10,
+       "loop": true
+      }
+     }
+    },
+    "tallboy_heap": {
+     "sheet": "res://assets/enemies/tallboy_heap.png",
+     "cell": [
+      32,
+      24
+     ],
+     "anchor": [
+      16,
+      23
+     ],
+     "columns": 3,
+     "animations": {
+      "warn": {
+       "row": 0,
+       "frames": 2,
+       "fps": 6,
+       "loop": true
+      },
+      "fall": {
+       "row": 1,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      }
+     }
+    }
+   }
+  },
+  "bellpull": {
+   "name": "Old Bellpull",
+   "kind": "mini-boss: a tassel the size of a calf with a knob for a head, on the end of a rope that goes up out of sight",
+   "sheet": "res://assets/enemies/bellpull.png",
+   "cell": [
+    80,
+    88
+   ],
+   "columns": 6,
+   "anchor": [
+    40,
+    67
+   ],
+   "facing": "right",
+   "animations": {
+    "rest": {
+     "row": 0,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "idle": {
+     "row": 1,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "a": {
+     "row": 3,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "b_windup": {
+     "row": 4,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "b": {
+     "row": 5,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "c_windup": {
+     "row": 6,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "c": {
+     "row": 7,
+     "frames": 4,
+     "fps": 10,
+     "loop": false
+    },
+    "tired": {
+     "row": 8,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "rung": {
+     "row": 9,
+     "frames": 4,
+     "fps": 10,
+     "loop": true
+    },
+    "hurt": {
+     "row": 10,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 11,
+     "frames": 6,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    27,
+    25,
+    26,
+    42
+   ],
+   "hp_tier": "mini-boss",
+   "contact_damage": false,
+   "behaviour": "Hangs by its rope from (40, 14) of the sheet. Pull it down three times while it hangs low (`tired`) and the bell far up answers: stunned by its own ringing (`rung`).",
+   "fx": {
+    "bellpull_dust": {
+     "sheet": "res://assets/enemies/bellpull_dust.png",
+     "cell": [
+      24,
+      24
+     ],
+     "anchor": [
+      12,
+      23
+     ],
+     "columns": 3,
+     "animations": {
+      "warn": {
+       "row": 0,
+       "frames": 2,
+       "fps": 6,
+       "loop": true
+      },
+      "fall": {
+       "row": 1,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      }
+     }
+    }
+   }
+  },
+  "wingchair": {
+   "name": "The Good Chair",
+   "kind": "mini-boss: a wing chair in worn rose damask nobody was allowed to sit in",
+   "sheet": "res://assets/enemies/wingchair.png",
+   "cell": [
+    120,
+    80
+   ],
+   "columns": 6,
+   "anchor": [
+    50,
+    79
+   ],
+   "facing": "right",
+   "animations": {
+    "rest": {
+     "row": 0,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "idle": {
+     "row": 1,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 2,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 3,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "a": {
+     "row": 4,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "b_windup": {
+     "row": 5,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "b": {
+     "row": 6,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "c_windup": {
+     "row": 7,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "c": {
+     "row": 8,
+     "frames": 4,
+     "fps": 10,
+     "loop": false
+    },
+    "shut": {
+     "row": 9,
+     "frames": 4,
+     "fps": 6,
+     "loop": true
+    },
+    "tired": {
+     "row": 10,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 11,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 12,
+     "frames": 6,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    30,
+    29,
+    40,
+    50
+   ],
+   "hp_tier": "mini-boss",
+   "contact_damage": false,
+   "behaviour": "Scoops whoever stands in front of it onto its seat and shuts its wings (`shut`); three blows from inside or from friends free them. Blows from behind ring on its frame.",
+   "fx": {
+    "wingchair_wave": {
+     "sheet": "res://assets/enemies/wingchair_wave.png",
+     "cell": [
+      24,
+      16
+     ],
+     "anchor": [
+      12,
+      15
+     ],
+     "columns": 4,
+     "animations": {
+      "roll": {
+       "row": 0,
+       "frames": 4,
+       "fps": 10,
+       "loop": true
+      }
+     }
+    }
+   }
+  },
+  "housemartlet": {
+   "name": "The Lodger",
+   "kind": "mini-boss: a big untidy bird mended with a teaspoon and a piece of ticking",
+   "sheet": "res://assets/enemies/housemartlet.png",
+   "cell": [
+    104,
+    88
+   ],
+   "columns": 6,
+   "anchor": [
+    50,
+    66
+   ],
+   "facing": "right",
+   "animations": {
+    "rest": {
+     "row": 0,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "idle": {
+     "row": 1,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "a": {
+     "row": 3,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "b_windup": {
+     "row": 4,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "b": {
+     "row": 5,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "c_windup": {
+     "row": 6,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "c": {
+     "row": 7,
+     "frames": 4,
+     "fps": 10,
+     "loop": false
+    },
+    "tired": {
+     "row": 8,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 9,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 10,
+     "frames": 6,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    32,
+    38,
+    36,
+    28
+   ],
+   "hp_tier": "mini-boss",
+   "contact_damage": false,
+   "behaviour": "Each time it is struck out of the air it drops a nest of what it took (`housemartlet_nest`): break it, or it settles there (`c`) and mends itself.",
+   "fx": {
+    "housemartlet_loot": {
+     "sheet": "res://assets/enemies/housemartlet_loot.png",
+     "cell": [
+      16,
+      16
+     ],
+     "anchor": [
+      8,
+      8
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    },
+    "housemartlet_nest": {
+     "sheet": "res://assets/enemies/housemartlet_nest.png",
+     "cell": [
+      48,
+      32
+     ],
+     "anchor": [
+      24,
+      31
+     ],
+     "columns": 3,
+     "animations": {
+      "stand": {
+       "row": 0,
+       "frames": 2,
+       "fps": 2,
+       "loop": true
+      },
+      "mend": {
+       "row": 1,
+       "frames": 2,
+       "fps": 4,
+       "loop": true
+      },
+      "hit": {
+       "row": 2,
+       "frames": 2,
+       "fps": 10,
+       "loop": false
+      },
+      "break": {
+       "row": 3,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      }
+     }
+    }
+   }
+  },
+  "halfpast": {
+   "name": "Half-Past",
+   "kind": "mini-boss: a pendulum with a clock's face, its hands for a moustache, two weights for fists",
+   "sheet": "res://assets/enemies/halfpast.png",
+   "cell": [
+    96,
+    88
+   ],
+   "columns": 6,
+   "anchor": [
+    48,
+    57
+   ],
+   "facing": "right",
+   "animations": {
+    "rest": {
+     "row": 0,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "idle": {
+     "row": 1,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "a": {
+     "row": 3,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "b_windup": {
+     "row": 4,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "b": {
+     "row": 5,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "c_windup": {
+     "row": 6,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "c": {
+     "row": 7,
+     "frames": 4,
+     "fps": 10,
+     "loop": false
+    },
+    "tired": {
+     "row": 8,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 9,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 10,
+     "frames": 6,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    30,
+    17,
+    36,
+    40
+   ],
+   "hp_tier": "mini-boss",
+   "contact_damage": false,
+   "behaviour": "Hangs by its rod from (48, 8) of the sheet. Swings wall to wall on the beat, slow only at the ends; every blow on the beat shortens its swing, until it stands still (`tired`).",
+   "fx": {
+    "halfpast_hand": {
+     "sheet": "res://assets/enemies/halfpast_hand.png",
+     "cell": [
+      24,
+      24
+     ],
+     "anchor": [
+      12,
+      12
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 14,
+       "loop": true
+      }
+     }
+    }
+   }
+  },
+  "silverfish": {
+   "name": "Silverfish",
+   "kind": "rare foe (flee)",
+   "sheet": "res://assets/enemies/silverfish.png",
+   "cell": [
+    48,
+    32
+   ],
+   "columns": 6,
+   "anchor": [
+    23,
+    31
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "move": {
+     "row": 1,
+     "frames": 6,
+     "fps": 12,
+     "loop": true
+    },
+    "act": {
+     "row": 2,
+     "frames": 3,
+     "fps": 6,
+     "loop": false
+    },
+    "hurt": {
+     "row": 3,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 4,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    13,
+    19,
+    20,
+    12
+   ],
+   "hp_tier": "rare",
+   "contact_damage": false,
+   "behaviour": "a silver bristletail as long as an arm, always with the corner of somebody's page in its mouth"
+  },
+  "buttonjar": {
+   "name": "Button Jar",
+   "kind": "rare foe (hide)",
+   "sheet": "res://assets/enemies/buttonjar.png",
+   "cell": [
+    40,
+    40
+   ],
+   "columns": 6,
+   "anchor": [
+    20,
+    39
+   ],
+   "facing": "right",
+   "animations": {
+    "hidden": {
+     "row": 0,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "idle": {
+     "row": 1,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "move": {
+     "row": 2,
+     "frames": 6,
+     "fps": 12,
+     "loop": true
+    },
+    "act": {
+     "row": 3,
+     "frames": 3,
+     "fps": 6,
+     "loop": false
+    },
+    "hurt": {
+     "row": 4,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 5,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    12,
+    17,
+    16,
+    22
+   ],
+   "hp_tier": "rare",
+   "contact_damage": false,
+   "behaviour": "a jar of buttons under a tied cloth; opened: two of the buttons look at you, and the lid has teeth"
+  },
+  "dinnergong": {
+   "name": "Dinner Gong",
+   "kind": "rare foe (call)",
+   "sheet": "res://assets/enemies/dinnergong.png",
+   "cell": [
+    40,
+    40
+   ],
+   "columns": 6,
+   "anchor": [
+    20,
+    39
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "move": {
+     "row": 1,
+     "frames": 6,
+     "fps": 12,
+     "loop": true
+    },
+    "act": {
+     "row": 2,
+     "frames": 3,
+     "fps": 6,
+     "loop": false
+    },
+    "hurt": {
+     "row": 3,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 4,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    10,
+    13,
+    20,
+    26
+   ],
+   "hp_tier": "rare",
+   "contact_damage": false,
+   "behaviour": "a small brass gong with a face, walking about in its own frame, the beater in its one hand"
   },
   "fathom_knot": {
    "name": "The Knot",
