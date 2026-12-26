@@ -846,6 +846,18 @@ impl Run {
         self.plates_tick_with(plates, pressed, &|_| latch, dt)
     }
 
+    /// Between two states of the zone: the timers run on for the eye, except that of a plate
+    /// somebody stands on, which stays full (`feet`: everybody up).
+    pub fn timers_run_on(&mut self, plates: &[Plate], feet: &[V2], dt: f32) {
+        for (i, t) in self.timers.iter_mut().enumerate() {
+            let held = self.kind == TrialKind::Plates
+                && (plates.get(i)).is_some_and(|p| feet.iter().any(|f| on_plate(p.pos, *f)));
+            if !held {
+                *t = (*t - dt).max(0.0);
+            }
+        }
+    }
+
     /// [`Run::plates_tick`] with a latch per lock (`latch_of(lock)`).
     pub fn plates_tick_with(
         &mut self,
@@ -1619,6 +1631,18 @@ mod tests {
             pos: V2::new(x, 100.0),
         };
         vec![p(1, 0.0), p(1, 500.0), p(2, 1000.0), p(2, 1500.0)]
+    }
+
+    /// A zone reports changes only: what is shown in between may not run down under a player.
+    #[test]
+    fn a_plate_somebody_stands_on_is_shown_full_between_two_reports() {
+        let plates = vault();
+        let mut r = running(TrialKind::Plates);
+        r.timers = vec![2.0; plates.len()];
+        r.timers_run_on(&plates, &[plates[1].pos], 1.5);
+        assert_eq!(r.timers, [0.5, 2.0, 0.5, 0.5]);
+        r.timers_run_on(&plates, &[], 1.5);
+        assert_eq!(r.timers, [0.0, 0.5, 0.0, 0.0]);
     }
 
     #[test]

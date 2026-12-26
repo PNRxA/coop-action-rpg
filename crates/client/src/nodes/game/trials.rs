@@ -1074,9 +1074,16 @@ impl Game {
                 Phase::Countdown => run.secs = (run.secs - dt).max(0.0),
                 _ => {}
             }
-            for t in &mut run.timers {
-                *t = (*t - dt).max(0.0);
+            let mut feet = Vec::new();
+            if run.kind == TrialKind::Plates {
+                let me = s.player.bind();
+                feet.extend(me.alive().then(|| me.feet()));
+                feet.extend(s.remotes.values().filter_map(|r| {
+                    let r = r.bind();
+                    (r.has_state() && !r.is_downed()).then(|| r.feet())
+                }));
             }
+            run.timers_run_on(&s.trials.plates, &feet, dt);
         }
         self.trials_apply_world(s, dt);
         self.trials_gloom(s, dt);
