@@ -332,6 +332,7 @@ pub const LODE_HEART: DefId = 987;
 pub const OXBLOOD_LINE: DefId = 988;
 pub const ASSAY_WEIGHT: DefId = 989;
 pub const COUNTERPOISE_EYE: DefId = 990;
+pub const BENT_PINS: DefId = 995;
 pub const MOSSGRIP_CLAWS: DefId = 851;
 pub const UPDRAFT_PLUME: DefId = 852;
 
@@ -643,6 +644,11 @@ pub const ITEM_DB: &[ItemDef] = &[
         "Counterpoise Eye",
         "It looks at you, and then a little to one side, for comparison.",
     ),
+    material(
+        45,
+        "Bent Pins",
+        "A pincushion's. It has thought of a use for every one of them.",
+    ),
     // Movement unlocks (850 + n): used from the bag, saved per character.
     unlock(
         1,
@@ -829,6 +835,7 @@ pub fn icon_hint(id: DefId) -> Option<&'static str> {
         OXBLOOD_LINE => "mat_oxblood_line",
         ASSAY_WEIGHT => "mat_assay_weight",
         COUNTERPOISE_EYE => "mat_counterpoise_eye",
+        BENT_PINS => "mat_bent_pins",
         MOSSGRIP_CLAWS => "unlock_wall_jump",
         UPDRAFT_PLUME => "unlock_double_jump",
         601 => "trinket_01",

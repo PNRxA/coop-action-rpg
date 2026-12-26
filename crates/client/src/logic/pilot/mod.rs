@@ -2053,6 +2053,35 @@ mod tests {
         }
     }
 
+    /// The Eaves the same way: every light waited for or raced alone, there and back.
+    #[test]
+    fn the_pilot_crosses_the_eaves() {
+        let ids = [
+            "long_rope",
+            "the_landing",
+            "covered_rooms",
+            "rafter_walk",
+            "clock_case",
+        ];
+        let ways: Vec<(&str, char, char)> = ids
+            .iter()
+            .flat_map(|id| [(*id, '1', '2'), (*id, '2', '1')])
+            .collect();
+        let bad = crate::logic::reach::par_map(&ways, |(id, a, b)| {
+            let path = format!(
+                "{}/../../godot/levels/{id}.zone",
+                env!("CARGO_MANIFEST_DIR")
+            );
+            let z = ZoneDef::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+            let (from, to) = (z.exit(*a).unwrap().arrival, z.exit(*b).unwrap().arrival);
+            let (ok, at, st) = walk(&z, from, to, 260.0);
+            println!("{id} {a} to {b}: {ok} at {at:?} {st:?}");
+            (!ok).then(|| format!("{id}, {a} to {b}: stuck at {at:?} (wanted {to:?}), {st:?}"))
+        });
+        let bad: Vec<String> = bad.into_iter().flatten().collect();
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
+
     fn dust_room() -> ZoneDef {
         ZoneDef::parse(include_str!("../../../../sim/tests/data/dust_room.zone")).unwrap()
     }
