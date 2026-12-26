@@ -3622,6 +3622,22 @@
           3,
           56
         ]
+      },
+      {
+        "id": "gear_named_1733",
+        "name": "Deep Pockets",
+        "atlas": [
+          4,
+          56
+        ]
+      },
+      {
+        "id": "gear_named_1734",
+        "name": "Owed and Paid",
+        "atlas": [
+          5,
+          56
+        ]
       }
     ]
   },

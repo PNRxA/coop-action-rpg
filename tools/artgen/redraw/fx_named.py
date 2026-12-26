@@ -253,6 +253,15 @@ def mark(s, f):
         s.put(s.rect(x, 3, x, 7) & s.alpha, PAPER[2])
 
 
+def pocket(s, f):
+    """A warm bead for each shot that is in there."""
+    for k in range(f + 1):
+        x = 2 + 5 * k
+        s.put(s.rect(x - 1, 2, x + 2, 3) | s.rect(x, 1, x + 1, 4), INK)
+        s.put(s.rect(x, 2, x + 1, 3), EMBER[3])
+        s.put(s.px((x + 1, 2)), GOLD[5])
+
+
 def mote(s, f):
     lift = (0, -1, 0, 1)[f]
     y = 6 + lift
@@ -553,6 +562,7 @@ VFX = {
     "named_quake": entry((112, 64), (56, 40), 6, 18, False, "ring along the ground, radius 48; anchor = its middle on the floor", quake),
     "named_axe": entry((24, 24), (12, 12), 4, 18, True, "the axe that comes back", axe),
     "named_mark": entry((24, 11), (12, 5), 5, 1, False, "frame n = n + 1 paper slips over a foe", mark),
+    "named_pocket": entry((17, 6), (8, 3), 3, 1, False, "frame n = n + 1 shots in the Deep Pockets", pocket),
     "named_mote": entry((12, 12), (6, 6), 4, 8, True, "a small travelling light", mote),
     "named_knock": entry((64, 64), (32, 32), 5, 18, False, "where a stone knocks, radius 26", knock),
     "named_glint": entry((24, 24), (12, 12), 5, 18, False, "ready: a glint along a blade", glint),
