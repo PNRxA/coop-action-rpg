@@ -877,7 +877,6 @@ fn zone_says(ev: &GameEvent) -> bool {
         | GameEvent::EnemyCue { .. }
         | GameEvent::TrialState(_)
         | GameEvent::GiantState(_)
-        | GameEvent::GiantNotice { .. }
         | GameEvent::WorldEventState { .. } => true,
         GameEvent::ProjectileFired { kind, .. } => kind & FRIENDLY_BIT == 0,
         _ => false,

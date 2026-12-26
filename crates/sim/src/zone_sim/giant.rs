@@ -228,7 +228,7 @@ impl ZoneSim {
             return;
         };
         g.fight.windups = windups.clamp(1.0, 2.0);
-        g.fight.winches = 1.0 / self.hooks.giant_hold.unwrap_or(1.0).clamp(0.05, 1.0);
+        g.fight.light = 1.0 / self.hooks.giant_hold.unwrap_or(1.0).clamp(0.05, 1.0);
         g.people.clear();
         let here = self.people.iter();
         let here = here.filter(|(_, p)| p.st.is_some() && finite(p.feet));

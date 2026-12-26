@@ -179,7 +179,10 @@ pub(super) fn names(_g: &Game, n: &mut Names) {
         let first = biome.map(level).min();
         (first, z.biome.id(), !z.start, level(z))
     });
-    n.set(Domain::Zone, zones.into_iter().map(named).collect());
+    // (No place of the world, but one to go to.)
+    let landing = crate::nodes::game::giant::room();
+    let zones = zones.into_iter().chain(landing.as_ref());
+    n.set(Domain::Zone, zones.map(named).collect());
     n.set(
         Domain::Shrine,
         w.zones
@@ -283,8 +286,10 @@ fn tp(g: &mut Game, a: &Args) -> Out {
 
 fn travel_to(g: &mut Game, s: &mut Session, zone: &str, entry: &str) -> Out {
     let w = world_def();
-    let z = w
-        .zone(zone)
+    let landing = crate::nodes::game::giant::room().filter(|z| z.id == zone);
+    let z = landing
+        .as_ref()
+        .or(w.zone(zone))
         .ok_or_else(|| format!("there is no zone `{zone}`"))?;
     let place = zone_places(z)
         .into_iter()

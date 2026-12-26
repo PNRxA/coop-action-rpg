@@ -2,7 +2,7 @@
 // Plumbless, and Edda Trice sees to it that it stays so. No fights. Winches stand over the hall; a
 // small light hollow at its west end is the way up to the loft.
 // Clear for people: Edda at (48,25), Farthing (later) at (52,25), on the level floor by the
-// shrine. Free for resource nodes: (75,36) by the way out, (57,15) in the loft.
+// shrine. The Low Line at (60,24) goes down to the Lowest Landing (docs/OLD_FATHOM.md). Free for resource nodes: (75,36) by the way out, (57,15) in the loft.
 zone riggers_rest
 name Riggers' Rest
 biome dusk
@@ -19,6 +19,7 @@ legend J prop slab_chain
 legend I prop plumb_line
 legend U prop scale_pan
 legend Y prop inverted_door
+legend Z prop low_line
 legend Q sign Upside Row. Mind your head.\nThe doors are up there.
 legend A hollow 11 23 light
 legend B hollow 6 18 light
@@ -53,7 +54,7 @@ grid
 ##.........................................................###..............########
 ##.A.T...P.....G............................................................########
 ##################..........................................................########
-######################......................................................########
+######################......................................Z...............########
 ######################H........W.......S..l...B........Hoo..................########
 ###############################################################...................##
 ###############################################################...................##
