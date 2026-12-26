@@ -379,9 +379,9 @@ Measured with fake players who walk up to foes and strike them, on a shared 4-co
 
 | Players | CPU, of one core | Memory |
 | --- | --- | --- |
-| 8 zones with 2 players each | 7-8% (1% a zone) | 12 MiB |
+| 8 zones with 2 players each | 7-9% (1% a zone) | 12 MiB |
 | 4 zones with 8 each | 11-12% (3% a zone) | 12 MiB |
-| 42 zones with 1 each | 22-24% (0.6% a zone) | 17 MiB |
+| 42 zones with 1 each | 22-25% (0.6% a zone) | 17 MiB |
 | 30 in one zone | 11-12% | 11 MiB |
 | 100 in 25 worlds of 4 | 31-35% | 16 MiB |
 
