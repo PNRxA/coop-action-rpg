@@ -45,7 +45,7 @@ climb, crank, carry, or guard whoever does.
 is out Old Fathom can't see the landing any more, and goes. If everybody is down at once, it goes as well, and sets them down gently.
 
 **Lost lanterns** drop out of the beard: now and then, and whenever something of its hold comes loose. Pick one up (Up), carry it to the Low Lamp (the bearer can jump and run but not strike); each one
-feeds the flame, and when enough have come (three alone, one for every player more, twelve at most) the lamp **flares**: Old Fathom looks into it, blinks, and for nine
+feeds the flame, and when enough have come (four alone, one for every player more, fourteen at most) the lamp **flares**: Old Fathom looks into it, blinks, and for nine
 seconds everything of it lies open.
 
 ### 1. Hands on the edge

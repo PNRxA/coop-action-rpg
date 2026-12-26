@@ -418,6 +418,7 @@ struct Strand {
 
 struct Arm {
     upper: Option<Piece>,
+    shoulder: Option<Piece>,
     elbow: Option<Piece>,
     fore: HashMap<String, Piece>,
     hand: HashMap<String, Piece>,
@@ -522,8 +523,10 @@ impl GiantView {
         root.add_child(&front);
         let b = &mut back;
         let far = Piece::new(&m, "far_figure", b);
+        let one = |b: &mut Gd<Node2D>, name: &str| [0, 1].map(|_| Piece::new(&m, name, b));
+        let (uppers, shoulders) = (one(b, "upper"), one(b, "shoulder"));
         let chest = Piece::new(&m, "chest", b);
-        let uppers = [0, 1].map(|_| (Piece::new(&m, "upper", b), Piece::new(&m, "elbow", b)));
+        let elbows = one(b, "elbow");
         let strand = |b: &mut Gd<Node2D>, layer: &str| -> Vec<(usize, Strand)> {
             let of = m.points.strands.iter().enumerate();
             of.filter(|(_, d)| d.layer == layer)
@@ -580,9 +583,9 @@ impl GiantView {
             })
             .collect();
         let f = &mut front;
-        let mut uppers = uppers.into_iter();
+        let mut upper_arms = uppers.into_iter().zip(shoulders).zip(elbows);
         let arms = [0usize, 1].map(|side| {
-            let (upper, elbow) = uppers.next().unwrap_or((None, None));
+            let ((upper, shoulder), elbow) = upper_arms.next().unwrap_or(((None, None), None));
             let which = ["left", "right"][side];
             let line = Rope::new(f);
             let mut hand = HashMap::new();
@@ -619,6 +622,7 @@ impl GiantView {
             f.add_child(&rim);
             Arm {
                 upper,
+                shoulder,
                 elbow,
                 fore,
                 hand,
@@ -729,12 +733,13 @@ impl GiantView {
     }
 
     fn back_shows(&mut self, s: &GiantSnap, g: &Ground, stage: Stage, up: bool, view: Vector2) {
-        let e = eyes(s, g);
         if let Some(c) = &mut self.chest {
             c.show(up);
             // (Further back than the landing's edge: it lags behind a little.)
             let lag = (view.x - g.mid) * 0.04;
-            c.at(V2::new(g.mid + lag, e.y + pose::EYES + 46.0));
+            // (It comes up with the head, and goes down with it.)
+            let sinks = (-72.0 - pose::chin(s)).max(0.0);
+            c.at(V2::new(g.mid + lag, g.floor + 4.0 + sinks));
         }
         for m in &mut self.mist {
             m.set_visible(up);
@@ -918,11 +923,17 @@ impl GiantView {
             p.show(there && def.is_some_and(|d| d.piece == *n));
         }
         let (Some(def), true) = (def, there) else {
-            for p in [&mut a.upper, &mut a.elbow, &mut a.rope, &mut a.loose]
-                .into_iter()
-                .flatten()
-                .chain(a.fore.values_mut())
-                .chain(a.steps.iter_mut())
+            for p in [
+                &mut a.upper,
+                &mut a.shoulder,
+                &mut a.elbow,
+                &mut a.rope,
+                &mut a.loose,
+            ]
+            .into_iter()
+            .flatten()
+            .chain(a.fore.values_mut())
+            .chain(a.steps.iter_mut())
             {
                 p.show(false);
             }
@@ -991,10 +1002,18 @@ impl GiantView {
         }
         let lean = (((elbow.x - g.mid).abs() - 230.0) * 0.11).clamp(-7.5, 22.5);
         let deg = 270.0 + pose::sign(side) * lean;
-        if let (Some(p), Some(u)) = (&mut a.upper, nearest(&m.points.arm.upper, deg)) {
-            p.show(true);
-            p.at(elbow - dir(u.angle) * m.points.arm.upper_length);
-            p.frame(u.frame);
+        if let Some(u) = nearest(&m.points.arm.upper, deg) {
+            let shoulder = elbow - dir(u.angle) * m.points.arm.upper_length;
+            if let Some(p) = &mut a.upper {
+                p.show(true);
+                p.at(shoulder);
+                p.frame(u.frame);
+            }
+            if let Some(p) = &mut a.shoulder {
+                p.show(true);
+                p.at(shoulder);
+                p.frame(side as i32);
+            }
         }
         // Its knot: a foe while it can be struck, else the rope here.
         let tight = left.of(Part::knot(side));
@@ -1154,8 +1173,8 @@ impl GiantView {
         let stage = Stage::from_num(s.stage);
         let burns = match stage {
             Stage::Goes => 0.0,
-            _ if stage.fights() => 0.35 + f32::from(s.flame) / 125.0,
-            _ => 1.0,
+            _ if stage.fights() => 0.25 + f32::from(s.flame) / 330.0,
+            _ => 0.55,
         };
         let lamp = gv(g.lamp()) + Vector2::new(0.0, -24.0);
         let flare = s.flare > 0;
@@ -1196,7 +1215,7 @@ impl GiantView {
                 let at = gv(e + V2::from_arr(p));
                 let pale = Color::from_rgb(0.85, 0.86, 1.0);
                 out.push(
-                    Source::new(at, pale, 0.5, LightSize::Medium)
+                    Source::new(at, pale, 0.18, LightSize::Medium)
                         .tier(1)
                         .halo(0.12),
                 );

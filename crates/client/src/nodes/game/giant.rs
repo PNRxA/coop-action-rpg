@@ -42,7 +42,7 @@ const WAVE: f32 = 185.0;
 /// Shots of ours alone carry this in place of a player's number.
 const OWN_SHOTS: PlayerId = PlayerId(u32::MAX - 7);
 /// Whoever has levelled the Great Balance can call it.
-const GATE_BOSS: &str = "counterpoise";
+pub(super) const GATE_BOSS: &str = "counterpoise";
 /// Where the Low Line hangs.
 pub(super) const TOP: &str = "riggers_rest";
 
@@ -93,7 +93,6 @@ pub(super) struct GiantSession {
     /// The winch we turn.
     pub turning: Option<usize>,
     turn_t: f32,
-    last_blows: u32,
     /// Blows that have met us: hand (2: the head), move, which one of it.
     met: [(u16, u8); 3],
     /// Slaps whose waves are on their way.
@@ -148,7 +147,6 @@ impl GiantSession {
             pending: None,
             turning: None,
             turn_t: 0.0,
-            last_blows: 0,
             met: [(0, 0xff); 3],
             waved: [0; 2],
             shots: 0,
@@ -779,14 +777,11 @@ impl Game {
 
     fn giant_work(&mut self, s: &mut Session, dt: f32) {
         let stands = s.player.bind().alive() && s.combat.vitals.is_alive();
-        let hurt = s.combat.blows != std::mem::replace(&mut s.giant.last_blows, s.combat.blows);
         if let (Some(side), Some(g)) = (s.giant.turning, s.giant.ground) {
             let near = (s.player.bind().feet() - g.winches[side]).length() < WINCH_REACH + 12.0;
             let goes = s.giant.stage() == Stage::Haul && s.giant.seen.s.winch[side] < 100;
-            if !stands || hurt || !near || !goes {
-                if hurt {
-                    s.toast("Shaken off the winch");
-                }
+            // (A blow alone doesn't get anybody off it. One that throws them out of reach does.)
+            if !stands || !near || !goes {
                 self.giant_turns(s, None);
             } else {
                 s.giant.mine.m.turned += dt;
@@ -904,16 +899,19 @@ impl Game {
 
     /// Its parts stand where the pose has them.
     fn giant_parts(s: &mut Session, g: &Ground) {
+        let snap = &s.giant.seen.s;
+        // (One that is drawn tight for a moment is to be seen, but not to be had.)
+        let all = GiantSnap {
+            shut: 0,
+            ..snap.clone()
+        };
         for p in Part::ALL {
             if let Some(e) = s.enemies.get_mut(&p.id()) {
-                let r = pose::part(&s.giant.seen.s, g, p);
-                // (They are drawn for its left side.)
-                let facing = if matches!(p, Part::SnagLeft | Part::KnotLeft) {
-                    -1
-                } else {
-                    1
-                };
-                e.bind_mut().put(r, facing);
+                let open = pose::part(snap, g, p).is_some();
+                // (They are drawn for its right side.)
+                let left = matches!(p, Part::SnagLeft | Part::KnotLeft);
+                let facing = if left { -1 } else { 1 };
+                e.bind_mut().put(pose::part(&all, g, p), open, facing);
             }
         }
     }
@@ -1094,7 +1092,11 @@ impl Game {
         if active != s.enc.boss_active {
             s.enc.boss_active = active;
             use crate::logic::audio::Track;
-            audio::music(Some(if active { Track::Boss5 } else { Track::Explore }));
+            audio::music(Some(if active {
+                Track::Fathom
+            } else {
+                Track::Explore
+            }));
         }
         let bar = stage.fights().then(|| {
             let left = (Self::giant_hold(s) * 1000.0).ceil() as i32;
@@ -1321,13 +1323,13 @@ impl Game {
                     count([Part::KnotLeft, Part::KnotRight]),
                     count([Part::SnagLeft, Part::SnagRight]),
                 );
-                let todo = format!("Knots at the wrists: {knots}. Snags at the temples: {snags}");
+                let todo = format!("Undo what holds: knots {knots}, snags {snags}");
                 (title("Hands on the edge"), flame, bar, mine.unwrap_or(todo))
             }
             Stage::Haul => {
                 let w = snap.winch;
                 let snags = count([Part::SnagLeft, Part::SnagRight]);
-                let todo = format!("Winches: {} % and {} %. Snags: {snags}", w[0], w[1]);
+                let todo = format!("Winches {} % and {} %, snags {snags}", w[0], w[1]);
                 (title("The haul"), flame, bar, mine.unwrap_or(todo))
             }
             Stage::Over => {
@@ -1337,7 +1339,7 @@ impl Game {
                     .any(|h| matches!(Does::from_num(h.does), Does::Reach | Does::Cover));
                 let todo = match (reach, left(Part::Keeping), left(Part::Line)) {
                     (true, ..) => "A hand at the lamp: strike it away!",
-                    (_, true, true) => "The Keeping under its chin, the old line on its brow",
+                    (_, true, true) => "Undo the Keeping and the old line",
                     (_, true, _) => "The Keeping, under its chin",
                     _ => "The old line, up on its brow",
                 };

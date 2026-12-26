@@ -50,7 +50,7 @@
    "file": "res://assets/giant/chest.png",
    "cell": [
     642,
-    200
+    160
    ],
    "anchor": [
     321,
@@ -120,42 +120,42 @@
   "fore_left_0": {
    "file": "res://assets/giant/fore_left_0.png",
    "cell": [
-    110,
-    143
+    116,
+    142
    ],
    "anchor": [
     36,
-    107
+    106
    ],
    "frames": 5,
-   "cols": 3,
+   "cols": 2,
    "names": [
-    "275",
     "280",
     "285",
     "290",
-    "295"
+    "295",
+    "300"
    ],
    "glow": null
   },
   "fore_left_1": {
    "file": "res://assets/giant/fore_left_1.png",
    "cell": [
-    134,
-    139
+    137,
+    137
    ],
    "anchor": [
     36,
-    103
+    101
    ],
    "frames": 5,
    "cols": 2,
    "names": [
-    "300",
     "305",
     "310",
     "315",
-    "320"
+    "320",
+    "325"
    ],
    "glow": null
   },
@@ -163,20 +163,20 @@
    "file": "res://assets/giant/fore_left_2.png",
    "cell": [
     142,
-    121
+    116
    ],
    "anchor": [
     36,
-    85
+    80
    ],
    "frames": 5,
    "cols": 2,
    "names": [
-    "325",
     "330",
     "335",
     "340",
-    "345"
+    "345",
+    "350"
    ],
    "glow": null
   },
@@ -184,28 +184,28 @@
    "file": "res://assets/giant/fore_left_3.png",
    "cell": [
     143,
-    106
+    105
    ],
    "anchor": [
     36,
-    53
+    45
    ],
    "frames": 5,
    "cols": 2,
    "names": [
-    "350",
     "355",
     "0",
     "5",
-    "10"
+    "10",
+    "15"
    ],
    "glow": null
   },
   "fore_left_4": {
    "file": "res://assets/giant/fore_left_4.png",
    "cell": [
-    142,
-    121
+    141,
+    126
    ],
    "anchor": [
     36,
@@ -214,53 +214,51 @@
    "frames": 5,
    "cols": 2,
    "names": [
-    "15",
     "20",
     "25",
     "30",
-    "35"
+    "35",
+    "40"
    ],
    "glow": null
   },
   "fore_left_5": {
    "file": "res://assets/giant/fore_left_5.png",
    "cell": [
-    134,
-    139
+    130,
+    137
    ],
    "anchor": [
     36,
     36
    ],
-   "frames": 5,
+   "frames": 3,
    "cols": 2,
    "names": [
-    "40",
     "45",
     "50",
-    "55",
-    "60"
+    "55"
    ],
    "glow": null
   },
   "fore_right_0": {
    "file": "res://assets/giant/fore_right_0.png",
    "cell": [
-    134,
-    139
+    137,
+    137
    ],
    "anchor": [
-    98,
+    101,
     36
    ],
    "frames": 5,
    "cols": 2,
    "names": [
-    "120",
     "125",
     "130",
     "135",
-    "140"
+    "140",
+    "145"
    ],
    "glow": null
   },
@@ -268,7 +266,7 @@
    "file": "res://assets/giant/fore_right_1.png",
    "cell": [
     142,
-    121
+    116
    ],
    "anchor": [
     106,
@@ -277,11 +275,11 @@
    "frames": 5,
    "cols": 2,
    "names": [
-    "145",
     "150",
     "155",
     "160",
-    "165"
+    "165",
+    "170"
    ],
    "glow": null
   },
@@ -289,83 +287,81 @@
    "file": "res://assets/giant/fore_right_2.png",
    "cell": [
     143,
-    106
+    105
    ],
    "anchor": [
     107,
-    53
+    60
    ],
    "frames": 5,
    "cols": 2,
    "names": [
-    "170",
     "175",
     "180",
     "185",
-    "190"
+    "190",
+    "195"
    ],
    "glow": null
   },
   "fore_right_3": {
    "file": "res://assets/giant/fore_right_3.png",
    "cell": [
-    142,
-    121
+    141,
+    126
    ],
    "anchor": [
-    106,
-    85
+    105,
+    90
    ],
    "frames": 5,
    "cols": 2,
    "names": [
-    "195",
     "200",
     "205",
     "210",
-    "215"
+    "215",
+    "220"
    ],
    "glow": null
   },
   "fore_right_4": {
    "file": "res://assets/giant/fore_right_4.png",
    "cell": [
-    134,
-    139
+    130,
+    140
    ],
    "anchor": [
-    98,
-    103
+    94,
+    104
    ],
    "frames": 5,
    "cols": 2,
    "names": [
-    "220",
     "225",
     "230",
     "235",
-    "240"
+    "240",
+    "245"
    ],
    "glow": null
   },
   "fore_right_5": {
    "file": "res://assets/giant/fore_right_5.png",
    "cell": [
-    110,
-    143
+    103,
+    142
    ],
    "anchor": [
-    74,
-    107
+    67,
+    106
    ],
-   "frames": 5,
-   "cols": 3,
+   "frames": 3,
+   "cols": 2,
    "names": [
-    "245",
     "250",
     "255",
-    "260",
-    "265"
+    "260"
    ],
    "glow": null
   },
@@ -3172,306 +3168,286 @@
    "upper_length": 170,
    "fore_left": [
     {
-     "angle": 275,
-     "piece": "fore_left_0",
-     "frame": 0
-    },
-    {
      "angle": 280,
      "piece": "fore_left_0",
-     "frame": 1
+     "frame": 0
     },
     {
      "angle": 285,
      "piece": "fore_left_0",
-     "frame": 2
+     "frame": 1
     },
     {
      "angle": 290,
      "piece": "fore_left_0",
-     "frame": 3
+     "frame": 2
     },
     {
      "angle": 295,
      "piece": "fore_left_0",
-     "frame": 4
+     "frame": 3
     },
     {
      "angle": 300,
-     "piece": "fore_left_1",
-     "frame": 0
+     "piece": "fore_left_0",
+     "frame": 4
     },
     {
      "angle": 305,
      "piece": "fore_left_1",
-     "frame": 1
+     "frame": 0
     },
     {
      "angle": 310,
      "piece": "fore_left_1",
-     "frame": 2
+     "frame": 1
     },
     {
      "angle": 315,
      "piece": "fore_left_1",
-     "frame": 3
+     "frame": 2
     },
     {
      "angle": 320,
      "piece": "fore_left_1",
-     "frame": 4
+     "frame": 3
     },
     {
      "angle": 325,
-     "piece": "fore_left_2",
-     "frame": 0
+     "piece": "fore_left_1",
+     "frame": 4
     },
     {
      "angle": 330,
      "piece": "fore_left_2",
-     "frame": 1
+     "frame": 0
     },
     {
      "angle": 335,
      "piece": "fore_left_2",
-     "frame": 2
+     "frame": 1
     },
     {
      "angle": 340,
      "piece": "fore_left_2",
-     "frame": 3
+     "frame": 2
     },
     {
      "angle": 345,
      "piece": "fore_left_2",
-     "frame": 4
+     "frame": 3
     },
     {
      "angle": 350,
-     "piece": "fore_left_3",
-     "frame": 0
+     "piece": "fore_left_2",
+     "frame": 4
     },
     {
      "angle": 355,
      "piece": "fore_left_3",
-     "frame": 1
+     "frame": 0
     },
     {
      "angle": 0,
      "piece": "fore_left_3",
-     "frame": 2
+     "frame": 1
     },
     {
      "angle": 5,
      "piece": "fore_left_3",
-     "frame": 3
+     "frame": 2
     },
     {
      "angle": 10,
      "piece": "fore_left_3",
-     "frame": 4
+     "frame": 3
     },
     {
      "angle": 15,
-     "piece": "fore_left_4",
-     "frame": 0
+     "piece": "fore_left_3",
+     "frame": 4
     },
     {
      "angle": 20,
      "piece": "fore_left_4",
-     "frame": 1
+     "frame": 0
     },
     {
      "angle": 25,
      "piece": "fore_left_4",
-     "frame": 2
+     "frame": 1
     },
     {
      "angle": 30,
      "piece": "fore_left_4",
-     "frame": 3
+     "frame": 2
     },
     {
      "angle": 35,
      "piece": "fore_left_4",
-     "frame": 4
+     "frame": 3
     },
     {
      "angle": 40,
-     "piece": "fore_left_5",
-     "frame": 0
+     "piece": "fore_left_4",
+     "frame": 4
     },
     {
      "angle": 45,
      "piece": "fore_left_5",
-     "frame": 1
+     "frame": 0
     },
     {
      "angle": 50,
      "piece": "fore_left_5",
-     "frame": 2
+     "frame": 1
     },
     {
      "angle": 55,
      "piece": "fore_left_5",
-     "frame": 3
-    },
-    {
-     "angle": 60,
-     "piece": "fore_left_5",
-     "frame": 4
+     "frame": 2
     }
    ],
    "fore_right": [
     {
-     "angle": 120,
-     "piece": "fore_right_0",
-     "frame": 0
-    },
-    {
      "angle": 125,
      "piece": "fore_right_0",
-     "frame": 1
+     "frame": 0
     },
     {
      "angle": 130,
      "piece": "fore_right_0",
-     "frame": 2
+     "frame": 1
     },
     {
      "angle": 135,
      "piece": "fore_right_0",
-     "frame": 3
+     "frame": 2
     },
     {
      "angle": 140,
      "piece": "fore_right_0",
-     "frame": 4
+     "frame": 3
     },
     {
      "angle": 145,
-     "piece": "fore_right_1",
-     "frame": 0
+     "piece": "fore_right_0",
+     "frame": 4
     },
     {
      "angle": 150,
      "piece": "fore_right_1",
-     "frame": 1
+     "frame": 0
     },
     {
      "angle": 155,
      "piece": "fore_right_1",
-     "frame": 2
+     "frame": 1
     },
     {
      "angle": 160,
      "piece": "fore_right_1",
-     "frame": 3
+     "frame": 2
     },
     {
      "angle": 165,
      "piece": "fore_right_1",
-     "frame": 4
+     "frame": 3
     },
     {
      "angle": 170,
-     "piece": "fore_right_2",
-     "frame": 0
+     "piece": "fore_right_1",
+     "frame": 4
     },
     {
      "angle": 175,
      "piece": "fore_right_2",
-     "frame": 1
+     "frame": 0
     },
     {
      "angle": 180,
      "piece": "fore_right_2",
-     "frame": 2
+     "frame": 1
     },
     {
      "angle": 185,
      "piece": "fore_right_2",
-     "frame": 3
+     "frame": 2
     },
     {
      "angle": 190,
      "piece": "fore_right_2",
-     "frame": 4
+     "frame": 3
     },
     {
      "angle": 195,
-     "piece": "fore_right_3",
-     "frame": 0
+     "piece": "fore_right_2",
+     "frame": 4
     },
     {
      "angle": 200,
      "piece": "fore_right_3",
-     "frame": 1
+     "frame": 0
     },
     {
      "angle": 205,
      "piece": "fore_right_3",
-     "frame": 2
+     "frame": 1
     },
     {
      "angle": 210,
      "piece": "fore_right_3",
-     "frame": 3
+     "frame": 2
     },
     {
      "angle": 215,
      "piece": "fore_right_3",
-     "frame": 4
+     "frame": 3
     },
     {
      "angle": 220,
-     "piece": "fore_right_4",
-     "frame": 0
+     "piece": "fore_right_3",
+     "frame": 4
     },
     {
      "angle": 225,
      "piece": "fore_right_4",
-     "frame": 1
+     "frame": 0
     },
     {
      "angle": 230,
      "piece": "fore_right_4",
-     "frame": 2
+     "frame": 1
     },
     {
      "angle": 235,
      "piece": "fore_right_4",
-     "frame": 3
+     "frame": 2
     },
     {
      "angle": 240,
      "piece": "fore_right_4",
-     "frame": 4
+     "frame": 3
     },
     {
      "angle": 245,
-     "piece": "fore_right_5",
-     "frame": 0
+     "piece": "fore_right_4",
+     "frame": 4
     },
     {
      "angle": 250,
      "piece": "fore_right_5",
-     "frame": 1
+     "frame": 0
     },
     {
      "angle": 255,
      "piece": "fore_right_5",
-     "frame": 2
+     "frame": 1
     },
     {
      "angle": 260,
      "piece": "fore_right_5",
-     "frame": 3
-    },
-    {
-     "angle": 265,
-     "piece": "fore_right_5",
-     "frame": 4
+     "frame": 2
     }
    ],
    "upper": [

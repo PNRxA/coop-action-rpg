@@ -882,10 +882,14 @@ impl EnemyNode {
         (worth.max(0), s.push.unwrap_or(V2::ZERO))
     }
 
-    /// A part of something larger stands where that has it: its feet at the foot of `r`. `None`: nobody can get at it.
-    pub fn put(&mut self, r: Option<Rect>, facing: i8) {
+    /// A part of something larger stands where that has it: its feet at the foot of `r`; `None`: it isn't to be seen.
+    /// `open`: one can get at it.
+    pub fn put(&mut self, r: Option<Rect>, open: bool, facing: i8) {
         self.brain.facing = facing;
-        self.brain.k = u8::from(r.is_none());
+        self.brain.k = u8::from(!open);
+        if self.base().is_visible() != r.is_some() {
+            self.base_mut().set_visible(r.is_some());
+        }
         let Some(r) = r else {
             return;
         };

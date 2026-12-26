@@ -731,7 +731,7 @@ impl Fight {
         if self.ravel_t > 0.0 || self.s.t < SETTLES || now.ravels >= want {
             return;
         }
-        self.ravel_t = 7.0 / (1.0 + 0.1 * (self.crew - 1.0));
+        self.ravel_t = 10.0 / (1.0 + 0.15 * (self.crew - 1.0));
         let n = (want - now.ravels).min(1 + self.crew as usize / 3);
         let at = (0..n).map(|i| {
             let side = if (i + self.s.secs as usize).is_multiple_of(2) {

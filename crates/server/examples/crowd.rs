@@ -10,7 +10,7 @@
 //! Arguments: server URL, players, seconds, optionally the server's PID (CPU time and peak
 //! memory from /proc). Every player enters zone `rootwound` and sends its state at 20 Hz:
 //! a third stand still (idle, e.g. at a station or in a menu), the rest walk up to its foes, each to
-//! another one, and strike them twice a second. The server simulates the zone. Reports payload bytes and
+//! another one, and strike them twice a second. (`zone=NAME`: another zone; at `lowest_landing` they call the giant.) The server simulates the zone. Reports payload bytes and
 //! messages received per client per second (tags counted, WebSocket framing not), server CPU, the
 //! time from sending an event to its arrival at the others (every moving player brings one with
 //! each swing, with the moment it was sent in it), and from a blow to the zone's answer. A server that
@@ -38,6 +38,8 @@ async fn main() -> anyhow::Result<()> {
     let secs: u64 = args.get(3).and_then(|v| v.parse().ok()).unwrap_or(20);
     let pid: Option<u32> = args.get(4).and_then(|v| v.parse().ok());
     let goods = args.iter().any(|a| a == "goods");
+    let zone = (args.iter().find_map(|a| a.strip_prefix("zone="))).unwrap_or("rootwound");
+    let zone: &'static str = zone.to_owned().leak();
 
     let received = Arc::new(AtomicU64::new(0));
     let received_msgs = Arc::new(AtomicU64::new(0));
@@ -87,7 +89,7 @@ async fn main() -> anyhow::Result<()> {
                 failures.fetch_add(1, Ordering::Relaxed);
                 return;
             };
-            let mut ok = bot.enter("rootwound").await;
+            let mut ok = bot.enter(zone).await;
             let idle = i % 3 == 2;
             let mut tick = common::every(50);
             let mut n: u64 = 0;
@@ -95,6 +97,13 @@ async fn main() -> anyhow::Result<()> {
                 tick.tick().await;
                 n += 1;
                 ok = bot.plays(idle).await;
+                // At the giant's landing one calls it and rings the bell, as soon as all are there.
+                if ok && i == 0 && zone == "lowest_landing" && (n == 20 || n == 40) {
+                    let act = if n == 20 { 1 } else { 2 };
+                    let pos = [0.0; 2];
+                    let ask = GameEvent::GiantAct { act, arg: 0, pos };
+                    ok = bot.send(&ClientMsg::Event(ask)).await;
+                }
                 let us = start.elapsed().as_micros() as u64;
                 if ok && !idle && n % 10 == (i as u64 % 10) {
                     let text = us.to_string();
