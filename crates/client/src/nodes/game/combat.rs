@@ -33,7 +33,7 @@ use crate::nodes::audio;
 use crate::nodes::camera::GameCamera;
 use crate::nodes::combat_hud::{CombatHud, PartyEntry};
 use crate::nodes::enemy::{Blow, EnemyNode};
-use crate::nodes::fx::{Dust, FxLayer};
+use crate::nodes::fx::{self, Dust, FxLayer};
 use crate::nodes::hands;
 use crate::nodes::player::{PlayerAvatar, TickOut};
 
@@ -990,9 +990,10 @@ impl Game {
 
     /// After remote puppets: remote audio, life cycle, revive, camera, music, HUD, logging.
     pub(super) fn combat_post(&mut self, s: &mut Session, dt: f32) {
-        s.combat.fx.bind_mut().others = true;
-        self.combat_remote_audio(s, dt);
-        s.combat.fx.bind_mut().others = false;
+        {
+            let _by = fx::by_other(true);
+            self.combat_remote_audio(s, dt);
+        }
         self.combat_life(s, dt);
         self.combat_revive(s, dt);
 
@@ -1554,6 +1555,7 @@ impl Game {
         crit: bool,
         knock: V2,
     ) {
+        let _by = fx::by_other(true);
         let hs = s.combat.tuning.hitstop.clone();
         let stop = if crit { hs.crit } else { hs.hit };
         let Some(e) = s.enemies.get_mut(&eid) else {
@@ -1792,7 +1794,10 @@ impl Game {
                     s.player.bind_mut().revive_in_place(hp);
                     s.combat.reviving_me.clear();
                     let feet = s.player.bind().feet();
-                    s.combat.fx.bind_mut().revive(feet);
+                    {
+                        let _by = fx::by_other(false);
+                        s.combat.fx.bind_mut().revive(feet);
+                    }
                     audio::play(ev::HEAL);
                     s.send(coop_protocol::ClientMsg::Event(GameEvent::PlayerRevived {
                         by: from,

@@ -28,7 +28,7 @@ const LAYER: i32 = 55;
 const EDGE: f32 = 4.0;
 /// How long the keys stay on the screen without the page, and what became of a photo.
 const HINT_SECS: f32 = 4.0;
-const NOTE_SECS: f32 = 8.0;
+const NOTE_SECS: f32 = 12.0;
 /// A press that moved less than this is a click (px).
 const CLICK: f32 = 3.0;
 /// The widest values there are.
@@ -447,7 +447,8 @@ impl Page {
             self.panel
                 .set_position(Vector2::new(640.0 - EDGE - size.x, EDGE));
         }
-        let room = (vw - 2.0 * edge - if up { list_w + edge } else { 0.0 }).floor();
+        // (In the middle a pixel to either side is for the rounding.)
+        let room = (vw - 2.0 * edge - if up { list_w + edge } else { 2.0 }).floor();
         // (As wide as its words, at most as wide as there is room.)
         let mut words: f32 = 0.0;
         if self.hints.is_visible() {
@@ -462,12 +463,20 @@ impl Page {
         }
         let pad = self.strip.get_theme_stylebox("panel");
         let pad = pad.map_or(8.0, |s| s.get_minimum_size().x);
-        self.hints
-            .set_custom_minimum_size(Vector2::new((words + 2.0).min(room - pad).floor(), 0.0));
+        let wide = Vector2::new((words + 2.0).min(room - pad).floor(), 0.0);
+        // (Either can be there without the other.)
+        self.hints.set_custom_minimum_size(wide);
+        self.note.set_custom_minimum_size(wide);
         self.strip.reset_size();
-        let h = self.strip.get_size().y;
+        let size = self.strip.get_size();
+        // (Alone it is wide, and grows from the middle.)
+        let x = if up {
+            EDGE
+        } else {
+            ((640.0 - size.x) / 2.0).round()
+        };
         self.strip
-            .set_position(Vector2::new(EDGE, 360.0 - EDGE - h));
+            .set_position(Vector2::new(x, 360.0 - EDGE - size.y));
     }
 }
 

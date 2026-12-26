@@ -36,6 +36,7 @@ use crate::nodes::player::TickOut;
 use crate::nodes::prefs;
 use crate::nodes::quiver_hud::{QuiverHud, QuiverView};
 use crate::nodes::ranged_fx::{Dot, RangedFx, ShotView};
+use crate::nodes::{display, fx};
 
 /// Shots kept in the air per friend and in all (more than anyone can honestly have).
 const MAX_PER_FRIEND: usize = 24;
@@ -649,7 +650,7 @@ impl Game {
                 None => s.ranged.whirling.push(*id),
                 _ => {}
             }
-            if on {
+            if on && display::shows_others() {
                 s.ranged.fx.bind_mut().frame.whirls.push(hand);
             }
         }
@@ -953,7 +954,9 @@ impl Game {
         let mut fx = s.ranged.fx.clone();
         let mut fx = fx.bind_mut();
         fx.frame.shots.clear();
-        fx.frame.shots.extend(s.ranged.shots.iter().map(|l| {
+        let others = display::shows_others();
+        let shown = s.ranged.shots.iter().filter(|l| others || l.mine);
+        fx.frame.shots.extend(shown.map(|l| {
             let (art, angled) = l.art();
             ShotView {
                 art,
@@ -1015,6 +1018,7 @@ impl Game {
                             2 => "two",
                             _ => "three",
                         };
+                        let _by = fx::by_other(!l.mine);
                         s.ranged.fx.bind_mut().puff("stone_skip", row, l.f.pos);
                         audio::play_at(ev::STONE_SKIP, l.f.pos);
                         if l.mine && !l.f.shard {
@@ -1298,6 +1302,7 @@ impl Game {
 
     /// A shot is over: what it leaves, and (ours) word to the others.
     fn ranged_end(&mut self, s: &mut Session, l: &Live, how: End) {
+        let _by = fx::by_other(!l.mine);
         let (pos, dir) = (l.f.pos, l.f.vel);
         if l.mine
             && l.f.class == WeaponClass::Bow

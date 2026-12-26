@@ -254,6 +254,11 @@ pub fn set_mask(without: u32) {
     }
 }
 
+/// The other players and what is theirs are to be seen (a photo may be without them).
+pub fn shows_others() -> bool {
+    mask() & part::OTHERS == 0
+}
+
 pub fn mask() -> u32 {
     world_viewport().map_or(0, |sv| !sv.get_canvas_cull_mask())
 }

@@ -27,7 +27,9 @@ free camera or debug view on (`hud off` stays off afterwards).
 | Zoom | 1x to 4x |
 
 Look, frame and size are remembered (`photo` in the settings file). Damage numbers, bubbles, prompts, the HUD and the page are in
-no photo. All of it is on one's own screen only; friends see a pose if it is one of the emotes', as if it had been chosen on the wheel.
+no photo. Without the others their shots, casts, wisps, notes, pings and
+the light of their blows go too; what isn't kept by owner stays: status marks on foes, a foe's own death, rings and posts of a duel.
+All of it is on one's own screen only; friends see a pose if it is one of the emotes', as if it had been chosen on the wheel.
 
 ### The picture
 
@@ -36,7 +38,7 @@ The world's view (640x360) goes through the look's shader (`godot/shaders/photo.
 6x6: what one sees is what is saved. Zoom enlarges the middle of the view by a whole number, so a pixel of the game is always a block of whole pixels.
 
 The file is `lanterns_below_<date>_<time>.png` (`_2`, `_3`... in the same second; no file is ever written over) in *Lanterns Below* in the system's
-pictures folder, else in `photos` in the game's data folder; the page says which, and *Open folder* shows it. It has no text and no names in it but those one can see.
+pictures folder, else in `photos` in the game's data folder; the page says which folder and file (*Saved: Pictures / Lanterns Below / ...*, read aloud without the file's name), and *Open folder* shows it. It has no text and no names in it but those one can see.
 The log has the file's name and the kind of folder, not the path. It is packed on a thread of its own.
 
 ### What it doesn't show
@@ -53,7 +55,8 @@ Rules: `logic/photo/` (`mod.rs` choices, camera, opening and closing; `keys.rs`;
 (`AppearanceRig::set_photo`), the weather is `weather::set_picture`. `Game::photo_close` takes all of it back, whatever ends it.
 
 - **A new name or mark in the world** gets `set_visibility_layer(part::NAMES)`; a number or bubble that belongs in no photo `part::NEVER`; what hangs
-  on another player's node goes with it.
+  on another player's node goes with it. An effect that another player starts is made while `fx::by_other(true)` lives
+  (events from players do that by themselves), what is refilled every tick asks `display::shows_others()`.
 - **A new look** is a row in `GRADES`, **a new frame** a case of `Frame::paint` (whole pixels, the middle free), **a new pose** a row in `POSES`.
 
-Tests: smoke stages `photo`, `photo-pad`, `photo-coop` (they compare the log's `[photo] before` and `[photo] after`), the UI tour's `photo_*`.
+Tests: smoke stages `photo`, `photo-pad`, `photo-folder`, `photo-coop` (they compare the log's `[photo] before` and `[photo] after`), the UI tour's `photo_*`.
