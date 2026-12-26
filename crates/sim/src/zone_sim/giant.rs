@@ -473,9 +473,7 @@ fn kept_for(s: &GiantSnap, empty: f32, none: bool) -> GiantSnap {
             let t = (s.t - empty).max(3.0);
             return GiantSnap { t, ..s.clone() };
         }
-        // (Nobody has seen it: by the clock it may come yet, as long as it waits.)
-        let again = u64::from(s.by.is_none());
-        return calm(s.slot.saturating_sub(again));
+        return crate::giant::given_up(s);
     }
     if empty < HELD && !none {
         s.clone()

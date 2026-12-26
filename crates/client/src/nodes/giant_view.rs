@@ -17,12 +17,12 @@ use godot::classes::{
 use godot::prelude::*;
 use serde::Deserialize;
 
-use super::fx::{rim_material, set_rim};
-use super::lighting::{LightSize, Source, soft_material, unshaded_material};
+use super::fx::{flash_material, rim_material, set_rim};
+use super::lighting::{LightSize, Source, giant_material, unshaded_material};
 use super::sheet_sprite::{PROPS_MANIFEST, SheetSprite};
 use super::{gv, prefs};
 use crate::logic::math::V2;
-use crate::logic::telegraph_look::{Options, Tell, look};
+use crate::logic::telegraph_look::{Look, Options, Tell, look};
 
 const MANIFEST: &str = "res://assets/giant/giant.json";
 /// Behind the terrain and what hangs before it; before the terrain, behind characters.
@@ -197,7 +197,7 @@ impl Piece {
             return None;
         };
         let mut sprite = sprite_of(d, &d.file)?;
-        sprite.set_material(&soft_material());
+        sprite.set_material(&giant_material());
         parent.add_child(&sprite);
         let glow = d.glow.as_deref().and_then(|f| sprite_of(d, f));
         let glow = glow.map(|mut g| {
@@ -251,7 +251,7 @@ impl Rope {
                 ((c >> 8) & 255) as f32 / 255.0,
                 (c & 255) as f32 / 255.0,
             ));
-            l.set_material(&soft_material());
+            l.set_material(&giant_material());
             l.set_visible(false);
             parent.add_child(&l);
             l
@@ -470,6 +470,7 @@ pub struct GiantView {
     ledges: Ledges,
     marks: Vec<Mark>,
     pub lamp: Option<SheetSprite>,
+    lamp_rim: (Gd<Sprite2D>, Gd<ShaderMaterial>),
     winches: Vec<SheetSprite>,
     lanterns: Vec<(u8, SheetSprite, f32)>,
     mist: Vec<Gd<ColorRect>>,
@@ -516,6 +517,22 @@ fn draw_rim(
     k: f32,
     t: f32,
 ) {
+    lay_rim(rim, mat, of, cell);
+    let o = Options {
+        flashes: prefs::flash_scale(),
+        colorblind: prefs::colorblind(),
+        high_contrast: prefs::high_contrast(),
+    };
+    set_rim(mat, &look(Tell::Windup(k), t, o));
+}
+
+/// Puts a rim onto the frame that `of` shows.
+fn lay_rim(
+    rim: &mut Gd<Sprite2D>,
+    mat: &mut Gd<ShaderMaterial>,
+    of: &Gd<Sprite2D>,
+    cell: Option<[i32; 2]>,
+) {
     if let Some(tex) = of.get_texture() {
         rim.set_texture(&tex);
     }
@@ -528,13 +545,23 @@ fn draw_rim(
         let c = Vector2::new(w as f32, h as f32);
         mat.set_shader_parameter("cell", &c.to_variant());
     }
-    let o = Options {
-        flashes: prefs::flash_scale(),
-        colorblind: prefs::colorblind(),
-        high_contrast: prefs::high_contrast(),
-    };
-    set_rim(mat, &look(Tell::Windup(k), t, o));
 }
+
+/// A cell of the Low Lamp's sheet.
+const LAMP_CELL: [i32; 2] = [32, 48];
+
+/// The Low Lamp's own: steady, so that it is found at once among the lanterns of the net.
+const LAMP_RIM: Look = Look {
+    color: [1.0, 0.8, 0.36],
+    stripe: [1.0, 0.8, 0.36],
+    strength: 1.0,
+    inner: 0.0,
+    ring_px: 1.0,
+    edge: 1.0,
+    dash: 0.0,
+    march: 0.0,
+    tint: 0.0,
+};
 
 fn dir(deg: f32) -> V2 {
     let a = deg.to_radians();
@@ -688,7 +715,13 @@ impl GiantView {
             Some(s)
         };
         // (Before the net that hangs at it, behind whoever stands there.)
-        let lamp = prop(root, "low_lamp", "burning", g.lamp());
+        // (Drawn like a character, in its own colours: it would vanish in its light.)
+        let mut lamp = prop(root, "low_lamp", "burning", g.lamp());
+        if let Some(l) = &mut lamp {
+            l.sprite.set_material(&flash_material());
+        }
+        let mut lamp_rim = rim_of(root);
+        set_rim(&mut lamp_rim.1, &LAMP_RIM);
         let mut winches = Vec::new();
         for w in g.winches {
             if let Some(mut p) = prop(&mut back, "landing_winch", "idle", w) {
@@ -726,6 +759,7 @@ impl GiantView {
             ledges,
             marks,
             lamp,
+            lamp_rim,
             winches,
             lanterns: Vec::new(),
             mist,
@@ -1135,6 +1169,10 @@ impl GiantView {
                 "burning"
             });
             l.advance(dt);
+            let (rim, mat) = &mut self.lamp_rim;
+            rim.set_visible(stage.fights());
+            rim.set_z_index(l.sprite.get_z_index());
+            lay_rim(rim, mat, &l.sprite, Some(LAMP_CELL));
         }
         for (side, w) in self.winches.iter_mut().enumerate() {
             let home = s.winch[side] >= 100 || stage > Stage::Haul;
@@ -1231,12 +1269,12 @@ impl GiantView {
             Source::new(
                 lamp,
                 warm,
-                burns * if flare { 1.7 } else { 1.0 },
+                burns * if flare { 1.2 } else { 1.0 },
                 LightSize::Large,
             )
             .flicker(0.05)
             .tier(0)
-            .halo(if flare { 0.7 } else { 0.35 }),
+            .halo(if flare { 0.45 } else { 0.3 }),
         );
         // What it puts down shines for a moment.
         let right = &s.hands[1];

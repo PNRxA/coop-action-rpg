@@ -216,6 +216,13 @@ impl GiantSession {
         pose::tilt(&self.seen.s, self.ground.as_ref()?)
     }
 
+    /// It has come up at time `slot` of the clock. (On its way it may still turn round, and wait for somebody else.)
+    fn used(&mut self, slot: u64, stage: Stage) {
+        if stage != Stage::Coming {
+            self.slot = self.slot.max(slot);
+        }
+    }
+
     /// When it comes by the clock. (At this time it has been already? Then the next.)
     fn when(&self) -> calls::When {
         let now = super::econ::server_now();
@@ -355,8 +362,9 @@ impl Game {
                 players,
                 slot,
             } => {
-                s.giant.slot = s.giant.slot.max(slot);
-                self.giant_on_notice(s, Stage::from_num(stage), secs, players);
+                let stage = Stage::from_num(stage);
+                s.giant.used(slot, stage);
+                self.giant_on_notice(s, stage, secs, players);
             }
             _ => {}
         }
@@ -367,7 +375,7 @@ impl Game {
             return;
         }
         let first = !s.giant.seen.heard();
-        s.giant.slot = s.giant.slot.max(snap.slot);
+        s.giant.used(snap.slot, Stage::from_num(snap.stage));
         s.giant.seen.hears(snap);
         let g = &s.giant.seen;
         if first {
@@ -385,6 +393,8 @@ impl Game {
         if fight != s.giant.mine.fight {
             let m = self.character.giant.mine(fight);
             s.giant.mine = Mine { fight, m };
+            // (The lanterns are numbered anew.)
+            s.giant.brought = None;
         }
     }
 
@@ -1032,6 +1042,7 @@ impl Game {
             hold: was.hold,
             // (Whoever was brought along by friends is paid as somebody a little further than they are.)
             level: crate::logic::dusk::foe_level(ZONE).min(self.character.combat_level() + ALONG),
+            dusk: crate::logic::dusk::now(),
         };
         let save = &mut self.character.giant;
         save.had_it(mine.fight);
@@ -1302,9 +1313,12 @@ impl Game {
             s.giant.seen.s.crew,
             s.zone_by()
         );
-        if was.stage.fights() && (new.stage == Stage::Calm || new.fight != was.fight) {
+        let lost = new.stage == Stage::Calm || new.fight != was.fight;
+        if lost && (was.stage.fights() || matches!(was.stage, Stage::Coming | Stage::Rising)) {
             // (Neither content nor gone: the zone lost it. Whoever paid has their next call free, by the credit.)
-            s.toast("The line went slack, and Old Fathom with it. Nobody's fault");
+            if was.stage.fights() {
+                s.toast("The line went slack, and Old Fathom with it. Nobody's fault");
+            }
             if self.character.giant.broke_off(was.fight) {
                 s.toast("Your next call is free");
                 self.save_character();
@@ -1347,7 +1361,8 @@ impl Game {
     /// Its picture, its ledges, and the pay when it has put its gift down.
     fn giant_look(&mut self, s: &mut Session, g: &Ground, dt: f32) {
         let snap = &s.giant.seen.s;
-        if snap.stage == Stage::LetsGo.num() && snap.t > 6.4 {
+        // (If the zone has lost it before that: at once.)
+        if snap.stage != Stage::LetsGo.num() || snap.t > 6.4 {
             self.giant_settles(s);
         }
         // Who carries what: seen where they are here, not where the zone had them.

@@ -54,6 +54,8 @@ pub struct Outcome {
     /// What was left of its hold, 0..1.
     pub hold: f32,
     pub level: u16,
+    /// How dark the world was in which it ended.
+    pub dusk: u8,
 }
 
 /// Whoever did nothing and was there for less than this took no part.
@@ -259,8 +261,9 @@ pub struct Pay {
     pub first_ever: bool,
     pub first_today: bool,
     pub share: f32,
-    /// The level of the fight, for the loot.
+    /// The level of the fight, for the loot, and how dark its world was.
     pub level: u16,
+    pub dusk: u8,
     /// There is a gift left for another day.
     pub more: bool,
 }
@@ -384,6 +387,8 @@ impl GiantSave {
             self.credit = false;
         }
         self.free_until = 0;
+        // (One they paid for before, and that never came to its end: the credit is still theirs.)
+        self.credit |= self.paid_for.is_some_and(|f| f != fight);
         self.paid_for = Some(fight);
     }
 
@@ -440,6 +445,7 @@ impl GiantSave {
         let mut pay = Pay {
             share,
             level: o.level.max(1),
+            dusk: o.dusk,
             ..Pay::default()
         };
         if !o.won {

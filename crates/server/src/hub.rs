@@ -224,6 +224,7 @@ impl Zone {
     fn renew(&mut self) {
         self.entities.clear();
         self.emptied_at = None;
+        self.giant = self.giant.as_ref().map(coop_sim::giant::given_up);
         self.seed = store::random_id();
         self.unsaved = true;
     }

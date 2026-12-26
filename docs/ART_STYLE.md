@@ -225,6 +225,8 @@ four-player fight, so it is one clear shape that ends quickly.
 - People use `fx::person_material()`: the hit-flash shader lifts them out of the dark, and they take
   only a share of the lamps around them (`lamp_share`), or the hub's overlapping lights bleach
   them. Still keep most of a person in the middle tones.
+- Where a whole fight stands round one great lamp, everybody takes less of it (`lamp_part`, set by zone), and a
+  body as large as Old Fathom has a lower ceiling (`giant_material()`): eight lanterns must not bleach a face.
 
 ## 14. How to draw and ship a sheet
 

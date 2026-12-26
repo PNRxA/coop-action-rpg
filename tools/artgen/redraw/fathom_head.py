@@ -205,7 +205,7 @@ def snag(side=1, state="whole", level=3, jolt=0):
         for i, (p, q, h) in enumerate((((12, 31), (38, 45), -4), ((14, 43), (39, 32), -5), ((13, 37), (40, 38), -7), ((18, 26), (34, 47), 3), ((33, 25), (17, 46), 2), ((12, 34), (37, 28), -4))[(0, 3, 1, 0)[level]:]):
             h += (0, 7, 3, 0)[level] * (1 if i % 2 else -1) + jolt
             rope(s, f([p, ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + h), q]), 5, LINE, (1, 2, 3) if i < 2 else (1, 3, 4), INK, 6, i)
-        wax(s, *f([(27, 38)])[0], 8.5, crack=3 - level)
+        wax(s, *f([(27, 38)])[0], 8.5, crack=level == 1, hair=level == 2)
     return tidy(s, (BLOOD[4], BLOOD[5]))
 
 

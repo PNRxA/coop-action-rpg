@@ -113,6 +113,7 @@ fn fathom_pays(g: &mut Game, s: &mut Session, a: &Args) -> Out {
         secs: 480.0,
         hold: if won { 0.0 } else { 0.4 },
         level: crate::logic::balance::balance().zone_level("great_balance"),
+        dusk: crate::logic::dusk::now(),
     };
     let m = Mine {
         present: 480.0,

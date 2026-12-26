@@ -30,17 +30,22 @@ float soft_shoulder(float x) {
 }
 
 // `unlit`: the pixel under the ambient alone; `albedo`: what lights multiply; `tint`: the light's
-// colour; `amount`: its energy here (falloff included).
-vec4 soft_light(vec3 unlit, vec3 albedo, vec3 tint, float amount) {
-	vec3 full = unlit + albedo * tint * FULL_LIGHT;
+// colour; `amount`: its energy here (falloff included). `most`: the light that maps to the ceiling (less: however many
+// lights there are, it stays darker).
+vec4 soft_light_to(vec3 unlit, vec3 albedo, vec3 tint, float amount, float most) {
+	vec3 full = unlit + albedo * tint * most;
 	float x0 = soft_max(unlit);
 	float x1 = soft_max(full);
 	float top = soft_shoulder(x1);
 	if (top <= x0 + 0.001) {
 		return vec4(0.0);
 	}
-	float share = min(amount / FULL_LIGHT, 1.0);
+	float share = min(amount / most, 1.0);
 	float now = soft_shoulder(mix(x0, x1, share));
 	vec3 pale = vec3(soft_shoulder(full.r), soft_shoulder(full.g), soft_shoulder(full.b));
 	return vec4(mix(full * (top / x1), pale, 0.5), clamp((now - x0) / (top - x0), 0.0, 1.0));
+}
+
+vec4 soft_light(vec3 unlit, vec3 albedo, vec3 tint, float amount) {
+	return soft_light_to(unlit, albedo, tint, amount, FULL_LIGHT);
 }

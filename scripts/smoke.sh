@@ -218,7 +218,7 @@ trials-eight|300||eight players start the Tethered Hall together: tethers of fou
 trials-pilot-lantern|420||Gloam Crossing with two human-like pilots (real keys, real damage, no teamwork): the gloom bites whoever leaves the light, hits on the bearer dim the flame on both clients, no trade prompt mid-run
 trials-week|150||trials solo: the week turns while the featured trial runs; the bonus it began with is still paid
 giant-solo|420|core|Old Fathom alone, from Riggers' Rest: down the Low Line, called for 400 coins, fought by a bot through all three parts and seen off; paid once with the first three gifts, up again to where it came from; the next one the same day pays little
-giant-clock|180||Old Fathom comes by the clock: horns before it to whoever is far enough, none to a beginner; it waits for somebody and comes up when one goes down
+giant-clock|420||Old Fathom comes by the clock: horns before it to whoever is far enough, none to a beginner; it waits for somebody and comes up when one goes down
 giant-coop|600||Old Fathom with three: called by one, the world hears of it; a second is there from the start, a third comes in late and finds it as it stands; one's game dies and is back in the same fight; everybody is paid once
 giant-fall|240||everybody falls: Old Fathom withdraws, nobody loses coins, all stand at the landing's shrine within seconds, and the next call is free
 giant-lost|420|core|the server dies in the middle of the fight with Old Fathom: it goes on in the game from where it stood, and pays once

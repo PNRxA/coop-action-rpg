@@ -41,6 +41,10 @@ use crate::logic::zone::{Biome, ZoneDef, cell_feet};
 
 /// Name of the global shader uniform (declared in `project.godot`, `[shader_globals]`).
 const LIFT_UNIFORM: &str = "lantern_lift";
+/// The same: how much of the light around them characters and foes take.
+const PART_UNIFORM: &str = "lamp_part";
+/// Round the Low Lamp: all of them stand in it all the time, and would end up in its pale yellow.
+const LANDING_PART: f32 = 0.3;
 
 /// All light energies are multiplied by this (the textures are dark-biased: unlit rock is
 /// dim, so lights need headroom to read).
@@ -182,6 +186,7 @@ thread_local! {
     static UNSHADED: RefCell<Option<Gd<CanvasItemMaterial>>> = const { RefCell::new(None) };
     static ADDITIVE: RefCell<Option<Gd<CanvasItemMaterial>>> = const { RefCell::new(None) };
     static SOFT: RefCell<Option<Gd<ShaderMaterial>>> = const { RefCell::new(None) };
+    static GIANT: RefCell<Option<Gd<ShaderMaterial>>> = const { RefCell::new(None) };
 }
 
 /// Shared material of lit world art (tiles, props, furniture): lights brighten it without
@@ -190,6 +195,19 @@ pub fn soft_material() -> Gd<ShaderMaterial> {
     SOFT.with(|m| {
         m.borrow_mut()
             .get_or_insert_with(|| super::fx::shader_material("res://shaders/soft_light.gdshader"))
+            .clone()
+    })
+}
+
+/// The same for Old Fathom: eight players' lanterns before its pale face leave the face a face.
+pub fn giant_material() -> Gd<ShaderMaterial> {
+    GIANT.with(|m| {
+        m.borrow_mut()
+            .get_or_insert_with(|| {
+                let mut m = super::fx::shader_material("res://shaders/soft_light.gdshader");
+                m.set_shader_parameter("most", &0.8f32.to_variant());
+                m
+            })
             .clone()
     })
 }
@@ -239,7 +257,13 @@ pub fn release() {
     UNSHADED.with(|m| *m.borrow_mut() = None);
     ADDITIVE.with(|m| *m.borrow_mut() = None);
     SOFT.with(|m| *m.borrow_mut() = None);
+    GIANT.with(|m| *m.borrow_mut() = None);
     set_lift(Color::WHITE);
+    set_part(1.0);
+}
+
+fn set_part(part: f32) {
+    RenderingServer::singleton().global_shader_parameter_set(PART_UNIFORM, &part.to_variant());
 }
 
 fn set_lift(ambient: Color) {
@@ -676,6 +700,11 @@ impl Lighting {
         }
         self.set_ambient_of(zone);
         self.ambient = self.target_ambient();
+        set_part(if coop_sim::giant::is_landing(&zone.id) {
+            LANDING_PART
+        } else {
+            1.0
+        });
         let q = if super::prefs::ambient() {
             self.quality
         } else {
