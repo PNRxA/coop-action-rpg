@@ -58,6 +58,7 @@ pub mod title_fx;
 mod ui;
 pub mod ui_check;
 pub mod water;
+pub mod weather;
 pub mod world_map;
 pub mod zone_events;
 pub mod zone_view;

@@ -119,4 +119,5 @@ mod walked_rooms;
 pub mod warned;
 #[cfg(test)]
 mod way_out;
+pub mod weather;
 pub mod world_page;
