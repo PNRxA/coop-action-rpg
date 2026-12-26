@@ -38,5 +38,12 @@
   "slack_lines": 62,
   "assay_room": 63,
   "long_plumb": 64,
-  "great_balance": 66
+  "great_balance": 66,
+  "long_rope": 67,
+  "the_landing": 68,
+  "covered_rooms": 69,
+  "rafter_walk": 70,
+  "lumber_room": 71,
+  "clock_case": 72,
+  "last_shutter": 74
 }
