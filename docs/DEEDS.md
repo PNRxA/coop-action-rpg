@@ -1,6 +1,6 @@
 # Deeds
 
-The game's achievements: 80 of them in ten groups. Each is something worth doing or a nudge towards something
+The game's achievements: 84 of them in ten groups. Each is something worth doing or a nudge towards something
 players miss. A deed is a small lantern on a string: dark until it is done, lit bit by bit when it has
 steps, behind a shutter while it is a secret.
 
@@ -34,12 +34,12 @@ anyone stronger.
 | | |
 | --- | --- |
 | Worn | Paper Boat (hat), Tin Mug (hip), Scarf for Two and Lantern-Strung Cloak (back), Moonless Blindfold (face) |
-| Name | badges Two Notes and Strung Lanterns, title style Shuttered, 18 titles |
+| Name | badges Two Notes and Strung Lanterns, title style Shuttered, 21 titles |
 | Stance | Off Duty: leaning on nothing (the row of the *lean* emote) |
 | Dyes | Cistern Green, Facet Violet, Soot Plum, Pennant Rose, Salt Crust, Lilac Slate, Paprika, Moonless Blue |
 | Furnishing | Five Lantern Pegs, for the room of every character |
 
-All coins together come to about 8000, over the whole game: a third of what the foes of a single hour leave at
+All coins together come to about 8200, over the whole game: a third of what the foes of a single hour leave at
 level 50 ([GAMEPLAY.md](GAMEPLAY.md#coins-in-and-out)). A test holds them under 8200, a single step under 400.
 
 ## Counting
