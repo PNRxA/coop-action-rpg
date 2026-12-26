@@ -56,7 +56,7 @@ def windings(s, cx, cy, deg, level, f=0, jolt=0.0, half=25.0, seal=True, flash=F
         B.brush(s, pts[-1][0], pts[-1][1], 4, LINE[4], LINE[2])
     if seal:
         x, y = cx + ux * (2 + jolt), cy + uy * 2 + 1 + (3 - level)
-        wax(s, x, y, 12.5 if level > 1 else 11.5, crack=3 - level, shine=0 if flash else SHINE[f % 4])
+        wax(s, x, y, 12.5 if level > 1 else 11.5, crack=level == 1, hair=level == 2, shine=0 if flash else SHINE[f % 4])
         if flash:
             m = s.ell(x, y, 8, 8)
             s.put(m, BLOOD[5])
@@ -153,7 +153,7 @@ def snag(level, f, jolt, flash):
     s = K.Spr(64, 80)
     o = H.snag(1, level=level, jolt=jolt)
     s.over(o, 5, 1)
-    wax(s, 32, 39 + 3 - level, 9.5, crack=3 - level, shine=0 if flash else SHINE[f % 4])
+    wax(s, 32, 39 + 3 - level, 9.5, crack=level == 1, hair=level == 2, shine=0 if flash else SHINE[f % 4])
     if level < 3:                                                # lines that have slipped out of the tangle
         sw = 1.5 * K.sin(f * 1.5708)
         rope(s, [(24, 46), (15 + sw, 56), (17 + sw, 66)], 4, LINE, (1, 2, 4), INK, 5)
@@ -230,7 +230,7 @@ def net(level, f, jolt=0, flash=False):
     rope(s, [(cx + 4 - jolt, 1), (cx + 4, 8), (cx + 2, 18)], 5, LINE, (1, 3, 4), phase=3)
     for k in range(level):
         rope(s, [(cx - 11, 12 + k * 5), (cx, 15 + k * 5), (cx + 11, 11 + k * 5)], 5, LINE, (1, 3, 4), INK, 6, k * 2)
-    wax(s, cx, 22, 11.5 if level > 1 else 10.5, crack=3 - level, shine=0 if flash else SHINE[f % 4])
+    wax(s, cx, 22, 11.5 if level > 1 else 10.5, crack=level == 1, hair=level == 2, shine=0 if flash else SHINE[f % 4])
     if flash:
         s.put(s.ell(cx, 22, 7, 7), BLOOD[5])
         s.put(s.ell(cx, 22, 4, 4), LINE[5])
@@ -287,7 +287,7 @@ def brow(level, f, jolt, flash):
         rope(s, [(cx + x - ln, cy - 19), (cx + x * 1.25 + out, cy - 8), (cx + x * 1.25 - out, cy + 8), (cx + x + ln, cy + 17)], 6, LINE, (1, 3, 4), INK, 6, k * 2)
     for d, y in ((-1, -13), (1, -13)) if level > 1 else ((-1, -11),):          # ears of the knot
         rope(s, [(cx + d * 4, cy + y + 6), (cx + d * 19, cy + y - 7), (cx + d * 26, cy + y + 4 + 3 - level), (cx + d * 14, cy + y + 12)], 5, LINE, (1, 2, 4), INK, 6)
-    wax(s, cx + jolt, cy + 1 + 3 - level, 13 if level > 1 else 12, crack=3 - level, shine=0 if flash else SHINE[f % 4])
+    wax(s, cx + jolt, cy + 1 + 3 - level, 13 if level > 1 else 12, crack=level == 1, hair=level == 2, shine=0 if flash else SHINE[f % 4])
     if flash:
         s.put(s.ell(cx, cy + 1, 8, 8), BLOOD[5])
         s.put(s.ell(cx, cy + 1, 4.5, 4.5), LINE[5])

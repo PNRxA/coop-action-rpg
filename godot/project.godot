@@ -138,3 +138,7 @@ lantern_lift={
 "type": "vec3",
 "value": Vector3(1, 1, 1)
 }
+lamp_part={
+"type": "float",
+"value": 1.0
+}

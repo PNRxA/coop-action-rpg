@@ -315,9 +315,9 @@ def rope(s, pts, w=3, ramp=LINE, tones=(1, 3, 4), outline=INK, twist=5, phase=0,
     return m
 
 
-def wax(s, cx, cy, r=9.0, star=True, drips=True, crack=0, shine=0):
+def wax(s, cx, cy, r=9.0, star=True, drips=True, crack=0, shine=0, hair=False):
     """The wardens' big seal: a pressed cake of oxblood wax with a plumb bob stamped into it. crack: 1 split across,
-    2 a piece of it gone. shine: 1..3 a light that wanders over its rim (it says: here)."""
+    2 a piece of it gone. hair: two fine cracks. shine: 1..3 a light that wanders over its rim (it says: here)."""
     before = s.rgba.copy()
     pts = [K.polar(cx, cy, r * k, a) for a, k in ((0, 1.02), (42, 0.95), (88, 1.08), (130, 0.94), (178, 1.04), (222, 0.96), (268, 1.03), (315, 0.97))]
     m = s.blob(pts)
@@ -338,6 +338,9 @@ def wax(s, cx, cy, r=9.0, star=True, drips=True, crack=0, shine=0):
         a = ((X - cx) * 0.8 - (Y - cy) * 0.6) / r
         s.put(m & (abs(a - (-0.9, -0.1, 0.7)[shine - 1]) < 0.17) & ~d, LINE[5])
         s.put(d & (abs(a - (-0.9, -0.1, 0.7)[shine - 1]) < 0.12), BLOOD[5])
+    if hair:                                                     # begun, and still whole at a glance
+        s.put(s.line((cx + r * 0.1, cy - r * 1.2), (cx + r * 0.34, cy - r * 0.6), (cx + r * 0.2, cy - r * 0.3)) & m, BLOOD[0])
+        s.put(s.line((cx - r * 1.1, cy + r * 0.3), (cx - r * 0.6, cy + r * 0.2)) & m, BLOOD[0])
     if crack:
         pts = [(cx - r * 0.2, cy - r * 1.2), (cx + r * 0.12, cy - r * 0.4), (cx - r * 0.22, cy + r * 0.2), (cx + r * 0.2, cy + r * 1.2)]
         k = s.line(*pts) & m

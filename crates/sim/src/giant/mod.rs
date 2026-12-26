@@ -468,6 +468,15 @@ pub fn quiet(s: &GiantSnap) -> GiantSnap {
     }
 }
 
+/// Nobody is with it any more. What came by the clock and wasn't seen by anybody may come yet, as long as it waits.
+pub fn given_up(s: &GiantSnap) -> GiantSnap {
+    let unseen = s.stage == Stage::Coming.num() && s.by.is_none();
+    GiantSnap {
+        slot: s.slot.saturating_sub(u64::from(unseen)),
+        ..Default::default()
+    }
+}
+
 /// The sheet row of a part: how many of its windings are still tight.
 pub fn part_row(b: &crate::enemy_ai::EnemyBrain) -> &'static str {
     let part = match b.def.key.as_str() {

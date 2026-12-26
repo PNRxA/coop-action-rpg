@@ -54,8 +54,9 @@ impl Game {
             });
         }
         // What the great ones drop in a darker world it may bring too, once a day.
+        // (By the world it was won in, if it is paid in another: never more than either of them.)
         if pay.first_today && dusk::reaches(coop_sim::giant::ZONE) {
-            for n in 1..=dusk::now() {
+            for n in 1..=dusk::now().min(pay.dusk) {
                 self.named_try(s, Source::Dusk(n), 1, at);
             }
         }

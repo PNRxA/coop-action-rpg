@@ -1438,6 +1438,7 @@ fn old_fathom_pays_once_a_day_and_is_no_farm() {
         secs,
         hold: 0.0,
         level,
+        dusk: 0,
     };
     let mut s = GiantSave::default();
     let first = s.settle(1, &o, &fair, 1).unwrap();

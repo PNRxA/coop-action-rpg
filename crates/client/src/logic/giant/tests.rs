@@ -11,6 +11,7 @@ fn won() -> Outcome {
         secs: LONG,
         hold: 0.0,
         level: 66,
+        dusk: 0,
     }
 }
 
@@ -149,6 +150,7 @@ fn nothing_odd_comes_of_odd_numbers() {
                 secs,
                 hold: v,
                 level: 0,
+                dusk: 0,
             };
             let s = share(&m, &o).unwrap();
             assert!((0.5..=1.2).contains(&s), "{v} {secs}: {s}");
@@ -246,6 +248,7 @@ fn what_a_call_costs() {
     assert_eq!(s.call_costs(1000), 0);
     s.called(1000, 3);
     assert_eq!(s.call_costs(1000), CALL_COINS, "once");
+    s.had_it(3);
     s.lost(1000);
     assert_eq!(s.call_costs(1000 + FREE_AFTER_LOSS - 1), 0);
     assert_eq!(s.call_costs(1000 + FREE_AFTER_LOSS), CALL_COINS);
@@ -430,4 +433,20 @@ fn what_is_carried_and_waved_is_noted() {
             notes::Note::Add("it_waved", 1)
         ]
     );
+}
+
+/// Paid for, and it never came: the next call is free, also if that is heard of only after another call.
+#[test]
+fn a_call_that_came_to_nothing_is_owed() {
+    let mut s = GiantSave::default();
+    s.called(1000, 7);
+    assert_eq!(s.call_costs(1000), CALL_COINS);
+    s.called(2000, 8);
+    assert_eq!(s.call_costs(2000), 0, "7 never came to its end");
+    s.called(3000, 9);
+    assert!(s.broke_off(9) && !s.broke_off(9));
+    s.called(4000, 10);
+    s.had_it(10);
+    s.called(5000, 11);
+    assert_eq!(s.call_costs(5000), CALL_COINS);
 }

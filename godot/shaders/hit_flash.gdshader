@@ -12,6 +12,8 @@ shader_type canvas_item;
 #include "res://shaders/soft_light.gdshaderinc"
 
 global uniform vec3 lantern_lift;
+// The same for everybody in a zone (`nodes/lighting.rs`): 1, less where a whole fight goes on round one great lamp.
+global uniform float lamp_part;
 uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform float flash : hint_range(0.0, 1.0) = 0.0;
 uniform float self_lit : hint_range(0.0, 1.0) = 0.45;
@@ -34,5 +36,5 @@ void fragment() {
 }
 
 void light() {
-	LIGHT = soft_light(COLOR.rgb / lantern_lift, albedo, LIGHT_COLOR.rgb, LIGHT_COLOR.a * LIGHT_ENERGY * lamp_share);
+	LIGHT = soft_light(COLOR.rgb / lantern_lift, albedo, LIGHT_COLOR.rgb, LIGHT_COLOR.a * LIGHT_ENERGY * lamp_share * lamp_part);
 }

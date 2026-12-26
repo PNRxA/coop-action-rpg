@@ -2,7 +2,7 @@ use super::super::scene::*;
 use super::super::{Clock, Hooks, Out, Setup};
 use super::*;
 use crate::content::Content;
-use crate::giant::ZONE;
+use crate::giant::{Does, ZONE, pose};
 use crate::zone_sim::Kept;
 use coop_protocol::{Hit, Visitor};
 
@@ -506,4 +506,56 @@ fn a_step_of_the_fight_costs() {
             );
         }
     }
+}
+
+/// One alone, with a usual weapon, gets a hand away from the lamp before it closes over it.
+#[test]
+fn a_hand_after_the_lamp_is_struck_away_by_one() {
+    let mut z = begun(1);
+    // (What a usual player does in a second, by how many of those seconds a whole knot takes.)
+    let knot = z.foes[&Part::KnotLeft.id()].brain.max_hp;
+    let second = knot as f32 / 34.0 / crate::giant::crew::health(1.0);
+    let mut seq = 0;
+    for _ in 0..20 {
+        if fight(&z).stage() != Stage::Over {
+            z.giant_dev(&["next"]).unwrap();
+            plays(&mut z, 2.0);
+        }
+    }
+    assert_eq!(fight(&z).stage(), Stage::Over);
+    for _ in 0..240 {
+        for side in 0..2 {
+            if Does::from_num(fight(&z).s.hands[side].does) == Does::Reach {
+                let p = Part::knot(side);
+                let max = z.foes[&p.id()].brain.max_hp;
+                assert!(max < knot / 4, "{max} of {knot}");
+                let x =
+                    pose::hand(side, &fight(&z).s.hands[side]).at(&ground(&z)).x - ground(&z).mid;
+                out(&mut z, 1, x);
+                seq += 1;
+                blow(&mut z, 1, seq, p.id(), (second * 0.5) as i32);
+            }
+        }
+        let out = plays(&mut z, 0.5);
+        assert_eq!(logged(&out, "closes over the lamp"), 0);
+        if logged(&out, "struck away") > 0 {
+            return;
+        }
+    }
+    panic!("none reached for it: {:?}", fight(&z).s);
+}
+
+/// On its way when everybody left, and the world rested: it isn't here any more, and its time is still to come.
+#[test]
+fn a_rest_gives_the_hour_back() {
+    let at = 1_000_000 * 7200;
+    let mut z = fresh(ZONE, 0, at + 5, None);
+    enters(&mut z, 1, Visitor::default());
+    out(&mut z, 1, 0.0);
+    plays(&mut z, 0.1);
+    let s = crate::giant::given_up(&fight(&z).s);
+    assert_eq!((s.stage, s.slot), (Stage::Calm.num(), 999_999));
+    act(&mut z, 1, Act::Ring, 0);
+    plays(&mut z, 16.0);
+    assert_eq!(crate::giant::given_up(&fight(&z).s).slot, 1_000_000);
 }
