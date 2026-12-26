@@ -607,11 +607,13 @@ pub enum GameEvent {
         pos: [f32; 2],
     },
     /// The giant was called, or a fight with it goes on or is over: told to the whole world, like chat.
-    /// `stage` as in [`GiantSnap`], `secs` until it comes, or how long the fight has gone on; `players` at the landing.
+    /// `stage` as in [`GiantSnap`], `secs` until it comes, or how long the fight has gone on; `players` at the landing,
+    /// `slot` as in [`GiantSnap`].
     GiantNotice {
         stage: u8,
         secs: u16,
         players: u8,
+        slot: u64,
     },
 }
 
@@ -831,8 +833,8 @@ pub struct GiantSnap {
     pub secs: f32,
     /// This fight's number: Unix seconds of when it was called. What a game was paid for goes by it.
     pub fight: u64,
-    /// It came by the clock, not because somebody called; and the last of its times by the clock at which it did.
-    pub by_clock: bool,
+    /// Who called it: they have paid (`None`: it came by the clock); and the last of its times by the clock at which it did.
+    pub by: Option<PlayerId>,
     pub slot: u64,
     /// For how many players it is scaled, in tenths.
     pub crew: u16,

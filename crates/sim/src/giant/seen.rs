@@ -131,7 +131,7 @@ mod tests {
         let g = Ground::of(&Content::built_in().zone(ZONE).unwrap()).unwrap();
         let mut f = Fight::new(g, 7);
         let mut did = Vec::new();
-        f.call(1, false, &mut did);
+        f.call(1, Some(PlayerId(1)), &mut did);
         f.hurry();
         let mut seen = Seen::default();
         let mut way: std::collections::VecDeque<(f32, GiantSnap)> = [].into();

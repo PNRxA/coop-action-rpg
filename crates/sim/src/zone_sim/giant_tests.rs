@@ -356,9 +356,28 @@ fn it_comes_by_the_clock_once() {
     out(&mut z, 1, 0.0);
     plays(&mut z, 0.1);
     let s = &fight(&z).s;
-    assert!(s.by_clock && s.stage == Stage::Coming.num());
+    assert!(s.by.is_none() && s.stage == Stage::Coming.num());
     assert_eq!(s.slot, 1_000_000);
-    // Everybody leaves, and comes back a little later: not again.
+    // Whoever had a look goes again. It is on its way while they are gone, and still waits for whoever comes later.
+    let kept = z.kept();
+    for (empty, left) in [(60.0, Some(60.0)), (150.0, Some(3.0)), (400.0, None)] {
+        let from = From::Memory {
+            kept: &kept,
+            empty_secs: empty,
+        };
+        let mut z = made(from, at + 5 + empty as u64, &Hooks::default());
+        enters(&mut z, 1, Visitor::default());
+        out(&mut z, 1, 0.0);
+        plays(&mut z, 0.1);
+        let s = &fight(&z).s;
+        assert_eq!((s.stage, s.slot), (Stage::Coming.num(), 1_000_000));
+        let t = left.unwrap_or(COMING);
+        assert!((s.t - t).abs() < 0.5, "{empty}: {} s", s.t);
+    }
+    // Once it has come up, that was it for this time.
+    act(&mut z, 1, Act::Ring, 0);
+    plays(&mut z, 16.0);
+    assert!(fight(&z).stage().fights());
     let kept = z.kept();
     let from = From::Memory {
         kept: &kept,

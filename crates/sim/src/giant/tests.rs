@@ -49,7 +49,7 @@ impl Party {
         let g = ground();
         let mut f = Fight::new(g, 7 + n);
         let mut did = Vec::new();
-        assert!(f.call(1000, false, &mut did));
+        assert!(f.call(1000, Some(PlayerId(1)), &mut did));
         f.hurry();
         let players = (0..n).map(|i| Player {
             one: One {
@@ -157,9 +157,11 @@ impl Party {
                     shoots && (r.center().x - p.one.feet.x).abs() < 220.0 || walk(p, r.center().x);
                 if there {
                     // (Dodging, turning round: half of the time.)
-                    self.hp[n] -= power * 0.5 * DT * self.f.gives[n]
+                    let part = Part::ALL[n];
+                    let share = crew::share(part, self.f.stage() == Stage::Over);
+                    self.hp[n] -= power * 0.5 * DT * self.f.gives[n].min(255.0)
                         / 100.0
-                        / (whole(Part::ALL[n]) * crew::health(self.f.crew()));
+                        / (whole(part) * share * crew::health(self.f.crew()));
                 }
             }
         }
@@ -173,7 +175,7 @@ impl Party {
         self.f.tick(DT, &now, &mut self.did);
         for d in std::mem::take(&mut self.did) {
             match d {
-                Did::Up(p, _) => self.hp[p as usize] = 1.0,
+                Did::Up(p) => self.hp[p as usize] = 1.0,
                 Did::Gone(p) => self.hp[p as usize] = 0.0,
                 Did::Ravels(at) => self.ravels += at.len() as f32,
                 Did::Log(l) => self.log.push(l),
@@ -466,5 +468,24 @@ fn asked_for_what_can_not_be() {
     assert!(f.act(at(lamp, true), Act::Bring, 0, &mut did));
     assert_eq!((f.s.fed, f.busy(PlayerId(7))), (before + 1, false));
     // Nobody calls it twice, and the bell is for before.
-    assert!(!f.call(5, false, &mut did) && !f.act(at(lamp, true), Act::Ring, 0, &mut did));
+    assert!(!f.call(5, None, &mut did) && !f.act(at(lamp, true), Act::Ring, 0, &mut did));
+}
+
+/// A usual player alone, and a few, strike a hand away before it lies over the lamp: that is what the fight says to do.
+#[test]
+fn a_hand_that_is_after_the_lamp_can_be_struck_away() {
+    let part = Part::KnotRight;
+    for (players, dps) in [(1.0f32, 0.5f32), (4.0, 0.5)] {
+        // (So many of them strike it, for so much of the time.)
+        let whole = whole(part) * crew::share(part, true) * crew::health(players);
+        let (mut left, mut rate, mut t) = (1.0f32, 0.0f32, 0.0f32);
+        while left > 0.0 && t < 60.0 {
+            let give = crew::giving(crew::least_secs(part, true), rate, false) / 100.0;
+            let took = players * dps / whole * DT * give;
+            left -= took;
+            rate += (took / DT - rate) * (DT / super::RATE_WINDOW);
+            t += DT;
+        }
+        assert!((1.0..8.0).contains(&t), "{players}: {t:.1} s");
+    }
 }

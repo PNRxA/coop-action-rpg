@@ -460,6 +460,14 @@ pub fn tame(s: &mut GiantSnap) {
 /// Wider than any level (px).
 const FAR: f32 = 1e4;
 
+/// Nobody has called it, and by the clock it comes as if it had stood as `s`.
+pub fn quiet(s: &GiantSnap) -> GiantSnap {
+    GiantSnap {
+        slot: s.slot,
+        ..Default::default()
+    }
+}
+
 /// The sheet row of a part: how many of its windings are still tight.
 pub fn part_row(b: &crate::enemy_ai::EnemyBrain) -> &'static str {
     let part = match b.def.key.as_str() {

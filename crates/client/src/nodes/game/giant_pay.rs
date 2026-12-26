@@ -54,13 +54,17 @@ impl Game {
             });
         }
         // What the great ones drop in a darker world it may bring too, once a day.
-        if pay.first_today && dusk::reaches(&s.zone.zone_id) {
+        if pay.first_today && dusk::reaches(coop_sim::giant::ZONE) {
             for n in 1..=dusk::now() {
                 self.named_try(s, Source::Dusk(n), 1, at);
             }
         }
         if pay.loot_rolls > 0 && !pay.first_today {
-            lines.push("Seen off again today: the next gift is for tomorrow".to_owned());
+            lines.push(if pay.more {
+                "Seen off again today: the next gift is for tomorrow".to_owned()
+            } else {
+                "Seen off again today: more loot with tomorrow's first".to_owned()
+            });
         } else if pay.first_today && pay.gifts.is_empty() {
             lines.push("You have everything it kept for you: more loot instead".to_owned());
         }

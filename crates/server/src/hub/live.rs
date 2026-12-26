@@ -203,7 +203,8 @@ impl World {
             (z.trial, z.stale) = (None, true);
         }
         // (Nor does the giant come up again: they see it by their second welcome.)
-        let gone = z.giant.take().is_some_and(|g| g.stage != 0);
+        let gone = z.giant.as_ref().is_some_and(|g| g.stage != 0);
+        z.giant = z.giant.as_ref().map(coop_sim::giant::quiet);
         for id in zones::open_gates(content, zone, &mut z.props) {
             let opened = GameEvent::PropChanged { id, state: 1 };
             if let Some(b) = zones::event_from(PlayerId::ZONE, opened) {

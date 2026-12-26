@@ -30,9 +30,21 @@ pub fn health(crew: f32) -> f32 {
     0.72 + 0.28 * extra.min(1.0) + 0.78 * extra.min(7.0) + 0.62 * (extra - 7.0).max(0.0)
 }
 
-/// A part can't come undone in fewer seconds of blows than this.
-pub fn least_secs(p: Part) -> f32 {
+/// What a knot has of its health when its hand goes out for the lamp, in the last part.
+const REACHING: f32 = 0.12;
+
+/// How much of its usual health `p` comes with. `over`: in the last part of the fight.
+pub fn share(p: Part, over: bool) -> f32 {
     match p {
+        Part::KnotLeft | Part::KnotRight if over => REACHING,
+        _ => 1.0,
+    }
+}
+
+/// A part can't come undone in fewer seconds of blows than this. (A hand that is after the lamp can be struck away at once.)
+pub fn least_secs(p: Part, over: bool) -> f32 {
+    match p {
+        Part::KnotLeft | Part::KnotRight if over => 1.5,
         Part::KnotLeft | Part::KnotRight => 72.0,
         Part::SnagLeft | Part::SnagRight => 45.0,
         Part::Keeping | Part::Line => 110.0,
@@ -55,9 +67,10 @@ pub fn tight(p: Part, left: f32) -> u8 {
     (left * f32::from(windings(p)) - 1e-3).ceil().max(0.0) as u8
 }
 
-/// What a blow counts for on a part that has been losing `rate` of its health a second, percent.
-pub fn giving(p: Part, rate: f32, dazzled: bool) -> f32 {
-    let most = 1.0 / least_secs(p) * if dazzled { 1.5 } else { 1.0 };
+/// What a blow counts for on a part that has been losing `rate` of its health a second and should take `least` seconds at
+/// least, percent.
+pub fn giving(least: f32, rate: f32, dazzled: bool) -> f32 {
+    let most = 1.0 / least * if dazzled { 1.5 } else { 1.0 };
     let bonus = if dazzled { 150.0 } else { 100.0 };
     if rate <= most {
         bonus
@@ -68,9 +81,9 @@ pub fn giving(p: Part, rate: f32, dazzled: bool) -> f32 {
     }
 }
 
-/// How much more everything counts after `t` seconds in a part of the fight that should take `par`.
+/// (At most what the zone can say of a blow: 250 %.) How much more everything counts after `t` seconds in a part of the fight that should take `par`.
 pub fn tired(t: f32, par: f32) -> f32 {
-    1.0 + ((t - par).max(0.0) / 60.0).min(2.5)
+    1.0 + ((t - par).max(0.0) / 60.0).min(1.5)
 }
 
 /// So much dims the lamp when somebody falls: alone the fourth fall is one too many, among many a fall is nothing.
@@ -168,16 +181,19 @@ mod tests {
                 let (mut left, mut rate, mut t) = (1.0f32, 0.0f32, 0.0f32);
                 let dt = 1.0 / 60.0;
                 while left > 0.0 && t < 300.0 {
-                    let give = giving(p, rate, false) / 100.0;
-                    let took = power / least_secs(p) * dt * give;
+                    let give = giving(least_secs(p, false), rate, false) / 100.0;
+                    let took = power / least_secs(p, false) * dt * give;
                     left -= took;
                     rate += (took / dt - rate) * (dt / fight_window());
                     t += dt;
                 }
                 let least = if power > 10.0 { 0.2 } else { 0.5 };
-                assert!(t > least_secs(p) * least, "{p:?} at {power}: {t:.1} s");
+                assert!(
+                    t > least_secs(p, false) * least,
+                    "{p:?} at {power}: {t:.1} s"
+                );
                 if power <= 1.0 {
-                    assert!((t - least_secs(p) / power).abs() < 0.5);
+                    assert!((t - least_secs(p, false) / power).abs() < 0.5);
                 }
             }
             assert_eq!(tight(p, 1.0), windings(p));
@@ -198,6 +214,6 @@ mod tests {
         assert!(100.0 / fall_costs(8.0) > 12.0);
         assert!(100.0 / fall_costs(30.0) > 40.0);
         assert_eq!((need(1.0), need(8.0), need(30.0)), (4, 11, 14));
-        assert!(tired(10.0, 60.0) == 1.0 && tired(1e6, 60.0) == 3.5);
+        assert!(tired(10.0, 60.0) == 1.0 && tired(1e6, 60.0) == 2.5);
     }
 }

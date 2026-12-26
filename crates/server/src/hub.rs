@@ -228,11 +228,17 @@ impl Zone {
         self.unsaved = true;
     }
 
+    /// The giant is here or on its way, and somebody was with it a moment ago.
+    fn holds_giant(&self) -> bool {
+        let ago = (self.emptied_at).map_or(0, |t| store::now_ms().saturating_sub(t));
+        self.giant.as_ref().is_some_and(|g| g.stage != 0) && ago < 240_000
+    }
+
     /// Nothing runs it from here on. A rest or another darkness it hasn't heard of yet is dealt with here, as in
     /// any zone that doesn't run.
     fn let_go(&mut self, name: &str) {
         let live = self.live.take();
-        if live.is_some_and(|l| l.is_to_start_over()) && !is_run_zone(name) {
+        if live.is_some_and(|l| l.is_to_start_over()) && !is_run_zone(name) && !self.holds_giant() {
             self.renew();
         }
     }
@@ -1462,6 +1468,8 @@ impl Hub {
                             l.push(In::Hears(from, GameEvent::WorldRested));
                         }
                         Some(l) => l.push(In::Rests),
+                        // (A fight that waits for whoever lost their connection waits through a rest, too.)
+                        None if z.holds_giant() => {}
                         None => z.renew(),
                     }
                 }

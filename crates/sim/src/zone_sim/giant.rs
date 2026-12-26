@@ -29,8 +29,6 @@ const WRECK_HEIGHT: f32 = 230.0;
 
 pub struct Giant {
     fight: Fight,
-    /// What each part has of the usual health, by its last call.
-    share: [f32; 6],
     /// Who lies there: a fall counts once.
     down: BTreeSet<PlayerId>,
     people: Vec<One>,
@@ -57,16 +55,16 @@ impl ZoneSim {
             self.log("[giant] this landing lacks its lamp, its bell or a winch");
             return;
         };
-        let (kept, held) = match from {
-            From::Fresh => (None, false),
-            From::Memory { kept, empty_secs } => (kept.giant.as_ref(), *empty_secs < HELD),
-            From::Going { kept, .. } => (kept.giant.as_ref(), true),
-        };
         let seed = self.hits.dice();
-        // (A rest while nobody was here has made the zone anew.)
-        let held = held && kept.is_some_and(|_| !from_nothing(from));
-        // (One it was called for by the clock is over, too: it doesn't come again for the same time.)
-        let snap = kept.map(|s| if held { s.clone() } else { calm(s.slot) });
+        let snap = match from {
+            From::Fresh => None,
+            // (A rest while nobody was here has made the zone anew.)
+            From::Memory { kept, empty_secs } => {
+                let none = kept.entities.is_empty();
+                kept.giant.as_ref().map(|s| kept_for(s, *empty_secs, none))
+            }
+            From::Going { kept, .. } => kept.giant.clone(),
+        };
         let fight = Fight::from(snap.unwrap_or_default(), g, seed);
         let level = foe_level_at(&self.zone.id, self.dusk);
         let info = SpawnInfo {
@@ -89,7 +87,6 @@ impl ZoneSim {
         ));
         self.giant = Some(Giant {
             fight,
-            share: [1.0; 6],
             down: BTreeSet::new(),
             people: Vec::new(),
             busy: Vec::new(),
@@ -176,7 +173,7 @@ impl ZoneSim {
                 };
                 match Act::from_num(act) {
                     Some(Act::Call) => {
-                        self.giant_called(false);
+                        self.giant_called(Some(from));
                         return;
                     }
                     Some(act) => {
@@ -191,14 +188,14 @@ impl ZoneSim {
     }
 
     /// It is called, by somebody who stands here or by the clock.
-    fn giant_called(&mut self, by_clock: bool) {
+    fn giant_called(&mut self, by: Option<PlayerId>) {
         let unix = self.clock.unix;
         let hurry = self.hooks.giant_in;
         let Some(g) = &mut self.giant else {
             return;
         };
         let mut did = Vec::new();
-        if g.fight.call(unix, by_clock, &mut did) {
+        if g.fight.call(unix, by, &mut did) {
             if let Some(secs) = hurry {
                 g.fight.s.t = secs.min(COMING);
             }
@@ -221,7 +218,7 @@ impl ZoneSim {
             && g.fight.s.slot != slot
         {
             g.fight.s.slot = slot;
-            self.giant_called(true);
+            self.giant_called(None);
         }
         let windups = self.windups();
         let Some(mut g) = self.giant.take() else {
@@ -295,6 +292,7 @@ impl ZoneSim {
             return;
         };
         let (s, ground) = (&g.fight.s, &g.fight.g);
+        let over = g.fight.stage() == Stage::Over;
         let mul = crew::health(g.fight.crew()) * self.hooks.giant_hold.unwrap_or(1.0);
         for p in Part::ALL {
             let Some(f) = self.foes.get_mut(&p.id()) else {
@@ -314,7 +312,7 @@ impl ZoneSim {
                 }
                 None => f.brain.k = 1,
             }
-            let max = (f.brain.base_max_hp() as f32 * mul * g.share[n]).round() as i32;
+            let max = (f.brain.base_max_hp() as f32 * mul * crew::share(p, over)).round() as i32;
             if max != f.brain.max_hp {
                 f.rescale(max);
             }
@@ -324,10 +322,7 @@ impl ZoneSim {
     fn giant_does(&mut self, did: Vec<Did>) {
         for d in did {
             match d {
-                Did::Up(p, share) => {
-                    if let Some(g) = &mut self.giant {
-                        g.share[p as usize] = share;
-                    }
+                Did::Up(p) => {
                     if let Some(f) = self.foes.get_mut(&p.id()) {
                         f.activate(f.feet());
                         f.statuses.clear();
@@ -417,6 +412,7 @@ impl ZoneSim {
                 stage: s.stage,
                 secs: secs as u16,
                 players,
+                slot: s.slot,
             };
             self.world_say(ev);
         }
@@ -434,11 +430,11 @@ impl ZoneSim {
         }
         match args.first().copied() {
             Some("call") => {
-                self.giant_called(false);
+                self.giant_called(Some(PlayerId::ZONE));
                 Ok("it is on its way".to_owned())
             }
             Some("now") => {
-                self.giant_called(false);
+                self.giant_called(Some(PlayerId::ZONE));
                 if let Some(g) = &mut self.giant {
                     g.fight.hurry();
                 }
@@ -469,10 +465,22 @@ impl ZoneSim {
     }
 }
 
-fn from_nothing(from: &From) -> bool {
-    match from {
-        From::Fresh => true,
-        From::Memory { kept, .. } | From::Going { kept, .. } => kept.entities.is_empty(),
+/// The giant as it stands after nobody was here for `empty` seconds. `none`: its zone has no foes any more.
+fn kept_for(s: &GiantSnap, empty: f32, none: bool) -> GiantSnap {
+    if s.stage == Stage::Coming.num() {
+        // It goes on coming meanwhile, and waits a little for whoever wanted to be back by then.
+        if empty < s.t + HELD {
+            let t = (s.t - empty).max(3.0);
+            return GiantSnap { t, ..s.clone() };
+        }
+        // (Nobody has seen it: by the clock it may come yet, as long as it waits.)
+        let again = u64::from(s.by.is_none());
+        return calm(s.slot.saturating_sub(again));
+    }
+    if empty < HELD && !none {
+        s.clone()
+    } else {
+        calm(s.slot)
     }
 }
 

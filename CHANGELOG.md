@@ -6,6 +6,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 
 ## Unreleased
 
+- **Everyone needs this version to play together**: games and servers of 0.4.0 and 0.4.1 can't join it, nor it them. Update dedicated servers as well. Your characters and worlds stay.
 - **Old Fathom**: a giant fifteen times your height, to be met with friends (up to thirty) or alone. It comes up to the Lowest Landing every two hours, or whenever you send a light down the line: climb its sleeves, turn the winches, keep the lamp burning until it lets go. It gives back a title, looks, a companion, two named pieces and more, one with each day's first win.
 
 ## 0.4.0

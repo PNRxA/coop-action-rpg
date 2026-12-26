@@ -362,6 +362,7 @@ mod tests {
             stage: 1,
             secs: 119,
             players: 30,
+            slot: 247_814,
         });
         // Deeds (v30).
         roundtrip(GameEvent::DeedDone { deed: 1, step: 5 });
@@ -980,7 +981,7 @@ mod tests {
             t: 61.5,
             secs: 190.0,
             fight: 1_800_000_000,
-            by_clock: true,
+            by: Some(PlayerId(3)),
             slot: 250_000,
             crew: 82,
             flame: 100,

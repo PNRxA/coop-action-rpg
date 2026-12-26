@@ -522,7 +522,7 @@ impl Game {
                 e.hp(),
                 e.max_hp(),
                 // (Nor does one fall at once that shrugs off a part of every blow now.)
-                d.is_boss() || d.is_mini() || e.brain().worth(100, V2::ZERO) < 100,
+                d.is_boss() || d.is_mini() || d.is_part() || e.brain().worth(100, V2::ZERO) < 100,
                 e.status_mask(),
                 e.center(),
             )
@@ -648,7 +648,7 @@ impl Game {
             let big = s.enemies.get(&eid).is_none_or(|e| {
                 let e = e.bind();
                 let d = e.brain().def;
-                d.is_boss() || d.is_mini()
+                d.is_boss() || d.is_mini() || d.is_part()
             });
             if s.named.fight.juggles(&w, eid.0, big)
                 && let Some(st) = stagger(fight::JUGGLE_SECS)

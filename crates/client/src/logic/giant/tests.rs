@@ -240,25 +240,59 @@ fn a_defeat_pays_by_how_far_it_came_down_and_costs_no_first_win() {
 fn what_a_call_costs() {
     let mut s = GiantSave::default();
     assert_eq!(s.call_costs(1000), CALL_COINS);
-    s.refund();
+    s.called(1000, 1);
+    // It broke off: once free. So is the one after a defeat.
+    assert!(!s.broke_off(2) && s.broke_off(1) && !s.broke_off(1));
     assert_eq!(s.call_costs(1000), 0);
-    s.called(1000);
+    s.called(1000, 3);
     assert_eq!(s.call_costs(1000), CALL_COINS, "once");
     s.lost(1000);
     assert_eq!(s.call_costs(1000 + FREE_AFTER_LOSS - 1), 0);
     assert_eq!(s.call_costs(1000 + FREE_AFTER_LOSS), CALL_COINS);
-    s.called(1001);
+    s.called(1001, 4);
     assert_eq!(s.call_costs(1002), CALL_COINS, "the next call, not all");
-    // A credit is kept while it is free anyway.
-    s.refund();
+    // What came to its end, or was left, was what was paid for.
+    s.had_it(4);
+    assert!(!s.broke_off(4));
+    // A free call that is owed outlives the end of any other fight, and one that is free anyway.
+    s.called(1500, 5);
+    assert!(s.broke_off(5));
+    s.had_it(6);
     s.lost(2000);
-    s.called(2001);
+    s.called(2001, 7);
+    s.had_it(7);
     assert_eq!(s.call_costs(9000), 0);
-    s.called(9000);
+    s.called(9000, 8);
     assert_eq!(s.call_costs(9000), CALL_COINS);
     // A clock that was a year ahead.
     s.lost(40_000_000);
     assert_eq!(s.call_costs(10_000), CALL_COINS);
+}
+
+/// Won a moment before the game was closed: it is paid by the next one.
+#[test]
+fn a_win_is_kept_until_it_is_paid() {
+    let mut c = Character::new("Quick");
+    c.giant.keep(7, busy());
+    c.giant.won = Some((7, won()));
+    let mut c = Character::from_json(&c.to_json()).unwrap();
+    let (fight, o) = c.giant.won.expect("kept");
+    let m = c.giant.mine(fight);
+    let pay = c.giant.settle(fight, &o, &m, 3).expect("paid");
+    assert!(pay.first_ever && c.giant.won.is_none());
+    assert!(c.giant.settle(fight, &o, &m, 3).is_none());
+}
+
+/// Going between worlds whose clocks differ doesn't make two days of one.
+#[test]
+fn a_day_that_is_over_is_no_new_one() {
+    let mut s = GiantSave::default();
+    let mut first = |fight, day| s.settle(fight, &won(), &busy(), day).unwrap().first_today;
+    assert!(first(1, 100) && first(2, 101));
+    assert!(!first(3, 100) && !first(4, 101));
+    assert!(first(5, 102));
+    // (A clock that was years ahead once doesn't hold it up for years.)
+    assert!(first(6, 3000) && first(7, 103) && !first(8, 103));
 }
 
 #[test]
