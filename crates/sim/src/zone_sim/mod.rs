@@ -299,7 +299,10 @@ impl ZoneSim {
 
     /// What player `from` does, as they say. Only of somebody who is here.
     pub fn hears(&mut self, from: PlayerId, ev: &GameEvent) {
-        if !self.people.contains_key(&from) {
+        // (A rest and a lever stay as they are when whoever it was has left: a zone that is made again hears of
+        // them only then.)
+        let stays = matches!(ev, GameEvent::WorldRested | GameEvent::PropChanged { .. });
+        if !stays && !self.people.contains_key(&from) {
             return;
         }
         match ev {

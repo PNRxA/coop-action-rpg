@@ -227,9 +227,18 @@ impl Zone {
         self.unsaved = true;
     }
 
+    /// Nothing runs it from here on. A rest or another darkness it hasn't heard of yet is dealt with here, as in
+    /// any zone that doesn't run.
+    fn let_go(&mut self, name: &str) {
+        let live = self.live.take();
+        if live.is_some_and(|l| l.is_to_start_over()) && !is_run_zone(name) {
+            self.renew();
+        }
+    }
+
     /// Nobody is in it any more, and nothing runs.
     fn put_down(&mut self, name: &str) {
-        self.live = None;
+        self.let_go(name);
         self.only_relay = false;
         self.owns = None;
         self.shots.clear();

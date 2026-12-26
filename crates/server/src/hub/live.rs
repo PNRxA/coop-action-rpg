@@ -6,7 +6,6 @@ use std::sync::atomic::Ordering;
 
 use coop_protocol::{
     EntityState, GameEvent, PlayerId, PlayerState, ServerMsg, TrialSnap, Visitor, ZoneWelcome,
-    is_run_zone,
 };
 use coop_sim::content::Content;
 use coop_sim::trials::{Phase, RunId};
@@ -118,10 +117,7 @@ pub(crate) fn begin(worlds: &Worlds, live: &Arc<Live>, turn_of: u64) -> Option<B
         let dusk = live.dusk_before().unwrap_or_else(|| world.dusk());
         let zone = find(world, live, turn_of)?;
         if people.is_empty() {
-            zone.live = None;
-            if live.is_to_start_over() && !is_run_zone(&live.zone) {
-                zone.renew();
-            }
+            zone.let_go(&live.zone);
             return None;
         }
         live.forget_visits();
@@ -195,10 +191,11 @@ impl World {
         let Some(z) = self.zones.get_mut(zone) else {
             return;
         };
-        z.live = None;
+        z.let_go(zone);
         z.only_relay = true;
         z.shots.clear();
-        let over = RunId::parse(zone).is_some() && !is_done(z.trial.as_ref());
+        // (Stale already: they have been told, or it was done before.)
+        let over = RunId::parse(zone).is_some() && !z.stale && !is_done(z.trial.as_ref());
         if over {
             (z.trial, z.stale) = (None, true);
         }
@@ -363,7 +360,7 @@ mod tests {
     use super::*;
     use crate::outbox::Outbox;
     use crate::zones::Trip;
-    use coop_protocol::{Appearance, ClientMsg, LEVELS};
+    use coop_protocol::{Appearance, ClientMsg, EnemyAi, LEVELS};
     use coop_sim::trials::TrialKind;
     use coop_sim::zone::ObjKind;
     use std::time::{Duration, Instant};
@@ -466,6 +463,72 @@ mod tests {
         go(hub, id, FIELD);
     }
 
+    /// Until the next step of `zone` hangs.
+    fn hang(hub: &Hub, zone: &str) {
+        hub.control.trip_zone(zone, FOREVER);
+        std::thread::sleep(Duration::from_millis(300));
+    }
+
+    /// Somebody rests and pulls a lever in a zone that hangs, and is gone before it is made again.
+    #[test]
+    fn what_was_done_in_a_zone_that_hung_counts_though_they_left() {
+        let hub = Hub::new(None);
+        let (a, _) = join(&hub);
+        let (b, _) = join(&hub);
+        comes_back_to_the_fallen(&hub, a);
+        go(&hub, b, FIELD);
+        // (It hangs as it is made.)
+        hub.control.trip_zone(FIELD, FOREVER);
+        std::thread::sleep(Duration::from_millis(1300));
+        says(&hub, a, GameEvent::WorldRested);
+        let (id, state) = ("rootwound/lever9".to_owned(), 1);
+        says(&hub, a, GameEvent::PropChanged { id, state });
+        go(&hub, a, "hub");
+        given_up(&hub, 1);
+        is_in(&hub, b);
+        see(&hub, FIELD, |z| {
+            let dead = |e: &&EntityState| e.id.0 < 7 && e.hp <= 0;
+            let mut dead = z.entities.iter().filter(dead);
+            // (Out of sight they are up again already, else they wait for that.)
+            assert!(dead.all(|e| e.ai.k == EnemyAi::RESTED), "nobody rested");
+            assert_eq!(z.props.get("rootwound/lever9"), Some(&1));
+        });
+    }
+
+    /// A rest or another darkness that a zone hasn't heard of when it is given up for good.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_zone_that_is_let_be_starts_over_after_a_rest() {
+        for (n, what) in ["a rest here", "a rest elsewhere", "darkness"]
+            .into_iter()
+            .enumerate()
+        {
+            let root = crate::store::test_dir(&format!("let-be-{n}"));
+            let store = crate::store::Store::open(crate::store::Config::new(&root)).unwrap();
+            let hub = Arc::new(Hub::new(Some(Arc::new(store))));
+            hub.open("w").await;
+            let (a, _) = join_as(&hub, Some([7; 32]));
+            let (b, _) = join(&hub);
+            hangs(&hub, a, FIELD);
+            is_in(&hub, a);
+            hang(&hub, FIELD);
+            assert!(see(&hub, FIELD, |z| z.live.is_some()));
+            match n {
+                0 => says(&hub, a, GameEvent::WorldRested),
+                1 => says(&hub, b, GameEvent::WorldRested),
+                _ => {
+                    hub.handle("w", a, ClientMsg::SetDusk { step: 2 });
+                }
+            }
+            assert!(!see(&hub, FIELD, |z| z.entities.is_empty()));
+            given_up(&hub, 2);
+            wait("it is let be", || see(&hub, FIELD, |z| z.only_relay));
+            go(&hub, a, "hub");
+            assert!(see(&hub, FIELD, |z| z.entities.is_empty()), "{what}");
+            drop(hub);
+            std::fs::remove_dir_all(&root).ok();
+        }
+    }
+
     /// Somebody rests while a zone is still to be made for one who has walked on by then.
     #[test]
     fn a_rest_reaches_a_zone_that_is_still_to_be_made() {
@@ -564,6 +627,38 @@ mod tests {
             let all = out.iter().map(|b| coop_protocol::decode(b).unwrap());
             let all = all.filter(|m| matches!(m, ServerMsg::ZoneWelcome(_)));
             assert_eq!(all.count(), welcomes, "{phase:?}");
+        }
+    }
+
+    /// Whoever is there is told once that a trial is over, however often its zone falls: never, if it was done.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_trial_is_given_up_once() {
+        for (phase, given) in [(Phase::Running, 1), (Phase::Done, 0)] {
+            let hub = Hub::new(None);
+            let (a, outbox) = join(&hub);
+            let zone = RunId::new(TrialKind::Lantern, 7, 20, 0).zone_id();
+            go(&hub, a, &zone);
+            is_in(&hub, a);
+            hang(&hub, &zone);
+            hub.with_worlds(|w| {
+                let z = w.get_mut("w").unwrap().zones.get_mut(&zone).unwrap();
+                z.props.insert(format!("{zone}/gate0"), 1);
+                z.trial = Some(TrialSnap {
+                    phase: phase.num(),
+                    ..Default::default()
+                });
+            });
+            given_up(&hub, 1);
+            wait("it is begun anew", || see(&hub, &zone, |z| z.stale));
+            hub.control.trip_zone(&zone, FOREVER);
+            given_up(&hub, 2);
+            wait("it is let be", || see(&hub, &zone, |z| z.only_relay));
+            assert!(see(&hub, &zone, |z| z.stale && z.trial.is_none()));
+            let mut out = Vec::new();
+            outbox.drain_into(&mut out).await;
+            let all = out.iter().map(|b| coop_protocol::decode(b).unwrap());
+            let stale = all.filter(|m| matches!(m, ServerMsg::ZoneWelcome(z) if z.stale));
+            assert_eq!(stale.count(), given, "{phase:?}");
         }
     }
 
