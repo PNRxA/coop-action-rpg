@@ -54,6 +54,11 @@
     {"id": 1041, "name": "Glass Loach", "value": 200, "icon": "fish_glass_loach", "blurb": "You can see what it had for supper. It was a smaller loach."},
     {"id": 1042, "name": "Lanternless", "value": 290, "icon": "fish_lanternless", "blurb": "An anglerfish that gave up the lamp. It says it sees better now."},
     {"id": 1037, "name": "Plumbwright's Pewter", "value": 130, "icon": "mat_pewter", "blurb": "Off a fallen counterweight. Stamped with a weight, and still exactly that."},
+    {"id": 1006, "name": "Heartwood", "value": 135, "icon": "ore_heartwood", "blurb": "From the middle of a beam older than the roof. It has never been in a hurry."},
+    {"id": 1020, "name": "Beeswort", "value": 165, "icon": "herb_beeswort", "blurb": "Honey-smelling, waxy-leaved. The bees have gone, and it kept the place for them."},
+    {"id": 1043, "name": "Rafter Bream", "value": 230, "icon": "fish_rafter_bream", "blurb": "It came in with the rain and stayed for the quiet."},
+    {"id": 1044, "name": "Dustfin", "value": 325, "icon": "fish_dustfin", "blurb": "It swims in what settles on the water. Rinse twice."},
+    {"id": 1038, "name": "Bone Button", "value": 145, "icon": "mat_bone_button", "blurb": "There is always one left over. This is it."},
     {"id": 1101, "name": "Copper Bar", "value": 36, "icon": "bar_copper", "blurb": "Smelted copper, ready for the anvil."},
     {"id": 1102, "name": "Iron Bar", "value": 56, "icon": "bar_iron", "blurb": "Smelted iron, ready for the anvil."},
     {"id": 1103, "name": "Cinderite Bar", "value": 140, "icon": "bar_cinderite", "blurb": "Holds heat for days."},
@@ -66,7 +71,8 @@
     {"id": 1110, "name": "Ember Oil", "value": 170, "icon": "mat_oil", "blurb": "Thick oil that catches at a spark."},
     {"id": 1111, "name": "Galeglass Bar", "value": 230, "icon": "bar_galeglass", "blurb": "Glass and brass fused in the wind. Light as a feather, hard as a bell."},
     {"id": 1112, "name": "Pearlsteel Bar", "value": 300, "icon": "bar_pearlsteel", "blurb": "Starsteel's quieter cousin. It never rusts and it never warms."},
-    {"id": 1113, "name": "Starlead Bar", "value": 350, "icon": "bar_starlead", "blurb": "Hang it on a line and it points at the truth."}
+    {"id": 1113, "name": "Starlead Bar", "value": 350, "icon": "bar_starlead", "blurb": "Hang it on a line and it points at the truth."},
+    {"id": 1114, "name": "Waxed Heartwood", "value": 410, "icon": "mat_waxed_heartwood", "blurb": "Rubbed until it shines back. It takes an edge like steel and forgives like wood."}
   ],
   "consumables": [
     {"id": 1201, "name": "Grilled Mudskip", "kind": "meal", "skill": "hearthcraft", "secs": 240, "value": 30, "icon": "meal_fish", "effects": {"max_hp_pct": 8}, "blurb": "Simple and filling."},
@@ -82,16 +88,20 @@
     {"id": 1212, "name": "Moonfin Supper", "kind": "meal", "skill": "hearthcraft", "secs": 480, "value": 520, "icon": "meal_moonfin_supper", "effects": {"attack_pct": 10, "crit_pct": 5, "max_hp_pct": 10}, "blurb": "Silver, salt and very good butter."},
     {"id": 1213, "name": "Loach Broth", "kind": "meal", "skill": "hearthcraft", "secs": 480, "value": 450, "icon": "meal_loach_broth", "effects": {"max_hp_pct": 18, "defence_pct": 10, "regen_pct": 1}, "blurb": "Perfectly clear. It looks like an empty bowl until you lift it."},
     {"id": 1214, "name": "Lanternless Pie", "kind": "meal", "skill": "hearthcraft", "secs": 480, "value": 600, "icon": "meal_lanternless_pie", "effects": {"attack_pct": 10, "crit_pct": 7, "max_hp_pct": 12}, "blurb": "Eaten in the dark, out of respect."},
+    {"id": 1215, "name": "Bream in Paper", "kind": "meal", "skill": "hearthcraft", "secs": 540, "value": 510, "icon": "meal_bream_in_paper", "effects": {"max_hp_pct": 20, "defence_pct": 12, "regen_pct": 1}, "blurb": "Unwrap it slowly. The paper was somebody's shopping list."},
+    {"id": 1216, "name": "Dustfin Toast", "kind": "meal", "skill": "hearthcraft", "secs": 540, "value": 670, "icon": "meal_dustfin_toast", "effects": {"attack_pct": 10, "crit_pct": 8, "max_hp_pct": 14}, "blurb": "Buttered to the edges, by somebody who cares about edges."},
     {"id": 1209, "name": "Trail Mix", "kind": "meal", "skill": "hearthcraft", "secs": 600, "value": 45, "icon": "meal_mix", "effects": {"gather_xp_pct": 15, "speed_pct": 5}, "blurb": "Nuts, leaves and resin crumbs. For long days out."},
     {"id": 1221, "name": "Camp Stew", "kind": "feast", "skill": "hearthcraft", "secs": 300, "value": 0, "icon": "feast_stew", "effects": {"max_hp_pct": 8, "regen_pct": 1}, "blurb": "Cooked at a camp-fire for everyone nearby."},
     {"id": 1222, "name": "Hunter's Feast", "kind": "feast", "skill": "hearthcraft", "secs": 360, "value": 0, "icon": "feast_hunter", "effects": {"attack_pct": 6, "max_hp_pct": 8}, "blurb": "Cooked at a camp-fire for everyone nearby."},
     {"id": 1223, "name": "Emberfeast", "kind": "feast", "skill": "hearthcraft", "secs": 420, "value": 0, "icon": "feast_ember", "effects": {"attack_pct": 8, "max_hp_pct": 12, "ward_pct": 30}, "blurb": "Cooked at a camp-fire for everyone nearby."},
     {"id": 1224, "name": "Ferryfolk's Table", "kind": "feast", "skill": "hearthcraft", "secs": 480, "value": 0, "icon": "feast_ferryfolk", "effects": {"max_hp_pct": 14, "attack_pct": 8, "defence_pct": 8, "regen_pct": 1}, "blurb": "Cooked at a camp-fire for everyone nearby. There is always one bowl too many."},
     {"id": 1225, "name": "The Level Table", "kind": "feast", "skill": "hearthcraft", "secs": 540, "value": 0, "icon": "feast_level_table", "effects": {"max_hp_pct": 16, "attack_pct": 8, "defence_pct": 10, "crit_pct": 3, "regen_pct": 1}, "blurb": "Cooked at a camp-fire for everyone nearby. Everybody gets the same, to the ounce."},
+    {"id": 1226, "name": "The Long Breakfast", "kind": "feast", "skill": "hearthcraft", "secs": 600, "value": 0, "icon": "feast_long_breakfast", "effects": {"max_hp_pct": 18, "attack_pct": 8, "defence_pct": 12, "crit_pct": 3, "speed_pct": 4, "regen_pct": 1}, "blurb": "Cooked at a camp-fire for everyone nearby. Nobody has to be anywhere."},
     {"id": 1301, "name": "Glimmer Draught", "kind": "tonic", "skill": "stillwork", "heal": 55, "value": 120, "icon": "tonic_glimmer", "blurb": "Restores 55% of max HP."},
     {"id": 1302, "name": "Ashen Restorative", "kind": "tonic", "skill": "stillwork", "heal": 85, "value": 260, "icon": "tonic_ashen", "blurb": "Restores 85% of max HP."},
     {"id": 1303, "name": "Slackwater Cordial", "kind": "tonic", "skill": "stillwork", "heal": 100, "value": 360, "icon": "tonic_slackwater", "blurb": "Restores all of your HP. Tastes of high tide."},
     {"id": 1304, "name": "Plumbline Bitters", "kind": "tonic", "skill": "stillwork", "heal": 100, "value": 300, "icon": "tonic_plumbline", "blurb": "Restores all of your HP. Sets you upright, and says so."},
+    {"id": 1305, "name": "Beeswax Cordial", "kind": "tonic", "skill": "stillwork", "heal": 100, "value": 260, "icon": "tonic_beeswax", "blurb": "Restores all of your HP. Goes down like a good night's sleep."},
     {"id": 1311, "name": "Venom Coating", "kind": "coating", "skill": "stillwork", "status": "poison", "chance": 25, "secs": 120, "value": 80, "icon": "coat_venom", "blurb": "Weapon hits may poison for 2 minutes."},
     {"id": 1312, "name": "Rime Coating", "kind": "coating", "skill": "stillwork", "status": "chill", "chance": 25, "secs": 120, "value": 140, "icon": "coat_rime", "blurb": "Weapon hits may chill for 2 minutes."},
     {"id": 1313, "name": "Ember Coating", "kind": "coating", "skill": "stillwork", "status": "burn", "chance": 25, "secs": 120, "value": 260, "icon": "coat_ember", "blurb": "Weapon hits may burn for 2 minutes."},
@@ -101,6 +111,7 @@
     {"id": 1324, "name": "Gust Flask", "kind": "bomb", "skill": "stillwork", "status": "stagger", "power": 110, "radius": 56, "value": 260, "icon": "bomb_gust", "blurb": "Thrown ahead: a burst of trapped wind that staggers everything it catches."},
     {"id": 1325, "name": "Brine Bomb", "kind": "bomb", "skill": "stillwork", "status": "chill", "power": 170, "radius": 60, "value": 310, "icon": "bomb_brine", "blurb": "Thrown ahead: a burst of deep water, cold enough to slow what it soaks."},
     {"id": 1326, "name": "Lead Bomb", "kind": "bomb", "skill": "stillwork", "status": "stagger", "power": 200, "radius": 60, "value": 350, "icon": "bomb_lead", "blurb": "Thrown ahead: it lands harder than it was thrown, and staggers everything round it."},
+    {"id": 1327, "name": "Pin Bomb", "kind": "bomb", "skill": "stillwork", "status": "stagger", "power": 170, "radius": 60, "pins": 8, "pin_power": 30, "value": 400, "icon": "bomb_pin", "blurb": "Thrown ahead: a tin bursts and staggers what is near it, then eight pins find whoever stands round about."},
     {"id": 1351, "name": "Recipe Note: Bellcap Pie", "kind": "note", "recipe": "cook_bellcap_pie", "value": 40, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
     {"id": 1352, "name": "Recipe Note: Lanternray Fillet", "kind": "note", "recipe": "cook_lanternray_fillet", "value": 90, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
     {"id": 1353, "name": "Recipe Note: Rime Coating", "kind": "note", "recipe": "brew_rime_coating", "value": 70, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
@@ -111,7 +122,8 @@
     {"id": 1358, "name": "Recipe Note: Tidewrought Arms", "kind": "note", "recipe": "forge_tide_scythe", "value": 260, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
     {"id": 1359, "name": "Recipe Note: Ferryfolk's Table", "kind": "note", "recipe": "feast_ferryfolk", "value": 240, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
     {"id": 1360, "name": "Recipe Note: Starhung Arms", "kind": "note", "recipe": "forge_starhung_scythe", "value": 300, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
-    {"id": 1361, "name": "Recipe Note: The Level Table", "kind": "note", "recipe": "feast_level_table", "value": 280, "icon": "recipe_note", "blurb": "Use to learn the recipe."}
+    {"id": 1361, "name": "Recipe Note: The Level Table", "kind": "note", "recipe": "feast_level_table", "value": 280, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
+    {"id": 1363, "name": "Recipe Note: The Long Breakfast", "kind": "note", "recipe": "feast_long_breakfast", "value": 320, "icon": "recipe_note", "blurb": "Use to learn the recipe."}
   ],
   "gear": [
     {"id": 1401, "name": "Tempered Shortblade", "slot": "Weapon", "class": "short_blade", "req": 14, "visual": 1, "base": [["Attack", 6], ["Crit", 2]], "blurb": "Iron folded over a rootwood core."},
@@ -221,6 +233,9 @@
     {"item": 1030, "pull": 0.93, "band": 0.23, "fight": 2.05},
     {"item": 1041, "pull": 0.92, "band": 0.235, "fight": 1.95},
     {"item": 1042, "pull": 0.93, "band": 0.233, "fight": 2.05},
+    {"item": 1043, "pull": 0.92, "band": 0.235, "fight": 2.0},
+    {"item": 1044, "pull": 0.94, "band": 0.231, "fight": 2.1},
+    {"item": 1038, "pull": 0.4, "band": 0.36, "fight": 0.9},
     {"item": 1005, "pull": 0.5, "band": 0.33, "fight": 1.05},
     {"item": 1004, "pull": 0.5, "band": 0.33, "fight": 1.05}
   ],
@@ -258,6 +273,10 @@
     {"id": "starlead_seam", "name": "Starlead Seam", "skill": "delving", "game": "strike", "tier": 9, "level": 50, "xp": 280, "respawn": 150, "yield": [1005, 1, 2], "extra": [[964, 220]], "rare": [[968, 30], [965, 15]], "sprite": ["node_vein", "starlead"]},
     {"id": "duskbell", "name": "Duskbell", "skill": "foraging", "game": "cut", "tier": 9, "level": 50, "xp": 285, "respawn": 150, "yield": [1019, 1, 2], "extra": [[1018, 120]], "rare": [[968, 25]], "sprite": ["node_plant", "duskbell"]},
     {"id": "dusk_pool", "name": "Dusk Pool", "skill": "angling", "game": "reel", "tier": 9, "level": 50, "xp": 400, "respawn": 110, "catches": [[1041, 50, 64], [1042, 50, 20], [1030, 49, 10], [1005, 50, 6]], "sprite": ["node_pool", "dusk"]},
-    {"id": "fallen_counterweight", "name": "Fallen Counterweight", "skill": "scrounging", "game": "pry", "tier": 9, "level": 50, "xp": 280, "respawn": 150, "yield": [1037, 1, 2], "extra": [[969, 300], [1036, 150]], "rare": [[983, 60], [988, 30]], "sprite": ["node_scrap", "counterweight"]}
+    {"id": "fallen_counterweight", "name": "Fallen Counterweight", "skill": "scrounging", "game": "pry", "tier": 9, "level": 50, "xp": 280, "respawn": 150, "yield": [1037, 1, 2], "extra": [[969, 300], [1036, 150]], "rare": [[983, 60], [988, 30]], "sprite": ["node_scrap", "counterweight"]},
+    {"id": "heartwood_beam", "name": "Heartwood Beam", "skill": "delving", "game": "strike", "tier": 10, "level": 50, "xp": 300, "respawn": 150, "yield": [1006, 1, 2], "extra": [[1031, 300]], "rare": [[965, 30], [967, 15]], "sprite": ["node_vein", "heartwood_beam"]},
+    {"id": "beeswort", "name": "Beeswort", "skill": "foraging", "game": "cut", "tier": 10, "level": 50, "xp": 305, "respawn": 150, "yield": [1020, 1, 2], "extra": [[1019, 120]], "rare": [[965, 25]], "sprite": ["node_plant", "beeswort"]},
+    {"id": "rain_bath", "name": "Rain Bath", "skill": "angling", "game": "reel", "tier": 10, "level": 50, "xp": 425, "respawn": 110, "catches": [[1043, 50, 64], [1044, 50, 20], [1042, 50, 10], [1038, 50, 6]], "sprite": ["node_pool", "rain_bath"]},
+    {"id": "button_tin", "name": "Button Tin", "skill": "scrounging", "game": "pry", "tier": 10, "level": 50, "xp": 300, "respawn": 150, "yield": [1038, 1, 2], "extra": [[969, 300], [995, 200]], "rare": [[1034, 60], [968, 30]], "sprite": ["node_scrap", "button_tin"]}
   ]
 }
