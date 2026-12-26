@@ -13,6 +13,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
+use super::daylight::DaylightBody;
 use super::hollow::HollowBody;
 use super::outline::SpriteOutline;
 use super::sheet_sprite::{PROPS_MANIFEST, SheetSprite, manifest};
@@ -109,6 +110,16 @@ pub enum PropEvent {
     /// where it sounds from (its `turn_chime` if it has one).
     Hollow {
         turn: super::hollow::Turn,
+        pos: V2,
+    },
+    /// A light near the player came, warns or went (`nodes/daylight.rs`), or a lamp of theirs did.
+    Daylight {
+        turn: super::daylight::Turn,
+        pos: V2,
+    },
+    /// The player struck the cap on a wakelamp: tell the zone.
+    LampStruck {
+        id: String,
         pos: V2,
     },
     /// Interact pressed at the Sounding well (the endgame).
@@ -294,6 +305,8 @@ pub struct ZoneProps {
     water: Vec<WaterBody>,
     /// The zone's hollows (the Plumbless).
     hollows: Vec<HollowBody>,
+    /// Its shafts of light, wakelamps and dust (the Eaves).
+    daylight: Option<DaylightBody>,
     /// Lever chars pulled by someone else (shared state); their gates open next tick.
     pending_pulls: Vec<char>,
 }
@@ -371,7 +384,7 @@ fn station_reach(st: Station) -> f32 {
     }
 }
 
-fn rect_shape(r: [f32; 4], anchor: [f32; 2]) -> Gd<CollisionShape2D> {
+pub(super) fn rect_shape(r: [f32; 4], anchor: [f32; 2]) -> Gd<CollisionShape2D> {
     // Manifest rects are in cell pixels; convert to node-local (anchor at origin).
     let local = Rect::new(r[0] - anchor[0], r[1] - anchor[1], r[2], r[3]);
     let mut shape = RectangleShape2D::new_gd();
@@ -467,6 +480,7 @@ impl ZoneProps {
             props,
             water,
             hollows,
+            daylight: DaylightBody::new(zone, parent),
             pending_pulls: Vec::new(),
         }
     }
@@ -1014,6 +1028,15 @@ impl ZoneProps {
             let heavy = h.hollow.weight(at.center().x, clock, tilt) > 1.0;
             f(h.hollow.area, if heavy { "heavy" } else { "light" }, heavy);
         }
+        if let Some(d) = &self.daylight {
+            for (i, l) in d.day.lights().iter().enumerate() {
+                f(l.area_at(clock), "daylight", d.day.light_left(i) > 0.0);
+            }
+            for c in d.day.dust() {
+                let at = Rect::new(c.cell.0 as f32 * TILE, c.cell.1 as f32 * TILE, TILE, 6.0);
+                f(at, "dust", d.day.left(c) > 0.0);
+            }
+        }
     }
 
     /// Opened, pulled, broken or lit already? (By id; false for props without a state.)
@@ -1159,6 +1182,16 @@ impl ZoneProps {
         self.hollows.iter().any(|h| h.hollow.pull != Pull::Scale)
     }
 
+    /// The zone's daylight, if it has any.
+    pub fn daylight(&self) -> Option<&DaylightBody> {
+        self.daylight.as_ref()
+    }
+
+    /// The zone says how wakelamp `id` stands. `false`: there is none of that name.
+    pub fn lamp_hears(&mut self, id: &str, word: u8) -> bool {
+        self.daylight.as_mut().is_some_and(|d| d.hears(id, word))
+    }
+
     /// Does this zone have any water? (Nothing to look up otherwise.)
     pub fn has_water(&self) -> bool {
         !self.water.is_empty()
@@ -1285,6 +1318,29 @@ impl ZoneProps {
                 }
             }
             ev.push(PropEvent::Hollow { turn, pos });
+        }
+
+        if let Some(d) = &mut self.daylight {
+            use super::daylight::Turn;
+            let mut struck = None;
+            d.tick(
+                ctx.dt,
+                ctx.clock,
+                feet,
+                &blows,
+                ctx.wide_view,
+                |turn, pos| {
+                    if let Turn::Struck(i) = turn {
+                        struck = Some((i, pos));
+                    } else {
+                        ev.push(PropEvent::Daylight { turn, pos });
+                    }
+                },
+            );
+            if let Some((i, pos)) = struck {
+                let id = d.day.lamps()[i].id.clone();
+                ev.push(PropEvent::LampStruck { id, pos });
+            }
         }
 
         for (idx, p) in self.props.iter_mut().enumerate() {

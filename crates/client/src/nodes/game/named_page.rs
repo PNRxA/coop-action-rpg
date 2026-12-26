@@ -37,6 +37,7 @@ fn land(biome: &str) -> &'static str {
         "foundry" => "Cinderworks",
         "gale" => "Galewell",
         "tide" => "Slackwater",
+        "eaves" => "Eaves",
         _ => "Plumbless",
     }
 }

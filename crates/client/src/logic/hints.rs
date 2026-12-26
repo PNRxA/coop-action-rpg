@@ -192,6 +192,20 @@ pub const HINTS: &[Hint] = &[
         true,
     ),
     h(
+        "dust_light",
+        "World",
+        "Dust in the light",
+        "Up here light can hold you: where it falls, dust gathers into ledges. When they crumble at the edges it is about to go.",
+        true,
+    ),
+    h(
+        "wakelamp",
+        "World",
+        "A wakelamp",
+        "It lights when you come near, and burns on for a few breaths once you go: cross before it is out. With a friend beside it, it stays lit.",
+        true,
+    ),
+    h(
         "world_event",
         "Together",
         "World event",

@@ -11,6 +11,7 @@ pub mod camera;
 pub mod captions;
 pub mod combat_hud;
 pub mod companion;
+pub mod daylight;
 pub mod dev_input;
 pub mod dialogue_box;
 pub mod display;
@@ -123,4 +124,6 @@ pub(crate) mod layers {
     pub const WORLD: u32 = 1;
     pub const PLAYERS: u32 = 1 << 1;
     pub const ENEMIES: u32 = 1 << 2;
+    /// Dust in a light (`daylight.rs`): only players stand on it.
+    pub const DUST: u32 = 1 << 3;
 }

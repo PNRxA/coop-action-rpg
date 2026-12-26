@@ -286,6 +286,8 @@ pub fn biome_ambient(biome: Biome, hub: bool) -> Color {
         Biome::Tide => Color::from_rgba(0.44, 0.52, 0.48, 1.0),
         // The Plumbless: an orchid dusk that comes from below.
         Biome::Dusk => Color::from_rgba(0.56, 0.47, 0.6, 1.0),
+        // The Eaves: a pale dusty morning, high and open: the one bright region.
+        Biome::Eaves => Color::from_rgba(0.76, 0.71, 0.74, 1.0),
     };
     if hub {
         // The town is kept brighter: lamps everywhere, a safe place.
@@ -416,6 +418,17 @@ fn deco_light(biome: Biome, name: &str, at: Vector2) -> Option<Source> {
             0.45,
             LightSize::Small,
         ),
+        // The Eaves: candle stubs and slits, all of them butter yellow.
+        (Biome::Eaves, "lantern" | "crystal" | "mushrooms") => {
+            let small = name != "lantern";
+            let size = if small {
+                LightSize::Small
+            } else {
+                LightSize::Medium
+            };
+            let energy = if small { 0.4 } else { 0.7 };
+            Source::new(at, Color::from_rgba(0.973, 0.91, 0.675, 1.0), energy, size).flicker(0.04)
+        }
         (Biome::Crystal, "lantern") => Source::new(
             at,
             Color::from_rgba(0.6, 0.85, 1.0, 1.0),
@@ -461,6 +474,7 @@ fn shrine_glow(biome: Biome) -> Color {
         Biome::Gale => (0.66, 0.82, 0.76),
         Biome::Tide => (0.72, 1.0, 0.78),
         Biome::Dusk => (0.82, 0.84, 1.0),
+        Biome::Eaves => (0.9, 0.9, 0.96),
     };
     Color::from_rgb(r, g, b)
 }
@@ -474,6 +488,7 @@ pub fn rest_glow(biome: Biome) -> Color {
         Biome::Gale => (1.0, 0.82, 0.62),
         Biome::Tide => (0.95, 0.95, 0.48),
         Biome::Dusk => (1.0, 0.9, 0.66),
+        Biome::Eaves => (1.0, 0.9, 0.62),
     };
     Color::from_rgb(r, g, b)
 }
@@ -1243,6 +1258,22 @@ fn biome_emitters(biome: Biome) -> Vec<Emitter> {
                 scale: (1.0, 2.0),
                 glow: false,
                 twinkle: false,
+            },
+        ],
+        Biome::Eaves => vec![
+            // Dust that takes all morning to come down.
+            Emitter {
+                amount: 40,
+                lifetime: 11.0,
+                color: Color::from_rgba(0.98, 0.95, 0.86, 0.6),
+                end: Color::from_rgba(0.98, 0.95, 0.86, 0.0),
+                gravity: Vector2::new(0.0, 0.4),
+                velocity: (1.0, 5.0),
+                direction: Vector2::new(-0.4, 1.0),
+                spread: 70.0,
+                scale: (1.0, 1.0),
+                glow: false,
+                twinkle: true,
             },
         ],
     }

@@ -653,6 +653,7 @@ impl Air {
                         ObjKind::Spikes { .. }
                             | ObjKind::Vent { .. }
                             | ObjKind::Crumble
+                            | ObjKind::Dust
                             | ObjKind::Platform { .. }
                     );
                     let plain = matches!(o.kind, ObjKind::Sign(_) | ObjKind::Pot);
@@ -1338,6 +1339,7 @@ fn things(z: &ZoneDef) -> impl Iterator<Item = &crate::logic::zone::ZoneObject> 
                 | ObjKind::Enemy(_)
                 | ObjKind::Spawn
                 | ObjKind::Hidden
+                | ObjKind::Shaft { .. }
         )
     })
 }

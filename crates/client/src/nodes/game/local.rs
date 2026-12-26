@@ -151,6 +151,8 @@ impl Local {
     fn put_down(&mut self, zone: &str, at: f32) {
         if let Some(z) = self.sim.borrow_mut().take() {
             let (mut kept, trial) = (z.kept(), z.trial());
+            // (Nor is anybody at a lamp.)
+            coop_sim::zone_sim::daylight::without_lamps(&mut kept.props);
             if trial.is_none() {
                 // Nobody is left in there to fight: a sealed arena opens. (The server does the same.)
                 for id in z.own_props() {
@@ -535,6 +537,9 @@ impl Game {
             let shut = p.sealed_boss_gate().is_some();
             let gates = p.boss_gates().into_iter();
             props.extend(gates.map(|(id, _)| (id, if shut { 2 } else { 1 })));
+            // (Lamps as they burn now, not as they were when we were told.)
+            let lamps = p.daylight().into_iter().flat_map(|d| d.day.lamps());
+            props.extend(lamps.map(|l| (l.id.clone(), l.word())));
         }
         let hits = s.combat.own.take();
         let mut entities: Vec<_> = s.enemies.values().map(|e| e.bind().state()).collect();

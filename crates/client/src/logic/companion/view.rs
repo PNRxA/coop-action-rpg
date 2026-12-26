@@ -53,6 +53,7 @@ pub fn biome_place(b: Option<Biome>) -> &'static str {
         Some(Biome::Gale) => "Galewell",
         Some(Biome::Tide) => "Slackwater",
         Some(Biome::Dusk) => "Plumbless",
+        Some(Biome::Eaves) => "Eaves",
         None => "Lanternrest",
     }
 }

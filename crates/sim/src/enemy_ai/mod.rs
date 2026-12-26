@@ -496,6 +496,8 @@ pub struct Sense<'a> {
     pub hazards: &'a [Rect],
     /// Sluicejaw: how high the tide round its feet stands, 0 low .. 1 high; `None`: no tide there.
     pub water: Option<f32>,
+    /// The zone's lights and lamps as they are now (the Eaves); `None`: it has none.
+    pub light: Option<&'a super::daylight::Daylight>,
 }
 
 /// What stands around a foe, for the kinds that care ([`Sense`] has the details).
@@ -530,6 +532,7 @@ impl<'a> Sense<'a> {
             footing: None,
             hazards: &[],
             water: None,
+            light: None,
         }
     }
 
@@ -606,6 +609,17 @@ pub enum BrainEvent {
     Call {
         range: f32,
     },
+    /// It puts a cap on a wakelamp (an index of [`super::daylight::Daylight::lamps`]) for `secs`, or until
+    /// players have struck it `blows` times.
+    CapLamp {
+        lamp: u8,
+        secs: f32,
+        blows: u8,
+    },
+    /// It takes the cap off again.
+    UncapLamp {
+        lamp: u8,
+    },
     /// Came back to life at home.
     Respawned,
 }
@@ -644,6 +658,8 @@ pub struct EnemyBrain {
     pub tied: bool,
     /// A Warding elite stands near ([`crate::dusk::WARD_RADIUS`]).
     pub warded: bool,
+    /// It stands in a light (the Eaves; the zone and every client find that out each frame).
+    pub in_light: bool,
     pub hp: i32,
     /// Current max HP (kind x level x elite, scaled for the number of players).
     pub max_hp: i32,
@@ -729,6 +745,7 @@ impl EnemyBrain {
             shield: 0,
             tied: false,
             warded: false,
+            in_light: false,
             hp: 1,
             max_hp: 1,
             facing: -1,

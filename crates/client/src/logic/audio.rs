@@ -154,6 +154,13 @@ pub mod ev {
     pub const HOLLOW_LIGHT: &str = "hollow_light";
     pub const HOLLOW_HEAVY: &str = "hollow_heavy";
     pub const AMBIENCE_DUSK: &str = "ambience_dusk";
+    // The Eaves' daylight (docs/EAVES.md): a light comes, is about to go; a wakelamp wakes, goes out, is capped.
+    pub const LIGHT_ON: &str = "light_on";
+    pub const LIGHT_GOING: &str = "light_going";
+    pub const LAMP_WAKE: &str = "lamp_wake";
+    pub const LAMP_OUT: &str = "lamp_out";
+    pub const LAMP_CAP: &str = "lamp_cap";
+    pub const AMBIENCE_EAVES: &str = "ambience_eaves";
     // Polish round: cues that had no sound or borrowed an unrelated one.
     pub const TRADE_OPEN: &str = "trade_open";
     pub const TRADE_READY: &str = "trade_ready";
@@ -404,6 +411,17 @@ fn base_mix(event: &str, category: &str) -> EventMix {
             volume_jitter_db: 0.0,
             max_distance: 420.0,
             ..EventMix::sfx(-8.0, 2, 0.4)
+        },
+        // The same: a creak, whenever a light is about to go.
+        ev::LIGHT_GOING => EventMix {
+            pitch_jitter: 0.0,
+            volume_jitter_db: 0.0,
+            max_distance: 420.0,
+            ..EventMix::sfx(-8.0, 2, 0.4)
+        },
+        ev::LIGHT_ON | ev::LAMP_WAKE | ev::LAMP_OUT | ev::LAMP_CAP => EventMix {
+            max_distance: 360.0,
+            ..EventMix::sfx(-10.0, 3, 0.2)
         },
         // The light file is about 6 dB hotter than the heavy one.
         ev::HOLLOW_LIGHT => EventMix::sfx(-14.0, 2, 0.4),
@@ -808,6 +826,7 @@ pub fn explore_track(biome: &str) -> &'static str {
         "gale" => "exploration_gale",
         "tide" => "exploration_tide",
         "dusk" => "exploration_dusk",
+        "eaves" => "exploration_eaves",
         // Lanternrest (the start zone) has its own theme.
         "hub" => "exploration_hub",
         _ => "exploration_ruins",
@@ -822,6 +841,7 @@ pub fn ambience_event(biome: &str) -> &'static str {
         "gale" => ev::AMBIENCE_GALE,
         "tide" => ev::AMBIENCE_TIDE,
         "dusk" => ev::AMBIENCE_DUSK,
+        "eaves" => ev::AMBIENCE_EAVES,
         _ => ev::AMBIENCE_CAVE,
     }
 }
@@ -1216,6 +1236,11 @@ mod tests {
             ev::HOLLOW_TURN,
             ev::HOLLOW_LIGHT,
             ev::HOLLOW_HEAVY,
+            ev::LIGHT_ON,
+            ev::LIGHT_GOING,
+            ev::LAMP_WAKE,
+            ev::LAMP_OUT,
+            ev::LAMP_CAP,
             "thudkin_windup",
             "thudkin_land",
             "thudkin_death",
@@ -1319,7 +1344,9 @@ mod tests {
             assert!(bank.get(e).is_some(), "manifest lacks event {e}");
         }
         // Every biome has its music, ambience and footsteps.
-        for biome in ["ruins", "crystal", "foundry", "gale", "tide", "dusk"] {
+        for biome in [
+            "ruins", "crystal", "foundry", "gale", "tide", "dusk", "eaves",
+        ] {
             assert!(bank.get(ambience_event(biome)).unwrap().looping, "{biome}");
             assert_eq!(
                 bank.get(ambience_event(biome)).unwrap().mix.bus,
@@ -1390,7 +1417,9 @@ mod tests {
         ] {
             assert!(tracks.contains_key(t.manifest_name()), "{t:?}");
         }
-        for biome in ["ruins", "crystal", "foundry", "gale", "tide", "dusk"] {
+        for biome in [
+            "ruins", "crystal", "foundry", "gale", "tide", "dusk", "eaves",
+        ] {
             let name = Track::Explore.name_in(biome);
             assert!(tracks[name].loop_end.is_some(), "{biome}: {name}");
         }

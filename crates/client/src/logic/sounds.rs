@@ -233,6 +233,11 @@ pub const TELLS: &[Tell] = &[
     warn("hollow_turn", "weight is about to turn", "the edge of the hollow trembles, the motes stand still", Always("a music box chime: weight is about to turn", Main)),
     tell("hollow_light", "everything is light now", "round dots far apart at the edge, the motes drift up", All("a rising tone: light", Near)),
     tell("hollow_heavy", "everything is heavy now", "dashes close together at the edge, the motes stream down", All("a falling tone: heavy", Near)),
+    warn("light_going", "a light is about to go, and the dust in it", "the ledges crumble at the edges, the beam breaks into dashes", Always("a creak: the light is going", Main)),
+    tell("light_on", "a shaft of light opens", "a beam, and ledges gather in it", All("light falls in", Near)),
+    tell("lamp_wake", "a wakelamp lights", "its flame, and ledges gather in its light", All("a lamp wakes", Near)),
+    tell("lamp_out", "a wakelamp has gone out", "smoke over the wick, dotted lines where ledges were", All("a lamp goes out", Near)),
+    tell("lamp_cap", "something caps a wakelamp, or you strike the cap", "the cone on the lamp; it leans from a blow", All("a tin clap: a cap on a lamp", Near)),
     tell("tide_rise", "the water rises", "the water", All("the water rises", Near)),
     // -- friends and the party
     warn("ping_help", "a friend asks for help", "their mark in the world, a marker at the edge", Always("a call for help", Main)),
@@ -350,7 +355,7 @@ pub const PLAIN: &[(&str, &[&str])] = &[
         "waypoint_travel", "travel_hum_loop", "sounding_descend",
     ]),
     ("mood", &[
-        "ambience_cave", "ambience_crystal", "ambience_foundry", "ambience_gale", "ambience_tide", "ambience_dusk",
+        "ambience_cave", "ambience_crystal", "ambience_foundry", "ambience_gale", "ambience_tide", "ambience_dusk", "ambience_eaves",
         "campfire_loop", "shared_hearth_loop", "hazard_conveyor",
     ]),
 ];

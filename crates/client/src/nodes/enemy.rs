@@ -828,6 +828,11 @@ impl EnemyNode {
         self.brain.warded = on;
     }
 
+    /// It stands in a light of the Eaves, or no longer.
+    pub fn set_in_light(&mut self, on: bool) {
+        self.brain.in_light = on;
+    }
+
     /// The sound of what it just did, since the last call.
     pub fn take_changed(&mut self) -> Option<&'static str> {
         self.changed.take()

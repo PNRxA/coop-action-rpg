@@ -344,6 +344,7 @@ mod tests {
                     allies: &[],
                     hazards: &[],
                     water: None,
+                    light: None,
                     footing: None,
                 };
                 b.tick(&s);

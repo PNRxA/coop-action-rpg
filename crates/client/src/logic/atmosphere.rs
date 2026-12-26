@@ -232,7 +232,7 @@ pub fn lamp_fault(zone: &ZoneDef, l: &Lamp) -> Option<&'static str> {
         let (dx, dy) = ((o.cell.0 - x).abs(), o.cell.1 - y);
         match &o.kind {
             ObjKind::Deco(_) => dx == 0 && dy == 0,
-            ObjKind::Enemy(_) | ObjKind::Hidden => false,
+            ObjKind::Enemy(_) | ObjKind::Hidden | ObjKind::Shaft { .. } => false,
             _ => dx <= 1 && (0..=1).contains(&dy) && (mount == Mount::Stand || dy == 0),
         }
     };
@@ -382,6 +382,7 @@ pub fn ground_map(zone: &ZoneDef) -> Vec<u8> {
             | ObjKind::Enemy(_)
             | ObjKind::Spawn
             | ObjKind::Hidden
+            | ObjKind::Shaft { .. }
             | ObjKind::Prop(_)
             | ObjKind::Npc(_) => {}
             // The way a platform goes. (It hangs from the foot of its cell, 48 px wide.)

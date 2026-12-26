@@ -7,7 +7,7 @@
 //! // comment
 //! zone hub                     id (must match the file name)
 //! name Lanternrest             display name
-//! biome ruins                  tileset + backdrop: ruins | crystal
+//! biome ruins                  tileset + backdrop: ruins | crystal | ... | eaves
 //! map 0 0                      top-left of this zone in world tile coordinates (world map)
 //! start                        (one zone only) where new players arrive
 //! exit 1 mossgate_walk 2       exit cells '1' lead to exit '2' of zone mossgate_walk
@@ -42,6 +42,8 @@ pub enum Biome {
     Tide,
     /// The Plumbless: the dusk under everything, where weight comes loose (act 6).
     Dusk,
+    /// The Eaves: the loft over everything, where light holds you (act 7).
+    Eaves,
 }
 
 impl Biome {
@@ -53,6 +55,7 @@ impl Biome {
             "gale" => Some(Biome::Gale),
             "tide" => Some(Biome::Tide),
             "dusk" => Some(Biome::Dusk),
+            "eaves" => Some(Biome::Eaves),
             _ => None,
         }
     }
@@ -65,16 +68,18 @@ impl Biome {
             Biome::Gale => "gale",
             Biome::Tide => "tide",
             Biome::Dusk => "dusk",
+            Biome::Eaves => "eaves",
         }
     }
 
-    pub const ALL: [Biome; 6] = [
+    pub const ALL: [Biome; 7] = [
         Biome::Ruins,
         Biome::Crystal,
         Biome::Foundry,
         Biome::Gale,
         Biome::Tide,
         Biome::Dusk,
+        Biome::Eaves,
     ];
 
     /// Footstep surface of the biome's ground (audio).
@@ -83,7 +88,7 @@ impl Biome {
             Biome::Ruins => Surface::Moss,
             Biome::Crystal => Surface::Crystal,
             Biome::Foundry => Surface::Metal,
-            Biome::Gale | Biome::Tide | Biome::Dusk => Surface::Stone,
+            Biome::Gale | Biome::Tide | Biome::Dusk | Biome::Eaves => Surface::Stone,
         }
     }
 }
@@ -271,6 +276,28 @@ pub enum ObjKind {
         period: f32,
         phase: f32,
     },
+    /// Shaft of daylight (the Eaves): `w` x `h` tiles from this cell (its bottom-left) in which `dust`
+    /// bears. `period` 0: always there; `dx` 0: open for `on` s of every period; else it sweeps `dx`
+    /// tiles to the side and back in one. Wall clock, shared for free (`daylight.rs`).
+    Shaft {
+        w: f32,
+        h: f32,
+        dx: f32,
+        period: f32,
+        phase: f32,
+        on: f32,
+    },
+    /// Wakelamp (the Eaves): burns while a player is beside it and `burn` s after. Its light is
+    /// `w` x `h` tiles, its bottom-left cell `dx`,`dy` from the lamp's. The zone says how it stands.
+    Wakelamp {
+        dx: i32,
+        dy: i32,
+        w: f32,
+        h: f32,
+        burn: f32,
+    },
+    /// A cell of dust: a one-way ledge (its surface the cell's top) while a light falls on it.
+    Dust,
     /// The Sounding well (the endgame's entrance; Up = start or join a run).
     Sounding,
     /// The Trial Gate in the hub (Lantern Trials' entrance; Up = the trial board).
@@ -479,6 +506,60 @@ impl ObjKind {
                     phase: opt(4, 0.0, "phase")?,
                 }
             }
+            "shaft" => {
+                let opt = |i: usize, d: f32, name: &str| -> Result<f32, String> {
+                    if args.len() > i { num(i, name) } else { Ok(d) }
+                };
+                let sweeps = args.get(2).copied() == Some("sweep");
+                let i = if sweeps { 4 } else { 2 };
+                let period = if sweeps {
+                    num(4, "period")?
+                } else {
+                    opt(2, 0.0, "period")?
+                };
+                let dx = if sweeps { num(3, "dx")? } else { 0.0 };
+                if sweeps && (dx == 0.0 || period <= 0.0) {
+                    return Err("shaft: `sweep <dx> <period>` needs a way and a time".into());
+                }
+                let on = (period / 2.0).max(super::daylight::MIN_ON);
+                ObjKind::Shaft {
+                    w: num(0, "width")?.clamp(1.0, 100.0),
+                    h: num(1, "height")?.clamp(1.0, 100.0),
+                    dx,
+                    period: period.max(0.0),
+                    phase: opt(i + 1, 0.0, "phase")?,
+                    on: if sweeps { 0.0 } else { opt(i + 2, on, "on")? },
+                }
+            }
+            "wakelamp" => {
+                use super::daylight::{BURN, BURN_RANGE};
+                let whole = |i: usize, name: &str| -> Result<i32, String> {
+                    let v = num(i, name)?;
+                    if v.fract() != 0.0 || v.abs() > 100.0 {
+                        return Err(format!("wakelamp: {name} must be a whole number of tiles"));
+                    }
+                    Ok(v as i32)
+                };
+                let burn = if args.len() > 4 {
+                    num(4, "burn")?
+                } else {
+                    BURN
+                };
+                if !(BURN_RANGE.0..=BURN_RANGE.1).contains(&burn) {
+                    return Err(format!(
+                        "wakelamp: burns for {} to {} s",
+                        BURN_RANGE.0, BURN_RANGE.1
+                    ));
+                }
+                ObjKind::Wakelamp {
+                    dx: whole(0, "dx")?,
+                    dy: whole(1, "dy")?,
+                    w: num(2, "width")?.clamp(1.0, 100.0),
+                    h: num(3, "height")?.clamp(1.0, 100.0),
+                    burn,
+                }
+            }
+            "dust" => ObjKind::Dust,
             "sounding" => ObjKind::Sounding,
             "trials" => ObjKind::TrialGate,
             "trial_bell" => ObjKind::TrialBell,
@@ -1063,10 +1144,12 @@ impl ZoneDef {
                             | ObjKind::Station(Station::Mirror | Station::Market | Station::Chest)
                             | ObjKind::TrialGate
                             | ObjKind::Lodge(_)
+                            | ObjKind::Shaft { .. }
+                            | ObjKind::Wakelamp { .. }
                     ) {
                         return Err(err(
                             "place: only `node`, `station`, `npc`, `mirror`, `market`, `friends_chest`, \
-                             `trials` and lodging objects"
+                             `trials`, `shaft`, `wakelamp` and lodging objects"
                                 .into(),
                         ));
                     }
@@ -1164,6 +1247,9 @@ impl ZoneDef {
                             ObjKind::Updraft { .. } => "updraft",
                             ObjKind::Tide { .. } => "tide",
                             ObjKind::Hollow { .. } => "hollow",
+                            ObjKind::Shaft { .. } => "shaft",
+                            ObjKind::Wakelamp { .. } => "wakelamp",
+                            ObjKind::Dust => "dust",
                             ObjKind::Sounding => "sounding",
                             ObjKind::TrialGate => "trials",
                             ObjKind::TrialBell => "bell",
@@ -1218,13 +1304,15 @@ impl ZoneDef {
             if x < 0 || y < 0 || x >= width || y >= height {
                 return Err(format!("place {x} {y}: outside the grid"));
             }
-            if z.cell(x, y) != Cell::Air
-                || z.exit_cells[(y * width + x) as usize] != 0
-                || z.objects.iter().any(|o| o.cell == (x, y))
-            {
+            // (A shaft is only light: it may begin in rock, or where something stands.)
+            let light = matches!(kind, ObjKind::Shaft { .. });
+            let free = z.cell(x, y) == Cell::Air
+                && z.exit_cells[(y * width + x) as usize] == 0
+                && !z.objects.iter().any(|o| o.cell == (x, y));
+            if !light && !free {
                 return Err(format!("place {x} {y}: not a free air cell"));
             }
-            if !z.standable(x, y + 1) {
+            if !light && !z.standable(x, y + 1) {
                 return Err(format!("place {x} {y}: nothing to stand on below"));
             }
             let tag = match kind {
@@ -1232,6 +1320,8 @@ impl ZoneDef {
                 ObjKind::Npc(_) => "npc",
                 ObjKind::TrialGate => "trials",
                 ObjKind::Lodge(o) => o.tag(),
+                ObjKind::Shaft { .. } => "shaft",
+                ObjKind::Wakelamp { .. } => "wakelamp",
                 _ => "station",
             };
             let n = counters.entry(tag).or_default();
@@ -1259,6 +1349,8 @@ impl ZoneDef {
                 ));
             }
         }
+
+        super::daylight::check(&z)?;
 
         for (d, cells) in &exit_cells {
             let (target_zone, target_exit) = exit_lines

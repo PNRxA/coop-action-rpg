@@ -107,7 +107,7 @@ impl PlayerAvatar {
 
         let mut base = self.base_mut();
         base.set_collision_layer(layers::PLAYERS);
-        base.set_collision_mask(layers::WORLD);
+        base.set_collision_mask(layers::WORLD | layers::DUST);
         base.set_floor_snap_length(4.0);
         base.add_child(&col);
         base.add_child(&rig);

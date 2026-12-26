@@ -66,7 +66,10 @@ impl ZoneSim {
         // Run ids are never used again: a room whose gates were opened or whose foes were woken or felled,
         // and no run to go on with, is one everybody gave up.
         self.stale = heard.is_none()
-            && (self.props.values().any(|v| *v != 0)
+            && (self
+                .props
+                .iter()
+                .any(|(id, v)| *v != 0 && !crate::daylight::is_lamp(id))
                 || (self.foes.values()).any(|f| f.alive() == f.brain.summon_only));
         let mut run = heard.unwrap_or_else(|| Run::new(room.kind, item));
         if !finite(run.item) {

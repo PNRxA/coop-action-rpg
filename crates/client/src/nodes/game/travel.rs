@@ -295,6 +295,8 @@ pub(super) struct ZoneFlow {
     /// Water around our player last tick, and who among the others was wet (splashes).
     pub(super) wet: Wet,
     pub(super) felt: Felt,
+    /// Sounds of the daylight already logged in this zone visit.
+    lit: HashSet<&'static str>,
     /// The shared clock of the last tick (tides, hollows, platforms).
     pub(super) clock: f64,
     route: Option<RouteBot>,
@@ -544,6 +546,7 @@ impl ZoneFlow {
             wind_logged: 0,
             wet: Wet::default(),
             felt: Felt::default(),
+            lit: HashSet::new(),
             clock: 0.0,
             route: args.route.map(|exits| RouteBot {
                 exits,
@@ -809,6 +812,7 @@ impl Game {
         s.zone.wind_logged = 0;
         s.zone.wet = Wet::default();
         s.zone.felt = Felt::default();
+        s.zone.lit.clear();
         // Hits, kill numbers, scaling, revive state belong to the zone we left.
         self.combat_zone_reset(s);
 
@@ -1157,6 +1161,12 @@ impl Game {
     pub(super) fn apply_shared_prop(&mut self, s: &mut Session, id: &str, state: u8) {
         if s.zone.told.len() < inbound::MAX_ENTRIES || s.zone.told.contains_key(id) {
             s.zone.told.insert(id.to_owned(), state);
+        }
+        if crate::logic::daylight::is_lamp(id) {
+            if let Some(p) = &mut s.zone.props {
+                p.lamp_hears(id, state);
+            }
+            return;
         }
         if self.sounding_prop(s, id, state) {
             return;
@@ -2198,6 +2208,16 @@ impl Game {
         };
         s.ranged.swept = shots;
         s.ranged.swept.clear();
+        // Which foes stand in a light: a blow on some of them is worth more there.
+        if let Some(d) = s.zone.props.as_ref().and_then(ZoneProps::daylight) {
+            for e in s.enemies.values_mut() {
+                let (at, was) = (e.bind().feet(), e.bind().brain().in_light);
+                let on = d.day.lights_up(at);
+                if on != was {
+                    e.bind_mut().set_in_light(on);
+                }
+            }
+        }
         s.zone.used = used;
         s.zone.prompt = prompt;
         // Galewell air currents (and a boss's inhale) move the player next tick.
@@ -2443,6 +2463,27 @@ impl Game {
                     godot_print!("[hollow] turned ({word}) in {}", s.zone.zone_id);
                 }
             }
+            PropEvent::Daylight { turn, pos } => {
+                use crate::logic::audio::ev;
+                use crate::nodes::daylight::Turn;
+                let sound = match turn {
+                    Turn::On => ev::LIGHT_ON,
+                    Turn::Going => ev::LIGHT_GOING,
+                    Turn::Woke => ev::LAMP_WAKE,
+                    Turn::Out => ev::LAMP_OUT,
+                    Turn::Capped => ev::LAMP_CAP,
+                    Turn::Struck(_) => return,
+                };
+                crate::nodes::audio::play_at(sound, pos);
+                // (Once per zone visit and kind: smoke tests watch for them.)
+                if s.zone.lit.insert(sound) {
+                    godot_print!("[light] {sound} in {}", s.zone.zone_id);
+                }
+            }
+            PropEvent::LampStruck { id, pos } => {
+                crate::nodes::audio::play_at(crate::logic::audio::ev::LAMP_CAP, pos);
+                s.send(ClientMsg::Event(GameEvent::HazardTriggered { id }));
+            }
             PropEvent::SoundingUsed { pos } => {
                 self.sounding_open(s, pos);
             }
@@ -2624,6 +2665,9 @@ impl Game {
             .chain(beacon)
         {
             l.push(t);
+        }
+        if let Some(d) = props.and_then(ZoneProps::daylight) {
+            d.sources().for_each(|t| l.push(t));
         }
         {
             let p = s.player.bind();

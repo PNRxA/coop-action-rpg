@@ -411,8 +411,12 @@ impl ZoneSim {
             deepest: &g.level.deepest,
             height: g.size.y,
         };
+        let light = Some(&self.lights.day).filter(|d| !d.is_empty());
         for (id, f) in &mut self.foes {
             let d = f.brain.def;
+            if let Some(l) = light {
+                f.brain.in_light = l.lights_up(f.body.feet);
+            }
             if d.is_part() {
                 // (It is where the giant has it: `giant.rs`.)
                 f.hold.tick(dt);
@@ -485,6 +489,7 @@ impl ZoneSim {
                 water: tide
                     .then(|| g.tides.iter().find_map(|t| t.risen_at(feet, clock)))
                     .flatten(),
+                light,
                 ..sight.sense
             };
             f.brain.windup_mul = windups;
@@ -518,6 +523,10 @@ impl ZoneSim {
                 BrainEvent::Summon { count } => self.foe_summons(id, count),
                 BrainEvent::Heal { range, pct } => self.foe_mends(id, range, pct),
                 BrainEvent::Call { range } => self.foe_calls(id, range),
+                BrainEvent::CapLamp { lamp, secs, blows } => {
+                    self.lamp_cap(usize::from(lamp), secs, blows);
+                }
+                BrainEvent::UncapLamp { lamp } => self.lamp_uncap(usize::from(lamp)),
                 BrainEvent::Respawned => {}
             }
         }

@@ -9,6 +9,7 @@ pub mod balance;
 pub mod body;
 pub mod content;
 pub mod coop;
+pub mod daylight;
 pub mod dusk;
 pub mod enemy_ai;
 pub mod foe;
