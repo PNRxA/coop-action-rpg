@@ -6,7 +6,8 @@ traded. Rules and numbers live in `crates/client/src/logic/named/` (tested witho
 
 ## Landing 1: named gear
 
-- **29 pieces** (ids 1701-1729; three more, 1730-1732, only in darker worlds): one weapon for each of the 14 classes, 15 pieces of armour (four hats, four coats, three
+- **29 pieces** (ids 1701-1729; three more, 1730-1732, only in darker worlds, and two, 1733 and 1734, from
+  [Old Fathom](OLD_FATHOM.md)): one weapon for each of the 14 classes, 15 pieces of armour (four hats, four coats, three
   pairs of legs, four capes). Each has **one effect** that changes how one fights, one line of flavour, a look of its
   own (also in the dressing room) and **one source**.
 - **5 sets** of three pieces of armour and two or three weapons, any one of which counts. Two pieces and four pieces
@@ -103,12 +104,25 @@ traded. Rules and numbers live in `crates/client/src/logic/named/` (tested witho
 | 1728 | Quick Goodbyes | bottom | Dash through a foe and you may dash again at once. | Kilnwraith |
 | 1729 | Stand-In | cape | When you are hit, a stand-in takes your place for 2 seconds and foes go for it. It needs 12 seconds to dress again. | The Ferrymaster |
 
-### Only in darker worlds
+### In no set
 
-These belong to no set.
+Only in darker worlds, and out of Old Fathom's beard.
 
 | Id | Piece | | Effect | Source |
 | --- | --- | --- | --- | --- |
 | 1730 | Candle Thief | head | When an elite falls near you, you take what made it one: its shell, haste or cover for 8 seconds, or its fire goes off among the others. | any act's boss, Dusk or darker |
 | 1731 | Long Shadow | cape | A blow of yours that fells a foe goes on: the next one within 5 tiles takes 60% of it. | any act's boss, Nightfall or darker |
 | 1732 | Yesterday's Coat | top | A blow that would cost you 25% of your health or more doesn't: you are where you stood 2 seconds ago. It needs 20 seconds for the next. | any act's boss, Moonless or darker |
+| 1733 | Deep Pockets | top | Shots you strike out of the air go into your pockets, up to 3. Your next charged blow gives them all back (60% each). | Old Fathom (one after the other, no dice) |
+| 1734 | Owed and Paid | cape | A third of every blow you take is only owed: it comes off over 6 seconds. Every blow you land in that time pays off a part of it. | Old Fathom (one after the other, no dice) |
+
+Notes on the last two:
+
+- **Deep Pockets**: a shot that is struck early enough still flies straight back at whoever sent it; the pockets take the others, also
+  what an arrow, a bolt or a light of ours meets in the air. Waves along the floor don't fit. The beads at the hip count
+  what is in there. Given back, each one flies at another foe within 17 tiles, the nearest first.
+- **Owed and Paid**: foes' blows only. A blow of ours pays 8% of the debt, at most four times a second, so a slow
+  weapon and a quick one come to much the same: about a tenth to a fifth less harm for whoever keeps striking, none for whoever
+  runs. What is owed never takes the last point of health, and taking the cape off settles nothing. The slips over the head
+  say how much it is.
+- They come from the [list of gifts](OLD_FATHOM.md#rewards): no odds, and no count for bad luck.

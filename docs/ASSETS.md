@@ -580,7 +580,7 @@ shot, bell, hazard; each its own picture and plate) and one row per direction, c
 
 ## Lodgings (`tools/artgen/lodgings_art.py`, `redraw/furnish_*.py`, `redraw/lodge_*.py`)
 
-`lodgings/furnishings.png`: an atlas of 94 furnishings drawn at their grid size (8 px cells), packed
+`lodgings/furnishings.png`: an atlas of 96 furnishings drawn at their grid size (8 px cells), packed
 in catalogue order; rectangles in `data/furnishings.json`. The catalogue is `lodgings_art.py`, the
 drawings are the `FURNISH` tables. Around them: `shell.png` (768x368: ceiling, walls and foundation
 over the zone's rock), `trim.png` (skirting, cornice, posts on the wallpaper), `walls.png` (six 32x32
