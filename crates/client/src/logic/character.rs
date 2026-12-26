@@ -152,6 +152,10 @@ pub struct Character {
     /// within save v5 (older saves load with none).
     #[serde(skip_serializing_if = "crate::logic::named::source::NamedSave::is_empty")]
     pub named: crate::logic::named::source::NamedSave,
+    /// Old Fathom: wins, fights settled, what it gave back. A defaulted field within save v5 (older
+    /// saves load with none).
+    #[serde(skip_serializing_if = "crate::logic::giant::GiantSave::is_empty")]
+    pub giant: crate::logic::giant::GiantSave,
     /// How dark this character's own world is, the one played alone (docs/DUSK.md).
     #[serde(skip_serializing_if = "usual")]
     pub dusk: u8,
@@ -223,6 +227,7 @@ impl Character {
             minis_owed: Vec::new(),
             toll_held: 0,
             named: crate::logic::named::source::NamedSave::default(),
+            giant: crate::logic::giant::GiantSave::default(),
             dusk: 0,
             deed: None,
             ledger: crate::logic::ledger::CharLog::default(),

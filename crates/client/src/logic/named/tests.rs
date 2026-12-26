@@ -115,7 +115,7 @@ fn every_piece_has_one_source_that_exists() {
             Source::Mini(k) => assert!(catalog().by_name(k).is_some_and(|d| d.is_mini()), "{k}"),
             Source::Rare(k) => assert!(catalog().by_name(k).is_some_and(|d| d.is_rare()), "{k}"),
             Source::Zone(z) => assert!(balance().zone_levels.contains_key(z), "{z}"),
-            Source::Trials | Source::Sounding => {}
+            Source::Trials | Source::Sounding | Source::Giant => {}
             Source::Dusk(n) => assert!((1..=crate::logic::dusk::DARKEST).contains(&n)),
         }
         // (The rumour gives neither the piece nor its name away.)
@@ -125,7 +125,9 @@ fn every_piece_has_one_source_that_exists() {
 
 #[test]
 fn bad_luck_ends_and_brings_what_one_has_not() {
-    for src in SOURCES.map(|s| s.1) {
+    // (Old Fathom throws no dice.)
+    let luck = SOURCES.iter().map(|s| s.1).filter(|s| *s != Source::Giant);
+    for src in luck {
         let o = src.odds();
         // The worst dice there are: never lucky.
         let mut save = NamedSave::default();
@@ -507,7 +509,10 @@ fn the_docs_list_them_all() {
                     s.about()
                 );
             }
-            None => table += "\n### Only in darker worlds\n\nThese belong to no set.\n\n",
+            None => {
+                table +=
+                    "\n### In no set\n\nOnly in darker worlds, and out of Old Fathom's beard.\n\n";
+            }
         }
         table += "| Id | Piece | | Effect | Source |\n| --- | --- | --- | --- | --- |\n";
         for p in pieces().iter().filter(|p| p.set == s) {
@@ -523,6 +528,7 @@ fn the_docs_list_them_all() {
                 Source::Zone(z) => format!("foes of `{z}`"),
                 Source::Trials => "Lantern Trials".into(),
                 Source::Sounding => "the Sounding".into(),
+                Source::Giant => "Old Fathom (one after the other, no dice)".into(),
                 Source::Dusk(n) => {
                     format!(
                         "any act's boss, {} or darker",
@@ -560,4 +566,104 @@ fn one_light_pays_at_a_time_and_door_and_boots_go_together() {
     assert!(f.cued(), "after a while again");
     assert!(f.door(&w, V2::new(0.0, 100.0), false).is_some());
     assert!(f.tick(&w, body(100.0, true), 0.02).thump);
+}
+
+#[test]
+fn deep_pockets_hold_three_and_give_them_back_at_once() {
+    let w = worn(&[Power::DeepPockets]);
+    let mut f = Fighter::new();
+    assert!(!f.pocket(&Worn::default(), 4));
+    for kind in 1..=fight::POCKETS as u8 {
+        assert!(f.pocket(&w, kind));
+    }
+    assert!(!f.pocket(&w, 9), "full");
+    assert_eq!(f.pocketed(), fight::POCKETS);
+    // Through a door they stay where they are.
+    f.new_zone();
+    assert_eq!(f.turn_out(&w), [1, 2, 3]);
+    assert!(f.turn_out(&w).is_empty() && f.pocketed() == 0);
+    // Taken off, they are gone.
+    f.pocket(&w, 1);
+    assert!(f.turn_out(&Worn::default()).is_empty() && f.pocketed() == 0);
+}
+
+/// What comes off, tick by tick, of blows of `hurt` every `every` seconds with ours at `rate` a second.
+fn off(hurt: i32, every: f32, rate: f32, secs: f32) -> (i32, i32) {
+    let w = worn(&[Power::OwedAndPaid]);
+    let mut f = Fighter::new();
+    let (mut blow_t, mut hit_t, mut full, mut felt) = (0.0, 0.0, 0, 0);
+    for _ in 0..(secs / DT) as u32 {
+        blow_t += DT;
+        hit_t += DT;
+        if blow_t >= every {
+            blow_t = 0.0;
+            let owed = Fighter::only_owed(&w, hurt);
+            f.owe(owed);
+            full += hurt;
+            felt += hurt - owed;
+        }
+        if rate > 0.0 && hit_t >= 1.0 / rate {
+            hit_t = 0.0;
+            f.blow(&w, blow());
+        }
+        f.tick(&w, body(0.0, true), DT);
+        felt += f.collect(10_000, DT);
+    }
+    for _ in 0..600 {
+        felt += f.collect(10_000, DT);
+    }
+    (full, felt)
+}
+
+#[test]
+fn what_is_owed_comes_off_in_six_seconds_unless_it_is_paid() {
+    let w = worn(&[Power::OwedAndPaid]);
+    assert_eq!(Fighter::only_owed(&w, 90), 30);
+    assert_eq!(Fighter::only_owed(&Worn::default(), 90), 0);
+    // Whoever strikes nobody pays all of it.
+    let mut f = Fighter::new();
+    f.owe(30);
+    let (mut sum, mut last) = (0, 0.0);
+    for n in 0..600 {
+        let due = f.collect(500, DT);
+        sum += due;
+        if due > 0 {
+            last = n as f32 * DT;
+        }
+    }
+    assert_eq!(sum, 30);
+    assert!(
+        (fight::OWED_SECS - 0.6..=fight::OWED_SECS + 0.2).contains(&last),
+        "{last}"
+    );
+    assert_eq!(f.owes(), 0);
+    let (full, felt) = off(90, 3.0, 0.0, 60.0);
+    assert_eq!(full, felt);
+    // Whoever does saves a tenth or a little more: sideways of a piece that wards, with any weapon.
+    for rate in [1.0, 2.0, 3.0, 12.0] {
+        let (full, felt) = off(90, 3.0, rate, 60.0);
+        let saved = 1.0 - felt as f32 / full as f32;
+        eprintln!("{rate} blows a second: {:.0}% less", saved * 100.0);
+        assert!((0.08..=0.22).contains(&saved), "{rate}: {saved:.2}");
+    }
+}
+
+#[test]
+fn nobody_falls_to_a_debt() {
+    let mut f = Fighter::new();
+    f.owe(300);
+    let mut hp = 40;
+    for _ in 0..600 {
+        hp -= f.collect(hp, DT);
+    }
+    assert_eq!(hp, 1);
+    // Whoever is down owes nothing any more.
+    f.owe(300);
+    f.collect(0, DT);
+    assert_eq!(f.owes(), 0);
+    // It goes on without the cape, and through a door.
+    f.owe(60);
+    f.new_zone();
+    let bare: i32 = (0..600).map(|_| f.collect(900, DT)).sum();
+    assert_eq!(bare, 60);
 }
