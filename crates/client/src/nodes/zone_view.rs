@@ -15,7 +15,7 @@ use godot::prelude::*;
 use super::layers;
 use super::sheet_sprite::texture;
 use crate::logic::autotile::{NEIGHBOURS, RunPiece, TileCatalog, cell_hash, neighbour_mask};
-use crate::logic::detail::{DetailInput, plan};
+use crate::logic::detail::{DetailInput, DetailPlan, plan};
 use crate::logic::zone::{Biome, Cell, ObjKind, ZoneDef};
 
 /// Draw order inside the world.
@@ -192,6 +192,33 @@ fn tile_layer(bt: &BiomeTiles, name: &str, z_index: i32, collision: bool) -> Gd<
     l
 }
 
+/// The material that lets the back wall go out softly.
+fn backwall_material(zone: &ZoneDef, p: &DetailPlan) -> Option<Gd<godot::classes::ShaderMaterial>> {
+    use godot::classes::{Image, ImageTexture, image::Format};
+    let (w, h) = (zone.width + 2 * MARGIN_X, zone.height + 2 * MARGIN_Y);
+    // (Rock is solid: read smoothly, the wall is so up to its edge.)
+    let mut bytes: Vec<u8> = (0..w * h * 4)
+        .map(|i| (i % (2 * w) / 2 - MARGIN_X, i / (2 * w) / 2 - MARGIN_Y))
+        .map(|(x, y)| if zone.looks_solid(x, y) { 255 } else { 0 })
+        .collect();
+    for (((x, y), _), quarters) in p.backwall.iter().zip(&p.fade) {
+        let (cx, cy) = (2 * (x + MARGIN_X), 2 * (y + MARGIN_Y));
+        for (i, q) in quarters.iter().enumerate() {
+            let (qx, qy) = (i as i32 % 2, i as i32 / 2);
+            bytes[((cy + qy) * 2 * w + cx + qx) as usize] = *q;
+        }
+    }
+    let bytes = PackedByteArray::from(bytes.as_slice());
+    let i = Image::create_from_data(2 * w, 2 * h, false, Format::R8, &bytes)?;
+    let t = ImageTexture::create_from_image(&i)?;
+    let mut m = super::fx::shader_material("res://shaders/backwall.gdshader");
+    let px = |x: i32, y: i32| Vector2::new(x as f32, y as f32) * crate::logic::zone::TILE;
+    m.set_shader_parameter("fade", &t.to_variant());
+    m.set_shader_parameter("from", &px(-MARGIN_X, -MARGIN_Y).to_variant());
+    m.set_shader_parameter("size", &px(w, h).to_variant());
+    Some(m)
+}
+
 /// The tile layers of a zone, added under `parent`. Returns the secret-wall layers (one per
 /// connected group of `hidden` cells) with their cells, for [`SecretWalls`].
 pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls {
@@ -266,6 +293,8 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls 
     let open = |x: i32, y: i32| {
         zone.view_cell(x, y) == Cell::Air && !zone.hidden(x, y) && zone.exit_at(x, y).is_none()
     };
+    // (The back wall goes on behind a ledge.)
+    let behind = |x: i32, y: i32| open(x, y) || zone.view_cell(x, y) == Cell::OneWay;
     // (`decor none` zones, like a lodging's room, get no floor accents either.)
     let floor_free = |x: i32, y: i32| {
         zone.auto_decor
@@ -286,7 +315,7 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls 
             x1: zone.width + MARGIN_X,
             y1: zone.height + MARGIN_Y,
             rock: &looks_solid,
-            open: &open,
+            open: &behind,
             floor_free: &floor_free,
             inlay_area: [0, 0, zone.width, zone.height],
         },
@@ -304,6 +333,9 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls 
     }
     for ((x, y), a) in &p.backwall {
         set(&mut backwall, *x, *y, *a);
+    }
+    if let Some(m) = backwall_material(zone, &p) {
+        backwall.set_material(&m);
     }
     for ((x, y), a) in &p.foreground {
         set(&mut front, *x, *y, *a);

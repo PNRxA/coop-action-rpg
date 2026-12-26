@@ -54,6 +54,7 @@ view allows: the full-size ones stay at 100 %, small dialogs (pause, trial bell,
 | Ambient effects (biome motes, light flicker) | off | on | on |
 | Rock detail (shading, buried features, back walls, floor accents) | off | on | on |
 | Atmosphere (mist, light shafts, shade between the lamps, drifting shapes, swaying plants) | Off | Reduced | Full |
+| Weather (rain, spores, ash, rolling mist, glass dust, draughts) | Off | Light | Full |
 
 Changing any one makes the preset *Custom*. All apply live (lights and ambient particles on the
 next frame, the backdrop and rock detail by hiding their layers, particles on the next burst).
@@ -68,6 +69,10 @@ In effect (`prefs::atmosphere()`) it is Off without lighting and at most Reduced
 without ambient effects or with the calm picture all of it stands still (`prefs::atmosphere_moves()`).
 Its default is the value the presets have with the lighting in use. In a file from before it, it is that of the preset.
 The same setting is on the Access page.
+
+**Weather** ([WEATHER_AND_PHOTOS.md](WEATHER_AND_PHOTOS.md)). Light: single drops and flakes and a tint. Off: none, and silent. In effect
+(`prefs::weather()`) it is Off without atmosphere and at most Light with a reduced one; what falls or drifts goes with ambient effects and the
+calm picture, tint and sound stay. A file from before it has its preset's, or Off where the atmosphere was off. Also on the Access page.
 
 ## Gameplay (`gameplay`)
 
@@ -111,14 +116,14 @@ once). All of it is body text. Seeing has a small scene (you, a foe, spikes) wit
 dimming and the marker, Hearing a caption, Reading a message that stays as long as messages do.
 
 Saved in `access`, but for: text size and UI scale (`video`), status colours, revive, shake, flashes
-and hit-stop (`gameplay`), atmosphere (`graphics`). Options that are on another page too (UI scale on Video; shake, flashes,
-hit-stop on Gameplay; atmosphere on Graphics; the layouts on Controls) are the same setting shown twice.
+and hit-stop (`gameplay`), atmosphere and weather (`graphics`). Options that are on another page too (UI scale on Video; shake, flashes,
+hit-stop on Gameplay; atmosphere and weather on Graphics; the layouts on Controls) are the same setting shown twice.
 
 ### Quick start
 
 | Preset | Turns on |
 | --- | --- |
-| Easier to see | High contrast, text size Large, blue / orange, outlines (you white, foes orange, hazards magenta), background 50 % darker, atmosphere Off (its shade hides people and foes too), the marker |
+| Easier to see | High contrast, text size Large, blue / orange, outlines (you white, foes orange, hazards magenta), background 50 % darker, atmosphere Off (its shade hides people and foes too), weather Off, the marker |
 | Playing without sound | Captions for all, sounds as signs |
 | Easier to read | Text size Large, plain typeface, messages 200 % |
 | Read to me | Read aloud, messages 200 % |
@@ -143,6 +148,7 @@ what another preset that is on wants too. "Reset page" on Quick start puts back 
 | Outline: you, foes, hazards | Off / White / Yellow / Cyan / Magenta / Orange / Green | A line around each. |
 | Dim the background | 0 / 25 / 50 / 75 % | The scenery behind the ground. |
 | Atmosphere | Full / Reduced / Off | As on [Graphics](#graphics-graphics-plus-videolighting). Here because mist and shade cover what one looks for; what moves in it goes with *Calm picture*. |
+| Weather | Full / Light / Off | As on Graphics: what falls and drifts before one's eyes, and its sound. |
 | Show where I am | Off / On | An arrow over your character. |
 | **Hearing** | | |
 | Sound captions | Off / Important / All | Up to three lines that say who, what and where from the player (`[Stonehorn: charge, left]`), 3 s times *Messages stay*. Important: bosses, bells, calls, events, low health. All: also ordinary foes' wind-ups, shots from out of sight, hazards, finds, doors, the checks of the trades, and one line when somebody near starts to play an instrument (`[music: a whistle, left]`; again only after 20 s of silence or with another instrument). The same cue counts up (`x2`); a full strip drops the least important. It goes where the HUD leaves room, never in the middle of the view, and over the menus in co-op. Which sounds: `logic/sounds.rs` ([ASSETS.md](ASSETS.md#what-sounds-tell)). |

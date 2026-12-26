@@ -1,0 +1,15 @@
+# Smoke stage "weather": the option through all its values in play; each is in effect at once.
+wait 1.0
+option weather       # Full -> Off
+wait 1.0
+log off now
+option weather       # -> Light
+wait 1.5
+log light now
+option weather       # -> Full
+wait 0.5
+option weather       # -> Off
+option weather       # -> Light, and it stays that
+wait 0.5
+log end
+quit
