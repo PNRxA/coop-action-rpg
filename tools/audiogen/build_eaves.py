@@ -334,7 +334,7 @@ WHEN = {
     "keeper_wake": "the fight begins", "keeper_sweep": "Sweep, from the start of the wind-up; the broom at 0.70 s",
     "keeper_beat": "Beat, from the start of the wind-up; down at 0.85 s", "keeper_cap": "Reach, wind-up from its start; rises for 1.0 s, then lamp_cap",
     "keeper_sheet_up": "Cover, wind-up from its start; full at 2.0 s, holds to 2.6 s (phase 3: cut it off with the fall)", "keeper_sheet_fall": "Cover, the sheet lands",
-    "keeper_shake": "Shake, from its start for each mothball; it flies at 0.50 s", "keeper_clean": "Spring Clean, from the start of the wind-up; off at 0.55 s, 2.4 s in all",
+    "keeper_shake": "Shake, from its start for each mothball; it flies at 0.50 s", "keeper_clean": "Spring Clean, from the start of the wind-up; off at 0.55 s, 2.3 s in all",
     "keeper_unveil": "phase 3: the sheet comes off", "keeper_death": "the end of the fight",
     "bellpull_wake": "wakes", "bellpull_own": "move c, from the start of the wind-up; the fringe flies from 0.80 to 1.7 s", "bellpull_rung": "pulled down the third time: the bell answers at 0.34 s", "wingchair_wake": "wakes",
     "wingchair_own": "move c, from the start of the wind-up; off at 0.80 s, the wings shut at 1.0 s", "housemartlet_wake": "wakes", "housemartlet_own": "move c, from the start of the wind-up: into its nest", "housemartlet_drop": "struck out of the air, or its nest scattered",

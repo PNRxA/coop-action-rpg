@@ -5852,7 +5852,7 @@
    "format": "wav pcm16 mono 44.1kHz",
    "loop": false,
    "event": "keeper_clean",
-   "when": "Spring Clean, from the start of the wind-up; off at 0.55 s, 2.4 s in all",
+   "when": "Spring Clean, from the start of the wind-up; off at 0.55 s, 2.3 s in all",
    "made_from": "takes, other sounds and synthesis, by tools/audiogen/build_eaves.py"
   },
   {
