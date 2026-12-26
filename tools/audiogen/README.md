@@ -10,6 +10,10 @@
   Don't run `process.sh` on these either.
 - `fathom_theme.py` — composes and plays Old Fathom's theme `boss_fathom.ogg` in code (about a minute and a half) and writes its
   manifest entry; `--stems DIR` writes each group of players by itself. No service involved. Change the theme here, never in the OGG.
+- `build_eaves.py [names...]` — the same for everything of the Eaves (act 7: lights, foes, the Caretaker, mini-bosses, rare foes,
+  wooden footsteps, `ambience_eaves_loop`), and writes their manifest entries. Don't run `process.sh` on these either.
+- `eaves_theme.py` — composes and plays the Eaves' theme `exploration_eaves.ogg` in code (under a minute), with the strings and the
+  room of `fathom_theme.py`; `--stems DIR` as there. No service involved. Its toy piano, saw and clock also play in `build_eaves.py`.
 - `music_prompts.json`, `music.py <name>`, `process_music.sh` — same for music (`/v1/music`, music_v1, instrumental) into `godot/assets/audio/music/` (-16 LUFS OGG).
 - `measure.py` — objective checks against per-category targets: duration, peak, loudness (LUFS / RMS), leading silence, loop seams (sample jump and level change at the loop point; music as the game loops it: its 0.6 s crossfade from `suggested_loop_end_s` into `loop_start_s`, failing if the level dips more than 4 dB below the track's own dips). `--fix` trims leading silence, crossfades bad loop seams and pulls over-full-scale peaks to -1 dBFS (keeping the format and bit rate). `python3 -m unittest tools/audiogen/test_measure.py` fails on any outlier not listed in `ACCEPTED`.
 - `check.py` — mechanical sanity stats (format, duration, peak/RMS, active fraction, spectral centroid). Not a substitute for listening.
@@ -59,9 +63,17 @@ blows are one sandbag at several speeds. All of it is low, so it is driven until
 `fathom_theme.py` mixes into a ring as long as the piece, echo included, and the game's loop goes round it once. The level of each
 group and the resonances of each instrument are tables at the end of the file.
 
+The Eaves' sounds (act 7) come from fifteen short takes (`parts/eaves_*` in `prompts.json`: a beam's creak, a sheet, a broom, keys, a
+stool, castors, pins, a drawer, a bird, buttons, steps, a sigh, a quiet loft; 346 credits with one retake), sounds the game had, and
+synthesis: tin, iron bells, clockwork, dust and the toy piano are made of numbers. Wind-ups rise by a ramp in level and pitch, or by
+ticks that come closer together, until the moment of the blow. `WHEN` in `build_eaves.py`, and `when` in the manifest, say what
+moment each file is for and at which second its blow falls. `keeper_unveil` plays the first four notes of `exploration_eaves`,
+`keeper_death` ends on its D. `ambience_eaves_loop` is a ring from the start: made-up air under a take of a quiet loft, without
+its rumble, and creaks far off. `boss_caretaker` was generated (62 s for 939 credits, about 15 a second); its loop is 56 bars.
+
 Auth: the scripts send no API key. In the Claude Code cloud environment the network proxy injects it.
 Elsewhere the caller must supply an `xi-api-key` header — set `ELEVENLABS_API_KEY` and the scripts send it.
 Never commit a key.
 
-Licensing: all audio here except the playable instruments and Old Fathom's theme (our own synthesis) was generated with ElevenLabs on a paid plan (Starter), which grants commercial-use rights per ElevenLabs' terms at generation time. Prompts name no existing game, soundtrack or artist.
+Licensing: all audio here except the playable instruments and the themes of Old Fathom and the Eaves (our own synthesis) was generated with ElevenLabs on a paid plan (Starter), which grants commercial-use rights per ElevenLabs' terms at generation time. Prompts name no existing game, soundtrack or artist.
 Generation is non-deterministic: rerunning a name produces a new take, not the same file.

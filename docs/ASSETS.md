@@ -564,6 +564,12 @@ Old Fathom ([OLD_FATHOM.md](OLD_FATHOM.md); 34 files in `enemies/`, 33 events; 4
 and spectrograms, not auditioned; layered by `tools/audiogen/build_fathom.py`): `fathom_*` for the giant, its winches and the
 Low Lamp, `ravel_hop` / `ravel_undone` / `ravel_idle`. `fathom_winch` is a loop of 1.2 s (`edit/loop_mode=2`), `fathom_drum` has two takes.
 Its theme `boss_fathom` (`Track::Fathom`) is composed and synthesised in code, by `tools/audiogen/fathom_theme.py`.
+The Eaves ([EAVES.md](EAVES.md); 62 files, 60 events; 1,285 ElevenLabs credits, 939 of them the boss's theme; measured with `measure.py` and
+spectrograms, not auditioned; built by `tools/audiogen/build_eaves.py`): `world/` `light_on`, `light_going`, `lamp_*`, `ambience_eaves_loop`; `player/`
+`footstep_wood` (3); `enemies/` the six foes, `keeper_*` (the Caretaker), the mini-bosses and rare foes as above, and
+`bellpull_rung`, `housemartlet_drop`, `halfpast_tock`. The manifest's `when` says what moment each is for and when its blow falls
+(`keeper_sweep` 0.70 s, `keeper_beat` 0.85 s, `keeper_shake` 0.50 s, `keeper_clean` 0.55 s, `douser_drop` 0.55 s). Music `boss_caretaker` (generated) and
+`exploration_eaves` (composed and synthesised in code, `tools/audiogen/eaves_theme.py`).
 The director picks music and ambience by the zone's
 biome (`audio::biome`), crossfading both; footsteps follow the surface under the player (town
 paving in the hub, planks/grating on one-way platforms, else the biome's ground). The `Audio` autoload reads the SFX manifest at startup and
