@@ -444,8 +444,8 @@ gd() {
   "$GODOT" --headless "${pace[@]}" "${PROJ[@]}" "$@" "${ev[@]}"
 }
 fail() { echo "FAIL: $*" >"$D/.fail"; exit 1; }
-# (A window on a machine without a sound card or a tablet says so.)
-no_errors_window() { ! grep -E "ERROR|panicked|SCRIPT ERROR" "$1" | grep -v 'Condition "status < 0" is true'; }
+# (A game with a window says so on a machine without a sound card or a voice.)
+no_errors_window() { ! grep -E "ERROR|panicked|SCRIPT ERROR" "$1" | grep -v 'Condition "status < 0" is true\|Parameter "synth" is null'; }
 no_errors() { ! grep -E "ERROR|panicked|SCRIPT ERROR" "$1"; }
 # Kill lines "[combat] kill e=E n=N by=#P max=M auth=zone" -> fails on duplicated or skipped kill
 # numbers for any entity (lost/duplicated kills). Entity ids restart in every zone, so a client

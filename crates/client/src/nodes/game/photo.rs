@@ -8,7 +8,7 @@
 //!
 //! Test hooks: `--photo-dir=DIR`; `[photo] before` and `[photo] after` say how things stood.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use coop_protocol::AnimState;
@@ -68,7 +68,7 @@ struct Open {
     keys: [Keys; 2],
     epoch: u32,
     /// Inputs that were down in the last tick.
-    was: BTreeMap<String, bool>,
+    was: HashSet<Bind>,
     repeat: [Repeat; 4],
     /// Put back when it closes: the layers put away, where the camera was, the pose.
     layers: Vec<Gd<CanvasLayer>>,
@@ -147,16 +147,13 @@ impl Open {
 
     fn pressed(&self, l: &[Bind]) -> bool {
         l.iter()
-            .any(|b| hands::is_down(*b) && !self.was.get(&b.label()).copied().unwrap_or(false))
+            .any(|b| hands::is_down(*b) && !self.was.contains(b))
     }
 
     /// Notes what is down now, so that a press counts once.
     fn note_keys(&mut self) {
-        for k in &self.keys {
-            for (b, _) in k.all() {
-                self.was.insert(b.label(), hands::is_down(b));
-            }
-        }
+        let all = self.keys.iter().flat_map(Keys::all).map(|(b, _)| b);
+        self.was = all.filter(|b| hands::is_down(*b)).collect();
     }
 }
 
@@ -334,7 +331,7 @@ impl Game {
             then: self.photo_watch(s),
             keys,
             epoch: prefs::epoch(),
-            was: BTreeMap::new(),
+            was: HashSet::new(),
             repeat: Default::default(),
             layers: Vec::new(),
             view,
@@ -455,13 +452,11 @@ impl Game {
             Ok(f) => {
                 godot_print!("[photo] saved {} in {}", f.name(), f.place.id());
                 let place = f.place.label();
+                // (Its name is as long as a line; the folder shows it.)
                 let text = if f.fell_back {
-                    format!(
-                        "Your pictures folder didn't take it. Saved in {place}: {}",
-                        f.name()
-                    )
+                    format!("The pictures folder didn't take it. Saved in {place}")
                 } else {
-                    format!("Saved in {place}: {}", f.name())
+                    format!("Saved in {place}")
                 };
                 self.photo.last = Some(f);
                 text
@@ -864,10 +859,7 @@ impl Game {
             find(Row::Weather, "Drifting spores", &mut o.choice, &t);
             find(Row::Pose, "Dance", &mut o.choice, &t);
             find(Row::Frame, "Lantern corners", &mut o.choice, &t);
-            o.note = format!(
-                "Saved in Pictures / Lanterns Below: {}",
-                crate::logic::photo::file::name("2026-10-28T20:28:58", 2)
-            );
+            o.note = "Saved in Pictures / Lanterns Below".into();
             o.row = Row::Pose;
         }
         self.photo_show(&mut s, 0.0);
