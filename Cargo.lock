@@ -481,7 +481,7 @@ dependencies = [
 
 [[package]]
 name = "coop-client"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "anyhow",
  "coop-protocol",
@@ -506,7 +506,7 @@ dependencies = [
 
 [[package]]
 name = "coop-protocol"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "ed25519-dalek",
  "getrandom 0.4.4",
@@ -521,7 +521,7 @@ dependencies = [
 
 [[package]]
 name = "coop-server"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -542,7 +542,7 @@ dependencies = [
 
 [[package]]
 name = "coop-sim"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "coop-protocol",
  "serde",
