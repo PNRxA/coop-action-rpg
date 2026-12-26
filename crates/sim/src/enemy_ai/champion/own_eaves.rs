@@ -514,7 +514,7 @@ const ROD: f32 = 190.0;
 const WIDEST: i32 = 150;
 const NARROWEST: i32 = 56;
 /// It gets into its swing, and out of it, this fast (px of width a second).
-const GROWS: f32 = 90.0;
+const GROWS: f32 = 130.0;
 /// Moving slower than its fastest by this much it hurts nobody.
 const FAST: f32 = 0.45;
 const FACE: [f32; 4] = [-16.0, -36.0, 32.0, 34.0];
@@ -579,7 +579,9 @@ impl Halves {
             .map(|i| (usize::from(b.w) + i) % moves.len())
             .find(|i| {
                 let m = &moves[*i];
-                b.mini.ready[*i] <= 0.0
+                // (With nobody else to get at it swings at them again sooner.)
+                let again = m.pattern == Pattern::Own && b.t > 1.5;
+                (b.mini.ready[*i] <= 0.0 || again)
                     && match m.pattern {
                         Pattern::Nova => {
                             (t - V2::new(0.0, 13.0) - middle(b, end)).length() < m.radius + 12.0
@@ -666,6 +668,10 @@ impl Hooks for Halves {
             }
             _ => {
                 b.mode = Mode::Chase;
+                if b.mini.a < full * 0.9 {
+                    // (Getting into its swing: nobody is out of its reach yet.)
+                    b.t = 0.0;
+                }
                 // It turns next at the wall it is on its way to, and there its blow falls.
                 let end = at(along(s.clock + f64::from(left)).signum(), full);
                 if b.cd <= 0.0
