@@ -202,7 +202,7 @@ Sides: `spring_cleaning` (Nan, combat with swathes), `odd_buttons` (Whisk, Scrou
 | Tier VII **Daybright**: melee | 1481-1488 (short blade, long blade, maul, pike, dagger, hatchet, staff, scythe) |
 | ranged, magic | 1489 bow, 1490 arbalest, 1491 sling; 1492 wisplamp, 1493 spindle, 1494 censer; looks 95-100 |
 | armour | 1551 hood, 1552 coat, 1553 leggings, 1554 cloak |
-| Relics (item = 700 + num) | 60 Wake Taper (longer burning lamps you lit, damage in a light), 61 Dust Cloth, 62 Pin Cushion, 63 Bellman's Beat, 64 Landing Light, 65 Night-Light (boss); mini-bosses' 66 and up, their gear 1617 and up |
+| Relics (item = 700 + num) | 60 Wake Taper (more damage while standing in a light; how long a lamp burns is the zone's, the same for all), 61 Dust Cloth, 62 Pin Cushion, 63 Bellman's Beat, 64 Landing Light, 65 Night-Light (boss); mini-bosses' 66 and up, their gear 1617 and up |
 | Companions | 24 `tuffet` Tuffet (a footstool that follows; Whisk's `odd_buttons`), 25 `nightlight` Glim (a night-light on two feet; boss) |
 | Looks | set `housekeeper`: headgear 58, top 57, bottom 36, cape 41, hip 21; set `caretaker` (boss): headgear 59, top 58, cape 42, face_acc 21 (`redraw/doll_eaves.py`; Daybright's armour shows the housekeeper's: 58, 57, 36, 41) |
 | Story dye | `first_morning` First Morning, rgb 226 208 238, from `still_in_use`: hyacinth with the morning on it (a dye is one colour, and plain butter would be Tallowlight again) |

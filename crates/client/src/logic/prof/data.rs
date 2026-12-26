@@ -178,6 +178,12 @@ pub struct ConsumableDef {
     pub power: i32,
     #[serde(default)]
     pub radius: f32,
+    /// Bombs: pins that fly out of the burst (`buffs::pins_fly`), and what each does (percent of
+    /// Attack).
+    #[serde(default)]
+    pub pins: u32,
+    #[serde(default)]
+    pub pin_power: i32,
     /// Notes: the recipe id they teach.
     #[serde(default)]
     pub recipe: String,
@@ -384,8 +390,8 @@ pub struct ProfCatalog {
     defs: Vec<ItemDef>,
 }
 
-/// Highest node tier (9: the Plumbless).
-pub const MAX_TIER: u8 = 9;
+/// Highest node tier (10: the Eaves).
+pub const MAX_TIER: u8 = 10;
 
 fn leak(s: &str) -> &'static str {
     Box::leak(s.to_owned().into_boxed_str())
@@ -733,6 +739,12 @@ pub fn consumable_tooltip(id: DefId, fine: bool) -> Vec<(String, crate::logic::i
                 format!("{}% Attack + {} in an area", c.power, c.status),
                 Tone::Good,
             ));
+            if c.pins > 0 {
+                out.push((
+                    format!("{} pins, {}% Attack each", c.pins, c.pin_power),
+                    Tone::Good,
+                ));
+            }
         }
         _ => {}
     }

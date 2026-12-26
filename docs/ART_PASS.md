@@ -417,19 +417,19 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| cape | 40 variants x 128 frames | **done** | doll |
+| cape | 42 variants x 128 frames | **done** | doll |
 | hair_back | 15 variants x 128 frames | **done** | doll |
 | body | 10 variants x 128 frames | **done** | doll |
-| bottom | 35 variants x 128 frames | **done** | doll |
-| top | 56 variants x 128 frames | **done** | doll |
-| hip | 20 variants x 128 frames | **done** | doll |
+| bottom | 36 variants x 128 frames | **done** | doll |
+| top | 58 variants x 128 frames | **done** | doll |
+| hip | 21 variants x 128 frames | **done** | doll |
 | face | 21 variants x 128 frames | **done** | doll |
 | mouth | 20 variants x 128 frames | **done** | doll |
 | brows | 10 variants x 128 frames | **done** | doll |
-| face_acc | 20 variants x 128 frames | **done** | doll |
+| face_acc | 21 variants x 128 frames | **done** | doll |
 | hair | 34 variants x 128 frames | **done** | doll |
-| headgear | 57 variants x 128 frames | **done** | doll |
-| weapon | 94 variants x 128 frames | **done** | doll |
+| headgear | 59 variants x 128 frames | **done** | doll |
+| weapon | 100 variants x 128 frames | **done** | doll |
 | ui/cosmetics thumbs (derived) | 302 cells | **done** | doll |
 
 ### Icons
@@ -443,8 +443,8 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | cape_* | 5 cells | **done** | icons |
 | coin | 1 cells | **done** | icons |
 | potion_* | 5 cells | **done** | icons |
-| mat_* | 44 cells | **done** | icons |
-| ore_* | 6 cells | **done** | icons |
+| mat_* | 53 cells | **done** | icons |
+| ore_* | 7 cells | **done** | icons |
 | gem_* | 4 cells | **done** | icons |
 | drop_* | 5 cells | **done** | icons |
 | key_* | 3 cells | **done** | icons |
@@ -453,21 +453,21 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | dye_vial | 1 cells | **done** | icons |
 | ability_* | 15 cells | **done** | icons |
 | status_* | 7 cells | **done** | icons |
-| relic_* | 59 cells | **done** | icons |
+| relic_* | 67 cells | **done** | icons |
 | lorestone | 1 cells | **done** | icons |
 | unlock_* | 2 cells | **done** | icons |
 | skill_* | 30 cells | **done** | icons |
 | node_* | 25 cells | **done** | icons |
-| herb_* | 9 cells | **done** | icons |
-| fish_* | 11 cells | **done** | icons |
-| bar_* | 7 cells | **done** | icons |
-| meal_* | 14 cells | **done** | icons |
-| feast_* | 5 cells | **done** | icons |
-| tonic_* | 4 cells | **done** | icons |
+| herb_* | 10 cells | **done** | icons |
+| fish_* | 13 cells | **done** | icons |
+| bar_* | 8 cells | **done** | icons |
+| meal_* | 16 cells | **done** | icons |
+| feast_* | 6 cells | **done** | icons |
+| tonic_* | 5 cells | **done** | icons |
 | coat_* | 3 cells | **done** | icons |
-| bomb_* | 6 cells | **done** | icons |
+| bomb_* | 7 cells | **done** | icons |
 | recipe_note | 1 cells | **done** | icons |
-| gear_* | 86 cells | **done** | icons |
+| gear_* | 107 cells | **done** | icons |
 | glint | 1 cells | **done** | icons |
 | set_* | 5 cells | **done** | icons |
 
