@@ -349,7 +349,7 @@ fn sheet_for(kind: &ObjKind) -> Option<(&'static str, &'static str)> {
     })
 }
 
-/// Sheet of a prop that looks different per biome (gate, signpost, waypoint, shrine): the biome's own
+/// Sheet of a prop that looks different per biome (gate, signpost, waypoint, shrine, spikes): the biome's own
 /// `<sheet>_<biome>` if the manifest has it, else the plain one (ruins).
 fn biome_sheet(sheet: &str, biome: &str, has: impl Fn(&str) -> bool) -> String {
     let own = format!("{sheet}_{biome}");
@@ -557,7 +557,11 @@ impl ZoneProps {
         let (key, anim) = sheet_for(&o.kind)?;
         let sheets = manifest(PROPS_MANIFEST);
         let key = match &o.kind {
-            ObjKind::Gate(_) | ObjKind::Sign(_) | ObjKind::Waypoint | ObjKind::Shrine => {
+            ObjKind::Gate(_)
+            | ObjKind::Sign(_)
+            | ObjKind::Waypoint
+            | ObjKind::Shrine
+            | ObjKind::Spikes { .. } => {
                 biome_sheet(key, biome, |k| sheets.contains_key(k))
             }
             _ => key.to_owned(),
