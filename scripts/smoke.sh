@@ -4957,7 +4957,7 @@ stage_host-online() {
   mv "$D/Ada.log" "$D/Ada1.log"; mv "$D/Bryn.log" "$D/Bryn1.log"
   W=$(grep -o "\[net\] welcome: .*world='h-[a-z0-9]*'" "$D/Ada1.log" | grep -o "'h-.*'")
   [ -n "$W" ] || fail "no world of our own"
-  N="--bot --fight --zone=rootwound --route= --hit-mul=3 --respawn=12"
+  N="--bot --stay --fight --zone=rootwound --route= --hit-mul=3 --respawn=12"
   friend Ada --host-online --host-code-file="$D/code2" $N; A=$FRIEND_PID
   friend Bryn --join-code-file="$D/code2" $N; B=$FRIEND_PID
   wait_log "$D/Bryn.log" "\[combat\] kill e=.* n=3" 400 || fail "no fight in the friend's world"
