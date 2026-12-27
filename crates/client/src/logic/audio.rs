@@ -393,7 +393,14 @@ fn base_mix(event: &str, category: &str) -> EventMix {
         // Over that bed at full strength, under everything else.
         WEATHER_RAIN | WEATHER_ASH | WEATHER_GLASS | WEATHER_DRAUGHT => EventMix {
             bus: Bus::Ambience,
-            ..EventMix::ui(-14.0, 0.0)
+            ..EventMix::ui(
+                match event {
+                    WEATHER_RAIN => -18.0,
+                    WEATHER_GLASS => -17.0,
+                    _ => -14.0,
+                },
+                0.0,
+            )
         },
         "hazard_conveyor" => EventMix {
             max_distance: 300.0,

@@ -32,6 +32,7 @@ use crate::logic::audio::{
 use crate::logic::loot::Rng;
 use crate::logic::math::V2;
 use crate::logic::tuning::MusicTuning;
+use crate::logic::weather::Kind;
 
 pub const SETTINGS_PATH: &str = "user://settings.json";
 /// Name of the effect of the mono option.
@@ -108,6 +109,30 @@ pub fn weather(w: crate::logic::weather::Weather) {
         d.weather_goal =
             crate::logic::audio::weather_event(w.kind).map(|e| (e, w.strength.clamp(0.0, 1.0)));
     });
+}
+
+/// The loops of the weather that play, a bit for each kind (`Kind::ALL`), and whether they are as loud as they
+/// were told to be.
+pub fn weather_loops() -> (u8, bool) {
+    with(|d| {
+        let goal = d.weather_goal();
+        let bit = |e: &str| {
+            Kind::ALL
+                .iter()
+                .position(|k| crate::logic::audio::weather_event(*k) == Some(e))
+                .map_or(0, |i| 1u8 << i)
+        };
+        let far = |v: &WeatherVoice| {
+            let to = goal.filter(|g| g.0 == v.event).map_or(0.0, |g| g.1);
+            (v.level - to).abs() > 0.05
+        };
+        let missing = goal.is_some_and(|g| g.1 > 0.05 && !d.weather.iter().any(|v| v.event == g.0));
+        (
+            d.weather.iter().fold(0, |m, v| m | bit(v.event)),
+            !missing && !d.weather.iter().any(far),
+        )
+    })
+    .unwrap_or((0, true))
 }
 
 /// Where the listener (camera centre) is, for culling far-away world sounds.
@@ -708,10 +733,18 @@ impl AudioDirector {
         }
     }
 
+    /// What was told last; nothing with the setting Off, also while the session stands still and tells
+    /// nothing new. (A photo has its own.)
+    fn weather_goal(&self) -> Option<(&'static str, f32)> {
+        let off = super::prefs::weather() == crate::logic::prefs::WeatherLevel::Off
+            && super::weather::picture().is_none();
+        self.weather_goal.filter(|_| !off)
+    }
+
     /// The loops of the weather go towards what was told last; what is silent ends.
     fn update_weather(&mut self, dt: f32) {
         const FADE: f32 = 1.2;
-        if let Some((event, k)) = self.weather_goal
+        if let Some((event, k)) = self.weather_goal()
             && k > 0.0
             && !self.shut_down
             && !self.weather.iter().any(|v| v.event == event)
@@ -736,7 +769,7 @@ impl AudioDirector {
                 level: 0.0,
             });
         }
-        let goal = self.weather_goal;
+        let goal = self.weather_goal();
         self.weather.retain_mut(|v| {
             let to = goal.filter(|g| g.0 == v.event).map_or(0.0, |g| g.1);
             if v.level != to {

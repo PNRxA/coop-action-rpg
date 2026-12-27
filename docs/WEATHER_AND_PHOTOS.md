@@ -24,7 +24,8 @@ contrast check: behind who is to be seen there is no room for a paler distance.
 - Time is cut into slots of five minutes, with a phase for each zone. A hash of its own (the same on every machine, not
   std's) draws one kind for each from the region's mix in `godot/data/weather.json`.
 - A kind drawn twice running makes a pause: the second slot is clear. With that it is still and clear about half the time.
-- Six seconds to go, six to come: at a change there is nothing for a moment. A clock a second off is hardly seen.
+- Six seconds to go, six to come: at a change there is nothing for a moment. A clock a second off is hardly seen. Where a server's
+  welcome comes late it eases in over a second and a half.
 - Always calm: zones with a boss of their own, Trials, the lowest landing, lodgings. Rooms of the Sounding have their region's mix.
 - While a boss or a mini-boss fights, less than a third of it is left.
 
@@ -59,6 +60,8 @@ They are synthesised (`tools/audiogen/build_weather.py`, [ASSETS.md](ASSETS.md))
 - `--weather=rain` or `--weather=mist:0.5`: that one for this run, in every zone but the Trials; `--weather-slot=SECONDS`: shorter slots.
 - Console: `weather`, `weather ash 0.7`, `weather setting`; `atmosphere reload` reads `weather.json` anew too.
 - Log: `[weather] zone=rootwound kind=rain next=clear in=143 level=Full` on entering a zone and at a change. The world's code is never in it: it lets people in.
+  `[weather] now kind=rain show=Light strength=1.00 loops=[rain] paused` whenever what is shown and heard has changed (`paused`: behind a menu that
+  stops a solo game, where a changed setting is followed at once).
 - `scripts/contrast_weather.sh`: whether anything is harder to see, in every zone with every kind it can have, at full strength
   ([DEVELOPMENT.md](DEVELOPMENT.md#does-the-air-hide-anything)). Run it after any change to the numbers.
 - Smoke stages `weather`, `weather-coop`, `contrast`. Cost: [PERFORMANCE.md](PERFORMANCE.md#the-weather).

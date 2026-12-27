@@ -176,6 +176,15 @@ pub fn screen_count() -> i32 {
     DisplayServer::singleton().get_screen_count().max(1)
 }
 
+thread_local! {
+    static CHANGES: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Goes up with every change of any setting.
+pub fn changes() -> u32 {
+    CHANGES.get()
+}
+
 fn change(f: impl FnOnce(&mut Settings)) -> bool {
     let before = get();
     let mut s = before.clone();
@@ -185,6 +194,7 @@ fn change(f: impl FnOnce(&mut Settings)) -> bool {
         return false;
     }
     SETTINGS.with(|c| *c.borrow_mut() = Some(s.clone()));
+    CHANGES.set(CHANGES.get().wrapping_add(1));
     if s.controls != before.controls {
         apply_bindings();
     }

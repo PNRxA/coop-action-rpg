@@ -1068,6 +1068,13 @@ impl Lighting {
         self.veil = veil;
     }
 
+    /// How much of the weather is drawn (without a window: would be).
+    pub fn weather_shown(&self) -> super::weather::Show {
+        self.air
+            .as_ref()
+            .map_or(self.sky.show, super::atmosphere::Air::shown)
+    }
+
     /// Where the air's node is among the zone's, if there is air.
     pub fn air_place(&self) -> Option<i32> {
         self.air.as_ref().map(super::atmosphere::Air::place)

@@ -8,7 +8,7 @@ use serde::Deserialize;
 
 use super::atmosphere::Look;
 use super::autotile::cell_hash;
-use super::zone::{Cell, TILE, ZoneDef};
+use super::zone::{Cell, ObjKind, TILE, ZoneDef};
 
 /// A weather, and `Clear`, which is none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Deserialize)]
@@ -209,9 +209,10 @@ impl Table {
     }
 
     /// The weather of a zone at `clock` (Unix seconds, the server's). Everybody in the world works out the
-    /// same, whenever they come in. `slot`: how long one lasts ([`Self::slot`], less in tests).
-    pub fn at(&self, world: &str, place: &ZoneDef, clock: f64, slot: f64) -> Forecast {
-        if stays_calm(place) {
+    /// same, whenever they come in. `calm`: [`stays_calm`], worked out once for the zone. `slot`: how long one
+    /// lasts ([`Self::slot`], less in tests).
+    pub fn at(&self, world: &str, place: &ZoneDef, calm: bool, clock: f64, slot: f64) -> Forecast {
+        if calm {
             return Forecast::default();
         }
         let of = Hash::new().text(world).text(&place.id);
@@ -277,9 +278,12 @@ pub fn stays_calm(z: &ZoneDef) -> bool {
     super::trials::RunId::parse(&z.id).is_some()
         || super::lodging::is_lodge(&z.id)
         || coop_sim::giant::is_landing(&z.id)
-        || z.enemy_spawns()
-            .iter()
-            .any(|(k, _)| kind_id(k).is_some_and(|k| enemy_def(k).is_boss()))
+        || z.objects.iter().any(|o| match &o.kind {
+            ObjKind::Enemy(e) if !e.summon => {
+                kind_id(&e.kind).is_some_and(|k| enemy_def(k).is_boss())
+            }
+            _ => false,
+        })
 }
 
 /// Which way a draught goes in a zone: 1 to the right, -1 to the left.
@@ -430,7 +434,10 @@ mod tests {
     const T0: f64 = 1.75e9;
 
     fn at(world: &str, zone: &str, clock: f64) -> Forecast {
-        table().at(world, &zones()[zone], clock, table().slot)
+        {
+            let z = &zones()[zone];
+            table().at(world, z, stays_calm(z), clock, table().slot)
+        }
     }
 
     #[test]
@@ -486,7 +493,12 @@ mod tests {
         for (id, z) in zones().iter().filter(|(_, z)| !stays_calm(z)) {
             let slot = table().slot;
             let kinds: Vec<Kind> = (0..4000)
-                .map(|i| table().at("W", z, T0 + f64::from(i) * slot, slot).now.kind)
+                .map(|i| {
+                    table()
+                        .at("W", z, false, T0 + f64::from(i) * slot, slot)
+                        .now
+                        .kind
+                })
                 .collect();
             for w in kinds.windows(2) {
                 assert!(w[0] != w[1] || w[0] == Kind::Clear, "{id}: {w:?} twice");
