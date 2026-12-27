@@ -354,6 +354,17 @@ apart, more than any two kinds do: what weather costs a frame is lost in that, a
 | game tick ms | 1.0 | 0.9 | 1.0 | 0.8 | 0.9 | 0.9 | 0.9 |
 | draw calls | 100 | 101 | 101 | 101 | 100 | 101 | 101 |
 
+A fight against 20 respawning foes (Breathing Hall, median of three rounds):
+
+| | clear | rain | mist | draught |
+|---|---|---|---|---|
+| frame ms (lowest to highest run) | 22.4 (21-24) | 23.2 (23-24) | 22.6 (22-25) | 22.3 (22-23) |
+| game tick ms | 1.0 | 1.1 | 1.0 | 1.0 |
+| allocations a frame, p50 | 49 | 54 | 49 | 51 |
+
+Without a window (`combat-weather`): 46 allocations a frame, as `combat-solo` (it was 55 while the zone was asked about its foes every frame; the budget
+of 50 would show that).
+
 It adds no pass, one node and one draw call. The first draft took 340 to 410 calls with spores and ash, for pixels and shapes came by turns out of two
 textures, and 200 KB of new memory a frame; single pixels now come out of the shapes' own sheet, and buffers are kept. The back wall that goes out
 softly (`shaders/backwall.gdshader`): 24.5 against 23.4 ms with the plain material, four runs each, within the same scatter. Without a window

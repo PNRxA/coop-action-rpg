@@ -1,15 +1,31 @@
-# Smoke stage "weather": the option through all its values in play; each is in effect at once.
-wait 1.0
+# Smoke stage "weather": the option through all its values in play, then in the pause menu of a solo game,
+# where the session stands still; each is seen and heard at once, before the menu closes.
+wait 2.5
+log start
 option weather       # Full -> Off
-wait 1.0
-log off now
+wait 2.0
+log off
 option weather       # -> Light
-wait 1.5
-log light now
+wait 2.0
+log light
 option weather       # -> Full
+wait 2.0
+log full
+key Escape
+waitfor Resume
 wait 0.5
+log paused
 option weather       # -> Off
+wait 2.0
+log paused off
 option weather       # -> Light, and it stays that
-wait 0.5
+wait 2.0
+log paused light
+option atmosphere    # Full -> Off
+wait 2.0
+log paused no atmosphere
+option atmosphere    # -> Reduced
+option atmosphere    # -> Full
+wait 2.0
 log end
 quit

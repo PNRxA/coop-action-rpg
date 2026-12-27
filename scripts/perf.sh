@@ -5,7 +5,7 @@
 #
 #   scripts/perf.sh                       # every headless scene, 3 runs each, median table
 #   scripts/perf.sh hub-idle combat-solo  # chosen scenes (or groups: headless, windowed, net, budget,
-#                                         # presets = the graphics presets' scenes, weather = the hub in each)
+#                                         # presets = the graphics presets' scenes, weather = the hub and a fight in each)
 #   scripts/perf.sh --reps=5 --out=DIR    # runs per scene, where JSON + logs go
 #   scripts/perf.sh --check budget        # fail if a scene breaks scripts/perf-budgets.txt
 #   scripts/perf.sh --list
@@ -61,6 +61,10 @@ w-weather-ash|windowed weather|900|180|--solo --zone=hub --bot --route= --weathe
 w-weather-mist|windowed weather|900|180|--solo --zone=hub --bot --route= --weather=mist
 w-weather-glass|windowed weather|900|180|--solo --zone=hub --bot --route= --weather=glass
 w-weather-draught|windowed weather|900|180|--solo --zone=hub --bot --route= --weather=draught
+w-combat-weather-clear|windowed weather|900|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --weather=clear
+w-combat-weather-rain|windowed weather|900|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --weather=rain
+w-combat-weather-mist|windowed weather|900|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --weather=mist
+w-combat-weather-draught|windowed weather|900|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --weather=draught
 combat-weather|headless budget weather|2400|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --weather=rain --weather-slot=5
 w-hub-crowd30|windowed|900|30|--solo --zone=hub --bot --route= --cosmetics-test=crowd=30,pets
 w-combat-solo|windowed|900|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable

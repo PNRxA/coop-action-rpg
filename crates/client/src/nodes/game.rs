@@ -996,6 +996,7 @@ impl Game {
             let still = g.contrast_tick(s);
             let goes_on = !quit && (paused || still || g.tick_session(s, delta as f32));
             g.photo_mode_tick(s, delta as f32, paused || still);
+            g.weather_frame(s, paused);
             goes_on
         });
         let Some(keep) = ticked else {

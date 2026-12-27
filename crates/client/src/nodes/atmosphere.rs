@@ -614,6 +614,8 @@ pub struct Air {
     /// Built for a photo's weather: with its passes although the settings have fewer or none.
     posed: bool,
     weather: Option<Gd<WeatherLife>>,
+    /// How much of a weather was drawn last.
+    shown: Show,
     /// The clock of mist and banks, which weather hurries, and which way the wind goes here.
     drift: f32,
     wind: f32,
@@ -677,6 +679,7 @@ impl Air {
             look,
             posed: false,
             weather: None,
+            shown: Show::Nothing,
             drift: start,
             wind: weather::wind(&zone.id),
             level: Atmosphere::Off,
@@ -708,6 +711,15 @@ impl Air {
             map_bytes: PackedByteArray::new(),
             clear: Vec::new(),
             zone: zone.clone(),
+        }
+    }
+
+    /// How much of a weather is drawn, whatever was asked for.
+    pub fn shown(&self) -> Show {
+        if self.off() && !self.posed {
+            Show::Nothing
+        } else {
+            self.shown
         }
     }
 
@@ -1374,7 +1386,10 @@ impl Air {
             t.push(sky.now.kind)
                 .map_or((0.0, 0.0, 0.0), |p| (p.drift, p.lean, p.sheet))
         });
+        // (A weather without its mist leaves the region's at its own pace.)
+        let hurry = if sky.show == Show::Full { hurry } else { 0.0 };
         self.drift += dt * (1.0 + hurry * k * way);
+        self.shown = sky.show;
         let origin = (m.view - VIEW / 2.0).round();
         for p in &mut self.passes {
             p.set_position(origin);

@@ -262,7 +262,7 @@ access-options|150|core|the Access page with real keys: every preset turned on, 
 first-launch|120|core|a fresh profile gets the accessibility step before the title: presets by keys, More options and back, Continue; not again after a restart; another fresh profile leaves it with one press on a gamepad
 look|150|core|the options for the eyes in a fight: with high contrast or chosen colours the player, foes, shots and spikes get their outline, the backdrop darkens, the marker is on; with the defaults none of it; the calm picture stops every flash; the flash limit holds flashes back; the picture checks' own tests
 look-flashes|900|nightly|a minute of the Kilnwraith fight recorded (needs xvfb): flashes counted after WCAG 2.3.1, at most 3 a second with the defaults, 2 with the limit, 1 with the calm picture
-weather|150|core|the weather underground: a zone's schedule with short slots (the next is as announced, none twice running), none in a boss's arena or a trial; Off, Light and Full in play and after a restart, a settings file from before it; the flag, the console, its sound
+weather|150|core|the weather underground: a zone's schedule with short slots (the next is as announced, none twice running); none in a boss's arena, nor in a trial though the flag asks for rain; Off, Light and Full as told to the light rig and as loops that play, at once in play and inside the solo pause menu, the atmosphere there too; after a restart; a settings file from before it; the flag, the console (no window: what is drawn is looked at by contrast)
 weather-coop|150|full|two in one world, one comes later: the same weather at the same time through its changes, another world has its own; the world's code is in no weather line
 contrast|360|nightly|a zone of each region in pictures, with the air between the lamps and without, and one in rolling mist (needs xvfb): no foe, shot, mark, spike, chest, lever or way out is harder to see with it, full or reduced, nor in a boss fight; no hiding foe is given away; no shader error
 assist|150|core|assist options solo: a blow and thorns at half and at nothing, foes' wind-ups measured half as long again, the usual numbers without them
@@ -3768,12 +3768,29 @@ stage_weather() {
   grep -q "weather_rain=" "$A" || fail "rain is not heard"
   # Where a boss is at home and in a trial it stays clear.
   gd --quit-after 2400 -- --solo --bot --route= --stay --zone=great_balance --weather-slot=5 --profile=weather >"$D/calm.log" 2>&1
-  [ "$(grep "^\[weather\]" "$D/calm.log" | grep -vc "kind=clear")" = 0 ] || fail "weather in a boss's arena"
+  [ "$(grep "^\[weather\] zone=" "$D/calm.log" | grep -vc "kind=clear")" = 0 ] || fail "weather in a boss's arena"
   grep -q "\[weather\] zone=great_balance kind=clear" "$D/calm.log" || fail "the arena's weather is not logged"
-  # The option in play, and what the second launch has.
+  gd --quit-after 4000 -- --solo --zone=hub --trial-open=l --weather=rain --profile=weather-trial >"$D/trial.log" 2>&1
+  grep -q "^\[weather\] zone=hub kind=rain .*as told" "$D/trial.log" || fail "the flag brings no rain to the hub"
+  grep -q "^\[weather\] zone=trial-l-.* kind=clear" "$D/trial.log" || fail "no trial was entered, or it has weather"
+  sed -n '/^\[weather\] zone=trial-/,$p' "$D/trial.log" | grep -E "^\[weather\] zone=trial-.* kind=rain|^\[weather\] now kind=rain" && fail "rain in a trial"
+  sed -n '/^\[weather\] zone=trial-/,$p' "$D/trial.log" | grep -q "^\[weather\] now kind=clear show=Nothing strength=0.00 loops=\[\]$" || fail "the rain of the hub is still heard in the trial"
+  # The option in play and in the pause menu, and what the second launch has.
   gd --quit-after 3000 -- --solo --stay --zone=rootwound --weather=rain --input-script="$ROOT/scripts/input/weather.txt" --profile=wset >"$D/set.log" 2>&1
   grep -q "\[input\] end" "$D/set.log" || fail "the options script did not finish"
-  for l in Off Light Full; do grep -q "\[input\] option weather: $l" "$D/set.log" || fail "no value $l"; done
+  # What was shown and heard last before each mark of the script: "NAME|what", " paused" while the session stands still.
+  local rain='kind=rain show=%s strength=1.00 loops=[rain]' none='kind=clear show=Nothing strength=0.00 loops=[]' at want was
+  while IFS='|' read -r at want; do
+    was=$(sed "/^\[input\] $at\$/q" "$D/set.log" | grep "^\[weather\] now " | tail -1)
+    [ "$was" = "[weather] now $want" ] || fail "at '$at': '$was', not '$want'"
+  done <<<"start|$(printf "$rain" Full)
+off|$none
+light|$(printf "$rain" Light)
+full|$(printf "$rain" Full)
+paused off|$none paused
+paused light|$(printf "$rain" Light) paused
+paused no atmosphere|$none paused
+end|$(printf "$rain" Light) paused"
   gd --quit-after 200 -- --solo --stay --zone=rootwound --profile=wset >"$D/check.log" 2>&1
   grep -q "\[options\] in effect: .* weather=Light" "$D/check.log" || fail "Light did not last"
   # Off is silent; Low has none; a file from before the option has its preset's.
@@ -3807,12 +3824,12 @@ stage_weather-coop() {
   local O=$!
   wait_log "$D/b.log" "\[weather\] zone=" || fail "Bravo has no weather"
   # As soon as one has a change the other has it too, over and over.
-  local seen; seen=$(grep -c "^\[weather\]" "$D/b.log"); n=0
+  local seen; seen=$(grep -c "^\[weather\] zone=" "$D/b.log"); n=0
   for _ in $(seq 400); do
-    if [ "$(grep -c "^\[weather\]" "$D/b.log")" -gt "$seen" ]; then
-      seen=$(grep -c "^\[weather\]" "$D/b.log")
+    if [ "$(grep -c "^\[weather\] zone=" "$D/b.log")" -gt "$seen" ]; then
+      seen=$(grep -c "^\[weather\] zone=" "$D/b.log")
       sleep 0.6
-      kind() { grep "^\[weather\]" "$1" | tail -1 | grep -o "kind=[a-z]* next=[a-z]*"; }
+      kind() { grep "^\[weather\] zone=" "$1" | tail -1 | grep -o "kind=[a-z]* next=[a-z]*"; }
       [ "$(kind "$D/a.log")" = "$(kind "$D/b.log")" ] || fail "Alpha has $(kind "$D/a.log"), Bravo $(kind "$D/b.log")"
       n=$((n + 1))
       [ "$n" -ge 5 ] && break
@@ -3821,7 +3838,7 @@ stage_weather-coop() {
   done
   [ "$n" -ge 5 ] || fail "only $n changes seen"
   stop_client "$A"; stop_client "$B"; stop_client "$O"
-  local all; all() { grep "^\[weather\]" "$1" | grep -o "kind=[a-z]*" | tail -8 | tr '\n' ' '; }
+  local all; all() { grep "^\[weather\] zone=" "$1" | grep -o "kind=[a-z]*" | tail -8 | tr '\n' ' '; }
   [ "$(all "$D/b.log")" != "$(all "$D/c.log")" ] || fail "another world has the very same weather"
   grep -hi "^\[weather\].*\(drizzle\|downpour\)" "$D"/[abc].log && fail "the world's code is in the log of the weather"
   for l in a b c; do no_errors "$D/$l.log" || fail "errors in $l"; done
