@@ -592,6 +592,18 @@ impl Character {
         }
     }
 
+    /// The wardrobe's look for `slot`, if it shows now. One picked for another kind of weapon waits
+    /// until that kind is in the hand again: a blade's look never covers a bow.
+    pub fn look_on(&self, slot: Slot) -> Option<Look> {
+        let look = self.wardrobe.get(&slot).copied()?;
+        if let (Slot::Weapon, Look::Part(v), Some(class)) = (slot, look, self.wielded())
+            && super::cosmetic_catalog::weapon_variant_class(v) != Some(class)
+        {
+            return None;
+        }
+        Some(look)
+    }
+
     /// Appearance as other players see it: base look, then equipped items, then wardrobe.
     pub fn effective_appearance(&self) -> Appearance {
         let mut a = self.appearance.clone();
@@ -600,10 +612,11 @@ impl Character {
                 a.set(slot, Some(PartRef::new(variant, self.tint(slot))));
             }
         }
-        for (&slot, &look) in &self.wardrobe {
-            match look {
-                Look::Hidden => a.set(slot, None),
-                Look::Part(v) => a.set(slot, Some(PartRef::new(v, self.tint(slot)))),
+        for &slot in self.wardrobe.keys() {
+            match self.look_on(slot) {
+                Some(Look::Hidden) => a.set(slot, None),
+                Some(Look::Part(v)) => a.set(slot, Some(PartRef::new(v, self.tint(slot)))),
+                None => {}
             }
         }
         for (&slot, ext) in &self.dye_ext {
@@ -1063,6 +1076,28 @@ mod tests {
                 crate::logic::cosmetic_catalog::weapon_variant_class(*v) == Some(class)
             })
         );
+    }
+
+    /// Reported by a player: a look picked for the first blade hid the training bow.
+    #[test]
+    fn a_look_for_one_kind_of_weapon_never_covers_another() {
+        let mut c = Character::new("Ada");
+        assert!(c.set_look(Slot::Weapon, Some(Look::Part(1))));
+        let blade = c.equipment[&EquipSlot::Weapon].clone();
+        for d in crate::logic::gift::rack() {
+            c.equipment.insert(EquipSlot::Weapon, Item::new(d.id, 1));
+            let shown = c.effective_appearance().get(Slot::Weapon).unwrap().id;
+            assert_eq!(Some((Slot::Weapon, shown)), d.visual, "{}", d.name);
+            assert_eq!(c.look_on(Slot::Weapon), None);
+        }
+        // Hidden stays hidden, whatever the kind.
+        c.set_look(Slot::Weapon, Some(Look::Hidden));
+        assert!(c.effective_appearance().get(Slot::Weapon).is_none());
+        // Back to a blade: its look is still picked.
+        c.set_look(Slot::Weapon, Some(Look::Part(1)));
+        c.equipment.insert(EquipSlot::Weapon, blade);
+        assert_eq!(c.look_on(Slot::Weapon), Some(Look::Part(1)));
+        assert_eq!(c.effective_appearance().get(Slot::Weapon).unwrap().id, 1);
     }
 
     #[test]

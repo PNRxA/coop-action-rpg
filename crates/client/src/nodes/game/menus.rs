@@ -1063,7 +1063,7 @@ impl Game {
                         .into_iter()
                         .map(|v| Some(Look::Part(v))),
                 );
-                let cur = c.wardrobe.get(&slot).copied();
+                let cur = c.look_on(slot);
                 let i = opts.iter().position(|o| *o == cur).unwrap_or(0) as i32;
                 let next = opts[(i + delta).rem_euclid(opts.len() as i32) as usize];
                 c.set_look(slot, next);
@@ -1623,7 +1623,7 @@ impl Game {
                             item_for_look(slot, v).map_or_else(|| format!("#{v}"), str::to_owned)
                         })
                         .unwrap_or_else(|| "nothing".to_owned());
-                    match c.wardrobe.get(&slot) {
+                    match c.look_on(slot) {
                         None => format!("Gear: {what}"),
                         Some(Look::Hidden) => "Hidden".to_owned(),
                         Some(Look::Part(_)) => format!("Style: {what}"),

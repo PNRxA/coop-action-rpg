@@ -6,6 +6,8 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 
 ## Unreleased
 
+- **A new kind of weapon always shows**: a look picked for your blade no longer covers the bow, staff or maul you take in hand next. It is back when you hold a blade again.
+
 ## 0.5.2
 
 - **Plays together with 0.5.0 and 0.5.1**: nobody has to update to keep playing with friends, and servers can stay. Your characters and worlds stay.

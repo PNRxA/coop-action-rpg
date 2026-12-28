@@ -860,7 +860,7 @@ impl Game {
             b.set_theme_type_variation("GridButton");
             b.set_custom_minimum_size(Vector2::new(34.0, 34.0));
             let selected = (v == 0 && current == 0)
-                || (v == u16::MAX && gear && !d.draft.wardrobe.contains_key(&slot));
+                || (v == u16::MAX && gear && d.draft.look_on(slot).is_none());
             if selected {
                 b.add_theme_color_override("font_color", theme::COL_ACCENT);
             }
