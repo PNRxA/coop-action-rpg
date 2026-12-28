@@ -47,6 +47,17 @@ async fn any_pond(dir: &Path) -> (lilypad_server::Server, String) {
     panic!("no port is free");
 }
 
+/// Back on the port it had. Another test may hold that for a moment: it was free meanwhile.
+async fn pond_again(dir: &Path, port: u16) -> (lilypad_server::Server, String) {
+    for _ in 0..50 {
+        if let Some(p) = pond(dir, port).await {
+            return p;
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    panic!("port {port} stays taken");
+}
+
 /// The program itself.
 struct Server {
     child: Child,
@@ -370,7 +381,7 @@ async fn the_normal_port_never_waits_for_the_lilypad_server() {
     assert!(!server.log().contains("friends can join"));
 
     // It comes back, and all is well by itself.
-    let _pond = pond(&dir, at).await.expect("the port is taken");
+    let _pond = pond_again(&dir, at).await;
     let code = server.code().await;
     let bryns = friend(&address);
     let t = tunnel(&bryns, &code).await;
