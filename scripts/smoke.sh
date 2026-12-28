@@ -3765,7 +3765,7 @@ stage_weather() {
     NR > 1 && $1 == was { print "twice running: " $1; bad = 1 }
     NR > 1 && next_ != "clear" && $1 != next_ { print "announced " next_ ", came " $1; bad = 1 }
     { was = $1; next_ = $2 } END { exit bad }' || fail "the schedule does not hold"
-  grep -q "weather_rain=" "$A" || fail "rain is not heard"
+  for l in rain spores mist; do grep -q "weather_$l=" "$A" || fail "$l is not heard"; done
   # Where a boss is at home and in a trial it stays clear.
   gd --quit-after 2400 -- --solo --bot --route= --stay --zone=great_balance --weather-slot=5 --profile=weather >"$D/calm.log" 2>&1
   [ "$(grep "^\[weather\] zone=" "$D/calm.log" | grep -vc "kind=clear")" = 0 ] || fail "weather in a boss's arena"

@@ -158,6 +158,8 @@ pub mod ev {
     pub const WEATHER_ASH: &str = "weather_ash";
     pub const WEATHER_GLASS: &str = "weather_glass";
     pub const WEATHER_DRAUGHT: &str = "weather_draught";
+    pub const WEATHER_MIST: &str = "weather_mist";
+    pub const WEATHER_SPORES: &str = "weather_spores";
     // Polish round: cues that had no sound or borrowed an unrelated one.
     pub const TRADE_OPEN: &str = "trade_open";
     pub const TRADE_READY: &str = "trade_ready";
@@ -391,12 +393,17 @@ fn base_mix(event: &str, category: &str) -> EventMix {
             ..EventMix::ui(-8.0, 0.0)
         },
         // Over that bed at full strength, under everything else.
-        WEATHER_RAIN | WEATHER_ASH | WEATHER_GLASS | WEATHER_DRAUGHT => EventMix {
+        WEATHER_RAIN | WEATHER_ASH | WEATHER_GLASS | WEATHER_DRAUGHT | WEATHER_MIST
+        | WEATHER_SPORES => EventMix {
             bus: Bus::Ambience,
             ..EventMix::ui(
                 match event {
-                    WEATHER_RAIN => -18.0,
-                    WEATHER_GLASS => -17.0,
+                    WEATHER_ASH => -10.0,
+                    WEATHER_MIST => -12.0,
+                    WEATHER_DRAUGHT => -13.0,
+                    WEATHER_GLASS => -18.0,
+                    // A steady tone, and hardly to be there.
+                    WEATHER_SPORES => -21.0,
                     _ => -14.0,
                 },
                 0.0,
@@ -842,7 +849,7 @@ pub fn ambience_event(biome: &str) -> &'static str {
     }
 }
 
-/// The loop of a weather over that bed (docs/WEATHER_AND_PHOTOS.md). Mist and spores make no sound.
+/// The loop of a weather over that bed (docs/WEATHER_AND_PHOTOS.md).
 pub fn weather_event(kind: super::weather::Kind) -> Option<&'static str> {
     use super::weather::Kind;
     match kind {
@@ -850,7 +857,9 @@ pub fn weather_event(kind: super::weather::Kind) -> Option<&'static str> {
         Kind::Ash => Some(ev::WEATHER_ASH),
         Kind::Glass => Some(ev::WEATHER_GLASS),
         Kind::Draught => Some(ev::WEATHER_DRAUGHT),
-        Kind::Clear | Kind::Mist | Kind::Spores => None,
+        Kind::Mist => Some(ev::WEATHER_MIST),
+        Kind::Spores => Some(ev::WEATHER_SPORES),
+        Kind::Clear => None,
     }
 }
 

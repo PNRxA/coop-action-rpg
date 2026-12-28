@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
-"""Makes the loops of the weather (`godot/assets/audio/sfx/world/weather_*_loop.ogg`) from nothing, and
+"""Builds the loops of the weather (`godot/assets/audio/sfx/world/weather_*_loop.ogg`) from raw takes, and
 lists them in the SFX manifest.
 
 Usage: build_weather.py [NAME ...]     e.g.  build_weather.py rain   (default: all)
 
-Numpy only, fixed seeds. Every loop is worked out on a ring: the noise has a whole number of periods in it,
-what sounds over the end goes on at the start, and so does the echo of the cave. So there is no seam.
-They lie over a region's bed and under everything else: nothing in them is sharp or sudden.
-
-  rain     hiss of many drops far off, single ones near by (each a small bubble that rises in pitch)
-  ash      hardly there: a warm hush, and now and then something brittle settles
-  glass    slivers that touch: bar tones, thin and far apart
-  draught  air in cracks: bands of noise that swell and sink, a low whistle that wanders
+Replaces process.sh for these files. The takes are `raw/world/weather_NAME_loop.mp3` and
+`raw/parts/weather_puddles.mp3` (generate.py); KINDS says what is made from what. A take becomes a ring, its end
+laid over its start; layers are the same ring at another speed, turned by a share of its length, and filters
+and levels go round it too. So there is no seam. They lie over a region's bed and under everything else:
+the treble is lowered, single loud drops are pressed.
 
 Needs ffmpeg (for the Ogg Vorbis files) and numpy.
 """
@@ -20,150 +17,109 @@ import json, os, subprocess, sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from instruments import SR, band_noise, bell, rng  # noqa: E402
-from measure import AUDIO  # noqa: E402
+import measure as M  # noqa: E402
 
-OUT = os.path.join(AUDIO, "sfx", "world")
-MANIFEST = os.path.join(AUDIO, "sfx", "manifest.json")
-TAU = 2 * np.pi
-SECS = 16.0
-N = int(SECS * SR)
-T = np.arange(N) / SR
-PEAK_DB = -13.5     # as the quieter beds of the regions
+SR = M.SR
+RAW = os.path.join(M.ROOT, "raw")
+OUT = os.path.join(M.AUDIO, "sfx", "world")
+MANIFEST = os.path.join(M.AUDIO, "sfx", "manifest.json")
+PROMPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prompts.json")
+LONGEST = 28.0      # s
+PEAK_DB = (-13.5, -9.0)     # as measure.py reads it: at least, at most
+OWN, PUDDLES = "", "parts/weather_puddles"
 
-
-def swell(r, parts=5):
-    """0 to 1, slowly up and down, whole turns in the loop."""
-    y = sum(np.sin(TAU * (k * T / SECS + r.rand())) / k ** 0.6 for k in range(1, parts + 1))
-    return (y - y.min()) / (y.max() - y.min())
-
-
-def echo(r, x, secs, dull, wet):
-    """Adds the echo of a cave, round the ring. `dull`: nothing over that many Hz comes back."""
-    n = int(secs * SR)
-    ir = np.zeros(N)
-    ir[:n] = r.standard_normal(n) * 10 ** (-3 * np.arange(n) / n)
-    f = np.fft.rfftfreq(N, 1 / SR)
-    h = np.fft.rfft(ir) / np.sqrt((ir ** 2).sum()) / np.sqrt(1 + (f / dull) ** 4) * (f > 120)
-    return x + wet * np.fft.irfft(np.fft.rfft(x) * h, N)
-
-
-def scatter(r, out, count, sound):
-    """`count` sounds anywhere on the ring and between the ears: `sound(r)` gives (samples, gain)."""
-    for _ in range(count):
-        y, g = sound(r)
-        at = (int(r.rand() * N) + np.arange(len(y))) % N
-        pan = 0.15 + 0.7 * r.rand()
-        out[0][at] += y * g * np.cos(pan * np.pi / 2)
-        out[1][at] += y * g * np.sin(pan * np.pi / 2)
-
-
-def struck(f, secs, rise=0.0, attack=0.0008):
-    """A tone that dies away by 60 dB; `rise`: how much higher it ends."""
-    t = np.arange(int(secs * SR)) / SR
-    ph = TAU * f * (t + rise * t * t / (2 * secs))
-    return np.sin(ph) * 10 ** (-3 * t / secs) * np.minimum(t / attack, 1)
-
-
-def rain(r):
-    far = band_noise(r, N, lambda f: bell(f, 2600, 1.15) + 0.35 * bell(f, 620, 0.8))
-    return far * (0.75 + 0.25 * swell(r)) * 0.32
-
-
-def rain_drops(out, r):
-    def drop(r):
-        f = 700 * 2 ** (2.6 * r.rand())
-        return struck(f, 0.03 + 0.05 * r.rand(), 0.25 + 0.5 * r.rand()), 0.5 * r.rand() ** 3 + 0.05
-    scatter(r, out, int(70 * SECS), drop)
-
-    def plop(r):
-        return struck(330 + 420 * r.rand(), 0.09 + 0.06 * r.rand(), 0.7, 0.002), 0.25 + 0.25 * r.rand()
-    scatter(r, out, int(1.6 * SECS), plop)
-
-
-def ash(r):
-    hush = band_noise(r, N, lambda f: bell(f, 420, 0.9) + 0.16 * bell(f, 3000, 0.9))
-    return hush * (0.6 + 0.4 * swell(r)) * 0.3
-
-
-def ash_specks(out, r):
-    def speck(r):
-        y = struck(1500 * 2 ** (1.3 * r.rand()), 0.012 + 0.02 * r.rand())
-        return y * (0.6 + 0.4 * r.standard_normal(len(y)).clip(-2, 2)), 0.5 * r.rand() ** 4 + 0.04
-    scatter(r, out, int(11 * SECS), speck)
-
-
-def glass(r):
-    return band_noise(r, N, lambda f: bell(f, 5200, 0.5)) * swell(r) ** 2 * 0.018
-
-
-def glass_touches(out, r):
-    def touch(r):
-        # (A bar's own tones; the high ones are gone first.)
-        f, secs = 1500 * 2 ** (1.1 * r.rand()), 0.5 + 0.7 * r.rand()
-        y = struck(f, secs, 0, 0.002)
-        for k, g in ((2.76, 0.4), (5.4, 0.12)):
-            if f * k < 15000:
-                p = struck(f * k, secs / k, 0, 0.002)
-                y[:len(p)] += g * p
-        return y, 0.12 + 0.5 * r.rand() ** 2
-    scatter(r, out, int(1.9 * SECS), touch)
-
-
-def draught(r):
-    out = band_noise(r, N, lambda f: bell(f, 300, 1.1)) * (0.35 + 0.65 * swell(r)) * 0.5
-    for f0, g in ((210, 0.5), (390, 0.45), (640, 0.33), (980, 0.2), (1500, 0.12)):
-        out += band_noise(r, N, lambda f, f0=f0: bell(f, f0, 0.16)) * swell(r, 7) ** 2 * g
-    return out
-
-
-def draught_whistle(out, r):
-    # A crack somewhere whistles while the wind is up: a wandering note that shivers.
-    note = 520 + 160 * swell(rng("draught", "note"), 4)
-    note *= round(note.mean() * SECS) / (note.mean() * SECS)     # (whole turns)
-    ph = TAU * np.cumsum(note) / SR
-    breath = band_noise(r, N, lambda f: (f < 14) * 1.0)
-    y = np.sin(ph) * (0.6 + 0.4 * np.clip(breath, -1.5, 1.5)) * swell(r, 6) ** 3 * 0.14
-    out[0] += y
-    out[1] += y * 0.7
-
-
-# Each ear's own noise, what is scattered between them, the echo (s, Hz, how much), what the manifest says.
+# Layers (take, speed, dB, turned by), high-pass (Hz), treble shelf (Hz, dB), low-pass (Hz), how much its level is
+# evened out (0 to 1) over how long (s), loudness wished for (LUFS).
 KINDS = {
-    "rain": (rain, rain_drops, (1.1, 3200, 0.3), "drops and hiss"),
-    "ash": (ash, ash_specks, (0.7, 1800, 0.35), "a hush and brittle specks"),
-    "glass": (glass, glass_touches, (2.0, 5000, 0.5), "bar tones"),
-    "draught": (draught, draught_whistle, (1.4, 1500, 0.35), "bands of noise and a whistle"),
+    "rain": ([(OWN, 1, 0, 0), (OWN, .92, -2, .43), (PUDDLES, .9, 0, .2), (PUDDLES, 1, -2, .6)], 120, (3500, -6), 9000, (.5, .5), -25),
+    "ash": ([(OWN, 1, 0, 0), (OWN, .9, -2, .4), (OWN, .8, -3, .7)], 90, (3500, -8), 9000, (.4, .5), -27),
+    "glass": ([(OWN, .6, 0, 0)], 200, (4500, -8), 9000, (.4, 1.5), -27),
+    "draught": ([(OWN, .85, 0, 0), (OWN, .75, -2, .5)], 90, (2500, -8), 7000, (.6, 1), -26),
+    "mist": ([(OWN, .55, 0, 0), (OWN, .5, 0, .3), (OWN, .6, 0, .65)], 80, (500, -12), 1500, (.7, 1), -28),
+    "spores": ([(OWN, .8, 0, 0), (OWN, .8, 0, .37)], 150, (4000, -8), 8000, (.7, .3), -28),
 }
 
 
+def rms(x):
+    return np.sqrt((x ** 2).mean()) + 1e-12
+
+
+def peak(path):
+    return M.db(np.abs(M.decode(path)).max())
+
+
+def write(path, x):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-c:a", "libvorbis",
+                    "-q:a", "4", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", path],
+                   input=x.astype("<f4").tobytes(), check=True)
+
+
+def ring(x, speed, n):
+    """The take at that speed, laid round a ring of `n` samples."""
+    t = np.arange(int(len(x) / speed)) * speed
+    x = np.stack([np.interp(t, np.arange(len(x)), c) for c in x.T], 1)
+    k = SR // 2
+    a = np.linspace(0, np.pi / 2, k)[:, None]
+    y = x[:n].copy()
+    y[:k] = y[:k] * np.sin(a) + x[n:n + k] * np.cos(a)
+    return y
+
+
+def filtered(x, shape):
+    return np.fft.irfft(np.fft.rfft(x, axis=0) * shape[:, None], len(x), axis=0)
+
+
 def render(kind):
-    own, shared, room, _ = KINDS[kind]
-    out = [own(rng("weather", kind, e)) for e in (0, 1)]
-    shared(out, rng("weather", kind, "both"))
-    out = np.array([echo(rng("weather", kind, "room", e), x, *room) for e, x in enumerate(out)])
-    # (Rare high peaks are pressed: the rest would be too quiet beside them.)
-    out = np.tanh(out / (np.percentile(np.abs(out), 99.9) * 1.6))
-    return out / np.abs(out).max() * 10 ** (PEAK_DB / 20)
+    layers, hp, (shelf, cut), lp, (even, secs), _ = KINDS[kind]
+    name = lambda t: t or f"world/weather_{kind}_loop"  # noqa: E731
+    src = {t: M.decode(os.path.join(RAW, name(t) + ".mp3"), 2).astype(np.float64) for t, *_ in layers}
+    n = int(min(LONGEST, min(len(src[t]) / speed / SR for t, speed, *_ in layers) - 0.6) * SR)
+    y = sum(np.roll(ring(src[t], speed, n), int(turn * n), 0) * 10 ** (g / 20) for t, speed, g, turn in layers)
+    f = np.fft.rfftfreq(n, 1 / SR)
+    u = (f / shelf) ** 2
+    y = filtered(y, (1 + 10 ** (cut / 20) * u) / (1 + u) / np.sqrt(1 + (f / lp) ** 8) * (f / hp) ** 3 / np.sqrt(1 + (f / hp) ** 6))
+    level = np.sqrt(np.maximum(filtered((y ** 2).mean(1, keepdims=True), np.exp(-0.5 * (f * secs * 2) ** 2)), 1e-14))
+    return y * (level / np.median(level) + 0.05) ** -even
+
+
+def begin(z):
+    """The ring turned so that the file begins where the level before and after is the same."""
+    m, k = z.mean(1), int(0.03 * SR)
+    e = np.convolve(np.concatenate([m, m[:k]]) ** 2, np.ones(k), "valid") + 1e-12
+    at = min(range(k, len(m) - k, 97), key=lambda i: abs(10 * np.log10(e[i] / e[i - k])) + 200 * abs(m[i] - m[i - 1]))
+    return np.roll(z, -at, 0)
+
+
+def ship(kind, path):
+    y, want = render(kind), KINDS[kind][-1]
+    for press in (8, 5, 3.5, 2.5, 1.8, 1.3):     # (no harder than it takes)
+        z = np.tanh(y / (rms(y) * press))
+        z -= z.mean(0)
+        z = begin(z * 0.1 / np.abs(z).max())
+        write(path, z)
+        z *= 10 ** (max(want - M.lufs(path), PEAK_DB[0] - peak(path)) / 20)
+        write(path, z)
+        if peak(path) <= PEAK_DB[1]:
+            break
+    return len(z) / SR
 
 
 def main(names):
-    man = json.load(open(MANIFEST))
+    man, book = json.load(open(MANIFEST)), json.load(open(PROMPTS))["sounds"]
     for k in names or KINDS:
         name = f"weather_{k}_loop"
-        path = os.path.join(OUT, name + ".ogg")
-        pcm = render(k).T.astype("<f4").tobytes()
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-c:a", "libvorbis",
-                        "-q:a", "4", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", path], input=pcm, check=True)
-        row = {"name": name, "path": f"res://assets/audio/sfx/world/{name}.ogg", "category": "world", "duration_s": SECS,
-               "format": "ogg vorbis stereo 44.1kHz", "loop": True, "event": f"weather_{k}",
-               "made_from": f"{KINDS[k][3]}, synthesised by tools/audiogen/build_weather.py"}
+        path, p = os.path.join(OUT, name + ".ogg"), book[f"world/{name}"]
+        secs = ship(k, path)
+        row = {"name": name, "path": f"res://assets/audio/sfx/world/{name}.ogg", "category": "world", "duration_s": round(secs, 2),
+               "format": "ogg vorbis stereo 44.1kHz", "loop": True, "event": p["event"], "prompt": p["text"],
+               "requested_duration_s": p["duration"], "prompt_influence": p["influence"],
+               "made_from": "layered and evened out by tools/audiogen/build_weather.py"}
         old = [i for i, s in enumerate(man["sounds"]) if s["name"] == name]
         if old:
             man["sounds"][old[0]] = row
         else:
             man["sounds"].append(row)
-        print(f"{name}: {os.path.getsize(path) // 1024} KB")
+        print(f"{name}: {secs:.2f} s, {M.lufs(path)} LUFS, {os.path.getsize(path) // 1024} KB")
     with open(MANIFEST, "w") as f:
         f.write(json.dumps(man, indent=1, ensure_ascii=False))
 

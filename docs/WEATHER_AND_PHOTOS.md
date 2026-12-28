@@ -52,8 +52,8 @@ reduced one. With the calm picture or without ambient effects nothing falls or d
 
 ### Sound
 
-A loop for rain, ash, glass and draughts over the region's bed, as loud as the weather is strong, on the Ambience volume. Mist and spores make none.
-They are synthesised (`tools/audiogen/build_weather.py`, [ASSETS.md](ASSETS.md)). It tells nothing, so there is no caption.
+A loop for each kind over the region's bed, as loud as the weather is strong, on the Ambience volume; mist is a low breath, spores a shimmer that is hardly there.
+They are made with ElevenLabs and layered by `tools/audiogen/build_weather.py` ([ASSETS.md](ASSETS.md)). It tells nothing, so there is no caption.
 
 ### Trying it
 

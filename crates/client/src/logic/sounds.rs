@@ -351,7 +351,7 @@ pub const PLAIN: &[(&str, &[&str])] = &[
     ]),
     ("mood", &[
         "ambience_cave", "ambience_crystal", "ambience_foundry", "ambience_gale", "ambience_tide", "ambience_dusk",
-        "weather_rain", "weather_ash", "weather_glass", "weather_draught",
+        "weather_rain", "weather_ash", "weather_glass", "weather_draught", "weather_mist", "weather_spores",
         "campfire_loop", "shared_hearth_loop", "hazard_conveyor",
     ]),
 ];

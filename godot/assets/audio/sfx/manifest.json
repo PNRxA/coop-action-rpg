@@ -5485,41 +5485,79 @@
    "name": "weather_rain_loop",
    "path": "res://assets/audio/sfx/world/weather_rain_loop.ogg",
    "category": "world",
-   "duration_s": 16.0,
+   "duration_s": 21.4,
    "format": "ogg vorbis stereo 44.1kHz",
    "loop": true,
    "event": "weather_rain",
-   "made_from": "drops and hiss, synthesised by tools/audiogen/build_weather.py"
+   "prompt": "Steady light dripping in a large underground stone hall, soft dense patter on moss and flagstones, small trickles into shallow water, dull and warm, close and far, constant, seamless background loop",
+   "requested_duration_s": 22.0,
+   "prompt_influence": 0.45,
+   "made_from": "layered and evened out by tools/audiogen/build_weather.py"
   },
   {
    "name": "weather_ash_loop",
    "path": "res://assets/audio/sfx/world/weather_ash_loop.ogg",
    "category": "world",
-   "duration_s": 16.0,
+   "duration_s": 21.4,
    "format": "ogg vorbis stereo 44.1kHz",
    "loop": true,
    "event": "weather_ash",
-   "made_from": "a hush and brittle specks, synthesised by tools/audiogen/build_weather.py"
+   "prompt": "Small campfire almost burnt out heard from a few metres away, soft low warm crackle, dull and quiet, no flames roaring, even, seamless background loop",
+   "requested_duration_s": 22.0,
+   "prompt_influence": 0.45,
+   "made_from": "layered and evened out by tools/audiogen/build_weather.py"
   },
   {
    "name": "weather_glass_loop",
    "path": "res://assets/audio/sfx/world/weather_glass_loop.ogg",
    "category": "world",
-   "duration_s": 16.0,
+   "duration_s": 28.0,
    "format": "ogg vorbis stereo 44.1kHz",
    "loop": true,
    "event": "weather_glass",
-   "made_from": "bar tones, synthesised by tools/audiogen/build_weather.py"
+   "prompt": "Tiny glass beads touching each other now and then, sparse delicate soft tinkles far apart, small glass wind chime barely moved in a large quiet cave, soft echo, mellow, not shrill, seamless ambience loop",
+   "requested_duration_s": 22.0,
+   "prompt_influence": 0.45,
+   "made_from": "layered and evened out by tools/audiogen/build_weather.py"
   },
   {
    "name": "weather_draught_loop",
    "path": "res://assets/audio/sfx/world/weather_draught_loop.ogg",
    "category": "world",
-   "duration_s": 16.0,
+   "duration_s": 25.28,
    "format": "ogg vorbis stereo 44.1kHz",
    "loop": true,
    "event": "weather_draught",
-   "made_from": "bands of noise and a whistle, synthesised by tools/audiogen/build_weather.py"
+   "prompt": "Cold draught streaming through cracks in a cave wall, breathy airy flow with a soft low whistle now and then, slow swells, constant seamless background loop",
+   "requested_duration_s": 22.0,
+   "prompt_influence": 0.45,
+   "made_from": "layered and evened out by tools/audiogen/build_weather.py"
+  },
+  {
+   "name": "weather_mist_loop",
+   "path": "res://assets/audio/sfx/world/weather_mist_loop.ogg",
+   "category": "world",
+   "duration_s": 28.0,
+   "format": "ogg vorbis stereo 44.1kHz",
+   "loop": true,
+   "event": "weather_mist",
+   "prompt": "Huge slow bellows breathing out and in behind a thick curtain in a stone hall, soft deep breath, mellow and dark, smooth, seamless background loop",
+   "requested_duration_s": 22.0,
+   "prompt_influence": 0.45,
+   "made_from": "layered and evened out by tools/audiogen/build_weather.py"
+  },
+  {
+   "name": "weather_spores_loop",
+   "path": "res://assets/audio/sfx/world/weather_spores_loop.ogg",
+   "category": "world",
+   "duration_s": 26.9,
+   "format": "ogg vorbis stereo 44.1kHz",
+   "loop": true,
+   "event": "weather_spores",
+   "prompt": "One soft sustained glass harmonica chord held without any new notes, low and warm, very far away in a cave, slow gentle shimmer, seamless background loop",
+   "requested_duration_s": 22.0,
+   "prompt_influence": 0.45,
+   "made_from": "layered and evened out by tools/audiogen/build_weather.py"
   }
  ]
 }

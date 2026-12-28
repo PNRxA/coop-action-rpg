@@ -547,10 +547,10 @@ biome `mini_<biome>_swing` / `_fall` and `rare_<biome>_act` / `_fall`, and `mini
 Old Fathom ([OLD_FATHOM.md](OLD_FATHOM.md); 34 files in `enemies/`, 33 events; 459 ElevenLabs credits; measured with `measure.py`
 and spectrograms, not auditioned; layered by `tools/audiogen/build_fathom.py`): `fathom_*` for the giant, its winches and the
 Low Lamp, `ravel_hop` / `ravel_undone` / `ravel_idle`. `fathom_winch` is a loop of 1.2 s (`edit/loop_mode=2`), `fathom_drum` has two takes.
-Its theme `boss_fathom` (`Track::Fathom`) is composed and synthesised in code, by `tools/audiogen/fathom_theme.py`.
-The weather ([WEATHER_AND_PHOTOS.md](WEATHER_AND_PHOTOS.md); 4 loops in `world/`, no credits; synthesised by
+Its theme `boss_fathom` (`Track::Fathom`) is an ElevenLabs track like the others (2,500 credits), a loop of 56 bars cut from one take, chosen by ear from three.
+The weather ([WEATHER_AND_PHOTOS.md](WEATHER_AND_PHOTOS.md); 6 loops in `world/`; 1,869 ElevenLabs credits; layered by
 `tools/audiogen/build_weather.py`, measured with `measure.py`, not auditioned): `weather_rain`, `weather_ash`, `weather_glass`,
-`weather_draught`, over the bed of the region and as loud as the weather is strong (`loop=true`).
+`weather_draught`, `weather_mist`, `weather_spores`, over the bed of the region and as loud as the weather is strong (`loop=true`).
 The director picks music and ambience by the zone's
 biome (`audio::biome`), crossfading both; footsteps follow the surface under the player (town
 paving in the hub, planks/grating on one-way platforms, else the biome's ground). The `Audio` autoload reads the SFX manifest at startup and

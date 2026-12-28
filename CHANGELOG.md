@@ -6,6 +6,8 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 
 ## Unreleased
 
+- **New music for Old Fathom, new sounds for the weather**: a heavy, sorrowful theme to turn the winches to, new rain, ash, glass dust and draughts, and mist and drifting spores can be heard now, too.
+
 ## 0.5.1
 
 - **Plays together with 0.5.0**: nobody has to update to keep playing with friends, and servers of 0.5.0 can stay. Your characters and worlds stay.

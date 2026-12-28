@@ -63,5 +63,10 @@
   "use": "Fifth boss fight BGM (the Counterpoise, the Plumbless) (loop)",
   "length_ms": 70000,
   "prompt": "Original instrumental video game boss battle theme against a colossal walking balance scale of dark stone and lead. Heavy, tense and swinging from side to side but melodic; a pendulum-like tick-tock pulse, big low drums and struck iron, chain percussion, driving low strings, a frantic detuned music box and glass melody answered by a bold retro synth lead with light chiptune flavour. Fast tempo around 144 BPM, sustained intensity throughout with no intro and no fade-out so it can loop. No vocals, no church bells."
+ },
+ "boss_fathom": {
+  "use": "Old Fathom's fight at the Lowest Landing (loop)",
+  "length_ms": 165000,
+  "prompt": "Original instrumental video game boss battle theme for thirty people together holding fast against a sorrowful giant as tall as a tower. Driving, massive and determined but sad, never evil: big rolling low drums and heavy toms, winch-like ratchet and chain percussion, relentless low string ostinato, a broad noble minor-key melody in horns and high strings, wide choir-like pads without words, a bold retro synth lead with light chiptune flavour. Heavy steady tempo around 112 BPM, full arrangement from the first second, the melody keeps developing over changing chords, sustained intensity throughout with no intro, no break and no ending so it can loop. No vocals."
  }
 }

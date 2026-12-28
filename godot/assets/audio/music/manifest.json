@@ -176,12 +176,14 @@
    "name": "boss_fathom",
    "path": "res://assets/audio/music/boss_fathom.ogg",
    "format": "ogg vorbis stereo 44.1kHz, -16 LUFS",
-   "duration_s": 99.21,
+   "duration_s": 122.1,
    "use": "Old Fathom's fight at the Lowest Landing (loop)",
-   "made_by": "tools/audiogen/fathom_theme.py: composed and synthesised in code, with the game's own instrument samples; no service involved",
-   "suggested_loop_end_s": 96.761,
-   "loop_start_s": 1.974,
-   "loop_note": "One whole round of 40 bars at 76 beats a minute, so the crossfade lays equal bars on each other. Measured, not listened to."
+   "prompt": "Original instrumental video game boss battle theme for thirty people together holding fast against a sorrowful giant as tall as a tower. Driving, massive and determined but sad, never evil: big rolling low drums and heavy toms, winch-like ratchet and chain percussion, relentless low string ostinato, a broad noble minor-key melody in horns and high strings, wide choir-like pads without words, a bold retro synth lead with light chiptune flavour. Heavy steady tempo around 112 BPM, full arrangement from the first second, the melody keeps developing over changing chords, sustained intensity throughout with no intro, no break and no ending so it can loop. No vocals.",
+   "model": "music_v1",
+   "force_instrumental": true,
+   "suggested_loop_end_s": 120.75,
+   "loop_note": "56 bars (120 s at 112 beats a minute, by self-similarity), cut from 31.05 s of the take on, so the crossfade lays equal bars on each other. Measured, not listened to.",
+   "loop_start_s": 0.75
   }
  ],
  "generated_round2": "2026-12-21"

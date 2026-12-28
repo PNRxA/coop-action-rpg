@@ -2708,6 +2708,48 @@
    "duration": 0.8,
    "influence": 0.6,
    "text": "Small tangle of string shuffles about, soft felt rustle and a tiny curious squeaky mumble, cute, game sfx, dry"
+  },
+  "world/weather_rain_loop": {
+   "event": "weather_rain",
+   "duration": 22.0,
+   "influence": 0.45,
+   "loop": true,
+   "text": "Steady light dripping in a large underground stone hall, soft dense patter on moss and flagstones, small trickles into shallow water, dull and warm, close and far, constant, seamless background loop"
+  },
+  "world/weather_ash_loop": {
+   "event": "weather_ash",
+   "duration": 22.0,
+   "influence": 0.45,
+   "loop": true,
+   "text": "Small campfire almost burnt out heard from a few metres away, soft low warm crackle, dull and quiet, no flames roaring, even, seamless background loop"
+  },
+  "world/weather_glass_loop": {
+   "event": "weather_glass",
+   "duration": 22.0,
+   "influence": 0.45,
+   "loop": true,
+   "text": "Tiny glass beads touching each other now and then, sparse delicate soft tinkles far apart, small glass wind chime barely moved in a large quiet cave, soft echo, mellow, not shrill, seamless ambience loop"
+  },
+  "world/weather_draught_loop": {
+   "event": "weather_draught",
+   "duration": 22.0,
+   "influence": 0.45,
+   "loop": true,
+   "text": "Cold draught streaming through cracks in a cave wall, breathy airy flow with a soft low whistle now and then, slow swells, constant seamless background loop"
+  },
+  "world/weather_mist_loop": {
+   "event": "weather_mist",
+   "duration": 22.0,
+   "influence": 0.45,
+   "loop": true,
+   "text": "Huge slow bellows breathing out and in behind a thick curtain in a stone hall, soft deep breath, mellow and dark, smooth, seamless background loop"
+  },
+  "world/weather_spores_loop": {
+   "event": "weather_spores",
+   "duration": 22.0,
+   "influence": 0.45,
+   "loop": true,
+   "text": "One soft sustained glass harmonica chord held without any new notes, low and warm, very far away in a cave, slow gentle shimmer, seamless background loop"
   }
  },
  "parts": {
@@ -2750,6 +2792,12 @@
    "duration": 2.0,
    "influence": 0.7,
    "text": "Gigantic kind old giant hums one single low steady note, closed mouth, warm deep chest voice, dry"
+  },
+  "parts/weather_puddles": {
+   "duration": 22.0,
+   "influence": 0.45,
+   "loop": true,
+   "text": "Many water drops falling steadily into shallow puddles in a large stone cellar, round low plops and soft patter all the time, mellow, long echo, even, seamless background loop"
   }
  }
 }
