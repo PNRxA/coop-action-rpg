@@ -35,6 +35,8 @@ pub struct LongList {
     back_to: Option<(i32, u8)>,
     /// Not laid out yet: it can't tell what is in view, and the focus is still to be given.
     fresh: bool,
+    /// The row that is chosen or in focus: in view once the page is laid out, wherever it was scrolled to.
+    keep: Option<usize>,
 }
 
 /// A scroll box for a list, its bar beside it.
@@ -59,14 +61,14 @@ fn does(built: &Range<usize>, seen: &Range<usize>, rows: usize) -> bool {
 }
 
 impl LongList {
-    /// Of `rows` rows about `height` high, `gap` apart, starting near row `at`, scrolled down to
+    /// Of `rows` rows about `height` high, `gap` apart, starting near row `keep`, scrolled down to
     /// `back_to` (see [`Self::placed`]).
     pub fn new(
         scroll: &Gd<ScrollContainer>,
         list: &Gd<VBoxContainer>,
         rows: usize,
         (height, gap): (f32, f32),
-        (at, back_to): (usize, i32),
+        (keep, back_to): (Option<usize>, i32),
         mut build: impl FnMut(usize) -> Gd<Control>,
     ) -> Self {
         let mut l = Self {
@@ -81,11 +83,12 @@ impl LongList {
             built: VecDeque::new(),
             back_to: None,
             fresh: true,
+            keep: keep.filter(|i| *i < rows),
         };
         l.list.add_child(&l.above);
         l.list.add_child(&l.below);
         let view = (FIRST_VIEW / l.pitch) as usize;
-        let at = at.min(rows.saturating_sub(1));
+        let at = keep.unwrap_or(0).min(rows.saturating_sub(1));
         let top = (back_to.max(0) as f32 / l.pitch) as usize;
         l.shown = if (top..top + view).contains(&at) {
             around(top..top + view, rows)
@@ -219,6 +222,12 @@ impl LongList {
         }
         if self.measure() {
             self.spaces();
+        }
+        if self.back_to.is_none()
+            && let Some(i) = self.keep.take()
+            && self.nearest(i) != i
+        {
+            self.show(i);
         }
         let seen = self.seen();
         if does(&self.shown, &seen, self.rows) {

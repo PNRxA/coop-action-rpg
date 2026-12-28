@@ -46,6 +46,8 @@ pub(crate) struct Fake {
     pub boss_top: bool,
     /// The real bag while a step shows a made-up one.
     pub bag: Option<crate::logic::inventory::Inventory>,
+    /// The real stash, likewise.
+    pub stash: Option<crate::logic::account::Stash>,
     /// The real weapon while the ranged and magic steps wield theirs.
     pub weapon: Option<Option<crate::logic::items::Item>>,
     /// A made-up Lantern Trial tracker is on screen (the trial tick leaves it alone).
@@ -172,6 +174,9 @@ fn close_all(g: &mut Game) {
     g.dev_close();
     // (Closing a station saves the account: the real one.)
     companions_back(g);
+    if let Some(stash) = fake(|f| f.stash.take()) {
+        g.account().stash = stash;
+    }
     music_back(g);
     g.photo_tour_end();
     one_hand(false);
@@ -362,7 +367,11 @@ fn companions_made_up(g: &mut Game, some: bool) {
 /// Made-up companions, challenges, deeds or music are shown: nothing may be saved now.
 pub(crate) fn made_up() -> bool {
     fake(|f| {
-        f.companions.is_some() || f.challenges.is_some() || f.deeds.is_some() || f.music.is_some()
+        f.companions.is_some()
+            || f.challenges.is_some()
+            || f.deeds.is_some()
+            || f.music.is_some()
+            || f.stash.is_some()
     })
 }
 
@@ -1107,9 +1116,22 @@ fn steps() -> Vec<Step> {
             close_all(g);
             g.open_station_here(Screen::Stash);
         }),
-        ("station_stash_many", 20, |g| {
+        // Three hundred stacks to take out.
+        ("station_stash_withdraw", 30, |g| {
+            close_all(g);
+            let mut much = crate::logic::account::Stash::default();
+            let mut rng = crate::logic::loot::Rng::new(9);
+            super::bag_test::fill(&mut much, 300, &mut rng);
+            let real = std::mem::replace(&mut g.account().stash, much);
+            fake(|f| f.stash = Some(real));
+            g.open_station_here(Screen::Stash);
+            g.station_tour_focus(1, "x99");
+            g.station_tour_choose();
+        }),
+        ("station_stash_many", 30, |g| {
+            close_all(g);
+            g.open_station_here(Screen::Stash);
             many_things(g, false);
-            g.station_set_tab(0);
             g.station_tour_focus(0, "(L)");
             g.station_tour_choose();
         }),
@@ -1166,6 +1188,11 @@ fn steps() -> Vec<Step> {
         ("station_chest", 30, |g| {
             close_all(g);
             g.market_tour(Screen::Chest, 0, true, true);
+        }),
+        ("station_chest_many", 30, |g| {
+            close_all(g);
+            g.market_tour(Screen::Chest, 0, true, false);
+            g.chest_tour_many(200);
         }),
         ("station_chest_gift", 30, |g| {
             close_all(g);
