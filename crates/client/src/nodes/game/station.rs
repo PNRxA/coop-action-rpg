@@ -3254,7 +3254,7 @@ impl Game {
                 &list,
                 st.entries.len() - first,
                 (ROW_H, 1.0),
-                (at.unwrap_or(0).saturating_sub(first), st.scrolled),
+                (at.and_then(|i| i.checked_sub(first)), st.scrolled),
                 |r| self.station_row(&st.entries, first + r, st.sel, &mut widgets, &mut rights),
             );
             st.long = Some((l, first));

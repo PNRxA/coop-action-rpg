@@ -1325,6 +1325,36 @@ impl Game {
     }
 }
 
+impl Game {
+    /// UI tour: the open chest with `n` parcels, one of them chosen.
+    pub(super) fn chest_tour_many(&mut self, n: usize) {
+        let mut much = crate::logic::inventory::Inventory::default();
+        super::bag_test::fill(&mut much, n, &mut crate::logic::loot::Rng::new(5));
+        let now = server_now();
+        let who = ["Marzipan Tuppence", "Bo", "Bartholomew Finch"];
+        self.rpg.market.held = much
+            .iter()
+            .filter_map(|(i, it)| {
+                Some(Held {
+                    id: i as u64 + 1,
+                    goods: coop_protocol::Goods {
+                        items: vec![serde_json::to_string(it).ok()?],
+                        coins: 0,
+                    },
+                    from_name: who[i % who.len()].into(),
+                    at: now - 600 * (n - i.min(n)) as u64,
+                    ..Default::default()
+                })
+            })
+            .collect();
+        self.station_set_tab(TAB_TAKE);
+        let row = |k: &Key| matches!(k, Key::Held(_));
+        if let Some(i) = self.station_keys().iter().position(row) {
+            self.station_select(i);
+        }
+    }
+}
+
 /// What a screen asks the server for: now and on every change, or no longer.
 fn looks(screen: Screen, watch: bool) -> Vec<ClientMsg> {
     if screen == Screen::Market {

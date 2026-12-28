@@ -1012,7 +1012,7 @@ impl Game {
             list,
             m.listed.len().div_ceil(n),
             (height, 2.0),
-            (at.unwrap_or(0) / n, m.scrolled),
+            (at.map(|i| i / n), m.scrolled),
             |r| self.long_row(what, &m.listed, r, &mut widgets),
         );
         m.widgets = widgets;

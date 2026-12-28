@@ -471,7 +471,7 @@ impl Game {
                 &w.bag,
                 bag.len(),
                 (ROW_H, 1.0),
-                (at.unwrap_or(0), back_to),
+                (at, back_to),
                 |r| self.trade_bag_row(&bag[r], given, widgets),
             );
             long.placed(back_to);
