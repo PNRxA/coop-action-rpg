@@ -409,7 +409,7 @@ pub fn make(def: DefId, rarity: Option<Rarity>, level: u16, rng: &mut Rng) -> It
     it
 }
 
-/// Puts `n` of an item in the bag; how many fitted.
+/// Puts `n` of an item in the bag; how many of them.
 pub fn give(
     c: &mut Character,
     def: DefId,

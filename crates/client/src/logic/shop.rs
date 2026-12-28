@@ -48,7 +48,6 @@ pub fn world_seed(world: &str, day: u32, salt: u32) -> u32 {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShopError {
     NotEnoughCoins(u32),
-    BagFull,
     SoldOut,
     NoItem,
     AlreadyOwned,
@@ -59,7 +58,6 @@ impl std::fmt::Display for ShopError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ShopError::NotEnoughCoins(n) => write!(f, "need {n} coins"),
-            ShopError::BagFull => write!(f, "bag is full"),
             ShopError::SoldOut => write!(f, "sold out today"),
             ShopError::NoItem => write!(f, "nothing there"),
             ShopError::AlreadyOwned => write!(f, "already unlocked"),
@@ -366,10 +364,7 @@ pub fn buy_gear(c: &mut Character, world: &str, day: u32, index: usize) -> Resul
     if c.coins < price {
         return Err(ShopError::NotEnoughCoins(price));
     }
-    if !c.bag.can_fit(&item) {
-        return Err(ShopError::BagFull);
-    }
-    c.add_item(item.clone()).map_err(|_| ShopError::BagFull)?;
+    c.add_item(item.clone()).map_err(|_| ShopError::NoItem)?;
     c.coins -= price;
     roll_day(c, day);
     c.econ.shop_bought.push(index as u8);
@@ -390,10 +385,7 @@ pub fn buy_staple(c: &mut Character, def: u16, count: u16) -> Result<Item, ShopE
     if c.coins < price {
         return Err(ShopError::NotEnoughCoins(price));
     }
-    if !c.bag.can_fit(&item) {
-        return Err(ShopError::BagFull);
-    }
-    c.add_item(item.clone()).map_err(|_| ShopError::BagFull)?;
+    c.add_item(item.clone()).map_err(|_| ShopError::NoItem)?;
     c.coins -= price;
     Ok(item)
 }
@@ -421,14 +413,11 @@ pub fn buy_back(c: &mut Character, i: usize) -> Result<Item, ShopError> {
     if c.coins < e.price {
         return Err(ShopError::NotEnoughCoins(e.price));
     }
-    if !c.bag.can_fit(&e.item) {
-        return Err(ShopError::BagFull);
-    }
     let e = c.econ.buyback.remove(i);
     c.coins -= e.price;
     // Undoing a sale takes back the Haggling XP it paid (owed until earned again).
     c.econ.haggle_debt = c.econ.haggle_debt.saturating_add(e.xp);
-    c.add_item(e.item.clone()).map_err(|_| ShopError::BagFull)?;
+    c.add_item(e.item.clone()).map_err(|_| ShopError::NoItem)?;
     // A sale that paid nothing (his own goods) comes back as his goods: selling it again
     // pays nothing either. A sale that paid XP pays it again (its debt evens that out).
     if e.xp == 0 {

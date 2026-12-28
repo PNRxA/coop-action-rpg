@@ -82,7 +82,6 @@ impl Taken {
 pub enum GiftError {
     NotWaiting,
     NotOnTheRack,
-    BagFull,
 }
 
 impl std::fmt::Display for GiftError {
@@ -90,7 +89,6 @@ impl std::fmt::Display for GiftError {
         f.write_str(match self {
             GiftError::NotWaiting => "you have had yours",
             GiftError::NotOnTheRack => "not on the rack",
-            GiftError::BagFull => "bag is full. Make room, it will wait",
         })
     }
 }
@@ -118,7 +116,7 @@ pub fn take(c: &mut Character, def: DefId) -> Result<Taken, GiftError> {
         .filter(|_| in_hand)
         .map(|it| it.display_name());
     if let Some(it) = to_bag {
-        c.add_item(it).map_err(|_| GiftError::BagFull)?;
+        c.add_item(it).map_err(|_| GiftError::NotOnTheRack)?;
     }
     if in_hand {
         c.unlock_look(&item);

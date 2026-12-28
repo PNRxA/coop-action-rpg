@@ -1044,7 +1044,7 @@ impl Game {
         if named {
             self.named_after_kill(s, kind, elite, pos);
         }
-        self.save_character();
+        self.save_character_soon();
     }
 
     /// We left the zone: its projectiles and fight belong to it.

@@ -285,6 +285,18 @@ impl Game {
         character && account
     }
 
+    /// [`Self::save_both`] on the background writer, in the same order: when nothing waits for it to be
+    /// on the disk (whoever owns thousands of things would feel each one).
+    pub(super) fn save_both_soon(&mut self) {
+        // (The tests that kill the game between the two files.)
+        if self.rpg.econ.stash_test.waits() {
+            self.save_both();
+            return;
+        }
+        self.save_character_soon();
+        self.econ_save_soon();
+    }
+
     /// [`Self::save_both`]; if that fails, everything is again as it `was` before the move, in the
     /// files as well.
     pub(super) fn save_both_or_undo(&mut self, was: (Account, Character)) -> bool {
@@ -342,6 +354,19 @@ impl Game {
         true
     }
 
+    /// [`Self::econ_save`] on the background writer.
+    fn econ_save_soon(&mut self) {
+        let e = &mut self.rpg.econ;
+        // (See there.)
+        e.dirty = super::ui_tour::made_up();
+        if e.dirty || e.readonly || e.path.as_os_str().is_empty() {
+            return;
+        }
+        if let Some(a) = &e.account {
+            a.save_to_soon(&e.path);
+        }
+    }
+
     /// Writes the account if something in it changed since (a session or the game ends).
     pub(super) fn econ_flush(&mut self) {
         if self.rpg.econ.dirty {
@@ -389,7 +414,7 @@ impl Game {
             for n in &names {
                 godot_print!("[econ] milestone reached: {n}");
             }
-            self.save_both();
+            self.save_both_soon();
         }
         names
     }
@@ -456,8 +481,7 @@ impl Game {
         self.econ_mark_dirty();
     }
 
-    /// Per-tick: zone discovery, periodic sync/milestones and autosave.
-    /// A mini-boss's reward that found no room when it was won, once there is some.
+    /// A mini-boss's reward an older version owed us because the bag was full.
     fn pay_owed(&mut self, s: &mut Session) {
         if self.character.minis_owed.is_empty() {
             return;
@@ -476,9 +500,10 @@ impl Game {
         }
         crate::nodes::audio::play(crate::logic::audio::ev::RARE_ITEM);
         self.econ_mark_dirty();
-        self.save_character();
+        self.save_character_soon();
     }
 
+    /// Per-tick: zone discovery, periodic sync/milestones and autosave.
     pub(super) fn econ_tick(&mut self, s: &mut Session, dt: f32) {
         let zone = s.zone.zone_id.clone();
         if self.account().compendium.see_zone(&zone) {
@@ -503,7 +528,7 @@ impl Game {
         }
         if self.rpg.econ.dirty && self.rpg.econ.save_t <= 0.0 {
             self.rpg.econ.save_t = 3.0;
-            self.econ_save();
+            self.econ_save_soon();
         }
     }
 }

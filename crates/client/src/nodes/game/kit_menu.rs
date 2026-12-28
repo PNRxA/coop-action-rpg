@@ -3,17 +3,16 @@
 //! which only routes the tab, its focus targets and their details here.
 
 use godot::classes::control::SizeFlags;
-use godot::classes::{
-    Button, HBoxContainer, Label, PanelContainer, ScrollContainer, VBoxContainer,
-};
+use godot::classes::{Button, HBoxContainer, Label, PanelContainer, VBoxContainer};
 use godot::prelude::*;
 
 use super::Game;
-use super::menus::{Focus, Menu};
-use crate::logic::items::{Item, ItemKind, tooltip};
+use super::menus::{Focus, Long, Menu};
+use crate::logic::inventory::{Show, View};
+use crate::logic::items::{Item, tooltip};
 use crate::logic::kit::ability::SLOTS;
 use crate::logic::kit::data::{AbilityDef, AbilityKind, kit};
-use crate::nodes::theme;
+use crate::nodes::{long_list, theme};
 
 fn label(text: &str, variation: &str) -> Gd<Label> {
     let mut l = Label::new_alloc();
@@ -228,35 +227,20 @@ impl Game {
             mid.add_child(&note(&format!("Next relic slot at Total {t}")));
         }
         mid.add_child(&note("In your bag - press to wear"));
-        // A full bag holds more relics than the window has room for.
-        let mut scroll = ScrollContainer::new_alloc();
-        scroll.set_custom_minimum_size(Vector2::new(146.0, 0.0));
-        scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
-        scroll.set_horizontal_scroll_mode(godot::classes::scroll_container::ScrollMode::DISABLED);
-        scroll.set_follow_focus(true);
         let mut list = vbox(2);
-        let mut any = false;
-        for (i, it) in c.bag.iter() {
-            if !matches!(it.def().map(|d| d.kind), Some(ItemKind::Relic(_))) {
-                continue;
-            }
-            any = true;
-            let mut b = entry(theme::item_icon(it.def), &it.label_with_letter(), 136.0);
-            b.add_theme_color_override("font_color", theme::rarity_color(it.rarity));
-            b.signals()
-                .pressed()
-                .connect_other(&gd, move |g: &mut Self| g.kit_menu_wear(i));
-            self.connect_kit_focus(&b, Focus::KitBag(i));
-            list.add_child(&b);
-            m.widgets.insert(Focus::KitBag(i), b.upcast());
-        }
-        scroll.add_child(&list);
-        mid.add_child(&scroll);
-        if !any {
+        let scroll = long_list::scroller(146.0, &list);
+        let view = View {
+            show: Show::Relics,
+            ..Default::default()
+        };
+        m.listed = c.bag.view(view);
+        if m.listed.is_empty() {
             list.add_child(&note(
                 "None. Elites, bosses and chests drop relics; some are sold or forged.",
             ));
         }
+        self.long_start(m, Long::Relics, &scroll, &list);
+        mid.add_child(&scroll);
         body.add_child(&mid);
 
         // Details + kit summary.
@@ -269,6 +253,23 @@ impl Game {
         side.add_child(&dcol);
         body.add_child(&side);
         m.details = Some(rt);
+    }
+
+    /// A relic in the bag, to wear.
+    pub(super) fn kit_relic_row(&self, i: usize) -> Gd<Button> {
+        let gd = self.to_gd();
+        let it = self.character.bag.get(i);
+        let text = it.map(Item::label_with_letter).unwrap_or_default();
+        let icon = it.and_then(|it| theme::item_icon(it.def));
+        let mut b = entry(icon, &text, 136.0);
+        if let Some(it) = it {
+            b.add_theme_color_override("font_color", theme::rarity_color(it.rarity));
+        }
+        b.signals()
+            .pressed()
+            .connect_other(&gd, move |g: &mut Self| g.kit_menu_wear(i));
+        self.connect_kit_focus(&b, Focus::KitBag(i));
+        b
     }
 
     fn connect_kit_focus(&self, b: &Gd<Button>, f: Focus) {

@@ -245,7 +245,7 @@ impl Game {
             self.named_after_kill(s, key, true, pos);
         }
         self.stash_test_mini(spoils.first && real);
-        self.save_both();
+        self.save_both_soon();
         self.stash_test_mini(false);
         true
     }
@@ -256,13 +256,8 @@ impl Game {
         if let Some(it) = got.keep {
             // It comes only once: never on the floor of a zone we may leave, nor into the stash, which is
             // in another file than the win (a crash between the two, or an account of a newer game that
-            // can't be written, would lose it). With no room in the bag it is owed (`econ_tick` hands it
-            // over).
-            let over = self.character.add_item(it).err();
-            self.character.minis_owed.extend(over.clone());
-            if over.is_some() {
-                s.toast("Your bag is full: it comes as soon as a slot is free");
-            }
+            // can't be written, would lose it).
+            let _ = self.character.add_item(it);
         }
         if !got.first {
             if !rare {

@@ -593,20 +593,18 @@ impl Game {
         }
     }
 
-    /// What didn't fit into the bag: kept in the save, and put into the bag when there is room
-    /// (`custody::settle_owed`). The caller saves.
-    fn keep_safe(&mut self, s: &mut Session, items: Vec<Item>) {
+    /// What the bag didn't take (only what this version doesn't know): kept in the save. The caller saves.
+    fn keep_safe(&mut self, items: Vec<Item>) {
         if items.is_empty() {
             return;
         }
-        godot_print!("[trade] no room for {} stack(s): kept", items.len());
+        godot_print!("[trade] {} stack(s) kept aside", items.len());
         self.character.coop.custody.owed.extend(items);
-        s.toast("Your bag is full: the rest is kept for you until there is room");
     }
 
     /// Applies what the journal did with a peer's message: saves first, then tells the peer.
     fn trade_resolved(&mut self, s: &mut Session, peer: PlayerId, r: trade::Resolution) {
-        self.keep_safe(s, r.overflow.clone());
+        self.keep_safe(r.overflow.clone());
         if r.changed {
             self.save_character();
             self.sync_character(s);
@@ -1383,6 +1381,7 @@ impl Game {
             s.coop.trade.dirty = false;
             self.trade_draw(s);
         }
+        self.trade_long_tick(s);
     }
 
     /// `--trade-test`: the lower id asks, the other accepts; both offer their first bag item

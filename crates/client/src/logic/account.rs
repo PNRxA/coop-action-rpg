@@ -12,160 +12,25 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::character::{Character, SaveError};
-use super::compendium::{Compendium, DEFAULT_TITLE, MILESTONES, Milestone, Reward};
+use super::compendium::{Compendium, DEFAULT_TITLE, MILESTONES, Milestone, Reward, STASH_ROWS};
 use super::cosmetics;
-use super::inventory::sort_order;
-use super::items::{Item, ItemKind};
+use super::inventory::Inventory;
+use super::items::ItemKind;
 
 pub const ACCOUNT_VERSION: u32 = 1;
-/// Stash size before milestone rows.
-pub const STASH_BASE_SLOTS: usize = 40;
-pub const STASH_ROW: usize = 8;
+/// Personal storage, shared by all characters: like the bag, without a limit.
+pub type Stash = Inventory;
 
-/// Personal storage: a list of item slots (grows with milestone rewards).
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(from = "Vec<Option<Item>>", into = "Vec<Option<Item>>")]
-pub struct Stash {
-    slots: Vec<Option<Item>>,
+/// What the milestones pay that were worth a row of the stash while that had a limit. `milestones` notes
+/// which of them were paid like this: older games never look at it, and keep it.
+fn row_paid(id: &str) -> String {
+    format!("row_paid/{id}")
 }
 
-impl From<Vec<Option<Item>>> for Stash {
-    fn from(mut slots: Vec<Option<Item>>) -> Self {
-        for s in &mut slots {
-            if s.as_ref().is_some_and(|i| !i.is_valid()) {
-                *s = None;
-            }
-        }
-        Self { slots }
-    }
-}
-
-impl From<Stash> for Vec<Option<Item>> {
-    fn from(s: Stash) -> Self {
-        s.slots
-    }
-}
-
-impl Stash {
-    /// Makes sure there are `cap` slots (never drops items).
-    pub fn ensure(&mut self, cap: usize) {
-        if self.slots.len() < cap {
-            self.slots.resize(cap, None);
-        }
-    }
-
-    /// Slots it had to grow beyond `cap` ([`Self::add_beyond`]) go once they are empty.
-    fn trim(&mut self, cap: usize) {
-        while self.slots.len() > cap && self.slots.last().is_some_and(Option::is_none) {
-            self.slots.pop();
-        }
-    }
-
-    pub fn len(&self) -> usize {
-        self.slots.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.used() == 0
-    }
-
-    pub fn used(&self) -> usize {
-        self.slots.iter().flatten().count()
-    }
-
-    pub fn get(&self, i: usize) -> Option<&Item> {
-        self.slots.get(i).and_then(Option::as_ref)
-    }
-
-    pub fn iter(&self) -> impl Iterator<Item = (usize, &Item)> {
-        self.slots
-            .iter()
-            .enumerate()
-            .filter_map(|(i, s)| s.as_ref().map(|it| (i, it)))
-    }
-
-    pub fn take(&mut self, i: usize) -> Option<Item> {
-        self.slots.get_mut(i).and_then(Option::take)
-    }
-
-    /// The filled slots in the order of a sorted bag (a list of dozens in the order they were
-    /// put in could not be read).
-    pub fn sorted(&self) -> Vec<(usize, &Item)> {
-        let mut v: Vec<_> = self.iter().collect();
-        v.sort_by(|a, b| sort_order(a.1, b.1));
-        v
-    }
-
-    /// How many more of `item` fit.
-    pub fn room(&self, item: &Item) -> u32 {
-        let Some(def) = item.def() else { return 0 };
-        let max = u32::from(def.max_stack.max(1));
-        self.slots
-            .iter()
-            .map(|s| match s {
-                None => max,
-                Some(it) if def.stackable() && it.stacks_with(item) => {
-                    max.saturating_sub(u32::from(it.count))
-                }
-                Some(_) => 0,
-            })
-            .sum()
-    }
-
-    pub fn count_of(&self, def: u16) -> u32 {
-        self.slots
-            .iter()
-            .flatten()
-            .filter(|i| i.def == def)
-            .map(|i| u32::from(i.count))
-            .sum()
-    }
-
-    pub(super) fn slots_mut(&mut self) -> &mut [Option<Item>] {
-        &mut self.slots
-    }
-
-    /// Adds an item in any case, with more slots if there have to be.
-    pub(super) fn add_beyond(&mut self, item: Item) {
-        while self.room(&item) < u32::from(item.count) && item.is_valid() {
-            self.slots.push(None);
-        }
-        let _ = self.add(item);
-    }
-
-    /// Adds an item (merging stacks first). On failure nothing changes and the item comes back.
-    pub fn add(&mut self, item: Item) -> Result<(), Item> {
-        let Some(def) = item.def() else {
-            return Err(item);
-        };
-        // Check it fits before touching anything.
-        if self.room(&item) < u32::from(item.count) {
-            return Err(item);
-        }
-        let mut left = item.count;
-        if def.stackable() {
-            for it in self.slots.iter_mut().flatten() {
-                if it.stacks_with(&item) && it.count < def.max_stack {
-                    let n = (def.max_stack - it.count).min(left);
-                    it.count += n;
-                    left -= n;
-                    if left == 0 {
-                        return Ok(());
-                    }
-                }
-            }
-        }
-        while left > 0 {
-            let n = left.min(def.max_stack.max(1));
-            let mut part = item.clone();
-            part.count = n;
-            left -= n;
-            if let Some(free) = self.slots.iter_mut().find(|s| s.is_none()) {
-                *free = Some(part);
-            }
-        }
-        Ok(())
-    }
+/// Whether `key` is such a note.
+pub fn is_row_paid(key: &str) -> bool {
+    key.strip_prefix("row_paid/")
+        .is_some_and(|id| STASH_ROWS.contains(&id))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -247,19 +112,8 @@ pub fn account_path(profile_dir: &Path) -> PathBuf {
 }
 
 impl Account {
-    pub fn stash_capacity(&self) -> usize {
-        let rows = MILESTONES
-            .iter()
-            .filter(|m| m.reward == Reward::StashRow && self.milestones.contains(m.id))
-            .count();
-        STASH_BASE_SLOTS + rows * STASH_ROW
-    }
-
     pub fn sanitize(&mut self) {
         self.compendium.carry_minis();
-        let cap = self.stash_capacity();
-        self.stash.ensure(cap);
-        self.stash.trim(cap);
         self.ledger.sanitize();
         self.titles.insert(DEFAULT_TITLE.to_owned());
         self.dyes.retain(|d| cosmetics::dye(d).is_some());
@@ -319,10 +173,18 @@ impl Account {
         let mut out = Vec::new();
         let mut coins = 0;
         for m in MILESTONES {
-            if self.milestones.contains(m.id) || self.compendium.value(m.metric) < m.target() {
+            // Reached in a game that paid it with a row of the stash: the coins, once.
+            let row = STASH_ROWS.contains(&m.id);
+            let had = self.milestones.contains(m.id);
+            if had && (!row || self.milestones.contains(&row_paid(m.id)))
+                || !had && self.compendium.value(m.metric) < m.target()
+            {
                 continue;
             }
             self.milestones.insert(m.id.to_owned());
+            if row {
+                self.milestones.insert(row_paid(m.id));
+            }
             match m.reward {
                 Reward::Dye(d) => {
                     self.dyes.insert(d.to_owned());
@@ -330,13 +192,10 @@ impl Account {
                 Reward::Title(t) => {
                     self.titles.insert(t.to_owned());
                 }
-                Reward::StashRow => {}
                 Reward::Coins(n) => coins += n,
             }
             out.push(m);
         }
-        let cap = self.stash_capacity();
-        self.stash.ensure(cap);
         (out, coins)
     }
 
@@ -371,6 +230,12 @@ impl Account {
         Ok(())
     }
 
+    /// [`Self::save_to`] on the background writer, like [`Character::save_to_soon`].
+    pub fn save_to_soon(&self, path: &Path) {
+        let me = self.clone();
+        super::savefile::write_atomic_soon(path, move || me.to_json());
+    }
+
     /// Loads the account file; a missing file is a fresh account.
     pub fn load_from(path: &Path) -> Result<Self, SaveError> {
         if !path.exists() && !super::savefile::backup_path(path).exists() {
@@ -387,23 +252,19 @@ impl Account {
     /// Moves bag slot `i` (whole stack) into the stash.
     pub fn deposit(&mut self, c: &mut Character, i: usize) -> Result<(), StashError> {
         let item = c.bag.take(i).ok_or(StashError::NoItem)?;
-        match self.stash.add(item) {
-            Ok(()) => Ok(()),
-            Err(item) => {
-                let _ = c.bag.put_at(i, item);
-                Err(StashError::StashFull)
-            }
-        }
+        self.stash.add(item).map_err(|item| {
+            let _ = c.bag.put_at(i, item);
+            StashError::NoItem
+        })
     }
 
     /// Moves stash slot `i` (whole stack) into the bag.
     pub fn withdraw(&mut self, c: &mut Character, i: usize) -> Result<(), StashError> {
-        let item = self.stash.get(i).ok_or(StashError::NoItem)?;
-        if !c.bag.can_fit(item) {
-            return Err(StashError::BagFull);
-        }
         let item = self.stash.take(i).ok_or(StashError::NoItem)?;
-        c.add_item(item).map_err(|_| StashError::BagFull)
+        c.add_item(item).map_err(|item| {
+            let _ = self.stash.put_at(i, item);
+            StashError::NoItem
+        })
     }
 
     /// Moves `n` of the stack in bag slot `i` into the stash.
@@ -414,52 +275,42 @@ impl Account {
         }
         let mut part = stack.clone();
         part.count = n;
-        self.stash.add(part).map_err(|_| StashError::StashFull)?;
+        self.stash.add(part).map_err(|_| StashError::NoItem)?;
         stack.count -= n;
         Ok(())
     }
 
     /// Moves `n` of the stack in stash slot `i` into the bag.
     pub fn withdraw_some(&mut self, c: &mut Character, i: usize, n: u16) -> Result<(), StashError> {
-        let stack = self.stash.slots.get_mut(i).and_then(Option::as_mut);
-        let stack = stack.ok_or(StashError::NoItem)?;
+        let stack = self.stash.get_mut(i).ok_or(StashError::NoItem)?;
         if n >= stack.count {
             return self.withdraw(c, i);
         }
         let mut part = stack.clone();
         part.count = n;
-        if !c.bag.can_fit(&part) {
-            return Err(StashError::BagFull);
-        }
-        c.add_item(part).map_err(|_| StashError::BagFull)?;
+        c.add_item(part).map_err(|_| StashError::NoItem)?;
         stack.count -= n;
         Ok(())
     }
 
-    /// The bag's materials of kinds the stash already holds and has room for: (slot, how many).
+    /// The bag's materials of kinds the stash already holds: (slot, how many).
     /// Only materials: tonics are carried on purpose.
     pub fn known_materials(&self, c: &Character) -> Vec<(usize, u16)> {
+        let stored: BTreeSet<u16> = self.stash.iter().map(|(_, it)| it.def).collect();
         c.bag
             .iter()
             .filter(|(_, it)| {
-                it.def().is_some_and(|d| d.kind == ItemKind::Material)
-                    && self.stash.count_of(it.def) > 0
+                stored.contains(&it.def) && it.def().is_some_and(|d| d.kind == ItemKind::Material)
             })
-            .map(|(i, it)| (i, self.stash.room(it).min(u32::from(it.count)) as u16))
-            .filter(|(_, n)| *n > 0)
+            .map(|(i, it)| (i, it.count))
             .collect()
     }
 
-    /// Puts all of them away, as far as they fit; returns how many items moved.
+    /// Puts all of them away; returns how many items moved.
     pub fn deposit_known(&mut self, c: &mut Character) -> u32 {
         let mut moved = 0;
-        for (i, _) in self.known_materials(c) {
-            // (Asked again: the stack before may have taken the room.)
-            let n = c
-                .bag
-                .get(i)
-                .map_or(0, |it| self.stash.room(it).min(u32::from(it.count)) as u16);
-            if n > 0 && self.deposit_some(c, i, n).is_ok() {
+        for (i, n) in self.known_materials(c) {
+            if self.deposit(c, i).is_ok() {
                 moved += u32::from(n);
             }
         }
@@ -483,17 +334,14 @@ impl Account {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StashError {
+    /// (Or nothing this version of the game knows.)
     NoItem,
-    StashFull,
-    BagFull,
 }
 
 impl std::fmt::Display for StashError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             StashError::NoItem => "nothing there",
-            StashError::StashFull => "no room in the stash",
-            StashError::BagFull => "no room in your bag",
         })
     }
 }

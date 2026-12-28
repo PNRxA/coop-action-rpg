@@ -1260,6 +1260,19 @@ pub fn bad() -> Color {
     }
 }
 
+/// A small arrow, down or up: the way a list is ordered.
+pub fn arrow(down: bool) -> Option<Gd<Texture2D>> {
+    use godot::classes::image::Format;
+    let mut img = godot::classes::Image::create_empty(7, 4, false, Format::RGBA8)?;
+    for y in 0..4 {
+        let wide = if down { 3 - y } else { y };
+        for x in 3 - wide..=3 + wide {
+            img.set_pixel(x, y, Color::WHITE);
+        }
+    }
+    godot::classes::ImageTexture::create_from_image(&img).map(Gd::upcast)
+}
+
 /// Item icon: `res://assets/ui/items/item_<id>.png` if present, else the matching cell of the
 /// generated icon atlas (`ui.json`): gear by its look (`<slot>_<NN>`), potions and materials by
 /// name.

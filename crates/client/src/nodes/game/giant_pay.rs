@@ -70,7 +70,7 @@ impl Game {
             lines.push("You have everything it kept for you: more loot instead".to_owned());
         }
         self.sync_character(s);
-        self.save_both();
+        self.save_both_soon();
         lines
     }
 
@@ -99,7 +99,6 @@ impl Game {
     /// One gift, as the others of its kind are given.
     fn giant_gives(&mut self, s: &mut Session, gift: Gift, at: V2, level: u16) {
         if let Some(id) = gift.item() {
-            // (Straight into the bag, or owed if that is full.)
             let ilvl = named::source::made_at(&self.character, dusk::loot_cap(level));
             if let Some(it) = named::made(id, ilvl, &mut s.rng) {
                 self.named_found(s, it, at);

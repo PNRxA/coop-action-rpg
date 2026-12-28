@@ -271,7 +271,7 @@ impl Game {
                     self.character.bag.count_of(CRAWLER_SHELL) == 0,
                     "destroy item",
                 );
-                self.act_sort();
+                self.bag_sort(Default::default());
                 let first = self.character.bag.get(0).and_then(Item::def);
                 Self::check(
                     t,

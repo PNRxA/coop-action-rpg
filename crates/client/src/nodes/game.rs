@@ -1193,7 +1193,7 @@ impl Game {
                 ));
             }
         }
-        text.push_str(&format!("\nBag {}/{}", c.bag.used(), c.bag.len()));
+        text.push_str(&format!("\nItems {}", c.bag.used()));
         if let Some(l) = &mut self.creator_info {
             l.set_text(&text);
         }

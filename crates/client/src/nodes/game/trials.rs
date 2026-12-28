@@ -817,7 +817,7 @@ impl Game {
             ));
             audio::play(crate::logic::audio::ev::UI_LOCKED);
         } else {
-            self.save_both();
+            self.save_both_soon();
             godot_print!("[trial] bought {} for {} seals", e.key, e.price);
             s.toast(format!("Unlocked: {} (see the dressing room)", e.name));
             audio::play_untold(crate::logic::audio::ev::EVENT_FANFARE, None);

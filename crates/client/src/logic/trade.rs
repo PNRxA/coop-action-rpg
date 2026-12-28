@@ -100,7 +100,6 @@ pub enum TradeError {
     TooManyItems,
     NotEnoughCoins,
     /// The bag can't hold what we'd get (after what we give away).
-    NoRoom,
     /// The bag slot no longer holds what we offered.
     Changed,
     /// They offer something this game can't read or can't believe (`logic/plausible.rs`).
@@ -117,7 +116,6 @@ impl std::fmt::Display for TradeError {
             TradeError::NotOpen => "the trade isn't open",
             TradeError::TooManyItems => "at most 8 items per offer",
             TradeError::NotEnoughCoins => "not enough coins",
-            TradeError::NoRoom => "your bag can't hold what you'd get",
             TradeError::Changed => "your bag changed; offer again",
             TradeError::Unknown => "they offer something your game doesn't know",
             TradeError::Strange => "no other game would take that, so it stays with you",
@@ -403,16 +401,6 @@ impl Trade {
         for (i, it) in &self.mine {
             if c.bag.get(*i) != Some(it) {
                 return Err(TradeError::Changed);
-            }
-        }
-        // Room: after taking our items out, everything we get must fit.
-        let mut bag = c.bag.clone();
-        for (i, _) in &self.mine {
-            bag.take(*i);
-        }
-        for it in &self.theirs {
-            if bag.add(it.clone()).is_err() {
-                return Err(TradeError::NoRoom);
             }
         }
         Ok(())

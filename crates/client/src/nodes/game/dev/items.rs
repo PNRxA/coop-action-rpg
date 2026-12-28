@@ -156,15 +156,9 @@ fn give(g: &mut Game, s: &mut Session, a: &Args) -> Out {
     let rarity = a.str("rarity").and_then(content::rarity);
     match item_arg(a)? {
         Thing::Item(def) => {
-            let got = content::give(&mut g.character, def, n, rarity, level, &mut s.rng);
+            content::give(&mut g.character, def, n, rarity, level, &mut s.rng);
             g.dev_character_changed(s);
-            let name = label(def);
-            if got < n {
-                return Err(format!(
-                    "give: the bag is full: {got} of {n} {name} fitted (`empty_bag` makes room)"
-                ));
-            }
-            say(format!("{got} x {name}"))
+            say(format!("{n} x {}", label(def)))
         }
         Thing::Furnishing(key) => {
             let cat = crate::logic::lodging::catalog::catalog();
@@ -209,7 +203,7 @@ fn equip(g: &mut Game, s: &mut Session, a: &Args) -> Out {
         let name = old.display_name();
         out.push_str(&match g.character.add_item(old) {
             Ok(()) => format!(", {name} to the bag"),
-            Err(_) => format!(", {name} is gone (bag full)"),
+            Err(_) => format!(", {name} is gone"),
         });
     }
     g.dev_character_changed(s);

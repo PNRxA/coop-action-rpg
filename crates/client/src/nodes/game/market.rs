@@ -21,6 +21,7 @@ use super::econ::{server_now, ui_event};
 use super::station::{Act, Entry, Icon, Key, PriceTo, Screen};
 use super::{Game, Session};
 use crate::logic::custody::unpack;
+use crate::logic::inventory::{Show, View, order};
 use crate::logic::items::Item;
 use crate::logic::market::{self, Ask, Filter, Good};
 use crate::logic::online;
@@ -564,8 +565,11 @@ impl Game {
                 } else {
                     format!("In the chest {}", ui.held.len())
                 }));
-                for h in &ui.held {
-                    let found = plausible::goods(&h.goods);
+                let rows = self.chest_view(Self::list_view(screen));
+                if rows.is_empty() && !ui.held.is_empty() {
+                    out.push(Entry::header("Nothing of this kind"));
+                }
+                for (h, found) in rows {
                     let right = if self.market_asked(h.id) {
                         "asked".to_owned()
                     } else {
@@ -599,12 +603,19 @@ impl Game {
                     let e = Entry::new(Key::CoinsIn, "Coins", format!("{}c", c.coins));
                     out.push(e.color(theme::COL_COIN));
                 }
-                let mut title = format!("Bag {}/{}", c.bag.used(), c.bag.len());
+                let view = if sell {
+                    Self::bag_order()
+                } else {
+                    Self::list_view(screen)
+                };
+                let rows = c.bag.view(view);
+                let shown = super::menus::items_shown(view, rows.len(), c.bag.used());
+                let mut title = format!("Bag: {shown}");
                 if sell {
                     title.push_str(&format!(" - stall {listed}/{MAX_LISTINGS_EACH}"));
                 }
                 out.push(Entry::header(title));
-                for (i, it) in c.bag.iter() {
+                for (i, it) in rows.iter().filter_map(|i| Some((*i, c.bag.get(*i)?))) {
                     let ok = if sell {
                         market::can_list(c, i, 1, listed).is_ok()
                     } else {
@@ -636,6 +647,57 @@ impl Game {
             }
         }
         out
+    }
+
+    /// What lies in the chest as `view` shows it: by the first thing in each parcel. Coins and what can't
+    /// be right come after the things, and count as other.
+    fn chest_view(&self, view: View) -> Vec<(&Held, Option<Vec<Item>>)> {
+        let held = &self.rpg.market.held;
+        // (Oldest first, as the server has them.)
+        let all = held.iter().map(|h| (h, plausible::goods(&h.goods)));
+        let (things, rest): (Vec<_>, Vec<_>) =
+            all.partition(|(_, items)| items.as_ref().is_some_and(|v| !v.is_empty()));
+        let first: Vec<(usize, &Item, u32)> = things
+            .iter()
+            .enumerate()
+            .filter_map(|(i, (h, items))| {
+                let got = held.iter().position(|x| x.id == h.id)? as u32;
+                Some((i, items.as_ref()?.first()?, got + 1))
+            })
+            .filter(|(_, it, _)| view.show.shows(it))
+            .collect();
+        let order = order(first.iter().map(|(_, it, got)| (*it, *got)), view.sort, view.back);
+        let order: Vec<usize> = order.into_iter().map(|i| first[i].0).collect();
+        let mut things: Vec<Option<_>> = things.into_iter().map(Some).collect();
+        let mut out: Vec<_> = order.into_iter().filter_map(|i| things[i].take()).collect();
+        if matches!(view.show, Show::All | Show::Other) {
+            out.extend(rest);
+        }
+        out
+    }
+
+    /// Whether a tab of the chest lists items as the player chooses: how many of how many.
+    pub(super) fn market_lists(&self, tab: usize, show: Show) -> Option<(usize, usize)> {
+        let ui = &self.rpg.market;
+        if ui.keeper != Keeper::Works {
+            return None;
+        }
+        let bag = &self.character.bag;
+        match tab {
+            TAB_TAKE if !ui.held.is_empty() => {
+                let view = View {
+                    show,
+                    ..View::default()
+                };
+                Some((self.chest_view(view).len(), ui.held.len()))
+            }
+            TAB_GIFT if ui.people.is_empty() => None,
+            TAB_PUT | TAB_GIFT => Some((
+                bag.iter().filter(|(_, it)| show.shows(it)).count(),
+                bag.used(),
+            )),
+            _ => None,
+        }
     }
 
     /// What the box beside the list says when no row is in focus.
@@ -1028,7 +1090,7 @@ impl Game {
                 if draft.is_some_and(|d| d.price != g.price) {
                     return Err(format!("The price changed: {} now", coins(g.price)));
                 }
-                market::can_buy(&self.character, &g, &self.market_coming()).map_err(e)?;
+                market::can_buy(&self.character, &g).map_err(e)?;
                 pay = g.price;
                 let text = format!("Buying {}...", g.item.label());
                 (StoreOp::MarketBuy { listing: g.id }, text)
@@ -1051,18 +1113,15 @@ impl Game {
                 (StoreOp::MarketPrice { listing, price }, "Asking...".into())
             }
             (Act::MarketTake, Key::Listing(id)) => {
-                let g = ui.good(*id).ok_or("It is gone")?;
-                let item = std::slice::from_ref(&g.item);
-                market::has_room(&self.character, item, &self.market_coming()).map_err(e)?;
+                ui.good(*id).ok_or("It is gone")?;
                 let op = StoreOp::MarketCancel { listing: *id };
                 (op, "Taking it back...".into())
             }
             (Act::MarketCollect, Key::Till) => (StoreOp::MarketCollect, "One moment...".into()),
             (Act::ChestTake, Key::Held(held)) => {
                 let h = ui.held.iter().find(|h| h.id == *held).ok_or("It is gone")?;
-                let items = plausible::goods(&h.goods)
+                plausible::goods(&h.goods)
                     .ok_or("Can't: that can't be real, so it stays in the chest")?;
-                market::has_room(&self.character, &items, &self.market_coming()).map_err(e)?;
                 let (from, held) = (chest(), *held);
                 (StoreOp::Take { from, held }, "Taking it...".into())
             }
@@ -1105,24 +1164,6 @@ impl Game {
         self.rpg.market.dirty = true;
         self.market_crash("asked");
         Ok(text)
-    }
-
-    /// Items asked for and not here yet.
-    fn market_coming(&self) -> Vec<Item> {
-        let open = &self.character.coop.custody.open;
-        open.iter()
-            .filter_map(|o| match &o.req.op {
-                StoreOp::MarketBuy { listing } | StoreOp::MarketCancel { listing } => {
-                    self.rpg.market.good(*listing).map(|g| vec![g.item.clone()])
-                }
-                StoreOp::Take { held, .. } => {
-                    let h = self.rpg.market.held.iter().find(|h| h.id == *held);
-                    h.map(|h| unpack(&h.goods))
-                }
-                _ => None,
-            })
-            .flatten()
-            .collect()
     }
 
     // -- tests --------------------------------------------------------------------------------
@@ -1204,7 +1245,7 @@ impl Game {
             let view = Filter::default().view(others, c.combat_level());
             let g = view
                 .into_iter()
-                .find(|g| market::can_buy(c, g, &[]).is_ok());
+                .find(|g| market::can_buy(c, g).is_ok());
             let id = g.map(|g| g.id);
             t.buy -= u32::from(id.is_some());
             id.map(|id| (Act::MarketBuy, Key::Good(id)))

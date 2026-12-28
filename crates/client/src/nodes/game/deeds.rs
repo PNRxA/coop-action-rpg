@@ -165,7 +165,7 @@ impl Game {
         };
         // The looks among them; they are named with their deed. (Others that came just now say so.)
         let others = self.cosmetics_claim();
-        self.save_both();
+        self.save_both_soon();
         for d in &done {
             godot_print!(
                 "[deed] done {}/{} coins={} begun={}",

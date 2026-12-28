@@ -58,6 +58,11 @@ impl StashTest {
         }
     }
 
+    /// The game is to be killed between two saves.
+    pub(super) fn waits(&self) -> bool {
+        self.armed && !self.stop.is_empty()
+    }
+
     /// The order of the saves is the other way round for once.
     pub(super) fn account_first(&self) -> bool {
         self.armed && self.stop == "account"

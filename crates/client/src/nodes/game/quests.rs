@@ -1262,7 +1262,7 @@ impl Game {
                 self.quests_xp(s, &skill, x.rate("met"));
             }
         }
-        self.save_character();
+        self.save_character_soon();
         if t.open == Some(OpenScreen::Instruments) {
             self.music_open_shelf(s);
         }
@@ -1375,20 +1375,12 @@ impl Game {
         })
     }
 
-    /// Into the bag, or at the feet if it is full; `named`: something on screen said what it is.
+    /// Into the bag; `named`: something on screen said what it is.
     fn quests_give(&mut self, s: &mut Session, item: u16, n: u16, named: bool) {
         let it = Item::new(item, n.max(1));
         let name = it.display_name();
-        match self.character.add_item(it) {
-            Ok(()) if named => {}
-            Ok(()) => s.rpg.hud.push(&format!("Received {name}"), theme::good()),
-            Err(it) => {
-                let feet = s.player.bind().feet();
-                self.spawn_drops(s, feet, vec![crate::logic::loot::Drop::Item(it)], 0.1);
-                s.rpg
-                    .hud
-                    .push("Bag full - dropped at your feet", theme::bad());
-            }
+        if self.character.add_item(it).is_ok() && !named {
+            s.rpg.hud.push(&format!("Received {name}"), theme::good());
         }
     }
 

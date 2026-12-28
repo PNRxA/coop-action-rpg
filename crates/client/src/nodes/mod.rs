@@ -27,6 +27,7 @@ pub mod hud;
 pub mod input_script;
 pub mod kit_fx;
 pub mod lighting;
+pub mod long_list;
 pub mod loot_visuals;
 pub mod magic_fx;
 pub mod mini_fx;
