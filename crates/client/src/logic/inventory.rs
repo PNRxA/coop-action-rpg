@@ -64,9 +64,12 @@ fn is_zero(n: &u32) -> bool {
 
 impl Serialize for Inventory {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        s.collect_seq(self.filled().iter().zip(&self.got).map(|(item, got)| {
-            item.as_ref().map(|item| SlotOut { item, got: *got })
-        }))
+        s.collect_seq(
+            self.filled()
+                .iter()
+                .zip(&self.got)
+                .map(|(item, got)| item.as_ref().map(|item| SlotOut { item, got: *got })),
+        )
     }
 }
 
@@ -237,7 +240,11 @@ impl Inventory {
         let mut items: Vec<(Item, u32)> = Vec::with_capacity(slots.len());
         // Stacks that may take more, by kind.
         let mut open: HashMap<DefId, Vec<usize>> = HashMap::new();
-        for (mut it, got) in slots.into_iter().zip(got).filter_map(|(s, g)| Some((s?, g))) {
+        for (mut it, got) in slots
+            .into_iter()
+            .zip(got)
+            .filter_map(|(s, g)| Some((s?, g)))
+        {
             // (A full stack stays as it is, or two would only change places.)
             if let Some(def) = it.def().filter(|d| it.count < d.max_stack) {
                 let open = open.entry(it.def).or_default();
@@ -258,7 +265,11 @@ impl Inventory {
             }
             items.push((it, got));
         }
-        let order = order(items.iter().map(|(it, got)| (it, *got)), view.sort, view.back);
+        let order = order(
+            items.iter().map(|(it, got)| (it, *got)),
+            view.sort,
+            view.back,
+        );
         let mut items: Vec<Option<(Item, u32)>> = items.into_iter().map(Some).collect();
         for (it, got) in order.into_iter().filter_map(|i| items[i].take()) {
             self.slots.push(Some(it));
@@ -428,7 +439,13 @@ fn level(it: &Item) -> u16 {
 }
 
 /// Equipment by slot, then best first; potions; materials. Small numbers first.
-type KindKey = (u8, std::cmp::Reverse<Rarity>, i32, DefId, std::cmp::Reverse<u16>);
+type KindKey = (
+    u8,
+    std::cmp::Reverse<Rarity>,
+    i32,
+    DefId,
+    std::cmp::Reverse<u16>,
+);
 
 fn kind_key(it: &Item) -> KindKey {
     use std::cmp::Reverse;
@@ -499,11 +516,28 @@ mod tests {
     /// Something of every kind, gear in all rarities and levels.
     fn random(rng: &mut Rng) -> Item {
         let defs = [
-            101, 102, 112, 201, 204, 301, 401, RED_TONIC, HEARTY_DRAUGHT, 951, 952, 953, 1201,
+            101,
+            102,
+            112,
+            201,
+            204,
+            301,
+            401,
+            RED_TONIC,
+            HEARTY_DRAUGHT,
+            951,
+            952,
+            953,
+            1201,
         ];
         let kit = crate::logic::kit::kit_item_defs();
         let n = rng.below((defs.len() + kit.len()) as u32) as usize;
-        let mut it = Item::new(defs.get(n).copied().unwrap_or_else(|| kit[n - defs.len()].id), 1);
+        let mut it = Item::new(
+            defs.get(n)
+                .copied()
+                .unwrap_or_else(|| kit[n - defs.len()].id),
+            1,
+        );
         let def = it.def().unwrap();
         it.count = 1 + rng.below(u32::from(def.max_stack)) as u16;
         if def.equip_slot().is_some() {
@@ -528,7 +562,10 @@ mod tests {
         let last = inv.iter().last().map_or(0, |(i, _)| i + 1);
         assert_eq!(inv.slots.len(), inv.got.len());
         assert!(inv.len() >= BAG_SLOTS && inv.len() % BAG_COLUMNS == 0);
-        assert!(inv.len() >= last + FREE_SLOTS, "always room behind the last");
+        assert!(
+            inv.len() >= last + FREE_SLOTS,
+            "always room behind the last"
+        );
         assert!(inv.len() < (last + FREE_SLOTS + BAG_COLUMNS).max(BAG_SLOTS + 1));
         assert!(inv.iter().all(|(_, it)| it.is_valid()));
     }
@@ -661,7 +698,11 @@ mod tests {
         }
         // Each thing is of one kind.
         for (_, it) in inv.iter() {
-            assert_eq!(Show::ALL.iter().filter(|s| s.shows(it)).count(), 2, "{it:?}");
+            assert_eq!(
+                Show::ALL.iter().filter(|s| s.shows(it)).count(),
+                2,
+                "{it:?}"
+            );
         }
     }
 

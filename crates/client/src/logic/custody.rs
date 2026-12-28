@@ -468,7 +468,11 @@ pub fn next_parcel(c: &Character, here: &Here, parcels: &[Held]) -> Fetch {
         }
         strange = true;
     }
-    if strange { Fetch::Strange } else { Fetch::Nothing }
+    if strange {
+        Fetch::Strange
+    } else {
+        Fetch::Nothing
+    }
 }
 
 /// A parcel lying there for `me` that can't be right, and who gets it back: else a stranger's could

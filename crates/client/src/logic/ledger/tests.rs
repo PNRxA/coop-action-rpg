@@ -407,9 +407,7 @@ fn a_long_story_with_many_deaths_loses_and_doubles_nothing() {
             let r;
             (a, cs, r) = disk.load(9);
             replayed += usize::from(!r.log.is_empty());
-            assert_eq!(
-                r.loud.len(), 0, "{r:?}"
-            );
+            assert_eq!(r.loud.len(), 0, "{r:?}");
             let all: Vec<&Character> = cs.iter().collect();
             assert_eq!(
                 items_in(&a, &all),
@@ -650,7 +648,11 @@ fn coins_for_a_row_of_the_stash_are_paid_once() {
     assert_eq!((paid, c.coins), (600, had + 600));
     assert_eq!(both(&mut a, &mut c, claim), 0);
     settle(&mut old_a, true, &mut [&mut c]);
-    assert_eq!(both(&mut old_a, &mut c, claim), 0, "the account knows it again");
+    assert_eq!(
+        both(&mut old_a, &mut c, claim),
+        0,
+        "the account knows it again"
+    );
     settle(&mut a, true, &mut [&mut old_c]);
     assert_eq!(old_c.coins, had + 600, "the character has them again");
 }

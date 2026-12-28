@@ -288,6 +288,7 @@ fn spacer() -> Gd<Control> {
 /// The button of an order: the one in use has the arrow, down for its usual way and up for the other.
 pub(super) fn sort_button(view: View, by: SortBy) -> Gd<Button> {
     let mut b = button(by.name());
+    speech::name(&mut b, &format!("Sort: {}", by.name()));
     let on = view.sort == by;
     theme::set_tab(&mut b, on);
     b.add_theme_font_size_override("font_size", theme::FONT_SMALL);
@@ -918,7 +919,8 @@ impl Game {
             let n = what.columns();
             // (Under the mouse a slot is in `focus` without having the keyboard's.)
             let keys = m.widgets.get(&m.focus).is_some_and(|w| w.has_focus());
-            if let (Some(at), Some(jump)) = (at.filter(|_| keys && m.sel.is_none()), Jump::pressed())
+            if let (Some(at), Some(jump)) =
+                (at.filter(|_| keys && m.sel.is_none()), Jump::pressed())
             {
                 let row = jump.from(at / n, m.listed.len().div_ceil(n), l.page());
                 to = Some((row * n + at % n).min(m.listed.len() - 1));

@@ -26,9 +26,7 @@ pub(super) struct BagTest {
 
 /// `n` stacks of all sorts of things.
 pub(super) fn fill(inv: &mut Inventory, n: usize, rng: &mut Rng) {
-    let defs: Vec<u16> = (1..5000)
-        .filter(|d| Item::new(*d, 1).is_valid())
-        .collect();
+    let defs: Vec<u16> = (1..5000).filter(|d| Item::new(*d, 1).is_valid()).collect();
     while inv.used() < n {
         let def = defs[rng.below(defs.len() as u32) as usize];
         let rarity = crate::logic::dev::content::rarity(
@@ -86,10 +84,21 @@ impl Game {
             // The wheel, and the bar dragged to the end and back.
             30..=90 => {
                 let bar = step >= 80;
-                self.long_scroll_by(if bar { 9000 * (step as i32 % 3 - 1) } else { 35 });
+                self.long_scroll_by(if bar {
+                    9000 * (step as i32 % 3 - 1)
+                } else {
+                    35
+                });
                 let t = Instant::now();
                 self.menu_hotkeys();
-                say(if bar { "jump in the bag" } else { "scroll the bag" }, t);
+                say(
+                    if bar {
+                        "jump in the bag"
+                    } else {
+                        "scroll the bag"
+                    },
+                    t,
+                );
             }
             100 => {
                 self.act_sort(SortBy::Name);

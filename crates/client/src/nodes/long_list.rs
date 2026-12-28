@@ -107,8 +107,7 @@ impl LongList {
             self.list.move_child(&row, first);
             self.built.push_front(row);
         } else {
-            self.list
-                .move_child(&row, first + self.built.len() as i32);
+            self.list.move_child(&row, first + self.built.len() as i32);
             self.built.push_back(row);
         }
     }
@@ -173,7 +172,9 @@ impl LongList {
 
     /// How many rows a page step goes.
     pub fn page(&self) -> usize {
-        ((self.height() / self.pitch) as usize).saturating_sub(1).max(1)
+        ((self.height() / self.pitch) as usize)
+            .saturating_sub(1)
+            .max(1)
     }
 
     /// Whether there is more than the view shows.
@@ -186,7 +187,8 @@ impl LongList {
         let v = self.scroll.get_v_scroll() as f32 - self.head();
         let first = (v / self.pitch).ceil().max(0.0) as usize;
         let last = ((v + self.height()) / self.pitch).floor().max(1.0) as usize - 1;
-        i.clamp(first, last.max(first)).min(self.rows.saturating_sub(1))
+        i.clamp(first, last.max(first))
+            .min(self.rows.saturating_sub(1))
     }
 
     /// Scrolls until row `i` is in view. ([`Self::turn`] builds it.)

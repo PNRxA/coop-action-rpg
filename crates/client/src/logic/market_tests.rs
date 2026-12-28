@@ -195,7 +195,11 @@ fn a_part_of_a_stack_is_counted_out_and_the_limits_hold() {
         a.bag.add(Item::new(112, 1)).unwrap();
     }
     let (at, five) = count_out(&mut a, 0, 5).unwrap();
-    assert_eq!((at, five.count), (42, 5), "a slot of its own, behind the rest");
+    assert_eq!(
+        (at, five.count),
+        (42, 5),
+        "a slot of its own, behind the rest"
+    );
     assert_eq!(a.bag.count_of(COPPER_ORE), 30);
     let (lo, hi) = bounds(&part);
     assert!(check_price(&part, lo).is_ok() && check_price(&part, hi).is_ok());

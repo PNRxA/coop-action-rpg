@@ -94,7 +94,6 @@ impl Character {
         }
         true
     }
-
 }
 
 #[cfg(test)]

@@ -666,7 +666,11 @@ impl Game {
             })
             .filter(|(_, it, _)| view.show.shows(it))
             .collect();
-        let order = order(first.iter().map(|(_, it, got)| (*it, *got)), view.sort, view.back);
+        let order = order(
+            first.iter().map(|(_, it, got)| (*it, *got)),
+            view.sort,
+            view.back,
+        );
         let order: Vec<usize> = order.into_iter().map(|i| first[i].0).collect();
         let mut things: Vec<Option<_>> = things.into_iter().map(Some).collect();
         let mut out: Vec<_> = order.into_iter().filter_map(|i| things[i].take()).collect();
@@ -1243,9 +1247,7 @@ impl Game {
             let c = &self.character;
             let others = ui.goods.iter().filter(|g| g.seller != ui.me);
             let view = Filter::default().view(others, c.combat_level());
-            let g = view
-                .into_iter()
-                .find(|g| market::can_buy(c, g).is_ok());
+            let g = view.into_iter().find(|g| market::can_buy(c, g).is_ok());
             let id = g.map(|g| g.id);
             t.buy -= u32::from(id.is_some());
             id.map(|id| (Act::MarketBuy, Key::Good(id)))

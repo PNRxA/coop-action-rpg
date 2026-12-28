@@ -47,7 +47,7 @@ ui-audit|600|core|every solo screen (front end, menus, stations, map, pause, HUD
 pad|120|core|gamepad only: title -> solo, Wick's dialogue (A next, B leave), Start pause, B back, LB menu
 rpg|360|core|RPG layer self-test (loot, equipment, inventory, saves)
 econ|360|core|merchant, forge, stash, bounties, compendium, save/reload
-bag-keys|180|core|three hundred stacks in the bag and as many in the stash, with real keys and the mouse: filter and orders both ways, Home, End and page steps, dropped and picked up again beyond the old 32 slots, the wheel, stored; the choice is kept; nothing is lost
+bag-keys|180|core|three hundred stacks in the bag and as many in the stash, with real keys and the mouse: filter and orders both ways, Home, End and page steps, dropped and picked up again beyond the old 32 slots, the wheel, taken from the stash; the choice is kept; nothing is lost
 bag-pad|120|core|the same pages with the gamepad alone: filter, orders, page steps, stored and, newest first, taken back
 bag-many|120||five thousand stacks each: bag and stash open, scroll, sort, store, pick up and save, how long each takes; an older save's stack that waited for room arrives
 bounty-board|240||the notice board with real keys: hunts only for foes of places this character has been (a new one, one after the first road, one who has seen everything); online two characters with different boards
@@ -867,7 +867,7 @@ stage_bag-keys() {
   local L="$D/bag-keys.log" name
   in_order "$L" "Show: Weapons, shows" "Show: Armour, shows" "Show: Weapons, shows" "Show: All, shows 300 of 300" \
     "[ui] Bag: highest level first" "[ui] Bag: lowest level first" "focus | Empty slot" "[ui] Dropped " "[loot] picked up " \
-    "[ui] station opened: Stash" "Newest, newest first" "[ui] Stash: Stored " "[ui] station closed: Stash"
+    "[ui] station opened: Stash" "Newest, newest first" "[ui] Stash: Took " "[ui] station closed: Stash"
   name="$(grep -o "\[ui\] Dropped .*" "$L" | cut -d' ' -f3-)"
   grep -qF "[loot] picked up $name" "$L" || fail "$name did not come back into the bag"
   # What was put there at the start, and what the character had.
@@ -3998,6 +3998,7 @@ stage_speech() {
   heard "$A" "focus \| .*Hair, tab"
   heard "$B" "focus \| (.*\. )?Inventory, tab, selected"
   heard "$B" "focus \| .*(Weapon:|Empty slot|Draught)"
+  heard "$B" "focus \| Sort: Level, tab"
   heard "$B" "dialogue \| Wick Amberly: "
   heard "$B" "prompt \| talk to Wick Amberly: W key"
   heard "$B" "zone \| Lanternrest"
@@ -7348,6 +7349,7 @@ for n, name in enumerate(["Ada", "Bo"]):
     c = {"name": name, "coins": 500, "bag": bag, "equipment": {"Weapon": {"def": 101}}}
     json.dump({"version": 5, "character": c}, open(f"{d}/{name.lower()}.json", "w"))
 done = re.findall(r'\bms\("(\w+)"', open(src).read())
+done += [f"row_paid/{m}" for m in done]
 stash = [{"def": 951, "count": 7}, {"def": 955, "count": 7}, {"def": 963}]
 json.dump({"version": 1, "account": {"stash": stash, "stash_coins": 700, "milestones": done}}, open(d + ".account.json", "w"))
 open(d + "/last.txt", "w").write("ada")

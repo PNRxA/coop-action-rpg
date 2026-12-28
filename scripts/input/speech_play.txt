@@ -9,6 +9,10 @@ key Down
 wait 0.5
 key Right
 wait 0.5
+key Down
+wait 0.5
+key Down
+wait 0.5
 key PageDown
 wait 0.8
 key Down

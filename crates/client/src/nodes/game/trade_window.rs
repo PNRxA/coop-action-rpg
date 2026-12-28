@@ -407,7 +407,10 @@ impl Game {
         let ui = &mut s.coop.trade;
         let Some(mut w) = ui.win.take() else { return };
         if let (Some(mut l), Some(bag)) = (w.long.take(), w.bag_shown.take()) {
-            let settling = ui.trade.as_ref().is_some_and(|t| t.phase == Phase::Settling);
+            let settling = ui
+                .trade
+                .as_ref()
+                .is_some_and(|t| t.phase == Phase::Settling);
             let given: &[usize] = if settling { &[] } else { &ui.slots };
             let at = bag.iter().position(|(i, _)| ui.focus == Focus::Bag(*i));
             let mut to = None;
