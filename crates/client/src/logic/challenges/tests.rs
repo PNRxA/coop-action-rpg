@@ -1673,8 +1673,7 @@ fn the_pay_is_what_the_docs_say() {
 }
 
 #[test]
-fn a_full_bag_loses_nothing() {
-    let filler = |i: usize| Item::new([101, 102, 103][i % 3], 1);
+fn a_bag_with_much_in_it_takes_the_pay_too() {
     let done = Done {
         weekly: true,
         when: 5,
@@ -1684,20 +1683,12 @@ fn a_full_bag_loses_nothing() {
         material: (953, 3),
     };
     let (mut a, mut c) = (Account::default(), Character::new("Ada"));
-    while c.bag.add(filler(0)).is_ok() {}
+    for _ in 0..100 {
+        c.bag.add(Item::new(101, 1)).unwrap();
+    }
     let p = pay(&mut a, &mut c, &done).unwrap();
-    assert_eq!((p.went, a.stash.count_of(953)), (Paid::Stash, 3));
-    let plain = p.coins;
-    assert_eq!(plain, coins(true, c.combat_level()));
-    a.stash = Default::default();
-    a.sanitize();
-    while a.stash.add(filler(1)).is_ok() {}
-    let had = c.coins;
-    let next = Done { when: 6, ..done };
-    let p = pay(&mut a, &mut c, &next).unwrap();
-    assert_eq!(p.went, Paid::Coins);
-    assert!(p.coins > plain);
-    assert_eq!(c.coins, had + p.coins);
+    assert_eq!((c.bag.count_of(953), a.stash.count_of(953)), (3, 0));
+    assert_eq!(p.coins, coins(true, c.combat_level()));
 }
 
 // ---------------------------------------------------------------------------------------------

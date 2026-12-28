@@ -26,7 +26,7 @@ use serde_json::Value;
 use super::items::{DefId, item_def};
 
 pub use board::{
-    AlreadyPaid, Done, Paid, Payout, Row, on_deed, pay, see, stale, unpaid, view, wants,
+    AlreadyPaid, Done, Payout, Row, on_deed, pay, see, stale, unpaid, view, wants,
 };
 pub use pool::Known;
 

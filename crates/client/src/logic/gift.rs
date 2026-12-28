@@ -142,10 +142,6 @@ mod tests {
         c
     }
 
-    fn fill(c: &mut Character) {
-        while c.add_item(Item::new(301, 1)).is_ok() {}
-    }
-
     #[test]
     fn every_kind_is_on_the_rack_with_a_line() {
         let rack = rack();
@@ -214,22 +210,6 @@ mod tests {
         assert!(!got.in_hand);
         assert_eq!(c.equipment[&EquipSlot::Weapon], good);
         assert_eq!(c.bag.count_of(134), 1);
-    }
-
-    #[test]
-    fn a_full_bag_loses_neither_gift_nor_claim() {
-        let mut c = ready("Packrat");
-        fill(&mut c);
-        let before = c.clone();
-        assert_eq!(take(&mut c, 134), Err(GiftError::BagFull));
-        assert_eq!(c, before);
-        c.bag.take(0);
-        assert!(take(&mut c, 134).unwrap().in_hand);
-        // Empty hands need no room.
-        let mut bare = ready("Bare");
-        fill(&mut bare);
-        bare.equipment.remove(&EquipSlot::Weapon);
-        assert_eq!(take(&mut bare, 118).unwrap().put_away, None);
     }
 
     #[test]

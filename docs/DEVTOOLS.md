@@ -306,7 +306,7 @@ character gets up, a trial's lantern is set down.
 
 | Command | What it does | Co-op |
 | --- | --- | --- |
-| `give <item> [n] [common\|uncommon\|rare\|epic\|legendary] [level]` | Puts items in your bag, or furnishings in your lodging's storage. Gear is rolled at your level or the zone's (the higher), unless you give one. What the bag can't hold isn't given. | local: only you |
+| `give <item> [n] [common\|uncommon\|rare\|epic\|legendary] [level]` | Puts items in your bag, or furnishings in your lodging's storage. Gear is rolled at your level or the zone's (the higher), unless you give one. | local: only you |
 | `equip <item> [common\|uncommon\|rare\|epic\|legendary] [level]` | Gives a piece of gear and puts it on, whatever level it asks for. What you wore there goes to the bag. Relics: `relic`. | local: only you |
 | `take <item> [n]` | Takes items out of your bag (all of them if no number is given) | local: only you |
 | `drop_coins <n> [px]` | Lays coins on the floor beside you, yours alone like any drop. px: how far off, negative to the left (30 if left out). For fetching companions and the magnet's reach. | local: only you |

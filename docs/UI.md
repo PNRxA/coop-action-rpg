@@ -134,6 +134,11 @@ portrait. While a name is typed the menu's keys are only letters; Esc / B drops 
 *Suggest* gives names to players without a keyboard. Moving in the collection rebuilds only the
 details, never the cells, so the focus stays where it is.
 
+**Long lists** (`nodes/long_list.rs`): the bag's page, the Kit tab's relics, the trade window's bag and every station list with more than
+60 rows build only the rows near the view, with a spacer above and below for the others. The wheel, the bar, the arrows (the engine's own focus: a few
+rows beyond the view are always there), Ctrl / LT with Up / Down and Home / End all work on them; when the wheel leaves the row in focus behind,
+the nearest one in view takes the focus. `--many-items=5000 --bag-measure` fills bag and stash and logs how long everything holds the game up (`[bag] measured`).
+
 **Challenge pages** (`nodes/game/challenges.rs`, rules in `logic/challenges/`): two tabs of the station
 screen, `Challenges` and `Glint shelf`, reached from the character menu's footer and as tabs of the
 Bounty Board. Rows say how a challenge stands in words ("done", "paid", "taken 3/8"). Twice a second the

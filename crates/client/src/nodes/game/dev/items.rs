@@ -25,7 +25,7 @@ pub(super) const COMMANDS: &[Command] = &[
                 opt("rarity", RARITY),
                 opt("level", LEVEL),
             ])
-            .more("Gear is rolled at your level or the zone's (the higher), unless you give one. What the bag can't hold isn't given.")
+            .more("Gear is rolled at your level or the zone's (the higher), unless you give one.")
             .examples(&["give red_tonic 20", "give riveted_helm 1 epic", "give \"Copper Ore\" 50"]),
         give,
     ),

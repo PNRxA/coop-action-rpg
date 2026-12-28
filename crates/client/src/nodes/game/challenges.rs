@@ -727,11 +727,10 @@ impl Game {
                 }
                 self.chal.save_t = None;
                 godot_print!(
-                    "[challenge] paid {slot} glints={} coins={} material={} went={:?} friends={} owed={owed} purse={}",
+                    "[challenge] paid {slot} glints={} coins={} material={} friends={} owed={owed} purse={}",
                     p.glints,
                     p.coins,
                     p.material.label(),
-                    p.went,
                     p.friends,
                     self.acct().challenges.glints
                 );

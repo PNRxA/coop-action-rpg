@@ -47,6 +47,9 @@ ui-audit|600|core|every solo screen (front end, menus, stations, map, pause, HUD
 pad|120|core|gamepad only: title -> solo, Wick's dialogue (A next, B leave), Start pause, B back, LB menu
 rpg|360|core|RPG layer self-test (loot, equipment, inventory, saves)
 econ|360|core|merchant, forge, stash, bounties, compendium, save/reload
+bag-keys|180|core|three hundred stacks in the bag and as many in the stash, with real keys and the mouse: filter and orders both ways, Home, End and page steps, dropped and picked up again beyond the old 32 slots, the wheel, stored; the choice is kept; nothing is lost
+bag-pad|120|core|the same pages with the gamepad alone: filter, orders, page steps, stored and, newest first, taken back
+bag-many|120||five thousand stacks each: bag and stash open, scroll, sort, store, pick up and save, how long each takes; an older save's stack that waited for room arrives
 bounty-board|240||the notice board with real keys: hunts only for foes of places this character has been (a new one, one after the first road, one who has seen everything); online two characters with different boards
 kit|150|core|abilities solo: bar, casts, ability hits, statuses, Hearthmend, class special
 skills|150|core|skills solo: running/jumping/fighting train skills, level-up, tree node
@@ -825,6 +828,90 @@ stage_econ() {
   gd --quit-after 20000 -- --solo --econ-selftest --zone=hub --profile=smoke-econ >"$D/econ.log" 2>&1
   grep -q "economy self-test ok" "$D/econ.log" || fail "economy self-test"
   no_errors "$D/econ.log" || fail "errors in economy run"
+}
+
+# Stacks and pieces in the bag and the stash of profile $1's files.
+goods_of() {
+  python3 - "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" "$1" <<'PY'
+import glob, json, sys
+c = json.load(open(glob.glob(f"{sys.argv[1]}/characters_{sys.argv[2]}/*.json")[0]))["character"]
+a = json.load(open(f"{sys.argv[1]}/characters_{sys.argv[2]}.account.json"))["account"]
+both = [i for i in c["bag"] + a["stash"] if i]
+print(len(both), sum(i.get("count", 1) for i in both))
+PY
+}
+
+# The bag's and the stash's page in script $2 with profile $1; its log is $D/$1.log.
+bag_pages() {
+  gd --quit-after 9000 -- --solo --zone=hub --quest-at=44,22 --many-items=300 --speech-log --input-script="$ROOT/scripts/input/$2" --profile="$1" >"$D/$1.log" 2>&1
+  grep -q "\[input\] done" "$D/$1.log" || fail "the input script did not finish"
+  grep -q "\[ui\] station opened: Stash" "$D/$1.log" || fail "the stash did not open"
+  ! grep "\[ui-check\]" "$D/$1.log" | grep -v " 0 issue" || fail "layout issues"
+  ! grep "unnamed focusable control" "$D/$1.log" || fail "a control without a name"
+  no_errors "$D/$1.log" || fail "errors in the run"
+}
+
+# Fails unless log $1 has these lines in this order.
+in_order() {
+  local L="$1" at=0 n
+  shift
+  for n in "$@"; do
+    n="$(awk -v at="$at" -v p="$n" 'NR > at && index($0, p) {print NR; exit}' "$L")"
+    [ -n "$n" ] || fail "missing, or not in this place: $1 (after line $at)"
+    at="$n"; shift
+  done
+}
+
+stage_bag-keys() {
+  bag_pages bag-keys bag_keys.txt
+  local L="$D/bag-keys.log" name
+  in_order "$L" "Show: Weapons, shows" "Show: Armour, shows" "Show: Weapons, shows" "Show: All, shows 300 of 300" \
+    "[ui] Bag: highest level first" "[ui] Bag: lowest level first" "focus | Empty slot" "[ui] Dropped " "[loot] picked up " \
+    "[ui] station opened: Stash" "Newest, newest first" "[ui] Stash: Stored " "[ui] station closed: Stash"
+  name="$(grep -o "\[ui\] Dropped .*" "$L" | cut -d' ' -f3-)"
+  grep -qF "[loot] picked up $name" "$L" || fail "$name did not come back into the bag"
+  # What was put there at the start, and what the character had.
+  [ "$(goods_of bag-keys | cut -d' ' -f1)" -ge 599 ] || fail "things are gone: $(goods_of bag-keys)"
+  python3 - "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/settings_bag-keys.json" <<'PY' || fail "the pages' choices were not kept"
+import json, sys
+l = json.load(open(sys.argv[1]))["lists"]
+assert l["bag"] == {"sort": "level", "back": True, "show": "all"} and l["stash"]["sort"] == "newest" and l["chest"]["sort"] == "kind", l
+PY
+}
+
+stage_bag-pad() {
+  bag_pages bag-pad bag_pad.txt
+  local L="$D/bag-pad.log" name
+  in_order "$L" "Show: Other, shows" "Show: All, shows 300 of 300" "[ui] Bag: dearest first" "[ui] Bag: cheapest first" \
+    "[ui] station opened: Stash" "[ui] Stash: Stored " "Newest, newest first" "[ui] Stash: Took "
+  name="$(grep -o "\[ui\] Stash: Stored .*" "$L" | cut -d' ' -f4-)"
+  grep -qF "[ui] Stash: Took $name" "$L" || fail "the newest thing in the stash was not $name"
+}
+
+stage_bag-many() {
+  local L="$D/many.log" F
+  gd --quit-after 9000 -- --solo --zone=hub --many-items=5000 --bag-measure --profile=bag-many >"$L" 2>&1
+  grep -q "\[bag\] measured all: 5003 and 4999 stacks" "$L" || fail "not all of it was done, or something is gone"
+  no_errors "$L" || fail "errors with 5000 stacks"
+  # (A debug build on a busy machine: only what would be a mistake in the way it is done.)
+  awk '/\[bag\] measured .*: [0-9.]+ ms/ && $(NF-1) > 1500 {print; bad = 1} END {exit bad}' "$L" || fail "something took far too long"
+  # What 0.5.1 kept back for want of room.
+  F="$(ls "$XDG_DATA_HOME"/godot/app_userdata/coop-action-rpg/characters_bag-many/*.json)"
+  python3 - "$F" <<'PY'
+import json, sys
+s = json.load(open(sys.argv[1]))
+s["character"]["minis_owed"] = [{"def": 201}]
+s["character"].setdefault("coop", {}).setdefault("custody", {})["owed"] = [{"def": 901, "count": 2}]
+json.dump(s, open(sys.argv[1], "w"))
+PY
+  gd --quit-after 900 -- --solo --zone=hub --profile=bag-many >"$D/owed.log" 2>&1
+  python3 - "$F" <<'PY' || fail "what waited for room did not arrive"
+import json, sys
+c = json.load(open(sys.argv[1]))["character"]
+assert not c.get("minis_owed") and not c["coop"]["custody"].get("owed"), "still waiting"
+assert sum(1 for i in c["bag"] if i) >= 5004
+PY
+  no_errors "$D/owed.log" || fail "errors after the restart"
 }
 
 # The last board logged in $1, without the day and the places.

@@ -350,12 +350,11 @@ impl std::fmt::Display for StashError {
 mod tests {
     use super::*;
     use crate::logic::compendium::Metric;
-    use crate::logic::items::{CRAWLER_SHELL, RED_TONIC};
+    use crate::logic::items::{CRAWLER_SHELL, Item, RED_TONIC};
 
     #[test]
     fn stash_shared_between_characters() {
         let mut acct = Account::default();
-        assert_eq!(acct.stash.len(), STASH_BASE_SLOTS);
         let mut a = Character::new("Ada");
         let mut b = Character::new("Bo");
         a.add_item(Item::new(CRAWLER_SHELL, 5)).unwrap();
@@ -373,18 +372,23 @@ mod tests {
     }
 
     #[test]
-    fn stash_full_and_bag_full_are_safe() {
+    fn stash_and_bag_take_everything() {
         let mut acct = Account::default();
-        for _ in 0..acct.stash.len() {
-            acct.stash.add(Item::new(101, 1)).unwrap();
-        }
         let mut c = Character::new("Ada");
-        let i = c.bag.find(RED_TONIC).unwrap();
-        assert_eq!(acct.deposit(&mut c, i), Err(StashError::StashFull));
-        assert_eq!(c.bag.count_of(RED_TONIC), 3, "item returned");
-        while c.bag.add(Item::new(102, 1)).is_ok() {}
-        assert_eq!(acct.withdraw(&mut c, 0), Err(StashError::BagFull));
-        assert_eq!(acct.stash.used(), acct.stash.len());
+        for _ in 0..200 {
+            acct.stash.add(Item::new(101, 1)).unwrap();
+            c.bag.add(Item::new(102, 1)).unwrap();
+        }
+        for i in c.bag.view(Default::default()) {
+            acct.deposit(&mut c, i).unwrap();
+        }
+        assert!(c.bag.is_empty() && c.bag.len() == crate::logic::inventory::BAG_SLOTS);
+        assert_eq!(acct.stash.count_of(102), 200);
+        for i in acct.stash.view(Default::default()) {
+            acct.withdraw(&mut c, i).unwrap();
+        }
+        assert_eq!((c.bag.count_of(101), c.bag.count_of(102)), (200, 200));
+        assert!(acct.stash.is_empty());
     }
 
     #[test]
@@ -408,14 +412,10 @@ mod tests {
         acct.withdraw_some(&mut c, s, 99).unwrap();
         assert_eq!(count(&c, &acct), (10, 0));
         assert_eq!(acct.withdraw_some(&mut c, s, 1), Err(StashError::NoItem));
-        // No room: nothing moves.
-        while acct.stash.add(Item::new(101, 1)).is_ok() {}
-        assert_eq!(acct.deposit_some(&mut c, i, 4), Err(StashError::StashFull));
-        assert_eq!(count(&c, &acct), (10, 0));
     }
 
     #[test]
-    fn materials_the_stash_holds_are_put_away_as_far_as_they_fit() {
+    fn materials_the_stash_holds_are_put_away() {
         let mut acct = Account::default();
         let mut c = Character::new("Ada");
         c.add_item(Item::new(CRAWLER_SHELL, 10)).unwrap();
@@ -428,17 +428,10 @@ mod tests {
         assert_eq!(c.bag.count_of(RED_TONIC), 3);
         let max = Item::new(CRAWLER_SHELL, 1).def().unwrap().max_stack;
         acct.stash.add(Item::new(CRAWLER_SHELL, max - 4)).unwrap();
-        while acct.stash.add(Item::new(101, 1)).is_ok() {}
-        assert_eq!(acct.deposit_known(&mut c), 4, "the stack is full then");
-        assert_eq!(c.bag.count_of(CRAWLER_SHELL), 6);
-        assert_eq!(acct.stash.count_of(CRAWLER_SHELL), u32::from(max));
+        assert_eq!(acct.deposit_known(&mut c), 10, "and begin a new stack");
+        assert_eq!(c.bag.count_of(CRAWLER_SHELL), 0);
+        assert_eq!(acct.stash.count_of(CRAWLER_SHELL), u32::from(max) + 6);
         assert!(acct.known_materials(&c).is_empty());
-        let order: Vec<u16> = acct.stash.sorted().iter().map(|(_, i)| i.def).collect();
-        assert_eq!(
-            order.last(),
-            Some(&CRAWLER_SHELL),
-            "gear first, materials last"
-        );
     }
 
     #[test]
@@ -463,8 +456,7 @@ mod tests {
         let (got, coins) = acct.claim_milestones();
         assert!(got.iter().any(|m| m.id == "zones_3"));
         assert!(got.iter().any(|m| m.id == "kinds_1"));
-        assert_eq!(coins, 25);
-        assert_eq!(acct.stash.len(), STASH_BASE_SLOTS + STASH_ROW);
+        assert_eq!(coins, 25 + 60);
         assert!(acct.claim_milestones().0.is_empty(), "claimed once");
         for d in 0..60 {
             acct.compendium.see_item(d + 100);
@@ -473,6 +465,22 @@ mod tests {
         assert!(acct.titles.contains("curio_seeker"));
         assert!(acct.dyes.contains("lantern_gold"));
         assert_eq!(acct.compendium.value(Metric::Zones), 3);
+    }
+
+    /// Older versions paid some milestones with a row of the stash.
+    #[test]
+    fn who_had_a_row_of_the_stash_gets_its_coins_once() {
+        let old = r#"{"version":1,"account":{"milestones":["zones_3","kinds_24","kinds_16"]}}"#;
+        let mut acct = Account::from_json(old).unwrap();
+        let (got, coins) = acct.claim_milestones();
+        let ids: Vec<_> = got.iter().map(|m| m.id).collect();
+        assert_eq!((ids, coins), (vec!["kinds_24", "zones_3"], 660));
+        let mut acct = Account::from_json(&acct.to_json()).unwrap();
+        assert_eq!(acct.claim_milestones(), (vec![], 0));
+        for id in STASH_ROWS {
+            let m = MILESTONES.iter().find(|m| m.id == *id).unwrap();
+            assert!(matches!(m.reward, Reward::Coins(_)), "{id}");
+        }
     }
 
     #[test]

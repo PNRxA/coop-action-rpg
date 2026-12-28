@@ -963,18 +963,13 @@ mod tests {
     }
 
     #[test]
-    fn no_room_is_refused_before_anything_moves() {
+    fn a_bag_with_much_in_it_takes_what_comes() {
         let (mut a, b, mut ta, mut tb) = pair();
-        // Fill A's bag with distinct gear so nothing stacks.
-        while a.bag.used() < a.bag.len() {
+        for _ in 0..50 {
             a.bag.add(bag_item(112, 1)).unwrap();
         }
         let slot_b = b.bag.find(base_def(902).unwrap().id).unwrap();
         deliver(&mut ta, tb.set_offer(&b, &[slot_b], 0).unwrap());
-        assert_eq!(ta.ready(&a), Err(TradeError::NoRoom));
-        // Giving something away makes room.
-        let first = 0;
-        deliver(&mut tb, ta.set_offer(&a, &[first], 0).unwrap());
         assert!(ta.ready(&a).is_ok());
     }
 

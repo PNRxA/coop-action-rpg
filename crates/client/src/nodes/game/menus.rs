@@ -876,6 +876,17 @@ impl Game {
         self.after_change();
     }
 
+    /// UI tour: the bag's page with this choice (not saved), newest first turned round.
+    pub(super) fn menu_tour_lists(&mut self, show: Show) {
+        crate::nodes::prefs::update_unsaved(|s| {
+            s.lists.bag = View {
+                sort: SortBy::Newest,
+                back: true,
+                show,
+            };
+        });
+    }
+
     /// The bag's filter: the next kind.
     fn act_show(&mut self) {
         let back = long_list::backwards();
@@ -964,7 +975,7 @@ impl Game {
             let said = match it {
                 Some(it) if it.count > 1 => format!("{} x{}", it.display_name(), it.count),
                 Some(it) => it.display_name(),
-                None => "Free slot".to_owned(),
+                None => "Empty slot".to_owned(),
             };
             speech::name(&mut b, &said);
             b.signals()
@@ -999,7 +1010,7 @@ impl Game {
             list,
             m.listed.len().div_ceil(n),
             (height, 2.0),
-            at.unwrap_or(0) / n,
+            (at.unwrap_or(0) / n, m.scrolled),
             |r| self.long_row(what, &m.listed, r, &mut widgets),
         );
         m.widgets = widgets;

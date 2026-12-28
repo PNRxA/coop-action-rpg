@@ -197,6 +197,7 @@ impl Inventory {
 
     pub fn take(&mut self, i: usize) -> Option<Item> {
         let it = self.slots.get_mut(i)?.take()?;
+        self.got[i] = 0;
         self.tidy();
         Some(it)
     }
@@ -237,7 +238,8 @@ impl Inventory {
         // Stacks that may take more, by kind.
         let mut open: HashMap<DefId, Vec<usize>> = HashMap::new();
         for (mut it, got) in slots.into_iter().zip(got).filter_map(|(s, g)| Some((s?, g))) {
-            if let Some(def) = it.def().filter(|d| d.stackable()) {
+            // (A full stack stays as it is, or two would only change places.)
+            if let Some(def) = it.def().filter(|d| it.count < d.max_stack) {
                 let open = open.entry(it.def).or_default();
                 for &i in open.iter() {
                     let (to, when) = &mut items[i];
@@ -481,7 +483,55 @@ pub fn order<'a>(
 mod tests {
     use super::*;
     use crate::logic::items::{HEARTY_DRAUGHT, RED_TONIC};
-    use coop_protocol::Rarity;
+    use crate::logic::loot::Rng;
+    use std::collections::BTreeMap;
+
+    const VIEWS: usize = SortBy::ALL.len() * 2 * Show::ALL.len();
+
+    fn view(i: usize) -> View {
+        View {
+            sort: SortBy::ALL[i % SortBy::ALL.len()],
+            back: i / SortBy::ALL.len() % 2 == 1,
+            show: Show::ALL[i / SortBy::ALL.len() / 2 % Show::ALL.len()],
+        }
+    }
+
+    /// Something of every kind, gear in all rarities and levels.
+    fn random(rng: &mut Rng) -> Item {
+        let defs = [
+            101, 102, 112, 201, 204, 301, 401, RED_TONIC, HEARTY_DRAUGHT, 951, 952, 953, 1201,
+        ];
+        let kit = crate::logic::kit::kit_item_defs();
+        let n = rng.below((defs.len() + kit.len()) as u32) as usize;
+        let mut it = Item::new(defs.get(n).copied().unwrap_or_else(|| kit[n - defs.len()].id), 1);
+        let def = it.def().unwrap();
+        it.count = 1 + rng.below(u32::from(def.max_stack)) as u16;
+        if def.equip_slot().is_some() {
+            it.ilvl = 1 + rng.below(60) as u16;
+            it.rarity = [Rarity::Common, Rarity::Rare, Rarity::Epic][rng.below(3) as usize];
+        }
+        it
+    }
+
+    /// What there is, however it is stacked.
+    fn census(inv: &Inventory) -> BTreeMap<String, u32> {
+        let mut m = BTreeMap::new();
+        for (_, it) in inv.iter() {
+            let mut one = it.clone();
+            one.count = 1;
+            *m.entry(format!("{one:?}")).or_default() += u32::from(it.count);
+        }
+        m
+    }
+
+    fn well_formed(inv: &Inventory) {
+        let last = inv.iter().last().map_or(0, |(i, _)| i + 1);
+        assert_eq!(inv.slots.len(), inv.got.len());
+        assert!(inv.len() >= BAG_SLOTS && inv.len() % BAG_COLUMNS == 0);
+        assert!(inv.len() >= last + FREE_SLOTS, "always room behind the last");
+        assert!(inv.len() < (last + FREE_SLOTS + BAG_COLUMNS).max(BAG_SLOTS + 1));
+        assert!(inv.iter().all(|(_, it)| it.is_valid()));
+    }
 
     #[test]
     fn stacks_merge_and_split() {
@@ -495,16 +545,124 @@ mod tests {
     }
 
     #[test]
-    fn full_bag_rejects() {
+    fn it_grows_and_shrinks() {
         let mut inv = Inventory::default();
-        for _ in 0..BAG_SLOTS {
+        for n in 1..=500 {
             inv.add(Item::new(101, 1)).unwrap();
+            assert_eq!(inv.used(), n);
+            well_formed(&inv);
         }
-        assert!(!inv.can_fit(&Item::new(102, 1)));
-        assert!(inv.add(Item::new(102, 1)).is_err());
-        let taken = inv.take(5).unwrap();
-        assert!(inv.can_fit(&taken));
-        inv.put_at(5, taken).unwrap();
+        // A slot far back is still there for what was in it a moment ago.
+        let it = inv.take(499).unwrap();
+        inv.put_at(499, it).unwrap();
+        assert!(inv.get(499).is_some());
+        for i in 0..499 {
+            inv.take(i).unwrap();
+            assert_eq!(inv.len(), 512, "nothing moves by itself");
+        }
+        inv.take(499).unwrap();
+        assert_eq!(inv.len(), BAG_SLOTS);
+        assert!(inv.put_at(90_000, Item::new(101, 1)).is_ok() && inv.len() == BAG_SLOTS);
+        assert!(inv.add(Item::new(60_000, 1)).is_err(), "nobody knows it");
+    }
+
+    /// Whatever is done, in whatever order: what goes in comes out, once.
+    #[test]
+    fn nothing_is_lost_or_doubled() {
+        let mut rng = Rng::new(11);
+        for _ in 0..40 {
+            let mut inv = Inventory::default();
+            let mut have: BTreeMap<String, u32> = BTreeMap::new();
+            let note = |have: &mut BTreeMap<String, u32>, it: &Item, sign: i64| {
+                let mut one = it.clone();
+                one.count = 1;
+                let n = have.entry(format!("{one:?}")).or_default();
+                *n = (i64::from(*n) + sign * i64::from(it.count)) as u32;
+                have.retain(|_, n| *n > 0);
+            };
+            for step in 0..400 {
+                let slot = rng.below(inv.len() as u32) as usize;
+                match rng.below(8) {
+                    0..=3 => {
+                        let it = random(&mut rng);
+                        note(&mut have, &it, 1);
+                        inv.add(it).unwrap();
+                    }
+                    4 => {
+                        if let Some(it) = inv.take(slot) {
+                            note(&mut have, &it, -1);
+                        }
+                    }
+                    5 => {
+                        if let Some(it) = inv.take_one(slot) {
+                            note(&mut have, &it, -1);
+                        }
+                    }
+                    6 => {
+                        if let Some(it) = inv.take(slot) {
+                            inv.put_at(rng.below(80) as usize, it).unwrap();
+                        }
+                    }
+                    _ if step % 3 == 0 => inv.sort(view(rng.below(VIEWS as u32) as usize)),
+                    _ => {
+                        let json = serde_json::to_string(&inv).unwrap();
+                        let back: Inventory = serde_json::from_str(&json).unwrap();
+                        assert_eq!((&back, &back.got), (&inv, &inv.got));
+                        inv = back;
+                    }
+                }
+                well_formed(&inv);
+                assert_eq!(census(&inv), have);
+            }
+        }
+    }
+
+    #[test]
+    fn every_order_both_ways() {
+        let mut rng = Rng::new(5);
+        let mut inv = Inventory::default();
+        for _ in 0..300 {
+            inv.add(random(&mut rng)).unwrap();
+        }
+        let key = |inv: &Inventory, i: usize, by: SortBy| -> (i64, String) {
+            let it = inv.get(i).unwrap();
+            match by {
+                SortBy::Kind => (it.def().unwrap().category().into(), String::new()),
+                SortBy::Rarity => (-(it.rarity as i64), String::new()),
+                SortBy::Level => (-i64::from(level(it)), String::new()),
+                SortBy::Value => (-i64::from(balance().sell_price(it)), String::new()),
+                SortBy::Name => (0, it.display_name()),
+                SortBy::Newest => (-i64::from(inv.got[i]), String::new()),
+            }
+        };
+        for i in 0..VIEWS {
+            let v = view(i);
+            let before = census(&inv);
+            // The page's order, and the bag laid out in it.
+            let shown = inv.view(v);
+            let all = inv.iter().filter(|(_, it)| v.show.shows(it)).count();
+            assert_eq!(shown.len(), all);
+            let mut sorted = inv.clone();
+            sorted.sort(v);
+            assert_eq!(census(&sorted), before);
+            assert!(sorted.used() <= inv.used());
+            let laid: Vec<usize> = sorted.iter().map(|(i, _)| i).collect();
+            assert_eq!(laid, (0..sorted.used()).collect::<Vec<_>>(), "no gaps");
+            for (inv, list) in [(&inv, shown), (&sorted, laid)] {
+                for w in list.windows(2) {
+                    let (a, b) = (key(inv, w[0], v.sort), key(inv, w[1], v.sort));
+                    assert!(if v.back { a >= b } else { a <= b }, "{v:?}: {a:?} {b:?}");
+                }
+            }
+            // Sorting again changes nothing.
+            let mut again = sorted.clone();
+            again.sort(v);
+            assert_eq!(again, sorted, "{v:?}");
+        }
+        // Each thing is of one kind.
+        for (_, it) in inv.iter() {
+            assert_eq!(Show::ALL.iter().filter(|s| s.shows(it)).count(), 2, "{it:?}");
+        }
     }
 
     #[test]
@@ -518,7 +676,7 @@ mod tests {
         inv.put_at(20, Item::new(201, 1)).unwrap();
         inv.put_at(21, rare.clone()).unwrap();
         inv.put_at(22, Item::new(101, 1)).unwrap();
-        inv.sort();
+        inv.sort(View::default());
         assert_eq!(inv.get(0).unwrap().def, 101, "weapons first");
         assert_eq!(inv.get(1).unwrap(), &rare, "better rarity first");
         assert_eq!(inv.get(2).unwrap().def, 201);
@@ -526,6 +684,71 @@ mod tests {
         assert_eq!(inv.get(3).unwrap().count, 5);
         assert_eq!(inv.used(), 5);
         assert_eq!(inv.len(), BAG_SLOTS);
+    }
+
+    #[test]
+    fn the_newest_is_what_came_last_also_after_a_save() {
+        let newest = View {
+            sort: SortBy::Newest,
+            ..Default::default()
+        };
+        // An old save: nothing has a number, so all of it is old, in the order of kinds.
+        let old = r#"[{"def":901,"count":4},{"def":101}]"#;
+        let mut inv: Inventory = serde_json::from_str(old).unwrap();
+        assert_eq!(inv.view(newest), [1, 0]);
+        inv.add(Item::new(204, 1)).unwrap();
+        assert_eq!(inv.view(newest)[0], 2);
+        inv.add(Item::new(901, 1)).unwrap();
+        assert_eq!(inv.view(newest)[0], 0, "a stack is as new as its newest");
+        inv.sort(View::default());
+        let json = serde_json::to_string(&inv).unwrap();
+        let back: Inventory = serde_json::from_str(&json).unwrap();
+        let first = back.view(newest)[0];
+        assert_eq!(back.get(first).unwrap().def, 901);
+        // The versions before read the same list and leave out what they don't know.
+        let as_before: Vec<Option<Item>> = serde_json::from_str(&json).unwrap();
+        assert_eq!(as_before.iter().flatten().count(), inv.used());
+    }
+
+    #[test]
+    fn pressing_an_order_twice_turns_it_round() {
+        let mut v = View::default();
+        v.press(SortBy::Name);
+        assert_eq!((v.sort, v.back), (SortBy::Name, false));
+        v.press(SortBy::Name);
+        assert!(v.back);
+        v.press(SortBy::Name);
+        assert!(!v.back);
+        v.press(SortBy::Name);
+        v.press(SortBy::Value);
+        assert_eq!((v.sort, v.back), (SortBy::Value, false));
+        let round = Show::ALL.iter().fold(Show::All, |s, _| s.next(false));
+        assert_eq!((round, Show::All.next(true)), (Show::All, Show::Other));
+        let kept = serde_json::to_string(&v).unwrap();
+        assert_eq!(serde_json::from_str::<View>(&kept).unwrap(), v);
+    }
+
+    /// Five thousand stacks: seconds would be a mistake in the way it is done, not a slow machine.
+    #[test]
+    fn five_thousand_stacks() {
+        let mut rng = Rng::new(3);
+        let mut inv = Inventory::default();
+        let t = std::time::Instant::now();
+        while inv.used() < 5000 {
+            inv.add(random(&mut rng)).unwrap();
+        }
+        well_formed(&inv);
+        let before = census(&inv);
+        for i in 0..VIEWS {
+            inv.view(view(i));
+        }
+        for i in 0..SortBy::ALL.len() {
+            inv.sort(view(i));
+        }
+        assert_eq!(census(&inv), before);
+        let json = serde_json::to_string(&inv).unwrap();
+        assert_eq!(serde_json::from_str::<Inventory>(&json).unwrap(), inv);
+        assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
     }
 
     #[test]

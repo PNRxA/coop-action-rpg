@@ -393,6 +393,9 @@ pub(crate) struct Station {
     /// The rows from `long.1` on, if there are many: only those near the view are built.
     long: Option<(LongList, usize)>,
     scroll: Option<Gd<ScrollContainer>>,
+    /// Stash: what the last action was on. Its row has the focus if some of the stack is left, else the
+    /// one that moved up.
+    follow: Option<Key>,
     /// How far down the list was before it was built anew.
     scrolled: i32,
 }
@@ -741,6 +744,11 @@ impl Game {
         self.station_rebuild();
     }
 
+    pub(super) fn station_long(&mut self) -> Option<&mut LongList> {
+        let st = self.rpg.econ.station.as_mut()?;
+        st.long.as_mut().map(|(l, _)| l)
+    }
+
     /// Whether the tab lists items in an order of the player's choice, and how many of how many.
     fn station_lists(&self, screen: Screen, tab: usize) -> Option<(usize, usize)> {
         let show = Self::list_view(screen).show;
@@ -991,6 +999,7 @@ impl Game {
             purse: None,
             long: None,
             scroll: None,
+            follow: None,
             scrolled: 0,
         });
         ui_event("station_open");
@@ -1478,32 +1487,17 @@ impl Game {
             self.session = Some(s);
         }
         self.econ_sync();
-        let sel = match screen {
-            Screen::Stash => self.stash_row(&key, sel.unwrap_or(0)),
-            _ => sel.unwrap_or(0),
-        };
+        let sel = sel.unwrap_or(0);
         if let Some(st) = &mut self.rpg.econ.station {
             say_message(&msg);
             st.message = msg;
             st.sel = None;
             st.confirm = false;
             st.focus = SFocus::Entry(sel);
+            st.follow = (screen == Screen::Stash).then_some(key);
         }
         self.station_rebuild();
         ok
-    }
-
-    /// Stash: the row to go on from after an action on `key` in row `sel`: its own if some of the
-    /// stack is left, else the one that moved up (the row of known materials comes and goes).
-    fn stash_row(&self, key: &Key, sel: usize) -> usize {
-        let Some(st) = &self.rpg.econ.station else {
-            return sel;
-        };
-        let now = self.station_entries(st);
-        let known = |v: &[Entry]| usize::from(v.iter().any(|e| e.key == Key::Known));
-        now.iter()
-            .position(|e| e.key == *key)
-            .unwrap_or((sel + known(&now)).saturating_sub(known(&st.entries)))
     }
 
     /// Performs an action; Ok((ui event, message)) or Err(message).
@@ -3058,7 +3052,15 @@ impl Game {
         st.purse = None;
         st.details = None;
         st.picture = None;
+        // (The row of known materials, above them all, comes and goes.)
+        let known = |v: &[Entry]| usize::from(v.iter().take(3).any(|e| e.key == Key::Known));
+        let before = known(&st.entries);
         st.entries = self.station_entries(&st);
+        if let (Some(key), SFocus::Entry(i)) = (st.follow.take(), st.focus) {
+            let left = st.entries.iter().position(|e| e.key == key);
+            let up = (i + known(&st.entries)).saturating_sub(before);
+            st.focus = SFocus::Entry(left.unwrap_or(up));
+        }
         // The selection may have moved (item sold, list changed).
         if st
             .sel
@@ -3249,7 +3251,7 @@ impl Game {
                 &list,
                 st.entries.len() - first,
                 (ROW_H, 1.0),
-                at.unwrap_or(0).saturating_sub(first),
+                (at.unwrap_or(0).saturating_sub(first), st.scrolled),
                 |r| self.station_row(&st.entries, first + r, st.sel, &mut widgets, &mut rights),
             );
             st.long = Some((l, first));

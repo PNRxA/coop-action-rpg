@@ -338,7 +338,7 @@ impl Game {
         self.save_character_soon();
     }
 
-    fn collect(&mut self, s: &mut Session, drop: &Drop) -> bool {
+    pub(super) fn collect(&mut self, s: &mut Session, drop: &Drop) -> bool {
         match drop {
             Drop::Coins(n) => {
                 // Relic: more coins.

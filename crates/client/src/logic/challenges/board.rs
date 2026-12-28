@@ -235,23 +235,12 @@ fn step(c: &mut Challenge, when: u32, d: &Deed) -> u32 {
 // Paying
 // ---------------------------------------------------------------------------------------------
 
-/// Where a payout's material went.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Paid {
-    Bag,
-    /// The bag was full.
-    Stash,
-    /// The stash too: its worth came as coins (counted in [`Payout::coins`]).
-    Coins,
-}
-
 /// What a finished challenge paid.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Payout {
     pub glints: u32,
     pub coins: u32,
     pub material: Item,
-    pub went: Paid,
     /// The bonus for company is in `glints`.
     pub friends: bool,
 }
@@ -296,22 +285,14 @@ pub fn pay(acct: &mut Account, c: &mut Character, d: &Done) -> Result<Payout, Al
     let glints = glints(d.weekly, d.friends);
     let purse = &mut acct.challenges.glints;
     *purse = purse.saturating_add(glints).min(MAX_GLINTS);
-    let mut coins = coins(d.weekly, c.combat_level());
+    let coins = coins(d.weekly, c.combat_level());
     let material = Item::new(d.material.0, d.material.1);
-    let went = if c.add_item(material.clone()).is_ok() {
-        Paid::Bag
-    } else if acct.stash.add(material.clone()).is_ok() {
-        Paid::Stash
-    } else {
-        coins += balance().sell_price(&material);
-        Paid::Coins
-    };
+    let _ = c.add_item(material.clone());
     c.coins = c.coins.saturating_add(coins);
     Ok(Payout {
         glints,
         coins,
         material,
-        went,
         friends: d.friends,
     })
 }
@@ -504,11 +485,7 @@ pub fn detail(g: &Goal) -> &'static str {
 pub fn finished_line(d: &Done, p: &Payout) -> String {
     let what = if d.weekly { "Weekly" } else { "Daily" };
     let friends = if p.friends { " (with friends)" } else { "" };
-    let material = match p.went {
-        Paid::Bag => format!(", {}", p.material.label()),
-        Paid::Stash => format!(", {} (in the stash)", p.material.label()),
-        Paid::Coins => String::new(),
-    };
+    let material = format!(", {}", p.material.label());
     format!(
         "{what} challenge done: {} glints{friends}, {} coins{material}",
         p.glints, p.coins

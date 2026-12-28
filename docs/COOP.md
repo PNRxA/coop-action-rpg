@@ -172,8 +172,8 @@ end up committed or both aborted, never one of each: nothing is duplicated and n
 a third player of the peer's name around, and checks this; smoke stage `trade-crash` kills a real client after saving its escrow and after
 committing). Escrowed items are out of the bag while a trade is pending (they can't be sold or
 used), and come back if it aborts. Readiness is checked against the bag (still holding what you
-offered, room for what you get); anything that still doesn't fit is kept in
-your save (`custody.owed`) and goes into the bag when there is room.
+offered). Older versions kept what a full bag didn't take in
+your save (`custody.owed`); it goes into the bag now.
 
 - An entry knows its peer by name and by the character's id (`PendingTrade::peer_uid`, from the player's public id and the name; 0 =
   unknown: older saves). With an id only that character is asked and believed; without one the

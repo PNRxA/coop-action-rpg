@@ -68,6 +68,7 @@ impl Game {
     pub(super) fn selftest_tick(&mut self, dt: f32) {
         self.econ_selftest_tick(dt);
         self.stash_test_tick();
+        self.bag_test_tick();
         self.kit_menu_shot_tick();
         self.skills_shot_tick();
         let Some(mut t) = self.rpg.selftest.take() else {

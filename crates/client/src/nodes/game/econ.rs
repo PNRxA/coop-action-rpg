@@ -74,6 +74,7 @@ pub(super) struct EconState {
     /// What the player should hear of that, once there is a session to say it in.
     news: Vec<String>,
     pub stash_test: super::stash_test::StashTest,
+    pub bag_test: super::bag_test::BagTest,
     pub station: Option<Station>,
     pub layer: Option<Gd<godot::classes::CanvasLayer>>,
     pub selftest: Option<super::econ_selftest::EconSelfTest>,

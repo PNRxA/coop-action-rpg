@@ -15,7 +15,7 @@ use godot::classes::{Control, Input, ScrollContainer, VBoxContainer};
 use godot::prelude::*;
 
 /// Rows built beyond the view on either side, and how few may be left before more are.
-const MARGIN: usize = 5;
+const MARGIN: usize = 3;
 const FEW: usize = 2;
 /// Taken for the height of the view before it has one.
 const FIRST_VIEW: f32 = 280.0;
@@ -33,6 +33,8 @@ pub struct LongList {
     built: VecDeque<Gd<Control>>,
     /// Where to scroll to once the page has been laid out, and for how many ticks to try.
     back_to: Option<(i32, u8)>,
+    /// Not laid out yet: it can't tell what is in view, and the focus is still to be given.
+    fresh: bool,
 }
 
 /// A scroll box for a list, its bar beside it.
@@ -57,13 +59,14 @@ fn does(built: &Range<usize>, seen: &Range<usize>, rows: usize) -> bool {
 }
 
 impl LongList {
-    /// Of `rows` rows about `height` high, `gap` apart, starting near row `at`.
+    /// Of `rows` rows about `height` high, `gap` apart, starting near row `at`, scrolled down to
+    /// `back_to` (see [`Self::placed`]).
     pub fn new(
         scroll: &Gd<ScrollContainer>,
         list: &Gd<VBoxContainer>,
         rows: usize,
         (height, gap): (f32, f32),
-        at: usize,
+        (at, back_to): (usize, i32),
         mut build: impl FnMut(usize) -> Gd<Control>,
     ) -> Self {
         let mut l = Self {
@@ -77,12 +80,19 @@ impl LongList {
             shown: 0..0,
             built: VecDeque::new(),
             back_to: None,
+            fresh: true,
         };
         l.list.add_child(&l.above);
         l.list.add_child(&l.below);
         let view = (FIRST_VIEW / l.pitch) as usize;
         let at = at.min(rows.saturating_sub(1));
-        l.shown = around(at.saturating_sub(view)..at + view, rows);
+        let top = (back_to.max(0) as f32 / l.pitch) as usize;
+        l.shown = if (top..top + view).contains(&at) {
+            around(top..top + view, rows)
+        } else {
+            // (Above or below what was in view: it is scrolled to from either side.)
+            around(at.saturating_sub(view)..at + view, rows)
+        };
         for i in l.shown.clone() {
             let row = build(i);
             l.push(row, false);
@@ -148,6 +158,12 @@ impl LongList {
         ((v / self.pitch).max(0.0) as usize).min(last)..last
     }
 
+    /// Test hook: as the wheel does.
+    pub fn scroll_by(&mut self, by: i32) {
+        let to = self.scroll.get_v_scroll() + by;
+        self.scroll.set_v_scroll(to);
+    }
+
     /// How far down it is.
     pub fn scrolled(&self) -> i32 {
         // (Built anew twice within a tick: not laid out yet.)
@@ -189,6 +205,9 @@ impl LongList {
         mut build: impl FnMut(usize) -> Gd<Control>,
         mut gone: impl FnMut(usize),
     ) -> bool {
+        if std::mem::take(&mut self.fresh) {
+            return false;
+        }
         if let Some((to, tries)) = self.back_to.take()
             && self.scroll.get_v_scroll() != to
             && tries > 0

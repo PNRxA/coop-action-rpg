@@ -113,12 +113,12 @@ async fn visit(addr: &str, key: PlayerKey, c: &mut Character) -> (Welcome, Here,
                     custody::on_answer(c, here, id, &answer);
                 }
                 ServerMsg::Delivery(d) => {
-                    assert_ne!(custody::receive(c, here, &d), Receive::NoRoom);
+                    assert_ne!(custody::receive(c, here, &d), Receive::Strange);
                     net.send(ClientMsg::StoreConfirm { ids: vec![d.id] });
                 }
                 ServerMsg::DeliveriesDone { ids } => custody::forget(c, here, &ids),
                 ServerMsg::Shelf { place, held } if place == Place::Player(w.who) => {
-                    if let custody::Fetch::Take(held) = custody::next_parcel(c, here, &held, false)
+                    if let custody::Fetch::Take(held) = custody::next_parcel(c, here, &held)
                     {
                         let op = StoreOp::Take { from: place, held };
                         let id = identity::random_id();

@@ -9,6 +9,7 @@
 mod access_page;
 mod answer;
 mod assist;
+mod bag_test;
 mod broken;
 mod combat;
 mod companions;
