@@ -24,6 +24,8 @@ wait 0.15
 key Down
 wait 0.15
 key Down
+wait 0.15
+key Down
 wait 0.2
 key Right
 wait 0.2

@@ -21,6 +21,8 @@ wait 0.15
 pad 12
 wait 0.15
 pad 12
+wait 0.15
+pad 12
 wait 0.2
 focus                # the footer's 'Deeds'
 pad 0

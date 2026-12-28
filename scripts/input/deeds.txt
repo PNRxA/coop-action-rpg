@@ -22,6 +22,8 @@ wait 0.15
 key Down
 wait 0.15
 key Down
+wait 0.15
+key Down
 wait 0.2
 focus                # the footer's 'Deeds'
 shot menu
