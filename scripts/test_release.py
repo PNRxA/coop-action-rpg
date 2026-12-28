@@ -107,7 +107,7 @@ class Release(unittest.TestCase):
         if not keep:
             self.gh = {"releases": [], "tags": [], "tagged": "abc123", "latest": "v0.1.0"}
         gh.write_text(json.dumps(self.gh | (state or {}) | {"calls": []}))
-        base = {k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "GH_"))}
+        base = {k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "GH_", "INPUT_"))}
         r = subprocess.run(
             [sys.executable, REPO / "scripts/release.py", *args], text=True, capture_output=True,
             env=base | {"RELEASE_ROOT": str(self.root), "FAKE_GH": str(gh),
@@ -285,6 +285,28 @@ class Release(unittest.TestCase):
         r = self.run_it("publish", out, state={"broken": "create"}, **self.BUTTON)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("gh failed", r.stderr)
+
+    def test_notes_of_the_run(self):
+        out = str(self.zips())
+        typed = {"INPUT_NOTES": "- **Bells**, `$(id)` \"too\".\\n- A rope. <!-- macos --> <!-- and"}
+        want = "## What's new\n\n- **Bells**, `$(id)` \"too\".\n- A rope.\n\n## Which file"
+        self.assertIn(want, self.ok("packages", out, **typed), "a trial shows them")
+        self.ok("publish", out, **self.BUTTON, **typed)
+        body = self.there()["body"]
+        self.assertTrue(body.startswith(want), body)
+        self.assertNotIn("Kites", body, "in place of the changelog's")
+        self.assertEqual(len(release.MACOS_BLOCK.findall(body)), 1)
+        self.ok("publish", str(self.zips("macos")), "macos", keep=True, **self.BUTTON)
+        self.assertTrue(self.there()["body"].startswith(want), "still there with the macOS files")
+        # Several real lines (from gh) stay as they are; blank ones count as none.
+        lines = {"INPUT_NOTES": "- One.\r\n- Two.\n"}
+        self.assertIn("new\n\n- One.\n- Two.\n\n##", self.ok("packages", out, **lines))
+        self.assertIn("Kites", self.ok("packages", out, INPUT_NOTES=" \n<!-- x -->"))
+        # Enough for a version the changelog doesn't have.
+        self.edit("CHANGELOG.md", "## 1.2.3\n", "## 1.2.33\n")
+        self.ok("plan", **self.BUTTON, **typed)
+        self.ok("publish", out, **self.BUTTON, **typed)
+        self.refused("no section '## 1.2.3'", "plan", **self.BUTTON, INPUT_NOTES=" ")
 
     def test_latest(self):
         out = str(self.zips())

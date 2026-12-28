@@ -409,10 +409,14 @@ The version is `version` under `[workspace.package]` in `Cargo.toml`. The title 
    have passed, with their four zips and `SHA256SUMS`. The two macOS zips are added later in the same run, and the
    release's text then says so. A green run means that everything is there.
 
-The section of the version stands at the top of the release's text (`scripts/release.py changes` prints it). So
+The section of the version stands at the top of the release's text (`scripts/release.py changes` prints it),
+unless you fill in the *What's new* field beside the tick: that text (Markdown) then stands there instead, and
+`CHANGELOG.md` stays as it is. The field has one line; write `\n` where a new one starts. For longer notes, from a file:
+`gh workflow run build.yml --ref main -f publish=true -F notes=@notes.md`. A trial run shows the finished text in its
+*check packages* job. So
 whatever players notice gets a line under *Unreleased* in the commit that makes it.
 
-It refuses at once if the run is not on `main`, if `CHANGELOG.md` says nothing about the version, or if the tag or the release exists already, and
+It refuses at once if the run is not on `main`, if neither `CHANGELOG.md` nor that field says what is new, or if the tag or the release exists already, and
 publishes nothing unless every test and the Windows and Linux builds succeeded.
 
 - **Only macOS failed**: the release is out and stays as it is, the run is red. *Re-run failed jobs*
