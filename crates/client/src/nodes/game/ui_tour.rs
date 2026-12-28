@@ -31,6 +31,7 @@ use super::menus::{Focus, Tab};
 use super::station::Screen;
 use crate::logic::access::Group;
 use crate::logic::companion::{Bond, bond};
+use crate::logic::inventory::{Show, SortBy};
 use crate::logic::items::Item;
 use crate::logic::online::{self, DevTools, Line, Removal, Route, Row, Trip, Trouble};
 use crate::logic::stats::WeaponClass;
@@ -583,7 +584,26 @@ fn ranged_tree(g: &mut Game, class: WeaponClass) {
     };
     g.act_open_tree(&def.id);
     let longest = (0..def.tree.len()).max_by_key(|i| def.tree[*i].name.len());
-    g.menu_focus(super::menus::Focus::Node(longest.unwrap_or(0)));
+    g.menu_focus(Focus::Node(longest.unwrap_or(0)));
+}
+
+/// The bag with three hundred stacks more, or (`over`) the real one again.
+fn many_things(g: &mut Game, over: bool) {
+    if over {
+        if let Some(bag) = fake(|f| f.bag.take()) {
+            g.character.bag = bag;
+        }
+        crate::nodes::prefs::update_unsaved(|s| s.lists = Default::default());
+        return;
+    }
+    let real = g.character.bag.clone();
+    super::bag_test::fill(
+        &mut g.character.bag,
+        300,
+        &mut crate::logic::loot::Rng::new(7),
+    );
+    fake(|f| f.bag = Some(real));
+    g.menu_tour_lists(Show::All);
 }
 
 /// A bag of 24 stacks for the trade window: gear with the longest names, every rarity, stacks.
@@ -994,7 +1014,19 @@ fn steps() -> Vec<Step> {
             close_all(g);
             g.open_menu(Tab::Inventory);
         }),
-        ("menu_character", 20, |g| g.menu_set_tab(Tab::Character)),
+        // Very much in the bag, the choice of kinds with the longest name, an order turned round.
+        ("menu_inventory_many", 20, |g| {
+            many_things(g, false);
+            g.menu_focus(Focus::SortBy(SortBy::Newest));
+        }),
+        ("menu_inventory_foods", 20, |g| {
+            g.menu_tour_lists(Show::Food);
+            g.menu_focus(Focus::Show);
+        }),
+        ("menu_character", 20, |g| {
+            many_things(g, true);
+            g.menu_set_tab(Tab::Character);
+        }),
         ("menu_quests", 20, |g| g.menu_set_tab(Tab::Quests)),
         ("menu_skills", 20, |g| g.menu_set_tab(Tab::Skills)),
         ("menu_skill_tree", 20, |g| {
@@ -1075,8 +1107,15 @@ fn steps() -> Vec<Step> {
             close_all(g);
             g.open_station_here(Screen::Stash);
         }),
+        ("station_stash_many", 20, |g| {
+            many_things(g, false);
+            g.station_set_tab(0);
+            g.station_tour_focus(0, "(L)");
+            g.station_tour_choose();
+        }),
         ("station_rack", 30, |g| {
             close_all(g);
+            many_things(g, true);
             g.open_station_here(Screen::Rack);
         }),
         ("station_rack_bow", 20, |g| g.station_tour_focus(0, "Bow")),
@@ -1806,10 +1845,10 @@ fn steps() -> Vec<Step> {
                 });
             }
             g.open_menu(Tab::Inventory);
-            g.menu_focus(super::menus::Focus::Bag(at.unwrap_or(0)));
+            g.menu_focus(Focus::Bag(at.unwrap_or(0)));
         }),
         ("menu_ranged_worn", 20, |g| {
-            g.menu_focus(super::menus::Focus::Equip(EquipSlot::Weapon))
+            g.menu_focus(Focus::Equip(EquipSlot::Weapon))
         }),
         ("menu_ranged_character", 20, |g| {
             g.menu_set_tab(Tab::Character)
@@ -1817,7 +1856,7 @@ fn steps() -> Vec<Step> {
         ("menu_ranged_skills", 20, |g| {
             g.menu_set_tab(Tab::Skills);
             let last = crate::logic::skills::data::skills().skills.len() - 1;
-            g.menu_focus(super::menus::Focus::Skill(last));
+            g.menu_focus(Focus::Skill(last));
         }),
         ("menu_ranged_tree_bow", 20, |g| {
             ranged_tree(g, WeaponClass::Bow)
@@ -1933,10 +1972,10 @@ fn steps() -> Vec<Step> {
             });
             let at = at.map_or(0, |(i, _)| i);
             g.open_menu(Tab::Inventory);
-            g.menu_focus(super::menus::Focus::Bag(at));
+            g.menu_focus(Focus::Bag(at));
         }),
         ("menu_magic_worn", 20, |g| {
-            g.menu_focus(super::menus::Focus::Equip(EquipSlot::Weapon))
+            g.menu_focus(Focus::Equip(EquipSlot::Weapon))
         }),
         ("menu_magic_character", 20, |g| {
             g.menu_set_tab(Tab::Character)
@@ -2006,7 +2045,7 @@ fn steps() -> Vec<Step> {
             let at = g.character.bag.iter().find(|(_, it)| it.def == 1712);
             let at = at.map_or(0, |(i, _)| i);
             g.open_menu(Tab::Inventory);
-            g.menu_focus(super::menus::Focus::Bag(at));
+            g.menu_focus(Focus::Bag(at));
         }),
         ("magic_done", 10, |g| {
             close_all(g);

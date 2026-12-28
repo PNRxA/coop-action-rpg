@@ -616,6 +616,14 @@ pub fn menu_hint(tabs: bool) -> String {
     }
 }
 
+/// How to go a page at a time through a long list, to follow [`menu_hint`].
+pub fn page_hint() -> String {
+    match prompt_device() {
+        Device::Keyboard => "  Ctrl+Up/Down page".to_owned(),
+        Device::Gamepad => format!("  {}+Up/Down page", bind_text("ability_mod")),
+    }
+}
+
 /// Every binding of `action` for the prompt device, plain: `Tab/I`, `(Select)`.
 fn bind_text(action: &str) -> String {
     let dev = prompt_device();

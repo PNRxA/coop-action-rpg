@@ -33,7 +33,6 @@ pub(super) struct RpgSession {
     pub potion_cd: f32,
     pub fury: f32,
     fury_pct: i32,
-    bag_full_cd: f32,
     t: f32,
 }
 
@@ -45,7 +44,6 @@ impl RpgSession {
             potion_cd: 0.0,
             fury: 0.0,
             fury_pct: 0,
-            bag_full_cd: 0.0,
             t: 0.0,
         }
     }
@@ -320,12 +318,12 @@ impl Game {
     /// (Not in a world darker than one is ready for, docs/DUSK.md.)
     pub(super) fn on_player_died(&mut self, s: &mut Session) {
         if s.giant.here() {
-            self.save_character();
+            self.save_character_soon();
             return;
         }
         if self.dusk_spares() {
             godot_print!("[dusk] a fall costs nothing here");
-            self.save_character();
+            self.save_character_soon();
             return;
         }
         let lost = self.character.apply_death_penalty();
@@ -337,10 +335,10 @@ impl Game {
                 theme::bad(),
             );
         }
-        self.save_character();
+        self.save_character_soon();
     }
 
-    fn collect(&mut self, s: &mut Session, drop: &Drop) -> bool {
+    pub(super) fn collect(&mut self, s: &mut Session, drop: &Drop) -> bool {
         match drop {
             Drop::Coins(n) => {
                 // Relic: more coins.
@@ -385,13 +383,8 @@ impl Game {
                         }
                         true
                     }
-                    Err(_) => {
-                        if s.rpg.bag_full_cd <= 0.0 {
-                            s.rpg.hud.push("Bag full!", theme::bad());
-                            s.rpg.bag_full_cd = 3.0;
-                        }
-                        false
-                    }
+                    // (Nothing this version knows.)
+                    Err(_) => false,
                 }
             }
         }
@@ -403,7 +396,6 @@ impl Game {
         r.t += dt;
         r.potion_cd = (r.potion_cd - dt).max(0.0);
         r.fury = (r.fury - dt).max(0.0);
-        r.bag_full_cd = (r.bag_full_cd - dt).max(0.0);
 
         let alive = s.player.bind().alive();
         let feet = s.player.bind().feet();
@@ -443,7 +435,7 @@ impl Game {
                 continue;
             }
             if hit {
-                // Couldn't take it (bag full): bounce it away and wait.
+                // Couldn't take it: bounce it away and wait.
                 p.body.delay = DROPPED_DELAY;
                 p.body.magnetised = false;
                 p.body.vel = V2::new(if p.body.pos.x < feet.x { -80.0 } else { 80.0 }, -120.0);

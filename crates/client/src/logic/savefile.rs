@@ -108,9 +108,13 @@ where
 // Background writes
 // ---------------------------------------------------------------------------------------------
 
+/// What makes the text of a queued file: on the writer's thread, since that takes the longer the more
+/// somebody owns.
+type Contents = Box<dyn FnOnce() -> String + Send>;
+
 #[derive(Default)]
 struct Queue {
-    items: std::collections::VecDeque<(PathBuf, String)>,
+    items: std::collections::VecDeque<(PathBuf, Contents)>,
     /// A write is in progress on the writer thread.
     busy: bool,
     started: bool,
@@ -125,9 +129,9 @@ static WAKE: std::sync::Condvar = std::sync::Condvar::new();
 
 /// Queues an atomic write of `path` for the background writer and returns at once. A write
 /// that fails is reported on stderr (`[save] ...`); the next save of the file retries.
-pub fn write_atomic_soon(path: &Path, contents: String) {
+pub fn write_atomic_soon(path: &Path, contents: impl FnOnce() -> String + Send + 'static) {
     let Ok(mut q) = QUEUE.lock() else {
-        let _ = write_now(path, &contents);
+        let _ = write_now(path, &contents());
         return;
     };
     if !q.started {
@@ -137,15 +141,15 @@ pub fn write_atomic_soon(path: &Path, contents: String) {
             .is_ok();
         if !spawned {
             drop(q);
-            let _ = write_now(path, &contents);
+            let _ = write_now(path, &contents());
             return;
         }
         q.started = true;
     }
     // Only the newest version of a file queued right behind itself survives.
     match q.items.back_mut() {
-        Some((p, c)) if p == path => *c = contents,
-        _ => q.items.push_back((path.to_owned(), contents)),
+        Some((p, c)) if p == path => *c = Box::new(contents),
+        _ => q.items.push_back((path.to_owned(), Box::new(contents))),
     }
     WAKE.notify_all();
 }
@@ -180,7 +184,7 @@ fn writer() {
                 };
             }
         };
-        if let Err(e) = write_now(&path, &contents) {
+        if let Err(e) = write_now(&path, &contents()) {
             eprintln!("[save] failed to save {}: {e}", path.display());
         }
         if let Ok(mut q) = QUEUE.lock() {
@@ -245,16 +249,16 @@ mod tests {
         let d = dir("c");
         let (a, b) = (d.join("a.json"), d.join("b.json"));
         for i in 0..50 {
-            write_atomic_soon(&a, format!("{i}"));
+            write_atomic_soon(&a, move || format!("{i}"));
         }
-        write_atomic_soon(&b, "b1".into());
-        write_atomic_soon(&a, "last".into());
+        write_atomic_soon(&b, || "b1".into());
+        write_atomic_soon(&a, || "last".into());
         // A synchronous write (and any read) comes after everything queued before it.
         write_atomic(&b, "b2").unwrap();
         assert_eq!(std::fs::read_to_string(&a).unwrap(), "last");
         assert_eq!(std::fs::read_to_string(&b).unwrap(), "b2");
         assert_eq!(std::fs::read_to_string(backup_path(&b)).unwrap(), "b1");
-        write_atomic_soon(&a, "7".into());
+        write_atomic_soon(&a, || "7".into());
         assert_eq!(read_with_backup(&a, parse, |_| false).unwrap(), (7, false));
         let _ = std::fs::remove_dir_all(&d);
     }

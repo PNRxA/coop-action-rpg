@@ -409,7 +409,7 @@ pub fn make(def: DefId, rarity: Option<Rarity>, level: u16, rng: &mut Rng) -> It
     it
 }
 
-/// Puts `n` of an item in the bag; how many fitted.
+/// Puts `n` of an item in the bag; how many of them.
 pub fn give(
     c: &mut Character,
     def: DefId,
@@ -467,7 +467,6 @@ pub fn wear_relic(c: &mut Character, id: &str) -> Result<Vec<Item>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::logic::inventory::BAG_SLOTS;
     use crate::logic::items::RED_TONIC;
 
     #[test]
@@ -506,21 +505,18 @@ mod tests {
     }
 
     #[test]
-    fn giving_fills_stacks_then_slots_then_stops() {
+    fn giving_fills_stacks_then_slots() {
         let mut rng = Rng::new(3);
         let mut c = Character::new("G");
         // Three tonics already: 20 a stack.
         assert_eq!(give(&mut c, RED_TONIC, 30, None, 1, &mut rng), 30);
         assert_eq!(c.bag.count_of(RED_TONIC), 33);
         assert_eq!(c.bag.used(), 2);
-        // More than the bag holds.
-        let got = give(&mut c, RED_TONIC, 999, None, 1, &mut rng);
-        assert_eq!(c.bag.count_of(RED_TONIC), (BAG_SLOTS * 20) as u32);
-        assert_eq!(u32::from(got) + 33, (BAG_SLOTS * 20) as u32);
-        assert_eq!(give(&mut c, 204, 1, None, 1, &mut rng), 0, "full");
+        assert_eq!(give(&mut c, RED_TONIC, 999, None, 1, &mut rng), 999);
+        assert_eq!((c.bag.count_of(RED_TONIC), c.bag.used()), (1032, 52));
         // Gear: one a slot, each rolled.
         c.bag = Default::default();
-        assert_eq!(give(&mut c, 204, 40, Some(Rarity::Epic), 20, &mut rng), 32);
+        assert_eq!(give(&mut c, 204, 40, Some(Rarity::Epic), 20, &mut rng), 40);
         let it = c.bag.get(0).unwrap();
         assert_eq!(
             (it.rarity, it.ilvl, it.affixes.len()),

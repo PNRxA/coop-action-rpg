@@ -131,8 +131,6 @@ impl Metric {
 pub enum Reward {
     Dye(&'static str),
     Title(&'static str),
-    /// +8 stash slots.
-    StashRow,
     Coins(u32),
 }
 
@@ -165,11 +163,24 @@ const fn ms(id: &'static str, metric: Metric, need: u32, reward: Reward) -> Mile
 }
 
 use Metric::*;
-use Reward::{Coins, Dye, StashRow, Title};
+use Reward::{Coins, Dye, Title};
+
+/// Milestones that brought a row of the stash until 0.5.1, when that had a limit. Whoever has them from
+/// then gets the coins they pay now, once (`Account::claim_milestones`).
+pub const STASH_ROWS: &[&str] = &[
+    "items_10",
+    "kinds_24",
+    "zones_3",
+    "zones_30",
+    "chests_15",
+    "bounties_12",
+    "total_150",
+    "rares_6",
+];
 
 /// All milestones, in display order. Ids are saved: never rename.
 pub const MILESTONES: &[Milestone] = &[
-    ms("items_10", Items, 10, StashRow),
+    ms("items_10", Items, 10, Coins(60)),
     ms("items_20", Items, 20, Title("curio_seeker")),
     ms("items_35", Items, 35, Dye("lantern_gold")),
     ms("items_55", Items, 55, Title("hoarder")),
@@ -181,36 +192,36 @@ pub const MILESTONES: &[Milestone] = &[
     ms("kinds_3", EnemyKinds, 3, Title("beastwise")),
     ms("kinds_6", EnemyKinds, 6, Title("lantern_warden")),
     ms("kinds_16", EnemyKinds, 16, Coins(400)),
-    ms("kinds_24", EnemyKinds, 24, StashRow),
+    ms("kinds_24", EnemyKinds, 24, Coins(600)),
     ms("kinds_32", EnemyKinds, 32, Coins(900)),
     ms("kills_25", Kills, 25, Title("grub_squasher")),
     ms("kills_150", Kills, 150, Dye("rootheart")),
     ms("kills_600", Kills, 600, Title("relentless")),
-    ms("zones_3", Zones, 3, StashRow),
+    ms("zones_3", Zones, 3, Coins(60)),
     ms("zones_6", Zones, 6, Title("wayfinder")),
     ms("zones_8", Zones, 8, Dye("prism")),
     ms("zones_10", Zones, 10, Title("cartographer")),
     ms("zones_20", Zones, 20, Coins(400)),
-    ms("zones_30", Zones, 30, StashRow),
+    ms("zones_30", Zones, 30, Coins(600)),
     ms("zones_38", Zones, 38, Coins(900)),
     ms("chests_3", Chests, 3, Coins(60)),
     ms("chests_8", Chests, 8, Title("treasure_nose")),
-    ms("chests_15", Chests, 15, StashRow),
+    ms("chests_15", Chests, 15, Coins(300)),
     ms("crafts_3", Crafts, 3, Title("forgehand")),
     ms("crafts_12", Crafts, 12, Dye("starsteel")),
     ms("bounties_3", Bounties, 3, Title("notice_regular")),
-    ms("bounties_12", Bounties, 12, StashRow),
+    ms("bounties_12", Bounties, 12, Coins(300)),
     ms("skill_10", SkillLevel, 10, Coins(120)),
     ms("skill_25", SkillLevel, 25, Title("adept")),
     ms("skill_50", SkillLevel, 50, Title("lanternmaster")),
     ms("total_60", TotalLevel, 60, Title("many_hands")),
-    ms("total_150", TotalLevel, 150, StashRow),
+    ms("total_150", TotalLevel, 150, Coins(400)),
     ms("total_300", TotalLevel, 300, Title("ember_sage")),
     ms("combat_10", CombatLevel, 10, Coins(150)),
     ms("combat_25", CombatLevel, 25, Title("hearthguard")),
     ms("minis_10", Minis, 10, Title("rude_awakening")),
     ms("minis_31", Minis, 31, Dye("old_bell")),
-    ms("rares_6", Rares, 6, StashRow),
+    ms("rares_6", Rares, 6, Coins(500)),
 ];
 
 /// Title catalogue: (id, text).
@@ -295,7 +306,6 @@ impl Reward {
         match self {
             Reward::Dye(id) => format!("Dye: {}", super::cosmetics::dye(id).map_or(id, |d| d.name)),
             Reward::Title(id) => format!("Title: {}", title_name(id).unwrap_or(id)),
-            Reward::StashRow => "+8 stash slots".to_owned(),
             Reward::Coins(n) => format!("{n} coins"),
         }
     }

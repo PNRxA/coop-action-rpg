@@ -191,13 +191,16 @@ fn a_part_of_a_stack_is_counted_out_and_the_limits_hold() {
     assert_eq!((slot, part.count, a.bag.get(0).unwrap().count), (1, 12, 18));
     assert_eq!(a.bag.get(1), Some(&part));
     assert_eq!(count_out(&mut a, 1, 99).unwrap(), (1, part.clone()));
-    while a.bag.used() < a.bag.len() {
+    for _ in 0..40 {
         a.bag.add(Item::new(112, 1)).unwrap();
     }
-    let full = a.clone();
-    assert_eq!(count_out(&mut a, 0, 5), Err(MarketError::NoSlot));
-    assert_eq!(a, full);
-    assert!(count_out(&mut a, 0, 18).is_ok(), "all of it needs no room");
+    let (at, five) = count_out(&mut a, 0, 5).unwrap();
+    assert_eq!(
+        (at, five.count),
+        (42, 5),
+        "a slot of its own, behind the rest"
+    );
+    assert_eq!(a.bag.count_of(COPPER_ORE), 30);
     let (lo, hi) = bounds(&part);
     assert!(check_price(&part, lo).is_ok() && check_price(&part, hi).is_ok());
     for p in [lo - 1, hi + 1] {
@@ -212,17 +215,15 @@ fn a_part_of_a_stack_is_counted_out_and_the_limits_hold() {
 }
 
 #[test]
-fn a_full_bag_counts_what_is_on_its_way() {
+fn only_the_price_stands_between_a_buyer_and_the_goods() {
     let mut b = person(1000, &[]);
-    while b.bag.used() < b.bag.len() - 1 {
+    for _ in 0..40 {
         b.bag.add(Item::new(112, 1)).unwrap();
     }
     let g = good(1, gear(204, 6, Rarity::Rare), 30);
-    assert_eq!(can_buy(&b, &g, &[]), Ok(()));
-    let coming = [gear(205, 6, Rarity::Rare)];
-    assert_eq!(can_buy(&b, &g, &coming), Err(MarketError::BagFull));
+    assert_eq!(can_buy(&b, &g), Ok(()));
     b.coins = 3;
-    assert_eq!(can_buy(&b, &g, &[]), Err(MarketError::NotEnoughCoins(30)));
+    assert_eq!(can_buy(&b, &g), Err(MarketError::NotEnoughCoins(30)));
 }
 
 #[test]

@@ -82,7 +82,6 @@ impl Taken {
 pub enum GiftError {
     NotWaiting,
     NotOnTheRack,
-    BagFull,
 }
 
 impl std::fmt::Display for GiftError {
@@ -90,7 +89,6 @@ impl std::fmt::Display for GiftError {
         f.write_str(match self {
             GiftError::NotWaiting => "you have had yours",
             GiftError::NotOnTheRack => "not on the rack",
-            GiftError::BagFull => "bag is full. Make room, it will wait",
         })
     }
 }
@@ -118,7 +116,7 @@ pub fn take(c: &mut Character, def: DefId) -> Result<Taken, GiftError> {
         .filter(|_| in_hand)
         .map(|it| it.display_name());
     if let Some(it) = to_bag {
-        c.add_item(it).map_err(|_| GiftError::BagFull)?;
+        c.add_item(it).map_err(|_| GiftError::NotOnTheRack)?;
     }
     if in_hand {
         c.unlock_look(&item);
@@ -142,10 +140,6 @@ mod tests {
         let mut c = Character::new(name);
         c.quests.mark_done(quests(), FIRST_QUEST);
         c
-    }
-
-    fn fill(c: &mut Character) {
-        while c.add_item(Item::new(301, 1)).is_ok() {}
     }
 
     #[test]
@@ -216,22 +210,6 @@ mod tests {
         assert!(!got.in_hand);
         assert_eq!(c.equipment[&EquipSlot::Weapon], good);
         assert_eq!(c.bag.count_of(134), 1);
-    }
-
-    #[test]
-    fn a_full_bag_loses_neither_gift_nor_claim() {
-        let mut c = ready("Packrat");
-        fill(&mut c);
-        let before = c.clone();
-        assert_eq!(take(&mut c, 134), Err(GiftError::BagFull));
-        assert_eq!(c, before);
-        c.bag.take(0);
-        assert!(take(&mut c, 134).unwrap().in_hand);
-        // Empty hands need no room.
-        let mut bare = ready("Bare");
-        fill(&mut bare);
-        bare.equipment.remove(&EquipSlot::Weapon);
-        assert_eq!(take(&mut bare, 118).unwrap().put_away, None);
     }
 
     #[test]

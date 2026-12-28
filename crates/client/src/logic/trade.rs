@@ -100,7 +100,6 @@ pub enum TradeError {
     TooManyItems,
     NotEnoughCoins,
     /// The bag can't hold what we'd get (after what we give away).
-    NoRoom,
     /// The bag slot no longer holds what we offered.
     Changed,
     /// They offer something this game can't read or can't believe (`logic/plausible.rs`).
@@ -117,7 +116,6 @@ impl std::fmt::Display for TradeError {
             TradeError::NotOpen => "the trade isn't open",
             TradeError::TooManyItems => "at most 8 items per offer",
             TradeError::NotEnoughCoins => "not enough coins",
-            TradeError::NoRoom => "your bag can't hold what you'd get",
             TradeError::Changed => "your bag changed; offer again",
             TradeError::Unknown => "they offer something your game doesn't know",
             TradeError::Strange => "no other game would take that, so it stays with you",
@@ -403,16 +401,6 @@ impl Trade {
         for (i, it) in &self.mine {
             if c.bag.get(*i) != Some(it) {
                 return Err(TradeError::Changed);
-            }
-        }
-        // Room: after taking our items out, everything we get must fit.
-        let mut bag = c.bag.clone();
-        for (i, _) in &self.mine {
-            bag.take(*i);
-        }
-        for it in &self.theirs {
-            if bag.add(it.clone()).is_err() {
-                return Err(TradeError::NoRoom);
             }
         }
         Ok(())
@@ -975,18 +963,13 @@ mod tests {
     }
 
     #[test]
-    fn no_room_is_refused_before_anything_moves() {
+    fn a_bag_with_much_in_it_takes_what_comes() {
         let (mut a, b, mut ta, mut tb) = pair();
-        // Fill A's bag with distinct gear so nothing stacks.
-        while a.bag.used() < a.bag.len() {
+        for _ in 0..50 {
             a.bag.add(bag_item(112, 1)).unwrap();
         }
         let slot_b = b.bag.find(base_def(902).unwrap().id).unwrap();
         deliver(&mut ta, tb.set_offer(&b, &[slot_b], 0).unwrap());
-        assert_eq!(ta.ready(&a), Err(TradeError::NoRoom));
-        // Giving something away makes room.
-        let first = 0;
-        deliver(&mut tb, ta.set_offer(&a, &[first], 0).unwrap());
         assert!(ta.ready(&a).is_ok());
     }
 

@@ -1384,7 +1384,7 @@ impl Game {
                     }
                 };
                 // The note is gone and the recipe known in the same save.
-                self.save_both();
+                self.save_both_soon();
                 let name = crate::logic::crafting::recipe(&c.recipe)
                     .map_or_else(|| c.recipe.clone(), |r| r.name());
                 godot_print!("[prof] learned recipe {} (new={learned})", c.recipe);

@@ -407,7 +407,8 @@ fn give_back(c: &mut Character, goods: &Goods) {
     settle_owed(c);
 }
 
-/// Puts owed items into the bag as far as there is room. Returns whether anything moved.
+/// Puts owed items into the bag (an older save may still have some from when it was full). Returns
+/// whether anything moved.
 pub fn settle_owed(c: &mut Character) -> bool {
     let mut moved = false;
     let mut left = Vec::new();
@@ -443,18 +444,14 @@ pub fn on_answer(c: &mut Character, here: &Here, id: u64, answer: &StoreAnswer) 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Fetch {
     Take(u64),
-    /// Something is waiting, but the bag has no room for any of it.
-    NoRoom,
     /// Nothing but parcels that can't be right: they stay where they are.
     Strange,
     Nothing,
 }
 
-/// The next parcel to fetch of those lying there for us, oldest first. One that needs no room (a
-/// note without goods) never waits behind one that does. `behind`: a delivery already waits for
-/// room, so nothing else that needs any is fetched.
-pub fn next_parcel(c: &Character, here: &Here, parcels: &[Held], behind: bool) -> Fetch {
-    let (mut no_room, mut strange) = (false, false);
+/// The next parcel to fetch of those lying there for us, oldest first.
+pub fn next_parcel(c: &Character, here: &Here, parcels: &[Held]) -> Fetch {
+    let mut strange = false;
     for h in parcels {
         let asked = c
             .coop
@@ -466,20 +463,12 @@ pub fn next_parcel(c: &Character, here: &Here, parcels: &[Held], behind: bool) -
         if asked {
             continue;
         }
-        let Some(items) = plausible::goods(&h.goods) else {
-            strange = true;
-            continue;
-        };
-        let mut bag = c.bag.clone();
-        if !items.is_empty() && (behind || items.into_iter().any(|it| bag.add(it).is_err())) {
-            no_room = true;
-            continue;
+        if plausible::goods(&h.goods).is_some() {
+            return Fetch::Take(h.id);
         }
-        return Fetch::Take(h.id);
+        strange = true;
     }
-    if no_room {
-        Fetch::NoRoom
-    } else if strange {
+    if strange {
         Fetch::Strange
     } else {
         Fetch::Nothing
@@ -513,8 +502,6 @@ pub enum Receive {
     New(Vec<Item>),
     /// It was saved before (or there is nothing to save); the server didn't hear. Confirm (once the save is on the disk).
     Again,
-    /// The bag has no room: nothing happened, the goods stay on the server.
-    NoRoom,
     /// From a server that hasn't proven which world it is: nothing happened.
     Unproven,
     /// Something in it can't be right: nothing of it is taken, and it is not confirmed.
@@ -540,11 +527,10 @@ pub fn receive(c: &mut Character, here: &Here, d: &Delivery) -> Receive {
         }
         return Receive::Strange;
     };
-    let mut bag = c.bag.clone();
-    if items.iter().any(|it| bag.add(it.clone()).is_err()) {
-        return Receive::NoRoom;
+    for it in &items {
+        // (`plausible::goods` lets nothing through that this version doesn't know.)
+        let _ = c.bag.add(it.clone());
     }
-    c.bag = bag;
     c.coins = c.coins.saturating_add(d.goods.coins);
     note_saved(c, here, d.id);
     Receive::New(items)

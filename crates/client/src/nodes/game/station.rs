@@ -13,7 +13,6 @@ use std::collections::HashMap;
 use coop_protocol::{EquipSlot, Rarity, Rgba8, Slot};
 use godot::classes::control::{LayoutPreset, MouseFilter, SizeFlags};
 use godot::classes::image::Format;
-use godot::classes::scroll_container::ScrollMode;
 use godot::classes::text_server::OverrunBehavior;
 use godot::classes::texture_rect::{ExpandMode, StretchMode};
 use godot::classes::{
@@ -24,6 +23,7 @@ use godot::prelude::*;
 
 use super::challenges::{self, Also};
 use super::econ::{now_day, ui_event};
+use super::menus::{items_shown, list_button_help, show_button, sort_button};
 use super::{Game, Session};
 use crate::logic::balance::{Cost, balance};
 use crate::logic::bounties::{self, Goal};
@@ -35,10 +35,12 @@ use crate::logic::cosmetic_catalog::{Extra, catalog, extra_unlocked};
 use crate::logic::cosmetics::{self, DYE_CATALOG, DyeSource};
 use crate::logic::crafting::{self, Crafted, Target, recipes};
 use crate::logic::deeds;
+use crate::logic::inventory::{Inventory, Show, SortBy, View};
 use crate::logic::items::{DefId, ITEM_DB, Item, ItemKind, def_for_part, item_def, tooltip_with};
 use crate::logic::shop;
 use crate::logic::zone;
 use crate::nodes::companion::Companion;
+use crate::nodes::long_list::{self, Jump, LongList};
 use crate::nodes::theme;
 
 const PANEL_W: f32 = 608.0;
@@ -355,6 +357,8 @@ enum SFocus {
     Tab(usize),
     /// A button of the line above the list (the market's filters).
     Bar(usize),
+    /// Which kinds a list of items shows (0), and its orders (from 1).
+    List(usize),
     Entry(usize),
     Action(usize),
     Close,
@@ -386,7 +390,20 @@ pub(crate) struct Station {
     rights: HashMap<usize, Gd<Label>>,
     /// What the player has to spend, in the window's header.
     purse: Option<Gd<Label>>,
+    /// The rows from `long.1` on, if there are many: only those near the view are built.
+    long: Option<(LongList, usize)>,
+    scroll: Option<Gd<ScrollContainer>>,
+    /// Stash: what the last action was on. Its row has the focus if some of the stack is left, else the
+    /// one that moved up.
+    follow: Option<Key>,
+    /// How far down the list was before it was built anew.
+    scrolled: i32,
 }
+
+/// From this many rows on only those near the view are built.
+const MANY: usize = 60;
+/// Rows of a page step in a shorter list.
+const PAGE: usize = 10;
 
 impl Station {
     /// The picture of the chosen row, else of the one in focus.
@@ -721,15 +738,154 @@ impl Game {
             st.sel = None;
             st.confirm = false;
             st.focus = SFocus::Bar(n);
+            (st.long, st.scroll) = (None, None);
+            st.scrolled = 0;
         }
         self.station_rebuild();
+    }
+
+    pub(super) fn station_long(&mut self) -> Option<&mut LongList> {
+        let st = self.rpg.econ.station.as_mut()?;
+        st.long.as_mut().map(|(l, _)| l)
+    }
+
+    /// Whether the tab lists items in an order of the player's choice, and how many of how many.
+    fn station_lists(&self, screen: Screen, tab: usize) -> Option<(usize, usize)> {
+        let show = Self::list_view(screen).show;
+        let of = |i: &Inventory| (i.iter().filter(|(_, it)| show.shows(it)).count(), i.used());
+        match (screen, tab) {
+            (Screen::Stash, 0) => Some(of(&self.character.bag)),
+            (Screen::Stash, _) => Some(of(&self.acct().stash)),
+            (Screen::Chest, _) => self.market_lists(tab, show),
+            _ => None,
+        }
+    }
+
+    /// How the stash page or the shared chest lists items.
+    pub(super) fn list_view(screen: Screen) -> View {
+        let l = crate::nodes::prefs::get().lists;
+        if screen == Screen::Chest {
+            l.chest
+        } else {
+            l.stash
+        }
+    }
+
+    /// Everything in the bag, in the order of the bag's page.
+    pub(super) fn bag_order() -> View {
+        View {
+            show: Show::All,
+            ..crate::nodes::prefs::get().lists.bag
+        }
+    }
+
+    /// A button of the line for lists of items: the next kind, or an order (which merges stacks in
+    /// the bag or the stash, whichever the list is of).
+    fn station_list_press(&mut self, n: usize) {
+        let Some(st) = &self.rpg.econ.station else {
+            return;
+        };
+        let (screen, tab) = (st.screen, st.tab);
+        let mut view = Self::list_view(screen);
+        let by = n.checked_sub(1).and_then(|i| SortBy::ALL.get(i));
+        match by {
+            Some(by) => view.press(*by),
+            None => view.show = view.show.next(long_list::backwards()),
+        }
+        crate::nodes::prefs::update(|s| {
+            let l = &mut s.lists;
+            *(if screen == Screen::Chest {
+                &mut l.chest
+            } else {
+                &mut l.stash
+            }) = view;
+        });
+        ui_event("ui_move");
+        if by.is_some() && screen == Screen::Stash {
+            if tab == 0 {
+                self.character.bag.sort(view);
+                self.save_character_soon();
+            } else if self.with_account(|_, a| a.stash.sort(view)).is_ok() {
+                self.econ_mark_dirty();
+            }
+        }
+        if let Some(st) = &mut self.rpg.econ.station {
+            st.sel = None;
+            st.confirm = false;
+            st.focus = SFocus::List(n);
+            (st.long, st.scroll) = (None, None);
+            st.scrolled = 0;
+        }
+        crate::nodes::speech::rebuilt();
+        self.station_rebuild();
+    }
+
+    /// Which row is where in the long list, and pages through any list.
+    fn station_long_tick(&mut self) {
+        let Some(mut st) = self.rpg.econ.station.take() else {
+            return;
+        };
+        let at = match st.focus {
+            // (Under the mouse a row is in `focus` without having the keyboard's.)
+            f @ SFocus::Entry(i) => {
+                let keys = st.widgets.get(&f).is_some_and(|w| w.has_focus());
+                keys.then_some(i)
+            }
+            _ => None,
+        };
+        let n = st.entries.len();
+        let mut to = None;
+        if let (Some(at), Some(jump)) = (at.filter(|_| st.sel.is_none()), Jump::pressed()) {
+            let page = st.long.as_ref().map_or(PAGE, |(l, _)| l.page());
+            let row = |i: &usize| st.entries[*i].key != Key::Header;
+            let i = jump.from(at, n, page);
+            to = (i..n).find(row).or_else(|| (0..i).rev().find(row));
+        }
+        if let Some((mut l, first)) = st.long.take() {
+            if let Some(row) = to.and_then(|i| i.checked_sub(first)) {
+                l.show(row);
+            }
+            let widgets = std::cell::RefCell::new((
+                std::mem::take(&mut st.widgets),
+                std::mem::take(&mut st.rights),
+            ));
+            // (Whichever row had it: the mouse may have pointed at another since.)
+            let mut lost = None;
+            l.turn(
+                |r| {
+                    let (widgets, rights) = &mut *widgets.borrow_mut();
+                    self.station_row(&st.entries, first + r, st.sel, widgets, rights)
+                },
+                |r| {
+                    let (widgets, rights) = &mut *widgets.borrow_mut();
+                    rights.remove(&(first + r));
+                    let w = widgets.remove(&SFocus::Entry(first + r));
+                    if w.is_some_and(|w| w.has_focus()) {
+                        lost = Some(r);
+                    }
+                },
+            );
+            (st.widgets, st.rights) = widgets.into_inner();
+            // The wheel has left the row in focus behind: the nearest in view has it now.
+            if let Some(row) = lost.filter(|_| to.is_none()) {
+                to = Some(first + l.nearest(row));
+            }
+            st.long = Some((l, first));
+        }
+        if let Some(i) = to {
+            st.focus = SFocus::Entry(i);
+            if let Some(w) = st.widgets.get_mut(&st.focus) {
+                w.call_deferred("grab_focus", &[]);
+            }
+        }
+        self.rpg.econ.station = Some(st);
     }
 
     /// Shows a message on the open screen and rebuilds it.
     pub(super) fn station_message(&mut self, msg: String) {
         godot_print!("[ui] station: {msg}");
         self.econ_mark_dirty();
-        self.save_both();
+        self.save_both_soon();
         if let Some(mut s) = self.session.take() {
             self.apply_character(&mut s);
             self.session = Some(s);
@@ -844,6 +1000,10 @@ impl Game {
             headers: Vec::new(),
             rights: HashMap::new(),
             purse: None,
+            long: None,
+            scroll: None,
+            follow: None,
+            scrolled: 0,
         });
         ui_event("station_open");
         godot_print!("[ui] station opened: {}", screen.title());
@@ -860,7 +1020,7 @@ impl Game {
             }
             ui_event("station_close");
             godot_print!("[ui] station closed: {}", st.screen.title());
-            self.save_both();
+            self.save_both_soon();
         }
     }
 
@@ -900,6 +1060,8 @@ impl Game {
                 crate::nodes::audio::play(crate::logic::audio::ev::UI_MOVE);
                 self.station_set_tab(tab);
             }
+        } else {
+            self.station_long_tick();
         }
         true
     }
@@ -910,6 +1072,8 @@ impl Game {
             st.sel = None;
             st.confirm = false;
             st.focus = SFocus::Tab(st.tab);
+            (st.long, st.scroll) = (None, None);
+            st.scrolled = 0;
             self.market_tab_opened();
         }
         self.station_rebuild();
@@ -1320,38 +1484,23 @@ impl Game {
             return true;
         }
         self.econ_mark_dirty();
-        self.save_both();
+        self.save_both_soon();
         if let Some(mut s) = self.session.take() {
             self.apply_character(&mut s);
             self.session = Some(s);
         }
         self.econ_sync();
-        let sel = match screen {
-            Screen::Stash => self.stash_row(&key, sel.unwrap_or(0)),
-            _ => sel.unwrap_or(0),
-        };
+        let sel = sel.unwrap_or(0);
         if let Some(st) = &mut self.rpg.econ.station {
             say_message(&msg);
             st.message = msg;
             st.sel = None;
             st.confirm = false;
             st.focus = SFocus::Entry(sel);
+            st.follow = (screen == Screen::Stash).then_some(key);
         }
         self.station_rebuild();
         ok
-    }
-
-    /// Stash: the row to go on from after an action on `key` in row `sel`: its own if some of the
-    /// stack is left, else the one that moved up (the row of known materials comes and goes).
-    fn stash_row(&self, key: &Key, sel: usize) -> usize {
-        let Some(st) = &self.rpg.econ.station else {
-            return sel;
-        };
-        let now = self.station_entries(st);
-        let known = |v: &[Entry]| usize::from(v.iter().any(|e| e.key == Key::Known));
-        now.iter()
-            .position(|e| e.key == *key)
-            .unwrap_or((sel + known(&now)).saturating_sub(known(&st.entries)))
     }
 
     /// Performs an action; Ok((ui event, message)) or Err(message).
@@ -1671,12 +1820,16 @@ impl Game {
                         ));
                     }
                 }
+                let view = match st.screen {
+                    Screen::Stash => Self::list_view(Screen::Stash),
+                    _ => Self::bag_order(),
+                };
+                let rows = c.bag.view(view);
                 out.push(Entry::header(format!(
-                    "Bag {}/{}",
-                    c.bag.used(),
-                    c.bag.len()
+                    "Bag: {}",
+                    items_shown(view, rows.len(), c.bag.used())
                 )));
-                for (i, it) in c.bag.iter() {
+                for (i, it) in rows.iter().filter_map(|i| Some((*i, c.bag.get(*i)?))) {
                     if st.screen == Screen::Forge && !is_gear(it) {
                         continue;
                     }
@@ -1794,7 +1947,9 @@ impl Game {
                     .collect();
                 let bag: Vec<Entry> = c
                     .bag
-                    .iter()
+                    .view(Self::bag_order())
+                    .into_iter()
+                    .filter_map(|i| Some((i, c.bag.get(i)?)))
                     .filter(|(_, it)| want(it))
                     .map(|(i, it)| item_row(Key::Bag(i), it, right(it)))
                     .collect();
@@ -1821,12 +1976,13 @@ impl Game {
                     )
                     .color(theme::COL_COIN),
                 );
+                let view = Self::list_view(Screen::Stash);
+                let rows = acct.stash.view(view);
                 out.push(Entry::header(format!(
-                    "Stash {}/{} - shared by all your characters",
-                    acct.stash.used(),
-                    acct.stash.len()
+                    "{}, shared by all your characters",
+                    items_shown(view, rows.len(), acct.stash.used())
                 )));
-                for (i, it) in acct.stash.sorted() {
+                for (i, it) in rows.iter().filter_map(|i| Some((*i, acct.stash.get(*i)?))) {
                     out.push(item_row(Key::StashSlot(i), it, String::new()));
                 }
             }
@@ -2126,6 +2282,11 @@ impl Game {
             dim_line(String::new()),
             dim_line(crate::nodes::prefs::menu_hint(false)),
         ];
+        if let SFocus::List(n) = st.focus {
+            let by = n.checked_sub(1).and_then(|i| SortBy::ALL.get(i));
+            let help = list_button_help(Self::list_view(st.screen), by.copied());
+            return [dim_line(help)].into_iter().chain(keys).collect();
+        }
         if let Some(p) = challenges::page(st.screen, st.tab) {
             let mut out = self.challenges_hint(p);
             out.extend(keys);
@@ -2142,7 +2303,7 @@ impl Game {
             Screen::Board => "New notices every day. Defeats by your party count.",
             sc @ (Screen::Market | Screen::Chest) => return self.market_hint(sc, st.tab),
             Screen::Compendium => {
-                "Everything you've found, across all your characters.\nMilestones grant dyes, titles and stash space."
+                "Everything you've found, across all your characters.\nMilestones grant dyes, titles and coins."
             }
             Screen::Challenges => "",
             Screen::Deeds => {
@@ -2802,10 +2963,89 @@ impl Game {
 
     // -- building -------------------------------------------------------------------------------
 
+    /// The button of row `i`, noted in `widgets` and `rights`.
+    fn station_row(
+        &self,
+        entries: &[Entry],
+        i: usize,
+        sel: Option<usize>,
+        widgets: &mut HashMap<SFocus, Gd<Control>>,
+        rights: &mut HashMap<usize, Gd<Label>>,
+    ) -> Gd<Control> {
+        let gd = self.to_gd();
+        let e = &entries[i];
+        let mut b = Button::new_alloc();
+        b.set_text(&e.label);
+        b.set_custom_minimum_size(Vector2::new(LIST_W - 14.0, ROW_H));
+        b.set_text_alignment(godot::global::HorizontalAlignment::LEFT);
+        b.set_text_overrun_behavior(OverrunBehavior::TRIM_ELLIPSIS);
+        b.set_clip_text(true);
+        theme::set_row(&mut b, sel == Some(i));
+        if sel != Some(i) {
+            b.add_theme_color_override("font_color", e.color);
+        }
+        let icon = match &e.icon {
+            Icon::Item(d) => theme::item_icon(*d),
+            Icon::Swatch(c) => swatch(*c),
+            Icon::Picture(t) => Some(t.clone()),
+            Icon::Companion(n, c) => {
+                if let Some(c) = c {
+                    Companion::frame_icon(*n, *c, Row::Idle, 0).map(|t| t.upcast())
+                } else {
+                    for k in ["normal", "hover", "pressed", "focus", "hover_pressed"] {
+                        b.add_theme_color_override(
+                            &format!("icon_{k}_color"),
+                            theme::COL_IRON_DARK,
+                        );
+                    }
+                    Companion::shape_icon(*n).map(|t| t.upcast())
+                }
+            }
+            Icon::None => None,
+        };
+        if let Some(icon) = icon {
+            b.set_button_icon(&icon);
+            if matches!(e.icon, Icon::Picture(_)) {
+                // (Rows stay one height; the details show it large.)
+                b.add_theme_constant_override("icon_max_width", 16);
+            }
+        }
+        crate::nodes::speech::value(&mut b, &right_said(e));
+        if !e.right.is_empty() {
+            let mut r = label(&e.right, "DimLabel");
+            right_color(&mut r, e.poor);
+            r.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
+            r.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
+            r.set_anchors_preset(LayoutPreset::FULL_RECT);
+            r.set_offset(godot::builtin::Side::RIGHT, -6.0);
+            r.set_mouse_filter(MouseFilter::IGNORE);
+            b.add_child(&r);
+            rights.insert(i, r);
+        }
+        b.signals()
+            .pressed()
+            .connect_other(&gd, move |g: &mut Self| g.station_select(i));
+        let f = SFocus::Entry(i);
+        b.signals()
+            .focus_entered()
+            .connect_other(&gd, move |g: &mut Self| g.station_hover(f));
+        b.signals()
+            .mouse_entered()
+            .connect_other(&gd, move |g: &mut Self| g.station_hover(f));
+        widgets.insert(f, b.clone().upcast());
+        b.upcast()
+    }
+
     pub(super) fn station_rebuild(&mut self) {
         let Some(mut st) = self.rpg.econ.station.take() else {
             return;
         };
+        let scroll = st.scroll.take();
+        if let Some((l, _)) = st.long.take() {
+            st.scrolled = l.scrolled();
+        } else if let Some(s) = scroll {
+            st.scrolled = s.get_v_scroll();
+        }
         if let Some(mut r) = st.root.take() {
             r.queue_free();
         }
@@ -2815,7 +3055,15 @@ impl Game {
         st.purse = None;
         st.details = None;
         st.picture = None;
+        // (The row of known materials, above them all, comes and goes.)
+        let known = |v: &[Entry]| usize::from(v.iter().take(3).any(|e| e.key == Key::Known));
+        let before = known(&st.entries);
         st.entries = self.station_entries(&st);
+        if let (Some(key), SFocus::Entry(i)) = (st.follow.take(), st.focus) {
+            let left = st.entries.iter().position(|e| e.key == key);
+            let up = (i + known(&st.entries)).saturating_sub(before);
+            st.focus = SFocus::Entry(left.unwrap_or(up));
+        }
         // The selection may have moved (item sold, list changed).
         if st
             .sel
@@ -2936,20 +3184,50 @@ impl Game {
             }
         }
 
+        if let Some((shown, all)) = self.station_lists(screen, tab) {
+            let view = Self::list_view(screen);
+            let mut bar = hbox(3);
+            for n in 0..=SortBy::ALL.len() {
+                let mut b = match n.checked_sub(1) {
+                    Some(i) => sort_button(view, SortBy::ALL[i]),
+                    None => show_button(view, shown, all),
+                };
+                if n == 0 {
+                    b.set_stretch_ratio(1.6);
+                }
+                b.signals()
+                    .pressed()
+                    .connect_other(&gd, move |g: &mut Self| g.station_list_press(n));
+                let f = SFocus::List(n);
+                b.signals()
+                    .focus_entered()
+                    .connect_other(&gd, move |g: &mut Self| g.station_hover(f));
+                b.signals()
+                    .mouse_entered()
+                    .connect_other(&gd, move |g: &mut Self| g.station_hover(f));
+                bar.add_child(&b);
+                st.widgets.insert(f, b.upcast());
+            }
+            col.add_child(&bar);
+        }
+
         // Body: list | details + actions.
         let mut body = hbox(6);
         body.set_v_size_flags(SizeFlags::EXPAND_FILL);
-        let mut scroll = ScrollContainer::new_alloc();
-        scroll.set_custom_minimum_size(Vector2::new(LIST_W, 0.0));
-        scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
-        scroll.set_horizontal_scroll_mode(ScrollMode::DISABLED);
-        scroll.set_follow_focus(true);
         let mut list = vbox(1);
         list.set_h_size_flags(SizeFlags::EXPAND_FILL);
         if st.entries.is_empty() {
             list.add_child(&label("Nothing here yet.", "DimLabel"));
         }
+        // Beyond the last title the rows are all alike: if they are many, only some are built.
+        let titles = st.entries.iter().rposition(|e| e.key == Key::Header);
+        let first = titles.map_or(0, |i| i + 1);
+        let long = st.entries.len() - first > MANY;
+        let (mut widgets, mut rights) = (std::mem::take(&mut st.widgets), HashMap::new());
         for (i, e) in st.entries.iter().enumerate() {
+            if long && i >= first {
+                break;
+            }
             if e.key == Key::Header {
                 let mut l = label(&e.label, "DimLabel");
                 l.add_theme_color_override("font_color", e.color);
@@ -2961,69 +3239,29 @@ impl Game {
                 st.headers.push((i, l));
                 continue;
             }
-            let mut b = Button::new_alloc();
-            b.set_text(&e.label);
-            b.set_custom_minimum_size(Vector2::new(LIST_W - 14.0, ROW_H));
-            b.set_text_alignment(godot::global::HorizontalAlignment::LEFT);
-            b.set_text_overrun_behavior(OverrunBehavior::TRIM_ELLIPSIS);
-            b.set_clip_text(true);
-            theme::set_row(&mut b, st.sel == Some(i));
-            if st.sel != Some(i) {
-                b.add_theme_color_override("font_color", e.color);
-            }
-            let icon = match &e.icon {
-                Icon::Item(d) => theme::item_icon(*d),
-                Icon::Swatch(c) => swatch(*c),
-                Icon::Picture(t) => Some(t.clone()),
-                Icon::Companion(n, c) => {
-                    if let Some(c) = c {
-                        Companion::frame_icon(*n, *c, Row::Idle, 0).map(|t| t.upcast())
-                    } else {
-                        for k in ["normal", "hover", "pressed", "focus", "hover_pressed"] {
-                            b.add_theme_color_override(
-                                &format!("icon_{k}_color"),
-                                theme::COL_IRON_DARK,
-                            );
-                        }
-                        Companion::shape_icon(*n).map(|t| t.upcast())
-                    }
-                }
-                Icon::None => None,
-            };
-            if let Some(icon) = icon {
-                b.set_button_icon(&icon);
-                if matches!(e.icon, Icon::Picture(_)) {
-                    // (Rows stay one height; the details show it large.)
-                    b.add_theme_constant_override("icon_max_width", 16);
-                }
-            }
-            crate::nodes::speech::value(&mut b, &right_said(e));
-            if !e.right.is_empty() {
-                let mut r = label(&e.right, "DimLabel");
-                right_color(&mut r, e.poor);
-                r.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
-                r.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
-                r.set_anchors_preset(LayoutPreset::FULL_RECT);
-                r.set_offset(godot::builtin::Side::RIGHT, -6.0);
-                r.set_mouse_filter(MouseFilter::IGNORE);
-                b.add_child(&r);
-                st.rights.insert(i, r);
-            }
-            b.signals()
-                .pressed()
-                .connect_other(&gd, move |g: &mut Self| g.station_select(i));
-            let f = SFocus::Entry(i);
-            b.signals()
-                .focus_entered()
-                .connect_other(&gd, move |g: &mut Self| g.station_hover(f));
-            b.signals()
-                .mouse_entered()
-                .connect_other(&gd, move |g: &mut Self| g.station_hover(f));
+            let b = self.station_row(&st.entries, i, st.sel, &mut widgets, &mut rights);
             list.add_child(&b);
-            st.widgets.insert(f, b.upcast());
         }
-        scroll.add_child(&list);
+        let scroll = long_list::scroller(LIST_W, &list);
+        if long {
+            let at = match st.focus {
+                _ if st.sel.is_some() => st.sel,
+                SFocus::Entry(i) => Some(i),
+                _ => None,
+            };
+            let l = LongList::new(
+                &scroll,
+                &list,
+                st.entries.len() - first,
+                (ROW_H, 1.0),
+                (at.unwrap_or(0).saturating_sub(first), st.scrolled),
+                |r| self.station_row(&st.entries, first + r, st.sel, &mut widgets, &mut rights),
+            );
+            st.long = Some((l, first));
+        }
+        (st.widgets, st.rights) = (widgets, rights);
         body.add_child(&scroll);
+        st.scroll = Some(scroll);
 
         let mut side = PanelContainer::new_alloc();
         side.set_theme_type_variation("InsetPanel");
@@ -3113,6 +3351,14 @@ impl Game {
         root.add_child(&panel);
         self.station_layer().add_child(&root);
         st.root = Some(root);
+        if let Some((l, _)) = &mut st.long {
+            l.placed(st.scrolled);
+            if l.scrolls() {
+                footer.set_text(&format!("{msg}{}", crate::nodes::prefs::page_hint()));
+            }
+        } else if let Some(s) = &mut st.scroll {
+            s.call_deferred("set_v_scroll", &[st.scrolled.to_variant()]);
+        }
 
         // Restore focus (deferred) and fill the details box.
         let first_entry = st

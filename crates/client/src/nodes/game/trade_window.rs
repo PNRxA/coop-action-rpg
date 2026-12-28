@@ -9,7 +9,6 @@ use std::collections::HashMap;
 
 use godot::builtin::Side;
 use godot::classes::control::{FocusMode, LayoutPreset, MouseFilter, SizeFlags};
-use godot::classes::scroll_container::ScrollMode;
 use godot::classes::text_server::OverrunBehavior;
 use godot::classes::{
     Button, ColorRect, Control, HBoxContainer, Input, Label, Panel, PanelContainer, RichTextLabel,
@@ -23,6 +22,7 @@ use crate::logic::items::Item;
 use crate::logic::shop;
 use crate::logic::trade::{self, Phase, Trade};
 use crate::nodes::audio;
+use crate::nodes::long_list::{self, Jump, LongList};
 use crate::nodes::{speech, theme};
 
 const PANEL: Rect2 = Rect2::new(Vector2::new(16.0, 14.0), Vector2::new(608.0, 332.0));
@@ -49,8 +49,11 @@ pub(super) struct Win {
     pub root: Gd<Control>,
     widgets: HashMap<Focus, Gd<Button>>,
     bag: Gd<VBoxContainer>,
+    scroll: Gd<ScrollContainer>,
     /// What the bag's rows show now.
     bag_shown: Option<Vec<(usize, Item)>>,
+    /// Only the rows near the view are built.
+    long: Option<LongList>,
     purse: Gd<Label>,
     minus: Gd<Button>,
     plus: Gd<Button>,
@@ -143,14 +146,12 @@ fn item_row(it: &Item, w: f32) -> Gd<Button> {
     b
 }
 
-fn scroller(w: f32, list: &Gd<VBoxContainer>) -> Gd<ScrollContainer> {
-    let mut sc = ScrollContainer::new_alloc();
-    sc.set_custom_minimum_size(Vector2::new(w, 0.0));
-    sc.set_v_size_flags(SizeFlags::EXPAND_FILL);
-    sc.set_horizontal_scroll_mode(ScrollMode::DISABLED);
-    sc.set_follow_focus(true);
-    sc.add_child(list);
-    sc
+/// Whether a row of the bag is in our offer.
+fn bag_row_state(b: &mut Gd<Button>, it: &Item, given: bool) {
+    theme::set_row(b, given);
+    b.add_theme_color_override("font_color", theme::rarity_color(it.rarity));
+    let given = if given { ", offered" } else { "" };
+    speech::name(b, &format!("{}{given}", it.label()));
 }
 
 /// Removes every child now (freed later): the new rows must not be laid out beside the old.
@@ -283,7 +284,8 @@ impl Game {
         left.add_child(&coins_line);
         let mut bag = vbox(1);
         bag.set_h_size_flags(SizeFlags::EXPAND_FILL);
-        left.add_child(&scroller(BAG_W, &bag));
+        let scroll = long_list::scroller(BAG_W, &bag);
+        left.add_child(&scroll);
         body.add_child(&left);
 
         // Middle: what you give (icons: their rows are in the bag), what they give.
@@ -347,7 +349,9 @@ impl Game {
             root,
             widgets,
             bag,
+            scroll,
             bag_shown: None,
+            long: None,
             purse,
             minus,
             plus,
@@ -385,6 +389,59 @@ impl Game {
         }
     }
 
+    fn trade_bag_row(
+        &self,
+        (i, it): &(usize, Item),
+        given: &[usize],
+        widgets: &mut HashMap<Focus, Gd<Button>>,
+    ) -> Gd<Control> {
+        let mut b = item_row(it, BAG_W - 12.0);
+        self.trade_wire(&b, Focus::Bag(*i));
+        bag_row_state(&mut b, it, given.contains(i));
+        widgets.insert(Focus::Bag(*i), b.clone());
+        b.upcast()
+    }
+
+    /// Every tick: the bag's rows that have come into view, and page steps through them.
+    pub(super) fn trade_long_tick(&mut self, s: &mut Session) {
+        let ui = &mut s.coop.trade;
+        let Some(mut w) = ui.win.take() else { return };
+        if let (Some(mut l), Some(bag)) = (w.long.take(), w.bag_shown.take()) {
+            let settling = ui
+                .trade
+                .as_ref()
+                .is_some_and(|t| t.phase == Phase::Settling);
+            let given: &[usize] = if settling { &[] } else { &ui.slots };
+            let at = bag.iter().position(|(i, _)| ui.focus == Focus::Bag(*i));
+            let mut to = None;
+            if let (Some(at), Some(jump)) = (at.filter(|_| w.has_focus(ui.focus)), Jump::pressed())
+            {
+                let row = jump.from(at, bag.len(), l.page());
+                l.show(row);
+                to = Some(row);
+            }
+            let widgets = std::cell::RefCell::new(std::mem::take(&mut w.widgets));
+            let mut lost = false;
+            l.turn(
+                |r| self.trade_bag_row(&bag[r], given, &mut widgets.borrow_mut()),
+                |r| {
+                    let b = widgets.borrow_mut().remove(&Focus::Bag(bag[r].0));
+                    lost |= b.is_some_and(|b| b.has_focus());
+                },
+            );
+            w.widgets = widgets.into_inner();
+            if let Some(at) = at.filter(|_| lost && to.is_none()) {
+                to = Some(l.nearest(at));
+            }
+            if let Some((i, _)) = to.and_then(|r| bag.get(r)) {
+                ui.focus = Focus::Bag(*i);
+                w.grab(ui.focus);
+            }
+            (w.long, w.bag_shown) = (Some(l), Some(bag));
+        }
+        ui.win = Some(w);
+    }
+
     fn trade_write(&mut self, s: &mut Session, t: &Trade) {
         let ui = &mut s.coop.trade;
         let Some(mut w) = ui.win.take() else { return };
@@ -394,31 +451,36 @@ impl Game {
         let bag: Vec<(usize, Item)> = self
             .character
             .bag
-            .iter()
-            .map(|(i, it)| (i, it.clone()))
+            .view(Self::bag_order())
+            .into_iter()
+            .filter_map(|i| Some((i, self.character.bag.get(i)?.clone())))
             .collect();
+        // (Settling, what we give has left the bag, and its slots may hold something new.)
+        let given: &[usize] = if settling { &[] } else { &ui.slots };
         if w.bag_shown.as_ref() != Some(&bag) {
+            let back_to = w.long.take().map_or(0, |l| l.scrolled());
             clear(&mut w.bag);
             w.widgets.retain(|f, _| !matches!(f, Focus::Bag(_)));
-            for (i, it) in &bag {
-                let b = item_row(it, BAG_W - 12.0);
-                self.trade_wire(&b, Focus::Bag(*i));
-                w.bag.add_child(&b);
-                w.widgets.insert(Focus::Bag(*i), b);
-            }
             if bag.is_empty() {
                 w.bag.add_child(&label("Your bag is empty", theme::dim()));
             }
+            let at = bag.iter().position(|(i, _)| ui.focus == Focus::Bag(*i));
+            let widgets = &mut w.widgets;
+            let mut long = LongList::new(
+                &w.scroll,
+                &w.bag,
+                bag.len(),
+                (ROW_H, 1.0),
+                (at.unwrap_or(0), back_to),
+                |r| self.trade_bag_row(&bag[r], given, widgets),
+            );
+            long.placed(back_to);
+            w.long = Some(long);
             w.bag_shown = Some(bag.clone());
         }
         for (i, it) in &bag {
             if let Some(b) = w.widgets.get_mut(&Focus::Bag(*i)) {
-                // (Settling, what we give has left the bag, and its slots may hold something new.)
-                let on = !settling && ui.slots.contains(i);
-                theme::set_row(b, on);
-                b.add_theme_color_override("font_color", theme::rarity_color(it.rarity));
-                let given = if on { ", offered" } else { "" };
-                speech::name(b, &format!("{}{given}", it.label()));
+                bag_row_state(b, it, given.contains(i));
             }
         }
         if w.theirs_shown.as_ref() != Some(&t.theirs) {

@@ -528,13 +528,13 @@ Storing something changes the character's save and the account's, and so does bu
 milestone or a deed that pays coins, a paid challenge or a piece from the glint shelf. A crash can come between the two writes, so both files keep a log (`ledger`) of
 the last 32 such moves with both sides of each (`logic/ledger.rs`; the account's also keeps the last 16 of
 every character). `Game::with_account` does the change and writes the log, `save_both` saves,
-the character first. When the account is loaded, `Game::stash_settle` reads every character beside it, and
+the character first (`save_both_soon`: in the same order on the writer's thread, for all that nothing waits for). When the account is loaded, `Game::stash_settle` reads every character beside it, and
 whichever file is behind does what the other already did. Log lines: `[stash]`.
 
 | File | What happens |
 | --- | --- |
-| character older (a crash, its `.bak`) | gets its side of the moves it lacks; what finds no room in the bag waits in `coop.custody.owed` |
-| account older | gets its side from the characters' logs, in order; a full stash grows for it |
+| character older (a crash, its `.bak`) | gets its side of the moves it lacks |
+| account older | gets its side from the characters' logs, in order |
 | character older by more than the log | what the log still has is done, and the player is told (gear it still holds is not given twice; stacks and coins stored before the gap and taken out after it can double) |
 | account older, and some of the moves are in no file any more | before the last gap only what was taken out is done (a deposit could double), after it everything, and the player is told |
 | account lost, unreadable without a backup, or from before the log | nothing is done again, the player is told, the logs start anew |

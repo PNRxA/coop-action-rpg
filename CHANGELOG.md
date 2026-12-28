@@ -6,6 +6,9 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 
 ## Unreleased
 
+- **Plays together with 0.5.0 and 0.5.1**: nobody has to update to keep playing with friends, and servers can stay. Your characters and worlds stay.
+- **No limit to your bag and your stash any more**: whatever you find, buy, trade or win has a place. Milestones that gave room in the stash give coins now, also for those you have reached.
+- **Sort and filter** bag, stash and the friends' chest: by kind, rarity, level, value, name or newest first, a second press turns it round; show only weapons, armour, relics, food and tonics, materials or the rest. Each page remembers your choice. The friends' chest holds 500 things (100 of each player), once the server is updated.
 - **New music for Old Fathom, new sounds for the weather**: a heavy, sorrowful theme to turn the winches to, new rain, ash, glass dust and draughts, and mist and drifting spores can be heard now, too.
 
 ## 0.5.1

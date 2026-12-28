@@ -1155,7 +1155,7 @@ impl Game {
         if let Some(fight) = self.character.giant.paid_for {
             // (Nobody left it, and nobody saw its end.)
             self.character.giant.broke_off(fight);
-            self.save_character();
+            self.save_character_soon();
         }
         self.giant_settles(s);
     }
@@ -1321,7 +1321,7 @@ impl Game {
             }
             if self.character.giant.broke_off(was.fight) {
                 s.toast("Your next call is free");
-                self.save_character();
+                self.save_character_soon();
             }
             if new.stage == Stage::Calm {
                 return;

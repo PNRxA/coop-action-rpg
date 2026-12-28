@@ -124,7 +124,6 @@ pub enum ForgeError {
     /// Nothing to experiment with.
     NoExperiment,
     Missing(Cost),
-    BagFull,
     AlreadyOwned,
     CantUpgrade,
     CantReroll,
@@ -142,7 +141,6 @@ impl std::fmt::Display for ForgeError {
                 write!(f, "nothing new to try with what you carry")
             }
             ForgeError::Missing(_) => write!(f, "missing coins or materials"),
-            ForgeError::BagFull => write!(f, "bag is full"),
             ForgeError::AlreadyOwned => write!(f, "already unlocked"),
             ForgeError::CantUpgrade => write!(f, "can't be upgraded further"),
             ForgeError::CantReroll => write!(f, "has no affixes to reroll"),
@@ -388,14 +386,13 @@ pub fn craft_ex(
         }
     }
     let cost = craft_cost(c, r);
-    // Inputs are consumed first, so a full bag can still take a brew that frees a stack.
     let before = c.clone();
     c.pay(cost.coins, &cost.items);
     match &out {
         Crafted::Item(it) => {
             if c.add_item(it.clone()).is_err() {
                 *c = before;
-                return Err(ForgeError::BagFull);
+                return Err(ForgeError::NoItem);
             }
             acct.compendium.see_item(it.def);
         }
@@ -483,7 +480,7 @@ pub fn salvage(c: &mut Character, acct: &mut Account, i: usize) -> Result<Vec<It
     for it in &out {
         if c.add_item(it.clone()).is_err() {
             *c = before;
-            return Err(ForgeError::BagFull);
+            return Err(ForgeError::NoItem);
         }
         acct.compendium.see_item(it.def);
     }

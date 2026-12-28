@@ -1,0 +1,109 @@
+# Smoke stage "bag-pad": somebody with three hundred stacks in the bag and as many in the stash,
+# who stands at the stash. The gamepad alone (4: Back; 11 to 14: D-pad up, down, left, right; 10: RB).
+wait 3
+pad 4
+wait 0.6
+check bag
+log filter: the one before the first
+pad 12
+wait 0.2
+axisto 4 1.0
+wait 0.1
+pad 0
+wait 0.4
+axisto 4 0
+wait 0.1
+check other
+pad 0
+wait 0.4
+log order: value, and round
+pad 12
+wait 0.2
+pad 12
+wait 0.2
+pad 13
+wait 0.2
+pad 0
+wait 0.4
+pad 0
+wait 0.4
+log grid: pages
+pad 12
+wait 0.2
+axisto 4 1.0
+wait 0.1
+pad 12
+wait 0.4
+pad 12
+wait 0.4
+pad 11
+wait 0.4
+axisto 4 0
+wait 0.1
+pad 14
+wait 0.2
+shot pages
+log choose and back
+pad 0
+wait 0.4
+pad 1
+wait 0.4
+log leave
+pad 1
+wait 0.6
+log stash
+axis 1 -1.0 0.2
+wait 0.8
+log Odile greets a new face, and says it all: open the stash
+wait 5
+pad 0
+wait 0.8
+check deposit
+pad 12
+wait 0.2
+axisto 4 1.0
+wait 0.1
+pad 12
+wait 0.4
+pad 12
+wait 0.4
+axisto 4 0
+wait 0.1
+log store it
+pad 0
+wait 0.4
+pad 0
+wait 0.7
+log take it back
+pad 10
+wait 0.5
+pad 12
+wait 0.2
+pad 14
+wait 0.2
+pad 14
+wait 0.2
+pad 14
+wait 0.2
+pad 14
+wait 0.2
+pad 14
+wait 0.2
+pad 14
+wait 0.2
+pad 0
+wait 0.5
+check stash
+shot stash
+pad 12
+wait 0.2
+pad 12
+wait 0.2
+pad 0
+wait 0.4
+pad 0
+wait 0.7
+pad 1
+wait 0.5
+log done
+quit

@@ -226,7 +226,6 @@ impl Sim {
                             self.save(i);
                             self.clients[i].up.push_back(Up::Confirm(vec![d.id]));
                         }
-                        Receive::NoRoom => {}
                         Receive::Strange | Receive::Unproven => {
                             panic!("an honest delivery refused: {d:?}")
                         }
@@ -727,7 +726,7 @@ fn two_trades_in_a_row_are_two() {
 }
 
 #[test]
-fn goods_that_do_not_fit_are_never_dropped() {
+fn goods_come_into_a_bag_with_much_in_it() {
     let mut c = Character::new("Ann");
     c.bag = Default::default();
     c.coins = 10;
@@ -739,32 +738,30 @@ fn goods_that_do_not_fit_are_never_dropped() {
         note: String::new(),
     };
     let r = ask(&mut c, &HERE, "w", 1, &[(0, it)], 4, op, 0).unwrap();
-    // Meanwhile the bag fills up, then the request is refused.
-    while c.bag.used() < c.bag.len() {
+    // Meanwhile much is found, then the request is refused.
+    for _ in 0..40 {
         c.bag.add(Item::new(112, 1)).unwrap();
     }
     let a = StoreAnswer::Refused(StoreRefusal::Full);
     assert!(on_answer(&mut c, &HERE, r.id, &a).is_some());
     assert!(on_answer(&mut c, &HERE, r.id, &a).is_none(), "only once");
-    assert_eq!((c.coins, c.coop.custody.owed.len()), (10, 1));
-    // A delivery without room stays where it is.
+    assert_eq!((c.coins, c.bag.count_of(RED_TONIC)), (10, 3));
     let d = Delivery {
         id: 3,
         goods: r.give.clone(),
         ..Default::default()
     };
-    let before = c.clone();
-    assert_eq!(receive(&mut c, &HERE, &d), Receive::NoRoom);
-    assert_eq!(c, before);
-    // Room again: what is owed goes in first.
-    c.bag.take(0);
+    assert!(matches!(receive(&mut c, &HERE, &d), Receive::New(_)));
+    assert_eq!(c.bag.count_of(RED_TONIC), 6);
+    // What an older version left waiting for room.
+    c.coop.custody.owed.push(Item::new(RED_TONIC, 1));
     assert!(settle_owed(&mut c) && c.coop.custody.owed.is_empty());
-    assert_eq!(c.bag.count_of(RED_TONIC), 3);
+    assert_eq!(c.bag.count_of(RED_TONIC), 7);
 }
 
-/// A note for the guest book reaches a player whose bag is full.
+/// One after another, each once; a note for the guest book has no goods.
 #[test]
-fn a_parcel_without_goods_needs_no_room() {
+fn parcels_are_fetched_oldest_first() {
     let mut c = Character::new("Ann");
     let parcel = |id, items: &[Item]| Held {
         id,
@@ -777,22 +774,15 @@ fn a_parcel_without_goods_needs_no_room() {
         ..Default::default()
     };
     let shelf = [parcel(1, &[Item::new(RED_TONIC, 1)]), parcel(2, &[])];
-    c.bag = Default::default();
-    assert_eq!(next_parcel(&c, &HERE, &shelf, false), Fetch::Take(1));
-    assert_eq!(next_parcel(&c, &HERE, &shelf, true), Fetch::Take(2));
-    while c.bag.used() < c.bag.len() {
-        c.bag.add(Item::new(112, 1)).unwrap();
-    }
-    assert_eq!(next_parcel(&c, &HERE, &shelf, false), Fetch::Take(2));
-    assert_eq!(next_parcel(&c, &HERE, &shelf[..1], false), Fetch::NoRoom);
-    assert_eq!(next_parcel(&c, &HERE, &[], true), Fetch::Nothing);
+    assert_eq!(next_parcel(&c, &HERE, &shelf), Fetch::Take(1));
+    assert_eq!(next_parcel(&c, &HERE, &[]), Fetch::Nothing);
     // On its way already: not twice.
     let op = StoreOp::Take {
         from: Place::Player(who(0).player),
-        held: 2,
+        held: 1,
     };
     ask(&mut c, &HERE, "w", 1, &[], 0, op, 0).unwrap();
-    assert_eq!(next_parcel(&c, &HERE, &shelf, false), Fetch::NoRoom);
+    assert_eq!(next_parcel(&c, &HERE, &shelf), Fetch::Take(2));
     let d = Delivery {
         id: 2,
         note: "hello".into(),
@@ -890,9 +880,8 @@ fn a_strange_parcel_is_not_fetched_and_holds_nothing_up() {
     };
     let good = pack(&Item::new(RED_TONIC, 1)).unwrap();
     let shelf = [parcel(1, r#"{"def":101,"count":9}"#), parcel(2, &good)];
-    assert_eq!(next_parcel(&c, &HERE, &shelf, false), Fetch::Take(2));
-    assert_eq!(next_parcel(&c, &HERE, &shelf, true), Fetch::NoRoom);
-    assert_eq!(next_parcel(&c, &HERE, &shelf[..1], false), Fetch::Strange);
+    assert_eq!(next_parcel(&c, &HERE, &shelf), Fetch::Take(2));
+    assert_eq!(next_parcel(&c, &HERE, &shelf[..1]), Fetch::Strange);
 }
 
 #[test]
@@ -1003,7 +992,7 @@ fn a_save_with_absurd_things_in_it_works() {
     }
     let p = c.combat();
     assert!(p.combo_damage(true, 2) > 0 && p.damage_taken(100) >= 0);
-    c.bag.sort();
+    c.bag.sort(Default::default());
     assert!(c.apply_death_penalty() > 0);
     c.earn(u32::MAX);
     assert_eq!(c.coins, u32::MAX);
@@ -1256,10 +1245,10 @@ fn a_parcel_of_another_world_hides_none_here() {
         note: "hello".into(),
         ..Default::default()
     }];
-    assert_eq!(next_parcel(&c, &there, &shelf, false), Fetch::Nothing);
-    assert_eq!(next_parcel(&c, &HERE, &shelf, false), Fetch::Take(5));
+    assert_eq!(next_parcel(&c, &there, &shelf), Fetch::Nothing);
+    assert_eq!(next_parcel(&c, &HERE, &shelf), Fetch::Take(5));
     ask(&mut c, &HERE, "w", 2, &[], 0, op, 0).unwrap();
-    assert_eq!(next_parcel(&c, &HERE, &shelf, false), Fetch::Nothing);
+    assert_eq!(next_parcel(&c, &HERE, &shelf), Fetch::Nothing);
 }
 
 #[test]

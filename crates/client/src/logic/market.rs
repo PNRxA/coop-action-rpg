@@ -27,9 +27,7 @@ pub enum MarketError {
     StallFull(usize),
     /// Outside the price bounds.
     Price(u32, u32),
-    BagFull,
     /// Part of a stack needs a free slot to be counted out into.
-    NoSlot,
     NotEnoughCoins(u32),
 }
 
@@ -48,8 +46,6 @@ impl std::fmt::Display for MarketError {
             MarketError::Quest(q, n) => write!(f, "your quest \"{q}\" still needs {n}"),
             MarketError::StallFull(n) => write!(f, "your stall holds {n} at most"),
             MarketError::Price(a, b) => write!(f, "the price must be {a} to {b} coins"),
-            MarketError::BagFull => write!(f, "your bag is full"),
-            MarketError::NoSlot => write!(f, "a part of a stack needs a free slot in your bag"),
             MarketError::NotEnoughCoins(n) => write!(f, "need {n} coins"),
         }
     }
@@ -176,8 +172,7 @@ pub fn count_out(c: &mut Character, slot: usize, count: u16) -> Result<(usize, I
     if count == stack.count {
         return Ok((slot, stack));
     }
-    let free = (0..c.bag.len()).find(|i| c.bag.get(*i).is_none());
-    let free = free.ok_or(MarketError::NoSlot)?;
+    let free = c.bag.free_slot();
     let part = Item {
         count,
         ..stack.clone()
@@ -189,27 +184,12 @@ pub fn count_out(c: &mut Character, slot: usize, count: u16) -> Result<(usize, I
     Ok((free, part))
 }
 
-/// Whether `c` could buy `g` now (`coming`: what is on its way already).
-pub fn can_buy(c: &Character, g: &Good, coming: &[Item]) -> Result<(), MarketError> {
+/// Whether `c` could buy `g` now.
+pub fn can_buy(c: &Character, g: &Good) -> Result<(), MarketError> {
     if c.coins < g.price {
         return Err(MarketError::NotEnoughCoins(g.price));
     }
-    has_room(c, std::slice::from_ref(&g.item), coming)
-}
-
-/// Whether the bag holds `items` too once everything `coming` is there. (What the server hands
-/// over is this character's; without room it would lie where nobody can reach it.)
-pub fn has_room(c: &Character, items: &[Item], coming: &[Item]) -> Result<(), MarketError> {
-    let mut bag = c.bag.clone();
-    if coming
-        .iter()
-        .chain(items)
-        .all(|it| bag.add(it.clone()).is_ok())
-    {
-        Ok(())
-    } else {
-        Err(MarketError::BagFull)
-    }
+    Ok(())
 }
 
 /// How far the amount buttons move for coins.

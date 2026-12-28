@@ -398,7 +398,8 @@ mod tests {
         f.character.push_str("\n\n  "); // Not how we would write it: kept anyway.
         write_slot(&slot, &f).unwrap();
         // A save still on its way to the disk is part of it.
-        savefile::write_atomic_soon(&slot.world, f.world.clone().unwrap() + " ");
+        let world = f.world.clone().unwrap() + " ";
+        savefile::write_atomic_soon(&slot.world, move || world);
         let read = read_slot(&slot).unwrap();
         assert_eq!(read.character, f.character);
         assert!(read.world.as_ref().unwrap().ends_with(' '));

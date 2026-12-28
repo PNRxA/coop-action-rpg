@@ -205,7 +205,6 @@ pub(super) const COMMANDS: &[Command] = &[
             ready(s);
             let have = g.character.healing_potions() as u16;
             if have < TONICS {
-                // (A full bag keeps what it has.)
                 let _ = g.character.add_item(Item::new(RED_TONIC, TONICS - have));
             }
             g.save_character_soon();
@@ -388,7 +387,7 @@ fn relic(g: &mut Game, s: &mut Session, a: &Args) -> Out {
         let name = it.display_name();
         out.push_str(&match c.add_item(it) {
             Ok(()) => format!(", {name} to the bag"),
-            Err(_) => format!(", {name} is gone (bag full)"),
+            Err(_) => format!(", {name} is gone"),
         });
     }
     g.dev_character_changed(s);

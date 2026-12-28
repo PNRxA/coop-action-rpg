@@ -23,6 +23,8 @@ key Down
 wait 0.2
 key Down
 wait 0.2
+key Down
+wait 0.2
 key Enter
 wait 0.4
 focus
@@ -42,6 +44,8 @@ wait 0.5
 focus
 check gift
 shot gift
+pad 12
+wait 0.2
 pad 12
 wait 0.2
 pad 12

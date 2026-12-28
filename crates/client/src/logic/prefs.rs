@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use super::access::{self, AimAssist, Outline};
 use super::bindings::Bindings;
+use super::inventory::View;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -725,6 +726,16 @@ impl MusicPrefs {
     }
 }
 
+/// How each page lists what somebody has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Lists {
+    pub bag: View,
+    pub stash: View,
+    /// The friends' chest of a world.
+    pub chest: View,
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Settings {
     pub video: Video,
@@ -739,6 +750,7 @@ pub struct Settings {
     pub music: MusicPrefs,
     /// Photo mode's last look, frame and size.
     pub photo: super::photo::Kept,
+    pub lists: Lists,
 }
 
 fn section<T: for<'de> Deserialize<'de> + Default>(root: &serde_json::Value, key: &str) -> T {
@@ -799,6 +811,7 @@ impl Settings {
             dev: section(&root, "dev"),
             music: section(&root, "music"),
             photo: section(&root, "photo"),
+            lists: section(&root, "lists"),
         };
         // Settings saved before the first-launch step existed: this is no first launch.
         if root.pointer("/access/asked").is_none() && from_before_the_step(&root) {
@@ -922,6 +935,7 @@ impl Settings {
             put("dev", serde_json::to_value(&self.dev));
             put("music", serde_json::to_value(&self.music));
             put("photo", serde_json::to_value(&self.photo));
+            put("lists", serde_json::to_value(self.lists));
         }
         serde_json::to_string_pretty(&root).unwrap_or_default()
     }

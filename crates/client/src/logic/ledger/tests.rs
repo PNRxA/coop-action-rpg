@@ -1,5 +1,4 @@
 use super::*;
-use crate::logic::account::STASH_BASE_SLOTS;
 use crate::logic::challenges::{self, Challenge, Goal, Set, shop as shelf};
 use crate::logic::custody::settle_owed;
 use crate::logic::items::{CRAWLER_SHELL, RED_TONIC};
@@ -349,7 +348,7 @@ fn anything(rng: &mut Rng, c: &mut Character, a: &mut Account) {
         _ => match rng.below(4) {
             0 => _ = c.equip(b),
             1 => _ = c.unequip(EquipSlot::ALL[pick(rng, EquipSlot::ALL.len())]),
-            2 => c.bag.sort(),
+            2 => c.bag.sort(Default::default()),
             _ => _ = settle_owed(c),
         },
     }
@@ -380,11 +379,11 @@ fn a_long_story_with_many_deaths_loses_and_doubles_nothing() {
             }
             cs.push(c);
         }
-        // (Some have hardly any room.)
-        while seed % 3 == 0 && cs[1].bag.used() < cs[1].bag.len() - 1 {
+        // (Some have more than there was room for once.)
+        while seed % 3 == 0 && cs[1].bag.used() < 45 {
             cs[1].add_item(Item::new(301, 1)).unwrap();
         }
-        while seed % 4 == 0 && a.stash.used() < STASH_BASE_SLOTS - 2 {
+        while seed % 4 == 0 && a.stash.used() < 60 {
             a.stash.add(Item::new(401, 1)).unwrap();
         }
         settle(&mut a, false, &mut cs.iter_mut().collect::<Vec<_>>());
@@ -408,11 +407,7 @@ fn a_long_story_with_many_deaths_loses_and_doubles_nothing() {
             let r;
             (a, cs, r) = disk.load(9);
             replayed += usize::from(!r.log.is_empty());
-            assert_eq!(
-                r.loud.iter().filter(|l| !l.contains("bag is full")).count(),
-                0,
-                "{r:?}"
-            );
+            assert_eq!(r.loud.len(), 0, "{r:?}");
             let all: Vec<&Character> = cs.iter().collect();
             assert_eq!(
                 items_in(&a, &all),
@@ -595,7 +590,7 @@ fn a_copied_character_file_gets_a_log_of_its_own() {
 }
 
 #[test]
-fn a_full_bag_leaves_what_was_taken_out_waiting() {
+fn what_was_taken_out_reaches_a_bag_with_much_in_it() {
     let (mut a, mut c) = start();
     c.bag.take(in_bag(&c, RED_TONIC));
     let mut old = c.clone();
@@ -608,28 +603,58 @@ fn a_full_bag_leaves_what_was_taken_out_waiting() {
         ..c.ledger.clone()
     };
     old.bag.take(in_bag(&old, ORE));
-    while old.bag.add(Item::new(101, 1)).is_ok() {}
+    for _ in 0..40 {
+        old.bag.add(Item::new(101, 1)).unwrap();
+    }
+    // (An older version left it waiting for room.)
+    old.coop.custody.owed.push(Item::new(HD, 2));
     let r = settle(&mut a, true, &mut [&mut old]);
-    assert_eq!(old.coop.custody.owed, vec![Item::new(ORE, 7)]);
-    assert_eq!(r.loud.len(), 1, "{r:?}");
-    old.bag.take(3);
-    assert!(settle_owed(&mut old));
+    assert!(r.loud.is_empty(), "{r:?}");
     assert_eq!(old.bag.count_of(ORE), 7);
+    assert!(settle_owed(&mut old) && old.coop.custody.owed.is_empty());
+    assert_eq!(old.bag.count_of(HD), 2);
 }
 
 #[test]
-fn a_full_stash_grows_and_shrinks_again() {
+fn a_large_stash_catches_up_too() {
     let (mut a, mut c) = start();
     let mut old = a.clone();
     both(&mut a, &mut c, |c, a| a.deposit(c, in_bag(c, 102)).unwrap());
-    while old.stash.add(Item::new(101, 1)).is_ok() {}
+    let had = old.stash.used();
+    for _ in 0..100 {
+        old.stash.add(Item::new(101, 1)).unwrap();
+    }
     settle(&mut old, true, &mut [&mut c]);
-    assert_eq!(old.stash.used(), STASH_BASE_SLOTS + 1);
-    let mut old = Account::from_json(&old.to_json()).unwrap();
+    assert_eq!(old.stash.used(), had + 101);
+    let old = Account::from_json(&old.to_json()).unwrap();
     assert_eq!(old.stash.count_of(102), 1);
-    old.stash.take(in_stash(&old, 102));
-    let back = Account::from_json(&old.to_json()).unwrap();
-    assert_eq!(back.stash.len(), STASH_BASE_SLOTS);
+}
+
+const HD: u16 = crate::logic::items::HEARTY_DRAUGHT;
+
+/// The coins for what a milestone paid before are paid once, whichever file is behind.
+#[test]
+fn coins_for_a_row_of_the_stash_are_paid_once() {
+    let (mut a, mut c) = start();
+    a.milestones.insert("zones_30".into());
+    let (mut old_a, mut old_c) = (a.clone(), c.clone());
+    let claim = |c: &mut Character, a: &mut Account| {
+        let n = a.claim_milestones().1;
+        c.coins += n;
+        n
+    };
+    let had = c.coins;
+    let paid = both(&mut a, &mut c, claim);
+    assert_eq!((paid, c.coins), (600, had + 600));
+    assert_eq!(both(&mut a, &mut c, claim), 0);
+    settle(&mut old_a, true, &mut [&mut c]);
+    assert_eq!(
+        both(&mut old_a, &mut c, claim),
+        0,
+        "the account knows it again"
+    );
+    settle(&mut a, true, &mut [&mut old_c]);
+    assert_eq!(old_c.coins, had + 600, "the character has them again");
 }
 
 /// The account behind, and the character that took the thing out again can't be read: putting it
@@ -795,13 +820,9 @@ fn a_paid_challenge_stays_paid_on_both_sides() {
     let mut old_a = a.clone();
     let mut old_c = c.clone();
     old_c.challenges.daily[0].list[0].progress = 1;
-    // (No room in the bag: the material goes into the stash.)
-    while c.bag.add(Item::new(101, 1)).is_ok() {}
-    c.bag.take(in_bag(&c, ORE));
-    c.bag.add(Item::new(201, 1)).unwrap();
-    let ore = a.stash.count_of(ORE);
+    let ore = c.bag.count_of(ORE);
     both(&mut a, &mut c, |c, a| paid(c, a, false));
-    assert_eq!(a.stash.count_of(ORE), ore + 2);
+    assert_eq!(c.bag.count_of(ORE), ore + 2);
 
     let r = settle(&mut old_a, true, &mut [&mut c, &mut other]);
     assert!(r.loud.is_empty(), "{r:?}");

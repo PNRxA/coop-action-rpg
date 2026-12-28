@@ -40,6 +40,8 @@ Default bindings. Every binding can be changed in **Settings -> Controls**.
 | Developer console | ~ (the key left of 1) or F2 | Y in the developer menu |
 | Menus: move / select / back | arrows / Enter / Esc | D-pad / A / B |
 | Menus and stations: previous / next tab | Page Up / Page Down | LB / RB |
+| Long lists (bag, stash, shop, market, trade): a page up / down | hold Ctrl with Up / Down | hold LT with D-pad Up / Down |
+| Long lists: first / last | Home / End | - |
 
 The pause menu's **Help -> Controls** lists every action with its current binding for the
 device you are using.

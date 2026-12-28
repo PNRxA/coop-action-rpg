@@ -134,7 +134,6 @@ pub enum BountyError {
     AlreadyTaken,
     NotDone,
     NoBounty,
-    BagFull,
 }
 
 impl std::fmt::Display for BountyError {
@@ -144,7 +143,6 @@ impl std::fmt::Display for BountyError {
             BountyError::AlreadyTaken => "already taken today",
             BountyError::NotDone => "not finished yet",
             BountyError::NoBounty => "no such bounty",
-            BountyError::BagFull => "bag is full",
         })
     }
 }
@@ -405,7 +403,7 @@ pub fn complete(c: &mut Character, i: usize) -> Result<Payout, BountyError> {
         after.remove_items(def, count as u16);
     }
     if after.add_item(material.clone()).is_err() {
-        return Err(BountyError::BagFull);
+        return Err(BountyError::NoBounty);
     }
     let (coins, xp) = balance().bounty_reward(after.combat_level());
     after.coins = after.coins.saturating_add(coins);

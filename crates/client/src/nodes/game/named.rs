@@ -1472,17 +1472,13 @@ impl Game {
         self.named_found(s, it, pos);
     }
 
-    /// A named piece for us: into the bag at once (it comes so seldom that no crash, full bag or door may
+    /// A named piece for us: into the bag at once (it comes so seldom that no crash or door may
     /// swallow it), with everything that says so.
     pub(super) fn named_found(&mut self, s: &mut Session, it: crate::logic::items::Item, pos: V2) {
         let name = it.def().map_or("", |d| d.name);
         let what = named::of(it.def).map_or_else(String::new, |p| p.power.describe());
         let first = self.account().compendium.see_item(it.def);
-        let over = self.character.add_item(it).err();
-        if over.is_some() {
-            s.toast("Your bag is full: it comes as soon as a slot is free");
-        }
-        self.character.minis_owed.extend(over);
+        let _ = self.character.add_item(it);
         s.named.stay("named_drop", pos, false, BEAM_SECS);
         audio::play(ev::MINI_REWARD);
         s.enc.hud.banner(&name.to_uppercase(), 4.0);
@@ -1495,7 +1491,7 @@ impl Game {
             rarity: Rarity::Legendary,
             name: name.to_owned(),
         }));
-        self.save_both();
+        self.save_both_soon();
     }
 
     /// Everything a fallen foe may bring by its kind or its zone.
