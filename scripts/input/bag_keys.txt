@@ -132,6 +132,18 @@ shot withdrawn
 key End
 wait 0.4
 shot stash_end
+log the wheel leaves the row in focus, with the mouse over another
+key Home
+wait 0.4
+key Down
+wait 0.2
+key Down
+wait 0.2
+mouse 150 240
+wait 0.2
+wheel 30
+wait 0.6
+focus
 key Escape
 wait 0.4
 log done

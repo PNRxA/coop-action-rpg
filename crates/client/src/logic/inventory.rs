@@ -64,8 +64,10 @@ fn is_zero(n: &u32) -> bool {
 
 impl Serialize for Inventory {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        // (Never shorter than the bag was while it had a limit.)
+        let n = self.filled().len().max(BAG_SLOTS);
         s.collect_seq(
-            self.filled()
+            self.slots[..n]
                 .iter()
                 .zip(&self.got)
                 .map(|(item, got)| item.as_ref().map(|item| SlotOut { item, got: *got })),
@@ -561,7 +563,7 @@ mod tests {
     fn well_formed(inv: &Inventory) {
         let last = inv.iter().last().map_or(0, |(i, _)| i + 1);
         assert_eq!(inv.slots.len(), inv.got.len());
-        assert!(inv.len() >= BAG_SLOTS && inv.len() % BAG_COLUMNS == 0);
+        assert!(inv.len() >= BAG_SLOTS && inv.len().is_multiple_of(BAG_COLUMNS));
         assert!(
             inv.len() >= last + FREE_SLOTS,
             "always room behind the last"

@@ -870,6 +870,7 @@ stage_bag-keys() {
     "[ui] station opened: Stash" "Newest, newest first" "[ui] Stash: Took " "[ui] station closed: Stash"
   name="$(grep -o "\[ui\] Dropped .*" "$L" | cut -d' ' -f3-)"
   grep -qF "[loot] picked up $name" "$L" || fail "$name did not come back into the bag"
+  sed -n '/the wheel leaves the row in focus/,$p' "$L" | grep "\[input\] focus: " | grep -qv "focus: none" || fail "after the wheel nothing had the focus"
   # What was put there at the start, and what the character had.
   [ "$(goods_of bag-keys | cut -d' ' -f1)" -ge 599 ] || fail "things are gone: $(goods_of bag-keys)"
   python3 - "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/settings_bag-keys.json" <<'PY' || fail "the pages' choices were not kept"

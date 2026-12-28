@@ -849,7 +849,8 @@ impl Game {
                 std::mem::take(&mut st.widgets),
                 std::mem::take(&mut st.rights),
             ));
-            let mut lost = false;
+            // (Whichever row had it: the mouse may have pointed at another since.)
+            let mut lost = None;
             l.turn(
                 |r| {
                     let (widgets, rights) = &mut *widgets.borrow_mut();
@@ -859,13 +860,15 @@ impl Game {
                     let (widgets, rights) = &mut *widgets.borrow_mut();
                     rights.remove(&(first + r));
                     let w = widgets.remove(&SFocus::Entry(first + r));
-                    lost |= w.is_some_and(|w| w.has_focus());
+                    if w.is_some_and(|w| w.has_focus()) {
+                        lost = Some(r);
+                    }
                 },
             );
             (st.widgets, st.rights) = widgets.into_inner();
             // The wheel has left the row in focus behind: the nearest in view has it now.
-            if let Some(at) = at.filter(|_| lost && to.is_none()) {
-                to = Some(first + l.nearest(at.saturating_sub(first)));
+            if let Some(row) = lost.filter(|_| to.is_none()) {
+                to = Some(first + l.nearest(row));
             }
             st.long = Some((l, first));
         }

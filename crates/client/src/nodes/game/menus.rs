@@ -931,11 +931,11 @@ impl Game {
             l.turn(
                 |r| self.long_row(what, &m.listed, r, &mut widgets.borrow_mut()),
                 |r| {
-                    for i in m.listed.iter().skip(r * n).take(n) {
+                    for (c, i) in m.listed.iter().skip(r * n).take(n).enumerate() {
                         if let Some(w) = widgets.borrow_mut().remove(&what.focus(*i))
                             && w.has_focus()
                         {
-                            lost = at;
+                            lost = Some(r * n + c);
                         }
                     }
                 },
