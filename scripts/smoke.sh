@@ -895,7 +895,8 @@ stage_bag-many() {
   grep -q "\[bag\] measured all: 5003 and 4999 stacks" "$L" || fail "not all of it was done, or something is gone"
   no_errors "$L" || fail "errors with 5000 stacks"
   # (A debug build on a busy machine: only what would be a mistake in the way it is done.)
-  awk '/\[bag\] measured .*: [0-9.]+ ms/ && $(NF-1) > 1500 {print; bad = 1} END {exit bad}' "$L" || fail "something took far too long"
+  # Waiting for the disk, which the game never does in play, is the machine's own time.
+  awk '/\[bag\] measured .*: [0-9.]+ ms/ && $(NF-1) > (/wait for the disk/ ? 8000 : 1500) {print; bad = 1} END {exit bad}' "$L" || fail "something took far too long"
   # What 0.5.1 kept back for want of room.
   F="$(ls "$XDG_DATA_HOME"/godot/app_userdata/coop-action-rpg/characters_bag-many/*.json)"
   python3 - "$F" <<'PY'
