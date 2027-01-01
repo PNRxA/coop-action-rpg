@@ -33,7 +33,7 @@ pub fn leap_ground(b: &EnemyBrain) -> f32 {
     }
 }
 
-fn windup_for(b: &EnemyBrain, attack: AttackId, sp: f32) -> f32 {
+pub(super) fn windup_for(b: &EnemyBrain, attack: AttackId, sp: f32) -> f32 {
     let bp = &b.def.ai.boss;
     let w = match attack {
         AttackId::Dash => bp.dash_windup,

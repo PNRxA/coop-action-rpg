@@ -184,6 +184,7 @@ pub fn clip(b: &EnemyBrain) -> Clip {
 #[cfg(test)]
 mod tests {
     use super::super::boss::phase_for;
+    use super::super::show::attacks;
     use super::super::{catalog, enemy_def};
     use super::*;
     use crate::math::V2;
@@ -192,61 +193,6 @@ mod tests {
     fn sheets() -> SheetManifest {
         let json = include_str!("../../../../godot/assets/enemies/enemies.json");
         parse_manifest(json).unwrap().0
-    }
-
-    /// Every attack a kind telegraphs.
-    fn attacks(def: &EnemyDef) -> Vec<AttackId> {
-        use AttackId as A;
-        match def.archetype {
-            Archetype::Crawler => vec![A::Lunge],
-            Archetype::Flyer => vec![A::Dive],
-            Archetype::Turret => vec![A::Spit],
-            Archetype::Brute => vec![A::Charge],
-            Archetype::Dropper => vec![A::Drop, A::Pounce],
-            Archetype::Guard => vec![A::Bash],
-            Archetype::Burrower => vec![A::Erupt],
-            Archetype::Lobber => vec![A::Lob],
-            Archetype::Swarm => vec![A::Dart],
-            Archetype::Skimmer => vec![A::Rake],
-            Archetype::Grappler => vec![A::Hook, A::Bite],
-            Archetype::Warden => vec![A::Shove],
-            Archetype::Summoner => vec![A::Conjure, A::Hush],
-            Archetype::Ambusher => vec![A::Snap],
-            Archetype::Roller => vec![A::Roll],
-            Archetype::Pulser => vec![A::Toll],
-            Archetype::Jetter => vec![A::InkSpit, A::Jet],
-            Archetype::Duelist if def.ai.lamp != 0 => vec![A::Sweep, A::Overhead, A::Throw],
-            Archetype::Duelist => vec![A::Sweep, A::Overhead],
-            Archetype::Mender => vec![A::Chant, A::Puff],
-            Archetype::Leaper => vec![A::Bound],
-            Archetype::Sniper => vec![A::Glint],
-            Archetype::Blinker if def.ai.lamp != 0 => vec![A::Step, A::Reave, A::Throw],
-            Archetype::Blinker => vec![A::Step, A::Reave],
-            Archetype::Bearer => vec![A::Stoop],
-            Archetype::Crusher => vec![A::Press],
-            Archetype::Splicer => vec![A::Splice],
-            Archetype::Champion => def
-                .ai
-                .mini
-                .iter()
-                .flat_map(|m| &m.moves)
-                .map(|m| super::super::champion::attack_id(m.pattern))
-                .collect(),
-            Archetype::Rare => vec![A::Call],
-            // (Its hands and its head have blows of their own: `crate::giant`.)
-            Archetype::Part => vec![],
-            Archetype::Boss => {
-                let mut v: Vec<A> = Vec::new();
-                for n in def.ai.boss.patterns.iter().flatten() {
-                    let a = A::from_name(n);
-                    assert_ne!(a, A::None, "{}: unknown attack {n}", def.key);
-                    if !v.contains(&a) {
-                        v.push(a);
-                    }
-                }
-                v
-            }
-        }
     }
 
     fn brain(def: &'static EnemyDef, mode: Mode, n: AttackId, phase: u8) -> EnemyBrain {

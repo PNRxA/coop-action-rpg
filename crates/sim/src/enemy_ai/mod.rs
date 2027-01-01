@@ -40,6 +40,7 @@ pub mod roller;
 pub mod rouse;
 mod rules;
 pub mod scales;
+pub mod show;
 mod skimmer;
 mod sniper;
 pub mod sough;

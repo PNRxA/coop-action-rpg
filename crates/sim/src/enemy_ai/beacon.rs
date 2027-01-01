@@ -59,7 +59,7 @@ pub(super) fn is(b: &EnemyBrain) -> bool {
     b.def.is_boss() && b.def.ai.boss.style == "beacon"
 }
 
-fn windup_for(b: &EnemyBrain, attack: AttackId) -> f32 {
+pub(super) fn windup_for(b: &EnemyBrain, attack: AttackId) -> f32 {
     let bp = &b.def.ai.boss;
     let sp = phase_speed(b).sqrt();
     let w = match attack {
