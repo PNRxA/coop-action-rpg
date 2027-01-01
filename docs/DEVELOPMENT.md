@@ -268,6 +268,8 @@ tool), wait until something is on screen (`waitfor TEXT`: better than a fixed wa
 player is waited for) or until a file is there (`waitfile PATH`: the test outside says when to go on), switch window modes and log window sizes. `scripts/input/*.txt` are
 the scripts the smoke stages use; run one windowed under `xvfb-run -a godot
 --rendering-driver opengl3 --path godot -- --input-script=... --input-shots=/tmp/shots`.
+With `--input-follow` the game stays open after the last step and plays every line added to the file, so one can play by
+looking: `echo 'key D 1' >> steps`, then `shot`, or `words` (every text on screen, in the log), then the next step.
 
 Ranged weapons against melee: `scripts/ranged_measure.sh` plays zones, bosses and trials with
 the pilot and every weapon (`PLACES`, `WEAPONS`, `RUNS`; a TSV line per run),
