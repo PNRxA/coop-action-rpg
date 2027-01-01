@@ -226,6 +226,11 @@ thread_local! {
     static THEME: RefCell<Option<Gd<Theme>>> = const { RefCell::new(None) };
     static ICONS: RefCell<Option<std::collections::HashMap<String, [i32; 2]>>> =
         const { RefCell::new(None) };
+    /// What a page of the bag asks for a hundred times.
+    static ITEM_ICONS: RefCell<std::collections::HashMap<u16, Option<Gd<Texture2D>>>> =
+        RefCell::default();
+    static SLOT_STYLES: RefCell<std::collections::HashMap<Option<Rarity>, Gd<StyleBox>>> =
+        RefCell::default();
 }
 
 fn try_load<T: Inherits<godot::classes::Resource> + GodotClass>(path: &str) -> Option<Gd<T>> {
@@ -691,6 +696,8 @@ fn adapt_control(mut c: Gd<godot::classes::Control>, hc: bool, plain: bool) {
 pub fn release() {
     THEME.with(|t| t.borrow_mut().take());
     PLAIN_FONTS.with(|m| m.borrow_mut().clear());
+    ITEM_ICONS.with(|m| m.borrow_mut().clear());
+    SLOT_STYLES.with(|m| m.borrow_mut().clear());
 }
 
 /// Applies the skin to a screen root.
@@ -1200,10 +1207,15 @@ pub fn name_strip(bg: Color) -> Gd<StyleBoxFlat> {
 /// Frame for an item slot by the rarity of the item in it: rim, tint and one more corner stud
 /// per grade.
 pub fn slot_style(rarity: Option<Rarity>) -> Gd<StyleBox> {
-    match rarity {
-        Some(r) => piece_style(&format!("slot_{r:?}").to_lowercase()),
-        None => piece_style("slot"),
-    }
+    SLOT_STYLES.with(|m| {
+        m.borrow_mut()
+            .entry(rarity)
+            .or_insert_with(|| match rarity {
+                Some(r) => piece_style(&format!("slot_{r:?}").to_lowercase()),
+                None => piece_style("slot"),
+            })
+            .clone()
+    })
 }
 
 pub fn rarity_color(r: Rarity) -> Color {
@@ -1260,14 +1272,32 @@ pub fn bad() -> Color {
     }
 }
 
+/// A small arrow, down or up: the way a list is ordered.
+pub fn arrow(down: bool) -> Option<Gd<Texture2D>> {
+    use godot::classes::image::Format;
+    let mut img = godot::classes::Image::create_empty(7, 4, false, Format::RGBA8)?;
+    for y in 0..4 {
+        let wide = if down { 3 - y } else { y };
+        for x in 3 - wide..=3 + wide {
+            img.set_pixel(x, y, Color::WHITE);
+        }
+    }
+    godot::classes::ImageTexture::create_from_image(&img).map(Gd::upcast)
+}
+
 /// Item icon: `res://assets/ui/items/item_<id>.png` if present, else the matching cell of the
 /// generated icon atlas (`ui.json`): gear by its look (`<slot>_<NN>`), potions and materials by
 /// name.
 pub fn item_icon(def: u16) -> Option<Gd<Texture2D>> {
-    if let Some(t) = try_load::<Texture2D>(&format!("res://assets/ui/items/item_{def}.png")) {
-        return Some(t);
-    }
-    icon_by_key(&icon_key(def)?)
+    ITEM_ICONS.with(|m| {
+        m.borrow_mut()
+            .entry(def)
+            .or_insert_with(|| {
+                try_load::<Texture2D>(&format!("res://assets/ui/items/item_{def}.png"))
+                    .or_else(|| icon_by_key(&icon_key(def)?))
+            })
+            .clone()
+    })
 }
 
 /// A cell of the generated icon atlas by its key in `assets/ui/ui.json` (ability, status,

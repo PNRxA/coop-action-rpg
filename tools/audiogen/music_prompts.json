@@ -68,5 +68,10 @@
   "use": "Sixth boss fight BGM (the Caretaker, the Eaves) (loop)",
   "length_ms": 62000,
   "prompt": "Original instrumental video game boss battle theme against a very tall wooden housekeeper who is tidying the whole world away with a broom. A driving, relentless fast waltz in three-four time, neat and precise, tense but melodic, never angry; brisk staccato strings on every beat, brushed snare and a stiff broom sweeping on the off beats, jingling key rings and wooden knocks as percussion, low plucked double bass and deep drums on the ones, an insistent toy piano melody answered by a bowed saw and a bold retro synth lead with light chiptune flavour. Minor key, strict steady tempo around 174 BPM in three-four, full arrangement from the first second, sustained intensity throughout with no intro, no breaks and no ending so it can loop. No vocals, no church bells."
+ },
+ "boss_fathom": {
+  "use": "Old Fathom's fight at the Lowest Landing (loop)",
+  "length_ms": 165000,
+  "prompt": "Original instrumental video game boss battle theme for thirty people together holding fast against a sorrowful giant as tall as a tower. Driving, massive and determined but sad, never evil: big rolling low drums and heavy toms, winch-like ratchet and chain percussion, relentless low string ostinato, a broad noble minor-key melody in horns and high strings, wide choir-like pads without words, a bold retro synth lead with light chiptune flavour. Heavy steady tempo around 112 BPM, full arrangement from the first second, the melody keeps developing over changing chords, sustained intensity throughout with no intro, no break and no ending so it can loop. No vocals."
  }
 }

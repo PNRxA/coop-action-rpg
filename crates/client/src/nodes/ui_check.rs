@@ -312,6 +312,14 @@ struct Walker {
 
 impl Walker {
     fn walk(&mut self, node: Gd<Node>, ctx: &Ctx) {
+        // (A picture of its own, a photo's say, is no screen.)
+        if node
+            .clone()
+            .try_cast::<godot::classes::SubViewport>()
+            .is_ok()
+        {
+            return;
+        }
         let mut ctx = ctx.clone();
         if let Ok(layer) = node.clone().try_cast::<CanvasLayer>() {
             if !layer.is_visible() || layer.is_following_viewport() {

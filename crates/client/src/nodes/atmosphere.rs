@@ -23,18 +23,21 @@ use godot::prelude::*;
 use super::fx::shader_material;
 use super::lighting::{soft_material, unshaded_material};
 use super::sheet_sprite::texture;
+use super::weather::{Show, Sky, Tones, WeatherLife};
 use super::zone_view::{biome_tiles, z};
 use super::{gv, lv};
 use crate::logic::atmosphere::{self as air, Clear, Glow, LightMap, Look, Mount};
 use crate::logic::autotile::cell_hash;
 use crate::logic::math::V2;
 use crate::logic::prefs::Atmosphere;
+use crate::logic::weather::{self, Kind, Table};
 use crate::logic::zone::{Biome, Cell as Tile, ObjKind, TILE, ZoneDef};
 
 thread_local! {
     /// For tuning (`atmosphere` in the console): the level instead of the setting's, the file read anew.
     static LEVEL: Cell<Option<Atmosphere>> = const { Cell::new(None) };
     static DATA: RefCell<Option<Rc<air::Atmosphere>>> = const { RefCell::new(None) };
+    static WEATHER: RefCell<Option<Rc<Table>>> = const { RefCell::new(None) };
     /// Goes up with every reading: what stands is built anew.
     static READING: Cell<u32> = const { Cell::new(0) };
     /// The shapes in front are there though nothing moves (`nodes/game/contrast.rs`).
@@ -46,9 +49,13 @@ pub fn anew() {
     READING.set(READING.get() + 1);
 }
 
-/// Shows the shapes in front even while everything stands still.
+/// Shows the shapes in front, and what falls and flies, even while everything stands still.
 pub fn keep_fronts() {
     FRONTS.set(true);
+}
+
+pub fn fronts_kept() -> bool {
+    FRONTS.get()
 }
 
 /// The level for this run instead of the setting's; `None`: the setting's again.
@@ -56,11 +63,14 @@ pub fn force(level: Option<Atmosphere>) {
     LEVEL.set(level);
 }
 
-/// Reads `data/atmosphere.json` from the project again.
+/// Reads `data/atmosphere.json` and `data/weather.json` from the project again.
 pub fn reload() -> Result<(), String> {
     let text = FileAccess::get_file_as_string("res://data/atmosphere.json").to_string();
     let a = air::Atmosphere::parse(&text)?;
+    let text = FileAccess::get_file_as_string("res://data/weather.json").to_string();
+    let w = Table::parse(&text).map_err(|e| format!("weather.json: {e}"))?;
     DATA.with(|d| *d.borrow_mut() = Some(Rc::new(a)));
+    WEATHER.with(|d| *d.borrow_mut() = Some(Rc::new(w)));
     anew();
     Ok(())
 }
@@ -72,9 +82,19 @@ fn data<R>(f: impl FnOnce(&air::Atmosphere) -> R) -> R {
     }
 }
 
+/// The table of the weather: as read last, else the build's.
+pub fn weather_table<R>(f: impl FnOnce(&Table) -> R) -> R {
+    match WEATHER.with(|d| d.borrow().clone()) {
+        Some(t) => f(&t),
+        None => f(weather::table()),
+    }
+}
+
 /// The passes reach this far past the view (camera shake).
 const BLEED: f32 = 24.0;
 const VIEW: Vector2 = Vector2::new(640.0, 360.0);
+/// How much darker it is right behind what must be seen.
+const HUSH: f32 = 0.145;
 /// How much faster than the play the front shapes pass.
 const FRONT_SCALE: f32 = 1.6;
 /// A lamp's cell in `lamps.png`: a column for each way it is fixed, a row for each region.
@@ -111,6 +131,9 @@ pub struct Moment<'a> {
     pub seen: &'a [V2],
     /// How solid each secret wall is drawn (`SecretWalls::solid`).
     pub walls: &'a [f32],
+    pub sky: Sky,
+    /// Water: from x, to x, its surface, its bed.
+    pub waters: &'a [[f32; 4]],
 }
 
 fn v3(c: [f32; 3]) -> Variant {
@@ -188,6 +211,8 @@ struct Plant {
     push: f32,
     speed: f32,
     seed: f32,
+    /// How far it hangs above its cell.
+    up: f32,
 }
 
 impl Plant {
@@ -209,6 +234,10 @@ pub struct AirPlants {
     time: f32,
     view: Vector2,
     wind: f32,
+    /// How far a draught bends them, to the right or (less than 0) to the left.
+    lean: f32,
+    /// Nobody brushes them aside.
+    still: bool,
 }
 
 #[godot_api]
@@ -217,11 +246,11 @@ impl INode2D for AirPlants {
         let Some(tex) = self.tex.clone() else {
             return;
         };
-        let (view, t, wind) = (self.view, self.time, self.wind);
+        let (view, t, wind, lean) = (self.view, self.time, self.wind, self.lean);
         let plants = std::mem::take(&mut self.plants);
         let mut b = self.base_mut();
         for p in &plants {
-            let at = Vector2::new(p.cell.0 as f32 * TILE, p.cell.1 as f32 * TILE);
+            let at = Vector2::new(p.cell.0 as f32 * TILE, p.cell.1 as f32 * TILE - p.up);
             let len = p.tiles.len() as f32 * TILE;
             if !p.near(view) {
                 continue;
@@ -235,7 +264,13 @@ impl INode2D for AirPlants {
             };
             // A slow gust runs over the zone, a quicker shiver on top.
             let g = (t * 0.9 + at.x * 0.011).sin() * 0.7 + (t * 2.3 + p.seed).sin() * 0.3;
-            let end = g * amp * wind + p.push;
+            let mut end = g * amp * wind + p.push;
+            if lean != 0.0 {
+                // (It tears at them, and never lets them quite up.)
+                let gust =
+                    0.72 + 0.2 * (t * 1.9 + at.x * 0.013).sin() + 0.08 * (t * 7.0 + p.seed).sin();
+                end += lean * gust * if p.lamp { 0.6 } else { 1.0 };
+            }
             for (i, atlas) in p.tiles.iter().enumerate() {
                 let src = Vector2::new(atlas[0] as f32 * TILE, atlas[1] as f32 * TILE);
                 let shift = |row: i32| {
@@ -269,8 +304,9 @@ impl INode2D for AirPlants {
 }
 
 impl AirPlants {
-    fn tick(&mut self, time: f32, dt: f32, m: &Moment) {
+    fn tick(&mut self, time: f32, dt: f32, lean: f32, m: &Moment) {
         self.time = time;
+        self.lean = lean;
         self.view = m.view;
         // (A spring: it swings back past the middle and settles.)
         let dt = dt.min(0.05);
@@ -281,6 +317,9 @@ impl AirPlants {
                 continue;
             }
             let bottom = top + p.tiles.len() as f32 * TILE;
+            if self.still {
+                continue;
+            }
             let want = air::brushed(x, top, bottom, p.hangs, m.bodies);
             p.speed += ((want - p.push) * 90.0 - p.speed * 6.0) * dt;
             p.push += p.speed * dt;
@@ -571,6 +610,17 @@ pub struct Air {
     zone_root: Gd<Node2D>,
     zone: ZoneDef,
     look: Option<Look>,
+    /// The one that was built, and the same as the weather has it just now.
+    built: Option<Look>,
+    now: Option<Look>,
+    /// Built for a photo's weather: with its passes although the settings have fewer or none.
+    posed: bool,
+    weather: Option<Gd<WeatherLife>>,
+    /// How much of a weather was drawn last.
+    shown: Show,
+    /// The clock of mist and banks, which weather hurries, and which way the wind goes here.
+    drift: f32,
+    wind: f32,
     level: Atmosphere,
     reading: u32,
     moves: bool,
@@ -581,6 +631,8 @@ pub struct Air {
     front: Vec<Front>,
     corners: Vec<Corner>,
     plants: Option<Gd<AirPlants>>,
+    /// The hanging lamps, for a draught to swing.
+    swings: Option<Gd<AirPlants>>,
     life: Option<Gd<AirLife>>,
     /// Cells taken out of the zone's own layer while they sway.
     taken: Vec<((i32, i32), [i32; 2])>,
@@ -593,8 +645,9 @@ pub struct Air {
     veil: Option<(Gd<AirWalls>, Gd<ShaderMaterial>)>,
     /// How far a boss fight has come up, 0 to 1.
     fight: Option<f32>,
-    /// What the shaders were last told: how calm it is, how far the fight has come up.
-    sent: Option<(f32, f32)>,
+    /// What the shaders were last told: how calm it is, how far the fight has come up, the weather (its
+    /// strength in 255 steps).
+    sent: Option<(f32, f32, Kind, u8, Show)>,
     /// Whether there are front shapes (not in the calm picture, which has no near scenery either).
     fronts: bool,
     /// Everything one uses, finds or fears: the air over it stays clear.
@@ -612,65 +665,47 @@ pub struct Air {
 impl Air {
     pub fn new(zone: &ZoneDef, zone_root: &Gd<Node2D>) -> Self {
         let look = data(|a| a.of(zone));
-        let feet = |c: (i32, i32)| crate::logic::zone::cell_feet(c.0, c.1);
         let mut root = Node2D::new_alloc();
         root.set_name("Air");
         let mut zone_root = zone_root.clone();
         zone_root.add_child(&root);
-        let at = |o: &crate::logic::zone::ZoneObject| feet(o.cell) - V2::new(0.0, 8.0);
+        // (Test hook `--air-time=SECONDS`: another moment for pictures of it standing still.)
+        let start = super::arg_value("--air-time")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(20.0);
         Self {
             root,
             zone_root,
+            built: None,
+            now: None,
             look,
+            posed: false,
+            weather: None,
+            shown: Show::Nothing,
+            drift: start,
+            wind: weather::wind(&zone.id),
             level: Atmosphere::Off,
             reading: READING.get(),
             moves: true,
-            time: 20.0,
+            time: start,
             air: None,
             world: None,
             passes: Vec::new(),
             front: Vec::new(),
             corners: Vec::new(),
             plants: None,
+            swings: None,
             life: None,
             taken: Vec::new(),
             lamps: Vec::new(),
             lamp_sprites: Vec::new(),
-            chests: zone
-                .objects
-                .iter()
-                .filter(|o| matches!(o.kind, ObjKind::Chest { .. }))
-                .map(|o| (o.id.clone(), at(o)))
-                .collect(),
+            chests: chests(zone),
             walls: Vec::new(),
             veil: None,
             fight: None,
             sent: None,
             fronts: false,
-            things: things(zone)
-                .map(|o| {
-                    // (Less for what is only useful: a black hole round every pot would be odd.)
-                    let vital = matches!(
-                        o.kind,
-                        ObjKind::Spikes { .. }
-                            | ObjKind::Vent { .. }
-                            | ObjKind::Crumble
-                            | ObjKind::Dust
-                            | ObjKind::Platform { .. }
-                    );
-                    let plain = matches!(o.kind, ObjKind::Sign(_) | ObjKind::Pot);
-                    Clear {
-                        at: at(o),
-                        half: THING,
-                        room: if vital { 30.0 } else { 38.0 },
-                        most: match (vital, plain) {
-                            (true, _) => 1.0,
-                            (_, true) => 0.5,
-                            _ => 0.85,
-                        },
-                    }
-                })
-                .collect(),
+            things: clearings(zone),
             kept: kept(zone),
             map: LightMap::new(),
             map_image: None,
@@ -678,6 +713,15 @@ impl Air {
             map_bytes: PackedByteArray::new(),
             clear: Vec::new(),
             zone: zone.clone(),
+        }
+    }
+
+    /// How much of a weather is drawn, whatever was asked for.
+    pub fn shown(&self) -> Show {
+        if self.off() && !self.posed {
+            Show::Nothing
+        } else {
+            self.shown
         }
     }
 
@@ -705,9 +749,29 @@ impl Air {
         self.walls = walls;
     }
 
+    /// The zone as a photo shows it (`Lighting::set_veil`): with rock where there is none, which is one of
+    /// the `walls`. Built anew.
+    pub fn set_zone(&mut self, zone: ZoneDef, walls: Vec<Vec<(i32, i32)>>) {
+        (self.chests, self.things, self.kept) = (chests(&zone), clearings(&zone), kept(&zone));
+        (self.zone, self.walls) = (zone, walls);
+        if !self.off() || self.posed {
+            self.build();
+        }
+    }
+
+    /// Its place among the zone's layers.
+    pub fn place(&self) -> i32 {
+        self.root.get_index()
+    }
+
     /// How the backdrop looks through it.
     pub fn haze(&self) -> Haze {
-        match &self.look {
+        match &self.now {
+            Some(l) if self.posed && self.off() => Haze {
+                tone: l.haze_tone,
+                amount: l.haze,
+                ..Haze::default()
+            },
             Some(l) if !self.off() => {
                 let full = self.level == Atmosphere::Full;
                 Haze {
@@ -743,7 +807,8 @@ impl Air {
 
     /// Follows the setting. `whole`: the view shows more than its 640x360 (the free camera zoomed
     /// out, pictures of a whole zone), which the air doesn't fill: then there is none.
-    pub fn sync(&mut self, whole: bool) {
+    /// `sky`: with a photo's weather there are passes for it, whatever the setting.
+    pub fn sync(&mut self, whole: bool, sky: Sky) {
         let level = if self.look.is_some() && !whole {
             LEVEL.get().unwrap_or_else(super::prefs::atmosphere)
         } else {
@@ -753,14 +818,21 @@ impl Air {
         let fronts = (self.moves
             && super::prefs::parallax() == crate::logic::prefs::ParallaxMode::Full)
             || FRONTS.get();
+        let posed =
+            sky.picture && sky.now.kind != Kind::Clear && !whole && level != Atmosphere::Full;
+        // (An air there is only for the photo's sake moves by the calm picture's word alone.)
+        if posed && level == Atmosphere::Off {
+            self.moves = super::prefs::ambient();
+        }
         let reading = READING.get();
-        if level == self.level && reading == self.reading && fronts == self.fronts {
+        if (level, reading, fronts, posed) == (self.level, self.reading, self.fronts, self.posed) {
             return;
         }
         if reading != self.reading {
             self.look = data(|a| a.of(&self.zone));
         }
         (self.level, self.reading, self.fronts) = (level, reading, fronts);
+        self.posed = posed;
         self.build();
     }
 
@@ -771,7 +843,19 @@ impl Air {
     fn build(&mut self) {
         self.clear_away();
         (self.fight, self.sent) = (None, None);
-        let Some(l) = self.look.clone().filter(|_| !self.off()) else {
+        let bare = self.off();
+        let look = if bare {
+            // (A place without an air of its own: its region's tones.)
+            (self.look.clone())
+                .or_else(|| data(|a| a.regions.get(self.zone.biome.id()).cloned()))
+                .filter(|_| self.posed)
+                .map(|l| l.bare())
+        } else {
+            self.look.clone()
+        };
+        self.now.clone_from(&look);
+        self.built.clone_from(&look);
+        let Some(l) = look else {
             return;
         };
         let full = self.level == Atmosphere::Full;
@@ -779,7 +863,7 @@ impl Air {
         self.map_tex = blank.as_ref().and_then(ImageTexture::create_from_image);
         self.map_image = blank;
         self.map_bytes.resize(LightMap::W * LightMap::H * 4);
-        let mist = texture("res://assets/atmosphere/mist.png").filter(|_| full);
+        let mist = texture("res://assets/atmosphere/mist.png").filter(|_| full || self.posed);
         if let Some(mist) = &mist {
             let mut m = self.pass("AirBack", "atmosphere_air", z::BACKWALL + 1);
             m.set_shader_parameter("mist_tex", &mist.to_variant());
@@ -790,6 +874,9 @@ impl Air {
             }
             if let Some(t) = texture("res://assets/atmosphere/mist_banks.png") {
                 m.set_shader_parameter("bank_tex", &t.to_variant());
+            }
+            if let Some(t) = texture("res://assets/atmosphere/weather_far.png") {
+                m.set_shader_parameter("sheet_tex", &t.to_variant());
             }
             m.set_shader_parameter("heat_tone", &v3(l.heat_tone));
             m.set_shader_parameter("spot_tone", &v3(l.spot_tone));
@@ -810,6 +897,10 @@ impl Air {
         } else {
             "atmosphere_shade"
         };
+        let (w, h) = (self.zone.width, self.zone.height);
+        let bytes = PackedByteArray::from(air::ground_map(&self.zone).as_slice());
+        let cells = Image::create_from_data(w, h, false, Format::RGB8, &bytes)
+            .and_then(|i| ImageTexture::create_from_image(&i));
         let mut m = self.pass("AirWorld", shader, z::PROPS);
         for (k, v) in [
             ("shade", l.shade.to_variant()),
@@ -829,20 +920,25 @@ impl Air {
         if let Some(mist) = &mist {
             m.set_shader_parameter("mist_tex", &mist.to_variant());
         }
-        let (w, h) = (self.zone.width, self.zone.height);
-        let cells = PackedByteArray::from(air::ground_map(&self.zone).as_slice());
-        if let Some(t) = Image::create_from_data(w, h, false, Format::RGB8, &cells)
-            .and_then(|i| ImageTexture::create_from_image(&i))
-        {
-            m.set_shader_parameter("cells", &t.to_variant());
+        if let Some(t) = cells {
             let size = Vector2::new(w as f32, h as f32) * TILE;
-            m.set_shader_parameter("zone_size", &size.to_variant());
+            for m in self.air.iter_mut().chain([&mut m]) {
+                m.set_shader_parameter("cells", &t.to_variant());
+                m.set_shader_parameter("zone_size", &size.to_variant());
+            }
         }
         if !self.walls.is_empty() {
             self.veil_walls(&m, full);
         }
+        if bare {
+            m.set_shader_parameter("hush", &0.0f32.to_variant());
+        }
         self.world = Some(m);
-        self.hang_lamps();
+        self.bring_weather(&l);
+        if bare {
+            return;
+        }
+        self.hang_lamps(full);
         if l.front && self.fronts {
             self.front();
             self.frame();
@@ -877,7 +973,7 @@ impl Air {
         self.lamps.clear();
         self.lamp_sprites.clear();
         (self.air, self.world, self.veil) = (None, None, None);
-        (self.plants, self.life) = (None, None);
+        (self.plants, self.swings, self.life, self.weather) = (None, None, None, None);
         (self.map_tex, self.map_image) = (None, None);
     }
 
@@ -921,7 +1017,7 @@ impl Air {
         m
     }
 
-    fn hang_lamps(&mut self) {
+    fn hang_lamps(&mut self, full: bool) {
         let Some(tex) = texture("res://assets/atmosphere/lamps.png") else {
             return;
         };
@@ -929,7 +1025,12 @@ impl Air {
             .iter()
             .position(|b| *b == self.zone.biome)
             .unwrap_or(0) as f32;
+        let mut swings = Vec::new();
         for lamp in data(|a| a.lamps(&self.zone.id).to_vec()) {
+            // (In a photo's rock.)
+            if self.zone.solid(lamp.0, lamp.1) {
+                continue;
+            }
             if let Some(why) = air::lamp_fault(&self.zone, &lamp) {
                 godot_warn!("[atmosphere] {}: {lamp:?} {why}", self.zone.id);
             }
@@ -937,6 +1038,22 @@ impl Air {
             // (A ledge one jumps through is thinner than its cell.)
             let thin = hangs && self.zone.cell(lamp.0, lamp.1 - 1) == Tile::OneWay;
             let at = lamp.anchor() - V2::new(0.0, if thin { 7.0 } else { 0.0 });
+            self.lamps
+                .push(at + V2::new(0.0, if hangs { 14.0 } else { -20.0 }));
+            if hangs && full {
+                let row = row as i32 * 2;
+                swings.push(Plant {
+                    cell: (lamp.0, lamp.1),
+                    tiles: vec![[0, row], [0, row + 1]],
+                    hangs: true,
+                    lamp: true,
+                    push: 0.0,
+                    speed: 0.0,
+                    seed: rnd(self.zone.seed, lamp.0 * 91 + lamp.1) * 6.3,
+                    up: if thin { 7.0 } else { 0.0 },
+                });
+                continue;
+            }
             let mut s = Sprite2D::new_alloc();
             s.set_texture(&tex);
             s.set_centered(false);
@@ -952,8 +1069,18 @@ impl Air {
             s.set_material(&unshaded_material());
             self.root.add_child(&s);
             self.lamp_sprites.push(s);
-            self.lamps
-                .push(at + V2::new(0.0, if hangs { 14.0 } else { -20.0 }));
+        }
+        if !swings.is_empty() {
+            let mut n = AirPlants::new_alloc();
+            n.set_name("AirLamps");
+            n.set_z_index(z::DECOR);
+            n.set_material(&unshaded_material());
+            {
+                let mut b = n.bind_mut();
+                (b.plants, b.tex, b.still) = (swings, Some(tex), true);
+            }
+            self.root.add_child(&n);
+            self.swings = Some(n);
         }
     }
 
@@ -1183,6 +1310,7 @@ impl Air {
                 push: 0.0,
                 speed: 0.0,
                 seed: rnd(self.zone.seed, x * 91 + y) * 6.3,
+                up: 0.0,
             });
         }
         let mut n = AirPlants::new_alloc();
@@ -1197,6 +1325,17 @@ impl Air {
         }
         self.root.add_child(&n);
         self.plants = Some(n);
+    }
+
+    fn bring_weather(&mut self, l: &Look) {
+        let mut n = WeatherLife::new_alloc();
+        n.set_name("WeatherLife");
+        n.set_z_index(z::PROPS);
+        n.set_material(&unshaded_material());
+        let art = texture("res://assets/atmosphere/weather.png");
+        n.bind_mut().set_zone(&self.zone, Tones::of(l), art);
+        self.root.add_child(&n);
+        self.weather = Some(n);
     }
 
     fn bring_life(&mut self, l: &Look) {
@@ -1230,12 +1369,36 @@ impl Air {
     }
 
     pub fn tick(&mut self, m: &Moment) {
-        if self.off() {
+        if self.off() && !self.posed {
             return;
         }
-        let Some(l) = &self.look else { return };
+        let Some(base) = &self.built else { return };
         let dt = if self.moves { m.dt } else { 0.0 };
         self.time += dt;
+        let mut sky = m.sky;
+        // (Whatever the setting says: with a reduced air there is no pass for more.)
+        if self.level != Atmosphere::Full && !self.posed {
+            sky.show = sky.show.min(Show::Light);
+        }
+        let k = if sky.show == Show::Nothing {
+            0.0
+        } else {
+            sky.now.strength
+        };
+        // (The mist's own way is to the left. Only a draught turns it round.)
+        let way = if sky.now.kind == Kind::Draught {
+            -self.wind
+        } else {
+            1.0
+        };
+        let (hurry, lean, sheet) = weather_table(|t| {
+            t.push(sky.now.kind)
+                .map_or((0.0, 0.0, 0.0), |p| (p.drift, p.lean, p.sheet))
+        });
+        // (A weather without its mist leaves the region's at its own pace.)
+        let hurry = if sky.show == Show::Full { hurry } else { 0.0 };
+        self.drift += dt * (1.0 + hurry * k * way);
+        self.shown = sky.show;
         let origin = (m.view - VIEW / 2.0).round();
         for p in &mut self.passes {
             p.set_position(origin);
@@ -1279,12 +1442,37 @@ impl Air {
         }
         let veil = self.veil.as_mut().map(|(_, m)| m);
         for s in self.air.iter_mut().chain(&mut self.world).chain(veil) {
-            s.set_shader_parameter("time", &self.time.to_variant());
+            s.set_shader_parameter("drift", &self.drift.to_variant());
             s.set_shader_parameter("dim", &m.dim.to_variant());
             s.set_shader_parameter("light_origin", &gv(self.map.origin).to_variant());
         }
-        if self.sent != Some((calm, fight)) {
-            self.sent = Some((calm, fight));
+        if let Some(s) = &mut self.air {
+            s.set_shader_parameter("time", &self.time.to_variant());
+            if sheet * k > 0.0 {
+                let (_, near, far) = super::weather::sheet(sky.now.kind, self.time);
+                s.set_shader_parameter("sheet_near", &near.to_variant());
+                s.set_shader_parameter("sheet_far", &far.to_variant());
+            }
+        }
+        let falls = if sky.show >= Show::Light && (full || self.posed) {
+            sheet * k
+        } else {
+            0.0
+        };
+        let state = (calm, fight, sky.now.kind, (k * 255.0) as u8, sky.show);
+        if self.sent != Some(state) {
+            self.sent = Some(state);
+            let whole = sky.show == Show::Full;
+            let (l, hush) = weather_table(|t| match t.push(sky.now.kind) {
+                Some(p) if k > 0.0 => {
+                    let tint = if whole { k } else { p.light * k };
+                    (
+                        p.onto(base, tint, whole),
+                        if whole { p.hush * k } else { 0.0 },
+                    )
+                }
+                _ => (base.clone(), 0.0),
+            });
             // Where one fights there is less mist; high up there is more of everything.
             let low = calm * (1.0 - 0.5 * fight);
             let far = calm.sqrt();
@@ -1298,15 +1486,38 @@ impl Air {
                     ("spot", l.spot * far * fight),
                     ("heat", l.heat * far),
                     ("fight", fight),
+                    ("sheet", falls * low),
+                    ("part", 0.85 + 0.13 * k),
+                    ("sooner", 1.0 + 0.45 * k),
+                    ("roofs", 0.8 * k),
                 ] {
                     s.set_shader_parameter(k, &v.to_variant());
                 }
+                s.set_shader_parameter("mist_tone", &v3(l.mist_tone));
+                let (c, ..) = super::weather::sheet(sky.now.kind, 0.0);
+                let c = Vector4::new(c[0], c[1], c[2], c[3]);
+                s.set_shader_parameter("sheet_kind", &c.to_variant());
+                let tone = Tones::of(base).far(sky.now.kind).map(|t| t * 0.6);
+                s.set_shader_parameter("sheet_tone", &v3(tone));
             }
             let veil = self.veil.as_mut().map(|(_, m)| m);
-            for s in self.world.iter_mut().chain(veil).filter(|_| full) {
-                s.set_shader_parameter("ground", &(l.ground * low).to_variant());
-                s.set_shader_parameter("heat", &(l.heat * far).to_variant());
+            for s in self.world.iter_mut().chain(veil) {
+                s.set_shader_parameter("shade", &l.shade.to_variant());
+                if !self.posed || self.level != Atmosphere::Off {
+                    s.set_shader_parameter("hush", &(HUSH + hush).to_variant());
+                }
+                s.set_shader_parameter("low", &v3(l.low));
+                s.set_shader_parameter("high", &v3(l.high));
+                if full {
+                    s.set_shader_parameter("sat", &l.sat.to_variant());
+                    s.set_shader_parameter("part", &(0.8 + 0.17 * k).to_variant());
+                    s.set_shader_parameter("sooner", &(1.0 + 0.45 * k).to_variant());
+                    s.set_shader_parameter("mist_tone", &v3(l.mist_tone));
+                    s.set_shader_parameter("ground", &(l.ground * low).to_variant());
+                    s.set_shader_parameter("heat", &(l.heat * far).to_variant());
+                }
             }
+            self.now = Some(l);
         }
         if let Some((n, _)) = &mut self.veil
             && n.bind().solid != m.walls
@@ -1326,8 +1537,27 @@ impl Air {
         }
         self.pass_front(m, origin);
         self.lean_corners(m, origin);
-        if let Some(p) = &mut self.plants {
-            p.bind_mut().tick(self.time, dt, m);
+        // (Whole pixels, and by the air's clock: with the calm picture they lean and stand still.)
+        let lean = if sky.show == Show::Full {
+            lean * k * self.wind
+        } else {
+            0.0
+        };
+        for p in self.plants.iter_mut().chain(&mut self.swings) {
+            p.bind_mut().tick(self.time, dt, lean, m);
+        }
+        if let Some(n) = &mut self.swings {
+            n.set_modulate(Color::from_rgb(lit, lit, lit));
+        }
+        if let Some(n) = &mut self.weather {
+            n.bind_mut().tick(&super::weather::Moment {
+                sky,
+                plain: calm * (1.0 - 0.5 * fight) * lit * (0.4 + 0.6 * m.dim),
+                time: self.time,
+                view: m.view,
+                map: &self.map,
+                waters: m.waters,
+            });
         }
         if let Some(n) = &mut self.life {
             let mut b = n.bind_mut();
@@ -1351,6 +1581,47 @@ fn things(z: &ZoneDef) -> impl Iterator<Item = &crate::logic::zone::ZoneObject> 
                 | ObjKind::Shaft { .. }
         )
     })
+}
+
+/// The middle of a thing.
+fn middle(o: &crate::logic::zone::ZoneObject) -> V2 {
+    o.feet() - V2::new(0.0, 8.0)
+}
+
+fn chests(z: &ZoneDef) -> Vec<(String, V2)> {
+    z.objects
+        .iter()
+        .filter(|o| matches!(o.kind, ObjKind::Chest { .. }))
+        .map(|o| (o.id.clone(), middle(o)))
+        .collect()
+}
+
+/// The room the things of a zone want.
+fn clearings(z: &ZoneDef) -> Vec<Clear> {
+    things(z)
+        .map(|o| {
+            // (Less for what is only useful: a black hole round every pot would be odd.)
+            let vital = matches!(
+                o.kind,
+                ObjKind::Spikes { .. }
+                    | ObjKind::Vent { .. }
+                    | ObjKind::Crumble
+                    | ObjKind::Dust
+                    | ObjKind::Platform { .. }
+            );
+            let plain = matches!(o.kind, ObjKind::Sign(_) | ObjKind::Pot);
+            Clear {
+                at: middle(o),
+                half: THING,
+                room: if vital { 30.0 } else { 38.0 },
+                most: match (vital, plain) {
+                    (true, _) => 1.0,
+                    (_, true) => 0.65,
+                    _ => 0.85,
+                },
+            }
+        })
+        .collect()
 }
 
 /// What front shapes must not cover, for as long as the zone stands.

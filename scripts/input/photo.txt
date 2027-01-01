@@ -1,0 +1,112 @@
+# Smoke stage "photo": photo mode alone, with the keyboard. From the pause menu, then by its key; every row,
+# the camera, two photos; the world stands still all the while and everything is as before afterwards.
+wait 4.0
+state start
+key M                # the world map is up: refused
+wait 0.4
+key H
+wait 0.3
+state refused
+key M
+wait 0.5
+key Escape
+wait 0.4
+key Down
+key Down
+key Down
+key Down
+key Right
+wait 0.1
+focus
+key Enter
+wait 0.6
+state open
+check photo_open
+shot open
+key Up               # round to the last row and back
+wait 0.1
+state last
+key Down
+key Down             # Look
+key Right
+key Down             # Frame
+key Left
+key Down             # Size
+key Left
+key Down             # Pose
+key Right
+key Right
+wait 0.3
+key Down             # Moment
+key Right
+key Down             # Facing
+key Right
+key Down             # Emote
+key Right
+key Down             # Weather
+key Right
+key Right
+wait 0.3
+key Down             # Strength
+key Right
+key Down             # Names, marks
+key Right
+key Down             # Companion
+key Right
+key Down             # Zoom
+key Right
+wait 0.2
+state rows
+check photo_rows
+shot rows
+key J                # the photo by its own key
+wait 1.5
+key D 0.8            # the camera
+state moved
+key W 0.3
+key E
+state closer
+key T                # the page away: the arrows are the camera's too
+wait 0.2
+key Left 0.5
+state away
+wait 5.0
+shot whole
+key Enter
+wait 1.5
+key T
+key R                # back to the player
+wait 0.2
+state home
+key Q
+key Q
+key Q
+state farther
+key A 3.0            # as far as it goes
+state edge
+key Escape
+wait 0.3
+state closed
+key D 0.4            # the input is the game's again
+wait 0.3
+state walked
+wait 0.5
+key H
+wait 0.5
+state by-key
+key H                # its own key leaves as well
+wait 0.3
+state by-key-closed
+key H
+wait 0.4
+key Up
+key Enter            # Leave
+wait 0.3
+state left
+key Escape           # and the pause menu is where it was
+wait 0.3
+state pause
+key Escape
+wait 0.3
+log done
+quit

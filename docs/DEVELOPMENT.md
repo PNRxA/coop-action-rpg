@@ -84,6 +84,7 @@ that).
 | `--world-page[=SECS]` `--world-page=sample` `--world-page-shots=DIR` | Open the World page N seconds after joining (default 1) and log what it says (`[world]`); 60 made-up players instead, also solo; a screenshot of it. |
 | `--trade-crash=prepared\|committed` | Exit right after saving that step of a trade: our half in the journal, or the goods we got ([COOP.md](COOP.md#trading)). |
 | `--market-sell=ITEM:COUNT:PRICE,...` `--market-buy=N` `--market-collect` `--market-coins=N` `--chest-put=ITEM:COUNT` `--chest-take=N` `--chest-gift=NAME:ITEM:COUNT` `--market-crash=asked\|saved` | Put things (given first) up at the market, buy the N cheapest of others, fetch the coins, with N coins more in the purse; put into and take from the friends' chest, leave a gift; exit right after a request was sent / a delivery was saved ([MARKET.md](MARKET.md#tests)). |
+| `--many-items=5000` `--bag-measure` | At the start the bag and the stash hold so many stacks each, of every kind; open, scroll, sort, store, pick up and save with them, log how long each held the game up and quit. Smoke stages `bag-keys`, `bag-pad`. |
 | `--stash-do=TAB:ROW:BUTTON` `--stash-stop=before\|account\|character\|both` `--stash-churn=SEED` `--stash-go=FILE` | At the stash: press that button of the first row whose name holds ROW (`0:Crawler Shell:Deposit all`), but go no further than before the two saves, after the account's (made first then), after the character's, after both, and wait there to be killed; press at random without pause; TAB `shelf` is the glint shelf, `--stash-do=owed` the first challenge that is paid; not before FILE exists ([ARCHITECTURE.md](ARCHITECTURE.md#two-files-one-move)). Smoke stages `glint-kill` and `stash-kill`; `STASH_ROUNDS=2000` with `--timeout-mul=6` for a long one. |
 | `--interp-log` | Every 5 s, how smoothly each remote player moved on screen (`[interp]`: jumps, stalls, delay), and the longest time nothing was heard of the zone's foes (`[foes]`; one that is suddenly somewhere else is logged at once). |
 | `--feel-log` | How a fight feels on this screen: from a warning to its strike, from a blow to what the foe shows of it (`[feel]`; `scripts/feel.sh`). |
@@ -113,7 +114,7 @@ that).
 | `--giant-bot[=0..1]` `--giant-go` `--giant-call` `--giant-wait=N` `--giant-level=N` `--giant-in=SECS` `--giant-hold=X` `--giant-every=SECS` `--giant-shots=DIR` ... | Old Fathom: a bot that fights it, how soon it comes and how weak it is, pictures of every part ([OLD_FATHOM.md](OLD_FATHOM.md#tests); all flags in `game/giant_bot.rs`). |
 | `--lodge-give=key:n,...` `--lodge-home` `--lodge-decorate=sparse\|themed\|full` `--lodge-quit` `--lodge-check` `--lodge-door=open\|party\|closed` `--lodge-wait=N` `--lodge-edits=N` `--lodge-leave-after=SECS` `--lodge-hostile` `--lodge-visit[=Name]` `--lodge-sign=TEXT` `--lodge-admire` `--lodge-shots=DIR` | Lodgings test hooks: pieces into storage, go home, decorate a plan, check the saved room, door setting, live edits once N are in, walk out, hostile layouts, knock on a door, sign, admire, screenshots ([LODGINGS.md](LODGINGS.md#tests)). |
 | `--slow-start=MS` | The first tick of a session comes that much later (a slow machine: everybody's answers are waiting already). |
-| `--test-panic=SECS,SECS` | A message that comes after that long panics (skipped, the game goes on), then the tick itself (the session ends, saved). |
+| `--test-panic=SECS,SECS[,SECS]` | A message that comes after that long panics (skipped, the game goes on), then the tick itself (the session ends, saved). A third: photo mode, once it is open. |
 | `--slow-zone=MS` | The first position after entering a zone is said that much later (a slow machine). |
 | `--music-bot=lute` `--music-give` `--music-beat=N` `--music-log` ... | Instruments test hooks: a bot that plays by real key events, everything owned, timing logs ([INSTRUMENTS.md](INSTRUMENTS.md#tests)). |
 | `--dev-hostile` | Developer tools test hook: on entering a zone with others in it, sends them console lines no honest client sends (smoke stage `dev-coop`, [DEVTOOLS.md](DEVTOOLS.md)). |
@@ -203,8 +204,10 @@ in the editor while hosting: Lilypad keeps it loaded until the process ends.
 | `--ui-check` | With any shot flag: the layout check on each capture. |
 | `--ui-tour-ui=125\|150` `--ui-tour-large-text` `--ui-tour-contrast` | With `--ui-tour`: the tour at that UI scale, with larger text, with high contrast ([SETTINGS.md](SETTINGS.md)). |
 | `--ui-tour-only=a,b` | With `--ui-tour`: only these screens (names as in `game/ui_tour.rs`, e.g. `map_world_full`), plus the steps they need. |
+| `--photo-dir=DIR` | Photo mode saves its pictures there instead of the system's pictures folder ([WEATHER_AND_PHOTOS.md](WEATHER_AND_PHOTOS.md#photo-mode)). |
 | `--graphics=low\|medium\|high` | A graphics preset for this run, not saved (perf scenes). |
 | `--atmosphere=off\|reduced\|full` | The atmosphere for this run, not saved, over the preset's. None without lighting (`--graphics=low`), at most `reduced` with the calm picture. |
+| `--weather=KIND[:STRENGTH]` `--weather-slot=SECONDS` `--weather-picture=...` | That weather for this run (`rain`, `mist:0.5`, `clear`...), also with `--contrast-shots`; shorter weathers; `--weather-picture=KIND[:STRENGTH]`: as photo mode chooses it, whatever the settings ([WEATHER_AND_PHOTOS.md](WEATHER_AND_PHOTOS.md)). |
 
 Example ability bot, as the smoke test runs it:
 
@@ -316,7 +319,10 @@ bodies. The Mosswink stands in no zone by itself; one is put into the first of t
 `data/atmosphere.json` and the shaders are read from the project, so numbers can be tried without building. Vents and water
 stand as the clock has them, so what is on the edge may pass once and fail once. The mist is seen at one moment of its
 drift, the shapes in front where they come to rest. Not looked at: gusts, updrafts, tides, hollows, a trial's lamp and plates. What stands behind a
-secret wall is listed as not seen. Smoke stage: `contrast` (a zone of each region and an arena).
+secret wall is listed as not seen. Smoke stage: `contrast` (a zone of each region and an arena; three zones in mist).
+
+The weather is left out unless `--weather=` asks for one. `scripts/contrast_weather.sh` goes through every zone with every kind
+`data/weather.json` can give it, at full strength, two runs at a time (`KINDS="mist ash"`: only these).
 
 Challenges log `[challenge] ...`: `session` (day, glints, what is owed), `rolled`, `still open`
 (yesterday's or last week's), `step`, `run over`, `done`, `paid`, `refused` (the slot was paid to
@@ -403,10 +409,14 @@ The version is `version` under `[workspace.package]` in `Cargo.toml`. The title 
    have passed, with their four zips and `SHA256SUMS`. The two macOS zips are added later in the same run, and the
    release's text then says so. A green run means that everything is there.
 
-The section of the version stands at the top of the release's text (`scripts/release.py changes` prints it). So
+The section of the version stands at the top of the release's text (`scripts/release.py changes` prints it),
+unless you fill in the *What's new* field beside the tick: that text (Markdown) then stands there instead, and
+`CHANGELOG.md` stays as it is. The field has one line; write `\n` where a new one starts. For longer notes, from a file:
+`gh workflow run build.yml --ref main -f publish=true -F notes=@notes.md`. A trial run shows the finished text in its
+*check packages* job. So
 whatever players notice gets a line under *Unreleased* in the commit that makes it.
 
-It refuses at once if the run is not on `main`, if `CHANGELOG.md` says nothing about the version, or if the tag or the release exists already, and
+It refuses at once if the run is not on `main`, if neither `CHANGELOG.md` nor that field says what is new, or if the tag or the release exists already, and
 publishes nothing unless every test and the Windows and Linux builds succeeded.
 
 - **Only macOS failed**: the release is out and stays as it is, the run is red. *Re-run failed jobs*

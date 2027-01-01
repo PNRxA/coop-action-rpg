@@ -47,6 +47,9 @@ ui-audit|600|core|every solo screen (front end, menus, stations, map, pause, HUD
 pad|120|core|gamepad only: title -> solo, Wick's dialogue (A next, B leave), Start pause, B back, LB menu
 rpg|360|core|RPG layer self-test (loot, equipment, inventory, saves)
 econ|360|core|merchant, forge, stash, bounties, compendium, save/reload
+bag-keys|180|core|three hundred stacks in the bag and as many in the stash, with real keys and the mouse: filter and orders both ways, Home, End and page steps, dropped and picked up again beyond the old 32 slots, the wheel, taken from the stash; the choice is kept; nothing is lost
+bag-pad|120|core|the same pages with the gamepad alone: filter, orders, page steps, stored and, newest first, taken back
+bag-many|120||five thousand stacks each: bag and stash open, scroll, sort, store, pick up and save, how long each takes; an older save's stack that waited for room arrives
 bounty-board|240||the notice board with real keys: hunts only for foes of places this character has been (a new one, one after the first road, one who has seen everything); online two characters with different boards
 kit|150|core|abilities solo: bar, casts, ability hits, statuses, Hearthmend, class special
 skills|150|core|skills solo: running/jumping/fighting train skills, level-up, tree node
@@ -105,6 +108,10 @@ panic-kept|180|core|the code of the game panics: over a message from the network
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
+photo|300|core|photo mode alone with the keyboard: refused over the map; from the pause menu and by its key every row, the camera, two photos of the exact size and crisp; foes and clock stand still, and everything is as before afterwards
+photo-pad|300||photo mode with only a gamepad, then with only the mouse: rows, sticks, zoom, the page away and back, a photo each, one press leaves
+photo-folder|120||a photo goes to Lanterns Below in the system's pictures folder, the page says which folder and file, and Open folder shows that folder; with the HUD off it stays off
+photo-coop|240|core|photo mode in a shared world: it goes on; a hit, a request to a duel, another zone, a fall and the server's end each close it at once with everything as before and the input free; hiding a friend is for one's own screen
 stuck|60||I'm stuck in the pause menu, with keys, gamepad and mouse: refused right after a blow and in a sealed arena; back to the shrine in another zone without healing or XP, from there home
 way-out|300||Former traps, left with starting movement: keys up the Hollow Drop and the Prism Chimney; the planning bot out of the Ivy Cistern, the Bell Deeps' gallery, the Bellows Shaft, Glimmerdeep's east corridor and the nets of the Slack Lines
 stuck-coop|150||I'm stuck online: refused after a blow until calm, then to the rest point in another zone while a friend stays, then home; the server puts the player there
@@ -265,7 +272,9 @@ access-options|150|core|the Access page with real keys: every preset turned on, 
 first-launch|120|core|a fresh profile gets the accessibility step before the title: presets by keys, More options and back, Continue; not again after a restart; another fresh profile leaves it with one press on a gamepad
 look|150|core|the options for the eyes in a fight: with high contrast or chosen colours the player, foes, shots and spikes get their outline, the backdrop darkens, the marker is on; with the defaults none of it; the calm picture stops every flash; the flash limit holds flashes back; the picture checks' own tests
 look-flashes|900|nightly|a minute of the Kilnwraith fight recorded (needs xvfb): flashes counted after WCAG 2.3.1, at most 3 a second with the defaults, 2 with the limit, 1 with the calm picture
-contrast|240|nightly|a zone of each region in pictures, with the air between the lamps and without (needs xvfb): no foe, shot, mark, spike, chest, lever or way out is harder to see with it, full or reduced, nor in a boss fight; no hiding foe is given away; no shader error
+weather|150|core|the weather underground: a zone's schedule with short slots (the next is as announced, none twice running); none in a boss's arena, nor in a trial though the flag asks for rain; Off, Light and Full as told to the light rig and as loops that play, at once in play and inside the solo pause menu, the atmosphere there too; after a restart; a settings file from before it; the flag, the console (no window: what is drawn is looked at by contrast)
+weather-coop|150|full|two in one world, one comes later: the same weather at the same time through its changes, another world has its own; the world's code is in no weather line
+contrast|360|nightly|a zone of each region in pictures, with the air between the lamps and without, and one in rolling mist (needs xvfb): no foe, shot, mark, spike, chest, lever or way out is harder to see with it, full or reduced, nor in a boss fight; no hiding foe is given away; no shader error
 assist|150|core|assist options solo: a blow and thorns at half and at nothing, foes' wind-ups measured half as long again, the usual numbers without them
 assist-coop|300||assist options in co-op: a friend arrives and the wind-ups are the usual ones again, the friend takes full damage, both get the same XP for the same kills
 dev-debug|240|core|developer tools: every layer of the debug view in the hub, a fight, a boss arena and a trial, free camera, HUD off and on, engine warnings in the console; all off again leaves no nodes
@@ -448,6 +457,8 @@ gd() {
   "$GODOT" --headless "${pace[@]}" "${PROJ[@]}" "$@" "${ev[@]}"
 }
 fail() { echo "FAIL: $*" >"$D/.fail"; exit 1; }
+# (A game with a window says so on a machine without a sound card or a voice.)
+no_errors_window() { ! grep -E "ERROR|panicked|SCRIPT ERROR" "$1" | grep -v 'Condition "status < 0" is true\|Parameter "synth" is null'; }
 no_errors() { ! grep -E "ERROR|panicked|SCRIPT ERROR" "$1"; }
 # Kill lines "[combat] kill e=E n=N by=#P max=M auth=zone" -> fails on duplicated or skipped kill
 # numbers for any entity (lost/duplicated kills). Entity ids restart in every zone, so a client
@@ -824,6 +835,91 @@ stage_econ() {
   gd --quit-after 20000 -- --solo --econ-selftest --zone=hub --profile=smoke-econ >"$D/econ.log" 2>&1
   grep -q "economy self-test ok" "$D/econ.log" || fail "economy self-test"
   no_errors "$D/econ.log" || fail "errors in economy run"
+}
+
+# Stacks and pieces in the bag and the stash of profile $1's files.
+goods_of() {
+  python3 - "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" "$1" <<'PY'
+import glob, json, sys
+c = json.load(open(glob.glob(f"{sys.argv[1]}/characters_{sys.argv[2]}/*.json")[0]))["character"]
+a = json.load(open(f"{sys.argv[1]}/characters_{sys.argv[2]}.account.json"))["account"]
+both = [i for i in c["bag"] + a["stash"] if i]
+print(len(both), sum(i.get("count", 1) for i in both))
+PY
+}
+
+# The bag's and the stash's page in script $2 with profile $1; its log is $D/$1.log.
+bag_pages() {
+  gd --quit-after 9000 -- --solo --zone=hub --quest-at=44,22 --many-items=300 --speech-log --input-script="$ROOT/scripts/input/$2" --profile="$1" >"$D/$1.log" 2>&1
+  grep -q "\[input\] done" "$D/$1.log" || fail "the input script did not finish"
+  grep -q "\[ui\] station opened: Stash" "$D/$1.log" || fail "the stash did not open"
+  ! grep "\[ui-check\]" "$D/$1.log" | grep -v " 0 issue" || fail "layout issues"
+  ! grep "unnamed focusable control" "$D/$1.log" || fail "a control without a name"
+  no_errors "$D/$1.log" || fail "errors in the run"
+}
+
+# Fails unless log $1 has these lines in this order.
+in_order() {
+  local L="$1" at=0 n
+  shift
+  for n in "$@"; do
+    n="$(awk -v at="$at" -v p="$n" 'NR > at && index($0, p) {print NR; exit}' "$L")"
+    [ -n "$n" ] || fail "missing, or not in this place: $1 (after line $at)"
+    at="$n"; shift
+  done
+}
+
+stage_bag-keys() {
+  bag_pages bag-keys bag_keys.txt
+  local L="$D/bag-keys.log" name
+  in_order "$L" "Show: Weapons, shows" "Show: Armour, shows" "Show: Weapons, shows" "Show: All, shows 300 of 300" \
+    "[ui] Bag: highest level first" "[ui] Bag: lowest level first" "focus | Empty slot" "[ui] Dropped " "[loot] picked up " \
+    "[ui] station opened: Stash" "Newest, newest first" "[ui] Stash: Took " "[ui] station closed: Stash"
+  name="$(grep -o "\[ui\] Dropped .*" "$L" | cut -d' ' -f3-)"
+  grep -qF "[loot] picked up $name" "$L" || fail "$name did not come back into the bag"
+  sed -n '/the wheel leaves the row in focus/,$p' "$L" | grep "\[input\] focus: " | grep -qv "focus: none" || fail "after the wheel nothing had the focus"
+  # What was put there at the start, and what the character had.
+  [ "$(goods_of bag-keys | cut -d' ' -f1)" -ge 599 ] || fail "things are gone: $(goods_of bag-keys)"
+  python3 - "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/settings_bag-keys.json" <<'PY' || fail "the pages' choices were not kept"
+import json, sys
+l = json.load(open(sys.argv[1]))["lists"]
+assert l["bag"] == {"sort": "level", "back": True, "show": "all"} and l["stash"]["sort"] == "newest" and l["chest"]["sort"] == "kind", l
+PY
+}
+
+stage_bag-pad() {
+  bag_pages bag-pad bag_pad.txt
+  local L="$D/bag-pad.log" name
+  in_order "$L" "Show: Other, shows" "Show: All, shows 300 of 300" "[ui] Bag: dearest first" "[ui] Bag: cheapest first" \
+    "[ui] station opened: Stash" "[ui] Stash: Stored " "Newest, newest first" "[ui] Stash: Took "
+  name="$(grep -o "\[ui\] Stash: Stored .*" "$L" | cut -d' ' -f4-)"
+  grep -qF "[ui] Stash: Took $name" "$L" || fail "the newest thing in the stash was not $name"
+}
+
+stage_bag-many() {
+  local L="$D/many.log" F
+  gd --quit-after 9000 -- --solo --zone=hub --many-items=5000 --bag-measure --profile=bag-many >"$L" 2>&1
+  grep -q "\[bag\] measured all: 5003 and 4999 stacks" "$L" || fail "not all of it was done, or something is gone"
+  no_errors "$L" || fail "errors with 5000 stacks"
+  # (A debug build on a busy machine: only what would be a mistake in the way it is done.)
+  awk '/\[bag\] measured .*: [0-9.]+ ms/ && $(NF-1) > 1500 {print; bad = 1} END {exit bad}' "$L" || fail "something took far too long"
+  # What 0.5.1 kept back for want of room.
+  F="$(ls "$XDG_DATA_HOME"/godot/app_userdata/coop-action-rpg/characters_bag-many/*.json)"
+  python3 - "$F" <<'PY'
+import json, sys
+s = json.load(open(sys.argv[1]))
+s["character"]["minis_owed"] = [{"def": 201}]
+s["character"].setdefault("coop", {}).setdefault("custody", {})["owed"] = [{"def": 901, "count": 2}]
+json.dump(s, open(sys.argv[1], "w"))
+PY
+  gd --quit-after 900 -- --solo --zone=hub --profile=bag-many >"$D/owed.log" 2>&1
+  python3 - "$F" <<'PY' || fail "what waited for room did not arrive"
+import json, sys
+c = json.load(open(sys.argv[1]))["character"]
+assert not c.get("minis_owed") and not c["coop"]["custody"].get("owed"), "still waiting"
+assert sum(1 for i in c["bag"] if i) >= 5004
+PY
+  no_errors "$D/owed.log" || fail "errors after the restart"
 }
 
 # The last board logged in $1, without the day and the places.
@@ -3421,6 +3517,204 @@ stage_comfort-settings() {
   for l in "$A" "$B"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
 }
 
+# --- Photo mode (docs/WEATHER_AND_PHOTOS.md) ---------------------------------------------------------
+# With a window where there can be one: only then there are pictures.
+photo_window() { command -v xvfb-run >/dev/null && python3 -c "import numpy, PIL" 2>/dev/null && [ -z "$EXPORTED" ]; }
+photo_gd() {
+  if photo_window; then
+    xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --path "$ROOT/godot" --resolution 640x360 \
+      --fixed-fps 30 --quit-after 20000 "$@" --no-access-step --rare=off --elite-seed=0 \
+      --world-event=vigil@hub:100000:60 --giant-every=100000000000
+  else
+    gd --quit-after 20000 "$@"
+  fi
+}
+# How things stood before each photo mode is how they stand after it. $2: how many there were; $3 "still": the
+# world, its foes and its clock too.
+photo_whole() { # log n [still]
+  local b a cut='s/ | .*//'
+  [ "${3:-}" = still ] && cut=''
+  b=$(grep -o "\[photo\] before .*" "$1" | sed "s/.*before //; $cut")
+  a=$(grep -o "\[photo\] after .*" "$1" | sed "s/.*after //; $cut")
+  [ "$(echo "$b" | grep -c .)" = "$2" ] || fail "photo mode was opened $(echo "$b" | grep -c .) times, not $2"
+  [ "$a" = "$b" ] || fail "something is not as before: $(diff <(echo "$b") <(echo "$a"))"
+}
+photo_state() { grep "\[input\] state $1:" "$2" | tail -1 | grep -o "photo: .*"; }
+# Every photo is as large as asked, every pixel of the game one block of it, and nothing but the picture is in the file.
+photo_files() { # dir size...
+  python3 - "$@" <<'PY' || fail "the photos are not as they should be"
+import sys, glob, os, re, struct
+import numpy as np
+from PIL import Image
+want = sys.argv[2:]
+files = sorted(glob.glob(os.path.join(sys.argv[1], "*")))
+assert len(files) == len(want), files
+for f, size in zip(files, want):
+    name = os.path.basename(f)
+    assert re.fullmatch(r"lanterns_below_\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d(_\d+)?\.png", name), name
+    a = np.array(Image.open(f))
+    w, h = map(int, size.split("x"))
+    assert a.shape == (h, w, 3), a.shape
+    n = w // 640
+    small = a[::n, ::n]
+    assert (np.repeat(np.repeat(small, n, 0), n, 1) == a).all(), name + " is not crisp"
+    assert len(np.unique(small.reshape(-1, 3), axis=0)) > 200, name + " shows nothing"
+    data, i, kinds = open(f, "rb").read(), 8, set()
+    while i < len(data):
+        kinds.add(data[i + 4:i + 8]); i += 12 + struct.unpack(">I", data[i:i + 4])[0]
+    assert kinds == {b"IHDR", b"IDAT", b"IEND"}, kinds
+    print("  ", name, size, "crisp")
+PY
+}
+
+stage_photo() {
+  local L="$D/photo.log" r
+  photo_gd -- --solo --zone=rootwound --name=Ash --profile=photo --photo-dir="$D/photos" --console="companion grant wickling; companion out wickling" \
+    --speech-log --input-script="$ROOT/scripts/input/photo.txt" --input-shots="$D/shots" >"$L" 2>&1
+  grep -q "\[input\] done" "$L" || fail "the script did not finish"
+  grep -q "\[photo\] not now: Your hands are full just now" "$L" || fail "not refused over the world map"
+  [ "$(photo_state refused "$L")" = "photo: none" ] || fail "refused and open"
+  grep -q "focus: .*'Photo mode'" "$L" || fail "the row is not beside Help"
+  photo_whole "$L" 3 still
+  for r in "Look: Lamplight" "Frame: Punched ticket" "Size: 640 x 360" "Pose: Wave" "Moment: 2 of 4" "Facing: Left" "Emote: Wave" \
+           "Weather: Dripping rain" "Strength: 100 %" "Names, marks: Shown" "Companion: Hidden" "zoom 2x" "page away" "page up"; do
+    grep -qF "[photo] $r" "$L" || fail "the page did not come to '$r'"
+  done
+  [[ "$(photo_state last "$L")" == *"row=Leave" ]] || fail "Up from the first row is not the last: $(photo_state last "$L")"
+  local at="photo: at=[0-9]*,[0-9]* zoom="
+  [ "$(photo_state rows "$L" | grep -o "at=[^ ]*")" = "$(photo_state open "$L" | grep -o "at=[^ ]*")" ] || fail "the arrows moved the camera"
+  [ "$(photo_state moved "$L" | grep -o "at=[^ ]*")" != "$(photo_state rows "$L" | grep -o "at=[^ ]*")" ] || fail "D did not move the camera"
+  photo_state closer "$L" | grep -q "$at"3 || fail "not closer: $(photo_state closer "$L")"
+  photo_state away "$L" | grep -q "page=false" || fail "the page did not go"
+  photo_state farther "$L" | grep -q "$at"1 || fail "not farther: $(photo_state farther "$L")"
+  [ "$(photo_state closed "$L")" = "photo: none" ] && [ "$(photo_state by-key-closed "$L")" = "photo: none" ] && [ "$(photo_state left "$L")" = "photo: none" ] || fail "one press did not close it"
+  photo_state by-key "$L" | grep -q "at=" || fail "its key did not open it"
+  pos() { grep "\[input\] state $1:" "$L" | grep -o "pos=[^ ]*"; }
+  [ "$(pos start)" = "$(pos closed)" ] || fail "the character moved: $(pos start), $(pos closed)"
+  [ "$(pos walked)" != "$(pos closed)" ] || fail "the input is not back"
+  grep "\[input\] state pause" "$L" | grep -q "screen=pause" || fail "no pause menu afterwards"
+  grep -q "\[speech\] title | Photo mode" "$L" && grep -q "\[speech\] choice | Look: Plain" "$L" || fail "it is not read aloud"
+  grep "\[ui-check\]" "$L" | grep -v " 0 issue" && fail "layout issues"
+  grep -q "HOME\|$D/photos/" <(grep "\[photo\]" "$L") && fail "a path is in the log"
+  if photo_window; then
+    [ "$(grep -c "\[photo\] saved lanterns_below_.* in given" "$L")" = 2 ] || fail "two photos were not saved"
+    photo_files "$D/photos" 640x360 640x360
+  fi
+  no_errors_window "$L" || fail "errors in the photo run"
+  rm -rf "$D/shots"
+}
+
+stage_photo-pad() {
+  local L="$D/pad.log"
+  photo_gd -- --solo --zone=hub --name=Ash --profile=photo-pad --photo-dir="$D/photos" \
+    --input-script="$ROOT/scripts/input/photo_pad.txt" --input-shots="$D/shots" >"$L" 2>&1
+  grep -q "\[input\] done" "$L" || fail "the script did not finish"
+  photo_whole "$L" 2 still
+  at() { photo_state "$1" "$L" | grep -o "at=[^ ]*"; }
+  zoom() { photo_state "$1" "$L" | grep -o "zoom=[^ ]*"; }
+  [ "$(at open)" = "$(at rows)" ] || fail "the D-pad moved the camera"
+  [ "$(at left-stick)" != "$(at rows)" ] || fail "the left stick did not move the camera"
+  [ "$(at right-stick)" != "$(at left-stick)" ] || fail "the right stick did not move the camera"
+  [ "$(zoom closer)$(zoom farther)" = "zoom=3zoom=2" ] || fail "RB and the triggers: $(zoom closer), $(zoom farther)"
+  photo_state away "$L" | grep -q "page=false" || fail "Y did not put the page away"
+  [ "$(at d-pad)" != "$(at away)" ] || fail "with the page away the D-pad is the camera's"
+  [ "$(photo_state closed "$L")" = "photo: none" ] || fail "B did not leave"
+  grep "\[input\] state closed" "$L" | grep -q "screen=none" || fail "B did something else as well"
+  photo_state mouse-row "$L" | grep -q "row=Pose" || fail "a click did not choose the row"
+  [ "$(at dragged)" != "$(at mouse-row)" ] || fail "the picture was not dragged"
+  [ "$(zoom wheel)" = "zoom=3" ] && [ "$(zoom wheel-back)" = "zoom=2" ] || fail "the wheel: $(zoom wheel), $(zoom wheel-back)"
+  [ "$(zoom closest)" = "zoom=4" ] && [ "$(zoom round)" = "zoom=1" ] || fail "from the closest: $(zoom closest), $(zoom round)"
+  photo_state mouse-away "$L" | grep -q "page=false" && photo_state mouse-back "$L" | grep -q "page=true" &&
+    photo_state right-click "$L" | grep -q "page=false" || fail "the page did not come and go by the mouse"
+  [ "$(photo_state mouse-closed "$L")" = "photo: none" ] || fail "Leave did not"
+  [ "$(grep -c "\[photo\] taken" "$L")" = 2 ] || fail "not two photos"
+  if photo_window; then photo_files "$D/photos" 1920x1080 1920x1080; fi
+  grep "\[ui-check\]" "$L" | grep -v " 0 issue" && fail "layout issues"
+  no_errors_window "$L" || fail "errors in the photo run"
+  rm -rf "$D/shots" "$D/photos"
+}
+
+# A home of its own, and stand-ins for the two programs of the desktop that are asked: where pictures go, and to
+# open a folder.
+stage_photo-folder() {
+  local L="$D/folder.log" to file
+  photo_window || { echo "  no window: skipped"; return 0; }
+  mkdir -p "$D/bin" "$D/home/Bilder"
+  printf '#!/bin/sh\n[ "$1" = PICTURES ] && echo "%s" || echo "%s"\n' "$D/home/Bilder" "$D/home" >"$D/bin/xdg-user-dir"
+  printf '#!/bin/sh\necho "$1" >>"%s"\n' "$D/opened" >"$D/bin/xdg-open"
+  chmod +x "$D/bin/"*
+  (
+    export HOME="$D/home" PATH="$D/bin:$PATH"
+    unset XDG_DATA_HOME XDG_CONFIG_HOME XDG_CACHE_HOME
+    photo_gd -- --solo --zone=hub --name=Ash --profile=photo-folder --console="hud off" --speech-log \
+      --input-script="$ROOT/scripts/input/photo_folder.txt" --input-shots="$D/shots" >"$L" 2>&1
+  )
+  grep -q "\[input\] done" "$L" || fail "the script did not finish"
+  to="$D/home/Bilder/Lanterns Below"
+  [ "$(grep -c "\[photo\] saved lanterns_below_.* in pictures" "$L")" = 2 ] || fail "not saved in the pictures folder: $(grep "\[photo\] .*saved" "$L")"
+  photo_files "$to" 1920x1080 1920x1080
+  for file in "$to"/*; do
+    grep -qF "[photo] saved $(basename "$file") in" "$L" || fail "the log has another name than $file"
+  done
+  # (As a path or as an address of a file.)
+  [ "$(python3 -c "import sys, urllib.parse; print(urllib.parse.unquote(sys.stdin.read()).strip().removeprefix('file://').rstrip('/'))" <"$D/opened")" = "$to" ] ||
+    fail "opened: $(cat "$D/opened" 2>&1), not $to"
+  grep -q "\[speech\] note | Saved in Pictures, Lanterns Below" "$L" || fail "not read aloud"
+  grep -q "Bilder" "$L" && fail "the folder's name is in the log"
+  photo_whole "$L" 1 still
+  grep "\[photo\] after" "$L" | grep -q "hidden=\[.*UiLayer" || fail "the HUD came back: $(grep "\[photo\] after" "$L")"
+  no_errors_window "$L" || fail "errors in the photo run"
+}
+
+stage_photo-coop() {
+  start_server --allow-dev
+  local L="$D/a.log" why
+  gd --quit-after 200000 -- --connect="$URL" --world=photo --zone=hub --name=Bravo --bot --route= --duel-test=ask,with:Alpha,wait --go="$D/ask" \
+    --profile=photo-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "zone welcome: zone=hub" || fail "Bravo did not get in"
+  gd --quit-after 200000 -- --connect="$URL" --world=photo --zone=hub --name=Alpha --profile=photo-a --photo-dir="$D/photos" \
+    --companion=wickling:Pip --input-script="$ROOT/scripts/input/photo_coop.txt" >"$L" 2>&1 &
+  local A=$!
+  wait_log "$L" "\[input\] ask now" 400 || fail "Alpha never came to the question"
+  touch "$D/ask"
+  wait_log "$L" "\[input\] now" 400 || fail "Alpha never came to the end"
+  kill "$SERVER_PID"
+  wait_log "$L" "\[input\] done" 200 || fail "the script did not finish"
+  stop_client "$A"; stop_client "$B"
+  photo_whole "$L" 8
+  why=$(grep -o "\[photo\] closed: .*" "$L" | sed 's/.*: //' | paste -sd' ')
+  [ "$why" = "Left Left Hit Asked Zone Down Lost Left" ] || fail "closed by: $why"
+  # While it was open the world went on, and stood still once Alpha was alone.
+  local moved
+  moved=$(paste <(grep "\[photo\] before" "$L" | grep -o " t=[0-9.]*") <(grep "\[photo\] after" "$L" | grep -o " t=[0-9.]*") | sed 's/t=//g' |
+    awk '{ printf "%s", ($2 > $1 ? "on " : "still ") }')
+  [ "$moved" = "on on on on on on on still " ] || fail "the clock: $moved"
+  grep -q "\[photo\] Others: Hidden" "$L" || fail "Bravo was not hidden"
+  at_x() { grep "\[input\] state $1:" "$L" | grep -o "pos=[-0-9]*"; }
+  # No key of the game's did anything of the game's.
+  local during
+  during=$(sed -n '/\[input\] every key$/,/\[input\] every key was pressed/p' "$L")
+  [ "$(echo "$during" | grep -c "\[input\] key ")" -ge 45 ] || fail "not every key was pressed"
+  ! echo "$during" | grep -v "\[input\]\|\[photo\]\|\[status\]\|\[net\]\|\[perf\]\|\[zone\] in=\|\[combat-status\]\|\[audio\] music=\|\[fx\] \|^ *$" | grep . || fail "a key did something under photo mode"
+  photo_state all-keys "$L" | grep -q "at=" && ! grep -q "SOMETHING UNDER IT" "$L" || fail "something opened under it: $(photo_state all-keys "$L")"
+  ! grep -q "\[social\] sent" "$L" && ! grep -q "\[social\] emote from\|ping from" "$D/b.log" || fail "something was sent"
+  grep "\[input\] state let-go" "$L" | grep -q "screen=none .*blank=false" || fail "the input is not back: $(grep "\[input\] state let-go" "$L")"
+  [ "$(at_x let-go)" != "$(at_x at-once)" ] || fail "left, and the character does not move"
+  [ "$(at_x left)" != "$(at_x ran-on)" ] || fail "a key held on leaving does not count"
+  # Bravo noticed nothing but the pose.
+  ! grep -q "\[photo\]" "$D/b.log" || fail "Bravo has a part in it"
+  pos() { grep "\[input\] state $1:" "$L" | grep -o "pos=[^ ]*"; }
+  [ "$(pos walks)" != "$(pos after-hit)" ] || fail "hit, and the input is not free"
+  [ "$(pos walks-alone)" != "$(pos after-loss)" ] || fail "offline, and the input is not free"
+  for why in after-hit after-question after-zone after-fall after-loss; do
+    [ "$(photo_state $why "$L")" = "photo: none" ] || fail "$why: still open"
+  done
+  grep "\[ui-check\]" "$L" | grep -v " 0 issue" && fail "layout issues"
+  no_errors "$L" || fail "errors in Alpha's log"
+  no_errors "$D/b.log" || fail "errors in Bravo's log"
+}
+
 stage_dev-ui() {
   # scripts/input/dev_tools.txt logs the game's state (`[input] state <name>: ...`) around
   # everything it presses.
@@ -3546,6 +3840,105 @@ stage_contrast() {
   done
   tail -1 "$D/contrast.txt"
   rm -rf "$D/pictures"
+  # The heaviest weather, in three of them (all: scripts/contrast_weather.sh).
+  xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --path "$ROOT/godot" --resolution 640x360 \
+    --fixed-fps 60 --quit-after 20000 -- --solo --invulnerable --rare=off --elite-seed=0 --profile=contrast \
+    --contrast-shots="$D/pictures" --contrast-zones=rootwound,gale_stair,upside_row --weather=mist >"$D/weather.log" 2>&1
+  grep -q "\[contrast\] done" "$D/weather.log" || fail "the pictures in mist were not all taken"
+  python3 "$ROOT/scripts/contrast_check.py" "$D/pictures" --worst=15 >"$D/mist.txt" 2>&1 || { cat "$D/mist.txt"; fail "something is harder to see in the mist"; }
+  tail -1 "$D/mist.txt"
+  rm -rf "$D/pictures"
+}
+
+stage_weather() {
+  local A="$D/slots.log" l n
+  gd --quit-after 6000 -- --solo --bot --route= --stay --zone=rootwound --weather-slot=5 --profile=weather >"$A" 2>&1
+  n=$(grep -c "^\[weather\] zone=rootwound " "$A")
+  [ "$n" -ge 10 ] || fail "only $n weathers in 20 slots"
+  for l in rain spores mist clear; do grep -q "\[weather\] .* kind=$l " "$A" || fail "no $l in 20 slots"; done
+  # (Clear twice running is one line; whatever else comes is what was announced.)
+  sed -n 's/^\[weather\] zone=rootwound kind=\([a-z]*\) next=\([a-z]*\) .*/\1 \2/p' "$A" | awk '
+    NR > 1 && $1 == was { print "twice running: " $1; bad = 1 }
+    NR > 1 && next_ != "clear" && $1 != next_ { print "announced " next_ ", came " $1; bad = 1 }
+    { was = $1; next_ = $2 } END { exit bad }' || fail "the schedule does not hold"
+  for l in rain spores mist; do grep -q "weather_$l=" "$A" || fail "$l is not heard"; done
+  # Where a boss is at home and in a trial it stays clear.
+  gd --quit-after 2400 -- --solo --bot --route= --stay --zone=great_balance --weather-slot=5 --profile=weather >"$D/calm.log" 2>&1
+  [ "$(grep "^\[weather\] zone=" "$D/calm.log" | grep -vc "kind=clear")" = 0 ] || fail "weather in a boss's arena"
+  grep -q "\[weather\] zone=great_balance kind=clear" "$D/calm.log" || fail "the arena's weather is not logged"
+  gd --quit-after 4000 -- --solo --zone=hub --trial-open=l --weather=rain --profile=weather-trial >"$D/trial.log" 2>&1
+  grep -q "^\[weather\] zone=hub kind=rain .*as told" "$D/trial.log" || fail "the flag brings no rain to the hub"
+  grep -q "^\[weather\] zone=trial-l-.* kind=clear" "$D/trial.log" || fail "no trial was entered, or it has weather"
+  sed -n '/^\[weather\] zone=trial-/,$p' "$D/trial.log" | grep -E "^\[weather\] zone=trial-.* kind=rain|^\[weather\] now kind=rain" && fail "rain in a trial"
+  sed -n '/^\[weather\] zone=trial-/,$p' "$D/trial.log" | grep -q "^\[weather\] now kind=clear show=Nothing strength=0.00 loops=\[\]$" || fail "the rain of the hub is still heard in the trial"
+  # The option in play and in the pause menu, and what the second launch has.
+  gd --quit-after 3000 -- --solo --stay --zone=rootwound --weather=rain --input-script="$ROOT/scripts/input/weather.txt" --profile=wset >"$D/set.log" 2>&1
+  grep -q "\[input\] end" "$D/set.log" || fail "the options script did not finish"
+  # What was shown and heard last before each mark of the script: "NAME|what", " paused" while the session stands still.
+  local rain='kind=rain show=%s strength=1.00 loops=[rain]' none='kind=clear show=Nothing strength=0.00 loops=[]' at want was
+  while IFS='|' read -r at want; do
+    was=$(sed "/^\[input\] $at\$/q" "$D/set.log" | grep "^\[weather\] now " | tail -1)
+    [ "$was" = "[weather] now $want" ] || fail "at '$at': '$was', not '$want'"
+  done <<<"start|$(printf "$rain" Full)
+off|$none
+light|$(printf "$rain" Light)
+full|$(printf "$rain" Full)
+paused off|$none paused
+paused light|$(printf "$rain" Light) paused
+paused no atmosphere|$none paused
+end|$(printf "$rain" Light) paused"
+  gd --quit-after 200 -- --solo --stay --zone=rootwound --profile=wset >"$D/check.log" 2>&1
+  grep -q "\[options\] in effect: .* weather=Light" "$D/check.log" || fail "Light did not last"
+  # Off is silent; Low has none; a file from before the option has its preset's.
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  mkdir -p "$UD"
+  echo '{"graphics":{"weather":"off"}}' >"$UD/settings_woff.json"
+  echo '{"video":{"lighting":"low"},"graphics":{"preset":"medium","particles":0.5,"atmosphere":"reduced"}}' >"$UD/settings_wold.json"
+  gd --quit-after 400 -- --solo --stay --zone=rootwound --weather=rain --profile=woff >"$D/off.log" 2>&1
+  grep -q "\[options\] in effect: .* weather=Off" "$D/off.log" || fail "Off is not in effect"
+  grep -q "weather_rain=" "$D/off.log" && fail "Off, and still heard"
+  gd --quit-after 200 -- --solo --stay --zone=rootwound --profile=wold >"$D/old.log" 2>&1
+  grep -q "\[options\] in effect: .* weather=Light" "$D/old.log" || fail "an old file does not have its preset's weather: $(grep "\[options\]" "$D/old.log")"
+  # The console.
+  gd --quit-after 400 -- --solo --stay --zone=wraith_arena --console="weather ash 0.5; weather setting" --profile=wcon >"$D/console.log" 2>&1
+  grep -q "\[dev\].*weather: ash 0.50 (as told" "$D/console.log" || fail "the console did not change the weather"
+  grep -q "\[dev\].*weather: clear 0.00 (the zone's own" "$D/console.log" || fail "the console did not give it back"
+  for l in "$D"/*.log; do no_errors "$l" || fail "errors in $(basename "$l")"; done
+  return 0
+}
+
+stage_weather-coop() {
+  start_server
+  local C=(--connect="$URL" --zone=rootwound --stay --weather-slot=7) l n
+  gd --quit-after 200000 -- "${C[@]}" --world=drizzle --name=Alpha --profile=w-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "\[weather\] zone=" || fail "Alpha has no weather"
+  sleep 10
+  gd --quit-after 200000 -- "${C[@]}" --world=drizzle --name=Bravo --profile=w-b >"$D/b.log" 2>&1 &
+  local B=$!
+  gd --quit-after 200000 -- "${C[@]}" --world=downpour --name=Carol --profile=w-c >"$D/c.log" 2>&1 &
+  local O=$!
+  wait_log "$D/b.log" "\[weather\] zone=" || fail "Bravo has no weather"
+  # As soon as one has a change the other has it too, over and over.
+  local seen; seen=$(grep -c "^\[weather\] zone=" "$D/b.log"); n=0
+  for _ in $(seq 400); do
+    if [ "$(grep -c "^\[weather\] zone=" "$D/b.log")" -gt "$seen" ]; then
+      seen=$(grep -c "^\[weather\] zone=" "$D/b.log")
+      sleep 0.6
+      kind() { grep "^\[weather\] zone=" "$1" | tail -1 | grep -o "kind=[a-z]* next=[a-z]*"; }
+      [ "$(kind "$D/a.log")" = "$(kind "$D/b.log")" ] || fail "Alpha has $(kind "$D/a.log"), Bravo $(kind "$D/b.log")"
+      n=$((n + 1))
+      [ "$n" -ge 5 ] && break
+    fi
+    sleep 0.2
+  done
+  [ "$n" -ge 5 ] || fail "only $n changes seen"
+  stop_client "$A"; stop_client "$B"; stop_client "$O"
+  local all; all() { grep "^\[weather\] zone=" "$1" | grep -o "kind=[a-z]*" | tail -8 | tr '\n' ' '; }
+  [ "$(all "$D/b.log")" != "$(all "$D/c.log")" ] || fail "another world has the very same weather"
+  grep -hi "^\[weather\].*\(drizzle\|downpour\)" "$D"/[abc].log && fail "the world's code is in the log of the weather"
+  for l in a b c; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  return 0
 }
 
 stage_options() {
@@ -3561,7 +3954,7 @@ stage_options() {
   grep -q "\[input\] end" "$B" || fail "the check script did not finish"
   local L
   L=$(grep "\[options\] in effect" "$B")
-  for want in max_fps=60 ui_scale=1.50 integer=false filter=Nearest vsync=false large_font=true high_contrast=true captions=true reel=Toggle preset=Low lighting=Off particles=0.25 parallax=Simple ambient=false detail=false atmosphere=Off atmosphere_moves=false; do
+  for want in max_fps=60 ui_scale=1.50 integer=false filter=Nearest vsync=false large_font=true high_contrast=true captions=true reel=Toggle preset=Low lighting=Off particles=0.25 parallax=Simple ambient=false detail=false atmosphere=Off atmosphere_moves=false weather=Off; do
     [[ "$L" == *" $want"* ]] || fail "after the restart: $want not in effect: $L"
   done
   echo "$L" | grep -oE "deadzone=[0-9.]+ vibration=[0-9.]+" | awk -F'[= ]' '{ if ($2 >= 0.30 || $4 >= 0.60) exit 1 }' || fail "dead zone / vibration not changed: $L"
@@ -3614,6 +4007,7 @@ stage_speech() {
   heard "$A" "focus \| .*Hair, tab"
   heard "$B" "focus \| (.*\. )?Inventory, tab, selected"
   heard "$B" "focus \| .*(Weapon:|Empty slot|Draught)"
+  heard "$B" "focus \| Sort: Level, tab"
   heard "$B" "dialogue \| Wick Amberly: "
   heard "$B" "prompt \| talk to Wick Amberly: W key"
   heard "$B" "zone \| Lanternrest"
@@ -3662,7 +4056,7 @@ stage_access-options() {
   local L want
   L=$(grep "\[access\] in effect" "$B" | tail -1)
   # Every option of the table: what the presets set (the reset page's back at the defaults).
-  for want in contrast=On large_text=Large ui_scale=100% colorblind=Blue_/_orange outline_me=White outline_foes=Orange outline_hazards=Magenta dim=50% atmosphere=Off marker=On \
+  for want in contrast=On large_text=Large ui_scale=100% colorblind=Blue_/_orange outline_me=White outline_foes=Orange outline_hazards=Magenta dim=50% atmosphere=Off weather=Off marker=On \
     captions=All sound_cues=On mono=On plain_font=On notice_time=200% speech=On speech_rate=100% \
     hold_attack=On auto_run=On jump=Always_full aim=Tap_to_toggle ability_mod=Tap_to_toggle wheel=Tap_to_toggle revive_toggle=Tap_to_toggle reel=Tap_to_toggle \
     damage=50% hazards=50% timing=200% windups=150% aim_assist=Strong \
@@ -4677,7 +5071,7 @@ stage_host-online() {
   mv "$D/Ada.log" "$D/Ada1.log"; mv "$D/Bryn.log" "$D/Bryn1.log"
   W=$(grep -o "\[net\] welcome: .*world='h-[a-z0-9]*'" "$D/Ada1.log" | grep -o "'h-.*'")
   [ -n "$W" ] || fail "no world of our own"
-  N="--bot --fight --zone=rootwound --route= --hit-mul=3 --respawn=12"
+  N="--bot --stay --fight --zone=rootwound --route= --hit-mul=3 --respawn=12"
   friend Ada --host-online --host-code-file="$D/code2" $N; A=$FRIEND_PID
   friend Bryn --join-code-file="$D/code2" $N; B=$FRIEND_PID
   wait_log "$D/Bryn.log" "\[combat\] kill e=.* n=3" 400 || fail "no fight in the friend's world"
@@ -5060,6 +5454,11 @@ stage_panic-kept() {
   find "$D" -path "*characters_pk/ann.json" | grep -q . || fail "no character saved"
   URL="" gd --quit-after 900 -- --solo --bot --profile=pk2 --test-panic=9999,3 >"$D/solo.log" 2>&1
   grep -q "\[ui\] connect screen: Something went wrong" "$D/solo.log" || fail "solo: no way back to the menu"
+  # In the middle of photo mode: nothing of it stays, and the page that comes can be used.
+  URL="" gd --quit-after 3000 -- --solo --zone=hub --name=Ann --profile=pk3 --test-panic=9999,9999,3 --input-script="$ROOT/scripts/input/photo_panic.txt" >"$D/photo.log" 2>&1
+  grep -q "\[photo\] open" "$D/photo.log" && grep -q "\[ui\] connect screen: Something went wrong" "$D/photo.log" || fail "photo mode: no panic, or no way back"
+  grep "\[input\] state broken" "$D/photo.log" | grep -q "blank=false .*photo: none" || fail "photo mode: the input or the page stayed"
+  grep -q "\[ui-check\] photo_broken: 0 issue" "$D/photo.log" && grep -q "clickon 'Back': /root/Main/UiLayer" "$D/photo.log" || fail "photo mode: the page that came cannot be used"
 }
 
 stage_reconnect() {
@@ -6989,6 +7388,7 @@ for n, name in enumerate(["Ada", "Bo"]):
     c = {"name": name, "coins": 500, "bag": bag, "equipment": {"Weapon": {"def": 101}}}
     json.dump({"version": 5, "character": c}, open(f"{d}/{name.lower()}.json", "w"))
 done = re.findall(r'\bms\("(\w+)"', open(src).read())
+done += [f"row_paid/{m}" for m in done]
 stash = [{"def": 951, "count": 7}, {"def": 955, "count": 7}, {"def": 963}]
 json.dump({"version": 1, "account": {"stash": stash, "stash_coins": 700, "milestones": done}}, open(d + ".account.json", "w"))
 open(d + "/last.txt", "w").write("ada")

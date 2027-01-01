@@ -19,13 +19,14 @@ use godot::prelude::*;
 use super::Game;
 use super::selftest::SelfTest;
 use crate::logic::character::{Character, GEAR_LOOK_SLOTS, Look, item_for_look};
-use crate::logic::inventory::BAG_COLUMNS;
+use crate::logic::inventory::{BAG_COLUMNS, Show, SortBy, View};
 use crate::logic::items::{Item, ItemKind, equip_slot_name, equip_slot_tag, tooltip_with};
 use crate::logic::paperdoll::SKIN_TONES;
 use crate::logic::profiles::ProfileStore;
 use crate::logic::stats::{MAX_CRIT, Stat};
 use crate::nodes::appearance_rig::{AppearanceRig, variant_count};
 use crate::nodes::hands;
+use crate::nodes::long_list::{self, Jump, LongList};
 use crate::nodes::speech;
 use crate::nodes::theme::{self, SLOT_SIZE};
 
@@ -78,7 +79,9 @@ pub(super) enum Focus {
     Bag(usize),
     Equip(EquipSlot),
     Action(usize),
-    Sort,
+    /// Which kinds the bag shows, and its orders.
+    Show,
+    SortBy(SortBy),
     /// Skills tab: a skill in the list, a node of the open tree, the tree's buttons
     /// (0 = back to the list, 1 = respec).
     Skill(usize),
@@ -152,6 +155,39 @@ pub(super) struct Menu {
     pub(super) confirm_respec: bool,
     /// Companions tab.
     pub(super) comp: super::companions_tab::CompTab,
+    /// The bag's slots as the page shows them, or the Kit tab's relics in the bag: only the rows near
+    /// the view are built.
+    pub(super) long: Option<(LongList, Long)>,
+    pub(super) listed: Vec<usize>,
+    /// Where in `listed` the focus was last, and whether something was there: when that is gone,
+    /// the next thing takes the focus.
+    at: usize,
+    had: bool,
+    /// How far down the list was before it was built anew.
+    scrolled: i32,
+}
+
+/// What a page's long list is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Long {
+    Bag,
+    Relics,
+}
+
+impl Long {
+    pub(super) fn columns(self) -> usize {
+        match self {
+            Long::Bag => BAG_COLUMNS,
+            Long::Relics => 1,
+        }
+    }
+
+    fn focus(self, slot: usize) -> Focus {
+        match self {
+            Long::Bag => Focus::Bag(slot),
+            Long::Relics => Focus::KitBag(slot),
+        }
+    }
 }
 
 impl Menu {
@@ -249,6 +285,58 @@ fn spacer() -> Gd<Control> {
     c
 }
 
+/// The button of an order: the one in use has the arrow, down for its usual way and up for the other.
+pub(super) fn sort_button(view: View, by: SortBy) -> Gd<Button> {
+    let mut b = button(by.name());
+    speech::name(&mut b, &format!("Sort: {}", by.name()));
+    let on = view.sort == by;
+    theme::set_tab(&mut b, on);
+    b.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+    b.set_h_size_flags(SizeFlags::EXPAND_FILL);
+    if on {
+        if let Some(a) = theme::arrow(!view.back) {
+            b.set_button_icon(&a);
+            b.set_icon_alignment(godot::global::HorizontalAlignment::RIGHT);
+        }
+        speech::value(&mut b, by.says(view.back));
+    }
+    b
+}
+
+/// The button of the filter.
+pub(super) fn show_button(view: View, shown: usize, all: usize) -> Gd<Button> {
+    let mut b = button(&format!("Show: {}", view.show.name()));
+    b.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+    b.set_h_size_flags(SizeFlags::EXPAND_FILL);
+    speech::value(&mut b, &format!("shows {shown} of {all}"));
+    b
+}
+
+/// What the box says about these buttons (`None`: the filter's).
+pub(super) fn list_button_help(view: View, by: Option<SortBy>) -> String {
+    match by {
+        None => format!(
+            "Shows: {}. Each press is the next kind, with Ctrl or the ability modifier the one before.",
+            view.show.name()
+        ),
+        Some(by) if by == view.sort => {
+            let (now, then) = (by.says(view.back), by.says(!view.back));
+            format!("In order: {now}. Press again for {then}.")
+        }
+        Some(by) => format!("Puts them in order: {}.", by.says(false)),
+    }
+}
+
+/// "123 items", or how many of them the filter shows.
+pub(super) fn items_shown(view: View, shown: usize, all: usize) -> String {
+    let s = if all == 1 { "" } else { "s" };
+    if view.show == Show::All {
+        format!("{all} item{s}")
+    } else {
+        format!("{shown} of {all} item{s}")
+    }
+}
+
 fn slot_button(item: Option<&Item>, empty: &str) -> Gd<Button> {
     let mut b = Button::new_alloc();
     crate::nodes::ui::add_sounds(&b);
@@ -343,10 +431,11 @@ impl Game {
             || self.dressing_is_open()
     }
 
-    /// Solo play pauses the simulation while a menu is open; co-op never does.
+    /// Solo play pauses the simulation while a menu or photo mode is open; co-op never does.
     pub(super) fn sim_paused(&self) -> bool {
         self.dev_paused()
-            || self.menu_is_open() && self.session.as_ref().is_some_and(|s| s.net.is_none())
+            || (self.menu_is_open() || self.photo_is_open())
+                && self.session.as_ref().is_some_and(|s| s.net.is_none())
     }
 
     pub(super) fn open_menu(&mut self, tab: Tab) {
@@ -371,6 +460,11 @@ impl Game {
             skill_open: None,
             confirm_respec: false,
             comp: Default::default(),
+            long: None,
+            listed: Vec::new(),
+            at: 0,
+            had: false,
+            scrolled: 0,
         });
         self.menu_rebuild();
         self.quest_menu_event(tab);
@@ -406,6 +500,9 @@ impl Game {
             return;
         }
         self.story_menu_tick();
+        if self.photo_key() {
+            return;
+        }
         // The dressing room handles its own keys (`game/dressing.rs`).
         if self.dressing_is_open() {
             return;
@@ -486,6 +583,8 @@ impl Game {
                 let tab = Tab::ALL[(at + step) % Tab::ALL.len()];
                 crate::nodes::audio::play(crate::logic::audio::ev::UI_MOVE);
                 self.menu_set_tab(tab);
+            } else {
+                self.menu_long_tick();
             }
         } else if hands::just_pressed("inventory") {
             self.open_menu(Tab::Inventory);
@@ -529,7 +628,7 @@ impl Game {
             }
             m.confirm_destroy = false;
         }
-        self.save_character();
+        self.save_character_soon();
         if let Some(mut s) = self.session.take() {
             self.apply_character(&mut s);
             self.session = Some(s);
@@ -569,6 +668,8 @@ impl Game {
             m.confirm_destroy = false;
             m.focus = focus;
             m.comp = Default::default();
+            m.scrolled = 0;
+            m.long = None;
         }
         self.menu_rebuild();
         self.quest_menu_event(tab);
@@ -756,13 +857,166 @@ impl Game {
         true
     }
 
-    pub(super) fn act_sort(&mut self) {
-        self.character.bag.sort();
-        self.menu_message("Bag sorted");
+    /// The bag's button for the order `by`: merges stacks, too.
+    pub(super) fn act_sort(&mut self, by: SortBy) {
+        let mut view = crate::nodes::prefs::get().lists.bag;
+        view.press(by);
+        self.bag_sort(view);
+    }
+
+    pub(super) fn bag_sort(&mut self, view: View) {
+        crate::nodes::prefs::update(|s| s.lists.bag = view);
+        self.character.bag.sort(view);
+        self.menu_message(format!("Bag: {}", view.sort.says(view.back)));
         if let Some(m) = &mut self.rpg.menu {
-            m.focus = Focus::Sort;
+            m.focus = Focus::SortBy(view.sort);
+            m.scrolled = 0;
+            m.long = None;
         }
+        speech::rebuilt();
         self.after_change();
+    }
+
+    /// UI tour: the bag's page with this choice (not saved), newest first turned round.
+    pub(super) fn menu_tour_lists(&mut self, show: Show) {
+        crate::nodes::prefs::update_unsaved(|s| {
+            s.lists.bag = View {
+                sort: SortBy::Newest,
+                back: true,
+                show,
+            };
+        });
+    }
+
+    /// The bag's filter: the next kind.
+    fn act_show(&mut self) {
+        let back = long_list::backwards();
+        crate::nodes::prefs::update(|s| s.lists.bag.show = s.lists.bag.show.next(back));
+        crate::nodes::audio::play(crate::logic::audio::ev::UI_MOVE);
+        if let Some(m) = &mut self.rpg.menu {
+            m.focus = Focus::Show;
+            m.sel = None;
+            m.scrolled = 0;
+            m.long = None;
+        }
+        speech::rebuilt();
+        self.menu_rebuild();
+    }
+
+    /// The long list of the open page: builds what has come into view, and steps by pages.
+    fn menu_long_tick(&mut self) {
+        let Some(mut m) = self.rpg.menu.take() else {
+            return;
+        };
+        let mut to = None;
+        if let Some((mut l, what)) = m.long.take() {
+            let slot = match m.focus {
+                Focus::Bag(i) if what == Long::Bag => Some(i),
+                Focus::KitBag(i) if what == Long::Relics => Some(i),
+                _ => None,
+            };
+            let at = slot.and_then(|i| m.listed.iter().position(|x| *x == i));
+            let n = what.columns();
+            // (Under the mouse a slot is in `focus` without having the keyboard's.)
+            let keys = m.widgets.get(&m.focus).is_some_and(|w| w.has_focus());
+            if let (Some(at), Some(jump)) =
+                (at.filter(|_| keys && m.sel.is_none()), Jump::pressed())
+            {
+                let row = jump.from(at / n, m.listed.len().div_ceil(n), l.page());
+                to = Some((row * n + at % n).min(m.listed.len() - 1));
+                l.show(row);
+            }
+            let widgets = std::cell::RefCell::new(std::mem::take(&mut m.widgets));
+            let mut lost = None;
+            l.turn(
+                |r| self.long_row(what, &m.listed, r, &mut widgets.borrow_mut()),
+                |r| {
+                    for (c, i) in m.listed.iter().skip(r * n).take(n).enumerate() {
+                        if let Some(w) = widgets.borrow_mut().remove(&what.focus(*i))
+                            && w.has_focus()
+                        {
+                            lost = Some(r * n + c);
+                        }
+                    }
+                },
+            );
+            m.widgets = widgets.into_inner();
+            // The wheel has left the slot in focus behind: the nearest in view has it now.
+            if let Some(at) = lost.filter(|_| to.is_none()) {
+                to = Some((l.nearest(at / n) * n + at % n).min(m.listed.len() - 1));
+            }
+            if let Some(i) = to.and_then(|p| m.listed.get(p)) {
+                m.focus = what.focus(*i);
+                if let Some(w) = m.widgets.get_mut(&m.focus) {
+                    w.call_deferred("grab_focus", &[]);
+                }
+            }
+            m.long = Some((l, what));
+        }
+        self.rpg.menu = Some(m);
+    }
+
+    /// Row `r` of a long list, with its buttons in `widgets`.
+    fn long_row(
+        &self,
+        what: Long,
+        listed: &[usize],
+        r: usize,
+        widgets: &mut HashMap<Focus, Gd<Control>>,
+    ) -> Gd<Control> {
+        if what == Long::Relics {
+            let b = self.kit_relic_row(listed[r]);
+            widgets.insert(Focus::KitBag(listed[r]), b.clone().upcast());
+            return b.upcast();
+        }
+        let gd = self.to_gd();
+        let mut row = hbox(2);
+        for &i in listed.iter().skip(r * BAG_COLUMNS).take(BAG_COLUMNS) {
+            let it = self.character.bag.get(i);
+            let mut b = slot_button(it, "");
+            let said = match it {
+                Some(it) if it.count > 1 => format!("{} x{}", it.display_name(), it.count),
+                Some(it) => it.display_name(),
+                None => "Empty slot".to_owned(),
+            };
+            speech::name(&mut b, &said);
+            b.signals()
+                .pressed()
+                .connect_other(&gd, move |g: &mut Self| g.menu_select(Sel::Bag(i)));
+            self.connect_focus(&b, Focus::Bag(i));
+            row.add_child(&b);
+            widgets.insert(Focus::Bag(i), b.upcast());
+        }
+        row.upcast()
+    }
+
+    /// Puts the long list of the page into `list`; [`Self::menu_rebuild`] does the rest once it is in
+    /// the tree.
+    pub(super) fn long_start(
+        &self,
+        m: &mut Menu,
+        what: Long,
+        scroll: &Gd<godot::classes::ScrollContainer>,
+        list: &Gd<VBoxContainer>,
+    ) {
+        let n = what.columns();
+        let slot = match (m.focus, m.sel) {
+            (_, Some(Sel::Bag(i))) | (Focus::Bag(i) | Focus::KitBag(i), _) => Some(i),
+            _ => None,
+        };
+        let at = slot.and_then(|i| m.listed.iter().position(|x| *x == i));
+        let mut widgets = std::mem::take(&mut m.widgets);
+        let height = if what == Long::Bag { SLOT_SIZE } else { 20.0 };
+        let l = LongList::new(
+            scroll,
+            list,
+            m.listed.len().div_ceil(n),
+            (height, 2.0),
+            (at.map(|i| i / n), m.scrolled),
+            |r| self.long_row(what, &m.listed, r, &mut widgets),
+        );
+        m.widgets = widgets;
+        m.long = Some((l, what));
     }
 
     /// Cycles the active title through the account's unlocked titles (and none).
@@ -809,7 +1063,7 @@ impl Game {
                         .into_iter()
                         .map(|v| Some(Look::Part(v))),
                 );
-                let cur = c.wardrobe.get(&slot).copied();
+                let cur = c.look_on(slot);
                 let i = opts.iter().position(|o| *o == cur).unwrap_or(0) as i32;
                 let next = opts[(i + delta).rem_euclid(opts.len() as i32) as usize];
                 c.set_look(slot, next);
@@ -855,6 +1109,10 @@ impl Game {
             return;
         }
         m.focus = f;
+        if let Focus::Bag(i) | Focus::KitBag(i) = f {
+            m.at = m.listed.iter().position(|x| *x == i).unwrap_or(m.at);
+            m.had = self.character.bag.get(i).is_some();
+        }
         let lines = self.details_lines(f);
         if let Some(rt) = self.rpg.menu.as_mut().and_then(|m| m.details.as_mut()) {
             write_lines(rt, &lines);
@@ -883,7 +1141,14 @@ impl Game {
                     theme::dim(),
                 )],
             },
-            Focus::Sort => vec![("Merge stacks and order the bag".to_owned(), theme::dim())],
+            Focus::Show | Focus::SortBy(_) => {
+                let by = match f {
+                    Focus::SortBy(by) => Some(by),
+                    _ => None,
+                };
+                let view = crate::nodes::prefs::get().lists.bag;
+                vec![(list_button_help(view, by), theme::dim())]
+            }
             Focus::KitSlot(_) | Focus::KitLearned(_) | Focus::KitWorn(_) | Focus::KitBag(_) => {
                 self.kit_details(f)
             }
@@ -915,6 +1180,9 @@ impl Game {
         let Some(mut m) = self.rpg.menu.take() else {
             return;
         };
+        if let Some((l, _)) = m.long.take() {
+            m.scrolled = l.scrolled();
+        }
         m.root.queue_free();
         m.widgets.clear();
         m.details = None;
@@ -1035,6 +1303,16 @@ impl Game {
             layer.add_child(&root);
         }
         m.root = root;
+        let mut keys = String::new();
+        if let Some((l, _)) = &mut m.long {
+            l.placed(m.scrolled);
+            if l.scrolls() {
+                keys = crate::nodes::prefs::page_hint();
+            }
+        }
+        if !keys.is_empty() {
+            note.set_text(&format!("{msg}{keys}"));
+        }
 
         // Restore focus (deferred, see module docs) and fill the details box.
         let target = if m.widgets.contains_key(&m.focus) {
@@ -1116,42 +1394,62 @@ impl Game {
         body.add_child(&eq);
 
         // Bag.
+        let view = crate::nodes::prefs::get().lists.bag;
+        m.listed = c.bag.view(view);
+        let (shown, all) = (m.listed.len(), c.bag.used());
+        // What was in focus went (dropped, sold): what is in its place now.
+        if let Focus::Bag(i) = m.focus
+            && m.had
+            && c.bag.get(i).is_none()
+        {
+            m.at = m.at.min(shown.saturating_sub(1));
+            m.focus = m.listed.get(m.at).map_or(Focus::Show, |i| Focus::Bag(*i));
+        }
+        if view.show == Show::All {
+            m.listed
+                .extend((0..c.bag.len()).filter(|i| c.bag.get(*i).is_none()));
+        }
         let mut bag = vbox(3);
-        bag.add_child(&label(
-            &format!("Bag  {}/{}", c.bag.used(), c.bag.len()),
+        let mut row = hbox(6);
+        row.add_child(&label(
+            &format!("Bag  {}", items_shown(view, shown, all)),
             "HeaderLabel",
         ));
-        let mut grid = GridContainer::new_alloc();
-        grid.set_columns(BAG_COLUMNS as i32);
-        grid.add_theme_constant_override("h_separation", 2);
-        grid.add_theme_constant_override("v_separation", 2);
-        for i in 0..c.bag.len() {
-            let mut b = slot_button(c.bag.get(i), "");
-            let said = match c.bag.get(i) {
-                Some(it) if it.count > 1 => format!("{} x{}", it.display_name(), it.count),
-                Some(it) => it.display_name(),
-                None => format!("Empty slot {}", i + 1),
-            };
-            speech::name(&mut b, &said);
-            b.signals()
-                .pressed()
-                .connect_other(&gd, move |g: &mut Self| g.menu_select(Sel::Bag(i)));
-            self.connect_focus(&b, Focus::Bag(i));
-            grid.add_child(&b);
-            m.widgets.insert(Focus::Bag(i), b.upcast());
-        }
-        bag.add_child(&grid);
-        let mut row = hbox(6);
-        let sort = button("Sort");
-        sort.signals()
-            .pressed()
-            .connect_other(&gd, |g: &mut Self| g.act_sort());
-        row.add_child(&sort);
-        m.widgets.insert(Focus::Sort, sort.upcast());
+        row.add_child(&spacer());
         let mut coins = label(&format!("{} coins", c.coins), "");
         coins.add_theme_color_override("font_color", theme::COL_COIN);
         row.add_child(&coins);
         bag.add_child(&row);
+        let show = show_button(view, shown, all);
+        show.signals()
+            .pressed()
+            .connect_other(&gd, |g: &mut Self| g.act_show());
+        self.connect_focus(&show, Focus::Show);
+        bag.add_child(&show);
+        m.widgets.insert(Focus::Show, show.upcast());
+        let mut orders = GridContainer::new_alloc();
+        orders.set_columns(3);
+        orders.add_theme_constant_override("h_separation", 2);
+        orders.add_theme_constant_override("v_separation", 2);
+        for by in SortBy::ALL {
+            let b = sort_button(view, by);
+            b.signals()
+                .pressed()
+                .connect_other(&gd, move |g: &mut Self| g.act_sort(by));
+            self.connect_focus(&b, Focus::SortBy(by));
+            orders.add_child(&b);
+            m.widgets.insert(Focus::SortBy(by), b.upcast());
+        }
+        bag.add_child(&orders);
+        let mut list = vbox(2);
+        list.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        let width = BAG_COLUMNS as f32 * (SLOT_SIZE + 2.0) + 10.0;
+        let scroll = long_list::scroller(width, &list);
+        if m.listed.is_empty() {
+            list.add_child(&label("Nothing of this kind.", "DimLabel"));
+        }
+        self.long_start(m, Long::Bag, &scroll, &list);
+        bag.add_child(&scroll);
         body.add_child(&bag);
 
         // Details + actions.
@@ -1325,7 +1623,7 @@ impl Game {
                             item_for_look(slot, v).map_or_else(|| format!("#{v}"), str::to_owned)
                         })
                         .unwrap_or_else(|| "nothing".to_owned());
-                    match c.wardrobe.get(&slot) {
+                    match c.look_on(slot) {
                         None => format!("Gear: {what}"),
                         Some(Look::Hidden) => "Hidden".to_owned(),
                         Some(Look::Part(_)) => format!("Style: {what}"),

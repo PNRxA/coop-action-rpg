@@ -580,7 +580,6 @@ fn a_visit_to_an_older_game_costs_counters_and_nothing_else() {
     assert!(a.cosmetics.contains("item/headgear_56"));
     let mut b = through_an_old_game(&a);
     assert!(b.deeds.is_empty() && !b.dyes.contains("paprika"));
-    assert_eq!(b.stash.len(), a.stash.len(), "a marker is no stash row");
     assert!(due(&b), "the dyes and titles are missing");
     look(&mut b, &c, &w, &world);
     assert!(claim(&mut b, &mut c).is_empty(), "nothing is done twice");

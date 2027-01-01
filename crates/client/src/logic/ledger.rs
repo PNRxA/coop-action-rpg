@@ -12,7 +12,7 @@
 //! `AcctLog::last` says how far the account knows each character, `CharLog::last` how far the
 //! character itself is; the difference is what one of them still has to do.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use coop_protocol::Slot;
 use serde::{Deserialize, Serialize};
@@ -175,12 +175,18 @@ fn delta<'a>(
     after: impl Iterator<Item = &'a Item>,
 ) -> Delta {
     let mut all: Vec<(&Item, i64)> = Vec::new();
+    // (By kind: thousands of things would each be held against all the others.)
+    let mut by_def: HashMap<u16, Vec<usize>> = HashMap::new();
     let signed = before.map(|i| (i, -1)).chain(after.map(|i| (i, 1)));
     for (it, sign) in signed {
         let n = sign * i64::from(it.count);
-        match all.iter_mut().find(|(k, _)| alike(k, it)) {
-            Some((_, sum)) => *sum += n,
-            None => all.push((it, n)),
+        let same = by_def.entry(it.def).or_default();
+        match same.iter().find(|i| alike(all[**i].0, it)) {
+            Some(i) => all[*i].1 += n,
+            None => {
+                same.push(all.len());
+                all.push((it, n));
+            }
         }
     }
     let mut d = Delta::default();
@@ -371,7 +377,7 @@ fn on_account(a: &mut Account, m: &Move) -> Vec<String> {
         }
     }
     for it in &m.stash.add {
-        a.stash.add_beyond(it.clone());
+        let _ = a.stash.add(it.clone());
     }
     let short = add_coins(&mut a.stash_coins, m.vault);
     if short > 0 {
@@ -396,6 +402,7 @@ fn on_account(a: &mut Account, m: &Move) -> Vec<String> {
             "cosmetic" => (super::cosmetic_catalog::key_is_valid(id), &mut a.cosmetics),
             "milestone" => (
                 super::compendium::MILESTONES.iter().any(|m| m.id == id)
+                    || super::account::is_row_paid(id)
                     || super::deeds::read_marker(id).is_some(),
                 &mut a.milestones,
             ),
@@ -414,8 +421,7 @@ fn on_account(a: &mut Account, m: &Move) -> Vec<String> {
             .iter()
             .filter(|(s, v)| GEAR_LOOK_SLOTS.contains(s) && is_gear_look(*s, *v)),
     );
-    // (A milestone may have brought a row of slots.)
-    a.stash.ensure(a.stash_capacity());
+    a.stash.tidy();
     missing
 }
 
@@ -460,10 +466,9 @@ impl NotThere {
     }
 }
 
-/// The character's side of `m`; returns what it should have taken and was not there, and what
-/// found no room (it waits in `custody.owed`).
-fn on_character(c: &mut Character, m: &Move) -> (Vec<String>, Vec<String>) {
-    let (mut missing, mut waits) = (Vec::new(), Vec::new());
+/// The character's side of `m`; returns what it should have taken and was not there.
+fn on_character(c: &mut Character, m: &Move) -> Vec<String> {
+    let mut missing = Vec::new();
     for it in &m.bag.del {
         let mut left = take_like(c.bag.slots_mut(), it, it.count);
         // The older save may still wear it.
@@ -486,12 +491,10 @@ fn on_character(c: &mut Character, m: &Move) -> (Vec<String>, Vec<String>) {
             missing.push(some_of(it, left));
         }
     }
+    c.bag.tidy();
     for it in &m.bag.add {
         c.unlock_look(it);
-        if let Err(rest) = c.bag.add(it.clone()) {
-            waits.push(rest.label());
-            c.coop.custody.owed.push(rest);
-        }
+        let _ = c.bag.add(it.clone());
     }
     for u in &m.unlocks {
         if let Some(key) = u.strip_prefix("challenge:") {
@@ -508,7 +511,7 @@ fn on_character(c: &mut Character, m: &Move) -> (Vec<String>, Vec<String>) {
     if short > 0 {
         missing.push(format!("{short} coins"));
     }
-    (missing, waits)
+    missing
 }
 
 /// Whether the character has this very piece of gear.
@@ -708,7 +711,7 @@ fn characters_catch_up(a: &Account, chars: &mut [&mut Character], r: &mut Report
         r.chars.insert(i);
         // (Coins an older save still has in the toll box were back in the purse for these moves.)
         c.take_toll_back();
-        let (mut missing, mut waits, mut gap) = (Vec::new(), Vec::new(), false);
+        let (mut missing, mut gap) = (Vec::new(), false);
         let from = c.ledger.last;
         let moves = a.ledger.moves.iter();
         for m in moves.filter(|m| m.who == who && m.at > from) {
@@ -718,9 +721,7 @@ fn characters_catch_up(a: &Account, chars: &mut [&mut Character], r: &mut Report
                 // It went in and came out again: the older save still has it.
                 now.bag.add.retain(|it| !is_gear_held(c, it));
             }
-            let (no, full) = on_character(c, &now);
-            missing.extend(no);
-            waits.extend(full);
+            missing.extend(on_character(c, &now));
             r.log
                 .push(format!("{} catches up: {}", c.name, describe(m)));
             push(&mut c.ledger.moves, m.clone());
@@ -739,13 +740,6 @@ fn characters_catch_up(a: &Account, chars: &mut [&mut Character], r: &mut Report
             // (Mostly found after the last save and stored at once: then nothing is wrong.)
             r.log
                 .push(format!("{} did not have {}", c.name, missing.join(", ")));
-        }
-        if !waits.is_empty() {
-            r.loud.push(format!(
-                "{}'s bag is full: {} waits for room",
-                c.name,
-                waits.join(", ")
-            ));
         }
     }
 }

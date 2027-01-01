@@ -32,6 +32,7 @@ use crate::logic::audio::{
 use crate::logic::loot::Rng;
 use crate::logic::math::V2;
 use crate::logic::tuning::MusicTuning;
+use crate::logic::weather::Kind;
 
 pub const SETTINGS_PATH: &str = "user://settings.json";
 /// Name of the effect of the mono option.
@@ -102,6 +103,38 @@ pub fn biome(biome: &str) {
     with(|d| d.set_biome(biome));
 }
 
+/// The weather, told every frame: its loop swells with its strength over the biome's bed.
+pub fn weather(w: crate::logic::weather::Weather) {
+    with(|d| {
+        d.weather_goal =
+            crate::logic::audio::weather_event(w.kind).map(|e| (e, w.strength.clamp(0.0, 1.0)));
+    });
+}
+
+/// The loops of the weather that play, a bit for each kind (`Kind::ALL`), and whether they are as loud as they
+/// were told to be.
+pub fn weather_loops() -> (u8, bool) {
+    with(|d| {
+        let goal = d.weather_goal();
+        let bit = |e: &str| {
+            Kind::ALL
+                .iter()
+                .position(|k| crate::logic::audio::weather_event(*k) == Some(e))
+                .map_or(0, |i| 1u8 << i)
+        };
+        let far = |v: &WeatherVoice| {
+            let to = goal.filter(|g| g.0 == v.event).map_or(0.0, |g| g.1);
+            (v.level - to).abs() > 0.05
+        };
+        let missing = goal.is_some_and(|g| g.1 > 0.05 && !d.weather.iter().any(|v| v.event == g.0));
+        (
+            d.weather.iter().fold(0, |m, v| m | bit(v.event)),
+            !missing && !d.weather.iter().any(far),
+        )
+    })
+    .unwrap_or((0, true))
+}
+
 /// Where the listener (camera centre) is, for culling far-away world sounds.
 pub fn set_listener(pos: V2) {
     with(|d| d.listener = pos);
@@ -148,6 +181,14 @@ struct LoopVoice {
     local: bool,
 }
 
+/// A weather's loop: how loud it is authored, and how much of that it has now (0 to 1).
+struct WeatherVoice {
+    event: &'static str,
+    player: Gd<AudioStreamPlayer>,
+    volume_db: f32,
+    level: f32,
+}
+
 struct MusicFade {
     from: usize,
     progress: f32,
@@ -177,6 +218,8 @@ pub struct AudioDirector {
     ambience_in: Option<(f32, f32)>,
     /// Previous bed fading out (player, seconds into the fade, start dB).
     ambience_out: Option<(Gd<AudioStreamPlayer>, f32, f32)>,
+    weather_goal: Option<(&'static str, f32)>,
+    weather: Vec<WeatherVoice>,
     /// Current biome (music / ambience choice); empty = ruins.
     biome: String,
     /// Manifest name of the music playing (a biome change re-picks `Track::Explore`).
@@ -249,6 +292,7 @@ impl INode for AudioDirector {
         self.follow_mono();
         self.update_music(delta as f32);
         self.update_ambience(delta as f32);
+        self.update_weather(delta as f32);
         self.update_duck(delta as f32);
     }
 }
@@ -683,6 +727,62 @@ impl AudioDirector {
             l.player.queue_free();
             l.flat.queue_free();
         }
+        self.weather_goal = None;
+        for mut v in self.weather.drain(..) {
+            v.player.queue_free();
+        }
+    }
+
+    /// What was told last; nothing with the setting Off, also while the session stands still and tells
+    /// nothing new. (A photo has its own.)
+    fn weather_goal(&self) -> Option<(&'static str, f32)> {
+        let off = super::prefs::weather() == crate::logic::prefs::WeatherLevel::Off
+            && super::weather::picture().is_none();
+        self.weather_goal.filter(|_| !off)
+    }
+
+    /// The loops of the weather go towards what was told last; what is silent ends.
+    fn update_weather(&mut self, dt: f32) {
+        const FADE: f32 = 1.2;
+        if let Some((event, k)) = self.weather_goal()
+            && k > 0.0
+            && !self.shut_down
+            && !self.weather.iter().any(|v| v.event == event)
+        {
+            let Some((stream, mix)) = self.pick_stream(event) else {
+                self.weather_goal = None;
+                return;
+            };
+            let mut p = AudioStreamPlayer::new_alloc();
+            p.set_stream(&stream);
+            p.set_bus(mix.bus.name());
+            p.set_volume_db(-60.0);
+            self.base_mut().add_child(&p);
+            if !self.dry_run {
+                p.play();
+            }
+            *self.played.entry(event.to_owned()).or_default() += 1;
+            self.weather.push(WeatherVoice {
+                event,
+                player: p,
+                volume_db: mix.volume_db,
+                level: 0.0,
+            });
+        }
+        let goal = self.weather_goal();
+        self.weather.retain_mut(|v| {
+            let to = goal.filter(|g| g.0 == v.event).map_or(0.0, |g| g.1);
+            if v.level != to {
+                v.level += (to - v.level).clamp(-dt / FADE, dt / FADE);
+                let db = linear_to_db(v.level) + v.volume_db;
+                v.player.set_volume_db(db.max(-60.0));
+            }
+            let over = v.level <= 0.0 && to <= 0.0;
+            if over {
+                v.player.queue_free();
+            }
+            !over
+        });
     }
 
     fn set_ambience(&mut self, on: bool) {

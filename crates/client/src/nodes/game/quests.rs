@@ -98,6 +98,7 @@ impl NpcView {
         l.set_material(&crate::nodes::lighting::unshaded_material());
         l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         l.set_z_index(5);
+        l.set_visibility_layer(crate::nodes::display::part::NEVER);
         self.node.add_child(&l);
         let size = l.get_combined_minimum_size();
         l.set_size(size);
@@ -595,6 +596,8 @@ impl Game {
                 m.sprite.set_visible(false);
                 m.sprite
                     .set_material(&crate::nodes::lighting::unshaded_material());
+                m.sprite
+                    .set_visibility_layer(crate::nodes::display::part::NAMES);
                 node.add_child(&m.sprite);
             }
             let stall = def
@@ -1263,7 +1266,7 @@ impl Game {
                 self.quests_xp(s, &skill, x.rate("met"));
             }
         }
-        self.save_character();
+        self.save_character_soon();
         if t.open == Some(OpenScreen::Instruments) {
             self.music_open_shelf(s);
         }
@@ -1376,20 +1379,12 @@ impl Game {
         })
     }
 
-    /// Into the bag, or at the feet if it is full; `named`: something on screen said what it is.
+    /// Into the bag; `named`: something on screen said what it is.
     fn quests_give(&mut self, s: &mut Session, item: u16, n: u16, named: bool) {
         let it = Item::new(item, n.max(1));
         let name = it.display_name();
-        match self.character.add_item(it) {
-            Ok(()) if named => {}
-            Ok(()) => s.rpg.hud.push(&format!("Received {name}"), theme::good()),
-            Err(it) => {
-                let feet = s.player.bind().feet();
-                self.spawn_drops(s, feet, vec![crate::logic::loot::Drop::Item(it)], 0.1);
-                s.rpg
-                    .hud
-                    .push("Bag full - dropped at your feet", theme::bad());
-            }
+        if self.character.add_item(it).is_ok() && !named {
+            s.rpg.hud.push(&format!("Received {name}"), theme::good());
         }
     }
 
@@ -1538,6 +1533,7 @@ impl Game {
         let mut n = Node2D::new_alloc();
         n.set_position(Vector2::new(10.0, -40.0));
         n.set_z_index(6);
+        n.set_visibility_layer(crate::nodes::display::part::NAMES);
         n.add_child(&sp.sprite);
         r.add_child(&n);
         s.quests.talking.insert(from, n);

@@ -33,7 +33,7 @@ use crate::nodes::audio;
 use crate::nodes::camera::GameCamera;
 use crate::nodes::combat_hud::{CombatHud, PartyEntry};
 use crate::nodes::enemy::{Blow, EnemyNode};
-use crate::nodes::fx::{Dust, FxLayer};
+use crate::nodes::fx::{self, Dust, FxLayer};
 use crate::nodes::hands;
 use crate::nodes::player::{PlayerAvatar, TickOut};
 
@@ -79,6 +79,8 @@ pub(super) fn ensure_combat_actions() {
 
 /// `--down-after` waits this long (s) for an ally to be beside us.
 const DOWN_WAIT: f32 = 10.0;
+/// How much quieter than a kick in deep water a step on a wet floor is.
+const WET_STEP_DB: f32 = -9.0;
 
 /// Per-session combat state.
 pub(super) struct Combat {
@@ -398,6 +400,9 @@ impl Game {
         let (fps, frames) = (s.combat.run_fps, s.combat.run_frames);
         if s.combat.steps.update(running, dt, fps, frames, &[0, 3]) {
             audio::play(Self::footstep_event(s, feet));
+            if Self::rains_on_floor(s) {
+                audio::play_db(ev::WATER_KICK, WET_STEP_DB);
+            }
         }
         if out.wall_sliding {
             audio::set_loop("wall_slide_me", ev::WALL_SLIDE, Some(feet), true);
@@ -985,7 +990,10 @@ impl Game {
 
     /// After remote puppets: remote audio, life cycle, revive, camera, music, HUD, logging.
     pub(super) fn combat_post(&mut self, s: &mut Session, dt: f32) {
-        self.combat_remote_audio(s, dt);
+        {
+            let _by = fx::by_other(true);
+            self.combat_remote_audio(s, dt);
+        }
         self.combat_life(s, dt);
         self.combat_revive(s, dt);
 
@@ -1547,6 +1555,7 @@ impl Game {
         crit: bool,
         knock: V2,
     ) {
+        let _by = fx::by_other(true);
         let hs = s.combat.tuning.hitstop.clone();
         let stop = if crit { hs.crit } else { hs.hit };
         let Some(e) = s.enemies.get_mut(&eid) else {
@@ -1785,7 +1794,10 @@ impl Game {
                     s.player.bind_mut().revive_in_place(hp);
                     s.combat.reviving_me.clear();
                     let feet = s.player.bind().feet();
-                    s.combat.fx.bind_mut().revive(feet);
+                    {
+                        let _by = fx::by_other(false);
+                        s.combat.fx.bind_mut().revive(feet);
+                    }
                     audio::play(ev::HEAL);
                     s.send(coop_protocol::ClientMsg::Event(GameEvent::PlayerRevived {
                         by: from,

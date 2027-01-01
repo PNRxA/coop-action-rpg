@@ -39,6 +39,18 @@ use crate::logic::display::{self as layout, Layout, Piece, VIEW_H, VIEW_W};
 
 /// Visibility-layer bit of the play world (`world_root`): drawn by the world view only.
 pub const WORLD_VIS: u32 = 1 << 1;
+/// Bits of what a photo may leave out (`nodes/game/photo.rs`): the world view draws all of them, but for
+/// those its mask lacks meanwhile ([`set_mask`]). A node with one of them takes its children along.
+pub mod part {
+    /// Damage numbers, bubbles, what the developer tools draw: in no photo.
+    pub const NEVER: u32 = 1 << 2;
+    /// Names, health bars, quest marks, pings, the player's marker.
+    pub const NAMES: u32 = 1 << 3;
+    /// Other players, with all that hangs on them.
+    pub const OTHERS: u32 = 1 << 4;
+    /// The player's own companion.
+    pub const PET: u32 = 1 << 5;
+}
 /// Canvas layers of the display itself (below every game layer).
 const LAYER_BORDER: i32 = -101;
 const LAYER_WORLD: i32 = -100;
@@ -233,6 +245,35 @@ pub fn ui_scale() -> f32 {
 /// The world view, for the camera.
 pub fn world_viewport() -> Option<Gd<SubViewport>> {
     DISPLAY.with(|d| d.borrow().as_ref().and_then(|d| d.bind().sv.clone()))
+}
+
+/// The [`part`]s the world view leaves out (0: none).
+pub fn set_mask(without: u32) {
+    if let Some(mut sv) = world_viewport() {
+        sv.set_canvas_cull_mask(!without);
+    }
+}
+
+/// The other players and what is theirs are to be seen (a photo may be without them).
+pub fn shows_others() -> bool {
+    mask() & part::OTHERS == 0
+}
+
+pub fn mask() -> u32 {
+    world_viewport().map_or(0, |sv| !sv.get_canvas_cull_mask())
+}
+
+/// Shows `texture` (640x360) in place of the world view's own (`None`: that again).
+pub fn show_instead(texture: Option<Gd<godot::classes::Texture2D>>) {
+    DISPLAY.with(|d| {
+        let mut d = d.borrow_mut();
+        let Some(d) = d.as_mut() else { return };
+        let mut d = d.bind_mut();
+        let own = d.sv.as_ref().and_then(|sv| sv.get_texture());
+        if let (Some(tr), Some(t)) = (&mut d.world_rect, texture.or(own.map(|t| t.upcast()))) {
+            tr.set_texture(&t);
+        }
+    });
 }
 
 /// Marks `world_root` as the play world: drawn by the world view, not by the root.
@@ -668,7 +709,8 @@ impl Display {
         let tree = self.base().get_tree();
         let mut root = tree.get_root();
         // The root draws everything but the world, at the window's resolution.
-        root.set_canvas_cull_mask(!WORLD_VIS);
+        // (Companions place themselves: they hang on the canvas, not on `world_root`.)
+        root.set_canvas_cull_mask(!(WORLD_VIS | part::OTHERS | part::PET));
         let mut sv = SubViewport::new_alloc();
         sv.set_name("WorldView");
         sv.set_size(Vector2i::new(VIEW_W as i32, VIEW_H as i32));

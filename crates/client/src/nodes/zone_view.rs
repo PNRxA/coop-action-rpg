@@ -15,7 +15,7 @@ use godot::prelude::*;
 use super::layers;
 use super::sheet_sprite::texture;
 use crate::logic::autotile::{NEIGHBOURS, RunPiece, TileCatalog, cell_hash, neighbour_mask};
-use crate::logic::detail::{DetailInput, plan};
+use crate::logic::detail::{DetailInput, DetailPlan, plan};
 use crate::logic::zone::{Biome, Cell, ObjKind, ZoneDef};
 
 /// Draw order inside the world.
@@ -192,6 +192,33 @@ fn tile_layer(bt: &BiomeTiles, name: &str, z_index: i32, collision: bool) -> Gd<
     l
 }
 
+/// The material that lets the back wall go out softly.
+fn backwall_material(zone: &ZoneDef, p: &DetailPlan) -> Option<Gd<godot::classes::ShaderMaterial>> {
+    use godot::classes::{Image, ImageTexture, image::Format};
+    let (w, h) = (zone.width + 2 * MARGIN_X, zone.height + 2 * MARGIN_Y);
+    // (Rock is solid: read smoothly, the wall is so up to its edge.)
+    let mut bytes: Vec<u8> = (0..w * h * 4)
+        .map(|i| (i % (2 * w) / 2 - MARGIN_X, i / (2 * w) / 2 - MARGIN_Y))
+        .map(|(x, y)| if zone.looks_solid(x, y) { 255 } else { 0 })
+        .collect();
+    for (((x, y), _), quarters) in p.backwall.iter().zip(&p.fade) {
+        let (cx, cy) = (2 * (x + MARGIN_X), 2 * (y + MARGIN_Y));
+        for (i, q) in quarters.iter().enumerate() {
+            let (qx, qy) = (i as i32 % 2, i as i32 / 2);
+            bytes[((cy + qy) * 2 * w + cx + qx) as usize] = *q;
+        }
+    }
+    let bytes = PackedByteArray::from(bytes.as_slice());
+    let i = Image::create_from_data(2 * w, 2 * h, false, Format::R8, &bytes)?;
+    let t = ImageTexture::create_from_image(&i)?;
+    let mut m = super::fx::shader_material("res://shaders/backwall.gdshader");
+    let px = |x: i32, y: i32| Vector2::new(x as f32, y as f32) * crate::logic::zone::TILE;
+    m.set_shader_parameter("fade", &t.to_variant());
+    m.set_shader_parameter("from", &px(-MARGIN_X, -MARGIN_Y).to_variant());
+    m.set_shader_parameter("size", &px(w, h).to_variant());
+    Some(m)
+}
+
 /// The tile layers of a zone, added under `parent`. Returns the secret-wall layers (one per
 /// connected group of `hidden` cells) with their cells, for [`SecretWalls`].
 pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls {
@@ -266,6 +293,8 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls 
     let open = |x: i32, y: i32| {
         zone.view_cell(x, y) == Cell::Air && !zone.hidden(x, y) && zone.exit_at(x, y).is_none()
     };
+    // (The back wall goes on behind a ledge.)
+    let behind = |x: i32, y: i32| open(x, y) || zone.view_cell(x, y) == Cell::OneWay;
     // (`decor none` zones, like a lodging's room, get no floor accents either.)
     let floor_free = |x: i32, y: i32| {
         zone.auto_decor
@@ -286,7 +315,7 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls 
             x1: zone.width + MARGIN_X,
             y1: zone.height + MARGIN_Y,
             rock: &looks_solid,
-            open: &open,
+            open: &behind,
             floor_free: &floor_free,
             inlay_area: [0, 0, zone.width, zone.height],
         },
@@ -304,6 +333,9 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls 
     }
     for ((x, y), a) in &p.backwall {
         set(&mut backwall, *x, *y, *a);
+    }
+    if let Some(m) = backwall_material(zone, &p) {
+        backwall.set_material(&m);
     }
     for ((x, y), a) in &p.foreground {
         set(&mut front, *x, *y, *a);
@@ -354,6 +386,131 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls 
     secrets.detail = vec![shade, inlay, backwall, front];
     secrets.apply_detail();
     secrets
+}
+
+/// Draws the cells of `veil` as rock, for a photo (`logic/photo/veil.rs`), with the rock about them
+/// redrawn as it would be if they were: no edge and no lit rim tells where they are. Only what lies in
+/// `window` (cells: left, top, right, bottom). `before`: its place among the zone's nodes (the air has to
+/// come after it). The caller frees it.
+pub fn lay_veil(
+    zone: &ZoneDef,
+    parent: &mut Gd<Node2D>,
+    veil: &std::collections::HashSet<(i32, i32)>,
+    window: [i32; 4],
+    before: Option<i32>,
+) -> Option<Veil> {
+    /// How far into the rock its shading knows of open air.
+    const DEEP: i32 = 6;
+    let bt = biome_tiles(zone.biome)?;
+    let cat = &bt.catalog;
+    let rock = |x: i32, y: i32| zone.looks_solid(x, y) || veil.contains(&(x, y));
+    let [l, t, r, b] = window;
+    let inside = |(x, y): (i32, i32)| x >= l && y >= t && x < r && y < b;
+    let mut cells = std::collections::HashSet::new();
+    let near = |v: i32, d: i32| v - d..=v + d;
+    for &(x, y) in veil {
+        if x < l - DEEP || y < t - DEEP || x > r + DEEP || y > b + DEEP {
+            continue;
+        }
+        for c in near(y, DEEP).flat_map(|y| near(x, DEEP).map(move |x| (x, y))) {
+            if inside(c) && rock(c.0, c.1) {
+                cells.insert(c);
+            }
+        }
+    }
+    if cells.is_empty() {
+        return None;
+    }
+    let mut root = Node2D::new_alloc();
+    root.set_name("PhotoVeil");
+    // In front: the pocket with all that stands in it, the secret walls, which hang there as well, and the
+    // rock about them, for some of it stands out of the pocket. But where one can be, the rock stays behind.
+    let mut over = tile_layer(&bt, "Over", z::FOREGROUND, false);
+    let mut under = tile_layer(&bt, "Under", z::TERRAIN, false);
+    let front: std::collections::HashSet<_> = (cells.iter().copied())
+        .filter(|c| {
+            let open = |(x, y): (i32, i32)| !zone.looks_solid(x, y) && !veil.contains(&(x, y));
+            veil.contains(c)
+                || zone.hidden(c.0, c.1)
+                || !near(c.1, 2).any(|y| near(c.0, 2).any(|x| open((x, y))))
+        })
+        .collect();
+    let set = |layer: &mut Gd<TileMapLayer>, (x, y): (i32, i32), a: [i32; 2]| {
+        layer
+            .set_cell_ex(Vector2i::new(x, y))
+            .source_id(bt.source_id)
+            .atlas_coords(Vector2i::new(a[0], a[1]))
+            .done();
+    };
+    for c in &cells {
+        let mask = neighbour_mask(c.0, c.1, rock);
+        let t = cat.resolve(mask, cell_hash(zone.seed, c.0, c.1));
+        set(
+            if front.contains(c) {
+                &mut over
+            } else {
+                &mut under
+            },
+            *c,
+            t.atlas,
+        );
+    }
+    for layer in [&under, &over] {
+        root.add_child(layer);
+    }
+    if super::prefs::detail() {
+        let none = |_: i32, _: i32| false;
+        let p = plan(
+            &DetailInput {
+                seed: zone.seed,
+                x0: l - DEEP,
+                y0: t - DEEP,
+                x1: r + DEEP,
+                y1: b + DEEP,
+                rock: &rock,
+                open: &none,
+                floor_free: &none,
+                inlay_area: [0, 0, zone.width, zone.height],
+            },
+            &cat.details,
+        );
+        for (what, tone) in [(&p.shade, 1.0f32), (&p.inlay, 0.82)] {
+            let mut over = tile_layer(&bt, "OverDetail", z::FOREGROUND, false);
+            let mut under = tile_layer(&bt, "UnderDetail", z::TERRAIN_DETAIL, false);
+            for (c, a) in what.iter().filter(|(c, _)| cells.contains(c)) {
+                set(
+                    if front.contains(c) {
+                        &mut over
+                    } else {
+                        &mut under
+                    },
+                    *c,
+                    *a,
+                );
+            }
+            for mut layer in [under, over] {
+                layer.set_modulate(Color::from_rgb(tone, tone, tone));
+                root.add_child(&layer);
+            }
+        }
+    }
+    parent.add_child(&root);
+    if let Some(i) = before {
+        parent.move_child(&root, i);
+    }
+    // (The secret ones have the air over them already.)
+    let front = front.into_iter().filter(|c| !zone.hidden(c.0, c.1));
+    Some(Veil {
+        root,
+        front: front.collect(),
+    })
+}
+
+/// Rock over what a photo doesn't show ([`lay_veil`]).
+pub struct Veil {
+    pub root: Gd<Node2D>,
+    /// The cells of it that hang in front of everybody, where the air has to be laid over them.
+    pub front: Vec<(i32, i32)>,
 }
 
 /// Secret walls of a zone: each group turns see-through while the player is inside it (and
@@ -597,7 +754,14 @@ impl Backdrop {
     /// The region's air before the far scenery (`nodes/atmosphere.rs`); `time`: by its clock.
     pub fn set_haze(&mut self, haze: super::atmosphere::Haze, time: f32) {
         if haze != self.haze {
-            self.make_haze(haze);
+            let was = self.haze;
+            let same = was.shafts_go == haze.shafts_go && was.shimmer == haze.shimmer;
+            if same && was.amount > 0.0 && haze.amount > 0.0 {
+                self.haze = haze;
+                self.tune_haze();
+            } else {
+                self.make_haze(haze);
+            }
         }
         if haze.shimmer > 0.0 {
             for m in &mut self.far {
@@ -606,25 +770,32 @@ impl Backdrop {
         }
     }
 
+    /// Its tone and how much there is of it, on the layers that have it.
+    fn tune_haze(&mut self) {
+        let [r, g, b] = self.haze.tone;
+        // (Nearer things stand in less of it.)
+        let far = self.layers.iter().filter(|(_, scale, _)| *scale < 0.5);
+        for ((_, scale, _), m) in far.zip(&mut self.far) {
+            let k = if *scale < 0.3 { 1.0 } else { 0.6 };
+            m.set_shader_parameter("tone", &Vector3::new(r, g, b).to_variant());
+            m.set_shader_parameter("amount", &(self.haze.amount * k).to_variant());
+        }
+    }
+
     fn make_haze(&mut self, haze: super::atmosphere::Haze) {
         self.haze = haze;
         self.far.clear();
-        let (tone, amount) = (haze.tone, haze.amount);
-        for (s, scale, _) in self.layers.iter_mut().filter(|(_, scale, _)| *scale < 0.5) {
-            if amount <= 0.0 {
+        for (s, ..) in self.layers.iter_mut().filter(|(_, scale, _)| *scale < 0.5) {
+            if haze.amount <= 0.0 {
                 s.set_material(&super::lighting::unshaded_material());
                 continue;
             }
             let mut m = super::fx::shader_material("res://shaders/atmosphere_far.gdshader");
-            let tone = Vector3::new(tone[0], tone[1], tone[2]);
-            m.set_shader_parameter("tone", &tone.to_variant());
-            // (Nearer things stand in less of it.)
-            let k = if *scale < 0.3 { 1.0 } else { 0.6 };
-            m.set_shader_parameter("amount", &(amount * k).to_variant());
             m.set_shader_parameter("shimmer", &haze.shimmer.to_variant());
             s.set_material(&m);
             self.far.push(m);
         }
+        self.tune_haze();
         let shown = self.mode != Some(crate::logic::prefs::ParallaxMode::Simple) && !haze.shafts_go;
         for (s, _) in &mut self.shafts {
             s.set_visible(shown);

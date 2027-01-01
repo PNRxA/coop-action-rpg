@@ -700,20 +700,19 @@ mod tests {
         }
     }
 
-    /// A once-only reward without room anywhere waits in the save, and comes once.
+    /// What an older version still owes, since the bag had a limit there, comes at once and once.
     #[test]
-    fn what_found_no_room_is_owed_until_there_is_some() {
+    fn what_found_no_room_before_comes_now() {
         let relic = reward_of("tollbar")
             .unwrap()
             .item(5, &mut Rng::new(1))
             .unwrap();
         let mut c = Character::new("Full");
-        while c.bag.add(Item::new(301, 1)).is_ok() {}
+        for _ in 0..40 {
+            c.bag.add(Item::new(301, 1)).unwrap();
+        }
         c.minis_owed.push(relic.clone());
         let mut c = Character::from_json(&c.to_json()).unwrap();
-        assert!(c.take_owed().is_empty());
-        assert_eq!(c.minis_owed.len(), 1);
-        assert!(c.bag.take(0).is_some());
         assert_eq!(
             c.take_owed().iter().map(|i| i.def).collect::<Vec<_>>(),
             [relic.def]

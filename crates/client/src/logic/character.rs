@@ -69,7 +69,6 @@ pub enum EquipError {
     NotEquippable,
     /// Needs a skill (name) at a level (`Combat` for combat level).
     Requires(String, u16),
-    BagFull,
 }
 
 impl std::fmt::Display for EquipError {
@@ -78,7 +77,6 @@ impl std::fmt::Display for EquipError {
             EquipError::NoItem => write!(f, "nothing there"),
             EquipError::NotEquippable => write!(f, "can't equip that"),
             EquipError::Requires(what, l) => write!(f, "requires {what} {l}"),
-            EquipError::BagFull => write!(f, "bag is full"),
         }
     }
 }
@@ -142,8 +140,8 @@ pub struct Character {
     /// (older saves load with none).
     pub minis_beaten: BTreeMap<String, u32>,
     pub minis_met: BTreeSet<String>,
-    /// Once-only rewards that found no room in the bag; handed over as soon as there is
-    /// some ([`Character::take_owed`]). A defaulted field within save v5.
+    /// Once-only rewards that found no room while the bag had a limit (an older save); handed over
+    /// on the next tick ([`Character::take_owed`]). A defaulted field within save v5.
     pub minis_owed: Vec<Item>,
     /// Coins of ours in Old Tollbar's box: out of the purse, not lost. Saved with it, so a session that
     /// ends in the middle of the fight, however, costs nothing ([`Character::take_toll_back`]).
@@ -376,12 +374,11 @@ impl Character {
 
     /// Takes off worn relic `i` (back into the bag).
     pub fn remove_relic(&mut self, i: usize) -> Result<(), EquipError> {
-        let item = self.kit.relics.get(i).ok_or(EquipError::NoItem)?;
-        if !self.bag.can_fit(item) {
-            return Err(EquipError::BagFull);
+        if i >= self.kit.relics.len() {
+            return Err(EquipError::NoItem);
         }
         let item = self.kit.relics.remove(i);
-        self.bag.add(item).map_err(|_| EquipError::BagFull)
+        self.bag.add(item).map_err(|_| EquipError::NoItem)
     }
 
     /// Uses a Lorestone / movement unlock from bag slot `index` (consumed only if it taught
@@ -465,7 +462,7 @@ impl Character {
         n
     }
 
-    /// Puts what is owed ([`Self::minis_owed`]) into the bag as far as there is room; what went in.
+    /// Puts what is owed ([`Self::minis_owed`]) into the bag; what went in.
     pub fn take_owed(&mut self) -> Vec<Item> {
         let mut got = Vec::new();
         for it in std::mem::take(&mut self.minis_owed) {
@@ -506,19 +503,14 @@ impl Character {
         let item = self.bag.take(index).ok_or(EquipError::NoItem)?;
         self.unlock_look(&item);
         if let Some(old) = self.equipment.insert(slot, item) {
-            // The slot we just emptied is free, so this cannot fail.
             let _ = self.bag.put_at(index, old);
         }
         Ok(slot)
     }
 
     pub fn unequip(&mut self, slot: EquipSlot) -> Result<(), EquipError> {
-        let item = self.equipment.get(&slot).ok_or(EquipError::NoItem)?;
-        if !self.bag.can_fit(item) {
-            return Err(EquipError::BagFull);
-        }
         let item = self.equipment.remove(&slot).ok_or(EquipError::NoItem)?;
-        self.bag.add(item).map_err(|_| EquipError::BagFull)
+        self.bag.add(item).map_err(|_| EquipError::NoItem)
     }
 
     /// Consumes one potion from bag slot `index`, returning its effect.
@@ -600,6 +592,18 @@ impl Character {
         }
     }
 
+    /// The wardrobe's look for `slot`, if it shows now. One picked for another kind of weapon waits
+    /// until that kind is in the hand again: a blade's look never covers a bow.
+    pub fn look_on(&self, slot: Slot) -> Option<Look> {
+        let look = self.wardrobe.get(&slot).copied()?;
+        if let (Slot::Weapon, Look::Part(v), Some(class)) = (slot, look, self.wielded())
+            && super::cosmetic_catalog::weapon_variant_class(v) != Some(class)
+        {
+            return None;
+        }
+        Some(look)
+    }
+
     /// Appearance as other players see it: base look, then equipped items, then wardrobe.
     pub fn effective_appearance(&self) -> Appearance {
         let mut a = self.appearance.clone();
@@ -608,10 +612,11 @@ impl Character {
                 a.set(slot, Some(PartRef::new(variant, self.tint(slot))));
             }
         }
-        for (&slot, &look) in &self.wardrobe {
-            match look {
-                Look::Hidden => a.set(slot, None),
-                Look::Part(v) => a.set(slot, Some(PartRef::new(v, self.tint(slot)))),
+        for &slot in self.wardrobe.keys() {
+            match self.look_on(slot) {
+                Some(Look::Hidden) => a.set(slot, None),
+                Some(Look::Part(v)) => a.set(slot, Some(PartRef::new(v, self.tint(slot)))),
+                None => {}
             }
         }
         for (&slot, ext) in &self.dye_ext {
@@ -681,7 +686,7 @@ impl Character {
             }
         }
         // Kit: level unlocks, unknown entries dropped, relics beyond the slots back to the bag
-        // (kept worn if the bag is full, so nothing is ever lost).
+        // (kept worn if it won't have them, so nothing is ever lost).
         let granted = self.tree_bonuses().abilities;
         let slots = self.relic_slots();
         for it in self.kit.sanitize(&granted, slots) {
@@ -692,9 +697,13 @@ impl Character {
     }
 
     pub fn to_json(&self) -> String {
+        self.clone().into_json()
+    }
+
+    fn into_json(self) -> String {
         serde_json::to_string_pretty(&SaveFile {
             version: SAVE_VERSION,
-            character: self.clone(),
+            character: self,
         })
         .expect("character serialises")
     }
@@ -736,7 +745,8 @@ impl Character {
     /// [`Self::save_to`] on the background writer (`savefile::write_atomic_soon`): for
     /// frequent saves (kills, pickups); a later synchronous save or load waits for it.
     pub fn save_to_soon(&self, path: &Path) {
-        super::savefile::write_atomic_soon(path, self.to_json());
+        let me = self.clone();
+        super::savefile::write_atomic_soon(path, move || me.into_json());
     }
 
     /// Loads a save; a corrupt or empty file falls back to its `.bak` (the previous save).
@@ -1066,6 +1076,28 @@ mod tests {
                 crate::logic::cosmetic_catalog::weapon_variant_class(*v) == Some(class)
             })
         );
+    }
+
+    /// Reported by a player: a look picked for the first blade hid the training bow.
+    #[test]
+    fn a_look_for_one_kind_of_weapon_never_covers_another() {
+        let mut c = Character::new("Ada");
+        assert!(c.set_look(Slot::Weapon, Some(Look::Part(1))));
+        let blade = c.equipment[&EquipSlot::Weapon].clone();
+        for d in crate::logic::gift::rack() {
+            c.equipment.insert(EquipSlot::Weapon, Item::new(d.id, 1));
+            let shown = c.effective_appearance().get(Slot::Weapon).unwrap().id;
+            assert_eq!(Some((Slot::Weapon, shown)), d.visual, "{}", d.name);
+            assert_eq!(c.look_on(Slot::Weapon), None);
+        }
+        // Hidden stays hidden, whatever the kind.
+        c.set_look(Slot::Weapon, Some(Look::Hidden));
+        assert!(c.effective_appearance().get(Slot::Weapon).is_none());
+        // Back to a blade: its look is still picked.
+        c.set_look(Slot::Weapon, Some(Look::Part(1)));
+        c.equipment.insert(EquipSlot::Weapon, blade);
+        assert_eq!(c.look_on(Slot::Weapon), Some(Look::Part(1)));
+        assert_eq!(c.effective_appearance().get(Slot::Weapon).unwrap().id, 1);
     }
 
     #[test]

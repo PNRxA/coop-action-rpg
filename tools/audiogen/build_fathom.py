@@ -20,7 +20,7 @@ from build_minis import (ROOT, SFX, SR, band, cut, db, decay, drive, fade_in, fa
                          loudness, mix, ramp, raw, ship, speed, throb)
 
 MANIFEST = os.path.join(SFX, "manifest.json")
-D2 = 73.42      # the boss's theme is in D
+D2 = 73.42      # fits the boss's theme (A minor)
 
 
 def pitch_track(x, lo=55.0, hi=220.0):

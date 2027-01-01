@@ -1194,6 +1194,17 @@ impl ZoneProps {
         self.daylight.as_mut().is_some_and(|d| d.hears(id, word))
     }
 
+    /// All the water there is just now: from x, to x, its surface, its bed.
+    pub fn surfaces(&self, clock: f64, flood: f32) -> impl Iterator<Item = [f32; 4]> + '_ {
+        self.water
+            .iter()
+            .filter(move |w| w.tide.level(clock, flood) >= 1.0)
+            .map(move |w| {
+                let t = &w.tide;
+                [t.x, t.x + t.w, t.surface_y(clock, flood), t.floor_y]
+            })
+    }
+
     /// Does this zone have any water? (Nothing to look up otherwise.)
     pub fn has_water(&self) -> bool {
         !self.water.is_empty()

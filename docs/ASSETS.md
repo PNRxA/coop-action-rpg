@@ -272,6 +272,10 @@ fall back to the table above. Names must match the table.
   - `frame_<biome>.png` (640x200): two dark masses of 320x200, left the one for the upper left corner of
     the view, right the one for the upper right; gone 280 px along the top and 180 px down the side.
   - `ash.png`: three 8x8 frames of a tumbling flake. `dust.png`: the same cells, wisps of fluff that sink (the Eaves).
+  - `weather.png` (`redraw/atmosphere_weather.py`; 48x108, cells of 12x12, four frames a row; grey, the game tints it): three clumps of
+    spores, two flakes of ash, two slivers of glass (much smaller than a pickup), a torn leaf, and plain
+    white, from which single pixels are drawn: one texture is one draw call.
+  - `weather_far.png` (256x256, wraps both ways; data): what falls far behind the rock. R rain, G flakes and specks, B slivers.
   - `insects.png`: four 8x8 frames of a moth (wings up, half, down, half).
   - `lamps.png` (32x224): cells of 16x32, column 0 hanging (anchor top middle, flame 14 px below it),
     column 1 standing (foot at the bottom middle, flame 20 px above it); rows ruins, crystal, foundry,
@@ -567,13 +571,16 @@ biome `mini_<biome>_swing` / `_fall` and `rare_<biome>_act` / `_fall`, and `mini
 Old Fathom ([OLD_FATHOM.md](OLD_FATHOM.md); 34 files in `enemies/`, 33 events; 459 ElevenLabs credits; measured with `measure.py`
 and spectrograms, not auditioned; layered by `tools/audiogen/build_fathom.py`): `fathom_*` for the giant, its winches and the
 Low Lamp, `ravel_hop` / `ravel_undone` / `ravel_idle`. `fathom_winch` is a loop of 1.2 s (`edit/loop_mode=2`), `fathom_drum` has two takes.
-Its theme `boss_fathom` (`Track::Fathom`) is composed and synthesised in code, by `tools/audiogen/fathom_theme.py`.
+Its theme `boss_fathom` (`Track::Fathom`) is an ElevenLabs track like the others (2,500 credits), a loop of 56 bars cut from one take, chosen by ear from three.
 The Eaves ([EAVES.md](EAVES.md); 60 files, 58 events, and two pieces of music; 1,285 ElevenLabs credits, 939 of them the boss's theme; measured with `measure.py` and
 spectrograms, not auditioned; built by `tools/audiogen/build_eaves.py`): `world/` `light_on`, `light_going`, `lamp_*`, `ambience_eaves_loop`; `player/`
 `footstep_wood` (3); `enemies/` the six foes, `keeper_*` (the Caretaker), the mini-bosses and rare foes as above, and
 `bellpull_rung`, `housemartlet_drop`, `halfpast_tock`. The manifest's `when` says what moment each is for and when its blow falls
 (`keeper_sweep` 0.70 s, `keeper_beat` 0.85 s, `keeper_shake` 0.50 s, `keeper_clean` 0.55 s, `douser_drop` 0.55 s). Music `boss_caretaker` (generated) and
 `exploration_eaves` (composed and synthesised in code, `tools/audiogen/eaves_theme.py`).
+The weather ([WEATHER_AND_PHOTOS.md](WEATHER_AND_PHOTOS.md); 6 loops in `world/`; 1,869 ElevenLabs credits; layered by
+`tools/audiogen/build_weather.py`, measured with `measure.py`, not auditioned): `weather_rain`, `weather_ash`, `weather_glass`,
+`weather_draught`, `weather_mist`, `weather_spores`, over the bed of the region and as loud as the weather is strong (`loop=true`).
 The director picks music and ambience by the zone's
 biome (`audio::biome`), crossfading both; footsteps follow the surface under the player (town
 paving in the hub, planks/grating on one-way platforms, else the biome's ground). The `Audio` autoload reads the SFX manifest at startup and

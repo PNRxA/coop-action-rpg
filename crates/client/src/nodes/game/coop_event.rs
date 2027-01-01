@@ -547,7 +547,7 @@ impl Game {
                     .coop
                     .events
                     .remember(key(&s.coop.wev.cfg, slot), mine);
-                self.save_character();
+                self.save_character_soon();
             }
         }
         // Tracker panel, beacon, results.
@@ -626,7 +626,7 @@ impl Game {
                 // Saved, so a crash or a dropped connection resumes from here.
                 if self.character.coop.events.contribution(k) != a.mine {
                     self.character.coop.events.remember(k, a.mine);
-                    self.save_character();
+                    self.save_character_soon();
                 }
             }
             if let Some(a) = s
@@ -1280,7 +1280,7 @@ impl Game {
         if events.current.is_none() {
             events.current = old.mine;
         }
-        self.save_character();
+        self.save_character_soon();
         godot_print!("[event] dev event over: the schedule is back");
     }
 
@@ -1322,7 +1322,7 @@ impl Game {
         let Some(r) = reward else {
             godot_print!("[event] no reward (took no part)");
             Self::wev_results_show(s, kind, progress, mine, None, "");
-            self.save_character();
+            self.save_character_soon();
             return;
         };
         self.character.earn(r.coins);
@@ -1384,6 +1384,6 @@ impl Game {
             crate::logic::audio::ev::EVENT_FAIL
         });
         self.sync_character(s);
-        self.save_character();
+        self.save_character_soon();
     }
 }

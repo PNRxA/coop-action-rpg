@@ -1,0 +1,174 @@
+# Smoke stage "photo-coop": photo mode in a shared world, which goes on. The developer console (open over
+# it) and the stage bring about what closes it.
+waitfor Bravo (Combat
+wait 3.0
+state start
+key H
+wait 0.8
+waitfor The world keeps running!
+check photo_coop
+shot open
+key Down
+key Down
+key Down
+key Down
+key Right
+key Right
+wait 0.3
+clickon Others
+key Right
+wait 1.5
+state others-hidden
+shot others
+clickon Companion
+key Right
+wait 1.0
+log every key
+# Each key that is bound to anything, held as for a wheel where there is one: nothing of the game hears it.
+# (Escape and H leave; a unit test in logic/input_script.rs looks that none is missing.)
+key Space
+key Z
+key J
+key X
+key L
+key F
+key K
+key C
+key Shift
+key Q
+key E
+key G
+key T
+key 1
+key 2
+key 3
+key R
+key Enter
+key V
+key P
+key I
+key Tab
+key M
+key N
+key Y
+key U
+key B
+key W
+key S
+key A
+key D
+key Up
+key Down
+key Left
+key Right
+key 4
+key 5
+key 6
+key 7
+key 8
+key 9
+key 0
+key T 0.7
+key Q
+key G 0.7
+key E 0.3
+down T               # and with one of them still down it is left
+wait 0.3
+state all-keys
+log every key was pressed
+key Escape
+wait 0.1
+up T
+wait 0.15
+state let-go
+key D 0.3
+state at-once
+key A 0.3
+wait 0.5
+state left
+key H
+wait 0.8
+down D               # running on out of it
+wait 0.3
+key Escape
+wait 0.4
+up D
+state ran-on
+key A 0.4
+wait 0.4
+log a hit
+key H
+wait 0.8
+key F2
+wait 0.3
+type hurt 5
+key Enter
+wait 0.4
+key F2
+wait 0.4
+state after-hit
+key D 0.3
+state walks
+key A 0.3
+wait 7.0
+log a question
+key H
+wait 0.5
+state waits-for-it
+log ask now
+waitfor asks you
+wait 0.6
+state after-question
+key K 1.2            # no
+wait 1.0
+log another zone
+key H
+wait 0.8
+key F2
+wait 0.3
+type tp rootwound
+key Enter
+wait 0.4
+key F2
+wait 3.0
+state after-zone
+key F2
+wait 0.3
+type tp hub
+key Enter
+wait 0.4
+key F2
+wait 4.0
+log down
+key H
+wait 0.8
+key F2
+wait 0.3
+type die
+key Enter
+wait 0.6
+type revive
+key Enter
+wait 0.4
+key F2
+wait 8.0
+state after-fall
+log the server goes
+key H
+wait 0.8
+state last-time
+log now
+wait 3.0
+waitfor Playing offline
+wait 0.5
+state after-loss
+key D 0.3
+state walks-alone
+wait 1.0
+key H                # alone now: the world stands still
+wait 0.6
+state alone
+key Escape
+wait 0.4
+log done
+quit

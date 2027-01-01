@@ -85,6 +85,7 @@ pub mod own_hits;
 pub mod paperdoll;
 pub mod party;
 pub mod perf;
+pub mod photo;
 pub mod pickups;
 pub mod pilot;
 pub mod plausible;
@@ -119,4 +120,5 @@ mod walked_rooms;
 pub mod warned;
 #[cfg(test)]
 mod way_out;
+pub mod weather;
 pub mod world_page;

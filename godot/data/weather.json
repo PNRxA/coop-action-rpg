@@ -1,0 +1,30 @@
+{
+  "_doc": "The weather underground (docs/WEATHER_AND_PHOTOS.md). `slot`: how long one lasts, `turn`: how long it takes to come and to go (seconds). The mixes: how often a region, or a zone of its own mind, has which kind; regions not named have `default`. `kinds`: what each does to the air of its region at full strength; what isn't named stays (`Push` in logic/weather.rs).",
+  "slot": 300,
+  "turn": 6,
+  "default": {"clear": 4, "mist": 3, "draught": 2},
+  "biomes": {
+    "ruins": {"clear": 3, "rain": 3, "spores": 3, "mist": 2},
+    "crystal": {"clear": 3, "glass": 4, "mist": 2, "rain": 1},
+    "foundry": {"clear": 3, "ash": 4, "draught": 2},
+    "gale": {"clear": 3, "draught": 4, "mist": 2},
+    "tide": {"clear": 3, "rain": 3, "mist": 3, "spores": 1},
+    "dusk": {"clear": 3, "mist": 3, "glass": 2, "draught": 2},
+    "eaves": {"clear": 4, "draught": 4, "mist": 2}
+  },
+  "zones": {
+    "hub": {"clear": 4, "rain": 2, "mist": 2, "spores": 1},
+    "ivy_cistern": {"clear": 2, "rain": 4, "mist": 2},
+    "echo_pools": {"clear": 3, "rain": 3, "glass": 3},
+    "ember_vault": {"clear": 3, "ash": 4, "mist": 2},
+    "cinder_lift": {"clear": 3, "draught": 4, "ash": 2}
+  },
+  "kinds": {
+    "rain": {"hush": 0, "shade": 0.08, "haze": 0.04, "mist": 0.1, "ground": 0.12, "banks": 0.05, "low": [0.93, 0.98, 1.08], "high": [0.94, 0.98, 1.06], "sat": 0.86, "tone": [0.92, 1.0, 1.12], "drift": 0.6, "sheet": 0.5},
+    "spores": {"hush": 0.02, "haze": 0.05, "mist": 0.08, "ground": 0.1, "low": [0.96, 1.08, 0.9], "high": [1.0, 1.08, 0.84], "sat": 1.12, "tone": [0.98, 1.16, 0.8], "sheet": 0.45},
+    "ash": {"hush": 0.04, "shade": 0.06, "haze": 0.05, "mist": 0.03, "ground": 0.04, "banks": 0.1, "low": [1.0, 0.95, 0.9], "high": [0.94, 0.9, 0.86], "sat": 0.7, "tone": [1.12, 1.0, 0.88], "drift": 0.5, "sheet": 0.45},
+    "mist": {"haze": 0, "mist": 0.36, "ground": 0.22, "banks": 0.36, "hush": 0, "low": [0.96, 0.99, 1.05], "high": [0.96, 0.99, 1.02], "sat": 0.95, "tone": [1.12, 1.14, 1.14], "drift": 4.0},
+    "glass": {"light": 0.2, "shade": 0.03, "hush": 0.04, "haze": 0.04, "banks": 0.08, "low": [0.93, 0.98, 1.08], "high": [0.94, 0.98, 1.06], "sat": 1.12, "tone": [1.0, 1.08, 1.2], "sheet": 0.45},
+    "draught": {"haze": 0, "hush": 0, "mist": 0, "ground": 0, "streaks": 0.64, "low": [0.99, 0.99, 0.98], "high": [0.95, 0.96, 0.95], "sat": 0.96, "tone": [1.02, 0.98, 0.94], "drift": 9.0, "lean": 6.0}
+  }
+}

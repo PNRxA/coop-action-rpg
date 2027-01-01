@@ -31,6 +31,7 @@ use super::menus::{Focus, Tab};
 use super::station::Screen;
 use crate::logic::access::Group;
 use crate::logic::companion::{Bond, bond};
+use crate::logic::inventory::{Show, SortBy};
 use crate::logic::items::Item;
 use crate::logic::online::{self, DevTools, Line, Removal, Route, Row, Trip, Trouble};
 use crate::logic::stats::WeaponClass;
@@ -45,6 +46,8 @@ pub(crate) struct Fake {
     pub boss_top: bool,
     /// The real bag while a step shows a made-up one.
     pub bag: Option<crate::logic::inventory::Inventory>,
+    /// The real stash, likewise.
+    pub stash: Option<crate::logic::account::Stash>,
     /// The real weapon while the ranged and magic steps wield theirs.
     pub weapon: Option<Option<crate::logic::items::Item>>,
     /// A made-up Lantern Trial tracker is on screen (the trial tick leaves it alone).
@@ -132,6 +135,25 @@ fn with_session(g: &mut Game, f: impl FnOnce(&mut Game, &mut super::Session)) {
     }
 }
 
+/// The layouts for the right hand and the right half of a gamepad, or the player's own again.
+fn one_hand(on: bool) {
+    use crate::logic::bindings::Layout;
+    if on {
+        crate::nodes::prefs::update_unsaved(|s| {
+            let was = (s.controls.clone(), s.access.ability_mod);
+            fake(|f| {
+                f.controls.get_or_insert(was);
+            });
+            Layout::RightHand.apply(&mut s.controls);
+            Layout::RightPad.apply(&mut s.controls);
+        });
+    } else if let Some((controls, tap)) = fake(|f| f.controls.take()) {
+        crate::nodes::prefs::update_unsaved(|s| {
+            (s.controls, s.access.ability_mod) = (controls, tap);
+        });
+    }
+}
+
 fn close_all(g: &mut Game) {
     if crate::nodes::prefs::captions() {
         crate::nodes::prefs::update(|s| s.access.captions = false);
@@ -152,7 +174,12 @@ fn close_all(g: &mut Game) {
     g.dev_close();
     // (Closing a station saves the account: the real one.)
     companions_back(g);
+    if let Some(stash) = fake(|f| f.stash.take()) {
+        g.account().stash = stash;
+    }
     music_back(g);
+    g.photo_tour_end();
+    one_hand(false);
     g.close_menu();
     g.close_station();
     g.close_pause();
@@ -340,7 +367,11 @@ fn companions_made_up(g: &mut Game, some: bool) {
 /// Made-up companions, challenges, deeds or music are shown: nothing may be saved now.
 pub(crate) fn made_up() -> bool {
     fake(|f| {
-        f.companions.is_some() || f.challenges.is_some() || f.deeds.is_some() || f.music.is_some()
+        f.companions.is_some()
+            || f.challenges.is_some()
+            || f.deeds.is_some()
+            || f.music.is_some()
+            || f.stash.is_some()
     })
 }
 
@@ -562,7 +593,26 @@ fn ranged_tree(g: &mut Game, class: WeaponClass) {
     };
     g.act_open_tree(&def.id);
     let longest = (0..def.tree.len()).max_by_key(|i| def.tree[*i].name.len());
-    g.menu_focus(super::menus::Focus::Node(longest.unwrap_or(0)));
+    g.menu_focus(Focus::Node(longest.unwrap_or(0)));
+}
+
+/// The bag with three hundred stacks more, or (`over`) the real one again.
+fn many_things(g: &mut Game, over: bool) {
+    if over {
+        if let Some(bag) = fake(|f| f.bag.take()) {
+            g.character.bag = bag;
+        }
+        crate::nodes::prefs::update_unsaved(|s| s.lists = Default::default());
+        return;
+    }
+    let real = g.character.bag.clone();
+    super::bag_test::fill(
+        &mut g.character.bag,
+        300,
+        &mut crate::logic::loot::Rng::new(7),
+    );
+    fake(|f| f.bag = Some(real));
+    g.menu_tour_lists(Show::All);
 }
 
 /// A bag of 24 stacks for the trade window: gear with the longest names, every rarity, stacks.
@@ -641,6 +691,7 @@ fn needs(name: &str) -> &'static [&'static str] {
         }
         n if n.contains("duel_") => &["hud_hub", "duel_menu"],
         "pause_settings" => &["hud_hub", "pause_menu"],
+        "photo_away" => &["hud_hub", "photo_page"],
         n if n.starts_with("pause_help_") => &["hud_hub", "pause_help"],
         // (The second one also closes it.)
         "social_inspect" => &["hud_hub", "social_inspect_done"],
@@ -972,7 +1023,19 @@ fn steps() -> Vec<Step> {
             close_all(g);
             g.open_menu(Tab::Inventory);
         }),
-        ("menu_character", 20, |g| g.menu_set_tab(Tab::Character)),
+        // Very much in the bag, the choice of kinds with the longest name, an order turned round.
+        ("menu_inventory_many", 20, |g| {
+            many_things(g, false);
+            g.menu_focus(Focus::SortBy(SortBy::Newest));
+        }),
+        ("menu_inventory_foods", 20, |g| {
+            g.menu_tour_lists(Show::Food);
+            g.menu_focus(Focus::Show);
+        }),
+        ("menu_character", 20, |g| {
+            many_things(g, true);
+            g.menu_set_tab(Tab::Character);
+        }),
         ("menu_quests", 20, |g| g.menu_set_tab(Tab::Quests)),
         ("menu_skills", 20, |g| g.menu_set_tab(Tab::Skills)),
         ("menu_skill_tree", 20, |g| {
@@ -1053,8 +1116,28 @@ fn steps() -> Vec<Step> {
             close_all(g);
             g.open_station_here(Screen::Stash);
         }),
+        // Three hundred stacks to take out.
+        ("station_stash_withdraw", 30, |g| {
+            close_all(g);
+            let mut much = crate::logic::account::Stash::default();
+            let mut rng = crate::logic::loot::Rng::new(9);
+            super::bag_test::fill(&mut much, 300, &mut rng);
+            let real = std::mem::replace(&mut g.account().stash, much);
+            fake(|f| f.stash = Some(real));
+            g.open_station_here(Screen::Stash);
+            g.station_tour_focus(1, "x99");
+            g.station_tour_choose();
+        }),
+        ("station_stash_many", 30, |g| {
+            close_all(g);
+            g.open_station_here(Screen::Stash);
+            many_things(g, false);
+            g.station_tour_focus(0, "(L)");
+            g.station_tour_choose();
+        }),
         ("station_rack", 30, |g| {
             close_all(g);
+            many_things(g, true);
             g.open_station_here(Screen::Rack);
         }),
         ("station_rack_bow", 20, |g| g.station_tour_focus(0, "Bow")),
@@ -1105,6 +1188,11 @@ fn steps() -> Vec<Step> {
         ("station_chest", 30, |g| {
             close_all(g);
             g.market_tour(Screen::Chest, 0, true, true);
+        }),
+        ("station_chest_many", 30, |g| {
+            close_all(g);
+            g.market_tour(Screen::Chest, 0, true, false);
+            g.chest_tour_many(200);
         }),
         ("station_chest_gift", 30, |g| {
             close_all(g);
@@ -1432,6 +1520,18 @@ fn steps() -> Vec<Step> {
             close_all(g);
             fake(|f| (f.online, f.dusk) = (true, true));
             g.open_pause();
+        }),
+        ("photo_page", 40, |g| {
+            close_all(g);
+            g.photo_tour(false, false);
+        }),
+        // The page put away: its keys alone.
+        ("photo_away", 20, |g| g.photo_tour(true, false)),
+        // One hand: one set of directions for the page and for the camera; online.
+        ("photo_one_hand", 40, |g| {
+            close_all(g);
+            one_hand(true);
+            g.photo_tour(false, true);
         }),
         ("pause_help", 30, |g| {
             close_all(g);
@@ -1773,10 +1873,10 @@ fn steps() -> Vec<Step> {
                 });
             }
             g.open_menu(Tab::Inventory);
-            g.menu_focus(super::menus::Focus::Bag(at.unwrap_or(0)));
+            g.menu_focus(Focus::Bag(at.unwrap_or(0)));
         }),
         ("menu_ranged_worn", 20, |g| {
-            g.menu_focus(super::menus::Focus::Equip(EquipSlot::Weapon))
+            g.menu_focus(Focus::Equip(EquipSlot::Weapon))
         }),
         ("menu_ranged_character", 20, |g| {
             g.menu_set_tab(Tab::Character)
@@ -1784,7 +1884,7 @@ fn steps() -> Vec<Step> {
         ("menu_ranged_skills", 20, |g| {
             g.menu_set_tab(Tab::Skills);
             let last = crate::logic::skills::data::skills().skills.len() - 1;
-            g.menu_focus(super::menus::Focus::Skill(last));
+            g.menu_focus(Focus::Skill(last));
         }),
         ("menu_ranged_tree_bow", 20, |g| {
             ranged_tree(g, WeaponClass::Bow)
@@ -1900,10 +2000,10 @@ fn steps() -> Vec<Step> {
             });
             let at = at.map_or(0, |(i, _)| i);
             g.open_menu(Tab::Inventory);
-            g.menu_focus(super::menus::Focus::Bag(at));
+            g.menu_focus(Focus::Bag(at));
         }),
         ("menu_magic_worn", 20, |g| {
-            g.menu_focus(super::menus::Focus::Equip(EquipSlot::Weapon))
+            g.menu_focus(Focus::Equip(EquipSlot::Weapon))
         }),
         ("menu_magic_character", 20, |g| {
             g.menu_set_tab(Tab::Character)
@@ -1973,7 +2073,7 @@ fn steps() -> Vec<Step> {
             let at = g.character.bag.iter().find(|(_, it)| it.def == 1712);
             let at = at.map_or(0, |(i, _)| i);
             g.open_menu(Tab::Inventory);
-            g.menu_focus(super::menus::Focus::Bag(at));
+            g.menu_focus(Focus::Bag(at));
         }),
         ("magic_done", 10, |g| {
             close_all(g);

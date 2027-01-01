@@ -5,7 +5,7 @@
 #
 #   scripts/perf.sh                       # every headless scene, 3 runs each, median table
 #   scripts/perf.sh hub-idle combat-solo  # chosen scenes (or groups: headless, windowed, net, budget,
-#                                         # presets = the graphics presets' scenes)
+#                                         # presets = the graphics presets' scenes, weather = the hub and a fight in each)
 #   scripts/perf.sh --reps=5 --out=DIR    # runs per scene, where JSON + logs go
 #   scripts/perf.sh --check budget        # fail if a scene breaks scripts/perf-budgets.txt
 #   scripts/perf.sh --list
@@ -54,6 +54,18 @@ sounding|headless budget|3000|3000|--solo --bot --fight --zone=windbreak_gallery
 zone-hop|headless budget|1400|60|--solo --bot --route= --invulnerable --exit-tour
 lodge-full|headless budget|1200|420|--solo --zone=hub --lodge-decorate=full
 w-hub-idle|windowed|900|180|--solo --zone=hub --bot --route=
+w-weather-clear|windowed weather|900|180|--solo --zone=hub --bot --route= --weather=clear
+w-weather-rain|windowed weather|900|180|--solo --zone=hub --bot --route= --weather=rain
+w-weather-spores|windowed weather|900|180|--solo --zone=hub --bot --route= --weather=spores
+w-weather-ash|windowed weather|900|180|--solo --zone=hub --bot --route= --weather=ash
+w-weather-mist|windowed weather|900|180|--solo --zone=hub --bot --route= --weather=mist
+w-weather-glass|windowed weather|900|180|--solo --zone=hub --bot --route= --weather=glass
+w-weather-draught|windowed weather|900|180|--solo --zone=hub --bot --route= --weather=draught
+w-combat-weather-clear|windowed weather|900|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --weather=clear
+w-combat-weather-rain|windowed weather|900|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --weather=rain
+w-combat-weather-mist|windowed weather|900|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --weather=mist
+w-combat-weather-draught|windowed weather|900|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --weather=draught
+combat-weather|headless budget weather|2400|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --weather=rain --weather-slot=5
 w-hub-crowd30|windowed|900|30|--solo --zone=hub --bot --route= --cosmetics-test=crowd=30,pets
 w-combat-solo|windowed|900|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable
 w-boss1|windowed|900|420|--solo --bot --fight --zone=shardcrown_arena --hit-mul=25 --invulnerable
@@ -78,7 +90,7 @@ w-hub-idle-medium|windowed presets|900|180|--solo --zone=hub --bot --route= --gr
 w-combat-solo-low|windowed presets|900|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --graphics=low
 w-combat-solo-medium|windowed presets|900|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --graphics=medium
 "
-GROUPS_ALL="headless windowed net budget presets all"
+GROUPS_ALL="headless windowed net budget presets weather all"
 
 scene_names() { echo "$SCENES" | awk -F'|' 'NF>3{print $1}'; }
 field() { echo "$SCENES" | awk -F'|' -v s="$1" -v f="$2" '$1==s{print $f}'; }
@@ -148,6 +160,8 @@ run_godot() { # mode dir log args... (the same foes roll elite in every run; `ti
   local mode="$1" d="$2" log="$3"; shift 3
   local xdg="$d/xdg"
   mkdir -p "$xdg/data" "$xdg/config" "$xdg/cache"
+  # (Still and clear, unless a scene is about the weather.)
+  case " $* " in *" --weather="*) ;; *) set -- "$@" --weather=clear ;; esac
   if [ "$mode" = windowed ]; then
     XDG_DATA_HOME="$xdg/data" XDG_CONFIG_HOME="$xdg/config" XDG_CACHE_HOME="$xdg/cache" \
       timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --audio-driver Dummy \

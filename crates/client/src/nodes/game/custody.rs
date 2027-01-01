@@ -27,15 +27,12 @@ use crate::net::Greeting;
 /// How often unanswered requests are sent again on a standing connection. (Normally the answer
 /// takes milliseconds; the server ignores what it already has.)
 const AGAIN_SECS: f32 = 20.0;
-/// Deliveries kept until there is room. (The server has at most 64 on their way to a character.)
-/// What is over that comes again with the next join.
-const MAX_WAITING: usize = 256;
 /// Places looked into at once whose contents are kept. (The server lets us watch 8.)
 const MAX_SHELVES: usize = 16;
 /// How long after the server's disk works again we ask again.
 const AGAIN_SOON: f32 = 1.0;
-/// How often parcels and deliveries that found no room are tried again.
-const ROOM_SECS: f32 = 3.0;
+/// How often we look for parcels to fetch, and for deliveries still to be confirmed.
+const FETCH_SECS: f32 = 3.0;
 
 /// The server's store as this session knows it.
 #[derive(Default)]
@@ -50,9 +47,6 @@ pub(super) struct StoreSession {
     pub shelves: BTreeMap<Place, Vec<Held>>,
     /// The last world page asked for.
     pub page: Option<WorldPage>,
-    /// Deliveries the bag had no room for.
-    waiting: Vec<Delivery>,
-    told_no_room: bool,
     told_strange: bool,
     /// Parcels that can't be right and went back to their sender.
     /// (Of the world proven for this session, like all in here: a new welcome starts afresh.)
@@ -62,7 +56,7 @@ pub(super) struct StoreSession {
     /// One of them is a trade's goods.
     traded: bool,
     again_t: f32,
-    room_t: f32,
+    fetch_t: f32,
 }
 
 impl StoreSession {
@@ -346,11 +340,6 @@ impl Game {
         let got = custody::receive(&mut self.character, &s.store.here(), &d);
         let id = d.id;
         match &got {
-            Receive::NoRoom => {
-                Self::store_wait(s, d);
-                self.store_no_room(s);
-                return;
-            }
             // Not taken and not confirmed: it stays at the server, whole.
             Receive::Strange => {
                 godot_print!(
@@ -358,7 +347,6 @@ impl Game {
                     d.tag,
                     d.from_name
                 );
-                s.store.waiting.retain(|w| w.id != id);
                 self.store_strange(s);
                 return;
             }
@@ -376,7 +364,6 @@ impl Game {
             Receive::Again => {}
             Receive::Unproven => return,
         }
-        s.store.waiting.retain(|w| w.id != id);
         s.store.confirms.add(id);
         s.store.traded |= d.tag == custody::TRADE_TAG;
     }
@@ -399,29 +386,12 @@ impl Game {
         s.send(ClientMsg::StoreConfirm { ids });
     }
 
-    /// Keeps a delivery to try again soon.
-    fn store_wait(s: &mut Session, d: Delivery) {
-        let waiting = &mut s.store.waiting;
-        if waiting.len() < MAX_WAITING && !waiting.iter().any(|w| w.id == d.id) {
-            waiting.push(d);
-        }
-    }
-
     /// Something for us can't be right (`logic/plausible.rs`): said once, however much there is.
     fn store_strange(&mut self, s: &mut Session) {
         if !std::mem::replace(&mut s.store.told_strange, true) {
             self.market_tell(
                 s,
                 "Something left for you here can't be real: it goes back".into(),
-            );
-        }
-    }
-
-    fn store_no_room(&mut self, s: &mut Session) {
-        if !std::mem::replace(&mut s.store.told_no_room, true) {
-            self.market_tell(
-                s,
-                "Something is waiting for you: make room in your bag".into(),
             );
         }
     }
@@ -433,7 +403,6 @@ impl Game {
             return;
         }
         let shelf = s.store.shelves.get(&me).map_or(&[][..], Vec::as_slice);
-        let behind = !s.store.waiting.is_empty();
         let here = s.store.here();
         if let Some((held, to)) = custody::to_send_back(
             &self.character,
@@ -451,16 +420,10 @@ impl Game {
             }
             return;
         }
-        let held = match custody::next_parcel(&self.character, &here, shelf, behind) {
+        let held = match custody::next_parcel(&self.character, &here, shelf) {
             Fetch::Take(held) => held,
-            Fetch::NoRoom => return self.store_no_room(s),
-            nothing => {
-                s.store.told_no_room &= behind;
-                if nothing == Fetch::Strange {
-                    self.store_strange(s);
-                }
-                return;
-            }
+            Fetch::Strange => return self.store_strange(s),
+            Fetch::Nothing => return,
         };
         if let Err(e) = self.store_ask(s, &[], 0, StoreOp::Take { from: me, held }) {
             godot_print!("[store] can't fetch a parcel: {e}");
@@ -468,9 +431,9 @@ impl Game {
     }
 
     pub(super) fn store_tick(&mut self, s: &mut Session, dt: f32) {
-        s.store.room_t -= dt;
-        if s.store.room_t <= 0.0 {
-            s.store.room_t = ROOM_SECS;
+        s.store.fetch_t -= dt;
+        if s.store.fetch_t <= 0.0 {
+            s.store.fetch_t = FETCH_SECS;
             if !self.character.coop.custody.owed.is_empty()
                 && custody::settle_owed(&mut self.character)
             {
@@ -478,9 +441,6 @@ impl Game {
             }
             // (Those that couldn't be saved.)
             s.store.confirms.again();
-            for d in std::mem::take(&mut s.store.waiting) {
-                self.store_deliver(s, d);
-            }
             self.store_fetch(s);
         }
         let mine = &self.character.coop.custody;
@@ -496,8 +456,7 @@ impl Game {
 
     // -- Hooks ------------------------------------------------------------------------------
 
-    /// A request has its final answer (saved). If refused, `give` is back in the bag (or owed
-    /// until there is room).
+    /// A request has its final answer (saved). If refused, `give` is back in the bag.
     fn store_answered(&mut self, s: &mut Session, op: &StoreOp, give: &Goods, a: &StoreAnswer) {
         self.market_answered(s, op, a);
         match (op, a) {
@@ -510,7 +469,7 @@ impl Game {
             (StoreOp::Put { .. }, StoreAnswer::Refused(_)) => {
                 s.toast("The server had no place for it: it is back in your bag");
             }
-            // The sender has no room for it, or isn't known any more. No game would take it (nor
+            // The sender's letter box is full, or isn't known any more. No game would take it (nor
             // send it), so it goes.
             (StoreOp::Move { from, held, .. }, StoreAnswer::Refused(why))
                 if *from == Place::Player(s.store.who)

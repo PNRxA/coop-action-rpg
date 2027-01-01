@@ -23,6 +23,8 @@ wait 0.15
 pad 12
 wait 0.15
 pad 12
+wait 0.15
+pad 12
 wait 0.2
 pad 14
 wait 0.2

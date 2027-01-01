@@ -9,6 +9,7 @@
 mod access_page;
 mod answer;
 mod assist;
+mod bag_test;
 mod broken;
 mod combat;
 mod companions;
@@ -67,6 +68,8 @@ mod named_gear_page;
 mod named_page;
 mod online;
 mod pause;
+mod photo;
+mod photo_page;
 mod pilot;
 mod pilot_mini;
 mod pilot_ranged;
@@ -94,6 +97,7 @@ mod trade_window;
 mod travel;
 mod trials;
 mod ui_tour;
+mod weather;
 mod world_page;
 
 use std::collections::BTreeMap;
@@ -112,6 +116,7 @@ use godot::prelude::*;
 
 use super::appearance_rig::{AppearanceRig, variant_count};
 use super::enemy::EnemyNode;
+use super::fx;
 use super::now_secs;
 use super::player::PlayerAvatar;
 use super::remote_player::RemotePlayer;
@@ -288,6 +293,8 @@ pub struct Game {
     cos: cosmetics_play::CosPlay,
     /// `--contrast-shots` (see `game/contrast.rs`).
     contrast: contrast::ContrastTour,
+    /// Another weather than the zone's own, for this run.
+    weather: weather::Wanted,
     /// `--foe-physics` (see `game/foe_physics.rs`).
     foe_physics: Option<foe_physics::FoePhysics>,
     /// `--ui-tour`: every screen, checked and captured (see `game/ui_tour.rs`).
@@ -304,6 +311,8 @@ pub struct Game {
     /// Daily and weekly challenges (see `game/challenges.rs`).
     chal: challenges::ChalState,
     deeds: deeds::DeedState,
+    /// Photo mode (see `game/photo.rs`).
+    photo: photo::PhotoState,
 }
 
 #[godot_api]
@@ -428,7 +437,9 @@ impl INode for Game {
 
     fn exit_tree(&mut self) {
         self.challenges_quit();
+        self.photo_quit();
         if let Some(mut s) = self.session.take() {
+            self.photo_close(&mut s, crate::logic::photo::Why::Ended);
             self.duel_broken(&mut s);
             self.giant_leaves(&mut s);
             // (What a mini-boss still holds of ours comes back before we save.)
@@ -964,6 +975,7 @@ impl Game {
         self.joining_tick();
         self.dressing_tick(delta as f32);
         self.companions_tab_tick(delta as f32);
+        self.photo_frame(delta as f32);
         self.menu_hotkeys();
         self.challenges_frame(delta);
         self.deeds_frame(delta);
@@ -983,7 +995,10 @@ impl Game {
         let t0 = godot::classes::Time::singleton().get_ticks_usec();
         let ticked = self.tick_safely(&mut s, |g, s| {
             let still = g.contrast_tick(s);
-            !quit && (paused || still || g.tick_session(s, delta as f32))
+            let goes_on = !quit && (paused || still || g.tick_session(s, delta as f32));
+            g.photo_mode_tick(s, delta as f32, paused || still);
+            g.weather_frame(s, paused);
+            goes_on
         });
         let Some(keep) = ticked else {
             return self.session_broke(s);
@@ -1037,7 +1052,8 @@ impl Game {
                 || self.dress.is_some()
                 // Lodging windows and edit mode (the edit panel sits where the quick bar is).
                 || s.lodging.captures_input()
-                || s.coop.trade.window_open();
+                || s.coop.trade.window_open()
+                || self.photo.is_open();
             s.rpg.hud.set_visible(!covered);
             s.coop.wev.set_covered(covered);
             s.trials.set_covered(covered);
@@ -1178,7 +1194,7 @@ impl Game {
                 ));
             }
         }
-        text.push_str(&format!("\nBag {}/{}", c.bag.used(), c.bag.len()));
+        text.push_str(&format!("\nItems {}", c.bag.used()));
         if let Some(l) = &mut self.creator_info {
             l.set_text(&text);
         }
@@ -1495,7 +1511,7 @@ impl Game {
             let hc = t.get_color("font_color", "DimLabel") == super::theme::HC_DIM;
             let dz = godot::classes::InputMap::singleton().action_get_deadzone("move_left");
             godot_print!(
-                "[options] in effect: max_fps={} ui_scale={:.2} integer={} filter={} vsync={} large_font={} high_contrast={} captions={} reel={:?} deadzone={:.2} vibration={:.2} preset={:?} lighting={:?} particles={:.2} parallax={:?} ambient={} detail={} atmosphere={:?} atmosphere_moves={}",
+                "[options] in effect: max_fps={} ui_scale={:.2} integer={} filter={} vsync={} large_font={} high_contrast={} captions={} reel={:?} deadzone={:.2} vibration={:.2} preset={:?} lighting={:?} particles={:.2} parallax={:?} ambient={} detail={} atmosphere={:?} atmosphere_moves={} weather={:?}",
                 godot::classes::Engine::singleton().get_max_fps(),
                 l.ui_scale,
                 all.video.pixel_perfect,
@@ -1514,7 +1530,8 @@ impl Game {
                 p::ambient(),
                 p::detail(),
                 p::atmosphere(),
-                p::atmosphere_moves()
+                p::atmosphere_moves(),
+                p::weather()
             );
             godot_print!(
                 "[access] in effect: {}",
@@ -1533,6 +1550,7 @@ impl Game {
     }
 
     fn end_session(&mut self, mut s: Session) {
+        self.photo_close(&mut s, crate::logic::photo::Why::Ended);
         self.duel_broken(&mut s);
         self.giant_leaves(&mut s);
         if let Some(mut c) = self.captions.take() {
@@ -2087,7 +2105,10 @@ impl Game {
             ServerMsg::EntityStates { states } => {
                 self.zone_states(s, &states, now, false);
             }
-            ServerMsg::Event { from, event } => self.handle_event(s, from, event),
+            ServerMsg::Event { from, event } => {
+                let _by = fx::by_other(from != PlayerId::ZONE);
+                self.handle_event(s, from, event);
+            }
             ServerMsg::ZoneWelcome(zw) => {
                 self.on_zone_welcome(s, zw, now);
                 s.social.resend_profile();

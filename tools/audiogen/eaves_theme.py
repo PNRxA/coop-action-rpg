@@ -9,7 +9,7 @@ with a bowed saw under it and the one chord of G minor (8), the saw sings and th
 (8), and four bars that thin out, in which a clock ticks and stops.
 
 Toy piano, saw, cloth and clock are synthesised here; the strings behind them, the ring everything is
-mixed into (so that the end runs into the start) and the room are fathom_theme.py's.
+mixed into (so that the end runs into the start) and the room are ring_kit.py's.
 
 Numpy with fixed seeds: the same samples each time. Needs ffmpeg.
 """
@@ -18,9 +18,9 @@ import json, os, sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import fathom_theme as F  # noqa: E402
+import ring_kit as F  # noqa: E402
 import measure as M  # noqa: E402
-from fathom_theme import body, envelope, eq, hz, midi  # noqa: E402
+from ring_kit import body, envelope, eq, hz, midi  # noqa: E402
 
 SR = M.SR
 OUT = os.path.join(M.AUDIO, "music", "exploration_eaves.ogg")

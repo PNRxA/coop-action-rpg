@@ -608,8 +608,13 @@ pub struct Lighting {
     pub(super) seen: Vec<V2>,
     pub(super) walls: Vec<f32>,
     pub(super) whole: bool,
+    /// The weather, and the water it falls on (from x, to x, its surface, its bed).
+    pub(super) sky: super::weather::Sky,
+    pub(super) waters: Vec<[f32; 4]>,
     /// Test hook `--contrast-shots`: lights that burn on though whoever carried them is taken away.
     pub(super) left: Vec<Source>,
+    /// A photo shows these cells as rock (`logic/photo/veil.rs`): no light from in there.
+    pub(super) veil: Option<std::rc::Rc<std::collections::HashSet<(i32, i32)>>>,
 }
 
 /// The lights go out, and come back, over this long (no flash).
@@ -679,7 +684,10 @@ impl Lighting {
             seen: Vec::new(),
             walls: Vec::new(),
             left: Vec::new(),
+            veil: None,
             whole: false,
+            sky: Default::default(),
+            waters: Vec::new(),
         }
     }
 
@@ -769,8 +777,9 @@ impl Lighting {
         self.clear.clear();
         self.seen.clear();
         self.walls.clear();
+        self.waters.clear();
         let Some(air) = &mut self.air else { return };
-        air.sync(self.whole);
+        air.sync(self.whole, self.sky);
         for (at, tone) in air.lamps() {
             let mut s = Source::new(at, tone, 0.78, LightSize::Medium).flicker(0.05);
             s.facet = true;
@@ -888,6 +897,10 @@ impl Lighting {
                 let k = self.dimmed(DARK_FLAT);
                 self.canvas.set_color(Color::from_rgb(k, k, k));
             }
+            if self.sky.picture {
+                self.glows.clear();
+                self.breathe(view, dt);
+            }
             return;
         }
         self.dip = (self.dip - dt / 1.4).max(0.0);
@@ -926,6 +939,11 @@ impl Lighting {
             let r = s.size.radius();
             let d = s.pos - view;
             if d.x.abs() > hw + r || d.y.abs() > hh + r {
+                continue;
+            }
+            if let Some(v) = &self.veil
+                && crate::logic::photo::veil::hides(v, super::lv(s.pos))
+            {
                 continue;
             }
             let key = f32::from(s.tier) * 1.0e7 + d.length_squared();
@@ -1041,6 +1059,8 @@ impl Lighting {
                 clear: &self.clear,
                 seen: &self.seen,
                 walls: &self.walls,
+                sky: self.sky,
+                waters: &self.waters,
             });
         }
     }
@@ -1050,6 +1070,39 @@ impl Lighting {
         if let Some(a) = &mut self.air {
             a.set_walls(walls);
         }
+    }
+
+    /// A photo shows the cells of `veil` as rock: no light from in there, and the air as it is in rock.
+    /// `walls`: the zone's secret ones, and the cells drawn in front. `None`: the zone is as it is again.
+    pub fn set_veil(
+        &mut self,
+        zone: &ZoneDef,
+        walls: Vec<Vec<(i32, i32)>>,
+        veil: Option<std::rc::Rc<std::collections::HashSet<(i32, i32)>>>,
+    ) {
+        if self.veil.is_none() && veil.is_none() {
+            return;
+        }
+        if let Some(a) = &mut self.air {
+            let zone = match &veil {
+                Some(v) => zone.with_rock(v),
+                None => zone.clone(),
+            };
+            a.set_zone(zone, walls);
+        }
+        self.veil = veil;
+    }
+
+    /// How much of the weather is drawn (without a window: would be).
+    pub fn weather_shown(&self) -> super::weather::Show {
+        self.air
+            .as_ref()
+            .map_or(self.sky.show, super::atmosphere::Air::shown)
+    }
+
+    /// Where the air's node is among the zone's, if there is air.
+    pub fn air_place(&self) -> Option<i32> {
+        self.air.as_ref().map(super::atmosphere::Air::place)
     }
 
     /// How the far scenery looks through the air, and the air's clock.

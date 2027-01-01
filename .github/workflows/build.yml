@@ -40,6 +40,12 @@ on:
         description: Publish this version as a release, if everything succeeds (only from main)
         type: boolean
         default: false
+      notes:
+        description: >-
+          What's new, for the top of the release page (Markdown; \n starts a new line).
+          Empty: what CHANGELOG.md says about this version
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -79,6 +85,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_PUBLISH: ${{ inputs.publish }}
+          INPUT_NOTES: ${{ inputs.notes }}
         run: python3 scripts/release.py plan
 
   tests:
@@ -429,6 +436,8 @@ jobs:
           skip-decompress: true
 
       - name: Check them, show the release notes
+        env:
+          INPUT_NOTES: ${{ inputs.notes }}
         run: python3 scripts/release.py packages packages
 
   release:
@@ -450,6 +459,7 @@ jobs:
       - name: Create the release with its files (a pushed tag's existing release gets them added)
         env:
           GH_TOKEN: ${{ github.token }}
+          INPUT_NOTES: ${{ inputs.notes }}
         run: python3 scripts/release.py publish packages
 
   # macOS, on tags and manual runs only. No job above may need one of these.

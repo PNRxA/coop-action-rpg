@@ -598,11 +598,6 @@ impl Game {
             .iter()
             .filter(|p| p.body.delay <= 0.0 && p.body.grounded && !p.body.magnetised)
             .filter(|p| !p.discarded)
-            // (With a full bag it would bring the same thing for ever.)
-            .filter(|p| match &p.drop {
-                crate::logic::loot::Drop::Item(it) => self.character.bag.can_fit(it),
-                _ => true,
-            })
             .map(|p| p.body.pos)
             .collect();
         let magnet = s

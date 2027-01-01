@@ -6,14 +6,14 @@
 - `build_minis.py [names...]` — does for the mini-boss and rare foe sounds (`*_wake`, `*_own`, `*_idle`, `mini_*`, `rare_*`) what
   `process.sh` does for the others, and layers them: its `BUILD` table is the record of what is made from what. Its extra
   raw material (`raw/parts/`) has its prompts under `parts` in `prompts.json`; none of it ships by itself. Don't run `process.sh` on these.
+- `build_weather.py [names...]` — the same for the loops of the weather (`weather_*`): layers their takes on a ring, so without a seam, and writes
+  their manifest entries. Don't run `process.sh` on these either.
 - `build_fathom.py [names...]` — the same for Old Fathom and the ravels (`fathom_*`, `ravel_*`), and writes their manifest entries.
   Don't run `process.sh` on these either.
-- `fathom_theme.py` — composes and plays Old Fathom's theme `boss_fathom.ogg` in code (about a minute and a half) and writes its
-  manifest entry; `--stems DIR` writes each group of players by itself. No service involved. Change the theme here, never in the OGG.
 - `build_eaves.py [names...]` — the same for everything of the Eaves (act 7: lights, foes, the Caretaker, mini-bosses, rare foes,
   wooden footsteps, `ambience_eaves_loop`), and writes their manifest entries. Don't run `process.sh` on these either.
 - `eaves_theme.py` — composes and plays the Eaves' theme `exploration_eaves.ogg` in code (under a minute), with the strings and the
-  room of `fathom_theme.py`; `--stems DIR` as there. No service involved. Its toy piano, saw and clock also play in `build_eaves.py`.
+  room of `ring_kit.py`; `--stems DIR` as there. No service involved. Its toy piano, saw and clock also play in `build_eaves.py`.
 - `music_prompts.json`, `music.py <name>`, `process_music.sh` — same for music (`/v1/music`, music_v1, instrumental) into `godot/assets/audio/music/` (-16 LUFS OGG).
 - `measure.py` — objective checks against per-category targets: duration, peak, loudness (LUFS / RMS), leading silence, loop seams (sample jump and level change at the loop point; music as the game loops it: its 0.6 s crossfade from `suggested_loop_end_s` into `loop_start_s`, failing if the level dips more than 4 dB below the track's own dips). `--fix` trims leading silence, crossfades bad loop seams and pulls over-full-scale peaks to -1 dBFS (keeping the format and bit rate). `python3 -m unittest tools/audiogen/test_measure.py` fails on any outlier not listed in `ACCEPTED`.
 - `check.py` — mechanical sanity stats (format, duration, peak/RMS, active fraction, spectral centroid). Not a substitute for listening.
@@ -60,8 +60,8 @@ Old Fathom's voice is one bass singer's take slowed to about two thirds, which m
 note, so `one_note` divides the pitch out: `fathom_hum`, `_swell`, `_reach` and `_goes` are the same voice on D, gliding or not. The
 blows are one sandbag at several speeds. All of it is low, so it is driven until its overtones carry it on a small speaker.
 
-`fathom_theme.py` mixes into a ring as long as the piece, echo included, and the game's loop goes round it once. The level of each
-group and the resonances of each instrument are tables at the end of the file.
+Old Fathom's theme `boss_fathom` was asked for at 165 s and cut by hand instead of by `process_music.sh`: from 31.05 s of the take, just
+before a strong beat, 56 bars and a tail of 2 s, nothing below 25 Hz. Its beats after the loop end fall on those after the loop start.
 
 The Eaves' sounds (act 7) come from fifteen short takes (`parts/eaves_*` in `prompts.json`: a beam's creak, a sheet, a broom, keys, a
 stool, castors, pins, a drawer, a bird, buttons, steps, a sigh, a quiet loft; 346 credits with one retake), sounds the game had, and
@@ -75,5 +75,5 @@ Auth: the scripts send no API key. In the Claude Code cloud environment the netw
 Elsewhere the caller must supply an `xi-api-key` header — set `ELEVENLABS_API_KEY` and the scripts send it.
 Never commit a key.
 
-Licensing: all audio here except the playable instruments and the themes of Old Fathom and the Eaves (our own synthesis) was generated with ElevenLabs on a paid plan (Starter), which grants commercial-use rights per ElevenLabs' terms at generation time. Prompts name no existing game, soundtrack or artist.
+Licensing: all audio here except the playable instruments and the Eaves' theme (our own synthesis) was generated with ElevenLabs on a paid plan (Starter, later Pro), which grants commercial-use rights per ElevenLabs' terms at generation time. Prompts name no existing game, soundtrack or artist.
 Generation is non-deterministic: rerunning a name produces a new take, not the same file.

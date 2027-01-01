@@ -153,7 +153,7 @@ mod tests {
     #[test]
     fn two_trades_in_a_row_with_the_same_player() {
         let mut s = Settlings::default();
-        // The first one's goods wait for room in the bag; meanwhile the second goes through.
+        // The first one's goods are still on their way; meanwhile the second goes through.
         s.sent(trade(1, 5));
         assert_eq!(s.on_done(1), News::Half);
         s.sent(trade(2, 6));

@@ -176,7 +176,6 @@ bench, shop or console command reaches (a test makes tens of thousands of items 
   chest they show as "Something odd".
 - What was thrown away is remembered like something saved, until the server says it has forgotten it.
 - Deliveries that come together are saved together, at most four times a second.
-- At most 256 deliveries wait for room in the bag. More come again with the next join.
 - An absurd item that is in a save already stays there. The save loads, and what is reckoned from
   the item is bounded (`stats::STAT_LIMIT`). It just can't be passed on.
 
@@ -265,7 +264,7 @@ text; Reconnect sends it again (`Session::world_typed`). Smoke stage: `world-pag
   props per zone. 4 MB of goods: parcels may use 3 MB of it, shared
   containers 2 MB, one container and one player 512 KB each, the rest is kept for trades. Bytes are
   counted as they may lie in the file at worst: 240 for a parcel or listing and two for each byte of its
-  texts, since an item is JSON inside JSON. 32 containers of 200 parcels, 100 parcels per letter box
+  texts, since an item is JSON inside JSON. 32 containers of 500 parcels (100 from one player), 100 parcels per letter box
   and 20 of them from one sender, 16 items of 1 KB per parcel, 8 open trades, 16 requests per second
   and player.
 - Answers are remembered for requests that come again: 256 for a character, 512 for a player, 20 000

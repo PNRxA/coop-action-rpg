@@ -94,12 +94,6 @@ impl Character {
         }
         true
     }
-
-    /// Whether every item fits into the bag together.
-    pub fn can_fit_all(&self, items: &[Item]) -> bool {
-        let mut bag = self.bag.clone();
-        items.iter().all(|it| bag.add(it.clone()).is_ok())
-    }
 }
 
 #[cfg(test)]
@@ -119,6 +113,5 @@ mod tests {
         assert_eq!(c.bag.count_of(CRAWLER_SHELL), 1);
         assert_eq!(c.bag.count_of(RED_TONIC), 2);
         assert!(!c.pay(41, &[]));
-        assert!(c.can_fit_all(&[Item::new(101, 1), Item::new(RED_TONIC, 5)]));
     }
 }

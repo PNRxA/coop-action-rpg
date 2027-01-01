@@ -341,6 +341,35 @@ order means anything (`PERF_EXTRA=--atmosphere=off scripts/perf.sh hub-idle w-hu
 The first draft, with six passes that each worked out every lamp for every pixel, took twice the frame of Off. What a GPU
 makes of the two passes has not been measured; they cover 640x360 pixels at any window size.
 
+## The weather
+
+[WEATHER_AND_PHOTOS.md](WEATHER_AND_PHOTOS.md). The hub at full atmosphere with each kind at full strength (`scripts/perf.sh weather`), release build,
+windowed = software GL; median of four rounds, all scenes by turns, on a machine that was also doing other work. The four runs of one scene lie 3 to 6 ms
+apart, more than any two kinds do: what weather costs a frame is lost in that, and not known more exactly.
+
+| | Off / clear | rain | spores | ash | mist | glass | draught |
+|---|---|---|---|---|---|---|---|
+| frame ms | 24.5 | 24.5 | 25.1 | 24.1 | 23.7 | 24.3 | 24.2 |
+| lowest and highest run | 21-27 | 23-26 | 24-26 | 23-26 | 22-27 | 24-28 | 24-28 |
+| game tick ms | 1.0 | 0.9 | 1.0 | 0.8 | 0.9 | 0.9 | 0.9 |
+| draw calls | 100 | 101 | 101 | 101 | 100 | 101 | 101 |
+
+A fight against 20 respawning foes (Breathing Hall, median of three rounds):
+
+| | clear | rain | mist | draught |
+|---|---|---|---|---|
+| frame ms (lowest to highest run) | 22.4 (21-24) | 23.2 (23-24) | 22.6 (22-25) | 22.3 (22-23) |
+| game tick ms | 1.0 | 1.1 | 1.0 | 1.0 |
+| allocations a frame, p50 | 49 | 54 | 49 | 51 |
+
+Without a window (`combat-weather`): 46 allocations a frame, as `combat-solo` (it was 55 while the zone was asked about its foes every frame; the budget
+of 50 would show that).
+
+It adds no pass, one node and one draw call. The first draft took 340 to 410 calls with spores and ash, for pixels and shapes came by turns out of two
+textures, and 200 KB of new memory a frame; single pixels now come out of the shapes' own sheet, and buffers are kept. The back wall that goes out
+softly (`shaders/backwall.gdshader`): 24.5 against 23.4 ms with the plain material, four runs each, within the same scatter. Without a window
+there is only the choice of the kind: scene `combat-weather` has budgets.
+
 ## The server, keeping worlds
 
 Before and after worlds were kept ([WORLD_STORE.md](WORLD_STORE.md)), release builds on the same quiet

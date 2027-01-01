@@ -850,6 +850,18 @@ impl ZoneDef {
         self.view_cell(x, y) == Cell::Solid || self.hidden(x, y)
     }
 
+    /// A copy with `cells` filled with rock and nothing in them (what a photo doesn't show).
+    pub fn with_rock(&self, cells: &std::collections::HashSet<(i32, i32)>) -> ZoneDef {
+        let mut z = self.clone();
+        for (x, y) in cells {
+            if *x >= 0 && *y >= 0 && *x < z.width && *y < z.height {
+                z.cells[(y * z.width + x) as usize] = Cell::Solid;
+            }
+        }
+        z.objects.retain(|o| !cells.contains(&o.cell));
+        z
+    }
+
     /// The zone's fast-travel waypoint, if it has one.
     /// A copy of this zone under another id and name with every exit walled up (Sounding
     /// rooms, `sounding.rs`).

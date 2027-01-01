@@ -27,6 +27,7 @@ use crate::nodes::audio;
 use crate::nodes::kit_fx::Loose;
 use crate::nodes::player::TickOut;
 use crate::nodes::theme;
+use crate::nodes::{display, fx};
 
 /// How long the beam stands where a piece turned up.
 const BEAM_SECS: f32 = 2.6;
@@ -53,6 +54,8 @@ struct Stays {
     left: bool,
     age: f32,
     secs: f32,
+    /// A friend's.
+    theirs: bool,
 }
 
 pub(super) struct NamedSession {
@@ -113,6 +116,7 @@ impl NamedSession {
                 left,
                 age: 0.0,
                 secs,
+                theirs: fx::is_theirs(),
             });
         }
     }
@@ -1198,7 +1202,8 @@ impl Game {
     fn named_draw(&mut self, s: &mut Session) {
         let w = s.named.worn;
         let mut out: Vec<Loose> = Vec::new();
-        for x in &s.named.stays {
+        let others = display::shows_others();
+        for x in s.named.stays.iter().filter(|x| others || !x.theirs) {
             let k = (x.age / x.secs).clamp(0.0, 1.0);
             // (A light flies in a low arc.)
             let at = x.to.map_or(x.at, |to| {
@@ -1289,7 +1294,7 @@ impl Game {
             }
         }
         // Friends who glide.
-        for (id, r) in &s.remotes {
+        for (id, r) in s.remotes.iter().filter(|_| others) {
             let r = r.bind();
             let Some(st) = r.last_state() else { continue };
             let falls = st.anim == coop_protocol::AnimState::Fall && st.vel[1] > 0.0;
@@ -1467,17 +1472,13 @@ impl Game {
         self.named_found(s, it, pos);
     }
 
-    /// A named piece for us: into the bag at once (it comes so seldom that no crash, full bag or door may
+    /// A named piece for us: into the bag at once (it comes so seldom that no crash or door may
     /// swallow it), with everything that says so.
     pub(super) fn named_found(&mut self, s: &mut Session, it: crate::logic::items::Item, pos: V2) {
         let name = it.def().map_or("", |d| d.name);
         let what = named::of(it.def).map_or_else(String::new, |p| p.power.describe());
         let first = self.account().compendium.see_item(it.def);
-        let over = self.character.add_item(it).err();
-        if over.is_some() {
-            s.toast("Your bag is full: it comes as soon as a slot is free");
-        }
-        self.character.minis_owed.extend(over);
+        let _ = self.character.add_item(it);
         s.named.stay("named_drop", pos, false, BEAM_SECS);
         audio::play(ev::MINI_REWARD);
         s.enc.hud.banner(&name.to_uppercase(), 4.0);
@@ -1490,7 +1491,7 @@ impl Game {
             rarity: Rarity::Legendary,
             name: name.to_owned(),
         }));
-        self.save_both();
+        self.save_both_soon();
     }
 
     /// Everything a fallen foe may bring by its kind or its zone.

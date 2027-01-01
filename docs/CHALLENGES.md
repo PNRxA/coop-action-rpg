@@ -149,8 +149,7 @@ from a newer one; also a zone it doesn't have) is dropped and its slot picked ag
   (`Balance::bounty_reward`) and follow it wherever it goes. For scale: a daily pays 23 at Combat 1 and
   157 at 25, a weekly 58 and 394 (tested).
 - The material is one that foes drop in the biome of the hardest known zone that isn't above the
-  character. A biome whose zones all lie above Combat 50 is therefore never the paid one. With a full
-  bag it goes to the stash; with that full too, its worth comes as coins.
+  character. A biome whose zones all lie above Combat 50 is therefore never the paid one.
 - No XP and no gear.
 - **Friends' bonus**: half as many glints again if at least half of the steps were made with
   another player in your zone. Going somewhere is such a step if someone is there, or comes after
@@ -253,7 +252,7 @@ piece changes whose turn the weekly reduction is, nothing else. Never take one o
   - what counts for each goal and what doesn't; the friends' bonus; a made-up named foe from pick
     to done;
   - days, weeks and clocks; a slot pays once per account, also when the ledger has forgotten it;
-    what is owed waits; a full bag loses nothing;
+    what is owed waits;
   - damaged, oversized and newer saves; the shelf sells each piece once, all or nothing, and each has
     its week.
 - `exploits::challenge_slots_pay_once_whatever_is_tried` and `exploits::challenge_pay_stays_modest`.

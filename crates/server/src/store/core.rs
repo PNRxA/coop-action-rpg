@@ -30,8 +30,9 @@ pub const MAX_MET: usize = 256;
 /// Forgotten players whose answers are still remembered, and for how long (seconds).
 pub const MAX_LEFT: usize = 512;
 pub const LEFT_KEPT: u64 = 30 * DAY;
-/// Parcels in one shared container.
-pub const MAX_SHARED: usize = 200;
+/// Parcels in one shared container. (What bounds a message and the file is [`MAX_SHARED_BYTES`]; this keeps
+/// the list short enough for games that build a row for each, up to 0.5.1.)
+pub const MAX_SHARED: usize = 500;
 /// Parcels waiting for one player, and how many of those from the same sender.
 pub const MAX_WAITING: usize = 100;
 pub const MAX_WAITING_FROM_ONE: usize = 20;
@@ -45,7 +46,7 @@ pub const MAX_DELIVERIES: usize = 64;
 pub const ANSWERING_CHARACTERS: usize = 32;
 /// Parcels of one player in one shared container, and bytes in one (whoever stands at it is
 /// sent all of it).
-pub const MAX_SHARED_FROM_ONE: usize = 40;
+pub const MAX_SHARED_FROM_ONE: usize = 100;
 pub const MAX_SHARED_BYTES: usize = 512 * 1024;
 /// Of those, what parcels may take (the rest is always free for trades), what shared
 /// containers may, and what one player may lay down.

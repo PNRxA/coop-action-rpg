@@ -6,6 +6,24 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 
 ## Unreleased
 
+- **A new kind of weapon always shows**: a look picked for your blade no longer covers the bow, staff or maul you take in hand next. It is back when you hold a blade again.
+
+## 0.5.2
+
+- **Plays together with 0.5.0 and 0.5.1**: nobody has to update to keep playing with friends, and servers can stay. Your characters and worlds stay.
+- **No limit to your bag and your stash any more**: whatever you find, buy, trade or win has a place. Milestones that gave room in the stash give coins now, also for those you have reached.
+- **Sort and filter** bag, stash and the friends' chest: by kind, rarity, level, value, name or newest first, a second press turns it round; show only weapons, armour, relics, food and tonics, materials or the rest. Each page remembers your choice. The friends' chest holds 500 things (100 of each player), once the server is updated.
+- **New music for Old Fathom, new sounds for the weather**: a heavy, sorrowful theme to turn the winches to, new rain, ash, glass dust and draughts, and mist and drifting spores can be heard now, too.
+
+## 0.5.1
+
+- **Plays together with 0.5.0**: nobody has to update to keep playing with friends, and servers of 0.5.0 can stay. Your characters and worlds stay.
+- **Weather underground**: rain off the roofs, drifting spores, falling ash, mist that rolls through, glass dust and strong draughts come and go, the same for everyone in a world. Settings, Graphics, Weather: Off, Light or Full.
+- **Photo mode**: press H, or open it from the pause menu. A free camera, poses, looks, frames and weather of your own choosing, and a crisp picture in up to 3840 x 2160 in your pictures folder.
+- **Softer shadows** beside walls and platforms, in every region: no more boxy edges in the background.
+
+## 0.5.0
+
 - **Everyone needs this version to play together**: games and servers of 0.4.0 and 0.4.1 can't join it, nor it them. Update dedicated servers as well. Your characters and worlds stay.
 - **Old Fathom**: a giant fifteen times your height, to be met with friends (up to thirty) or alone. It comes up to the Lowest Landing every two hours, or whenever you send a light down the line: climb its sleeves, turn the winches, keep the lamp burning until it lets go. It gives back a title, looks, a companion, two named pieces and more, one with each day's first win.
 - **The story goes on**: a seventh act for whoever has finished the sixth. There is dust on every lamp in Lanternrest, and somebody is drawing a sheet over the world. Talk to Wick.

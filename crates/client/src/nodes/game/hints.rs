@@ -385,7 +385,7 @@ impl Game {
             return;
         };
         self.character.hints.mark(h.id);
-        self.save_character();
+        self.save_character_soon();
         godot_print!("[hint] {}", h.id);
         let deeds = self.hint_deeds(s, h.id);
         self.hint.since = 0.0;

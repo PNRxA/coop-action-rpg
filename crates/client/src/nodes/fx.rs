@@ -18,6 +18,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
+use super::display::part;
 use super::gv;
 use crate::logic::feel::{damage_number_rise, damage_text};
 use crate::logic::math::V2;
@@ -294,6 +295,31 @@ pub struct LightFlash {
     pub energy: f32,
     pub age: f32,
     pub life: f32,
+    /// Another player's doing.
+    pub theirs: bool,
+}
+
+thread_local! {
+    static THEIRS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// What starts while this lives is another player's doing, or (`false`) our own: a photo may be without
+/// the others. Then it is again as it was before.
+#[must_use]
+pub struct By(bool);
+
+pub fn by_other(theirs: bool) -> By {
+    By(THEIRS.replace(theirs))
+}
+
+pub fn is_theirs() -> bool {
+    THEIRS.get()
+}
+
+impl Drop for By {
+    fn drop(&mut self) {
+        THEIRS.set(self.0);
+    }
 }
 
 impl LightFlash {
@@ -426,19 +452,24 @@ impl FxLayer {
             energy: energy * scale * share,
             age: 0.0,
             life,
+            theirs: is_theirs(),
         };
         self.next_flash = (self.next_flash + 1) % FLASH_SLOTS;
     }
 
-    /// Light pops still glowing.
+    /// Light pops still glowing, of whoever is to be seen.
     pub fn light_pops(&self) -> impl Iterator<Item = &LightFlash> {
-        self.flashes.iter().filter(|f| f.strength() > 0.02)
+        let all = super::display::shows_others();
+        (self.flashes.iter()).filter(move |f| f.strength() > 0.02 && (all || !f.theirs))
     }
 
     fn add(&mut self, name: &'static str, mut node: Gd<Node2D>, life: f32, motion: Motion) {
         // Combat VFX are emissive (the layer's unshaded material): bright under the lighting.
         node.set_use_parent_material(true);
         inherit_material(&node.clone().upcast());
+        if is_theirs() && node.get_visibility_layer() == 1 {
+            node.set_visibility_layer(part::OTHERS);
+        }
         self.base_mut().add_child(&node);
         *self.spawned.entry(name).or_default() += 1;
         self.items.push(Transient {
@@ -912,6 +943,7 @@ impl FxLayer {
         }
         root.set_scale(Vector2::new(scale, scale));
         root.set_position(start);
+        root.set_visibility_layer(part::NEVER);
         self.add("damage_number", root, life, Motion::Rise { start, rise });
         true
     }
@@ -969,6 +1001,7 @@ impl FxLayer {
         let jitter = ((amount * 37) % 9 - 4) as f32;
         let start = gv(pos) + Vector2::new(jitter, 0.0);
         root.set_position(start);
+        root.set_visibility_layer(part::NEVER);
         if crit {
             root.set_scale(Vector2::new(1.0, 1.0));
         }
@@ -1021,6 +1054,7 @@ impl FxLayer {
         }
         root.add_child(&l);
         root.set_position(gv(pos).round());
+        root.set_visibility_layer(part::NAMES);
         self.add(
             "ping",
             root,

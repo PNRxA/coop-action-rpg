@@ -119,9 +119,15 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   coins + tier ore, rising cost); **reroll** one affix into a different stat; **salvage** gear
   into scrap, ore and resonant embers (rare and above asks to confirm).
 - **Stash**: storage chest + coin vault shared by all characters of a profile directory
-  (`user://characters.account.json`); grows by 8 slots with some milestones. A stack goes in or out
+  (`user://characters.account.json`). A stack goes in or out
   whole, by half or one by one; *Materials you already store* puts away all the materials the
-  stash holds some of. The list is in the order of a sorted bag.
+  stash holds some of.
+- **No limits**: bag and stash grow as needed (`logic/inventory.rs`: whole rows of 8, with at least 8 free
+  slots behind the last thing, never fewer than 32) and shrink again. Bag, stash and friends' chest are
+  shown by kind, rarity, level, value, name or newest first (the button of the order in use turns it
+  round), and all of it or one kind of thing. Sorting merges stacks. Each page keeps its choice
+  (`settings.json`, `lists`). "Newest" goes by `got`, a number each thing gets when it comes into the bag
+  or the stash; what older versions saved has none and counts as old.
 - **Market** and **friends' chest**: the players of a world sell to each other and share a chest, also
   while they are away; the server keeps both ([MARKET.md](MARKET.md)).
 - **Bounty board**: three daily notices (defeat N of a kind, party kills count; bring N of a
@@ -132,7 +138,7 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   plain draw; a bounty already taken stays as it was. Its other
   tabs are the [daily and weekly challenges](CHALLENGES.md) and the glint shelf.
 - **Compendium** (character menu -> Compendium): companions met, items found, gear looks and dyes, foes
-  defeated (those of the Eaves with a line about each), zones found, milestones with permanent rewards (dyes, titles, stash rows, coins) and
+  defeated (those of the Eaves with a line about each), zones found, milestones with permanent rewards (dyes, titles, coins) and
   **titles** (pick one on the character sheet; they show under your nameplate).
 - **Challenges** (character menu -> Challenges, or the Bounty Board): three small goals a day and three
   bigger ones a week, picked to suit the character, for coins, a material and glints, which buy looks:

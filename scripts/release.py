@@ -15,6 +15,7 @@ In the Build workflow:
   scripts/release.py publish DIR macos
                                      the same for the two macOS zips, which come later: they are
                                      added to the release that is there, and its text corrected
+What is new comes from the run's own notes ($INPUT_NOTES), if it was given any, else from CHANGELOG.md.
 A file that is published already is never replaced, except SHA256SUMS, which grows.
 
 Tests: python3 scripts/test_release.py
@@ -133,6 +134,13 @@ def changes(of=None, text=None):
     return found[1].strip() if found else ""
 
 
+def given():
+    """The notes typed in for this run, "" if none. GitHub's form has one line, so a \\n in it starts
+    a new one. Without comments, as `changes`: also one that never ends, which would hide the rest."""
+    text = os.environ.get("INPUT_NOTES", "").replace("\r\n", "\n").replace("\\n", "\n")
+    return re.sub(r"<!--.*?(?:-->|\Z)", "", text, flags=re.S).strip()
+
+
 def warn_unreleased():
     """After the version is raised, a late line may land under "Unreleased" though it ships now.
     Not moved by itself: a version set again may be one that is out already."""
@@ -143,9 +151,9 @@ def warn_unreleased():
 
 
 def need_changes():
-    if not changes():
+    if not (given() or changes()):
         fail(f"CHANGELOG.md has no section '## {version()}' that says what is new. Write it (on main) "
-             "first: it goes to the top of the release page.")
+             "first, or give the run its own notes: they go to the top of the release page.")
 
 
 def gh(*args):
@@ -214,7 +222,7 @@ def plan():
 
 
 def notes():
-    new = changes() or f"(CHANGELOG.md says nothing about {version()} yet.)"
+    new = given() or changes() or f"(CHANGELOG.md says nothing about {version()} yet.)"
     return f"""\
 ## What's new
 
@@ -393,7 +401,7 @@ def main(args):
             warn_unreleased()
         case ["changes"]:
             need_changes()
-            print(changes())
+            print(given() or changes())
         case ["plan"]:
             plan()
         case ["packages", folder]:

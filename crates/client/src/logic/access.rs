@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::prefs::{Atmosphere, HoldMode, Settings, UI_SCALES};
+use super::prefs::{Atmosphere, HoldMode, Settings, UI_SCALES, WeatherLevel};
 
 /// A colour for outlines and the marker. Off by default everywhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -358,6 +358,18 @@ pub const OPTIONS: &[Opt] = &[
             s.set_atmosphere(a);
         },
     },
+    Opt {
+        id: "weather",
+        group: Group::Seeing,
+        label: "Weather",
+        help: WeatherLevel::HELP,
+        value: |s| s.graphics.weather.label().to_owned(),
+        step: |s, d| {
+            let mut w = s.graphics.weather;
+            cycle(&WeatherLevel::ALL, &mut w, d);
+            s.set_weather(w);
+        },
+    },
     flag!(
         "marker",
         Seeing,
@@ -589,11 +601,15 @@ pub fn rows(group: Group) -> impl Iterator<Item = &'static Opt> {
         .chain(OPTIONS.iter().filter(move |o| o.group == group))
 }
 
-/// Puts one option back to its default. (The atmosphere's is what the graphics presets have with the
-/// lighting in use: a slow machine on Medium does not get the full one.)
+/// Puts one option back to its default. (That of atmosphere and weather is what the graphics presets have
+/// with the lighting in use: a slow machine on Medium does not get the full one.)
 pub fn reset(o: &Opt, s: &mut Settings) {
     if o.id == "atmosphere" {
         s.set_atmosphere(Atmosphere::with_lighting(s.video.lighting));
+        return;
+    }
+    if o.id == "weather" {
+        s.set_weather(WeatherLevel::with_lighting(s.video.lighting));
         return;
     }
     let want = (o.value)(&Settings::default());
@@ -650,7 +666,7 @@ pub const PRESETS: &[Preset] = &[
     Preset {
         id: "see",
         label: "Easier to see",
-        help: "High contrast, large text, blue and orange, outlines, a darker background without mist, a marker.",
+        help: "High contrast, large text, blue and orange, outlines, a darker background without mist or weather, a marker.",
         on: |s| {
             s.access.high_contrast = true;
             text_at_least(s, 1);
@@ -663,6 +679,9 @@ pub const PRESETS: &[Preset] = &[
             // Off, not Reduced: the shade between the lamps hides people and foes too.
             if s.graphics.atmosphere != Atmosphere::Off {
                 s.set_atmosphere(Atmosphere::Off);
+            }
+            if s.graphics.weather != WeatherLevel::Off {
+                s.set_weather(WeatherLevel::Off);
             }
         },
     },
@@ -925,6 +944,7 @@ mod tests {
             let before = s.clone();
             set_preset(see, &mut s, true);
             assert_eq!(s.graphics.atmosphere, Atmosphere::Off);
+            assert_eq!(s.graphics.weather, WeatherLevel::Off);
             set_preset(see, &mut s, false);
             assert_eq!(s, before, "{g:?}");
         }

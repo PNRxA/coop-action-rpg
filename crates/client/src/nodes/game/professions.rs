@@ -32,7 +32,7 @@ use crate::logic::prof::nodes::{self, Gate};
 use crate::logic::zone::ObjKind;
 use crate::nodes::sheet_sprite::{PROPS_MANIFEST, SheetSprite};
 use crate::nodes::zone_view::z;
-use crate::nodes::{audio, glyphs, gv, prefs, theme};
+use crate::nodes::{audio, fx, glyphs, gv, prefs, theme};
 
 /// How close (px, feet to node) you must stand to work a node / use a station.
 const REACH: f32 = 26.0;
@@ -466,6 +466,11 @@ impl ProfSession {
                 (glow, LightSize::Glint)
             };
             let at = gv(n.pos) + Vector2::new(0.0, -8.0);
+            l.clear.push(crate::logic::atmosphere::Clear::new(
+                n.pos - V2::new(0.0, 8.0),
+                V2::new(8.0, 9.0),
+                38.0,
+            ));
             l.push(Source::new(at, color, energy, size).halo(if rich { 0.3 } else { 0.12 }));
         }
         for st in &self.stations {
@@ -1379,7 +1384,7 @@ impl Game {
                     }
                 };
                 // The note is gone and the recipe known in the same save.
-                self.save_both();
+                self.save_both_soon();
                 let name = crate::logic::crafting::recipe(&c.recipe)
                     .map_or_else(|| c.recipe.clone(), |r| r.name());
                 godot_print!("[prof] learned recipe {} (new={learned})", c.recipe);
@@ -1695,6 +1700,7 @@ impl Game {
 
     /// Other players' gathering: sparks / leaves at the node, a fishing line from them.
     fn prof_remotes_tick(&mut self, s: &mut Session, dt: f32) {
+        let _by = fx::by_other(true);
         let ids: Vec<PlayerId> = s.prof.remotes.keys().copied().collect();
         for id in ids {
             let Some(feet) = s.remotes.get(&id).map(|r| r.bind().feet()) else {

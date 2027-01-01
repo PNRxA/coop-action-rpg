@@ -1,0 +1,13 @@
+# Smoke stage "panic-kept": photo mode breaks down (`--test-panic`), and what comes then can be used.
+wait 4.0
+key H
+wait 1.5
+state broken
+focus
+check photo_broken
+shot broken
+clickon Back
+wait 0.5
+state after-click
+shot back
+quit

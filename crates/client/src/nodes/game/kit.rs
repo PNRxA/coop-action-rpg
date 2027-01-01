@@ -40,6 +40,7 @@ use crate::nodes::audio;
 use crate::nodes::hands;
 use crate::nodes::kit_fx::{self, FxArea, FxRing, FxShot, KitFrame, KitFx};
 use crate::nodes::player::TickOut;
+use crate::nodes::{display, fx};
 
 const ABILITY_ACTIONS: [&str; SLOTS] = ["ability_1", "ability_2", "ability_3"];
 /// Status wire id meaning "none" in `SupportPulse`.
@@ -100,6 +101,7 @@ struct Ring {
     total: f32,
     color: Color,
     art: &'static str,
+    theirs: bool,
 }
 
 impl Ring {
@@ -111,6 +113,7 @@ impl Ring {
             total: secs,
             color: ability_color(num),
             art: "cast_gather",
+            theirs: fx::is_theirs(),
         }
     }
 
@@ -122,6 +125,7 @@ impl Ring {
             total: 0.6,
             color: Color::WHITE,
             art: kit_fx::art_of(id).first()?,
+            theirs: fx::is_theirs(),
         })
     }
 }
@@ -1279,6 +1283,7 @@ impl Game {
 
     /// Someone else's cast goes off: replay it cosmetically.
     fn kit_execute_remote(&mut self, s: &mut Session, who: PlayerId, num: u8, pos: V2, dir: f32) {
+        let _by = fx::by_other(true);
         let feet = s.remotes.get(&who).map_or(pos, |r| r.bind().feet());
         let cosmetic = Caster {
             attack: 1,
@@ -1385,6 +1390,7 @@ impl Game {
             (p.feet(), p.hp)
         };
         let fb = s.combat.tuning.feedback.clone();
+        let _by = fx::by_other(false);
         s.combat.fx.bind_mut().damage_number(
             feet - V2::new(0.0, 34.0),
             healed,
@@ -1428,6 +1434,7 @@ impl Game {
                 return false;
             }
             if ls.shot.solid && solids.iter().any(|r| r.intersects(&ls.shot.rect())) {
+                let _by = fx::by_other(!ls.mine);
                 s.combat.fx.bind_mut().shot_end(ls.shot.pos, true);
                 if !ls.blade {
                     audio::play_at("ability_bolt_impact", ls.shot.pos);
@@ -2057,11 +2064,13 @@ impl Game {
 
     fn kit_draw(&mut self, s: &mut Session, dt: f32) {
         let me = s.player.bind().feet();
+        // (A photo may be without the others: then nothing of theirs is drawn either.)
+        let others = display::shows_others();
         let mut f = KitFrame {
             time: s.kit.time,
             ..Default::default()
         };
-        for ls in &s.kit.shots {
+        for ls in s.kit.shots.iter().filter(|l| others || l.mine) {
             f.shots.push(FxShot {
                 pos: ls.shot.pos,
                 dir: ls.shot.vel,
@@ -2069,7 +2078,7 @@ impl Game {
                 art: ls.art,
             });
         }
-        for la in &s.kit.areas {
+        for la in s.kit.areas.iter().filter(|a| others || a.mine) {
             f.areas.push(FxArea {
                 center: la.area.center,
                 facing: la.facing,
@@ -2081,7 +2090,7 @@ impl Game {
         }
         f.loose = std::mem::take(&mut s.kit.loose);
         Self::duel_draw(s, &mut f.loose);
-        for d in &s.kit.decoys {
+        for d in s.kit.decoys.iter().filter(|d| others || d.mine) {
             if d.ability == sign::STANDIN {
                 f.loose.push(kit_fx::Loose {
                     key: "named_standin",
@@ -2101,7 +2110,7 @@ impl Game {
             r.t += dt;
             r.t < r.total
         });
-        for r in &s.kit.rings {
+        for r in s.kit.rings.iter().filter(|r| others || !r.theirs) {
             let pos = match r.at {
                 Anchor::Me => me + V2::new(0.0, -14.0),
                 Anchor::Remote(id) => remotes
@@ -2122,7 +2131,7 @@ impl Game {
         }
         for (id, (t, total)) in s.kit.remote_mend.iter_mut() {
             *t += dt;
-            if let Some(r) = remotes.get(id) {
+            if let Some(r) = remotes.get(id).filter(|_| others) {
                 f.channels.push((r.bind().feet(), (*t / *total).min(1.0)));
             }
         }
@@ -2138,7 +2147,7 @@ impl Game {
         let shield_bit = kit()
             .status_by_kind(StatusKind::Shielded)
             .map_or(0, |d| 1u16 << d.num);
-        for r in remotes.values() {
+        for r in remotes.values().filter(|_| others) {
             let r = r.bind();
             let mask = r.last_state().map_or(0, |st| on_players(st.status));
             if mask != 0 {

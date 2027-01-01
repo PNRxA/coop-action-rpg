@@ -596,7 +596,7 @@ impl Game {
                 "HP {}   Attack {}   Defence {}",
                 p.max_hp, p.attack, p.defence
             ),
-            format!("Coins {}   Bag {}/{}", c.coins, c.bag.used(), c.bag.len()),
+            format!("Coins {}   Items {}", c.coins, c.bag.used()),
             format!("Bosses defeated: {}", c.bosses_defeated.len()),
         ] {
             info.add_child(&outlined(&line, theme::dim(), 8));

@@ -18,7 +18,7 @@ use godot::prelude::*;
 
 use crate::logic::access::{AimAssist, Outline};
 use crate::logic::bindings::{ACTIONS, Bind, Device, Prompt};
-use crate::logic::prefs::{Atmosphere, HoldMode, PromptStyle, Settings, WindowMode};
+use crate::logic::prefs::{Atmosphere, HoldMode, PromptStyle, Settings, WeatherLevel, WindowMode};
 
 pub const SETTINGS_PATH: &str = "user://settings.json";
 
@@ -74,6 +74,8 @@ thread_local! {
     static CAPTURE: Cell<Option<Device>> = const { Cell::new(None) };
     static CAPTURED: Cell<Option<CaptureResult>> = const { Cell::new(None) };
     /// The developer tools have the input: every action's events, taken out of the input map.
+    /// Who has the input map blank: the tools (and instruments, the on-screen keys), photo mode.
+    static BLANK_FOR: Cell<(bool, bool)> = const { Cell::new((false, false)) };
     static BLANKED: RefCell<Option<TakenEvents>> =
         const { RefCell::new(None) };
     /// Frame the last capture ended (its key press must not also act as "back").
@@ -174,6 +176,15 @@ pub fn screen_count() -> i32 {
     DisplayServer::singleton().get_screen_count().max(1)
 }
 
+thread_local! {
+    static CHANGES: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Goes up with every change of any setting.
+pub fn changes() -> u32 {
+    CHANGES.get()
+}
+
 fn change(f: impl FnOnce(&mut Settings)) -> bool {
     let before = get();
     let mut s = before.clone();
@@ -183,6 +194,7 @@ fn change(f: impl FnOnce(&mut Settings)) -> bool {
         return false;
     }
     SETTINGS.with(|c| *c.borrow_mut() = Some(s.clone()));
+    CHANGES.set(CHANGES.get().wrapping_add(1));
     if s.controls != before.controls {
         apply_bindings();
     }
@@ -338,6 +350,11 @@ pub fn atmosphere() -> Atmosphere {
 /// with the calm picture everything stands still.
 pub fn atmosphere_moves() -> bool {
     atmosphere() != Atmosphere::Off && ambient()
+}
+
+/// The weather in effect: Off without atmosphere, at most Light with a reduced one.
+pub fn weather() -> WeatherLevel {
+    with(Settings::weather)
 }
 
 /// What the display layout depends on (read every frame by `nodes::display`; no allocation):
@@ -599,6 +616,14 @@ pub fn menu_hint(tabs: bool) -> String {
     }
 }
 
+/// How to go a page at a time through a long list, to follow [`menu_hint`].
+pub fn page_hint() -> String {
+    match prompt_device() {
+        Device::Keyboard => "  Ctrl+Up/Down page".to_owned(),
+        Device::Gamepad => format!("  {}+Up/Down page", bind_text("ability_mod")),
+    }
+}
+
 /// Every binding of `action` for the prompt device, plain: `Tab/I`, `(Select)`.
 fn bind_text(action: &str) -> String {
     let dev = prompt_device();
@@ -676,7 +701,7 @@ const ANY_DEVICE: i32 = -1;
 pub fn apply_bindings() {
     // Under the developer tools: the new bindings count once the map comes back.
     let blanked = input_blanked();
-    restore_input();
+    give_events();
     super::game::ensure_pad_ui_actions();
     let mut map = InputMap::singleton();
     let s = get();
@@ -695,7 +720,7 @@ pub fn apply_bindings() {
     }
     super::hands::rebind(&s.controls, s.input.deadzone);
     if blanked {
-        blank_input();
+        take_events();
     }
     bump();
 }
@@ -713,6 +738,38 @@ fn is_text_action(name: &str) -> bool {
 /// (`Input.is_action_just_pressed`), which marking an event as handled does not stop, so every
 /// action loses its events until [`restore_input`]. What is held is let go.
 pub fn blank_input() {
+    BLANK_FOR.with(|b| b.set((true, b.get().1)));
+    take_events();
+}
+
+pub fn restore_input() {
+    BLANK_FOR.with(|b| b.set((false, b.get().1)));
+    if !photo_has_input() {
+        give_events();
+    }
+}
+
+/// The same for photo mode, which goes by the keys themselves: nothing that asks for an action, now or
+/// later, hears of them. The developer tools may come and go over it.
+pub fn blank_for_photo(on: bool) {
+    BLANK_FOR.with(|b| b.set((b.get().0, on)));
+    if on {
+        take_events();
+    } else if !tools_have_input() {
+        give_events();
+    }
+}
+
+/// The developer tools (an instrument, the on-screen keys) have the input, whatever photo mode has.
+pub fn tools_have_input() -> bool {
+    BLANK_FOR.get().0
+}
+
+fn photo_has_input() -> bool {
+    BLANK_FOR.get().1
+}
+
+fn take_events() {
     if input_blanked() {
         return;
     }
@@ -733,7 +790,7 @@ pub fn blank_input() {
     BLANKED.with(|b| *b.borrow_mut() = Some(kept));
 }
 
-pub fn restore_input() {
+fn give_events() {
     let Some(kept) = BLANKED.with(|b| b.borrow_mut().take()) else {
         return;
     };
@@ -745,7 +802,7 @@ pub fn restore_input() {
     }
 }
 
-/// The developer tools have the input. For the few places that read keys without an action.
+/// Actions are not heard: something has the input for itself. For the few places that read keys without an action.
 pub fn input_blanked() -> bool {
     BLANKED.with(|b| b.borrow().is_some())
 }

@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use super::access::{self, AimAssist, Outline};
 use super::bindings::Bindings;
+use super::inventory::View;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -235,6 +236,38 @@ impl Atmosphere {
     }
 }
 
+/// The weather underground: rain, spores, ash, mist, glass dust, draughts (docs/WEATHER_AND_PHOTOS.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WeatherLevel {
+    Off,
+    /// Single drops, flakes and specks and a tint; no mist that rolls.
+    Light,
+    #[default]
+    Full,
+}
+
+impl WeatherLevel {
+    pub const ALL: [WeatherLevel; 3] = [WeatherLevel::Off, WeatherLevel::Light, WeatherLevel::Full];
+    /// What it does, on the Graphics and the Access page.
+    pub const HELP: &'static str = "Rain, spores, ash, mist, glass and draughts come and go. Light: single drops and flakes. Off: none, no sound.";
+    pub fn label(self) -> &'static str {
+        match self {
+            WeatherLevel::Off => "Off",
+            WeatherLevel::Light => "Light",
+            WeatherLevel::Full => "Full",
+        }
+    }
+    /// The one the graphics presets have with this lighting.
+    pub fn with_lighting(q: LightingQuality) -> Self {
+        match q {
+            LightingQuality::Off => WeatherLevel::Off,
+            LightingQuality::Low => WeatherLevel::Light,
+            LightingQuality::High => WeatherLevel::Full,
+        }
+    }
+}
+
 /// How an action that is normally held works.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -333,6 +366,8 @@ pub struct Graphics {
     pub detail: bool,
     /// As chosen; in effect: [`Settings::atmosphere`]. Changed with [`Settings::set_atmosphere`].
     pub atmosphere: Atmosphere,
+    /// The same: [`Settings::weather`], [`Settings::set_weather`].
+    pub weather: WeatherLevel,
 }
 
 impl Default for Graphics {
@@ -352,6 +387,7 @@ impl Graphics {
                 ambient: false,
                 detail: false,
                 atmosphere: Atmosphere::Off,
+                weather: WeatherLevel::Off,
             },
             GraphicsPreset::Medium => Self {
                 preset: p,
@@ -360,6 +396,7 @@ impl Graphics {
                 ambient: true,
                 detail: true,
                 atmosphere: Atmosphere::Reduced,
+                weather: WeatherLevel::Light,
             },
             GraphicsPreset::High | GraphicsPreset::Custom => Self {
                 preset: p,
@@ -368,6 +405,7 @@ impl Graphics {
                 ambient: true,
                 detail: true,
                 atmosphere: Atmosphere::Full,
+                weather: WeatherLevel::Full,
             },
         }
     }
@@ -688,6 +726,16 @@ impl MusicPrefs {
     }
 }
 
+/// How each page lists what somebody has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Lists {
+    pub bag: View,
+    pub stash: View,
+    /// The friends' chest of a world.
+    pub chest: View,
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Settings {
     pub video: Video,
@@ -700,6 +748,9 @@ pub struct Settings {
     pub online: OnlinePrefs,
     pub dev: DevPrefs,
     pub music: MusicPrefs,
+    /// Photo mode's last look, frame and size.
+    pub photo: super::photo::Kept,
+    pub lists: Lists,
 }
 
 fn section<T: for<'de> Deserialize<'de> + Default>(root: &serde_json::Value, key: &str) -> T {
@@ -759,6 +810,8 @@ impl Settings {
             online: online_section(&root),
             dev: section(&root, "dev"),
             music: section(&root, "music"),
+            photo: section(&root, "photo"),
+            lists: section(&root, "lists"),
         };
         // Settings saved before the first-launch step existed: this is no first launch.
         if root.pointer("/access/asked").is_none() && from_before_the_step(&root) {
@@ -768,6 +821,13 @@ impl Settings {
         if root.pointer("/graphics/atmosphere").is_none() {
             s.graphics.atmosphere = Graphics::preset(s.graphics.preset).atmosphere;
         }
+        if root.pointer("/graphics/weather").is_none() {
+            // (Whoever took the mist away, by "Easier to see" or by hand, wants none of this either.)
+            s.graphics.weather = match s.graphics.atmosphere {
+                Atmosphere::Off => WeatherLevel::Off,
+                _ => Graphics::preset(s.graphics.preset).weather,
+            };
+        }
         s.sanitize();
         s
     }
@@ -775,6 +835,16 @@ impl Settings {
     /// Changes the atmosphere. The preset is then the one all the options make up, else Custom.
     pub fn set_atmosphere(&mut self, a: Atmosphere) {
         self.graphics.atmosphere = a;
+        self.find_preset();
+    }
+
+    /// The same for the weather.
+    pub fn set_weather(&mut self, w: WeatherLevel) {
+        self.graphics.weather = w;
+        self.find_preset();
+    }
+
+    fn find_preset(&mut self) {
         self.graphics.preset = GraphicsPreset::PICK
             .into_iter()
             .find(|&p| {
@@ -793,6 +863,15 @@ impl Settings {
             self.graphics.atmosphere.min(Atmosphere::Reduced)
         } else {
             self.graphics.atmosphere
+        }
+    }
+
+    /// The weather in effect: none without atmosphere, no mist that rolls with a reduced one.
+    pub fn weather(&self) -> WeatherLevel {
+        match self.atmosphere() {
+            Atmosphere::Off => WeatherLevel::Off,
+            Atmosphere::Reduced => self.graphics.weather.min(WeatherLevel::Light),
+            Atmosphere::Full => self.graphics.weather,
         }
     }
 
@@ -855,6 +934,8 @@ impl Settings {
             put("online", serde_json::to_value(&self.online));
             put("dev", serde_json::to_value(&self.dev));
             put("music", serde_json::to_value(&self.music));
+            put("photo", serde_json::to_value(&self.photo));
+            put("lists", serde_json::to_value(self.lists));
         }
         serde_json::to_string_pretty(&root).unwrap_or_default()
     }
@@ -1092,6 +1173,45 @@ mod tests {
         assert_eq!(effective_ui_scale(150, 2.0), 1.5);
         assert_eq!(effective_ui_scale(125, 3.0), 1.25);
         assert_eq!(effective_ui_scale(50, 3.0), 1.0);
+    }
+
+    #[test]
+    fn the_weather_follows_the_preset_and_the_atmosphere() {
+        use WeatherLevel::{Full, Light, Off};
+        for (p, w) in GraphicsPreset::PICK.into_iter().zip([Off, Light, Full]) {
+            assert_eq!(Graphics::preset(p).weather, w);
+            assert_eq!(WeatherLevel::with_lighting(Graphics::preset_lighting(p)), w);
+        }
+        let mut s = Settings::default();
+        assert_eq!(s.weather(), Full);
+        s.set_atmosphere(Atmosphere::Reduced);
+        assert_eq!((s.weather(), s.graphics.weather), (Light, Full));
+        s.set_atmosphere(Atmosphere::Off);
+        assert_eq!(s.weather(), Off);
+        s.set_atmosphere(Atmosphere::Full);
+        s.access.calm = true;
+        assert_eq!(s.weather(), Light, "its tint and its sound");
+        s.access.calm = false;
+        s.set_weather(Off);
+        assert_eq!(
+            (s.weather(), s.graphics.preset),
+            (Off, GraphicsPreset::Custom)
+        );
+        s.set_weather(Full);
+        assert_eq!(s.graphics.preset, GraphicsPreset::High);
+        // Files from before there was any.
+        let of = |g: &str| {
+            Settings::from_json(&format!(r#"{{"graphics": {g}}}"#))
+                .graphics
+                .weather
+        };
+        assert_eq!(of("{}"), Full);
+        assert_eq!(of(r#"{"preset": "medium"}"#), Light);
+        assert_eq!(of(r#"{"preset": "low"}"#), Off);
+        assert_eq!(of(r#"{"preset": "custom", "atmosphere": "off"}"#), Off);
+        assert_eq!(of(r#"{"preset": "custom", "atmosphere": "full"}"#), Full);
+        assert_eq!(of(r#"{"weather": "light"}"#), Light);
+        assert_eq!(of(r#"{"weather": "hail"}"#), Full);
     }
 
     #[test]
