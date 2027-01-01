@@ -6,6 +6,7 @@
 //! clock, no environment and no static that changes, and prints nothing: the same calls give the same
 //! zone. What players say is never trusted to make sense, and never makes it panic.
 
+pub mod afterlight;
 pub mod dev;
 mod dusk;
 mod event;
@@ -282,6 +283,7 @@ impl ZoneSim {
             From::Fresh => {}
             From::Memory { kept, empty_secs } => {
                 z.gates_from(&kept.props, false);
+                z.afterlight_out();
                 z.remember(kept, empty_secs);
             }
             From::Going { kept, scale, .. } => {
@@ -391,6 +393,7 @@ impl ZoneSim {
         // (Foes stand on platforms where they were: so does whoever the engine moves.)
         self.terrain.tick(dt, clock.cycle);
         self.shots_tick(dt);
+        self.afterlight_tick();
         self.gates_tick();
         self.spots_tick();
         self.dusk_tick(dt);

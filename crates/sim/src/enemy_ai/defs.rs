@@ -7,8 +7,11 @@
 use std::sync::OnceLock;
 
 use serde::Deserialize;
+use serde_json::Value;
 
 use super::super::math::V2;
+use super::AttackId;
+use super::afterlit::Fire;
 
 /// The data file as it was at build time (fallback + tests).
 pub const EMBEDDED: &str = include_str!("../../../../godot/data/enemies.json");
@@ -441,6 +444,10 @@ pub struct BossParams {
     /// through it.
     pub eye_pct: i32,
     pub eye_shot_pct: i32,
+
+    /// Moves only this one has ([`super::afterlit`]), and how far from its middle they still reach
+    /// (`arena_half`).
+    pub own: Vec<super::afterlit::OwnMove>,
 }
 
 impl Default for BossParams {
@@ -578,6 +585,7 @@ impl Default for BossParams {
             eye_rest: [0.0, -82.0],
             eye_pct: 300,
             eye_shot_pct: 160,
+            own: Vec::new(),
         }
     }
 }
@@ -942,9 +950,17 @@ pub struct EnemyDef {
     pub sounds: Sounds,
     #[serde(default)]
     pub ai: AiParams,
+    /// An afterlit boss ([`super::afterlit`]): the kind it once was.
+    #[serde(default)]
+    pub remembers: Option<String>,
 }
 
 impl EnemyDef {
+    /// What it counts as wherever foes are told apart by kind: an afterlit boss as the one it remembers.
+    pub fn counts_as(&self) -> &str {
+        self.remembers.as_deref().unwrap_or(&self.key)
+    }
+
     pub fn size_v(&self) -> V2 {
         V2::new(self.size[0], self.size[1])
     }
@@ -1261,9 +1277,46 @@ pub struct EnemyCatalog {
     pub kinds: Vec<EnemyDef>,
 }
 
+/// A kind that `remembers` another says only what is different; the rest is that one's.
+fn fill_in(kinds: &mut [Value]) -> Result<(), String> {
+    for i in 0..kinds.len() {
+        let Some(of) = kinds[i].get("remembers").and_then(Value::as_str) else {
+            continue;
+        };
+        let base = kinds.iter().find(|k| k["key"] == of);
+        let mut base = base
+            .ok_or(format!("nobody is the remembered `{of}`"))?
+            .clone();
+        if let Some(o) = base.as_object_mut() {
+            o.remove("aliases");
+        }
+        lay_over(&mut base, std::mem::take(&mut kinds[i]));
+        kinds[i] = base;
+    }
+    Ok(())
+}
+
+fn lay_over(base: &mut Value, new: Value) {
+    match (base, new) {
+        (Value::Object(b), Value::Object(n)) => {
+            for (k, v) in n {
+                lay_over(b.entry(k).or_insert(Value::Null), v);
+            }
+        }
+        (b, n) => *b = n,
+    }
+}
+
 impl EnemyCatalog {
     pub fn parse(json: &str) -> Result<Self, String> {
-        let c: EnemyCatalog = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        let mut v: Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        if let Some(Value::Array(kinds)) = v.get_mut("kinds") {
+            fill_in(kinds)?;
+        }
+        let mut c: EnemyCatalog = serde_json::from_value(v).map_err(|e| e.to_string())?;
+        for m in c.kinds.iter_mut().flat_map(|k| &mut k.ai.boss.own) {
+            m.wound = format!("{}_windup", m.name);
+        }
         c.validate()?;
         Ok(c)
     }
@@ -1295,7 +1348,7 @@ impl EnemyCatalog {
                 return Err(format!("{}: unknown projectile {}", k.key, k.ai.projectile));
             }
             for a in k.ai.rouse.swap.iter().flat_map(|(a, b)| [a, b]) {
-                if super::AttackId::from_name(a) == super::AttackId::None {
+                if AttackId::from_name(a) == AttackId::None {
                     return Err(format!("{}: unknown attack {a}", k.key));
                 }
             }
@@ -1312,6 +1365,15 @@ impl EnemyCatalog {
                     return Err(format!("{}: unknown rows {}", k.key, m.anim));
                 }
             }
+            for m in &k.ai.boss.own {
+                if AttackId::from_name(&m.name) == AttackId::None || m.beats.is_empty() {
+                    return Err(format!("{}: {} is no move", k.key, m.name));
+                }
+                let unknown = |f: &&Fire| self.projectile_by_key(&f.proj).is_none();
+                if let Some(f) = m.fires.iter().find(unknown) {
+                    return Err(format!("{}: unknown projectile {}", k.key, f.proj));
+                }
+            }
             for extra in [k.ai.cloud, k.ai.lamp] {
                 if extra != 0 && self.projectile(extra).is_none() {
                     return Err(format!("{}: unknown projectile {extra}", k.key));
@@ -1323,6 +1385,12 @@ impl EnemyCatalog {
 
     pub fn kind(&self, id: u16) -> Option<&EnemyDef> {
         self.kinds.iter().find(|k| k.id == id)
+    }
+
+    /// The afterlit form of the kind `key`, if it has one.
+    pub fn afterlit(&self, key: &str) -> Option<&EnemyDef> {
+        let mut all = self.kinds.iter();
+        all.find(|k| k.remembers.as_deref() == Some(key))
     }
 
     pub fn by_name(&self, name: &str) -> Option<&EnemyDef> {

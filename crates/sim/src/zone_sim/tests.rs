@@ -2,6 +2,7 @@
 
 mod stage;
 
+mod afterlight;
 mod every_level;
 mod fights;
 mod gates;

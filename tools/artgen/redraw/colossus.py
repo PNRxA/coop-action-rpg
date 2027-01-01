@@ -39,6 +39,7 @@ class Rig:
     def __init__(self, light=(46, 46), power=1.0, w=S, h=S):
         self.s = K.Spr(w, h)
         self.light, self.power = light, power
+        self.floor = h - 1
 
     # -- masonry ------------------------------------------------------------------------------
     def block(self, pts, ramp=STONE, base=3, bevel=2.0, ring=None, crest=True, warm=None):
@@ -173,7 +174,7 @@ class Rig:
         outer, glass = s.ell(x, y, 9.1, 9.1), s.ell(x, y, 6.6, 6.6)
         s.put(R.dilate(outer) & ~outer, STONE[0])
         rim = outer & ~glass
-        X, Y = R.grid(S, S)
+        X, Y = R.grid(s.w, s.h)
         s.put(rim, IRON[2])
         s.put(rim & (Y - y + (x - X) * 0.4 < -4.5), IRON[4])
         s.put(rim & (Y - y + (x - X) * 0.4 > 4.5), IRON[1])
@@ -198,9 +199,9 @@ class Rig:
                 d = s.poly(q([(9, -8), (9 + w, -11), (9 + w, 11), (9, 8)]))
                 s.put(R.dilate(d) & ~d & ~outer, STONE[0])
                 s.put(d, IRON[3])
-                s.put(d & s.rect(0, 0, S, y - 1), IRON[4])
+                s.put(d & s.rect(0, 0, s.w, y - 1), IRON[4])
                 s.put(d & s.poly(q([(9, -9), (10.6, -9), (10.6, 9), (9, 9)])), IRON[5])
-                s.put(d & s.rect(0, y - 1, S, y), IRON[2])
+                s.put(d & s.rect(0, y - 1, s.w, y), IRON[2])
         if broken:
             s.put((s.line((x + 2, y - 6), (x + 3, y - 3)) | s.line((x + 3, y - 3), (x + 6, y - 2))
                    | s.line((x - 5, y + 2), (x - 2, y + 6))) & glass, IRON[1])
@@ -281,10 +282,10 @@ def foot(r, x, y, deg, near):
 
 def leg(r, hip, x, near):
     ramp, base = (STONE, 2) if near else (SLATE, 2)
-    kx, ky = hip[0] * 0.45 + x * 0.55, (hip[1] + 95) / 2 - 1
+    kx, ky = hip[0] * 0.45 + x * 0.55, (hip[1] + r.floor) / 2 - 1
     d = math.degrees(math.atan2(hip[0] - kx, max(ky - hip[1], 1)))
     r.block(K.xform([(-7, -3), (6, -3), (7, 10), (-7, 10)], hip, d * 0.6), ramp, base, 2.0, warm=0)
-    foot(r, x, 95, 0, near)
+    foot(r, x, r.floor, 0, near)
 
 
 def head(r, at, deg, eye):
@@ -341,16 +342,16 @@ def leak(r, *lines):
         for i in range(n):
             w = 2.6 - 1.4 * i / n
             (ax, ay), (bx, by) = pts[i], pts[i + 1]
-            m = R.tapered(S, S, (ax, ay), (bx, by), w, w - 1.4 / n) & s.alpha
+            m = R.tapered(s.w, s.h, (ax, ay), (bx, by), w, w - 1.4 / n) & s.alpha
             s.put(m, STONE[0])
     for pts in lines:
         n = len(pts) - 1
         for i in range(n):
             w = 1.4 - 0.7 * i / n
-            m = (R.tapered(S, S, pts[i], pts[i + 1], w, w - 0.6 / n) | s.line(pts[i], pts[i + 1])) & s.alpha
+            m = (R.tapered(s.w, s.h, pts[i], pts[i + 1], w, w - 0.6 / n) | s.line(pts[i], pts[i + 1])) & s.alpha
             s.put(m, EMBER[4])
             if i == 0:
-                s.put(R.tapered(S, S, pts[0], pts[1], 0.8, 0.5) & s.alpha, EMBER[5])
+                s.put(R.tapered(s.w, s.h, pts[0], pts[1], 0.8, 0.5) & s.alpha, EMBER[5])
 
 
 def rays(r, at, wedges, tones=(3, 4)):
@@ -481,9 +482,10 @@ def hurt():
                      power=1.4, crack=1, sway=-1)]
 
 
-def pieces(light, power, items, under=None, over=None, lamp=2):
-    """The same blocks lying loose. items: (name, x, y, deg) of each block's middle, back first."""
-    r = Rig(light, power)
+def pieces(light, power, items, under=None, over=None, lamp=2, rig=None, own=None):
+    """The same blocks lying loose. items: (name, x, y, deg) of each block's middle, back first. rig: another
+    canvas; own: {name: fn(rig, x, y, deg)} for blocks that look different there."""
+    r = rig or Rig(light, power)
     if under:
         under(r)
 
@@ -492,7 +494,9 @@ def pieces(light, power, items, under=None, over=None, lamp=2):
 
     for name, x, y, deg in items:
         near = name.startswith("near")
-        if name in TORSO or name == "pelvis":
+        if own and name in own:
+            own[name](r, x, y, deg)
+        elif name in TORSO or name == "pelvis":
             pts, ramp, base, bevel, _ = TORSO.get(name) or (PELVIS, STONE, 2, 2.0, 0)
             mx = (min(p[0] for p in pts) + max(p[0] for p in pts)) / 2
             my = (min(p[1] for p in pts) + max(p[1] for p in pts)) / 2
