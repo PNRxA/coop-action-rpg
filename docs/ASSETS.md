@@ -218,6 +218,9 @@ fall back to the table above. Names must match the table.
   | `hushmote` | 24x24 | `fly` 8, `fly_look` 8 (goes out, all but), `turn` 3, `notice` 4, `windup` 5, `dart` 4 (as the Sparkmite), `dart_down` 4, `dart_up` 4, `recover` 5 (out of breath), `hurt` 3, `hurt_back` 3, `death` 7 |
   | `wicklure` | 72x56 | `disguise` 8, `disguise_look` 9 (peeks both ways), `windup` 7 (creaks back, jaws open), `snap` 5, `recover` 7 (3 to lie down in, then it heaves), `fold` 5 (a lamp again), `hurt` 3, `hurt_back` 3, `death` 10 |
   | `inkcuttle` | 64x56 | `swim` 8, `swim_look` 8 (a wave of colour, tidies its arms), `turn` 4, `notice` 4, `aim` 6, `spit` 7 (a shot every other frame), `recover` 6 (pale, out of breath), `jet_windup` 4, `jet` 4 (1 to be off in, then a loop of 3), `settle` 3 (after the jet), `hurt` 3, `hurt_back` 3, `death` 9 (only the bone is left) |
+  | `anvilback` | 64x56 | `idle` 6, `idle_look` 8 (looks round its door), `walk` 8, `walk_look` 8 (over it), `brace` 5 (by how far it has turned), `turn` 3, `notice` 4, `windup` 7 (door and all on its hind legs), `bash` 4, `recover` 8 (the door lies flat), `flinch` 3 (iron rings), `death` 9 |
+  | `slagworm` | 64x56 | `burrow` 8, `burrow_look` 8 (breathes out), `rumble` 7 (the mound opens), `erupt` 6, `exposed` 8 (2 to slap down in, then it heaves), `exposed_hit` 2 (struck while it lies there), `dive` 6, `death` 9 (goes cold from the floor up) |
+  | `cinderpot` | 48x40 | `idle` 6, `idle_look` 9 (the lid will not keep still), `walk` 8, `turn` 4, `notice` 4, `windup` 6, `attack` 8 (a shot every other frame), `recover` 6 (empty), `hurt` 3, `hurt_back` 3, `death` 9 |
 
 - `enemies/driplurk_glow.png` (added through `tools/artgen/redraw/driplurk.py`, `driplurk_glow` under
   the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png`.

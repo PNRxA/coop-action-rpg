@@ -1282,62 +1282,105 @@
    "kind": "shield-bearer",
    "sheet": "res://assets/enemies/anvilback.png",
    "cell": [
-    48,
-    48
+    64,
+    56
    ],
-   "columns": 6,
+   "columns": 5,
    "anchor": [
-    24,
-    47
+    32,
+    55
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 4,
+     "col": 0,
+     "frames": 6,
+     "fps": 6,
      "loop": true
     },
-    "walk": {
+    "idle_look": {
      "row": 1,
-     "frames": 6,
+     "col": 1,
+     "frames": 8,
+     "fps": 7,
+     "loop": false
+    },
+    "walk": {
+     "row": 2,
+     "col": 4,
+     "frames": 8,
      "fps": 8,
      "loop": true
     },
-    "windup": {
-     "row": 2,
-     "frames": 3,
+    "walk_look": {
+     "row": 4,
+     "col": 2,
+     "frames": 8,
      "fps": 8,
      "loop": false
     },
+    "brace": {
+     "row": 6,
+     "col": 0,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    },
+    "turn": {
+     "row": 7,
+     "col": 0,
+     "frames": 3,
+     "fps": 14,
+     "loop": false
+    },
+    "notice": {
+     "row": 7,
+     "col": 3,
+     "frames": 4,
+     "fps": 11,
+     "loop": false
+    },
+    "windup": {
+     "row": 8,
+     "col": 2,
+     "frames": 7,
+     "fps": 13,
+     "loop": false,
+     "last": 0.09
+    },
     "bash": {
-     "row": 3,
-     "frames": 2,
-     "fps": 10,
+     "row": 9,
+     "col": 4,
+     "frames": 4,
+     "fps": 15,
      "loop": false
     },
     "recover": {
-     "row": 4,
-     "frames": 3,
-     "fps": 5,
+     "row": 10,
+     "col": 3,
+     "frames": 8,
+     "fps": 9.5,
      "loop": false
     },
-    "hurt": {
-     "row": 5,
-     "frames": 1,
-     "fps": 1,
+    "flinch": {
+     "row": 12,
+     "col": 1,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 6,
-     "frames": 5,
-     "fps": 8,
+     "row": 12,
+     "col": 4,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    11,
-    23,
+    19,
+    31,
     26,
     24
    ],
@@ -1349,55 +1392,98 @@
     "anvilback_glow": {
      "sheet": "res://assets/enemies/anvilback_glow.png",
      "cell": [
-      48,
-      48
+      64,
+      56
      ],
      "anchor": [
-      24,
-      47
+      32,
+      55
      ],
-     "columns": 6,
+     "columns": 5,
      "animations": {
       "idle": {
        "row": 0,
-       "frames": 4,
-       "fps": 4,
+       "col": 0,
+       "frames": 6,
+       "fps": 6,
        "loop": true
       },
-      "walk": {
+      "idle_look": {
        "row": 1,
-       "frames": 6,
+       "col": 1,
+       "frames": 8,
+       "fps": 7,
+       "loop": false
+      },
+      "walk": {
+       "row": 2,
+       "col": 4,
+       "frames": 8,
        "fps": 8,
        "loop": true
       },
-      "windup": {
-       "row": 2,
-       "frames": 3,
+      "walk_look": {
+       "row": 4,
+       "col": 2,
+       "frames": 8,
        "fps": 8,
        "loop": false
       },
+      "brace": {
+       "row": 6,
+       "col": 0,
+       "frames": 5,
+       "fps": 8,
+       "loop": false
+      },
+      "turn": {
+       "row": 7,
+       "col": 0,
+       "frames": 3,
+       "fps": 14,
+       "loop": false
+      },
+      "notice": {
+       "row": 7,
+       "col": 3,
+       "frames": 4,
+       "fps": 11,
+       "loop": false
+      },
+      "windup": {
+       "row": 8,
+       "col": 2,
+       "frames": 7,
+       "fps": 13,
+       "loop": false,
+       "last": 0.09
+      },
       "bash": {
-       "row": 3,
-       "frames": 2,
-       "fps": 10,
+       "row": 9,
+       "col": 4,
+       "frames": 4,
+       "fps": 15,
        "loop": false
       },
       "recover": {
-       "row": 4,
-       "frames": 3,
-       "fps": 5,
+       "row": 10,
+       "col": 3,
+       "frames": 8,
+       "fps": 9.5,
        "loop": false
       },
-      "hurt": {
-       "row": 5,
-       "frames": 1,
-       "fps": 1,
+      "flinch": {
+       "row": 12,
+       "col": 1,
+       "frames": 3,
+       "fps": 12,
        "loop": false
       },
       "death": {
-       "row": 6,
-       "frames": 5,
-       "fps": 8,
+       "row": 12,
+       "col": 4,
+       "frames": 9,
+       "fps": 9,
        "loop": false
       }
      },
@@ -1410,62 +1496,77 @@
    "kind": "burrower",
    "sheet": "res://assets/enemies/slagworm.png",
    "cell": [
-    48,
-    48
+    64,
+    56
    ],
-   "columns": 5,
+   "columns": 6,
    "anchor": [
-    24,
-    47
+    32,
+    55
    ],
    "facing": "right",
    "animations": {
     "burrow": {
      "row": 0,
-     "frames": 4,
-     "fps": 8,
+     "col": 0,
+     "frames": 8,
+     "fps": 16,
      "loop": true
+    },
+    "burrow_look": {
+     "row": 1,
+     "col": 2,
+     "frames": 8,
+     "fps": 12,
+     "loop": false
     },
     "rumble": {
-     "row": 1,
-     "frames": 4,
+     "row": 2,
+     "col": 4,
+     "frames": 7,
      "fps": 12,
-     "loop": true
+     "loop": false,
+     "last": 0.09
     },
     "erupt": {
-     "row": 2,
-     "frames": 4,
-     "fps": 12,
+     "row": 3,
+     "col": 5,
+     "frames": 6,
+     "fps": 13,
      "loop": false
     },
     "exposed": {
-     "row": 3,
-     "frames": 4,
-     "fps": 6,
-     "loop": true
-    },
-    "dive": {
      "row": 4,
-     "frames": 3,
+     "col": 5,
+     "frames": 8,
      "fps": 8,
      "loop": false
     },
-    "hurt": {
-     "row": 5,
-     "frames": 1,
-     "fps": 1,
+    "exposed_hit": {
+     "row": 6,
+     "col": 1,
+     "frames": 2,
+     "fps": 12,
+     "loop": false
+    },
+    "dive": {
+     "row": 6,
+     "col": 3,
+     "frames": 6,
+     "fps": 13.4,
      "loop": false
     },
     "death": {
-     "row": 6,
-     "frames": 5,
-     "fps": 8,
+     "row": 7,
+     "col": 3,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    15,
-    25,
+    23,
+    33,
     18,
     22
    ],
@@ -1476,55 +1577,70 @@
     "slagworm_glow": {
      "sheet": "res://assets/enemies/slagworm_glow.png",
      "cell": [
-      48,
-      48
+      64,
+      56
      ],
      "anchor": [
-      24,
-      47
+      32,
+      55
      ],
-     "columns": 5,
+     "columns": 6,
      "animations": {
       "burrow": {
        "row": 0,
-       "frames": 4,
-       "fps": 8,
+       "col": 0,
+       "frames": 8,
+       "fps": 16,
        "loop": true
+      },
+      "burrow_look": {
+       "row": 1,
+       "col": 2,
+       "frames": 8,
+       "fps": 12,
+       "loop": false
       },
       "rumble": {
-       "row": 1,
-       "frames": 4,
+       "row": 2,
+       "col": 4,
+       "frames": 7,
        "fps": 12,
-       "loop": true
+       "loop": false,
+       "last": 0.09
       },
       "erupt": {
-       "row": 2,
-       "frames": 4,
-       "fps": 12,
+       "row": 3,
+       "col": 5,
+       "frames": 6,
+       "fps": 13,
        "loop": false
       },
       "exposed": {
-       "row": 3,
-       "frames": 4,
-       "fps": 6,
-       "loop": true
-      },
-      "dive": {
        "row": 4,
-       "frames": 3,
+       "col": 5,
+       "frames": 8,
        "fps": 8,
        "loop": false
       },
-      "hurt": {
-       "row": 5,
-       "frames": 1,
-       "fps": 1,
+      "exposed_hit": {
+       "row": 6,
+       "col": 1,
+       "frames": 2,
+       "fps": 12,
+       "loop": false
+      },
+      "dive": {
+       "row": 6,
+       "col": 3,
+       "frames": 6,
+       "fps": 13.4,
        "loop": false
       },
       "death": {
-       "row": 6,
-       "frames": 5,
-       "fps": 8,
+       "row": 7,
+       "col": 3,
+       "frames": 9,
+       "fps": 9,
        "loop": false
       }
      },
@@ -1537,56 +1653,98 @@
    "kind": "mobile mortar (lobber)",
    "sheet": "res://assets/enemies/cinderpot.png",
    "cell": [
-    32,
-    32
+    48,
+    40
    ],
    "columns": 6,
    "anchor": [
-    16,
-    31
+    24,
+    39
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 4,
-     "loop": true
-    },
-    "walk": {
-     "row": 1,
+     "col": 0,
      "frames": 6,
-     "fps": 8,
+     "fps": 6,
      "loop": true
     },
-    "windup": {
-     "row": 2,
-     "frames": 3,
-     "fps": 6,
+    "idle_look": {
+     "row": 1,
+     "col": 0,
+     "frames": 9,
+     "fps": 8,
      "loop": false
     },
-    "attack": {
+    "walk": {
+     "row": 2,
+     "col": 3,
+     "frames": 8,
+     "fps": 10.7,
+     "loop": true
+    },
+    "turn": {
      "row": 3,
-     "frames": 3,
+     "col": 5,
+     "frames": 4,
+     "fps": 15,
+     "loop": false
+    },
+    "notice": {
+     "row": 4,
+     "col": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "windup": {
+     "row": 5,
+     "col": 1,
+     "frames": 6,
+     "fps": 11,
+     "loop": false,
+     "last": 0.09
+    },
+    "attack": {
+     "row": 6,
+     "col": 1,
+     "frames": 8,
+     "fps": 11.12,
+     "loop": false
+    },
+    "recover": {
+     "row": 7,
+     "col": 3,
+     "frames": 6,
      "fps": 10,
      "loop": false
     },
     "hurt": {
-     "row": 4,
-     "frames": 1,
-     "fps": 1,
+     "row": 8,
+     "col": 3,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "hurt_back": {
+     "row": 9,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 5,
-     "frames": 5,
-     "fps": 8,
+     "row": 9,
+     "col": 3,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    7,
-    11,
+    15,
+    19,
     18,
     20
    ],
@@ -1602,49 +1760,91 @@
     "cinderpot_glow": {
      "sheet": "res://assets/enemies/cinderpot_glow.png",
      "cell": [
-      32,
-      32
+      48,
+      40
      ],
      "anchor": [
-      16,
-      31
+      24,
+      39
      ],
      "columns": 6,
      "animations": {
       "idle": {
        "row": 0,
-       "frames": 4,
-       "fps": 4,
-       "loop": true
-      },
-      "walk": {
-       "row": 1,
+       "col": 0,
        "frames": 6,
-       "fps": 8,
+       "fps": 6,
        "loop": true
       },
-      "windup": {
-       "row": 2,
-       "frames": 3,
-       "fps": 6,
+      "idle_look": {
+       "row": 1,
+       "col": 0,
+       "frames": 9,
+       "fps": 8,
        "loop": false
       },
-      "attack": {
+      "walk": {
+       "row": 2,
+       "col": 3,
+       "frames": 8,
+       "fps": 10.7,
+       "loop": true
+      },
+      "turn": {
        "row": 3,
-       "frames": 3,
+       "col": 5,
+       "frames": 4,
+       "fps": 15,
+       "loop": false
+      },
+      "notice": {
+       "row": 4,
+       "col": 3,
+       "frames": 4,
+       "fps": 12,
+       "loop": false
+      },
+      "windup": {
+       "row": 5,
+       "col": 1,
+       "frames": 6,
+       "fps": 11,
+       "loop": false,
+       "last": 0.09
+      },
+      "attack": {
+       "row": 6,
+       "col": 1,
+       "frames": 8,
+       "fps": 11.12,
+       "loop": false
+      },
+      "recover": {
+       "row": 7,
+       "col": 3,
+       "frames": 6,
        "fps": 10,
        "loop": false
       },
       "hurt": {
-       "row": 4,
-       "frames": 1,
-       "fps": 1,
+       "row": 8,
+       "col": 3,
+       "frames": 3,
+       "fps": 12,
+       "loop": false
+      },
+      "hurt_back": {
+       "row": 9,
+       "col": 0,
+       "frames": 3,
+       "fps": 12,
        "loop": false
       },
       "death": {
-       "row": 5,
-       "frames": 5,
-       "fps": 8,
+       "row": 9,
+       "col": 3,
+       "frames": 9,
+       "fps": 9,
        "loop": false
       }
      },

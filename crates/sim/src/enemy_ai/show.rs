@@ -285,6 +285,10 @@ impl Show {
         let (b, beat) = (&mut self.b, self.beats[at]);
         b.mode = beat.mode;
         b.t = beat.secs;
+        if b.def.archetype == Archetype::Guard && b.mode == Mode::Chase {
+            // (On its way to somebody, its clock says how far it has turned.)
+            b.mode = Mode::Idle;
+        }
         b.k = 1;
         // (A volley that goes on, a tide that is in.)
         b.meter = u8::MAX;

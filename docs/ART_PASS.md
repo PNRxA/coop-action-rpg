@@ -118,9 +118,9 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | bloomspitter, bloomspitter_glob | 54 frames + 8 fx | **done** | foundation |
 | stonehorn | 88 frames | **done** | foundation |
 | driplurk | 78 frames | **done** | foundation |
-| anvilback | 24 frames | **done** | cinderworks |
-| slagworm | 25 frames | **done** | cinderworks |
-| cinderpot, cinderpot_bomb | 22 frames + 8 fx | **done** | cinderworks |
+| anvilback | 73 frames | **done** | cinderworks |
+| slagworm | 54 frames | **done** | cinderworks |
+| cinderpot, cinderpot_bomb | 66 frames + 8 fx | **done** | cinderworks |
 | sparkmite | 59 frames | **done** | cinderworks |
 | galeshrike | 21 frames | **done** | galewell |
 | reelhook, reelhook_hook | 29 frames + 4 fx | **done** | galewell |

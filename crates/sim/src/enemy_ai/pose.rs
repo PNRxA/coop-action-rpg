@@ -177,6 +177,12 @@ pub fn clip(b: &EnemyBrain) -> Clip {
             }
             _ => Clip::Row,
         },
+        // It slaps down, and then it heaves.
+        Mode::Recover if b.def.archetype == Archetype::Burrower => Clip::Into(2),
+        // As far round as it is, and not a moment further.
+        Mode::Chase if b.def.archetype == Archetype::Guard && b.t > 0.0 => {
+            Clip::Hold((b.t / b.def.ai.turn_time.max(0.01) * 5.0) as u32)
+        }
         // Into the wall, and then it stands there seeing stars.
         Mode::Stunned if b.def.archetype == Archetype::Brute => Clip::Into(3),
         // Stretched out over the floor: the neck stays down through the whole opening, and heaves.

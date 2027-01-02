@@ -1952,6 +1952,8 @@ impl EnemyBrain {
             Archetype::Guard => match self.mode {
                 Mode::Attack => "bash",
                 Mode::Recover => "recover",
+                // (Somebody is behind it: it takes its time to turn.)
+                Mode::Chase if self.t > 0.0 => "brace",
                 _ if moving => "walk",
                 _ => "idle",
             },
@@ -1963,6 +1965,7 @@ impl EnemyBrain {
             },
             Archetype::Lobber => match self.mode {
                 Mode::Attack => "attack",
+                Mode::Recover => "recover",
                 _ if moving => "walk",
                 _ => "idle",
             },

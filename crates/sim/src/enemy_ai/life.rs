@@ -15,6 +15,7 @@
 //! | `shake` | once as it comes to itself after having been stunned |
 //! | `<row>_look` | now and then instead of one round of a resting row (`idle_look`, `walk_look`, `hover_look`) |
 //! | `hurt_back` | instead of `hurt`, when the blow came from behind |
+//! | `<row>_hit` | once as it is struck while it lies open and no blow interrupts it (`exposed_hit`) |
 //! | `flinch` | once as it is struck, for those that no blow interrupts |
 
 use super::pose::{self, Clip};
@@ -23,7 +24,7 @@ use crate::math::V2;
 use crate::sheet::{SheetAnim, SheetDef};
 
 /// Rows of standing, walking or hovering about, and what each may look like now and then.
-const RESTS: [(&str, &str); 10] = [
+const RESTS: [(&str, &str); 11] = [
     ("idle", "idle_look"),
     ("walk", "walk_look"),
     ("hover", "hover_look"),
@@ -34,6 +35,14 @@ const RESTS: [(&str, &str); 10] = [
     ("cling", "cling_look"),
     ("crawl", "crawl_look"),
     ("disguise", "disguise_look"),
+    ("burrow", "burrow_look"),
+];
+
+/// Rows in which it lies open to blows and no blow changes its state, and what it shows once for each.
+const OPEN: [(&str, &str); 3] = [
+    ("exposed", "exposed_hit"),
+    ("stun", "stun_hit"),
+    ("recover", "recover_hit"),
 ];
 
 /// Seconds of nothing happening before it looks round: at least, and up to so many more.
@@ -65,6 +74,11 @@ struct Look {
     resting: bool,
     struck: bool,
     hurt: bool,
+}
+
+/// It is at nothing in particular, or on its way to somebody.
+fn idle(m: Mode) -> bool {
+    matches!(m, Mode::Idle | Mode::Chase | Mode::Prowl)
 }
 
 /// 0..1, another for every foe and every time.
@@ -191,7 +205,13 @@ impl Life {
     /// Whether something has happened that it shows by a row of its own.
     fn occur(&mut self, was: Look, now: Look, has: impl Fn(&str) -> bool) {
         if !now.resting {
-            self.extra = None;
+            let hit = OPEN.iter().find(|(r, _)| *r == self.row).map(|x| x.1);
+            if now.struck && !was.struck && hit.is_some_and(&has) {
+                self.extra = hit;
+                self.extra_t = 0.0;
+            } else if self.extra != hit || !now.alive {
+                self.extra = None;
+            }
             return;
         }
         let met = was.alive && !was.hurt;
@@ -202,7 +222,7 @@ impl Life {
                 met && matches!(was.mode, Mode::Attack | Mode::Fall) && now.mode != was.mode,
             ),
             ("shake", met && was.mode == Mode::Stunned),
-            ("turn", was.resting && was.facing != now.facing),
+            ("turn", met && idle(was.mode) && was.facing != now.facing),
             ("notice", was.resting && now.aggro && !was.aggro),
         ];
         let next = happened.iter().find(|(r, yes)| *yes && has(r));
