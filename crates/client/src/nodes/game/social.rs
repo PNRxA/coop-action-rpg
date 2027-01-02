@@ -592,10 +592,9 @@ impl Game {
         caption.set_position(WHEEL_CENTER - Vector2::new(40.0, r + 12.0));
         caption.set_size(Vector2::new(80.0, 10.0));
         root.add_child(&caption);
-        let hint_text = format!(
-            "aim + confirm, or 1-0   {} instrument",
-            crate::nodes::prefs::key_label("use_potion")
-        );
+        let pad = crate::nodes::prefs::prompt_device() == crate::logic::bindings::Device::Gamepad;
+        let key = crate::nodes::prefs::key_label("use_potion");
+        let hint_text = crate::logic::social::wheel_hint(pad, &key);
         let mut hint = outlined(&hint_text, theme::dim());
         hint.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         hint.set_position(WHEEL_CENTER + Vector2::new(-70.0, WHEEL_R + 21.0));
