@@ -1020,6 +1020,14 @@ fn content_references_exist() {
     };
     let title = |t: &str| crate::logic::compendium::title_name(t).is_some();
     let mut flags_set: BTreeSet<String> = BTreeSet::new();
+    let steps = cat.quests.values().flat_map(|q| &q.steps);
+    for e in steps
+        .flat_map(|s| &s.objectives)
+        .filter_map(|o| o.early.as_ref())
+    {
+        assert!(cat.quest(&e.quest).is_some(), "{e:?}");
+        flags_set.insert(e.flag.clone());
+    }
     let mut effects: Vec<(String, &Effect)> = Vec::new();
 
     for q in cat.quests.values() {
@@ -2085,4 +2093,69 @@ fn directions_in_quests_hold_on_the_map() {
         }
     }
     assert!(told >= 6, "{told}");
+}
+
+fn felled(kind: &str) -> QuestEvent {
+    QuestEvent::Kill {
+        kind: kind.into(),
+        elite: false,
+        boss: false,
+    }
+}
+
+/// Edda asks for the one glintwing of the Loose Stair, which whoever comes down it has met already.
+#[test]
+fn a_glintwing_beaten_on_the_way_to_edda_counts() {
+    let cat = quests();
+    for early in [false, true] {
+        let (mut q, mut w) = (QuestSave::default(), Mock::new());
+        quest_setup::set(&mut q, cat, "loose_ends", quest_setup::Want::Active(2)).unwrap();
+        if early {
+            q.on_event(cat, &felled("glintwing"), &mut w);
+            // (It lasts through a save.)
+            q = serde_json::from_str(&serde_json::to_string(&q).unwrap()).unwrap();
+        }
+        q.active.clear();
+        q.start(cat, "riggers_rest", &mut w);
+        let talk = QuestEvent::Talk {
+            npc: "edda".into(),
+            dialogue: "edda_meet".into(),
+        };
+        q.on_event(cat, &talk, &mut w);
+        let p = &q.active["riggers_rest"];
+        assert_eq!((p.step, p.counts[1]), (1, u32::from(early)));
+        w.waypoints.insert("riggers_rest".into());
+        q.tick(cat, 0.1, &mut w);
+        assert_eq!(q.active["riggers_rest"].step, if early { 2 } else { 1 });
+    }
+    // Long before, nobody had asked.
+    let (mut q, mut w) = (QuestSave::default(), Mock::new());
+    q.on_event(cat, &felled("glintwing"), &mut w);
+    assert!(q.flags.is_empty());
+}
+
+/// The Breathing Hall has one piper, and the step asks for one. A save that had beaten one of two goes on.
+#[test]
+fn one_piper_is_enough_for_the_breathing_hall() {
+    let cat = quests();
+    let (mut q, mut w) = (QuestSave::default(), Mock::new());
+    quest_setup::set(
+        &mut q,
+        cat,
+        "the_breathing_hall",
+        quest_setup::Want::Active(1),
+    )
+    .unwrap();
+    let hall = &world().zones["breathing_hall"];
+    let pipers = hall
+        .enemy_spawns()
+        .iter()
+        .filter(|(k, _)| k == "hushpiper")
+        .count();
+    let step = &cat.quest("the_breathing_hall").unwrap().steps[1];
+    assert!(pipers as u32 >= step.objectives[1].count, "{pipers}");
+    q.active.get_mut("the_breathing_hall").unwrap().counts = vec![1, 1];
+    w.zone = "breathing_hall".into();
+    q.tick(cat, 0.1, &mut w);
+    assert_eq!(q.active["the_breathing_hall"].step, 2);
 }

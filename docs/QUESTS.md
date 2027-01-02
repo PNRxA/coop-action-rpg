@@ -313,6 +313,9 @@ key tokens):
 | `music` | `what` (`notes`/`tune`/`together`), `tune` (a tune id), `near` (as for `emote`) | playing an instrument: notes (they count in eights), a written tune played through well, playing together with another player |
 | `world_event` | `kind` (`vigil`/`hunt`/`rush`), `with_ally` | world events completed (goal reached; with another player there) |
 
+Any objective may have `"early": {"quest": "loose_ends", "flag": "glintwing_early"}`: done while that quest is active, or in
+an earlier step of its own, it counts from the start, and the flag stays for a dialogue to speak of (Edda's glintwing).
+
 ### Skill XP (`skills.json` `quest_xp`)
 
 `rates` names flat bases (`small`, `medium`, `large`, `objective`, `met`; scaled with the
