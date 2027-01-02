@@ -1,0 +1,309 @@
+{
+ "_doc": "The Eaves' pages of the bestiary, written before the branch has the book: at the merge of main they go into crates/client/data/bestiary.json (docs/BESTIARY.md, \"A new foe\") and this file goes.",
+ "entries": [
+  {
+   "key": "dustkin",
+   "region": "eaves",
+   "rumour": "It's only dust under there. It was further left this morning.",
+   "text": "What collects when nobody looks. Somebody has looked, and now it is embarrassed.",
+   "knack": "Loose, your blade goes through most of it. In a light, or gathered up, it takes the whole blow.",
+   "margin": "It has a button in it. They all have a button in them. It may be the same button.",
+   "moves": {
+    "tumble": {
+     "name": "Tumble",
+     "tell": "It pulls itself together into a tight ball.",
+     "answer": "Now it is solid enough to hit. Jump the roll, then strike before it has shaken loose."
+    }
+   }
+  },
+  {
+   "key": "douser",
+   "region": "eaves",
+   "rumour": "You lit that lamp. You are quite sure you lit that lamp.",
+   "text": "Somebody has to put the lights out. It was asked once, politely, and has never been told to stop.",
+   "margin": "It is afraid of the dark. It thinks the dark comes out of the lamps.",
+   "moves": {
+    "cap": {
+     "name": "Cap",
+     "tell": "It hops to a lamp nobody minds. A ring closes round the flame.",
+     "answer": "Hit it before the ring has closed. If it is done already, one good blow sends the cone off the lamp."
+    },
+    "snuff": {
+     "name": "Snuff",
+     "tell": "It hops up, cone first, over a marked spot.",
+     "answer": "Off the spot. It sits stuck under its own hat for a while, and you don't."
+    }
+   }
+  },
+  {
+   "key": "swathe",
+   "region": "eaves",
+   "rumour": "One of the covered chairs in the Covered Rooms isn't on the list.",
+   "text": "A sheet over a chair. Then you remember that nobody ever put a chair there.",
+   "margin": "Underneath it there is nothing at all. It would like that kept between the two of you.",
+   "moves": {
+    "billow": {
+     "name": "Billow",
+     "tell": "The sheet goes up, and up, and shows its hem.",
+     "answer": "Out from under it, to either side and well away. Then it lies flat on the boards: that is the time."
+    }
+   }
+  },
+  {
+   "key": "castor",
+   "region": "eaves",
+   "rumour": "Wheel marks on the floor, as far as the wall. And back. And as far as the wall.",
+   "text": "A footstool that was pushed about for years and has now taken it up on its own account.",
+   "margin": "One wheel squeaks. It has been meaning to see somebody about it.",
+   "moves": {
+    "run": {
+     "name": "Run",
+     "tell": "It rolls back a little and its wheels lock straight.",
+     "answer": "Jump it, and jump it again as it comes back off the wall. In the end it tips over by itself. From above, you can tip it sooner."
+    }
+   }
+  },
+  {
+   "key": "pincushion",
+   "region": "eaves",
+   "rumour": "Whoever sits down in the Covered Rooms should look first. Twice.",
+   "text": "Round, soft, stuffed with sawdust, and had quite enough of being poked.",
+   "margin": "It counts them when they come back. There is always one missing. Mind your feet.",
+   "moves": {
+    "jab": {
+     "name": "Jab",
+     "tell": "One long needle is drawn back.",
+     "answer": "A short reach. Be a step further off than it is."
+    },
+    "pins": {
+     "name": "All its pins",
+     "tell": "Struck twice in a hurry, it swells up tight.",
+     "answer": "Step back: they go up and out, over your head. Then it is bald, and sorry, and very easy to hit."
+    }
+   }
+  },
+  {
+   "key": "quarterjack",
+   "region": "eaves",
+   "rumour": "Listen: there is a clock. Now listen where it's coming from. It walks.",
+   "text": "A bellman out of a great clock. The clock has stopped; nobody has had the heart to say so.",
+   "margin": "It was wound by a small girl, once, standing on a box. It still looks down and to the left.",
+   "moves": {
+    "strike": {
+     "name": "The quarter",
+     "tell": "Up goes the hammer, and every other hammer with it.",
+     "answer": "Out from under it, then over the ring. They all strike together, so you need only learn it once."
+    },
+    "shoulder": {
+     "name": "Shoulder",
+     "tell": "Between two strokes it turns its shoulder to you.",
+     "answer": "It wants you under the hammer. Step back and stay near, but not that near."
+    }
+   }
+  },
+  {
+   "key": "silverfish",
+   "region": "eaves",
+   "text": "It reads, in the sense that afterwards there's nothing left to read.",
+   "margin": "It has got as far as the middle of the household accounts. Don't tell it how they end.",
+   "moves": {
+    "walk": {
+     "name": "Off it goes",
+     "tell": "A dry rustle, and it sees that you have seen.",
+     "answer": "It is quick, but it has read a great deal and moved very little. Dash."
+    }
+   }
+  },
+  {
+   "key": "buttonjar",
+   "region": "eaves",
+   "text": "A jar of odd buttons, on the floor, where no one would leave it. It is counting.",
+   "margin": "It has one of yours. It had it before you lost it.",
+   "moves": {
+    "bite": {
+     "name": "Lid",
+     "tell": "The counting stops.",
+     "answer": "Leave the lid alone. When it thinks you have gone, it looks out."
+    }
+   }
+  },
+  {
+   "key": "dinnergong",
+   "region": "eaves",
+   "text": "A very small gong with a very firm idea of when people eat.",
+   "margin": "It was never once late itself. It was never once asked to sit down, either.",
+   "moves": {
+    "call": {
+     "name": "Dinner",
+     "tell": "It draws back its little beater.",
+     "answer": "Everybody comes, and they haven't eaten. Stop it before it sounds, or have a wall behind you."
+    }
+   }
+  },
+  {
+   "key": "bellpull",
+   "region": "eaves",
+   "text": "A rope to call somebody with. Nobody came for so long that it has come down to look.",
+   "knack": "It wants to be rung. Strike it whenever it hangs low: after a few pulls its own bell answers, and it forgets itself.",
+   "margin": "Far up, a bell was answered. One heard steps, and then somebody putting a kettle on.",
+   "moves": {
+    "plunge": {
+     "name": "Tassel",
+     "tell": "It gathers up its whole length over a marked spot.",
+     "answer": "Off the spot. Afterwards it hangs low and limp: that's your chance to pull."
+    },
+    "downpour": {
+     "name": "Old dust",
+     "tell": "It shakes, and somewhere high up something lets go.",
+     "answer": "Years of dust, on the marked spots. Stand between."
+    },
+    "own": {
+     "name": "Fringe",
+     "tell": "It wrings itself and sinks down beside you.",
+     "answer": "The fringe flies right round. Get clear, then give it a pull while it dangles."
+    }
+   }
+  },
+  {
+   "key": "wingchair",
+   "region": "eaves",
+   "text": "The good chair. It was kept for a visitor, and has gone over every one since with its springs.",
+   "knack": "From behind, blows only ring on the frame. All its stuffing is at the front.",
+   "margin": "Sit down, then. Go on. It's only a chair now, and rather a comfortable one.",
+   "moves": {
+    "cleave": {
+     "name": "Wings",
+     "tell": "Both wings fold back.",
+     "answer": "One wide sweep in front. Jump it, or be behind, where you can't do much either."
+    },
+    "quake": {
+     "name": "Feet",
+     "tell": "It rears up on its hind legs.",
+     "answer": "Away from it, then over the wave."
+    },
+    "own": {
+     "name": "Do sit down",
+     "tell": "The seat comes forward, and it bows.",
+     "answer": "Don't be in front. If it has you, hit out from the inside; friends can hit from the outside. Empty, it takes longer to get up again."
+    }
+   }
+  },
+  {
+   "key": "housemartlet",
+   "region": "eaves",
+   "text": "It moved in without asking and took the spoons, for the look of it.",
+   "knack": "Enough blows in the air and it comes down, and drops what it was carrying. Out of that it builds its nest: see to the nest first.",
+   "margin": "It gave the teaspoon back in the end. It kept the other eleven, and that is another matter.",
+   "moves": {
+    "plunge": {
+     "name": "Stoop",
+     "tell": "It hangs still over a marked spot, wings shut.",
+     "answer": "Off the spot, and it has the floor to itself for a moment. Join it there."
+    },
+    "barrage": {
+     "name": "Other people's",
+     "tell": "It rummages under one wing.",
+     "answer": "Three of somebody's things in a fan. Strike them down, or stand between."
+    },
+    "own": {
+     "name": "Home",
+     "tell": "It turns its back on you and makes for its nest.",
+     "answer": "In there it mends. Break the nest, whether it is at home or not."
+    }
+   }
+  },
+  {
+   "key": "tallboy",
+   "region": "eaves",
+   "text": "A chest of drawers that was once moved upstairs by four men, and hasn't forgotten one of them.",
+   "knack": "Shut, it is solid walnut. Open, each drawer is a step, and what's in them is soft.",
+   "margin": "In the bottom drawer lay a shirt, ironed, for Sunday. It had been keeping it for somebody.",
+   "moves": {
+    "hail": {
+     "name": "Socks",
+     "tell": "The top drawer rattles.",
+     "answer": "In arcs, and never a pair. Strike them, or walk on."
+    },
+    "quake": {
+     "name": "Its feet",
+     "tell": "It tips back against nothing.",
+     "answer": "Out from under, and over the wave."
+    },
+    "own": {
+     "name": "Turned out",
+     "tell": "The bottom drawer creeps open, then the next.",
+     "answer": "One after the other they shoot out in front, and the top one empties itself. Then they stand open: up you go."
+    }
+   }
+  },
+  {
+   "key": "halfpast",
+   "region": "eaves",
+   "text": "A pendulum with a face. It is right about the minute, and has given up on the hour.",
+   "knack": "It never stops, but it is slow at each end. A blow just as it turns shortens the swing.",
+   "margin": "It hangs quite still now. It says it's the first rest it's had since half past.",
+   "moves": {
+    "nova": {
+     "name": "The half hour",
+     "tell": "It hums as it nears the wall, and a ring is drawn round it.",
+     "answer": "Outside the ring when it turns."
+    },
+    "barrage": {
+     "name": "Hands",
+     "tell": "Its hands come round to point at you.",
+     "answer": "Two, nearly straight. Strike them or hop."
+    },
+    "own": {
+     "name": "The whole weight",
+     "tell": "The rod creaks and the swing grows wider.",
+     "answer": "Low and fast through the middle. Jump it there, and be waiting at the end."
+    }
+   }
+  },
+  {
+   "key": "caretaker",
+   "region": "eaves",
+   "rumour": "At the top of the house one shutter is closed, and behind it somebody is being very tidy.",
+   "text": "It has kept the house since everybody left: covered the chairs, put out the lights and swept up after itself.",
+   "knack": "Its light is the soft spot, and it only shows it when it has caught itself in its own sheet.",
+   "margin": "It took its sheet down by itself, in the end, and folded it. Then it opened a window.",
+   "moves": {
+    "broom": {
+     "name": "Broom",
+     "tell": "The broom swings back, low.",
+     "answer": "Jump it, and then the roll of dust that runs on. Or be up on something."
+    },
+    "beat": {
+     "name": "Beating",
+     "tell": "The broom goes straight up over a marked spot.",
+     "answer": "Off the spot, over the waves."
+    },
+    "reach": {
+     "name": "Lights out",
+     "tell": "The long pole goes out to a lamp, and a ring closes round it.",
+     "answer": "That lamp stays dark until you've knocked the cap off. Do it before the next sheet."
+    },
+    "cover": {
+     "name": "Dust sheet",
+     "tell": "It holds the great sheet up over the whole room.",
+     "answer": "Into the light of a burning lamp, all of you. Afterwards it stands tangled, with the night-light in its ribs showing."
+    },
+    "shake": {
+     "name": "Mothballs",
+     "tell": "It shakes out a cloth.",
+     "answer": "One of you after the other. Strike them down, or move along."
+    },
+    "turnout": {
+     "name": "In the skirting",
+     "tell": "It knocks along the skirting board.",
+     "answer": "Out comes what lives there. See to the one with the cone first: it is after your lamps."
+    },
+    "clean": {
+     "name": "Spring clean",
+     "tell": "The sheet is off, and the broom goes down in front of it.",
+     "answer": "Right across the room, and back again. Low enough to jump, both times."
+    }
+   }
+  }
+ ]
+}
