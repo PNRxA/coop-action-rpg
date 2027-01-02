@@ -84,3 +84,27 @@ If everybody leaves, the road waits 90 seconds (a lost connection) and is given 
   character that has any of it is saved as version 6, which older games refuse and leave as it is; every other one stays at 5. The title and the dye
   are the account's; should an older game throw them out there, the character brings them back.
 - **Bots**: the pilot (`--pilot`) has a strategy for the road (`logic/pilot/haul.rs`).
+
+## Measured
+
+The human-like pilot (`--pilot=competent`, real keys, real damage, a typical character) at level 32, start to end. It knows what to do next and
+never stands about, so people take longer. Roads `7`, `2a`, `51` are the seeds.
+
+| Pilots | Road | Time | Outcome |
+|---|---|---|---|
+| 1 | 7 | 9:11 | home, no fall |
+| 1 | 2a | 10:31 | home, no fall |
+| 2 | 7 | 11:11 | home, one fall (an earlier build) |
+| 3 | 7 | 12:12 | home, 4 falls |
+| 3 | 51 | 9:43 | home, no fall |
+| 8 | 2a | 11:56 | home, no fall; her lamp went out on the hoist |
+| 8 | 51 | @@ | @@ |
+
+## Tests
+
+- **Rules** (`cargo test -p coop-sim haul`): every road has its pieces, no two alike, and what is on it stands on something; hands that know what to do bring her home, alone and together; hands that do
+  nothing lose her, in stages; whoever leaves or falls lets go of everything; one is set down on firm ground at her side all along the road; a bad state from the wire is tamed.
+- **The way** (`cargo test -p coop-client dead_mile`): every can, winch and lamp can be walked to and back from, with the plain jumps.
+- **Smoke** (`scripts/smoke.sh`): `lamp-cart-solo` (the whole journey, paid once; the second of the day little), `-coop` (two from the rest on), `-late` (somebody comes half-way), `-can` (somebody's
+  game ends with a can in hand), `-left` (everybody leaves: back within a minute, and too late), `-lost`, `-8`.
+- Flags: [DEVELOPMENT.md](DEVELOPMENT.md).

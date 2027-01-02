@@ -131,6 +131,11 @@ A giant for a group of friends (one can do it alone, too). It comes up to the **
 sends a light down the line at the landing's bell. The way down is the Low Line in Riggers' Rest, or any shrine while it is on its way. Undo what it holds on by, carry lost lanterns to the
 Low Lamp, turn the winches. Details: [OLD_FATHOM.md](OLD_FATHOM.md).
 
+## The Dead Mile
+
+Hob Tallow, just inside the far end of Cinderworks Gate, has a lamp cart to bring along a road nobody lights any more. Talk to Hob to set out, or to go after a friend
+who is on the way; 10 to 15 minutes, alone or with any number. Up at the cart puts your shoulder to her, Up at a cask takes oil, Up at a winch or shutter turns it. Stay in the light. Details: [LAMP_CART.md](LAMP_CART.md).
+
 Launch flags that start a session (`--solo`, `--connect=`, `--customise`, the self-tests) skip
 the menus; see [DEVELOPMENT.md](DEVELOPMENT.md#launch-flags).
 
