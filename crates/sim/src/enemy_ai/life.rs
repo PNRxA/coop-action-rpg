@@ -24,8 +24,9 @@ use crate::math::V2;
 use crate::sheet::{SheetAnim, SheetDef};
 
 /// Rows of standing, walking or hovering about, and what each may look like now and then.
-const RESTS: [(&str, &str); 14] = [
+const RESTS: [(&str, &str); 15] = [
     ("idle", "idle_look"),
+    ("rest", "rest_look"),
     ("run", "run_look"),
     ("hidden", "hidden_look"),
     ("walk", "walk_look"),
@@ -42,7 +43,8 @@ const RESTS: [(&str, &str); 14] = [
 ];
 
 /// Rows in which it lies open to blows and no blow changes its state, and what it shows once for each.
-const OPEN: [(&str, &str); 5] = [
+const OPEN: [(&str, &str); 6] = [
+    ("tired", "tired_hit"),
     ("spent", "spent_hit"),
     ("dizzy", "dizzy_hit"),
     ("exposed", "exposed_hit"),
@@ -228,13 +230,17 @@ impl Life {
                 met && matches!(was.mode, Mode::Attack | Mode::Fall) && now.mode != was.mode,
             ),
             ("shake", met && was.mode == Mode::Stunned),
+            (
+                "rise",
+                met && matches!(was.mode, Mode::Recover | Mode::Stunned) && now.mode != was.mode,
+            ),
             ("turn", met && idle(was.mode) && was.facing != now.facing),
             ("notice", was.resting && now.aggro && !was.aggro),
         ];
         let next = happened.iter().find(|(r, yes)| *yes && has(r));
         if let Some((r, _)) = next {
             // (It faces about while it settles: the blow comes to rest first.)
-            let busy = matches!(self.extra, Some("settle" | "shake" | "flinch"));
+            let busy = matches!(self.extra, Some("settle" | "shake" | "rise" | "flinch"));
             if !(busy && matches!(*r, "turn" | "notice")) {
                 self.extra = Some(r);
                 self.extra_t = 0.0;

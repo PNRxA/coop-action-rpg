@@ -13,6 +13,7 @@ import math
 import artkit as K
 import raster as R
 
+from .foe_kit import enliven, keyed
 from .mini_gale_kit import (A_C, A_M, A_W, BONE, BRASS, INK, IRON, OCHRE, PAPER, ROSE, SAND, SKIN, STORM, VOID, VOID2,
                             WIND, WIND_D, WOOD, G, bez, broken, by_name, chain, fade, glow_overlay, ik, local, pol)
 
@@ -156,7 +157,7 @@ def _abbot_folded(f):
 
 
 def abbot_frames():
-    B = abbot
+    B = keyed(abbot)
     w4 = lambda f, ph=0.0, a=1.0: K.wave(f, 4, ph, a)
     idle = [B(o=(40, 21 + round(w4(f))), arms=(6 + w4(f, 0.2, 6), 4 + w4(f, 0.25, 6)), hang=(98 + w4(f, 0.4, 8), 92 + w4(f, 0.4, 8)),
               hem=(w4(f, 0.3, 1.4), 0), fdeg=3 + w4(f, 0.3, 3), flap=w4(f, 0.3, 1.6),
@@ -217,8 +218,12 @@ def abbot_frames():
     death = [B(o=(36, 24), deg=-28, arms=(-34, -10), hang=(70, 60), l=(23, 21), look="x", hem=(4, 1), hot=0, tail=(40, 30, 50, 70), face=(-2, -7), fdeg=-20), last]
     heap = broken(last, seeds, 40, tag="kiteabbot.death", steps=(0.34, 0.7))
     death += heap + [_abbot_heap(0), _abbot_heap(1)]
-    return {"rest": [_abbot_folded(f) for f in range(4)], "idle": idle, "a_windup": aw, "a": dive, "b_windup": bw, "b": bs, "c_windup": cw, "c": cs,
-            "tired": tired, "hurt": hurt, "death": death}
+    return dict(enliven(B, {"rest": [_abbot_folded(f) for f in range(4)], "idle": idle, "a_windup": aw, "a": dive, "b_windup": bw, "b": bs, "c_windup": cw, "c": cs,
+            "tired": tired, "hurt": hurt, "death": death}, 40, dict(wide=0.62, arms=(2.0, 2.0), hang=(92, 90)),
+                   (dict(deg=-9.0, arms=(18.0, -4.0), face=(3.0, -5.0)),
+                    dict(deg=-12.0, arms=(24.0, -8.0), hem=(-2.0, 0.0)),
+                    dict(deg=9.0, arms=(-4.0, 18.0), face=(1.0, -4.0), hem=(2.0, 0.0)),
+                    dict(deg=2.0, face=(2.0, -2.0), fdeg=14.0, flap=0.3))))
 
 
 def _abbot_heap(k):
@@ -376,7 +381,7 @@ def _mirror(src, axis, tag=""):
 
 
 def cock_frames():
-    B = cock
+    B = keyed(cock)
     pen = lambda f, n=4, a=10.0, base=178: [base + K.wave(f, n, 0.2 * i, a) for i in range(4)]
     w4 = lambda f, ph=0.0, a=1.0: K.wave(f, 4, ph, a)
     rest = [B(hip=(35, 49), head=(47, 22), neck=(3, -8), tail=(192, 25), eye="shut", hdeg=6, bars=17, pen=[112 + w4(f, 0.2 * i, 5) + 8 * i for i in range(4)]) for f in range(4)]
@@ -442,8 +447,12 @@ def cock_frames():
     d2 = B(hip=(36, 58), head=(54, 42), neck=(9, -3), deg=26, hdeg=44, tail=(196, 24), tl=24, eye="x", tilt=34, knee=-10, wing=-20, pen=(230, 250, 240, 250), pl=4)
     seeds = ((38, 76, 0, 0, 0), (15, 46, -8, -70, 0), (24, 36, -10, -110, 2), (32, 58, -3, 30, 1), (44, 60, 6, 50, 0), (52, 48, 12, 60, 1), (58, 38, 13, 100, 3), (20, 60, -9, 30, 0))
     d = broken(d2, seeds, 78, tag="weathercock.death", steps=(0.35, 0.72, 0.95, 1.0))
-    return {"rest": rest, "idle": idle, "walk": walk, "a_windup": aw, "a": a, "b_windup": bw, "b": b, "c_windup": cw, "c": c, "tired": tired, "hurt": hurt,
-            "death": [d1, d2, *d]}
+    return dict(enliven(B, {"rest": rest, "idle": idle, "walk": walk, "a_windup": aw, "a": a, "b_windup": bw, "b": b, "c_windup": cw, "c": c, "tired": tired, "hurt": hurt,
+            "death": [d1, d2, *d]}, 38, dict(bars=8.0, head=(40, 19), tail=(222, 16), neck=(0, -7)),
+                   (dict(head=(55, 32), hdeg=36.0, deg=8.0, beak=0.3),
+                    dict(head=(56, 35), hdeg=44.0, deg=10.0),
+                    dict(head=(50, 13), hdeg=-30.0, deg=-6.0, beak=0.9, wing=14.0),
+                    dict(head=(50, 12), hdeg=-34.0, deg=-7.0, beak=1.0, wing=20.0, eye="shut")), whole=()))
 
 
 def weathercock_quill():
@@ -592,7 +601,7 @@ def cantor(o=(32, 31), deg=0.0, arms=(4.0, 4.0), swing=None, head=(1.5, -13), hd
 
 
 def cantor_frames():
-    B = cantor
+    B = keyed(cantor)
     fan = lambda b, d, c=90: [c + b * s for s in (1.0, 0.8, 0.55, 0.3)] + [c - d * s for s in (0.3, 0.45, 0.6, 0.8, 1.0)]
     w4 = lambda f, ph=0.0, a=1.0: K.wave(f, 4, ph, a)
     sway = lambda f, n, a, c=90: [c + K.wave(f, n, 0.09 * i, a) for i in range(9)]
@@ -652,8 +661,12 @@ def cantor_frames():
     d1 = B(o=(27, 33), deg=-20, head=(-2, -12), hdeg=-24, eye="x", mouth=4.4, hot=1.0, swing=[60, 58, 54, 50, 30, 26, 20, 14, 8], arms=(-12, -20), hem=(6, 13), braid=(40, 60, 80, 90, 96, 100), lens=0.8, yoke=0.86)
     d2 = B(o=(34, 47), deg=18, head=(5, -11), hdeg=26, eye="x", mouth=2.6, swing=[128, 124, 116, 108, 80, 74, 66, 58, 50], arms=(30, 26), hem=(-3, 17), braid=(170, 150, 130, 110, 100, 100), lens=0.7, yoke=0.86)
     seeds = ((14, 66, -6, -60, 0), (22, 56, -5, 70, 0), (32, 72, 0, 0, 0), (32, 56, -2, 24, 3), (48, 64, 5, 50, 0), (56, 60, 3, -40, 0), (42, 36, 7, 70, 6), (30, 44, -6, -40, 7))
-    return {"rest": rest, "idle": idle, "walk": walk, "a_windup": aw, "a": a, "b_windup": bw, "b": b, "c_windup": cw, "c": c, "tired": tired, "hurt": hurt,
-            "death": [d1, d2, *broken(d2, seeds, 78, tag="cantor.death", steps=(0.4, 0.75, 0.96, 1.0))]}
+    return dict(enliven(B, {"rest": rest, "idle": idle, "walk": walk, "a_windup": aw, "a": a, "b_windup": bw, "b": b, "c_windup": cw, "c": c, "tired": tired, "hurt": hurt,
+            "death": [d1, d2, *broken(d2, seeds, 78, tag="cantor.death", steps=(0.4, 0.75, 0.96, 1.0))]}, 32, dict(head=(0.0, -13), yoke=0.62, hem=(0.0, 11.0)),
+                   (dict(arms=(12.0, -4.0), deg=4.0, head=(3.0, -12), hdeg=10.0),
+                    dict(arms=(-5.0, 14.0), deg=-4.0, head=(0.0, -13), hdeg=-8.0),
+                    dict(mouth=5.0, lit=0.4, hdeg=-6.0, head=(1.5, -14)),
+                    dict(mouth=1.6, hdeg=12.0, head=(2.5, -11)))))
 
 
 def cantor_chime():
@@ -862,7 +875,7 @@ def bearer(hip=(34, 58), chest=(35, 43), head=(38, 33), hdeg=4.0, feet=((28, 78)
 
 
 def bearer_frames():
-    B = bearer
+    B = keyed(bearer)
     w4 = lambda f, ph=0.0, a=1.0: K.wave(f, 4, ph, a)
 
     def furled(f):
@@ -939,8 +952,12 @@ def bearer_frames():
     d1 = B(hip=(30, 60), chest=(26, 47), head=(20, 39), hdeg=-34, pole=((42, 10), (56, 78)), ban=dict(top=(42.6, 13), lean=12, ph=0.3, bar=-14, l=28), look="crack", hot=1.0, feet=((26, 78), (43, 74)), swing=30, free={0: (8, 34), 2: (10, 60)}, front=True)
     d2 = B(hip=(30, 68), chest=(36, 58), head=(43, 54), hdeg=44, pole=((64, 26), (40, 78)), grips=(0.4, 0.5, 0.7, 0.8), ban=dict(top=(62.6, 29), lean=-4, ph=0.6, bar=24, w=10, l=26), look="crack", feet=((18, 78), (44, 78)), skirt=(0, 7), free={2: (18, 76)}, swing=90)
     seeds = ((20, 74, -6, 20, 0), (30, 68, -3, -30, 0), (36, 57, 0, 40, 2), (44, 54, 4, 70, 4), (62, 40, 4, 24, 0), (54, 62, 4, 40, 0), (70, 46, 0, 30, 1))
-    return {"rest": rest, "idle": idle, "walk": walk, "a_windup": aw, "a": a, "b_windup": bw, "b": b, "c_windup": cw, "c": c, "tired": tired, "hurt": hurt,
-            "death": [d1, d2, *broken(d2, seeds, 78, tag="standard.death", steps=(0.4, 0.75, 0.96, 1.0))]}
+    return dict(enliven(B, {"rest": rest, "idle": idle, "walk": walk, "a_windup": aw, "a": a, "b_windup": bw, "b": b, "c_windup": cw, "c": c, "tired": tired, "hurt": hurt,
+            "death": [d1, d2, *broken(d2, seeds, 78, tag="standard.death", steps=(0.4, 0.75, 0.96, 1.0))]}, 36, dict(chest=(34, 43), head=(35, 33), feet=((31, 78), (37, 78)), pole=((44, 6), (44, 78)), ban=dict(top=(44, 9), lean=-2, ph=0.2)),
+                   (dict(head=(37, 35), hdeg=18.0, chest=(36, 44)),
+                    dict(head=(40, 31), hdeg=-16.0),
+                    dict(pole=((61, 8), (56, 78)), chest=(37, 43), head=(41, 33)),
+                    dict(pole=((53, 6), (56, 78)), chest=(34, 43), head=(37, 32), hdeg=-4.0)), whole=()))
 
 
 def standard_banner():
@@ -1175,7 +1192,7 @@ def _empty_skin(f, puffs=0.0, eye="dizzy", settle=0.0, torn=0.0):
 
 
 def bag_frames():
-    B = bag
+    B = keyed(bag)
     w4 = lambda f, ph=0.0, a=1.0: K.wave(f, 4, ph, a)
     rest = [B(c=(48, 62 - (0, 1, 2, 1)[f]), r=(22 - (0, 0.4, 0.8, 0.4)[f], 15.4 + (0, 1, 2, 1)[f]), cheek=0.1, knot=(-4, 0.9), knotdeg=-34 + (0, 4, 8, 4)[f], arms=((-20, 10), (18, 10)), eye="shut", sag=0.8, wrinkle=2)
             for f in range(4)]
@@ -1249,8 +1266,12 @@ def bag_frames():
     d1 = B(c=(44, 54), deg=-18, r=(23, 19), eye="x", hot=1.0, cheek=1.4, arms=((-25, -10), (24, -12)), knotdeg=30, feet=((38, 78), (56, 75)), extra=leak)
     d2 = B(c=(50, 60), deg=14, r=(22, 14.4), eye="x", cheek=0.2, wrinkle=2, sag=0.6, arms=((-22, 4), (22, 2)), loose=True, knot=(-8, 1.0), knotdeg=-36, mouth=(6, 4), cork=-1, feet=((36, 78), (62, 78)))
     fly = B(c=(46, 48), deg=-24, r=(21, 15), eye="x", hot=0.5, cheek=0.3, mouth=(6, 5), cork=-1, arms=((-24, -10), (24, -10)), loose=True, wrinkle=1, knot=(-6, 1.1), knotdeg=30, feet=((36, 64), (56, 70)), extra=bang(1))
-    return {"rest": rest, "idle": idle, "walk": walk, "a_windup": aw, "a": a, "b_windup": bw, "b": b, "c_windup": cw, "c": c, "tired": tired, "hurt": hurt,
-            "death": [d1, fly, d2, _empty_skin(0, 1.0, "x", torn=0.4), _empty_skin(0, 0, "x", 1.0, torn=1.0), _empty_skin(0, 0, "x", 1.0, torn=1.2)]}
+    return dict(enliven(B, {"rest": rest, "idle": idle, "walk": walk, "a_windup": aw, "a": a, "b_windup": bw, "b": b, "c_windup": cw, "c": c, "tired": tired, "hurt": hurt,
+            "death": [d1, fly, d2, _empty_skin(0, 1.0, "x", torn=0.4), _empty_skin(0, 0, "x", 1.0, torn=1.0), _empty_skin(0, 0, "x", 1.0, torn=1.2)]}, 48, dict(r=(19.6, 20.6), arms=((-16, 6), (16, 6)), feet=((44, 78), (52, 78))),
+                   (dict(cheek=1.9, r=(23.0, 21.4), c=(48, 53.5)),
+                    dict(cheek=2.0, r=(23.4, 21.8), c=(48, 53), look=(2, 0), cork=1.2),
+                    dict(cheek=2.0, r=(23.4, 21.8), c=(48, 53), look=(-2, 0), cork=1.6),
+                    dict(cheek=0.5, r=(20.4, 18.6), c=(48, 56), sag=1.0, eye="shut")), whole=()))
 
 
 def heldbreath_gust():
@@ -1426,7 +1447,7 @@ def _saint_heap(k):
 
 
 def saint_frames():
-    B = saint
+    B = keyed(saint)
     w4 = lambda f, ph=0.0, a=1.0: K.wave(f, 4, ph, a)
     rest = [B(sh=(37, 49 + (0, 0, 1, 1)[f]), hem=(38, 18), lean=10, halo=(3, -17 - (0, 1, 1, 0)[f], 10), lit=0.0, near=(38, 17), far=(100, 11), ncurl=-14, sag=(3, 2), gap=1.0, slump=1, sw=5.4) for f in range(4)]
     idle = [B(sh=(40, 32 + (0, 0, 1, 1)[f]), hem=(40 + w4(f, 0.3, 0.5), 17), halo=(1, -18 + (0, -1, -1, 0)[f], 10.5), near=(114 + w4(f, 0.2, 3), 20), far=(68 + w4(f, 0.35, 3), 19), gap=3 + w4(f, 0.2, 0.6)) for f in range(4)]
@@ -1478,8 +1499,12 @@ def saint_frames():
     d2 = B(sh=(40, 50), lean=14, hem=(38, 19), near=(140, 18), far=(40, 18), lit=0.0, halo=(12, -18, 9.6), hdeg=30, hflat=0.8, gap=9, folds=1, slump=1, clasp=False)
     seeds = ((22, 66, -7, -30, 0), (38, 70, 0, 0, 0), (54, 66, 7, 26, 0), (40, 48, 0, 14, 5), (57, 32, 8, 90, 0))
     b2 = broken(d2, seeds, 78, tag="saintnobody.death", steps=(0.45, 0.85))
-    return {"rest": rest, "idle": idle, "walk": walk, "a_windup": aw, "a": a, "b_windup": bw, "b": b, "c_windup": cw, "c": c, "tired": tired, "hurt": hurt,
-            "death": [d1, d2, *b2, _saint_heap(0), _saint_heap(1)]}
+    return dict(enliven(B, {"rest": rest, "idle": idle, "walk": walk, "a_windup": aw, "a": a, "b_windup": bw, "b": b, "c_windup": cw, "c": c, "tired": tired, "hurt": hurt,
+            "death": [d1, d2, *b2, _saint_heap(0), _saint_heap(1)]}, 40, dict(near=(95, 19), far=(85, 18), hem=(40, 14), gap=1.5),
+                   (dict(near=(64, 20), far=(34, 19), halo=(4.0, -16, 10.5), hdeg=12.0),
+                    dict(near=(50, 21), far=(18, 19), halo=(5.0, -15, 10.5), hdeg=18.0, gap=5.0, glow=0.3),
+                    dict(near=(140, 20), far=(96, 19), halo=(-3.0, -17, 10.5), hdeg=-14.0),
+                    dict(halo=(1.0, -15, 10.5), hdeg=0.0, sh=(40, 34), lit=0.2))))
 
 
 def saintnobody_hand():

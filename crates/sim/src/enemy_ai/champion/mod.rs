@@ -950,6 +950,7 @@ pub(super) fn sprite_anim(b: &EnemyBrain, moving: bool) -> &'static str {
         return row;
     }
     match b.mode {
+        Mode::Intro => "wake",
         Mode::Attack => current(b).map_or("a", |m| rows(&m.anim).1),
         Mode::Recover => "tired",
         Mode::Stunned => "tired",

@@ -9,6 +9,7 @@ import numpy as np
 import artkit as K
 import raster as R
 
+from .foe_kit import enliven, keyed
 from . import tide_foes as T
 from .mini_tide_kit import (CANVAS, LEAD, MOURN, OAK, OUT, PAINT, SALT, WEED, chain, fade, fall, loc, quad, rope, rows,
                             smear, splash)
@@ -193,7 +194,7 @@ def _bubble(p, x, y, r):
 
 
 def diver_frames():
-    D = diver
+    D = keyed(diver)
     idle = [D(hip=(35, 62 + b), hel=(0, h), f=i, look=(l, 0)) for i, (b, h, l) in enumerate(((0, 0, 0), (0.6, 0, 0), (1.2, 0.8, 0.6), (0.6, 1, 0.6)))]
     gz = (0, 1, 2, 1)
     rest = [D(hip=(28, 72.6), lean=-6, feet=((49, 5, -72), (60, 5, -76)), sit=True, nod=30 + gz[i] * 0.5, hel=(1, 3 + gz[i] * 0.4), lit=0, grip=(40, 70), ang=68,
@@ -244,8 +245,12 @@ def diver_frames():
         if w:
             T.soul(q, *w)
         q.done(True, "diver.helmet")
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw),
-            ("c", c_), ("tired", tired), ("hurt", hurt), ("death", death)]
+    return enliven(D, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw),
+            ("c", c_), ("tired", tired), ("hurt", hurt), ("death", death)], 36, dict(feet=((31, 0, 0), (40, 0, 0)), grip=(45, 57), look=(-1.0, 0.0), hel=(-1.0, 0.0)),
+                   (dict(nod=12.0, look=(1.0, 0.5), lit=0.6),
+                    dict(nod=14.0, look=(1.0, 0.5), lit=0.1),
+                    dict(nod=-8.0, look=(0.0, -0.5), lit=1.0, hel=(0.0, -1.0)),
+                    dict(nod=0.0, swell=0.6, lit=1.0)))
 
 
 def diver_silt_fx():
@@ -492,7 +497,7 @@ def _tear(p, x, y, r=1.7):
 
 
 def widow_frames():
-    W = widow
+    W = keyed(widow)
     rest = [W(at=(32, 78), wrap=1, nod=4, f=i, hot=0, tag="widow rest", crack=0) for i in range(4)]
     q = rest[2]                                           # the one sign of her: a tear gathers under the lace
     q.put(q.rect(36, 41, 36, 42), L_M)
@@ -531,8 +536,12 @@ def widow_frames():
     last = salted(d2)
     seeds = ((16, 74, -3, 0, 0), (32, 72, 0, 0, 0), (26, 58, -6, -30, 0), (44, 54, 5, 64, 0), (50, 75, 3, 0, 0))
     death = [d0, d1, d2] + fall(last, seeds, "widow", lights=((38, 46), (39, 28), (38, 12)))
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c_),
-            ("tired", tired), ("hurt", hurt), ("death", death)]
+    return enliven(W, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c_),
+            ("tired", tired), ("hurt", hurt), ("death", death)], 32, dict(near=(36, 57), far=(30, 58), na=(-88, 10, 5), fa=(-92, 10, 5), head=(-1.0, 0.0), nod=0.0),
+                   (dict(near=(39, 42), na=(40, 12, 5), nod=14.0, head=(0.5, 1.0)),
+                    dict(near=(40, 36), na=(70, 16, 5), nod=18.0, head=(0.5, 1.4)),
+                    dict(near=(43, 40), na=(10, 20, 5), nod=6.0, veil=(1.5, 1.0)),
+                    dict(nod=-8.0, head=(0.0, -0.6), veil=(2.0, 0.6))), whole=(), wake=({}, dict(crack=1), dict(crack=2), dict(crack=3), dict(crack=3)))
 
 
 def salted(src):
@@ -833,7 +842,7 @@ def _gates_in_mud(p, b=0.0, peep=False, weed=0.9, spread=0.0, eyes_=True):
 
 
 def sluicejaw_frames():
-    S = sluicejaw
+    S = keyed(sluicejaw)
     rest = []
     for i in range(4):
         p = Q(96, 64)
@@ -881,8 +890,12 @@ def sluicejaw_frames():
         _gates_in_mud(p, 2, False, 0.5, t, False)
         T.claw_shape(p, (72, 58), -8, 7.6, 0.7 - 0.4 * t)
         death.append(p.done(True, "sluicejaw heap", ((48, 30), (48, 14))[k], dark=False))
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c_),
-            ("tired", tired), ("bare", bare), ("hurt", hurt), ("death", death)]
+    return enliven(S, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c_),
+            ("tired", tired), ("bare", bare), ("hurt", hurt), ("death", death)], 48, dict(claw=((60, 52), 44, 0.3), at=(48, 43), eyes=((45, 18), (53, 17))),
+                   (dict(eyes=((42, 14), (57, 12)), turn=20.0),
+                    dict(eyes=((47, 16), (63, 14)), turn=40.0, claw=((73, 47), 46, 0.9)),
+                    dict(eyes=((47, 16), (63, 14)), turn=60.0, claw=((73, 47), 46, 0.05)),
+                    dict(eyes=((43, 20), (56, 18)), at=(48, 45), turn=80.0)))
 
 
 def sluice_jet_fx():
@@ -1126,7 +1139,7 @@ def figurehead(at=(34, 78), tilt=0.0, lean=34.0, nod=-26.0, near=(62, 56), far=(
 
 
 def figurehead_frames():
-    F = figurehead
+    F = keyed(figurehead)
     rest = [F(at=(38, 78), tilt=-5, lean=-52 - q, nod=-34 + q, fold=True, anch=None, mood="shut", sprit=0.6, sway=0, tag="fig rest") for q in (0, 0.5, 1, 0.5)]
     idle = [F(lean=34 + b, nod=-26 - b, bust=b * 0.4, sway=s) for b, s in ((0, 0), (1, 0), (2, 1), (1, 1))]
     walk = [F(at=(34 + (0, 1, 2, 2, 1, 0)[i], 78), tilt=(0, 2, 4, 3, 1, 0)[i], lean=34 + (4, 8, 4, 0, -4, 0)[i], nod=-28,
@@ -1159,8 +1172,12 @@ def figurehead_frames():
     d2 = F(at=(35, 78), tilt=9, lean=84, nod=-8, near=(74, 74), far=(80, 75), anch=0, mood="shut", sway=-3, far_front=True, tag="fig d2")
     seeds = ((14, 56, -4, -24, 0), (28, 66, -2, 0, 0), (40, 60, 3, 18, 0), (30, 46, -3, -36, 4), (58, 48, 6, 30, 2), (58, 66, 1, 0, 0), (74, 66, 2, 0, 0), (84, 74, 0, 0, 0))
     death = [d0, d1, d2] + fall(d2, seeds, "figurehead", lights=((66, 50), (66, 34), (65, 18)))
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c_),
-            ("tired", tired), ("hurt", hurt), ("death", death)]
+    return enliven(F, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c_),
+            ("tired", tired), ("hurt", hurt), ("death", death)], 44, dict(lean=18.0, nod=-14.0, near=(54, 56), far=(44, 62)),
+                   (dict(lean=40.0, nod=-34.0, sway=1.0),
+                    dict(lean=44.0, nod=-40.0, sway=2.0, far=(72, 66)),
+                    dict(lean=43.0, nod=-30.0, sway=-1.0, far=(73, 64)),
+                    dict(lean=30.0, nod=-12.0, sway=-1.0)), whole=())
 
 
 def figurehead_splinter_fx():

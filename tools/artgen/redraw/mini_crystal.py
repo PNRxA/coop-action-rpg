@@ -13,6 +13,7 @@ import numpy as np
 import artkit as K
 import raster as R
 
+from .foe_kit import enliven, keyed
 from .mini_crystal_kit import (BEAT, BLUE, BRASS, C, DARK, E_C, E_D, E_M, E_W, FAR, FROST, G_C, G_D, G_M, G_W, GREY, INK, QUARTZ, R_C, R_M, ROSE, dim, fade, glow_overlay, ik,
                                local, pol, rows, WAX)
 
@@ -125,7 +126,7 @@ def splinter(x=28.0, w=1.0, h=46.0, glint=0.0, peep=False, open_=0.0, tag="seven
 
 
 def sevenfold_frames():
-    B = sevenfold
+    B = keyed(sevenfold)
     s4 = BEAT
     rest = [splinter(peep="shut"), splinter(peep="shut"), splinter(peep="shut", h=46.8), splinter(peep="shut", h=46.8)]
     idle = [B(hip=(0, -24 + s4[f] * 0.5), near=((10, -4 + s4[f] * 0.4), -80 - s4[f] * 2, 25), far=((13, -7 + s4[f] * 0.3), -68 + s4[f] * 2, 23),
@@ -167,8 +168,12 @@ def sevenfold_frames():
         if mt:
             q.mote(*mt)
         death.append(q)
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", at), ("b_windup", bw), ("b", bt), ("c_windup", cw), ("c", ct),
-            ("tired", tired), ("hurt", hurt), ("death", death)]
+    return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", at), ("b_windup", bw), ("b", bt), ("c_windup", cw), ("c", ct),
+            ("tired", tired), ("hurt", hurt), ("death", death)], 28, dict(lean=0.0, head=(0.0, -4.0, 0.0), near=((6, -3), -88, 22), far=((-5, -4), -92, 22), tail=(250, 16), crest=(100, 16), feet=((-4.0, 0.0), (4.0, 1.5))),
+                   (dict(near=((9, -9), -10, 25), far=((12, -9), -104, 23), head=(3.5, -3.0, 12.0)),
+                    dict(near=((8, -10), 24, 25), far=((12, -9), -112, 23), head=(3.5, -3.0, 14.0)),
+                    dict(near=((9, -9), -16, 25), far=((12, -9), -98, 23), head=(3.5, -3.0, 10.0)),
+                    dict(head=(1.5, -5.0, -14.0), fan=0.35, crest=(128, 18))), whole=())
 
 
 # --- The Twice-Heard (80x80, anchor 34, box 20x54) ----------------------------------------------
@@ -278,7 +283,7 @@ def echoheron(x=34.0, body=(0.0, -36.0), tilt=0.0, neck=((8, -7), (-7, -17), (5,
 
 
 def echoheron_frames():
-    B = echoheron
+    B = keyed(echoheron)
     s4 = BEAT
     asleep = dict(under=True, head=150, eye="shut", feet=((1, 0), (3, -18)), wing=(196, -10, 22), nw=(3.2, 2.4), crest=60)
     rest = [B(body=(0, -35 + s4[f] * 0.5), puff=1.12, neck=((6, -8), (0, -14 + s4[f] * 0.5), (-7, -8 + s4[f] * 0.4)), **asleep) for f in range(4)]
@@ -318,8 +323,12 @@ def echoheron_frames():
     d1 = B(x=33, body=(0, -22), tilt=14, neck=((8, -5), (14, -2), (16, 5)), head=40, eye="x", feet=((-13, 0), (12, 0)), wing=(214, 14, 26), fwing=(-30, -12, 20), crest=20,
            extra=lambda p: p.crackle((28, 50), (32, 54), (30, 58), (35, 62)))
     death = [d0, d1, *[_heron_broken(k) for k in range(4)]]
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", at), ("b_windup", bw), ("b", bt), ("c_windup", cw), ("c", ct),
-            ("tired", tired), ("hurt", hurt), ("death", death)]
+    return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", at), ("b_windup", bw), ("b", bt), ("c_windup", cw), ("c", ct),
+            ("tired", tired), ("hurt", hurt), ("death", death)], 34, dict(neck=((3, -8), (-3, -17), (0, -29)), head=70, tilt=-6.0, feet=((-2.0, 0.0), (2.0, 2.0)), wing=(232, -9, 20)),
+                   (dict(neck=((7, -7), (0, -14), (-7, -8)), head=150, tilt=4.0, crest=10),
+                    dict(neck=((7, -6), (0, -13), (-9, -5)), head=162, tilt=6.0, crest=14, eye="shut"),
+                    dict(neck=((8, -8), (-5, -17), (6, -28)), head=-18, ring=0.5, crest=-10),
+                    dict(neck=((8, -8), (-6, -17), (6, -27)), head=-4, ring=0.9, crest=-4, eye="shut")))
 
 
 def _toss(a, b, t, up):
@@ -474,7 +483,7 @@ def _dust(p, x, n=3, d=-1, s=2.4):
 
 
 def clutchstone_frames():
-    B = clutchstone
+    B = keyed(clutchstone)
     s4 = BEAT
 
     def glint(k):
@@ -530,8 +539,12 @@ def clutchstone_frames():
     d0 = B(x=37, cy=-22, tilt=-14, open_=0.16, heart=0.6, hot=1.0, glow=1.0, arms=((15, -8), (23, -5)), head=(19, -1, -18), eye="x")
     d1 = B(cy=-16, open_=0.45, heart=0.85, hot=1.0, glow=1.0, head=(19, 7, 14), eye="x", **flat)
     death = [d0, d1, *[_geode_broken(k) for k in range(4)]]
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", at), ("b_windup", bw), ("b", bt), ("c_windup", cw), ("c", ct),
-            ("tired", tired), ("bare", bare), ("hurt", hurt), ("death", death)]
+    return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", at), ("b_windup", bw), ("b", bt), ("c_windup", cw), ("c", ct),
+            ("tired", tired), ("bare", bare), ("hurt", hurt), ("death", death)], 40, dict(head=(4.0, 3.0, 0.0), arms=((10.0, 0.0), (17.0, 0.0)), legs=((-11.0, 0.0), (-4.0, 0.0)), cy=-22.0),
+                   (dict(head=(22, 7, 14), tilt=5.0, cy=-20.0),
+                    dict(head=(23, 9, 20), tilt=7.0, cy=-19.4, glow=0.4),
+                    dict(head=(18, -1, -12), tilt=-5.0, cy=-22.0, arms=((17.0, -5.0), (27.0, 0.0)), turn=(-30.0, 0.0)),
+                    dict(head=(20, 2, 4), cy=-19.0, open_=0.06, glow=0.3)), whole=())
 
 
 def _bare_limbs(s):
@@ -734,7 +747,7 @@ def _sweep(c, rx, ry, a0, a1, w, cols):
 
 
 def snuffer_frames():
-    B = snuffer
+    B = keyed(snuffer)
     s4 = BEAT
     # one more lamp stand: straight, the cone down over its shoulders, the trimmer upright beside it
     stand = lambda p: p.form(p.poly([(26, 79), (28, 75.6), (33, 74), (40, 74), (45, 75.6), (47, 79)]), BRASS, -0.12, radius=3)   # noqa: E731
@@ -798,8 +811,12 @@ def snuffer_frames():
     d0 = B(feet=((-4, 0), (9, -6)), chest=(-6, -43), bend=((-15, -55), (-15, -65)), cone=(-10, -71, 30), near=(10, -46), far=(-15, -42), trim=(44, 20), hot=1.0, sway=4, gape=4.5)
     d1 = B(x=34, feet=((-9, 0), (10, 0)), hip=(-1, -7), chest=(3, -30), bend=((5, -40), (12, -46)), cone=(18, -46, 96), hem=12, near=(14, -10), far=(-8, -12), trim=(-6, 24), eye="x")
     death = [d0, d1, *[_snuffed(k) for k in range(4)]]
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", at), ("b_windup", bw), ("b", bt), ("c_windup", cw), ("c", ct),
-            ("tired", tired), ("hurt", hurt), ("death", death)]
+    return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", at), ("b_windup", bw), ("b", bt), ("c_windup", cw), ("c", ct),
+            ("tired", tired), ("hurt", hurt), ("death", death)], 36, dict(bend=((-1, -60), (1, -72)), cone=(2, -71, 94), near=(7, -28), far=(-7, -29)),
+                   (dict(near=(14, -36), trim=(-18, 27), cone=(13, -65, 74)),
+                    dict(near=(15, -44), trim=(24, 27), cone=(14, -63, 66)),
+                    dict(near=(15, -43), trim=(10, 27), cone=(14, -63, 66), gape=1.6),
+                    dict(near=(13, -32), trim=(-44, 27), cone=(11, -69, 92), sway=1.5)), whole=())
 
 
 def _snuffed(k):

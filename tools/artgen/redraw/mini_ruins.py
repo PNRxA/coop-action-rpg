@@ -15,6 +15,7 @@ import numpy as np
 import artkit as K
 import raster as R
 
+from .foe_kit import enliven, keyed
 from .mini_ruins_kit import (BEAT, BRONZE, CLOTH, CREAM, F_C, F_D, F_M, F_R, F_W, GOLD, INK, IRON, LEECH, LILAC, M, MOSS, PETAL, RED,
                              ROOT, STONE, VERD, WATER, WOOD, bez, fall_apart, ik, local, pol, rows)
 
@@ -157,7 +158,7 @@ def tollbar(x=32.0, crouch=0.0, lean=-3.0, bar=(38.0, 34.0, 11.0), piv=(5.0, -9.
 
 
 def tollbar_frames():
-    B = tollbar
+    B = keyed(tollbar)
     # as found: upright, the bar across the way, shutters down
     rest = [B(lean=(2, 2, 2.5, 2.5)[f], crouch=(0, 0, 0.5, 0.5)[f], bar=(-1 - 0.5 * (f in (2, 3)), 36, 11), feet=((-5, 0), (5, 0)), eye="shut", hand=(-3, 11)) for f in range(4)]
     idle = [B(crouch=(0, 0.6, 1.2, 0.6)[f], bar=(40 + (0, 1, 3, 2)[f], 34, 11), hand=(-10, 3 + (0, 0, 1, 1)[f]), hot=0.3) for f in range(4)]
@@ -194,8 +195,9 @@ def tollbar_frames():
             p.coin(cx, cy, 2.2, t)
     death = [B(crouch=0, lean=-26, bar=(88, 28, 12), eye="x", hot=1, lid=0.7, mouth=1, hand=(-10, -9), feet=((-4, 0), (10, 5)), coins=((14, 10, 2.2, 0), (20, 5, 2.2, 1))), last,
              *fall_apart(last, seeds, 62, tag="tollbar.death", steps=(0.3, 0.62, 0.9, 1.0), extra=spill)]
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a_), ("b_windup", bw), ("b", b_), ("c_windup", cw), ("c", c_), ("tired", tired),
-            ("hurt", hurt), ("death", death)]
+    return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a_), ("b_windup", bw), ("b", b_), ("c_windup", cw), ("c", c_), ("tired", tired),
+            ("hurt", hurt), ("death", death)], 32, front=dict(lean=1, bar=(74, 24, 12), piv=(1, -10), feet=((-4.5, 0), (4.5, 1.5)), hand=(-5, -3), head=(-2, 0)),
+                   look=(dict(lid=0.25, eye="half", hand=(-9, -6)), dict(lid=0.9, mouth=0.7, lean=4, head=(1, 1), hand=(-7, -9)), dict(lid=0.9, mouth=0.7, lean=7, crouch=2, head=(3, 2), hand=(-7, -9), eye="half"), dict(lid=0.0, lean=-4, crouch=0.6, bar=(44, 34, 11), hand=(-10, 4))), whole=())
 
 
 def tollbar_coin_fx():
@@ -381,7 +383,7 @@ def tangle(x=48.0, sink=0.0, lean=0.0, sx=1.0, sy=1.0, near=((18, -14), (30, -26
 
 
 def tangle_frames():
-    B = tangle
+    B = keyed(tangle)
     coil_n = ((17, -10), (36, -16), (42, -2), (22, -3))
     coil_f = ((-17, -10), (-36, -16), (-42, -2), (-22, -3))
     # asleep: sunk in, buds shut and hanging over a shut face
@@ -420,7 +422,8 @@ def tangle_frames():
     seeds = ((14, 74, -2, 4, 0), (82, 74, 2, -4, 0), (32, 68, -6, -24, 0), (64, 68, 6, 26, 0), (48, 62, 0, 14, 0), (30, 46, -9, -60, 0), (68, 48, 9, 60, 0), (50, 40, 3, 30, 9))
     death = [B(lean=-16, sy=1.06, near=((14, -18), (30, -50), (42, -50), (40, -62)), far=((-16, -16), (-30, -40), (-42, -40), (-41, -54)), eye="x", mouth=1.0, sway=-4, bloom=1.2, hot=1), last,
              *fall_apart(last, seeds, 78, tag="tangle.death", steps=(0.3, 0.62, 0.9, 1.0))]
-    return [("rest", rest), ("idle", idle), ("a_windup", aw), ("a", a_), ("b_windup", bw), ("b", b_), ("c_windup", cw), ("c", c_), ("tired", tired), ("hurt", hurt), ("death", death)]
+    return enliven(B, [("rest", rest), ("idle", idle), ("a_windup", aw), ("a", a_), ("b_windup", bw), ("b", b_), ("c_windup", cw), ("c", c_), ("tired", tired), ("hurt", hurt), ("death", death)], 48, front=dict(sx=0.9, sy=1.05, near=((14, -14), (22, -26), (26, -40), (20, -44)), far=((-14, -14), (-22, -26), (-26, -40), (-20, -44))),
+                   look=(dict(bloom=1.0, lift=0.5, sway=-3, eye="half"), dict(bloom=1.1, lift=0.7, sway=3, eye="half"), dict(bloom=0.5, drop=0.4, near=((17, -15), (30, -34), (20, -52), (8, -46)), sway=0), dict(bloom=0.8, near=((18, -14), (32, -28), (30, -44), (20, -42)), sway=1, mouth=0.5)))
 
 
 def tangle_root_fx():
@@ -589,7 +592,7 @@ def clapper(x=32.0, up=10.0, deg=0.0, sx=1.0, sy=1.0, gape=6.0, feet=((-7.5, 0.0
 
 
 def clapper_frames():
-    B = clapper
+    B = keyed(clapper)
     # as found: a fallen bell on its rim, two shut eyes in the gap
     rest = [B(up=(6, 6, 6.6, 6.6)[f], deg=-9, gape=5.4, legs=False, eye="shut") for f in range(4)]
     idle = [B(up=(13.4, 14, 14.6, 14)[f], deg=(0, -1.5, 0, 1.5)[f], hot=0.0, look=(1.5, 1.5, 2.5, 2.5)[f]) for f in range(4)]
@@ -617,7 +620,8 @@ def clapper_frames():
     last = B(up=7, deg=11, sy=0.96, feet=((-16, 0), (17, 0)), eye="x", gape=6)
     seeds = ((16, 60, -3, -20, 0), (49, 60, 3, 20, 0), (20, 48, -6, -34, 0), (45, 48, 6, 30, 0), (31, 34, -2, 24, 2), (38, 20, 9, 70, 4))
     death = [B(up=15, deg=-30, x=34, feet=((-6, 0), (14, 9)), eye="x", hot=1.0, gape=10, waves=0.5), last, *fall_apart(last, seeds, 62, tag="clapper.death", steps=(0.3, 0.62, 0.9, 1.0))]
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a_), ("b_windup", bw), ("b", b_), ("c_windup", cw), ("c", c_), ("tired", tired), ("hurt", hurt), ("death", death)]
+    return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a_), ("b_windup", bw), ("b", b_), ("c_windup", cw), ("c", c_), ("tired", tired), ("hurt", hurt), ("death", death)], 32, front=dict(sx=0.9, deg=0, look=0, feet=((-4, 0), (4, 2)), up=14.5),
+                   look=(dict(deg=10, look=-1, crack=5), dict(deg=-14, look=3, eye="half"), dict(deg=9, look=-2, eye="half"), dict(deg=-4, look=1, eye="shut"), dict(deg=0, up=12.6, look=1.5, eye="shut")))
 
 
 def clapper_wave_fx():
@@ -778,7 +782,7 @@ def siphon(x=36.0, tail=(-17.0, -6.0, 4.5), belly=(-3.0, -14.0, 14.0), neck=(8.0
 
 
 def siphon_frames():
-    B = siphon
+    B = keyed(siphon)
     # as found: a waterlogged sack on its side, a bubble going in and out of the spout
     rest = [B(tail=(-21, -5, 4.5), belly=(-6, -11 - 0.4 * BEAT[f], 12 + 0.4 * BEAT[f]), neck=(8, -9, 9), mouth=(17, -8, 5, 7, 6), gape=0, eye="shut", pipe=(-9, -16), feet=((-14, 0), (3, 0)),
               bubble=(1.6, 2.6, 3.8, 2.8)[f]) for f in range(4)]
@@ -818,7 +822,8 @@ def siphon_frames():
         p.put(m & ~R.shift(m, 0, 1) & (p.rgba[..., 3] > 0) & np.all(p.rgba == np.array(WATER[3], np.uint8), axis=-1), WATER[5])
     death = [B(belly=(-4, -16, 16), neck=(-1, -30, 10), mouth=(3, -40, 7, 8, -50), gape=1.0, eye="x", hot=1, pipe=(-13, -34), feet=((-9, 0), (10, 8)), spit=True), last,
              *fall_apart(last, seeds, 62, tag="siphon.death", steps=(0.3, 0.62, 0.9, 1.0), extra=puddle)]
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a_), ("b_windup", bw), ("b", b_), ("c_windup", cw), ("c", c_), ("tired", tired), ("hurt", hurt), ("death", death)]
+    return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a_), ("b_windup", bw), ("b", b_), ("c_windup", cw), ("c", c_), ("tired", tired), ("hurt", hurt), ("death", death)], 36, front=dict(tail=(-9, -6, 4.5), belly=(0, -15, 14), neck=(2, -24, 11.5), mouth=(6, -25, 6.5, 9.5, 0), feet=((-7, 0), (7, 1.5)), pipe=(-4, 0)),
+                   look=(dict(mouth=(17, -14, 5.5, 9.5, 24), neck=(9, -17, 11.5), gape=0.9), dict(mouth=(16, -12, 5.5, 9.0, 34), neck=(9, -16, 11), gape=0.2, belly=(-3, -15, 15)), dict(mouth=(13, -29, 5.5, 8.4, -26), neck=(6, -23, 11), gape=0.3, belly=(-3, -15, 15), bubble=2.4, eye="half"), dict(mouth=(15, -25, 5.5, 9, -10), neck=(7, -21, 11.5), gape=1.0, bubble=4.0, eye="half")))
 
 
 def siphon_glob_fx():
@@ -959,7 +964,7 @@ def eavesdrop(x=30.0, crouch=0.0, lean=0.0, head=(1.0, 0.0), tilt=0.0, ears=((15
 
 
 def eavesdrop_frames():
-    B = eavesdrop
+    B = keyed(eavesdrop)
     # as found: on its heels, both ears and both hands flat to the wall
     rest = [B(x=28, crouch=13 + BEAT[f] * 0.5, lean=7, head=(1, 2), ears=((24, 17, 8.6), (-2, 17, 9.0)), near=(17, -7, 80), far=(16, -13, 85), spread=9, bend=(1, 1), turn=0.24) for f in range(4)]
     tw = ((0, 0), (0, 3), (-4, 0), (0, 0))
@@ -991,7 +996,8 @@ def eavesdrop_frames():
     seeds = ((14, 58, -4, 12, 0), (44, 58, 5, -14, 0), (30, 58, 0, 0, 0), (32, 48, -2, -16, 0), (24, 38, -8, -46, 0), (39, 40, 1, 34, 3))
     death = [B(x=39, lean=-12, crouch=1, head=(-4, 1), tilt=-34, ears=((206, 17, 8), (66, 14, 8.6)), near=(14, -8, 60), far=(-14, -4, 130), mouth=1.2, hem=-4, spread=26, hot=1.0, bend=(1, -1)), last,
              *fall_apart(last, seeds, 62, tag="eavesdrop.death", steps=(0.3, 0.62, 0.9, 1.0))]
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a_), ("b_windup", bw), ("b", b_), ("c_windup", cw), ("c", c_), ("tired", tired), ("hurt", hurt), ("death", death)]
+    return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a_), ("b_windup", bw), ("b", b_), ("c_windup", cw), ("c", c_), ("tired", tired), ("hurt", hurt), ("death", death)], 30, front=dict(lean=0, head=(-1, 0), ears=((118, 17, 8.6), (62, 17, 8.6)), near=(5, 14, -85), far=(-5, 14, -95)),
+                   look=(dict(ears=((152, 17, 8.6), (2, 17, 9.4)), tilt=10, head=(2, 1)), dict(ears=((100, 17, 8.6), (-6, 18, 9.6)), tilt=14, head=(3, 2), lean=4, near=(11, -6, 70)), dict(ears=((180, 18, 9.4), (74, 17, 8.6)), tilt=-10, head=(-1, 0), lean=-2, near=(9, 12, -60)), dict(ears=((140, 15, 8), (40, 15, 8)), tilt=0, near=(4, 6, 120), far=(-4, 6, 60), crouch=1.5)))
 
 
 def eavesdrop_shriek_fx():
@@ -1134,7 +1140,7 @@ def wickweaver(x=32.0, y=18.5, deg=0.0, rx=11.0, ry=9.6, lit=0.6, legs=LEGS, swi
 
 
 def wickweaver_frames():
-    B = wickweaver
+    B = keyed(wickweaver)
     up = ((84, 15, 24, 14), (70, 16, 26, 14), (54, 16, 24, 13), (36, 13, 10, 12))                       # all trailing over its back
     wide = ((40, 15, 96, 13), (22, 17, 92, 13), (4, 16, 74, 10), (-10, 12, 40, 10))                    # braced on the floor
     # as found: a dim lantern
@@ -1167,7 +1173,8 @@ def wickweaver_frames():
             p.under(p.ell(u, v, r, r), STONE[4])
     death = [B(deg=-34, x=34, y=18.5, lit=1.0, hot=1.0, eye="x", legs=((92, 14, 10, 12), (62, 15, -10, 12), (30, 15, -10, 12), (0, 12, 0, 12))), last,
              *fall_apart(last, seeds, 39, ground=False, tag="wickweaver.death", dull_from=1, steps=(0.3, 0.62, 0.9, 1.0), extra=smoke)]
-    return [("rest", rest), ("idle", idle), ("a_windup", aw), ("a", a_), ("b_windup", bw), ("b", b_), ("c_windup", cw), ("c", c_), ("tired", tired), ("hurt", hurt), ("death", death)]
+    return enliven(B, [("rest", rest), ("idle", idle), ("a_windup", aw), ("a", a_), ("b_windup", bw), ("b", b_), ("c_windup", cw), ("c", c_), ("tired", tired), ("hurt", hurt), ("death", death)], 32, dict(rx=9.4, ry=10.2, ripple=2, lift=4),
+                   (dict(y=20.6, lit=0.9, lift=-4), dict(y=21.6, lit=1.0, lift=-8, deg=5, hot=0.4), dict(y=21.6, lit=0.9, lift=-8, deg=-5), dict(y=17, lit=0.4, lift=9, eye="shut")))
 
 
 def _on_its_back(f):

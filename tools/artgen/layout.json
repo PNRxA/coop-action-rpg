@@ -7786,74 +7786,124 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
+    },
+    "wake": {
+     "row": 1,
+     "col": 2,
+     "frames": 5,
+     "fps": 5,
+     "loop": false
     },
     "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
+     "row": 2,
+     "col": 1,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
+    "idle_look": {
+     "row": 3,
+     "col": 3,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 5,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
     "walk": {
-     "row": 2,
-     "frames": 6,
-     "fps": 8,
+     "row": 5,
+     "col": 4,
+     "frames": 8,
+     "fps": 10.7,
      "loop": true
     },
     "a_windup": {
-     "row": 3,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 7,
+     "col": 0,
+     "frames": 7,
+     "fps": 12.0,
+     "loop": false,
+     "last": 0.1
     },
     "a": {
-     "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "row": 8,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
-     "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 9,
+     "col": 0,
+     "frames": 7,
+     "fps": 10.9,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
-     "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "row": 10,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 11,
+     "col": 0,
+     "frames": 7,
+     "fps": 8.6,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
-     "frames": 4,
-     "fps": 10,
+     "row": 12,
+     "col": 1,
+     "frames": 6,
+     "fps": 16.5,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 13,
+     "col": 1,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 14,
+     "col": 3,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 14,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 15,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 15,
+     "col": 5,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -7897,7 +7947,7 @@
     96,
     80
    ],
-   "columns": 6,
+   "columns": 8,
    "anchor": [
     48,
     79
@@ -7906,68 +7956,117 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
+    },
+    "wake": {
+     "row": 1,
+     "col": 0,
+     "frames": 5,
+     "fps": 5,
+     "loop": false
     },
     "idle": {
      "row": 1,
-     "frames": 4,
-     "fps": 5,
+     "col": 5,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
-    "a_windup": {
+    "idle_look": {
      "row": 2,
-     "frames": 3,
-     "fps": 5,
+     "col": 5,
+     "frames": 9,
+     "fps": 7,
      "loop": false
     },
-    "a": {
+    "turn": {
      "row": 3,
-     "frames": 3,
-     "fps": 10,
+     "col": 6,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "a_windup": {
+     "row": 4,
+     "col": 2,
+     "frames": 7,
+     "fps": 10.9,
+     "loop": false,
+     "last": 0.1
+    },
+    "a": {
+     "row": 5,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
-     "row": 4,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 5,
+     "col": 6,
+     "frames": 7,
+     "fps": 8.6,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
-     "row": 5,
-     "frames": 3,
-     "fps": 10,
+     "row": 6,
+     "col": 5,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 6,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 7,
+     "col": 2,
+     "frames": 7,
+     "fps": 10.0,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 7,
+     "row": 8,
+     "col": 1,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
      "row": 8,
-     "frames": 4,
-     "fps": 4,
+     "col": 5,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
+    "tired_hit": {
      "row": 9,
+     "col": 5,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 9,
+     "col": 7,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 10,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
      "row": 10,
-     "frames": 6,
-     "fps": 8,
+     "col": 5,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -8026,74 +8125,124 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
+    },
+    "wake": {
+     "row": 1,
+     "col": 2,
+     "frames": 5,
+     "fps": 5,
+     "loop": false
     },
     "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
+     "row": 2,
+     "col": 1,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
+    "idle_look": {
+     "row": 3,
+     "col": 3,
+     "frames": 11,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 5,
+     "col": 2,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
     "walk": {
-     "row": 2,
-     "frames": 6,
-     "fps": 8,
+     "row": 6,
+     "col": 0,
+     "frames": 8,
+     "fps": 10.7,
      "loop": true
     },
     "a_windup": {
-     "row": 3,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 7,
+     "col": 2,
+     "frames": 7,
+     "fps": 12.0,
+     "loop": false,
+     "last": 0.1
     },
     "a": {
-     "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "row": 8,
+     "col": 3,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
-     "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 9,
+     "col": 2,
+     "frames": 7,
+     "fps": 8.6,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
-     "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "row": 10,
+     "col": 3,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 11,
+     "col": 2,
+     "frames": 7,
+     "fps": 12.0,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
+     "row": 12,
+     "col": 3,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 13,
+     "col": 1,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 14,
+     "col": 3,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 14,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 15,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 15,
+     "col": 5,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -8137,7 +8286,7 @@
     80,
     64
    ],
-   "columns": 6,
+   "columns": 10,
    "anchor": [
     36,
     63
@@ -8146,74 +8295,124 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
     },
-    "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "walk": {
-     "row": 2,
-     "frames": 6,
-     "fps": 8,
-     "loop": true
-    },
-    "a_windup": {
-     "row": 3,
-     "frames": 3,
+    "wake": {
+     "row": 0,
+     "col": 8,
+     "frames": 5,
      "fps": 5,
      "loop": false
     },
+    "idle": {
+     "row": 1,
+     "col": 3,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 2,
+     "col": 1,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 3,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "walk": {
+     "row": 3,
+     "col": 4,
+     "frames": 8,
+     "fps": 10.7,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 4,
+     "col": 2,
+     "frames": 7,
+     "fps": 12.0,
+     "loop": false,
+     "last": 0.1
+    },
     "a": {
      "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "col": 9,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
      "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "col": 4,
+     "frames": 7,
+     "fps": 10.0,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
      "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 6,
+     "col": 6,
+     "frames": 7,
+     "fps": 8.6,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
+     "row": 7,
+     "col": 3,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 7,
+     "col": 7,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 8,
+     "col": 5,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 8,
+     "col": 7,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 9,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 9,
+     "col": 3,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -8277,7 +8476,7 @@
     64,
     64
    ],
-   "columns": 6,
+   "columns": 10,
    "anchor": [
     30,
     63
@@ -8286,74 +8485,124 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
     },
-    "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "walk": {
-     "row": 2,
-     "frames": 6,
-     "fps": 8,
-     "loop": true
-    },
-    "a_windup": {
-     "row": 3,
-     "frames": 3,
+    "wake": {
+     "row": 0,
+     "col": 8,
+     "frames": 5,
      "fps": 5,
      "loop": false
     },
+    "idle": {
+     "row": 1,
+     "col": 3,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 2,
+     "col": 1,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 3,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "walk": {
+     "row": 3,
+     "col": 4,
+     "frames": 8,
+     "fps": 10.7,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 4,
+     "col": 2,
+     "frames": 7,
+     "fps": 12.0,
+     "loop": false,
+     "last": 0.1
+    },
     "a": {
      "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "col": 9,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
      "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "col": 4,
+     "frames": 7,
+     "fps": 10.9,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
      "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 6,
+     "col": 6,
+     "frames": 7,
+     "fps": 10.0,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
+     "row": 7,
+     "col": 3,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 7,
+     "col": 7,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 8,
+     "col": 5,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 8,
+     "col": 7,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 9,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 9,
+     "col": 3,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -8397,7 +8646,7 @@
     64,
     64
    ],
-   "columns": 6,
+   "columns": 7,
    "anchor": [
     32,
     40
@@ -8406,68 +8655,103 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
+    },
+    "wake": {
+     "row": 1,
+     "col": 1,
+     "frames": 5,
+     "fps": 5,
+     "loop": false
     },
     "idle": {
      "row": 1,
-     "frames": 4,
-     "fps": 5,
+     "col": 6,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
-    "a_windup": {
-     "row": 2,
-     "frames": 3,
-     "fps": 5,
+    "idle_look": {
+     "row": 3,
+     "col": 0,
+     "frames": 9,
+     "fps": 7,
      "loop": false
     },
+    "turn": {
+     "row": 4,
+     "col": 2,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "a_windup": {
+     "row": 4,
+     "col": 6,
+     "frames": 7,
+     "fps": 10.0,
+     "loop": false,
+     "last": 0.1
+    },
     "a": {
-     "row": 3,
-     "frames": 3,
-     "fps": 10,
+     "row": 5,
+     "col": 6,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
-     "row": 4,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 6,
+     "col": 4,
+     "frames": 7,
+     "fps": 12.0,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
-     "row": 5,
-     "frames": 3,
-     "fps": 10,
+     "row": 7,
+     "col": 4,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 6,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 8,
+     "col": 2,
+     "frames": 7,
+     "fps": 8.6,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 7,
+     "row": 9,
+     "col": 2,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
-     "row": 8,
+     "row": 9,
+     "col": 6,
      "frames": 4,
      "fps": 4,
      "loop": true
     },
-    "hurt": {
-     "row": 9,
-     "frames": 2,
-     "fps": 6,
+    "flinch": {
+     "row": 10,
+     "col": 3,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
      "row": 10,
-     "frames": 6,
-     "fps": 8,
+     "col": 6,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -8511,7 +8795,7 @@
     64,
     64
    ],
-   "columns": 6,
+   "columns": 8,
    "anchor": [
     28,
     63
@@ -8520,74 +8804,116 @@
    "animations": {
     "rest": {
      "row": 0,
+     "col": 0,
      "frames": 4,
      "fps": 3,
      "loop": true
     },
     "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
+     "row": 0,
+     "col": 4,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
-    "walk": {
+    "idle_look": {
+     "row": 1,
+     "col": 4,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
      "row": 2,
-     "frames": 6,
-     "fps": 8,
+     "col": 5,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "walk": {
+     "row": 3,
+     "col": 1,
+     "frames": 8,
+     "fps": 10.7,
      "loop": true
     },
     "a_windup": {
-     "row": 3,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 4,
+     "col": 1,
+     "frames": 7,
+     "fps": 13.3,
+     "loop": false,
+     "last": 0.1
     },
     "a": {
-     "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "row": 5,
+     "col": 0,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
      "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "col": 5,
+     "frames": 7,
+     "fps": 12.0,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
      "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "col": 4,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
      "row": 7,
+     "col": 1,
      "frames": 3,
      "fps": 5,
      "loop": false
     },
     "c": {
-     "row": 8,
+     "row": 7,
+     "col": 4,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 8,
+     "col": 0,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 9,
+     "col": 0,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 9,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 9,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 10,
+     "col": 0,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -8631,7 +8957,7 @@
     80,
     80
    ],
-   "columns": 6,
+   "columns": 10,
    "anchor": [
     34,
     79
@@ -8640,74 +8966,124 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
     },
-    "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "walk": {
-     "row": 2,
-     "frames": 6,
-     "fps": 8,
-     "loop": true
-    },
-    "a_windup": {
-     "row": 3,
-     "frames": 3,
+    "wake": {
+     "row": 0,
+     "col": 8,
+     "frames": 5,
      "fps": 5,
      "loop": false
     },
+    "idle": {
+     "row": 1,
+     "col": 3,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 2,
+     "col": 1,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 3,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "walk": {
+     "row": 3,
+     "col": 4,
+     "frames": 8,
+     "fps": 10.7,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 4,
+     "col": 2,
+     "frames": 7,
+     "fps": 12.0,
+     "loop": false,
+     "last": 0.1
+    },
     "a": {
      "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "col": 9,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
      "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "col": 4,
+     "frames": 7,
+     "fps": 10.0,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
      "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 6,
+     "col": 6,
+     "frames": 7,
+     "fps": 9.2,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
+     "row": 7,
+     "col": 3,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 7,
+     "col": 7,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 8,
+     "col": 5,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 8,
+     "col": 7,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 9,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 9,
+     "col": 3,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -8777,7 +9153,7 @@
     80,
     64
    ],
-   "columns": 6,
+   "columns": 10,
    "anchor": [
     40,
     63
@@ -8786,80 +9162,131 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
     },
-    "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "walk": {
-     "row": 2,
-     "frames": 6,
-     "fps": 8,
-     "loop": true
-    },
-    "a_windup": {
-     "row": 3,
-     "frames": 3,
+    "wake": {
+     "row": 0,
+     "col": 8,
+     "frames": 5,
      "fps": 5,
      "loop": false
     },
+    "idle": {
+     "row": 1,
+     "col": 3,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 2,
+     "col": 1,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 3,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "walk": {
+     "row": 3,
+     "col": 4,
+     "frames": 8,
+     "fps": 10.7,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 4,
+     "col": 2,
+     "frames": 7,
+     "fps": 10.0,
+     "loop": false,
+     "last": 0.1
+    },
     "a": {
      "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "col": 9,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
      "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "col": 4,
+     "frames": 7,
+     "fps": 10.9,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
      "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 6,
+     "col": 6,
+     "frames": 7,
+     "fps": 8.6,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
-     "frames": 4,
-     "fps": 10,
+     "row": 7,
+     "col": 3,
+     "frames": 6,
+     "fps": 16.5,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 7,
+     "col": 9,
+     "frames": 8,
+     "fps": 8,
      "loop": true
+    },
+    "tired_hit": {
+     "row": 8,
+     "col": 7,
+     "frames": 2,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 8,
+     "col": 9,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
     },
     "bare": {
-     "row": 10,
-     "frames": 4,
-     "fps": 5,
+     "row": 9,
+     "col": 2,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
-    "hurt": {
-     "row": 11,
-     "frames": 2,
-     "fps": 6,
+    "flinch": {
+     "row": 10,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 12,
-     "frames": 6,
-     "fps": 8,
+     "row": 10,
+     "col": 3,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -8912,74 +9339,124 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
+    },
+    "wake": {
+     "row": 1,
+     "col": 2,
+     "frames": 5,
+     "fps": 5,
+     "loop": false
     },
     "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
+     "row": 2,
+     "col": 1,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
+    "idle_look": {
+     "row": 3,
+     "col": 3,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 5,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
     "walk": {
-     "row": 2,
-     "frames": 6,
-     "fps": 8,
+     "row": 5,
+     "col": 4,
+     "frames": 8,
+     "fps": 10.7,
      "loop": true
     },
     "a_windup": {
-     "row": 3,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 7,
+     "col": 0,
+     "frames": 7,
+     "fps": 12.0,
+     "loop": false,
+     "last": 0.1
     },
     "a": {
-     "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "row": 8,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
-     "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 9,
+     "col": 0,
+     "frames": 7,
+     "fps": 9.2,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
-     "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "row": 10,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 11,
+     "col": 0,
+     "frames": 7,
+     "fps": 7.5,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
-     "frames": 4,
-     "fps": 10,
+     "row": 12,
+     "col": 1,
+     "frames": 6,
+     "fps": 16.5,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 13,
+     "col": 1,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 14,
+     "col": 3,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 14,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 15,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 15,
+     "col": 5,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -9032,74 +9509,124 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
+    },
+    "wake": {
+     "row": 1,
+     "col": 2,
+     "frames": 5,
+     "fps": 5,
+     "loop": false
     },
     "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
+     "row": 2,
+     "col": 1,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
+    "idle_look": {
+     "row": 3,
+     "col": 3,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 5,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
     "walk": {
-     "row": 2,
-     "frames": 6,
-     "fps": 8,
+     "row": 5,
+     "col": 4,
+     "frames": 8,
+     "fps": 10.7,
      "loop": true
     },
     "a_windup": {
-     "row": 3,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 7,
+     "col": 0,
+     "frames": 7,
+     "fps": 10.0,
+     "loop": false,
+     "last": 0.1
     },
     "a": {
-     "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "row": 8,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
-     "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 9,
+     "col": 0,
+     "frames": 7,
+     "fps": 10.0,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
-     "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "row": 10,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 11,
+     "col": 0,
+     "frames": 7,
+     "fps": 6.7,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
-     "frames": 4,
-     "fps": 10,
+     "row": 12,
+     "col": 1,
+     "frames": 6,
+     "fps": 16.5,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 13,
+     "col": 1,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 14,
+     "col": 3,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 14,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 15,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 15,
+     "col": 5,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -9152,74 +9679,124 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
+    },
+    "wake": {
+     "row": 1,
+     "col": 2,
+     "frames": 5,
+     "fps": 5,
+     "loop": false
     },
     "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
+     "row": 2,
+     "col": 1,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
+    "idle_look": {
+     "row": 3,
+     "col": 3,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 5,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
     "walk": {
-     "row": 2,
-     "frames": 6,
-     "fps": 8,
+     "row": 5,
+     "col": 4,
+     "frames": 8,
+     "fps": 10.7,
      "loop": true
     },
     "a_windup": {
-     "row": 3,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 7,
+     "col": 0,
+     "frames": 7,
+     "fps": 10.9,
+     "loop": false,
+     "last": 0.1
     },
     "a": {
-     "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "row": 8,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
-     "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 9,
+     "col": 0,
+     "frames": 7,
+     "fps": 10.0,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
-     "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "row": 10,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 11,
+     "col": 0,
+     "frames": 7,
+     "fps": 8.6,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
-     "frames": 4,
-     "fps": 10,
+     "row": 12,
+     "col": 1,
+     "frames": 6,
+     "fps": 16.5,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 13,
+     "col": 1,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 14,
+     "col": 3,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 14,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 15,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 15,
+     "col": 5,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -9289,7 +9866,7 @@
     80,
     64
    ],
-   "columns": 6,
+   "columns": 10,
    "anchor": [
     38,
     63
@@ -9298,74 +9875,124 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
     },
-    "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "walk": {
-     "row": 2,
-     "frames": 6,
-     "fps": 8,
-     "loop": true
-    },
-    "a_windup": {
-     "row": 3,
-     "frames": 3,
+    "wake": {
+     "row": 0,
+     "col": 8,
+     "frames": 5,
      "fps": 5,
      "loop": false
     },
+    "idle": {
+     "row": 1,
+     "col": 3,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 2,
+     "col": 1,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 3,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "walk": {
+     "row": 3,
+     "col": 4,
+     "frames": 8,
+     "fps": 10.7,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 4,
+     "col": 2,
+     "frames": 7,
+     "fps": 12.0,
+     "loop": false,
+     "last": 0.1
+    },
     "a": {
      "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "col": 9,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
      "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "col": 4,
+     "frames": 7,
+     "fps": 10.9,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
      "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 6,
+     "col": 6,
+     "frames": 7,
+     "fps": 8.6,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
+     "row": 7,
+     "col": 3,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 7,
+     "col": 7,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 8,
+     "col": 5,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 8,
+     "col": 7,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 9,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 9,
+     "col": 3,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -9409,7 +10036,7 @@
     64,
     64
    ],
-   "columns": 6,
+   "columns": 10,
    "anchor": [
     32,
     63
@@ -9418,74 +10045,124 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
     },
-    "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "walk": {
-     "row": 2,
-     "frames": 6,
-     "fps": 8,
-     "loop": true
-    },
-    "a_windup": {
-     "row": 3,
-     "frames": 3,
+    "wake": {
+     "row": 0,
+     "col": 8,
+     "frames": 5,
      "fps": 5,
      "loop": false
     },
+    "idle": {
+     "row": 1,
+     "col": 3,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 2,
+     "col": 1,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 3,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "walk": {
+     "row": 3,
+     "col": 4,
+     "frames": 8,
+     "fps": 10.7,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 4,
+     "col": 2,
+     "frames": 7,
+     "fps": 12.0,
+     "loop": false,
+     "last": 0.1
+    },
     "a": {
      "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "col": 9,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
      "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "col": 4,
+     "frames": 7,
+     "fps": 10.9,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
      "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 6,
+     "col": 6,
+     "frames": 7,
+     "fps": 10.0,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
+     "row": 7,
+     "col": 3,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 7,
+     "col": 7,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 8,
+     "col": 5,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 8,
+     "col": 7,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 9,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 9,
+     "col": 3,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -9549,7 +10226,7 @@
     80,
     80
    ],
-   "columns": 6,
+   "columns": 8,
    "anchor": [
     40,
     60
@@ -9558,68 +10235,117 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
+    },
+    "wake": {
+     "row": 1,
+     "col": 0,
+     "frames": 5,
+     "fps": 5,
+     "loop": false
     },
     "idle": {
      "row": 1,
-     "frames": 4,
-     "fps": 5,
+     "col": 5,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
-    "a_windup": {
+    "idle_look": {
      "row": 2,
-     "frames": 3,
-     "fps": 5,
+     "col": 5,
+     "frames": 9,
+     "fps": 7,
      "loop": false
     },
-    "a": {
+    "turn": {
      "row": 3,
-     "frames": 3,
-     "fps": 10,
+     "col": 6,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "a_windup": {
+     "row": 4,
+     "col": 2,
+     "frames": 7,
+     "fps": 9.2,
+     "loop": false,
+     "last": 0.1
+    },
+    "a": {
+     "row": 5,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
-     "row": 4,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 5,
+     "col": 6,
+     "frames": 7,
+     "fps": 10.0,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
-     "row": 5,
-     "frames": 3,
-     "fps": 10,
+     "row": 6,
+     "col": 5,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 6,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 7,
+     "col": 2,
+     "frames": 7,
+     "fps": 8.6,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 7,
+     "row": 8,
+     "col": 1,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
      "row": 8,
-     "frames": 4,
-     "fps": 4,
+     "col": 5,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
+    "tired_hit": {
      "row": 9,
+     "col": 5,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 9,
+     "col": 7,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 10,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
      "row": 10,
-     "frames": 6,
-     "fps": 8,
+     "col": 5,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -9689,7 +10415,7 @@
     80,
     64
    ],
-   "columns": 6,
+   "columns": 7,
    "anchor": [
     40,
     40
@@ -9698,68 +10424,110 @@
    "animations": {
     "rest": {
      "row": 0,
+     "col": 0,
      "frames": 4,
      "fps": 3,
      "loop": true
     },
     "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
+     "row": 0,
+     "col": 4,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
-    "a_windup": {
-     "row": 2,
-     "frames": 3,
-     "fps": 5,
+    "idle_look": {
+     "row": 1,
+     "col": 5,
+     "frames": 9,
+     "fps": 7,
      "loop": false
     },
-    "a": {
+    "turn": {
      "row": 3,
-     "frames": 3,
-     "fps": 10,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "a_windup": {
+     "row": 3,
+     "col": 4,
+     "frames": 7,
+     "fps": 10.0,
+     "loop": false,
+     "last": 0.1
+    },
+    "a": {
+     "row": 4,
+     "col": 4,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
-     "row": 4,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 5,
+     "col": 2,
+     "frames": 7,
+     "fps": 12.0,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
-     "row": 5,
-     "frames": 3,
-     "fps": 10,
+     "row": 6,
+     "col": 2,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 6,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 7,
+     "col": 0,
+     "frames": 7,
+     "fps": 10.0,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 7,
+     "row": 8,
+     "col": 0,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
      "row": 8,
-     "frames": 4,
-     "fps": 4,
+     "col": 4,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
+    "tired_hit": {
      "row": 9,
+     "col": 5,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 10,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 10,
+     "col": 3,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
      "row": 10,
-     "frames": 6,
-     "fps": 8,
+     "col": 6,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -9803,7 +10571,7 @@
     80,
     80
    ],
-   "columns": 6,
+   "columns": 10,
    "anchor": [
     38,
     79
@@ -9812,74 +10580,124 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
     },
-    "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "walk": {
-     "row": 2,
-     "frames": 6,
-     "fps": 8,
-     "loop": true
-    },
-    "a_windup": {
-     "row": 3,
-     "frames": 3,
+    "wake": {
+     "row": 0,
+     "col": 8,
+     "frames": 5,
      "fps": 5,
      "loop": false
     },
+    "idle": {
+     "row": 1,
+     "col": 3,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 2,
+     "col": 1,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 3,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "walk": {
+     "row": 3,
+     "col": 4,
+     "frames": 8,
+     "fps": 10.7,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 4,
+     "col": 2,
+     "frames": 7,
+     "fps": 13.3,
+     "loop": false,
+     "last": 0.1
+    },
     "a": {
      "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "col": 9,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
      "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "col": 4,
+     "frames": 7,
+     "fps": 10.9,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
      "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 6,
+     "col": 6,
+     "frames": 7,
+     "fps": 8.6,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
+     "row": 7,
+     "col": 3,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 7,
+     "col": 7,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 8,
+     "col": 5,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 8,
+     "col": 7,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 9,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 9,
+     "col": 3,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -9923,7 +10741,7 @@
     64,
     80
    ],
-   "columns": 6,
+   "columns": 10,
    "anchor": [
     32,
     79
@@ -9932,74 +10750,124 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
     },
-    "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "walk": {
-     "row": 2,
-     "frames": 6,
-     "fps": 8,
-     "loop": true
-    },
-    "a_windup": {
-     "row": 3,
-     "frames": 3,
+    "wake": {
+     "row": 0,
+     "col": 8,
+     "frames": 5,
      "fps": 5,
      "loop": false
     },
+    "idle": {
+     "row": 1,
+     "col": 3,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 2,
+     "col": 1,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 3,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "walk": {
+     "row": 3,
+     "col": 4,
+     "frames": 8,
+     "fps": 10.7,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 4,
+     "col": 2,
+     "frames": 7,
+     "fps": 12.0,
+     "loop": false,
+     "last": 0.1
+    },
     "a": {
      "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "col": 9,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
      "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "col": 4,
+     "frames": 7,
+     "fps": 9.2,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
      "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 6,
+     "col": 6,
+     "frames": 7,
+     "fps": 15.0,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
+     "row": 7,
+     "col": 3,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 7,
+     "col": 7,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 8,
+     "col": 5,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 8,
+     "col": 7,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 9,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 9,
+     "col": 3,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -10058,74 +10926,124 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
+    },
+    "wake": {
+     "row": 1,
+     "col": 2,
+     "frames": 5,
+     "fps": 5,
+     "loop": false
     },
     "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
+     "row": 2,
+     "col": 1,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
+    "idle_look": {
+     "row": 3,
+     "col": 3,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 5,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
     "walk": {
-     "row": 2,
-     "frames": 6,
-     "fps": 8,
+     "row": 5,
+     "col": 4,
+     "frames": 8,
+     "fps": 10.7,
      "loop": true
     },
     "a_windup": {
-     "row": 3,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 7,
+     "col": 0,
+     "frames": 7,
+     "fps": 12.0,
+     "loop": false,
+     "last": 0.1
     },
     "a": {
-     "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "row": 8,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
-     "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 9,
+     "col": 0,
+     "frames": 7,
+     "fps": 10.9,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
-     "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "row": 10,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 11,
+     "col": 0,
+     "frames": 7,
+     "fps": 10.0,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
-     "frames": 4,
-     "fps": 10,
+     "row": 12,
+     "col": 1,
+     "frames": 6,
+     "fps": 16.5,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 13,
+     "col": 1,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 14,
+     "col": 3,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 14,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 15,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 15,
+     "col": 5,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -10189,7 +11107,7 @@
     96,
     80
    ],
-   "columns": 6,
+   "columns": 7,
    "anchor": [
     48,
     79
@@ -10198,74 +11116,110 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
+    },
+    "wake": {
+     "row": 1,
+     "col": 1,
+     "frames": 5,
+     "fps": 5,
+     "loop": false
     },
     "idle": {
      "row": 1,
-     "frames": 4,
-     "fps": 5,
+     "col": 6,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
+    "idle_look": {
+     "row": 3,
+     "col": 0,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 4,
+     "col": 2,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
     "walk": {
-     "row": 2,
-     "frames": 6,
-     "fps": 8,
+     "row": 4,
+     "col": 6,
+     "frames": 8,
+     "fps": 10.7,
      "loop": true
     },
     "a_windup": {
-     "row": 3,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 6,
+     "col": 0,
+     "frames": 7,
+     "fps": 10.9,
+     "loop": false,
+     "last": 0.1
     },
     "a": {
-     "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "row": 7,
+     "col": 0,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
-     "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 7,
+     "col": 5,
+     "frames": 7,
+     "fps": 10.0,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
-     "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "row": 8,
+     "col": 5,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 9,
+     "col": 3,
+     "frames": 7,
+     "fps": 6.7,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
+     "row": 10,
+     "col": 3,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
-     "row": 9,
+     "row": 11,
+     "col": 0,
      "frames": 4,
      "fps": 4,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
-     "frames": 2,
-     "fps": 6,
+    "flinch": {
+     "row": 11,
+     "col": 4,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 12,
+     "col": 0,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -10309,7 +11263,7 @@
     80,
     80
    ],
-   "columns": 6,
+   "columns": 10,
    "anchor": [
     40,
     79
@@ -10318,74 +11272,124 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
     },
-    "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "walk": {
-     "row": 2,
-     "frames": 6,
-     "fps": 8,
-     "loop": true
-    },
-    "a_windup": {
-     "row": 3,
-     "frames": 3,
+    "wake": {
+     "row": 0,
+     "col": 8,
+     "frames": 5,
      "fps": 5,
      "loop": false
     },
+    "idle": {
+     "row": 1,
+     "col": 3,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 2,
+     "col": 1,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 3,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "walk": {
+     "row": 3,
+     "col": 4,
+     "frames": 8,
+     "fps": 10.7,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 4,
+     "col": 2,
+     "frames": 7,
+     "fps": 12.0,
+     "loop": false,
+     "last": 0.1
+    },
     "a": {
      "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "col": 9,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
      "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "col": 4,
+     "frames": 7,
+     "fps": 12.0,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
      "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 6,
+     "col": 6,
+     "frames": 7,
+     "fps": 8.6,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
+     "row": 7,
+     "col": 3,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 7,
+     "col": 7,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 8,
+     "col": 5,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 8,
+     "col": 7,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 9,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 9,
+     "col": 3,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -10435,7 +11439,7 @@
     64,
     80
    ],
-   "columns": 6,
+   "columns": 13,
    "anchor": [
     32,
     79
@@ -10444,74 +11448,124 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
+    },
+    "wake": {
+     "row": 0,
+     "col": 8,
+     "frames": 5,
+     "fps": 5,
+     "loop": false
     },
     "idle": {
      "row": 1,
-     "frames": 4,
-     "fps": 5,
+     "col": 0,
+     "frames": 8,
+     "fps": 10,
      "loop": true
+    },
+    "idle_look": {
+     "row": 1,
+     "col": 8,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 2,
+     "col": 4,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
     },
     "walk": {
      "row": 2,
-     "frames": 6,
-     "fps": 8,
+     "col": 8,
+     "frames": 8,
+     "fps": 10.7,
      "loop": true
     },
     "a_windup": {
      "row": 3,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "col": 3,
+     "frames": 7,
+     "fps": 12.0,
+     "loop": false,
+     "last": 0.1
     },
     "a": {
-     "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "row": 3,
+     "col": 10,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
-     "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 4,
+     "col": 2,
+     "frames": 7,
+     "fps": 10.9,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
-     "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "row": 4,
+     "col": 9,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 5,
+     "col": 1,
+     "frames": 7,
+     "fps": 8.6,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
-     "frames": 4,
-     "fps": 10,
+     "row": 5,
+     "col": 8,
+     "frames": 6,
+     "fps": 16.5,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 6,
+     "col": 1,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 6,
+     "col": 9,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 6,
+     "col": 11,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 7,
+     "col": 1,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 7,
+     "col": 4,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -10587,7 +11641,7 @@
     96,
     64
    ],
-   "columns": 6,
+   "columns": 9,
    "anchor": [
     48,
     63
@@ -10596,80 +11650,124 @@
    "animations": {
     "rest": {
      "row": 0,
+     "col": 0,
      "frames": 4,
      "fps": 3,
      "loop": true
     },
     "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
+     "row": 0,
+     "col": 4,
+     "frames": 8,
+     "fps": 10,
      "loop": true
+    },
+    "idle_look": {
+     "row": 1,
+     "col": 3,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 2,
+     "col": 3,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
     },
     "walk": {
      "row": 2,
-     "frames": 6,
-     "fps": 8,
+     "col": 7,
+     "frames": 8,
+     "fps": 10.7,
      "loop": true
     },
     "a_windup": {
      "row": 3,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "col": 6,
+     "frames": 7,
+     "fps": 10.9,
+     "loop": false,
+     "last": 0.1
     },
     "a": {
      "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "col": 4,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
      "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "col": 0,
+     "frames": 7,
+     "fps": 10.9,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
-     "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "row": 5,
+     "col": 7,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 6,
+     "col": 3,
+     "frames": 7,
+     "fps": 8.6,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
+     "row": 7,
+     "col": 1,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 7,
+     "col": 5,
+     "frames": 8,
+     "fps": 8,
      "loop": true
+    },
+    "tired_hit": {
+     "row": 8,
+     "col": 4,
+     "frames": 2,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 8,
+     "col": 6,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
     },
     "bare": {
-     "row": 10,
-     "frames": 4,
-     "fps": 5,
+     "row": 9,
+     "col": 0,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
-    "hurt": {
-     "row": 11,
-     "frames": 2,
-     "fps": 6,
+    "flinch": {
+     "row": 9,
+     "col": 8,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 12,
-     "frames": 6,
-     "fps": 8,
+     "row": 10,
+     "col": 2,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -10722,74 +11820,124 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
+    },
+    "wake": {
+     "row": 1,
+     "col": 2,
+     "frames": 5,
+     "fps": 5,
+     "loop": false
     },
     "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
+     "row": 2,
+     "col": 1,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
+    "idle_look": {
+     "row": 3,
+     "col": 3,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 5,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
     "walk": {
-     "row": 2,
-     "frames": 6,
-     "fps": 8,
+     "row": 5,
+     "col": 4,
+     "frames": 8,
+     "fps": 10.7,
      "loop": true
     },
     "a_windup": {
-     "row": 3,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 7,
+     "col": 0,
+     "frames": 7,
+     "fps": 10.9,
+     "loop": false,
+     "last": 0.1
     },
     "a": {
-     "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "row": 8,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
-     "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 9,
+     "col": 0,
+     "frames": 7,
+     "fps": 9.2,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
-     "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "row": 10,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 11,
+     "col": 0,
+     "frames": 7,
+     "fps": 8.6,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
-     "frames": 4,
-     "fps": 10,
+     "row": 12,
+     "col": 1,
+     "frames": 6,
+     "fps": 16.5,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 13,
+     "col": 1,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 14,
+     "col": 3,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 14,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 15,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 15,
+     "col": 5,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -10859,7 +12007,7 @@
     80,
     80
    ],
-   "columns": 6,
+   "columns": 10,
    "anchor": [
     36,
     79
@@ -10868,74 +12016,124 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
     },
-    "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "walk": {
-     "row": 2,
-     "frames": 6,
-     "fps": 8,
-     "loop": true
-    },
-    "a_windup": {
-     "row": 3,
-     "frames": 3,
+    "wake": {
+     "row": 0,
+     "col": 8,
+     "frames": 5,
      "fps": 5,
      "loop": false
     },
+    "idle": {
+     "row": 1,
+     "col": 3,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 2,
+     "col": 1,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 3,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "walk": {
+     "row": 3,
+     "col": 4,
+     "frames": 8,
+     "fps": 10.7,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 4,
+     "col": 2,
+     "frames": 7,
+     "fps": 10.0,
+     "loop": false,
+     "last": 0.1
+    },
     "a": {
      "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "col": 9,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
      "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "col": 4,
+     "frames": 7,
+     "fps": 9.2,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
      "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 6,
+     "col": 6,
+     "frames": 7,
+     "fps": 10.0,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
+     "row": 7,
+     "col": 3,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 7,
+     "col": 7,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 8,
+     "col": 5,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 8,
+     "col": 7,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 9,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 9,
+     "col": 3,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -11008,74 +12206,124 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
+    },
+    "wake": {
+     "row": 1,
+     "col": 2,
+     "frames": 5,
+     "fps": 5,
+     "loop": false
     },
     "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
+     "row": 2,
+     "col": 1,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
+    "idle_look": {
+     "row": 3,
+     "col": 3,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 5,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
     "walk": {
-     "row": 2,
-     "frames": 6,
-     "fps": 8,
+     "row": 5,
+     "col": 4,
+     "frames": 8,
+     "fps": 10.7,
      "loop": true
     },
     "a_windup": {
-     "row": 3,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 7,
+     "col": 0,
+     "frames": 7,
+     "fps": 10.9,
+     "loop": false,
+     "last": 0.1
     },
     "a": {
-     "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "row": 8,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
-     "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 9,
+     "col": 0,
+     "frames": 7,
+     "fps": 8.6,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
-     "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "row": 10,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 11,
+     "col": 0,
+     "frames": 7,
+     "fps": 8.6,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 8,
-     "frames": 4,
-     "fps": 10,
+     "row": 12,
+     "col": 1,
+     "frames": 6,
+     "fps": 16.5,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 13,
+     "col": 1,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 14,
+     "col": 3,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 14,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 15,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 15,
+     "col": 5,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -11125,7 +12373,7 @@
     64,
     80
    ],
-   "columns": 6,
+   "columns": 12,
    "anchor": [
     32,
     79
@@ -11134,74 +12382,123 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
+    },
+    "wake": {
+     "row": 0,
+     "col": 8,
+     "frames": 5,
+     "fps": 5,
+     "loop": false
     },
     "idle": {
      "row": 1,
-     "frames": 4,
-     "fps": 5,
+     "col": 1,
+     "frames": 8,
+     "fps": 10,
      "loop": true
+    },
+    "idle_look": {
+     "row": 1,
+     "col": 9,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 2,
+     "col": 6,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
     },
     "walk": {
      "row": 2,
-     "frames": 6,
-     "fps": 8,
+     "col": 10,
+     "frames": 8,
+     "fps": 10.7,
      "loop": true
     },
     "a_windup": {
      "row": 3,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "col": 6,
+     "frames": 7,
+     "fps": 12.0,
+     "loop": false,
+     "last": 0.1
     },
     "a": {
      "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
-     "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 4,
+     "col": 6,
+     "frames": 7,
+     "fps": 10.0,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
-     "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "row": 5,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 7,
+     "row": 5,
+     "col": 6,
      "frames": 3,
      "fps": 5,
      "loop": false
     },
     "c": {
-     "row": 8,
+     "row": 5,
+     "col": 9,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 6,
+     "col": 1,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
-     "row": 10,
+    "tired_hit": {
+     "row": 6,
+     "col": 9,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 6,
+     "col": 11,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 7,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 11,
-     "frames": 6,
-     "fps": 8,
+     "row": 7,
+     "col": 5,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -11251,7 +12548,7 @@
     96,
     80
    ],
-   "columns": 6,
+   "columns": 9,
    "anchor": [
     48,
     79
@@ -11260,80 +12557,131 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
+    },
+    "wake": {
+     "row": 0,
+     "col": 8,
+     "frames": 5,
+     "fps": 5,
+     "loop": false
     },
     "idle": {
      "row": 1,
-     "frames": 4,
-     "fps": 5,
+     "col": 4,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
-    "walk": {
+    "idle_look": {
      "row": 2,
-     "frames": 6,
-     "fps": 8,
+     "col": 3,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
+    },
+    "turn": {
+     "row": 3,
+     "col": 3,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "walk": {
+     "row": 3,
+     "col": 7,
+     "frames": 8,
+     "fps": 10.7,
      "loop": true
     },
     "a_windup": {
-     "row": 3,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 4,
+     "col": 6,
+     "frames": 7,
+     "fps": 13.3,
+     "loop": false,
+     "last": 0.1
     },
     "a": {
-     "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "row": 5,
+     "col": 4,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
-     "row": 5,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 6,
+     "col": 0,
+     "frames": 7,
+     "fps": 12.0,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
      "row": 6,
-     "frames": 3,
-     "fps": 10,
+     "col": 7,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
      "row": 7,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "col": 3,
+     "frames": 7,
+     "fps": 10.0,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
      "row": 8,
+     "col": 1,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
-     "row": 9,
-     "frames": 4,
-     "fps": 4,
+     "row": 8,
+     "col": 5,
+     "frames": 8,
+     "fps": 8,
      "loop": true
+    },
+    "tired_hit": {
+     "row": 9,
+     "col": 4,
+     "frames": 2,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 9,
+     "col": 6,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
     },
     "lean": {
      "row": 10,
-     "frames": 4,
-     "fps": 5,
+     "col": 0,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
-    "hurt": {
-     "row": 11,
-     "frames": 2,
-     "fps": 6,
+    "flinch": {
+     "row": 10,
+     "col": 8,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 12,
-     "frames": 6,
-     "fps": 8,
+     "row": 11,
+     "col": 2,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },
@@ -11377,7 +12725,7 @@
     80,
     80
    ],
-   "columns": 6,
+   "columns": 8,
    "anchor": [
     40,
     60
@@ -11386,68 +12734,117 @@
    "animations": {
     "rest": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
+    },
+    "wake": {
+     "row": 1,
+     "col": 0,
+     "frames": 5,
+     "fps": 5,
+     "loop": false
     },
     "idle": {
      "row": 1,
-     "frames": 4,
-     "fps": 5,
+     "col": 5,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
-    "a_windup": {
+    "idle_look": {
      "row": 2,
-     "frames": 3,
-     "fps": 5,
+     "col": 5,
+     "frames": 9,
+     "fps": 7,
      "loop": false
     },
-    "a": {
+    "turn": {
      "row": 3,
-     "frames": 3,
-     "fps": 10,
+     "col": 6,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "a_windup": {
+     "row": 4,
+     "col": 2,
+     "frames": 7,
+     "fps": 8.6,
+     "loop": false,
+     "last": 0.1
+    },
+    "a": {
+     "row": 5,
+     "col": 1,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "b_windup": {
-     "row": 4,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 5,
+     "col": 6,
+     "frames": 7,
+     "fps": 8.6,
+     "loop": false,
+     "last": 0.1
     },
     "b": {
-     "row": 5,
-     "frames": 3,
-     "fps": 10,
+     "row": 6,
+     "col": 5,
+     "frames": 5,
+     "fps": 18,
      "loop": false
     },
     "c_windup": {
-     "row": 6,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 7,
+     "col": 2,
+     "frames": 7,
+     "fps": 7.5,
+     "loop": false,
+     "last": 0.1
     },
     "c": {
-     "row": 7,
+     "row": 8,
+     "col": 1,
      "frames": 4,
      "fps": 10,
      "loop": false
     },
     "tired": {
      "row": 8,
-     "frames": 4,
-     "fps": 4,
+     "col": 5,
+     "frames": 8,
+     "fps": 8,
      "loop": true
     },
-    "hurt": {
+    "tired_hit": {
      "row": 9,
+     "col": 5,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "rise": {
+     "row": 9,
+     "col": 7,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 10,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
      "row": 10,
-     "frames": 6,
-     "fps": 8,
+     "col": 5,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     }
    },

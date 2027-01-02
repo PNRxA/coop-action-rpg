@@ -13,6 +13,7 @@ import artkit as K
 import numpy as np
 import raster as R
 
+from .foe_kit import enliven, keyed
 from .dusk_foes_kit import (
     CORD,
     INK,
@@ -214,7 +215,7 @@ def _puffs(p, x, fl, spread, r, k):
 
 
 def stairwright_frames():
-    B = stairwright
+    B = keyed(stairwright)
     s4 = BEAT
     rest = [B(x=37, seat=True, drop=-3 + (0, 0, 1, 1)[f], deg=4, feet=((6, 0), (17, 0)), near=(19, 13 + s4[f] * 0.4), trowel=-78, far=(9, 14), nod=8 + s4[f] * 2, head=(0, (0, 0, 1, 1)[f]),
               level=s4[f] * -1.5, eye="shut") for f in range(4)]
@@ -268,8 +269,12 @@ def stairwright_frames():
     death = [B(x=35, drop=1, deg=-18, near=(12, -12), trowel=52, far=(13, -12), feet=((-8, 0), (11, 5)), level=26, ldx=-2, ldy=-4, eye="x", gape=True, bend=(1, -1)),
              B(x=35, drop=5, deg=-6, near=(16, 6), trowel=0, far=(11, 8), feet=((-12, 0), (12, 0)), level=-14, ldy=-3, eye="x"), last,
              *tumble(80, 80, pieces, "stairwright.death", (((40, 40),), ((41, 26), (52, 34))))]
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired),
-            ("hurt", hurt), ("death", death)]
+    return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired),
+            ("hurt", hurt), ("death", death)], 36, dict(near=(9.0, 11.0), trowel=-66.0, far=(-4.0, 14.0), head=(-2.0, 0.0), feet=((-5.0, 0.0), (5.0, 1.5))),
+                   (dict(level=8.0, ldx=1.0, head=(0.0, 1.0)),
+                    dict(level=-11.0, ldx=-2.0, far=(4.0, -6.0), eye="shut"),
+                    dict(level=5.0, ldx=1.0, far=(5.0, -12.0), drop=1.0),
+                    dict(level=0.0, far=(7.0, 8.0), near=(15.0, 12.0), trowel=-40.0)), whole=())
 
 
 def _warm(p, cx, fl, half, k, n):
@@ -473,7 +478,7 @@ def _sweep(p, c, rx, ry, x0, x1):
 
 
 def upstairs_frames():
-    B = upstairs
+    B = keyed(upstairs)
     s4 = BEAT
     # asleep on its feet, chin on its hands, its hands on the broom
     rest = [B(f=f, x=29, y=(0, 0, 1, 1)[f], near=(15, 4), far=(17, 2), broom=(-90, 3, 24), eye="shut", nod=9 + s4[f], head=(1, (1, 1, 2, 2)[f]), sway=(0, 1, 2, 1)[f],
@@ -530,8 +535,12 @@ def upstairs_frames():
     death = [B(x=30, y=0, deg=-24, near=(14, -10), far=(12, -12), broom=(74, 18, 32), feet=((-3, 1, 0), (10, 9, -30)), eye="x", sway=9, hem=-4, gape=True, bend=(1, -1), cap=18),
              B(x=30, y=5, deg=4, near=(14, 8), far=(13, 10), broom=(-10, 18, 32), feet=((-7, 0, 0), (7, 0, 0)), eye="x", sway=2, gape=True, puff=1), last,
              *tumble(64, 80, pieces, "upstairs.death", (((38, 48),), ((39, 32),), ((40, 14),)))]
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired),
-            ("hurt", hurt), ("death", death)]
+    return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired),
+            ("hurt", hurt), ("death", death)], 32, dict(near=(6.0, 12.0), far=(4.0, 15.0), feet=((-3.0, 0.0, 0.0), (3.0, 0.0, 0.0))),
+                   (dict(nod=18.0, y=3.0, head=(1.0, 1.0)),
+                    dict(nod=24.0, y=4.0, head=(2.0, 1.0), eye="shut"),
+                    dict(nod=-8.0, far=(15.0, -6.0), y=0.0, gape=True),
+                    dict(nod=-10.0, far=(18.0, -2.0), y=0.0, gape=True)), whole=("c", "c_windup"))
 
 
 def upstairs_plaster_fx():
@@ -749,7 +758,7 @@ def _whirl(cx, cy, rx, ry, a0, a1, w=0.34):
 
 
 def linewalker_frames():
-    B = linewalker
+    B = keyed(linewalker)
     s4 = BEAT
     sw = (0, 1, 0, -1)
     rest = [B(f=f, hip=(sw[f] * 0.7, -36), deg=sw[f] * 1.2, free=(5, 15, -80), bend=(-1, -1), pole=(1, -41, sw[f] * 1.5), swing=sw[f] * 0.6, eye="shut", head=(1, 1), tilt=10 + s4[f] * 2, sag=4) for f in range(4)]
@@ -826,8 +835,12 @@ def linewalker_frames():
     death = [B(x=52, hip=(-7, -31), deg=-32, free=(12, 22, 40), pole=(-6, -49, 34), swing=6, eye="x", tilt=-18, scale=0.8, bend=(1, -1)),
              B(x=44, hip=(9, -26), deg=30, free=(-10, 12, 210), pole=(12, -35, -26), swing=4, eye="x", tilt=14, scale=0.86, bend=(1, 1)), last,
              *tumble(96, 80, pieces, "linewalker.death", (((48, 40),), ((50, 24),), ()))]
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired),
-            ("lean", lean), ("hurt", hurt), ("death", death)]
+    return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired),
+            ("lean", lean), ("hurt", hurt), ("death", death)], 48, dict(deg=0.0, free=(4, 3, -50), hands=8.0),
+                   (dict(free=(16, 4, -14), deg=4.0, hip=(-2.0, -34.0)),
+                    dict(free=(17, 2, -6), deg=6.0, hip=(-2.0, -33.0), pole=(3, -39, 7)),
+                    dict(free=(11, 14, -60), deg=-8.0, hip=(1.0, -35.6), pole=(3, -41, -13)),
+                    dict(free=(10, 11, -46), deg=5.0, pole=(3, -40, 9))))
 
 
 def linewalker_bob_fx():
@@ -970,7 +983,7 @@ def deadweight(deg=0.0, sx=1.0, sy=1.0, near=(-24.0, 46.0), far=(25.0, 44.0), li
 
 
 def deadweight_frames():
-    B = deadweight
+    B = keyed(deadweight)
     s4 = BEAT
     down = ((-21, 46), (22, 45))
     rest = [B(near=down[0], far=down[1], lid=1.0, look=0, drool=(0, 2, 4, 6)[f], mouth="lips", sx=(1, 1.0, 1.02, 1.02)[f]) for f in range(4)]
@@ -1029,7 +1042,11 @@ def deadweight_frames():
              B(ring=(40, 7), sy=0.97, near=(-24, 10), far=(25, 10), x_eye=True, mouth="yawn", chain=False, frown=-1, cracks=0.6),
              B(ring=(41, 14), deg=6, sy=0.80, sx=1.12, near=(-29, 44), far=(29, 44), x_eye=True, mouth="yawn", chain=False, frown=-1, cracks=1.0),
              *tumble(80, 80, pieces, "deadweight.death", (((41, 24),), ((42, 14), (50, 20)), ((44, 4),)), steps=(0.4, 0.75, 1.0))]
-    return [("rest", rest), ("idle", idle), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired), ("hurt", hurt), ("death", death)]
+    return enliven(B, [("rest", rest), ("idle", idle), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired), ("hurt", hurt), ("death", death)], 40, dict(sx=0.92, look=0.0, near=(-20.0, 42.0), far=(21.0, 41.0)),
+                   (dict(look=-1.0, deg=2.0),
+                    dict(look=1.4, deg=-2.0),
+                    dict(lid=1.0, near=(-24.0, 36.0), far=(25.0, 35.0)),
+                    dict(lid=0.2, frown=0.7, near=(-27.0, 43.0), far=(28.0, 41.0))))
 
 
 def deadweight_wave_fx():
