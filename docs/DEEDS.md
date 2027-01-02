@@ -1,6 +1,6 @@
 # Deeds
 
-The game's achievements: 85 of them in ten groups. Each is something worth doing or a nudge towards something
+The game's achievements: 88 of them in ten groups. Each is something worth doing or a nudge towards something
 players miss. A deed is a small lantern on a string: dark until it is done, lit bit by bit when it has
 steps, behind a shutter while it is a secret.
 
@@ -130,7 +130,7 @@ What is credited from an old save is never sent.
 | 32 | **Every Beacon** `every_beacon` | Light the waypoints, so that you can come back the short way. | 4: 40 coins; 9: 120 coins | from the save, also what was before |
 | 33 | **Behind the Wallpaper** `wallpaper` | Find the hidden passages. Some rock is only painted on. | 1: 20 coins; 6: 80 coins; 12: Wall-Walker (title), friends hear | from the save, also what was before |
 
-### Big ones (13)
+### Big ones (15)
 
 | No. | Deed | What to do | Steps and what they bring | Counted |
 | --- | --- | --- | --- | --- |
@@ -147,6 +147,8 @@ What is credited from an old save is never sent.
 | 60 | **All of Its Pockets** `its_pockets` | Get everything back that Old Fathom kept for you. | 10: Finder's Keeper (title) | from the save, also what was before |
 | 61 | **Mind the Lamps** `road_lamps` | Defeat the Afterlit Colossus. The afterlight before its gate opens for who has beaten it once. | 1: Road Lamp (furnishing), friends hear | from the save, also what was before |
 | 62 | **Shut That Door** `shut_that_door` | Defeat the Afterlit Kilnwraith. There is a draught. | 1: Glass Float (furnishing), friends hear | from the save, also what was before |
+| 63 | **For Whom** `for_whom` | Defeat the Afterlit Soughmother, and let somebody else get the door. | 1: Quiet Bell (furnishing), friends hear | from the save, also what was before |
+| 64 | **Fair Warning** `fair_warning` | Defeat the Afterlit Falselight. It did sound the horn first. | 1: Harbour Horn (furnishing), friends hear | from the save, also what was before |
 
 ### Fighting (6)
 

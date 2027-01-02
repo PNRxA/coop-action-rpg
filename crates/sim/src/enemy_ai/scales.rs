@@ -29,7 +29,7 @@ use super::super::projectile::lob_velocity;
 use super::super::weight::Tilt;
 use super::boss::{self, pattern_attack, per_phase, phase_speed, start_fight};
 use super::defs::{projectile_def, projectile_id};
-use super::{AttackId, BrainEvent, Cue, Drive, EnemyBrain, Mode, Sense, rouse};
+use super::{AttackId, BrainEvent, Cue, Drive, EnemyBrain, Mode, Sense, afterlit, rouse};
 
 /// Shortest telegraph the phase speed-ups may produce.
 const MIN_WINDUP: f32 = 0.45;
@@ -302,6 +302,9 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     } else {
         b.lonely_t = 0.0;
     }
+    if let Some(d) = afterlit::tick(b, s) {
+        return d;
+    }
 
     match b.mode {
         Mode::Intro | Mode::PhaseShift | Mode::Stunned => {
@@ -327,7 +330,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
                 b.mode = Mode::Idle;
                 let per = (1.0 - bp.cooldown_per_player * b.players.saturating_sub(1) as f32)
                     .clamp(0.6, 1.0);
-                b.cd = def.ai.cooldown / sp * per;
+                b.cd = afterlit::pause(b, def.ai.cooldown / sp * per);
             }
             stop
         }
@@ -338,6 +341,10 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
             };
             let dx = t.x - s.pos.x;
             if b.cd <= 0.0 {
+                b.face_toward(t.x, s.pos.x);
+                if afterlit::choose(b, t, s.pos, sp) {
+                    return stop;
+                }
                 let mut a = pattern_attack(bp, b.phase, b.r);
                 let off = b.home.x - s.pos.x;
                 if a == AttackId::Tip && off.abs() > bp.arena_half * TIP_WITHIN {

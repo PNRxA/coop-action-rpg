@@ -943,6 +943,18 @@
       "life": 4.0,
       "strikable": true,
       "round": true
+    },
+    {
+      "id": 94,
+      "key": "afterlit_blast",
+      "sprite": "afterlit_blast",
+      "size": [14, 26],
+      "gravity": 0.0,
+      "damage": 2,
+      "life": 3.2,
+      "strikable": false,
+      "ground": true,
+      "pierce": true
     }
   ],
   "kinds": [
@@ -6422,7 +6434,7 @@
         }
       },
       "ai": {
-        "cooldown": 0.75,
+        "cooldown": 0.9,
         "boss": {
           "patterns": [
             ["knell", "lances", "furl", "swoop", "inhale"],
@@ -6439,7 +6451,9 @@
               "instead": "furl",
               "warn": [54, 48],
               "beats": [0.0, 0.1, 0.22, 0.42, 0.62, 0.76, 1.12, 1.34],
-              "sink": [0.0, 0.1, 22.0],
+              "sink": [
+                [0.0, 0.1, 22.0]
+              ],
               "hits": [
                 {
                   "from": 0.1,
@@ -6570,6 +6584,129 @@
                   "both": true,
                   "vel": [44.2, 109.4],
                   "phase": 2
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "hp": 1850
+    },
+    {
+      "id": 113,
+      "key": "falselight_afterlit",
+      "remembers": "falselight",
+      "name": "The Afterlit Falselight",
+      "sprite": "falselight_afterlit",
+      "sprite_feet": [112, 175],
+      "warn_at": [30, -120],
+      "sounds": {
+        "attacks": {
+          "landfall": "false_landfall",
+          "foghorn": "false_foghorn"
+        }
+      },
+      "ai": {
+        "cooldown": 1.0,
+        "boss": {
+          "lamp": [
+            [-21, -121],
+            [-21, -121],
+            [-21, -121]
+          ],
+          "lamp_beam": [
+            [14, -107],
+            [14, -107],
+            [14, -107]
+          ],
+          "lamp_surge": [
+            [-15, -106],
+            [-15, -106],
+            [-15, -106]
+          ],
+          "patterns": [
+            ["landfall", "barnacles", "foghorn", "beam", "pincer"],
+            ["foghorn+", "pincer", "landfall", "surge", "summon", "beam"],
+            ["landfall+", "foghorn", "scuttle", "surge", "flares", "foghorn+", "landfall", "beam", "summon", "barnacles"]
+          ],
+          "own": [
+            {
+              "name": "landfall",
+              "windup": 1.0,
+              "time": 2.0,
+              "recover": 0.4,
+              "reach": 230.0,
+              "instead": "foghorn",
+              "warn": [6, 102],
+              "beats": [0.0, 0.07, 0.2, 0.34, 0.5, 1.34, 1.56, 1.76],
+              "go": [
+                [0.0, 0.1, 80.0, 0.0]
+              ],
+              "hits": [
+                {
+                  "from": 0.07,
+                  "to": 0.2,
+                  "rect": [6, -46, 104, 46]
+                }
+              ],
+              "fires": [
+                {
+                  "at": 0.09,
+                  "proj": "harbour_wave",
+                  "xs": [70],
+                  "vel": [165.0, 0.0]
+                },
+                {
+                  "at": 0.09,
+                  "proj": "harbour_wave",
+                  "xs": [70],
+                  "vel": [-165.0, 0.0]
+                },
+                {
+                  "at": 0.34,
+                  "on": "players",
+                  "proj": "beacon_flare",
+                  "xs": [0, 44, -44],
+                  "up": 170,
+                  "delay": 0.95,
+                  "step": 0.08,
+                  "phase": 2
+                }
+              ]
+            },
+            {
+              "name": "foghorn",
+              "windup": 0.95,
+              "time": 1.55,
+              "recover": 0.55,
+              "warn": [40, 240],
+              "beats": [0.0, 0.14, 0.3, 0.55, 0.7, 0.87, 1.08, 1.34],
+              "hits": [],
+              "fires": [
+                {
+                  "at": 0.02,
+                  "proj": "afterlit_blast",
+                  "xs": [56],
+                  "vel": [215.0, 0.0]
+                },
+                {
+                  "at": 0.56,
+                  "proj": "afterlit_blast",
+                  "xs": [56],
+                  "vel": [215.0, 0.0]
+                },
+                {
+                  "at": 0.88,
+                  "proj": "afterlit_blast",
+                  "xs": [56],
+                  "vel": [215.0, 0.0]
+                },
+                {
+                  "at": 0.56,
+                  "proj": "afterlit_blast",
+                  "xs": [-56],
+                  "vel": [-215.0, 0.0],
+                  "phase": 3
                 }
               ]
             }

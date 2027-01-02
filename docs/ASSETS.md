@@ -548,6 +548,8 @@ Old Fathom ([OLD_FATHOM.md](OLD_FATHOM.md); 34 files in `enemies/`, 33 events; 4
 and spectrograms, not auditioned; layered by `tools/audiogen/build_fathom.py`): `fathom_*` for the giant, its winches and the
 Low Lamp, `ravel_hop` / `ravel_undone` / `ravel_idle`. `fathom_winch` is a loop of 1.2 s (`edit/loop_mode=2`), `fathom_drum` has two takes.
 Its theme `boss_fathom` (`Track::Fathom`) is an ElevenLabs track like the others (2,500 credits), a loop of 56 bars cut from one take, chosen by ear from three.
+The afterlit bosses ([REMATCHES.md](REMATCHES.md); 2 files in `enemies/`, 31 ElevenLabs credits; measured with `measure.py`, not
+auditioned; layered by `tools/audiogen/build_afterlit.py`): `false_foghorn`, `false_landfall`, their blows timed to the moves'.
 The weather ([WEATHER_AND_PHOTOS.md](WEATHER_AND_PHOTOS.md); 6 loops in `world/`; 1,869 ElevenLabs credits; layered by
 `tools/audiogen/build_weather.py`, measured with `measure.py`, not auditioned): `weather_rain`, `weather_ash`, `weather_glass`,
 `weather_draught`, `weather_mist`, `weather_spores`, over the bed of the region and as loud as the weather is strong (`loop=true`).

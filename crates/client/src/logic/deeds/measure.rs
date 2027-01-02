@@ -207,6 +207,10 @@ pub fn for_whom(v: &View) -> u32 {
     u32::from(v.c.afterlit.beaten("soughmother"))
 }
 
+pub fn fair_warning(v: &View) -> u32 {
+    u32::from(v.c.afterlit.beaten("falselight"))
+}
+
 /// What Old Fathom gave back.
 pub fn pockets(v: &View) -> u32 {
     n(v.c.giant.had.len())

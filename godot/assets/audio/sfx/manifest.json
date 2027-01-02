@@ -5558,6 +5558,30 @@
    "requested_duration_s": 22.0,
    "prompt_influence": 0.45,
    "made_from": "layered and evened out by tools/audiogen/build_weather.py"
+  },
+  {
+   "name": "false_foghorn",
+   "path": "res://assets/audio/sfx/enemies/false_foghorn.wav",
+   "category": "enemies",
+   "duration_s": 2.55,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "false_foghorn",
+   "prompt": "One short loud blast of an old brass ship foghorn, deep steady honk, close, dry, game sfx",
+   "requested_duration_s": 1.0,
+   "prompt_influence": 0.65
+  },
+  {
+   "name": "false_landfall",
+   "path": "res://assets/audio/sfx/enemies/false_landfall.wav",
+   "category": "enemies",
+   "duration_s": 1.788,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "false_landfall",
+   "prompt": "Stone lighthouse tower toppling and smashing onto a wet harbour floor, short rising creak then one huge masonry crash with glass and rubble, boss game sfx, dry",
+   "requested_duration_s": 1.6,
+   "prompt_influence": 0.6
   }
  ]
 }

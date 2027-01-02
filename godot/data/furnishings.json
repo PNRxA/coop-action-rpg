@@ -2776,6 +2776,54 @@
     24,
     32
    ]
+  },
+  {
+   "id": 100,
+   "key": "quiet_bell",
+   "name": "Quiet Bell",
+   "cat": "Trophies",
+   "w": 5,
+   "h": 5,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": null,
+   "source": {
+    "kind": "deed",
+    "deed": "for_whom/1"
+   },
+   "price": 0,
+   "blurb": "Tied up with her own ribbon. It hums when somebody in the house is about to sneeze.",
+   "atlas": [
+    300,
+    230,
+    40,
+    40
+   ]
+  },
+  {
+   "id": 101,
+   "key": "harbour_horn",
+   "name": "Harbour Horn",
+   "cat": "Trophies",
+   "w": 6,
+   "h": 5,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": null,
+   "source": {
+    "kind": "deed",
+    "deed": "fair_warning/1"
+   },
+   "price": 0,
+   "blurb": "One blast for fog, two for friends, three for supper. It is always foggy when somebody forgets the third.",
+   "atlas": [
+    341,
+    230,
+    48,
+    40
+   ]
   }
  ]
 }

@@ -270,6 +270,8 @@ FURNISHINGS = [
      "Blown in one breath by something that had only the one. There is still a little of it inside."),
     ("quiet_bell", "Quiet Bell", "Trophies", 5, 5, "floor", 2, None, None, "deed:for_whom/1", 0,
      "Tied up with her own ribbon. It hums when somebody in the house is about to sneeze."),
+    ("harbour_horn", "Harbour Horn", "Trophies", 6, 5, "floor", 2, None, None, "deed:fair_warning/1", 0,
+     "One blast for fog, two for friends, three for supper. It is always foggy when somebody forgets the third."),
 ]
 
 WALL_STYLES = ["Lamplit Plaster", "Oak Panelling", "Blue Stripe Paper", "Old Stone", "Moss Damask", "Plum Velvet"]

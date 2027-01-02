@@ -15910,5 +15910,684 @@
         }
       }
     }
+  },
+  "falselight_afterlit": {
+    "name": "Afterlit Falselight",
+    "kind": "boss",
+    "sheet": "res://assets/enemies/falselight_afterlit.png",
+    "cell": [
+      264,
+      176
+    ],
+    "columns": 8,
+    "anchor": [
+      112,
+      175
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "col": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 0,
+        "col": 4,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "pincer_windup": {
+        "row": 1,
+        "col": 2,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "pincer": {
+        "row": 1,
+        "col": 5,
+        "frames": 3,
+        "fps": 12,
+        "loop": false
+      },
+      "beam_windup": {
+        "row": 2,
+        "col": 0,
+        "frames": 3,
+        "fps": 4,
+        "loop": false
+      },
+      "beam": {
+        "row": 2,
+        "col": 3,
+        "frames": 4,
+        "fps": 10,
+        "loop": true
+      },
+      "hunch": {
+        "row": 2,
+        "col": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "lob": {
+        "row": 3,
+        "col": 2,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "bellow": {
+        "row": 3,
+        "col": 5,
+        "frames": 3,
+        "fps": 4,
+        "loop": false
+      },
+      "surge": {
+        "row": 4,
+        "col": 0,
+        "frames": 4,
+        "fps": 6,
+        "loop": true
+      },
+      "hurt": {
+        "row": 4,
+        "col": 4,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "idle_2": {
+        "row": 4,
+        "col": 6,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "idle_3": {
+        "row": 4,
+        "col": 6,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk_2": {
+        "row": 0,
+        "col": 4,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "walk_3": {
+        "row": 0,
+        "col": 4,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "pincer_windup_2": {
+        "row": 1,
+        "col": 2,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "pincer_windup_3": {
+        "row": 1,
+        "col": 2,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "pincer_2": {
+        "row": 1,
+        "col": 5,
+        "frames": 3,
+        "fps": 12,
+        "loop": false
+      },
+      "pincer_3": {
+        "row": 1,
+        "col": 5,
+        "frames": 3,
+        "fps": 12,
+        "loop": false
+      },
+      "beam_windup_2": {
+        "row": 2,
+        "col": 0,
+        "frames": 3,
+        "fps": 4,
+        "loop": false
+      },
+      "beam_windup_3": {
+        "row": 2,
+        "col": 0,
+        "frames": 3,
+        "fps": 4,
+        "loop": false
+      },
+      "beam_2": {
+        "row": 2,
+        "col": 3,
+        "frames": 4,
+        "fps": 10,
+        "loop": true
+      },
+      "beam_3": {
+        "row": 2,
+        "col": 3,
+        "frames": 4,
+        "fps": 10,
+        "loop": true
+      },
+      "hunch_2": {
+        "row": 2,
+        "col": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "hunch_3": {
+        "row": 2,
+        "col": 7,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "lob_2": {
+        "row": 3,
+        "col": 2,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "lob_3": {
+        "row": 3,
+        "col": 2,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "bellow_2": {
+        "row": 3,
+        "col": 5,
+        "frames": 3,
+        "fps": 4,
+        "loop": false
+      },
+      "bellow_3": {
+        "row": 3,
+        "col": 5,
+        "frames": 3,
+        "fps": 4,
+        "loop": false
+      },
+      "surge_2": {
+        "row": 4,
+        "col": 0,
+        "frames": 4,
+        "fps": 6,
+        "loop": true
+      },
+      "surge_3": {
+        "row": 4,
+        "col": 0,
+        "frames": 4,
+        "fps": 6,
+        "loop": true
+      },
+      "hurt_2": {
+        "row": 4,
+        "col": 4,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "hurt_3": {
+        "row": 4,
+        "col": 4,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "scuttle_windup_3": {
+        "row": 5,
+        "col": 2,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "scuttle_3": {
+        "row": 5,
+        "col": 5,
+        "frames": 4,
+        "fps": 14,
+        "loop": true
+      },
+      "gather_3": {
+        "row": 6,
+        "col": 1,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "cast_3": {
+        "row": 6,
+        "col": 4,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      },
+      "rest": {
+        "row": 7,
+        "col": 0,
+        "frames": 4,
+        "fps": 2,
+        "loop": true
+      },
+      "roar": {
+        "row": 7,
+        "col": 4,
+        "frames": 4,
+        "fps": 4,
+        "loop": false
+      },
+      "death": {
+        "row": 8,
+        "col": 0,
+        "frames": 8,
+        "fps": 6,
+        "loop": false
+      },
+      "landfall_windup": {
+        "row": 9,
+        "col": 0,
+        "frames": 3,
+        "fps": 7,
+        "loop": false
+      },
+      "landfall": {
+        "row": 9,
+        "col": 3,
+        "frames": 8,
+        "fps": 12,
+        "loop": false
+      },
+      "foghorn_windup": {
+        "row": 10,
+        "col": 3,
+        "frames": 3,
+        "fps": 7,
+        "loop": false
+      },
+      "foghorn": {
+        "row": 10,
+        "col": 6,
+        "frames": 8,
+        "fps": 12,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      70,
+      111,
+      84,
+      64
+    ],
+    "hp_tier": "boss",
+    "contact_damage": true,
+    "behaviour": "the Falselight while its light was true; landfall brings the whole tower down in front, foghorn blows three times (docs/REMATCHES.md)",
+    "fx": {
+      "falselight_afterlit_glow": {
+        "sheet": "res://assets/enemies/falselight_afterlit_glow.png",
+        "cell": [
+          264,
+          176
+        ],
+        "anchor": [
+          112,
+          175
+        ],
+        "columns": 8,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "col": 0,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 0,
+            "col": 4,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "pincer_windup": {
+            "row": 1,
+            "col": 2,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "pincer": {
+            "row": 1,
+            "col": 5,
+            "frames": 3,
+            "fps": 12,
+            "loop": false
+          },
+          "beam_windup": {
+            "row": 2,
+            "col": 0,
+            "frames": 3,
+            "fps": 4,
+            "loop": false
+          },
+          "beam": {
+            "row": 2,
+            "col": 3,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          },
+          "hunch": {
+            "row": 2,
+            "col": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "lob": {
+            "row": 3,
+            "col": 2,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "bellow": {
+            "row": 3,
+            "col": 5,
+            "frames": 3,
+            "fps": 4,
+            "loop": false
+          },
+          "surge": {
+            "row": 4,
+            "col": 0,
+            "frames": 4,
+            "fps": 6,
+            "loop": true
+          },
+          "hurt": {
+            "row": 4,
+            "col": 4,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "idle_2": {
+            "row": 4,
+            "col": 6,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "idle_3": {
+            "row": 4,
+            "col": 6,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk_2": {
+            "row": 0,
+            "col": 4,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "walk_3": {
+            "row": 0,
+            "col": 4,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "pincer_windup_2": {
+            "row": 1,
+            "col": 2,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "pincer_windup_3": {
+            "row": 1,
+            "col": 2,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "pincer_2": {
+            "row": 1,
+            "col": 5,
+            "frames": 3,
+            "fps": 12,
+            "loop": false
+          },
+          "pincer_3": {
+            "row": 1,
+            "col": 5,
+            "frames": 3,
+            "fps": 12,
+            "loop": false
+          },
+          "beam_windup_2": {
+            "row": 2,
+            "col": 0,
+            "frames": 3,
+            "fps": 4,
+            "loop": false
+          },
+          "beam_windup_3": {
+            "row": 2,
+            "col": 0,
+            "frames": 3,
+            "fps": 4,
+            "loop": false
+          },
+          "beam_2": {
+            "row": 2,
+            "col": 3,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          },
+          "beam_3": {
+            "row": 2,
+            "col": 3,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          },
+          "hunch_2": {
+            "row": 2,
+            "col": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "hunch_3": {
+            "row": 2,
+            "col": 7,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "lob_2": {
+            "row": 3,
+            "col": 2,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "lob_3": {
+            "row": 3,
+            "col": 2,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "bellow_2": {
+            "row": 3,
+            "col": 5,
+            "frames": 3,
+            "fps": 4,
+            "loop": false
+          },
+          "bellow_3": {
+            "row": 3,
+            "col": 5,
+            "frames": 3,
+            "fps": 4,
+            "loop": false
+          },
+          "surge_2": {
+            "row": 4,
+            "col": 0,
+            "frames": 4,
+            "fps": 6,
+            "loop": true
+          },
+          "surge_3": {
+            "row": 4,
+            "col": 0,
+            "frames": 4,
+            "fps": 6,
+            "loop": true
+          },
+          "hurt_2": {
+            "row": 4,
+            "col": 4,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "hurt_3": {
+            "row": 4,
+            "col": 4,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "scuttle_windup_3": {
+            "row": 5,
+            "col": 2,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "scuttle_3": {
+            "row": 5,
+            "col": 5,
+            "frames": 4,
+            "fps": 14,
+            "loop": true
+          },
+          "gather_3": {
+            "row": 6,
+            "col": 1,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "cast_3": {
+            "row": 6,
+            "col": 4,
+            "frames": 4,
+            "fps": 8,
+            "loop": true
+          },
+          "rest": {
+            "row": 7,
+            "col": 0,
+            "frames": 4,
+            "fps": 2,
+            "loop": true
+          },
+          "roar": {
+            "row": 7,
+            "col": 4,
+            "frames": 4,
+            "fps": 4,
+            "loop": false
+          },
+          "death": {
+            "row": 8,
+            "col": 0,
+            "frames": 8,
+            "fps": 6,
+            "loop": false
+          },
+          "landfall_windup": {
+            "row": 9,
+            "col": 0,
+            "frames": 3,
+            "fps": 7,
+            "loop": false
+          },
+          "landfall": {
+            "row": 9,
+            "col": 3,
+            "frames": 8,
+            "fps": 12,
+            "loop": false
+          },
+          "foghorn_windup": {
+            "row": 10,
+            "col": 3,
+            "frames": 3,
+            "fps": 7,
+            "loop": false
+          },
+          "foghorn": {
+            "row": 10,
+            "col": 6,
+            "frames": 8,
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      },
+      "afterlit_blast": {
+        "sheet": "res://assets/enemies/afterlit_blast.png",
+        "cell": [
+          32,
+          40
+        ],
+        "anchor": [
+          16,
+          39
+        ],
+        "columns": 4,
+        "animations": {
+          "roll": {
+            "row": 0,
+            "frames": 4,
+            "fps": 14,
+            "loop": true
+          }
+        }
+      }
+    }
   }
 }

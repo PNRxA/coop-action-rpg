@@ -52,6 +52,7 @@ const PINNED: &[(u16, &str)] = &[
     (61, "road_lamps"),
     (62, "shut_that_door"),
     (63, "for_whom"),
+    (64, "fair_warning"),
     (70, "return_to_sender"),
     (71, "not_there"),
     (72, "bounce"),

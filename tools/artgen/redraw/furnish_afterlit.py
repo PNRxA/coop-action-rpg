@@ -92,4 +92,25 @@ def quiet_bell():
     return s
 
 
-FURNISH = {"road_lamp": road_lamp, "glass_float": glass_float, "quiet_bell": quiet_bell}
+def harbour_horn():
+    """The Falselight's foghorn, off its gallery, on a stand of two of the tower's courses, a flag tied to it; 48x40."""
+    from redraw import afterlit_falselight as F
+    p = F.Q(48, 40)
+    for y0, y1, x0, x1, ramp in ((31, 39, 8, 32, F.M.SHELL_R), (24, 31, 11, 29, F.NAVY)):
+        m = p.poly([(x0 + 1, y0), (x1 - 1, y0), (x1, y1), (x0, y1)])
+        p.under(R.dilate(m), F.M.OUT)
+        p.put(m, ramp[3])
+        p.put(m & p.rect(x0, y0, x1, y0), ramp[5])
+        p.put(m & p.rect(x1 - 4, y0, x1, y1), ramp[2])
+        p.put(m & p.rect(x0, y1 - 1, x1, y1), ramp[1])
+        p.put(m & p.rect(x0 + 9, y0 + 1, x0 + 9, y1 - 1), ramp[1])
+    F.horn(p, (18, 15), -9, 1.12)
+    m = p.poly([(13, 18), (21, 18), (16, 29)])
+    p.under(R.dilate(m), F.M.OUT)
+    p.put(m, F.FLAGS[0][4])
+    p.put(m & p.poly([(17, 18), (21, 18), (16, 29)]), F.FLAGS[0][3])
+    p.put(p.line((12, 18), (22, 18)), F.M.SHELL_R[6])
+    return p
+
+
+FURNISH = {"road_lamp": road_lamp, "glass_float": glass_float, "quiet_bell": quiet_bell, "harbour_horn": harbour_horn}

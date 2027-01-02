@@ -250,6 +250,14 @@ pub enum AttackId {
     Knell = 84,
     /// The Soughmother: shut in her own wings, and out of them in a ring of plumes.
     Furl = 85,
+    /// The Falselight: its whole tower comes over and down before it, lamp first.
+    Landfall = 86,
+    /// The Falselight: three blasts of its horn, not evenly apart, each along the floor.
+    Foghorn = 87,
+    /// The Counterpoise: the pan with the day in it goes out along the floor on its chain, and comes back.
+    Lend = 88,
+    /// The Counterpoise: hauled up by its own line, and let go.
+    Settle = 89,
 }
 
 impl AttackId {
@@ -329,6 +337,10 @@ impl AttackId {
             83 => AttackId::Shut,
             84 => AttackId::Knell,
             85 => AttackId::Furl,
+            86 => AttackId::Landfall,
+            87 => AttackId::Foghorn,
+            88 => AttackId::Lend,
+            89 => AttackId::Settle,
             _ => AttackId::None,
         }
     }
@@ -366,6 +378,10 @@ impl AttackId {
             "shut" => AttackId::Shut,
             "knell" => AttackId::Knell,
             "furl" => AttackId::Furl,
+            "landfall" => AttackId::Landfall,
+            "foghorn" => AttackId::Foghorn,
+            "lend" => AttackId::Lend,
+            "settle" => AttackId::Settle,
             _ => AttackId::None,
         }
     }
@@ -448,6 +464,10 @@ impl AttackId {
             AttackId::Shut => "shut",
             AttackId::Knell => "knell",
             AttackId::Furl => "furl",
+            AttackId::Landfall => "landfall",
+            AttackId::Foghorn => "foghorn",
+            AttackId::Lend => "lend",
+            AttackId::Settle => "settle",
         }
     }
 }

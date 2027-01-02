@@ -24,8 +24,11 @@ Code: the fight `crates/sim/src/enemy_ai/afterlit.rs` and the boss's entry in `g
 | | Body | New moves | In the room |
 | --- | --- | --- | --- |
 | Afterlit Colossus | its battlement whole, a beacon burning in it, no moss, and the lamp-post it lit the road with | **Reap**: wound up low to one side, then the post swept along the floor in front; jump it or be behind. **Plant**: held high, then driven into the floor; lamps of light stand up out of marked spots on both sides, from phase 2 a second row in the gaps of the first | Road Lamp |
+| Afterlit Kilnwraith | a chimney of four flues on its back, feet under it, a blower's pipe as long as itself | **Blow**: cheeks full, pipe up, then two bubbles of glass, one low to jump, one high to run under (strike them and they are gone), from phase 3 a third. **Shut**: claws thrown wide, then clapped; doors of fire run in from both ends of the hall, to be jumped one after the other | Glass Float |
+| Afterlit Soughmother | a long tail with a great bell at its end, a crest of plumes, ribbons and chimes on her wings | **Knell**: the bell swung up over her back, then down in front; a wave to both sides, in phase 3 a second one from its bounce. **Furl**: shut in her own wings, then out of them in a ring of plumes with gaps, from phase 2 a second ring in the gaps | Quiet Bell |
+| Afterlit Falselight | its tower whole in every phase, bands freshly painted, warm light, a vane, flags and a brass foghorn on the gallery | **Landfall**: the tower leans back over its tail, then comes over and down in front, lamp first; a wave to both sides, from phase 2 marked spots under everybody. It lies there for more than a second: the opening. **Foghorn**: claws over its ears, the horn swells; three blasts along the floor, long, short, long, in phase 3 one behind it, too | Harbour Horn |
 
-Each keeps the moves, size, health, level and loot of the one it remembers. What makes it harder: the new moves, and **chains**, one
+Each keeps the other moves, the size, level and loot of the one it remembers, and its health (the Kilnwraith has 7 % less, the Soughmother 10 %). What makes it harder: the new moves, and **chains**, one
 move going over into the next without the usual pause.
 
 ## Rewards (no farm)
@@ -41,7 +44,7 @@ move going over into the next without the usual pause.
   (`EnemyDef::counts_as`).
 - **Own moves** are data (`ai.boss.own`): wind-up, `beats` (when each frame of the strike's row begins: the picture is a function of
   the replicated time, so a blow lands when it is drawn), `hits` (boxes in front, from when to when), `fires` (marked spots and shots),
-  `go` (how it moves), `warn` (the strip of floor that is marked), `reach` and `instead`. Rows are called `<name>_windup` and `<name>`.
+  `go` and `sink` (how it moves, how high it is), `warn` (the strip of floor that is marked), `reach` and `instead`. Rows are called `<name>_windup` and `<name>`.
   A new move needs a number in `AttackId` and nothing else in code.
 - **The choice is a prop** of the zone, `afterlight`. A player says how it shall stand, as with a lever; the zone exchanges the sleeping
   boss (the foe of the same id gets another kind, as with rare foes) and answers everybody with how it stands.
@@ -60,6 +63,8 @@ The pilot of [GAMEPLAY.md](GAMEPLAY.md#bosses-measured) as the typical character
 | Boss (level) | Runs | Won | Winning fight | Best of the others |
 | --- | --- | --- | --- | --- |
 | Afterlit Colossus (30) | 4 | 1 | 3:28 | 5 %, 12 % and 13 % left |
+| Afterlit Kilnwraith (42) | 4 | 1 | 3:20 | 9 %, 10 % and 13 % left |
+| Afterlit Falselight (58) | 4 | 1 | 5:21 | 8 %, 17 % and 27 % left |
 
 ## Tests
 

@@ -31,6 +31,8 @@ pub fn move_words(def: &EnemyDef, attack: AttackId) -> &'static str {
         AttackId::Plant => return "lamps out of the floor",
         AttackId::Knell => return "the great bell, down before her",
         AttackId::Furl => return "plumes all round",
+        AttackId::Landfall => return "the whole tower, down before it",
+        AttackId::Foghorn => return "three blasts along the floor",
         AttackId::Blow => return "glass, one low and one high",
         AttackId::Shut => return "fire from both ends of the hall",
         _ if !def.is_mini() => return attack.name(),

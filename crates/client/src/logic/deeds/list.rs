@@ -374,6 +374,15 @@ pub const DEEDS: &[Deed] = &[
         Save(m::for_whom),
         &[big(1, &[Furnishing("quiet_bell")])],
     ),
+    d(
+        64,
+        "fair_warning",
+        Bosses,
+        "Fair Warning",
+        "Defeat the Afterlit Falselight. It did sound the horn first.",
+        Save(m::fair_warning),
+        &[big(1, &[Furnishing("harbour_horn")])],
+    ),
     // -- Fighting --------------------------------------------------------------------------------
     d(
         70,

@@ -578,35 +578,42 @@ fn a_way_through(turn: &[Moment], x: f32) -> Result<(), usize> {
 #[test]
 fn afterlit_moves_leave_a_way_out() {
     let all = || catalog().kinds.iter().filter(|k| k.remembers.is_some());
-    for def in all() {
-        for (p, pattern) in def.ai.boss.patterns.iter().enumerate() {
-            for (turn, name) in pattern.iter().enumerate() {
-                let own = name.trim_end_matches('+');
-                if !def.ai.boss.own.iter().any(|m| m.name == own) {
-                    continue;
-                }
-                let mut hit = 0;
-                for x in [40.0, -56.0, 72.0, -100.0, 140.0, -180.0] {
-                    let b = EnemyBrain::new(def, V2::ZERO, 1);
-                    let t = two_moves(b, p as u8 + 1, turn, x);
-                    let who = format!("{} p{} {name} from {x}", def.key, p + 1);
-                    if let Err(i) = a_way_through(&t, x) {
-                        let (b, ..) = &t[i.min(t.len() - 1)];
-                        panic!(
-                            "{who}: caught {:.2} s into it, in its {:?}",
-                            i as f32 * DT,
-                            b.n
-                        );
-                    }
-                    // Who stays where they are is hit from somewhere.
-                    let me = player(V2::new(x, 0.0));
-                    hit += u32::from(t.iter().any(|(b, pos, shots)| {
-                        shots.iter().any(|p| p.live() && p.touches(&me))
-                            || b.strike(*pos).is_some_and(|s| s.0.intersects(&me))
-                    }));
-                }
-                assert!(hit >= 2, "{} {name}: no need to move", def.key);
+    let one = |def: &'static defs::EnemyDef, p: usize, turn: usize, name: &str| {
+        let mut hit = 0;
+        for x in [40.0, -56.0, 72.0, -100.0, 140.0, -180.0] {
+            let b = EnemyBrain::new(def, V2::ZERO, 1);
+            let t = two_moves(b, p as u8 + 1, turn, x);
+            let who = format!("{} p{} {name} from {x}", def.key, p + 1);
+            if let Err(i) = a_way_through(&t, x) {
+                let (b, ..) = &t[i.min(t.len() - 1)];
+                panic!(
+                    "{who}: caught {:.2} s into it, in its {:?}",
+                    i as f32 * DT,
+                    b.n
+                );
             }
+            // Who stays where they are is hit from somewhere.
+            let me = player(V2::new(x, 0.0));
+            hit += u32::from(t.iter().any(|(b, pos, shots)| {
+                shots.iter().any(|p| p.live() && p.touches(&me))
+                    || b.strike(*pos).is_some_and(|s| s.0.intersects(&me))
+            }));
         }
-    }
+        assert!(hit >= 2, "{} {name}: no need to move", def.key);
+    };
+    // (A thread for each boss: together they take a while.)
+    std::thread::scope(|threads| {
+        for def in all() {
+            threads.spawn(move || {
+                for (p, pattern) in def.ai.boss.patterns.iter().enumerate() {
+                    for (turn, name) in pattern.iter().enumerate() {
+                        let own = name.trim_end_matches('+');
+                        if def.ai.boss.own.iter().any(|m| m.name == own) {
+                            one(def, p, turn, name);
+                        }
+                    }
+                }
+            });
+        }
+    });
 }

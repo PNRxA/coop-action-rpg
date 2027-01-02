@@ -107,8 +107,8 @@ pub struct OwnMove {
     pub fires: Vec<Fire>,
     /// (from, to, px/s the way it faces, px/s down): how it moves. It goes nowhere else.
     pub go: Vec<[f32; 4]>,
-    /// (from, to, px over the floor): one that flies is at that height by then.
-    pub sink: Option<[f32; 3]>,
+    /// (from, to, px over its hall's floor): it is at that height by then, whether it flies or is hauled up.
+    pub sink: Vec<[f32; 3]>,
     /// The strip of floor marked while it winds up (x, width from the feet, facing right).
     pub warn: Option<[f32; 2]>,
     /// Nobody nearer than this: it does `instead`.
@@ -176,7 +176,8 @@ pub fn marked(b: &EnemyBrain) -> Option<(f32, f32)> {
 
 /// The floor its marks lie on, when it stands or hangs at `feet`.
 pub fn floor(b: &EnemyBrain, feet: V2) -> f32 {
-    if flies(b.def) { b.home.y } else { feet.y }
+    let up = flies(b.def) || own(b.def, b.n).is_some_and(|m| !m.sink.is_empty());
+    if up { b.home.y } else { feet.y }
 }
 
 /// How long it waits after the move it has just made: `usual`, or hardly if that one is chained to the next.
@@ -255,7 +256,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Option<Drive> {
                 }
                 None => still(),
             };
-            if let Some([_, to, up]) = m.sink.filter(|k| (k[0]..k[1]).contains(&now)) {
+            if let Some([_, to, up]) = m.sink.iter().find(|k| (k[0]..k[1]).contains(&now)) {
                 d.vy = Some((b.home.y - up - s.pos.y) / (to - now).max(s.dt));
             }
             if b.t <= 0.0 {

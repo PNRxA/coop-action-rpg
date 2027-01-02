@@ -110,6 +110,7 @@ pub const TELLS: &[Tell] = &[
     wind_up("choir_chant"), wind_up("ferrymaster_throw"), wind_up("false_pincer"),
     wind_up("false_beam"), wind_up("false_barnacles"), wind_up("false_surge"),
     wind_up("false_scuttle"), wind_up("false_flares"),
+    wind_up("false_landfall"), wind_up("false_foghorn"),
     wind_up("thudkin_windup"), wind_up("glintwing_aim"), wind_up("lacuna_fade"),
     wind_up("lodehulk_lift"), wind_up("splicer_tie"), wind_up("assayer_throw"),
     wind_up("poise_pan"), wind_up("poise_swing"), wind_up("poise_tip"), wind_up("poise_heave"),
