@@ -215,6 +215,8 @@ pub(super) struct RpgState {
     /// Account save, hub stations, compendium (see `game/econ.rs`, `game/station.rs`).
     pub econ: super::econ::EconState,
     pub market: super::market::MarketUi,
+    /// Where one is in the bestiary (`game/bestiary.rs`).
+    pub book: super::bestiary::Book,
     /// `--menu-shot`: physics frames counted (see `game/kit_menu.rs`).
     pub kit_shot_frames: u32,
     /// `--skills-shot`: physics frames counted (see `game/skills_menu.rs`).
@@ -308,6 +310,8 @@ pub(super) fn show_button(view: View, shown: usize, all: usize) -> Gd<Button> {
     let mut b = button(&format!("Show: {}", view.show.name()));
     b.add_theme_font_size_override("font_size", theme::FONT_SMALL);
     b.set_h_size_flags(SizeFlags::EXPAND_FILL);
+    // (Lit like the order that is on: the choice is kept, and hides what was found since.)
+    theme::set_tab(&mut b, view.show != Show::All);
     speech::value(&mut b, &format!("shows {shown} of {all}"));
     b
 }
@@ -466,6 +470,14 @@ impl Game {
             had: false,
             scrolled: 0,
         });
+        let view = crate::nodes::prefs::get().lists.bag;
+        let bag = &self.character.bag;
+        if let Some(why) = view
+            .hides(bag.view(view).len(), bag.used())
+            .filter(|_| tab == Tab::Inventory)
+        {
+            self.menu_message(why);
+        }
         self.menu_rebuild();
         self.quest_menu_event(tab);
         crate::nodes::audio::play(crate::logic::audio::ev::INVENTORY_OPEN);
@@ -792,7 +804,10 @@ impl Game {
                     .get(&slot)
                     .map(Item::display_name)
                     .unwrap_or_default();
-                self.menu_message(format!("Equipped {name}"));
+                self.menu_message(match self.character.covered(slot) {
+                    Some(why) => format!("Equipped {name}. {why}"),
+                    None => format!("Equipped {name}"),
+                });
                 self.after_change();
                 true
             }
@@ -843,7 +858,8 @@ impl Game {
             self.drop_in_world(&mut s, item);
             self.session = Some(s);
         }
-        self.menu_message(format!("Dropped {name}"));
+        let friends = (self.session.as_ref()).is_some_and(|s| !s.remotes.is_empty());
+        self.menu_message(crate::logic::inventory::dropped(&name, friends));
         self.after_change();
         true
     }
@@ -1416,7 +1432,7 @@ impl Game {
             "HeaderLabel",
         ));
         row.add_child(&spacer());
-        let mut coins = label(&format!("{} coins", c.coins), "");
+        let mut coins = label(&crate::logic::econ::coins(c.coins), "");
         coins.add_theme_color_override("font_color", theme::COL_COIN);
         row.add_child(&coins);
         bag.add_child(&row);
@@ -1494,7 +1510,11 @@ impl Game {
         // Skills summary (the full list and trees are on the Skills tab).
         self.build_sheet_skills(m, &mut left);
         left.add_child(&label(
-            &format!("{} coins   {} tonics", c.coins, c.healing_potions()),
+            &format!(
+                "{}   {} tonics",
+                crate::logic::econ::coins(c.coins),
+                c.healing_potions()
+            ),
             "",
         ));
         left.add_child(&label("Death drops 10% of carried coins.", "DimLabel"));

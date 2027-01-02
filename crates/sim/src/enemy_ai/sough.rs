@@ -61,7 +61,7 @@ fn chains(b: &EnemyBrain) -> bool {
     }
 }
 
-fn windup_for(b: &EnemyBrain, attack: AttackId, sp: f32) -> f32 {
+pub(super) fn windup_for(b: &EnemyBrain, attack: AttackId, sp: f32) -> f32 {
     let bp = &b.def.ai.boss;
     let w = match attack {
         AttackId::Swoop => bp.swoop_windup,

@@ -24,6 +24,18 @@ use super::super::projectile::lob_velocity;
 use super::defs::{BossParams, projectile_def, projectile_id};
 use super::{AttackId, BrainEvent, Cue, Drive, EnemyBrain, Mode, Sense, afterlit, rouse};
 
+/// The Colossus's. Telegraphs stay readable: they shrink less than the rest of the fight speeds up.
+pub(super) fn windup_for(b: &EnemyBrain, attack: AttackId) -> f32 {
+    let bp = &b.def.ai.boss;
+    let w = match attack {
+        AttackId::Volley => bp.volley_windup,
+        AttackId::Summon => bp.summon_windup,
+        AttackId::Shards => bp.shards_windup,
+        _ => bp.slam_windup,
+    };
+    w / phase_speed(b).sqrt()
+}
+
 pub(super) fn phase_speed(b: &EnemyBrain) -> f32 {
     let bp = &b.def.ai.boss;
     let i = usize::from(b.phase.max(1) - 1);
@@ -231,14 +243,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
                     b.r = b.r.wrapping_add(1);
                 }
                 let attack = rouse::boss_answer(b, attack, t);
-                let windup = match attack {
-                    AttackId::Volley => bp.volley_windup,
-                    AttackId::Summon => bp.summon_windup,
-                    AttackId::Shards => bp.shards_windup,
-                    _ => bp.slam_windup,
-                };
-                // Telegraphs stay readable: they shrink less than the rest of the fight speeds up.
-                let windup = windup / sp.sqrt();
+                let windup = windup_for(b, attack);
                 b.k = match attack {
                     AttackId::Slam if b.phase >= 2 => 2,
                     _ => 1,

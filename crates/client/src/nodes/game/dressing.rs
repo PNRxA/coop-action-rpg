@@ -50,6 +50,13 @@ pub(super) enum DTab {
 }
 
 impl DTab {
+    /// The tab beside this one; round at the ends.
+    fn turned(self, next: bool) -> DTab {
+        let n = Self::ALL.len();
+        let at = Self::ALL.iter().position(|t| *t == self).unwrap_or(0);
+        Self::ALL[(at + if next { 1 } else { n - 1 }) % n]
+    }
+
     const ALL: [DTab; 11] = [
         DTab::Hair,
         DTab::Face,
@@ -447,6 +454,12 @@ impl Game {
             if i.is_action_just_pressed("ui_cancel") {
                 let keep = !d.fresh;
                 self.close_dressing(keep);
+            } else if i.is_action_just_pressed("ui_tab_prev")
+                || i.is_action_just_pressed("ui_tab_next")
+            {
+                let tab = d.tab.turned(i.is_action_just_pressed("ui_tab_next"));
+                crate::nodes::audio::play(crate::logic::audio::ev::UI_MOVE);
+                self.dressing_set_tab(tab, 0);
             }
         }
     }
@@ -671,12 +684,15 @@ impl Game {
 
         // Footer: message + done / cancel.
         let mut foot = hbox(4);
-        let mut msg = small(if !d.message.is_empty() {
-            &d.message
+        let tabs = crate::nodes::prefs::tab_keys();
+        let mut msg = small(&if !d.message.is_empty() {
+            d.message.clone()
         } else if d.fresh {
-            "Keep this look, or change what you like. The hub's mirror changes it later."
+            format!(
+                "Keep this look, or change what you like. {tabs}: tabs. The hub's mirror changes it later."
+            )
         } else {
-            "Looks are free and never change stats. Esc / B: done."
+            format!("Looks are free and never change stats. {tabs}: tabs. Esc / B: done.")
         });
         msg.set_h_size_flags(SizeFlags::EXPAND_FILL);
         msg.set_clip_text(true);
@@ -1069,7 +1085,12 @@ impl Game {
             .picked
             .unwrap_or((slot, d.shown().get(slot).map_or(0, |p| p.id)));
         if v == 0 {
-            return format!("{}: none", slot_label(s));
+            return match d.draft.wardrobe.get(&s) {
+                Some(Look::Hidden) => "Hidden, whatever you wear there.",
+                _ if GEAR_LOOK_SLOTS.contains(&s) => "As your gear: nothing worn there now.",
+                _ => "None",
+            }
+            .into();
         }
         if v == u16::MAX {
             return "Show what is equipped (gear decides the stats; this only changes the look)."
@@ -1086,7 +1107,7 @@ impl Game {
         if owned {
             t.push_str("\nUnlocked");
         } else {
-            t.push_str(&format!("\nLocked - {}", it.hint));
+            t.push_str(&format!("\nLocked - {}", it.how()));
             t.push_str("\n(try-on only)");
         }
         if it.source.kind == SourceKind::Gear && owned {
@@ -1365,7 +1386,7 @@ impl Game {
             godot_print!("[wardrobe] picked {} {v}", slot.as_str());
         } else {
             d.tryon.insert(slot, v);
-            let hint = catalog().item(slot, v).map_or("", |i| i.hint.as_str());
+            let hint = catalog().item(slot, v).map_or(String::new(), |i| i.how());
             d.message = format!("Locked - {hint}. Shown as a try-on only.");
             godot_print!("[wardrobe] tried on locked {} {v}", slot.as_str());
         }

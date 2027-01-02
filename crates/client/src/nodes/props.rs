@@ -1424,7 +1424,7 @@ impl ZoneProps {
                             id: p.id.clone(),
                             pos: p.pos,
                         });
-                        my_prompt = Some("Up: waypoint (rest / travel)");
+                        my_prompt = Some("Up: use the waypoint (rest / travel)");
                         if interact {
                             ev.push(PropEvent::WaypointUsed {
                                 id: p.id.clone(),
@@ -1617,7 +1617,7 @@ impl ZoneProps {
                 }
                 Kind::Sounding => {
                     if alive && near(p.pos, 40.0) {
-                        my_prompt = Some("Up: the Sounding (descend)");
+                        my_prompt = Some("Up: descend into the Sounding");
                         if interact {
                             ev.push(PropEvent::SoundingUsed { pos: p.pos });
                         }
@@ -1625,7 +1625,7 @@ impl ZoneProps {
                 }
                 Kind::TrialGate => {
                     if alive && near(p.pos, 40.0) {
-                        my_prompt = Some("Up: the Trial Gate (Lantern Trials)");
+                        my_prompt = Some("Up: open the Trial Gate (Lantern Trials)");
                         if interact {
                             ev.push(PropEvent::TrialGateUsed { pos: p.pos });
                         }
@@ -1643,10 +1643,10 @@ impl ZoneProps {
                     use crate::logic::zone::LodgeObj;
                     if alive && near(p.pos, 40.0) {
                         my_prompt = Some(match o {
-                            LodgeObj::Door => "Up: the lodging door (your room, or visit)",
-                            LodgeObj::Exit => "Up: the door (back to Lanternrest)",
-                            LodgeObj::Cart => "Up: Bram's furnishing cart",
-                            LodgeObj::Ledger => "Up: the room ledger",
+                            LodgeObj::Door => "Up: open the lodging door (your room, or visit)",
+                            LodgeObj::Exit => "Up: leave by the door (to Lanternrest)",
+                            LodgeObj::Cart => "Up: buy at Bram's furnishing cart",
+                            LodgeObj::Ledger => "Up: open the room ledger",
                         });
                         if interact {
                             ev.push(PropEvent::LodgeUsed {

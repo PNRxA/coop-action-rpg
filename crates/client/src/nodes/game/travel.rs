@@ -963,11 +963,9 @@ impl Game {
             self.zone_enters(s, id);
         }
 
-        let room = crate::logic::sounding::is_room(id)
-            || Self::trials_is_room(id)
-            || coop_sim::giant::is_landing(id)
-            || crate::logic::lodging::is_lodge(id);
+        let room = Self::is_room(id);
         if !room {
+            self.lay_fallen(s, id);
             s.zone.progress.last_zone = Some(id.to_owned());
         }
         let new = !room && s.zone.progress.discovered.insert(id.to_owned());
@@ -1035,6 +1033,14 @@ impl Game {
             .signals()
             .zone_entered()
             .emit(&GString::from(id));
+    }
+
+    /// Rooms made for the occasion, and lodgings: no places on the map.
+    pub(super) fn is_room(id: &str) -> bool {
+        crate::logic::sounding::is_room(id)
+            || Self::trials_is_room(id)
+            || coop_sim::giant::is_landing(id)
+            || crate::logic::lodging::is_lodge(id)
     }
 
     /// Our `ZoneWelcome`: who is in the zone, and how it stands.

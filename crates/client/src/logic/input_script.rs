@@ -18,6 +18,7 @@
 //! shot title            # save <shots dir>/<nn>_title.png
 //! state before          # log (as "before") where the player is, their swings so far and
 //!                         # which screen and developer tool are open
+//! words                 # log every text on screen (labels, buttons), top to bottom
 //! focus                 # log the control that has keyboard focus
 //! log any text          # print "[input] any text"
 //! video windowed 2        # settings: window mode (windowed|fullscreen|exclusive|maximized)
@@ -56,6 +57,8 @@ pub enum Step {
     Type(String),
     Shot(String),
     Focus,
+    /// Log every text on screen.
+    Words,
     /// Log the player's place and swings, and what is open.
     State(String),
     Log(String),
@@ -140,6 +143,7 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             "option" => Step::Option(first()?),
             "shot" => Step::Shot(first()?),
             "focus" => Step::Focus,
+            "words" => Step::Words,
             "state" => Step::State(rest.to_owned()),
             "log" => Step::Log(rest.to_owned()),
             "video" => Step::Video(first()?, num(1, Some(0.0))? as u8),
@@ -188,7 +192,7 @@ mod tests {
         let s = parse(
             "# hi\nwait 1.5\nkey Enter\nkey D 1.2 # hold\ndown Space\nup Space\npad 0\npad 1 0.5\n\
              paddown 9\npadup 9\naxis 0 -1 0.8\naxis 1 1\naxisto 4 1.0\nlayout Left hand (keys)\noption wheel\ntype Hello there\nshot title screen\n\
-             focus\nstate a b\nlog hi there\nmouse 10 20\nclick 1 2\nclick 3 4 2\nmousedown\nmouseup\nclickon Play now\nmouseon Play now\n\
+             focus\nwords\nstate a b\nlog hi there\nmouse 10 20\nclick 1 2\nclick 3 4 2\nmousedown\nmouseup\nclickon Play now\nmouseon Play now\n\
              waitfor Bryn is in\nwaitfile /tmp/go\ntypefile /tmp/code\n\
              wheel -2\ncheck pause\nquit\n",
         )
@@ -213,6 +217,7 @@ mod tests {
                 Step::Type("Hello there".into()),
                 Step::Shot("title".into()),
                 Step::Focus,
+                Step::Words,
                 Step::State("a b".into()),
                 Step::Log("hi there".into()),
                 Step::Mouse(10.0, 20.0),

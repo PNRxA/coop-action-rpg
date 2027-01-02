@@ -29,7 +29,7 @@ Code: the fight `crates/sim/src/enemy_ai/afterlit.rs` and the boss's entry in `g
 | Afterlit Falselight | its tower whole in every phase, bands freshly painted, warm light, a vane, flags and a brass foghorn on the gallery | **Landfall**: the tower leans back over its tail, then comes over and down in front, lamp first; a wave to both sides, from phase 2 marked spots under everybody. It lies there for more than a second: the opening. **Foghorn**: claws over its ears, the horn swells; three blasts along the floor, long, short, long, in phase 3 one behind it, too | Harbour Horn |
 | Afterlit Counterpoise | gilt, whole in every phase, a sun in one pan and a moon in the other, an arch of seven stars over its eye (more of them lit in each phase), its line never cut | **Lend**: the pan with the sun is drawn in, then slides out along the floor on its chain and comes back: jump it twice. From phase 2 a wave runs on from where it stops. **Settle**: it looks up its line, is hauled up by it, hangs, and is let go; a wave to both sides, in phase 3 two | Day and Night |
 
-Each keeps the other moves, the size, level and loot of the one it remembers, and its health (the Kilnwraith has 7 % less, the Soughmother 5 %). What makes it harder: the new moves, and **chains**, one
+Each keeps the other moves, the size, level and loot of the one it remembers, and its health (the Counterpoise) or a little less (5 to 15 %: the moves are what is hard). What makes it harder: the new moves, and **chains**, one
 move going over into the next without the usual pause.
 
 ## Rewards (no farm)
@@ -59,15 +59,18 @@ move going over into the next without the usual pause.
 ## Measured
 
 The pilot of [GAMEPLAY.md](GAMEPLAY.md#bosses-measured) as the typical character of the arena's level, alone, 10 minutes of game time:
-`LIT=1 BOSSES=<boss> RUNS=4 SECS=600 scripts/boss_measure.sh`.
+`LIT=1 BOSSES=<boss> RUNS=8 SECS=600 scripts/boss_measure.sh`. A run ends with the first win; aimed for is a win in about half of the tries.
 
-| Boss (level) | Runs | Won | Winning fight | Best of the others |
-| --- | --- | --- | --- | --- |
-| Afterlit Colossus (30) | 4 | 1 | 3:28 | 5 %, 12 % and 13 % left |
-| Afterlit Kilnwraith (42) | 4 | 1 | 3:20 | 9 %, 10 % and 13 % left |
-| Afterlit Soughmother (50) | 4 | 2 | 3:00, 3:03 | 3 % and 21 % left |
-| Afterlit Falselight (58) | 4 | 1 | 5:21 | 8 %, 17 % and 27 % left |
-| Afterlit Counterpoise (66) | 4 | 1 | 5:31 | 2 %, 3 % and 8 % left |
+| Boss (level) | Runs won | Tries won | Winning fight |
+| --- | --- | --- | --- |
+| Afterlit Colossus (30) | 7 of 8 | 7 of 19 | 3:04-3:34 |
+| Afterlit Kilnwraith (42) | 7 of 8 | 7 of 14 | 3:16-3:36 |
+| Afterlit Soughmother (50) | 7 of 8 | 7 of 13 | 3:06-4:26 |
+| Afterlit Falselight (58) | 7 of 8 | 7 of 12 | 4:02-4:50 |
+| Afterlit Counterpoise (66) | 6 of 8 | 6 of 11 | 5:04-5:45 |
+
+Three pilots together (`PARTIES=3 RUNS=3`) beat the Afterlit Colossus at their first try in each of 3 runs, in 2:13-2:17; the others were not measured in
+company.
 
 ## Tests
 

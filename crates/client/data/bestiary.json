@@ -1,0 +1,1681 @@
+{
+ "_doc": "The bestiary's texts (docs/BESTIARY.md). One entry for every kind in godot/data/enemies.json, in the order of the book. `moves` goes by the name of the attack (`AttackId::name`), `walk` is for those that only run. What it drops, where it lives and what its hide is like comes from the data, never from here.",
+ "entries": [
+  {
+   "key": "shellgrub",
+   "region": "ruins",
+   "rumour": "Something small is chewing the Mossgate Walk. You can hear it from the gate.",
+   "text": "A mouth with a roof over it. It eats moss, mortar and, when it can get them, ankles.",
+   "margin": "Left alone with a loaf it will eat the crust and leave the middle. Nobody knows why.",
+   "moves": {
+    "lunge": {
+     "name": "Lunge",
+     "tell": "It flattens itself against the floor.",
+     "answer": "Step back and let it land on nothing, or hop over and hit it from behind."
+    }
+   }
+  },
+  {
+   "key": "gloam_moth",
+   "region": "ruins",
+   "rumour": "Keep your lantern low near the walls. Some of the dust up there flaps.",
+   "text": "Dust with opinions. It follows light about, and you carry one.",
+   "margin": "The dust on its wings glows for a week after. Tailors pay for it; moths, understandably, do not.",
+   "moves": {
+    "dive": {
+     "name": "Dive",
+     "tell": "Both wings go straight up and the eye lights.",
+     "answer": "It dives where you were. Walk on, then swat it while it climbs back."
+    }
+   }
+  },
+  {
+   "key": "bloomspitter",
+   "region": "ruins",
+   "rumour": "A flower by the path. Lovely colours. Don't smell it.",
+   "text": "It has one root, one temper and a great deal to say. All of it comes out in arcs.",
+   "margin": "Cut flowers last longer if you don't put them in the same vase as this.",
+   "moves": {
+    "spit": {
+     "name": "Spit",
+     "tell": "The bloom swells shut like a mouth held full.",
+     "answer": "Walk in under the arc: it can't spit at its own feet. Or strike the glob and give it back."
+    }
+   }
+  },
+  {
+   "key": "stonehorn",
+   "region": "ruins",
+   "rumour": "Hoofprints, and at the end of them a hole in a wall.",
+   "text": "Two hundredweight of forehead. It has won every argument it ever had, except with walls.",
+   "margin": "Walls in the Ruins have dents at one particular height. Now you know the height.",
+   "moves": {
+    "charge": {
+     "name": "Charge",
+     "tell": "It scrapes the floor, head down.",
+     "answer": "Stand in front of a wall, and then don't. It knocks itself silly and lies open."
+    }
+   }
+  },
+  {
+   "key": "driplurk",
+   "region": "ruins",
+   "rumour": "Some of the stones up there are wet, and blink.",
+   "text": "It hangs about, professionally. What falls on your head in the Ruins is mostly water.",
+   "margin": "It never looks up itself. This has been noticed by the other driplurks.",
+   "moves": {
+    "drop": {
+     "name": "Drop",
+     "tell": "Two eyes open overhead, and the grip lets go.",
+     "answer": "Keep walking. It lands where you stood, and then it is on your side of things."
+    },
+    "pounce": {
+     "name": "Pounce",
+     "tell": "Down on the floor it crouches low.",
+     "answer": "Roll under or step aside. After a few it gives up and climbs home: catch it before then."
+    }
+   }
+  },
+  {
+   "key": "cutpurse",
+   "region": "ruins",
+   "text": "A newt with a purse as big as itself, and nobody to ask whose it is.",
+   "margin": "The gold tooth is real. So was the owner.",
+   "moves": {
+    "walk": {
+     "name": "Off it goes",
+     "tell": "It sees you, and hugs the purse.",
+     "answer": "You won't outrun it, but you can dash. It tires before you do."
+    }
+   }
+  },
+  {
+   "key": "mosswink",
+   "region": "ruins",
+   "text": "A tuft of moss that is one big eye and would rather you didn't.",
+   "margin": "It has watched you for years. It thought you were doing rather well.",
+   "moves": {
+    "bite": {
+     "name": "Nip",
+     "tell": "Prodded while shut, it opens all at once.",
+     "answer": "Don't prod. Wait a few steps away until it peeks, then be quick."
+    }
+   }
+  },
+  {
+   "key": "crumbcaller",
+   "region": "ruins",
+   "text": "A beggar-bird in a sack coat. It knows everybody, and it has a whistle.",
+   "margin": "The crust round its neck is from your own pack. It wanted you to know that it was good.",
+   "moves": {
+    "call": {
+     "name": "Whistle",
+     "tell": "Up goes the whistle.",
+     "answer": "Everyone for a good way round comes. Get to the bird before it has enough breath, or to a narrow place."
+    }
+   }
+  },
+  {
+   "key": "tollbar",
+   "region": "ruins",
+   "text": "A gate post that outlived its gate. It still asks a toll, and it still gives change, if you insist.",
+   "knack": "It keeps every coin it knocks out of you. Beat it and the box pays back double.",
+   "margin": "The box was last emptied by a clerk who signed for it. The signature runs off the page.",
+   "moves": {
+    "cleave": {
+     "name": "Sweep of the bar",
+     "tell": "The striped bar swings back behind it.",
+     "answer": "Jump the bar, or stand close to the post where it only whistles past."
+    },
+    "hail": {
+     "name": "Loose change",
+     "tell": "The box on its chest rattles and opens.",
+     "answer": "Coins in an arc. Keep moving sideways, they fall where you were."
+    },
+    "own": {
+     "name": "The toll",
+     "tell": "The bar goes straight up and stays there.",
+     "answer": "Get to one side. If it lands, it takes coins out of your purse as well."
+    }
+   }
+  },
+  {
+   "key": "tangle",
+   "region": "ruins",
+   "text": "She sat down when the Ruins were a garden. Her lap has since put out roots.",
+   "knack": "She heals while she drinks, and lies open when it goes down the wrong way.",
+   "margin": "She was asked to move once, for a path. The path goes round.",
+   "moves": {
+    "cleave": {
+     "name": "Whip roots",
+     "tell": "Two long roots draw back behind her.",
+     "answer": "Be past their reach or hop them: they come low and wide."
+    },
+    "downpour": {
+     "name": "Roots from below",
+     "tell": "The crown of flowers bows, and the floor cracks in spots.",
+     "answer": "Leave the marked spots. Nothing grows in between."
+    },
+    "own": {
+     "name": "Deep drink",
+     "tell": "Her roots glow and she shuts her eyes.",
+     "answer": "Now hit her, quickly. A few good blows and she chokes on it."
+    }
+   }
+  },
+  {
+   "key": "clapper",
+   "region": "ruins",
+   "text": "It rang every hour for two hundred years. Then it cracked, and went to see who was listening.",
+   "knack": "Blows from the side just make it ring. Come down on its crown and it forgets where it is.",
+   "margin": "It is a quarter-tone flat. Don't mention it.",
+   "moves": {
+    "vault": {
+     "name": "Leap",
+     "tell": "It rocks back on its two clappers.",
+     "answer": "Leave the marked spot and mind the waves that leave it after."
+    },
+    "nova": {
+     "name": "Strike the hour",
+     "tell": "The bronze starts to hum and glows round the rim.",
+     "answer": "Outside the ring it is only a loud noise."
+    },
+    "own": {
+     "name": "Spin",
+     "tell": "It tips over onto its rim.",
+     "answer": "It comes along the floor. Be on a ledge, or over it."
+    }
+   }
+  },
+  {
+   "key": "siphon",
+   "region": "ruins",
+   "text": "The cistern had a leak. The leak had a mouth. The mouth has had a good few years.",
+   "knack": "After a big breath it gets the hiccups, and can do nothing about you.",
+   "margin": "It was a plumber's pipe, once. Nobody has come forward about the plumber.",
+   "moves": {
+    "barrage": {
+     "name": "Spout",
+     "tell": "It swallows hard and points its mouth.",
+     "answer": "Straight and fast: jump it, or be behind."
+    },
+    "quake": {
+     "name": "Belly flop",
+     "tell": "It rears up off the floor.",
+     "answer": "One wave each way. Hop."
+    },
+    "own": {
+     "name": "Draught",
+     "tell": "It lets everything out, then opens wide.",
+     "answer": "Run away from the mouth or get round the back. It bites whatever arrives."
+    }
+   }
+  },
+  {
+   "key": "eavesdrop",
+   "region": "ruins",
+   "text": "It can't see you. It doesn't mind, it has heard all about you already.",
+   "knack": "It aims at whoever moved or struck last. Stand still a moment and it strikes the place where you were; stay quiet longer and it leans in, wide open.",
+   "margin": "Tell it a secret and it will carry it to its grave. You can help with that.",
+   "moves": {
+    "vault": {
+     "name": "Leap at a noise",
+     "tell": "Both ears swing round and it folds its knees.",
+     "answer": "It jumps at what it heard last. Be somewhere else, quietly."
+    },
+    "barrage": {
+     "name": "Hiss",
+     "tell": "It cups its hands round its own mouth.",
+     "answer": "One shriek, straight at the last sound. Stand still, or hop over it."
+    },
+    "own": {
+     "name": "Both sides",
+     "tell": "It spreads its arms as wide as its ears.",
+     "answer": "Step out of reach: it hits left and right at once."
+    }
+   }
+  },
+  {
+   "key": "glasshare",
+   "region": "crystal",
+   "text": "Clear all the way through. You can see exactly what it is thinking, and it's 'away'.",
+   "margin": "It isn't afraid of you. It's afraid of corners.",
+   "moves": {
+    "walk": {
+     "name": "Off it goes",
+     "tell": "Both ears go up, ping, ping.",
+     "answer": "Cut off its way instead of following. It needs a moment at every ledge."
+    }
+   }
+  },
+  {
+   "key": "stillshard",
+   "region": "crystal",
+   "text": "Three crystals like any others, and a shy face behind them, hoping.",
+   "margin": "It hums to keep its courage up. That's the off-key bit.",
+   "moves": {
+    "bite": {
+     "name": "Slam shut",
+     "tell": "The slabs fly apart when touched.",
+     "answer": "Leave it be until it looks out by itself. It always does."
+    }
+   }
+  },
+  {
+   "key": "tuningtoad",
+   "region": "crystal",
+   "text": "It has one note, and it is the right one, and it will go on until everybody agrees.",
+   "margin": "An A. Every instrument in Lanternrest is tuned to it by now, and nobody knows.",
+   "moves": {
+    "call": {
+     "name": "Croak",
+     "tell": "The bag at its throat fills and shines.",
+     "answer": "Half the cavern tunes up and comes. Pop in before it does."
+    }
+   }
+  },
+  {
+   "key": "wickweaver",
+   "region": "crystal",
+   "text": "She spins one thread, hangs one lamp on it, and sits inside the lamp. It saves on visitors.",
+   "knack": "Three good blows while she hangs low cut the thread. Down on her back she is no trouble at all.",
+   "margin": "The light is real. What she reads by it is not recorded.",
+   "moves": {
+    "plunge": {
+     "name": "Drop",
+     "tell": "The thread goes taut and a spot lights up below.",
+     "answer": "Leave the spot, then strike: for a moment she hangs at your height."
+    },
+    "hail": {
+     "name": "Hot wax",
+     "tell": "The lantern swings back and brightens.",
+     "answer": "It falls in arcs. Walk towards her, under them."
+    },
+    "own": {
+     "name": "The swing",
+     "tell": "She draws herself up to one side.",
+     "answer": "She swings from wall to wall, dripping. Stand where she has just been."
+    }
+   }
+  },
+  {
+   "key": "sevenfold",
+   "region": "crystal",
+   "text": "Seven blades of glass, folded into one good posture. It enjoys company, mostly its own.",
+   "knack": "Only the true one casts a shadow on the floor and wears the warning mark.",
+   "margin": "All three bowed when it fell. Only one of them meant it.",
+   "moves": {
+    "cleave": {
+     "name": "Fold out",
+     "tell": "The blades slide back behind its shoulder.",
+     "answer": "Three will swing and one will hurt. Get behind the one that counts."
+    },
+    "barrage": {
+     "name": "Splinters",
+     "tell": "It opens like a fan.",
+     "answer": "They fly flat. Jump the real ones; the others pass through you."
+    },
+    "own": {
+     "name": "Change places",
+     "tell": "It folds shut, all three of it.",
+     "answer": "Don't watch it. Watch the floor: who has the shadow now?"
+    }
+   }
+  },
+  {
+   "key": "echoheron",
+   "region": "crystal",
+   "text": "It does nothing twice, and everything again.",
+   "knack": "Every blow falls once more on the same spot a moment later. Go in after the second, not the first.",
+   "margin": "It says goodbye, and then it says goodbye.",
+   "moves": {
+    "cleave": {
+     "name": "Peck",
+     "tell": "The long beak draws back.",
+     "answer": "Step back, and stay back for the second one."
+    },
+    "quake": {
+     "name": "Stamp",
+     "tell": "One stilt leg lifts high.",
+     "answer": "Jump the wave. Then jump where the wave was."
+    },
+    "own": {
+     "name": "Three notes",
+     "tell": "The fork of its beak begins to ring.",
+     "answer": "Each note rings again in its own place. Keep walking and never turn back."
+    }
+   }
+  },
+  {
+   "key": "clutchstone",
+   "region": "crystal",
+   "text": "A stone that sat on something warm for so long that it grew feet.",
+   "knack": "The shell takes most of a blow until enough of them crack it. Then the halves fall open and everything counts.",
+   "margin": "There is a second heartbeat in there. It is slower, and it is not worried.",
+   "moves": {
+    "rush": {
+     "name": "Bolt",
+     "tell": "It digs its front feet in.",
+     "answer": "It runs in a line. Get above it."
+    },
+    "hail": {
+     "name": "Shed",
+     "tell": "Its back rattles.",
+     "answer": "Crystals come down in arcs. Close in under them."
+    },
+    "own": {
+     "name": "Sit down",
+     "tell": "It rises on its hind legs.",
+     "answer": "It sits down hard, all round. Be a few steps off."
+    }
+   }
+  },
+  {
+   "key": "snuffer",
+   "region": "crystal",
+   "text": "It goes round after hours putting out what others forgot. Lamps, mostly.",
+   "knack": "Strike it a few times while it is dark and the lights come back at once, to its great surprise.",
+   "margin": "It was good at the work. That was the trouble.",
+   "moves": {
+    "cleave": {
+     "name": "Cone",
+     "tell": "The long pole swings back.",
+     "answer": "It reaches further than it looks. Jump, or stay close in."
+    },
+    "quake": {
+     "name": "Thump of the pole",
+     "tell": "It lifts the pole by the middle, like a pestle.",
+     "answer": "A wave each way. Hop it."
+    },
+    "own": {
+     "name": "Lights out",
+     "tell": "The cone comes down over its own lamp.",
+     "answer": "The eyes stay lit. Keep them in front of you and keep hitting."
+    }
+   }
+  },
+  {
+   "key": "colossus",
+   "region": "crystal",
+   "rumour": "In the crystal dark something walks about with a light in it, and it isn't a lamplighter.",
+   "text": "It carried fire up from the Kiln once, and everybody thanked it. Nobody told it when to stop.",
+   "knack": "Keep hitting it and it loses its balance. That is when a blow is worth most.",
+   "margin": "There is a hook on its back where a lamplighter's ladder used to hang. The ladder is too short now.",
+   "moves": {
+    "slam": {
+     "name": "Slam",
+     "tell": "Both fists go up over its head.",
+     "answer": "Jump as they land: a wave runs along the floor to either side. Later it does it twice."
+    },
+    "volley": {
+     "name": "Volley",
+     "tell": "The core blazes up in its chest.",
+     "answer": "The orbs come one by one. Keep moving, or strike them out of the air."
+    },
+    "summon": {
+     "name": "Call the moths",
+     "tell": "The core burns on without firing.",
+     "answer": "See to the little ones first. They don't get fewer by waiting."
+    },
+    "shards": {
+     "name": "Shards",
+     "tell": "The core burns and the ceiling answers.",
+     "answer": "Look at the floor, not at it. Leave the marked spots."
+    }
+   },
+   "forms": [
+    {
+     "key": "colossus_afterlit",
+     "name": "In the afterlight",
+     "text": "As its hall remembers it: whole, lit, and with the post of the last lamp it put up. Low swings you jump, high ones you leave."
+    }
+   ]
+  },
+  {
+   "key": "anvilback",
+   "region": "foundry",
+   "rumour": "Something in the Cinderworks goes about behind a door, and there is no house.",
+   "text": "Nobody ever took its door away from it, and it was not for want of trying.",
+   "knack": "From the front the slab turns every blow. It is slow to turn: dash past, or come from above.",
+   "margin": "On the inside of the slab it has scratched a window. There is a view, too. Hills.",
+   "moves": {
+    "bash": {
+     "name": "Bash",
+     "tell": "The slab lifts and tucks in under its chin.",
+     "answer": "Step back, let it pass, and use the moment when the slab is down."
+    }
+   }
+  },
+  {
+   "key": "slagworm",
+   "region": "foundry",
+   "rumour": "The floor in the slag galleries has ripples. Floors shouldn't.",
+   "text": "It swims in the floor. If you find that hard to believe, stand still a while.",
+   "margin": "It doesn't breathe fire. It has just come out of some, and hasn't wiped its feet.",
+   "moves": {
+    "erupt": {
+     "name": "Erupt",
+     "tell": "The floor rumbles and heaps up under you.",
+     "answer": "Move off the heap. What comes out has to lie in the open before it can dive again."
+    }
+   }
+  },
+  {
+   "key": "cinderpot",
+   "region": "foundry",
+   "rumour": "Someone down there is throwing coals, quite well, and always in threes.",
+   "text": "A stove that was never told the cooking was over. It serves at a distance.",
+   "margin": "It has one recipe. It has never once asked how you liked it.",
+   "moves": {
+    "lob": {
+     "name": "Three hot ones",
+     "tell": "The lid lifts and it glows to the brim.",
+     "answer": "Run in under them, it has nothing for close by. Or send one back to the kitchen."
+    }
+   }
+  },
+  {
+   "key": "sparkmite",
+   "region": "foundry",
+   "rumour": "Sparks rise, as a rule. These go round.",
+   "text": "One is nothing. They know that, so they never are.",
+   "margin": "If you hold very still, one will land on your sleeve and go out. It isn't dead. It is resting.",
+   "moves": {
+    "dart": {
+     "name": "Dart",
+     "tell": "It stops in the air and flashes.",
+     "answer": "One comes at a time. Hit it on the way: a single blow is plenty."
+    }
+   }
+  },
+  {
+   "key": "cinderstoat",
+   "region": "foundry",
+   "text": "A stoat made of soot with a stolen cog in its teeth. Somewhere a machine is one short.",
+   "margin": "It collects them. In its nest there is almost a clock.",
+   "moves": {
+    "walk": {
+     "name": "Off it goes",
+     "tell": "The embers down its back flare up.",
+     "answer": "Follow the smell of singeing, and dash when it stops to look round."
+    }
+   }
+  },
+  {
+   "key": "coldcoal",
+   "region": "foundry",
+   "text": "A lump of coal that has decided against it.",
+   "margin": "It could have warmed a house for an evening. It is still thinking about which.",
+   "moves": {
+    "bite": {
+     "name": "Snap",
+     "tell": "The furnace door of a mouth flies open.",
+     "answer": "Hands off. It will sigh and look out sooner or later."
+    }
+   }
+  },
+  {
+   "key": "ratchethen",
+   "region": "foundry",
+   "text": "Clockwork, patched with boiler plate, and broody.",
+   "margin": "The egg is hot, and it ticks. Put it somewhere safe. Not near the bed.",
+   "moves": {
+    "call": {
+     "name": "Cluck",
+     "tell": "The key in its back spins round.",
+     "answer": "The whole floor comes to see what it has laid. Be quick, or be elsewhere."
+    }
+   }
+  },
+  {
+   "key": "grist",
+   "region": "foundry",
+   "text": "The shift ended years ago. He still has the whistle on, so it hasn't.",
+   "knack": "Every blow makes the next one come sooner, and after the third he has to let it all out.",
+   "margin": "In his book of hours there is one day marked in red. It says: visitors.",
+   "moves": {
+    "cleave": {
+     "name": "Shovel",
+     "tell": "The broad shovel draws back.",
+     "answer": "Be behind him. He shovels forwards."
+    },
+    "hail": {
+     "name": "Stoke",
+     "tell": "He digs deep into his own boiler.",
+     "answer": "Coal in arcs. Go through underneath."
+    },
+    "own": {
+     "name": "Let off steam",
+     "tell": "The whistle on his head starts to scream.",
+     "answer": "Get well away. Then come back at once: he sits down cold."
+    }
+   }
+  },
+  {
+   "key": "slagwife",
+   "region": "foundry",
+   "text": "She's been at that pot since the fire was lit. It is never ready, and you are never in time.",
+   "knack": "Her pools cool from the edges in. Where the floor is black you can stand.",
+   "margin": "You may lick the spoon. That is a joke. It's the only one she has.",
+   "moves": {
+    "cleave": {
+     "name": "Ladle",
+     "tell": "The ladle goes back over her shoulder.",
+     "answer": "Step in close or well away, the bowl of it is the bad part."
+    },
+    "hail": {
+     "name": "Spatters",
+     "tell": "She stirs fast, and it boils over.",
+     "answer": "Two gobs in an arc. Walk in underneath, they are hottest where they land."
+    },
+    "own": {
+     "name": "Pour",
+     "tell": "She tips the ladle and it runs orange.",
+     "answer": "Don't be in front. Then find some black floor and fight her from that."
+    }
+   }
+  },
+  {
+   "key": "wheeze",
+   "region": "foundry",
+   "text": "Half a pair of bellows and half a cough. It has the cough from you lot.",
+   "knack": "Once it has blown itself out it lies there flat and empty.",
+   "margin": "Oil the hinge and it purrs. Nobody has had time to do both.",
+   "moves": {
+    "cleave": {
+     "name": "Snap",
+     "tell": "The front boards part.",
+     "answer": "One step back is enough."
+    },
+    "barrage": {
+     "name": "Sparks",
+     "tell": "Its flanks fill and it aims its nozzle.",
+     "answer": "They fly straight. Jump, or get behind the nozzle."
+    },
+    "own": {
+     "name": "The blast",
+     "tell": "It swells to twice its size.",
+     "answer": "Walk into the wind, or dash through to the other side of it."
+    }
+   }
+  },
+  {
+   "key": "strongbox",
+   "region": "foundry",
+   "text": "It was built to keep things in. It has come to the view that you are a thing.",
+   "knack": "Shut, it just rings. Strike when the door is open, and mind the coins.",
+   "margin": "The combination is the clerk's birthday. The clerk is inside.",
+   "moves": {
+    "cleave": {
+     "name": "Snap the door",
+     "tell": "The door swings open a hand's breadth.",
+     "answer": "Let it snap at air, then put a blow in before it shuts."
+    },
+    "vault": {
+     "name": "Hop",
+     "tell": "It sinks on its claw feet.",
+     "answer": "It is as heavy as it looks. Leave the spot, and jump the waves."
+    },
+    "own": {
+     "name": "Embers",
+     "tell": "The door flies open and it glows inside.",
+     "answer": "Stand beside the door and hit what is behind it."
+    }
+   }
+  },
+  {
+   "key": "gantry",
+   "region": "foundry",
+   "text": "It used to lift things. Then one day there was nothing left to lift, and it looked down.",
+   "knack": "It never comes down by itself. Wait until it has to pull its claw out of the floor.",
+   "margin": "Its last load is chalked on the cab: one piano. There is no piano.",
+   "moves": {
+    "plunge": {
+     "name": "Claw",
+     "tell": "It stops, and a spot lights up below.",
+     "answer": "Leave the spot, hop the wave, turn round: the claw is stuck and the cab hangs low."
+    },
+    "downpour": {
+     "name": "Shake the chain",
+     "tell": "The chain rattles from end to end.",
+     "answer": "Things come down on the marked spots. Between them it is merely noisy."
+    },
+    "own": {
+     "name": "The run",
+     "tell": "Both wheels spin in place.",
+     "answer": "It runs along its rail dropping hot iron. The marks go ahead of it. Don't walk with them."
+    }
+   }
+  },
+  {
+   "key": "kilnwraith",
+   "region": "foundry",
+   "rumour": "The Great Kiln went out years ago. It is still warm, and it is not alone.",
+   "text": "What the fire in the Great Kiln remembers of being looked after.",
+   "knack": "It is never still for long. After each move it lands and catches its breath: that is your turn.",
+   "margin": "It held the door for you on the way out. It may have been the draught.",
+   "moves": {
+    "dash": {
+     "name": "Dash",
+     "tell": "It crouches with one hand on the floor.",
+     "answer": "Jump as it comes, and land where it hasn't been: the floor burns behind it."
+    },
+    "leap": {
+     "name": "Dive",
+     "tell": "It rises, and a spot on the floor begins to glow.",
+     "answer": "Be off the spot, then over the two waves."
+    },
+    "fan": {
+     "name": "Ember fan",
+     "tell": "Both hands fill with light.",
+     "answer": "The gaps get wider further off. Or strike one straight back."
+    },
+    "perch": {
+     "name": "From the wall",
+     "tell": "It springs at a wall and holds on.",
+     "answer": "The bolts come one by one. Walk under it and wait for it to come down."
+    }
+   },
+   "forms": [
+    {
+     "key": "kilnwraith_afterlit",
+     "name": "In the afterlight",
+     "text": "As it was while the kiln still drew. Cheeks full, pipe up: one bubble to jump, one to run under. Claws flung wide: fire comes in from both ends of the hall."
+    }
+   ]
+  },
+  {
+   "key": "galeshrike",
+   "region": "gale",
+   "rumour": "The wind up there has a shadow. Jump, and it takes an interest.",
+   "text": "It only ever hunts what has left the ground. It considers this good manners.",
+   "margin": "It lines its nest with hats. Some of them are rather good hats.",
+   "moves": {
+    "rake": {
+     "name": "Rake",
+     "tell": "Wings back, and a line across the sky at your height.",
+     "answer": "Drop below the line. Then look up: climbing back is slow work and it hates being watched."
+    }
+   }
+  },
+  {
+   "key": "reelhook",
+   "region": "gale",
+   "rumour": "There are lines hanging in the Galewell that nobody put out to dry.",
+   "text": "An angler. It has got the wrong end of fishing, in that you are not wet.",
+   "margin": "The one that got away was this big. It always tells that one.",
+   "moves": {
+    "hook": {
+     "name": "Cast",
+     "tell": "A thin line is drawn from its arm to your chest.",
+     "answer": "Step out of the line, or slash the hook down. No hook, no supper."
+    },
+    "bite": {
+     "name": "Bite",
+     "tell": "Close up, the jaw drops open.",
+     "answer": "Get past it: it snaps forwards, and then stands there chewing nothing."
+    }
+   }
+  },
+  {
+   "key": "cairnwarden",
+   "region": "gale",
+   "rumour": "Two standing stones on the bridges. Yesterday they stood somewhere else.",
+   "text": "They come in twos, like gateposts and bad news.",
+   "knack": "The ward turns blows from the front. With its partner near it turns them from behind as well: lure one away, or come from above.",
+   "margin": "Take one away and the other goes on standing beside the gap, for as long as it can stand.",
+   "moves": {
+    "shove": {
+     "name": "Shove",
+     "tell": "The ward goes up, and the air in front of it bunches.",
+     "answer": "Jump the gust, or be behind. The ward stays down a moment afterwards."
+    }
+   }
+  },
+  {
+   "key": "hushpiper",
+   "region": "gale",
+   "rumour": "Someone practises in the windbreaks at night. It isn't getting better.",
+   "text": "It plays one tune, very badly, and the audience comes running.",
+   "margin": "The tune is a lullaby. It was never the piper's own fault who woke up.",
+   "moves": {
+    "conjure": {
+     "name": "Play",
+     "tell": "The pipe goes up to where a mouth would be.",
+     "answer": "Any blow stops the music. So does an arrow, from further away."
+    },
+    "hush": {
+     "name": "Hush",
+     "tell": "Too close: it lifts the pipe like a stick.",
+     "answer": "A step back. Then a step forward, while it looks for its place."
+    }
+   }
+  },
+  {
+   "key": "hushmote",
+   "region": "gale",
+   "rumour": "Little lights that come when whistled for.",
+   "text": "A breath that somebody held too long. It would like to be somebody's again.",
+   "margin": "It is warm, if you catch one. It smells of sleep.",
+   "moves": {
+    "dart": {
+     "name": "Dart",
+     "tell": "It stops circling and brightens.",
+     "answer": "Swat it as it comes. Better: see to whoever is playing."
+    }
+   }
+  },
+  {
+   "key": "windhopper",
+   "region": "gale",
+   "text": "Bent grass and prayer cloth. Somebody folded it, and then it left.",
+   "margin": "If you hold it to your ear, it's only wind. It's very good wind, though.",
+   "moves": {
+    "walk": {
+     "name": "Off it goes",
+     "tell": "The sail on its back fills with nothing.",
+     "answer": "It likes to go up. Wait on the ledge it will want next."
+    }
+   }
+  },
+  {
+   "key": "prayerleaf",
+   "region": "gale",
+   "text": "A slip on a post like the thousand others. It hangs against the wind.",
+   "margin": "What is written on it: 'please let somebody look at me properly'.",
+   "moves": {
+    "bite": {
+     "name": "Paper cut",
+     "tell": "Touched, it unfolds all at once.",
+     "answer": "Keep your hands to yourself until it opens of its own accord."
+    }
+   }
+  },
+  {
+   "key": "loftling",
+   "region": "gale",
+   "text": "A ball of fluff with one wing and a horn that was made for somebody with a chest.",
+   "margin": "It wanted to play the big one at the front. One day, we said.",
+   "moves": {
+    "call": {
+     "name": "Horn",
+     "tell": "It takes a breath that is far too big for it.",
+     "answer": "They do all come, out of politeness. Get to it before the breath is in."
+    }
+   }
+  },
+  {
+   "key": "kiteabbot",
+   "region": "gale",
+   "text": "A habit with no monk. It has kept the vow of poverty and let the others go.",
+   "knack": "Bait it from beyond the end of its string. It snaps back, hangs in a tangle, and can be reasoned with.",
+   "margin": "The string is tied with a good knot. Someone cared whether it came back.",
+   "moves": {
+    "plunge": {
+     "name": "Stoop",
+     "tell": "The sleeves fold, and a spot shows below.",
+     "answer": "Leave the spot on the far side from the peg: it can't follow."
+    },
+    "barrage": {
+     "name": "Paper slips",
+     "tell": "It spreads its sleeves and every slip stands on end.",
+     "answer": "They fly straight. Jump, or walk under."
+    },
+    "own": {
+     "name": "The sweep",
+     "tell": "It leans back on the wind.",
+     "answer": "It crosses on its string. Duck below or stand past the end of it."
+    }
+   }
+  },
+  {
+   "key": "weathercock",
+   "region": "gale",
+   "text": "It points at trouble. Lately it has been pointing at you.",
+   "knack": "The pennant shows the wind. On that side its plumage turns your blade; go round to the sheltered one.",
+   "margin": "Under the rust on its breast: property of a town that isn't on the map.",
+   "moves": {
+    "cleave": {
+     "name": "Peck",
+     "tell": "The neck goes back, creaking.",
+     "answer": "Jump it or step back. You have been warned by the creak."
+    },
+    "barrage": {
+     "name": "Quills",
+     "tell": "The tail fans out flat.",
+     "answer": "Four of them, level. Hop, or get round the side."
+    },
+    "own": {
+     "name": "Whirl",
+     "tell": "The foot locks and the body begins to turn.",
+     "answer": "Out of reach of the tail, whichever side you are on."
+    }
+   }
+  },
+  {
+   "key": "cantor",
+   "region": "gale",
+   "text": "Nine chimes, and no arms to ring them with. It manages.",
+   "knack": "It opens with the same phrase it ends with. Listen once and you have the steps.",
+   "margin": "The ninth chime is the one you hear when you have gone home.",
+   "moves": {
+    "cleave": {
+     "name": "Swing the chimes",
+     "tell": "All nine draw to one side.",
+     "answer": "Be on the other."
+    },
+    "nova": {
+     "name": "Full chord",
+     "tell": "They stop dead, every one of them.",
+     "answer": "Wait outside the ring until it has died away."
+    },
+    "own": {
+     "name": "The phrase",
+     "tell": "It hums three notes, and three spots light in turn.",
+     "answer": "They burst in the order they lit. Learn the tune, dance it."
+    }
+   }
+  },
+  {
+   "key": "standard",
+   "region": "gale",
+   "text": "The last of its company still at its post. Nobody told it that the others had gone to lunch.",
+   "knack": "Beside its planted banner it hardly feels a blow. Anywhere else it does.",
+   "margin": "On the cloth you can still read the half of a word. It may have been 'home'.",
+   "moves": {
+    "cleave": {
+     "name": "Pole",
+     "tell": "The pole swings back in two hands. The other two point.",
+     "answer": "Jump the sweep, it is long and low."
+    },
+    "vault": {
+     "name": "Leap",
+     "tell": "It bends its knees and lifts the flag clear of the ground.",
+     "answer": "It lands beside you whatever you do: lead it away, and mind the waves."
+    },
+    "own": {
+     "name": "Plant the banner",
+     "tell": "The pole goes straight up.",
+     "answer": "Don't argue with it there. Draw it off, or strike until it picks the thing up again."
+    }
+   }
+  },
+  {
+   "key": "heldbreath",
+   "region": "gale",
+   "text": "It has been about to say something for a hundred years.",
+   "knack": "Every blow lets a little out. Keep at it, and the burst stays small.",
+   "margin": "When it finally went, it was only 'oh'.",
+   "moves": {
+    "rush": {
+     "name": "Charge",
+     "tell": "Two tiny fists come up.",
+     "answer": "Let it run past. It can't turn with cheeks like that."
+    },
+    "quake": {
+     "name": "Stamp",
+     "tell": "It hops on the spot, red in the face.",
+     "answer": "One gust each way. Jump."
+    },
+    "own": {
+     "name": "Burst",
+     "tell": "The stitches strain.",
+     "answer": "The fuller it is, the wider it goes. Look how round it is, and go that far."
+    }
+   }
+  },
+  {
+   "key": "saintnobody",
+   "region": "gale",
+   "text": "The robe was made for somebody who never came. It has been very patient about it.",
+   "knack": "Each hand takes a blow for it. When they are all gone it kneels, empty and open, until they come home.",
+   "margin": "There is a name sewn into the collar. It is yours. It is everyone's.",
+   "moves": {
+    "cleave": {
+     "name": "Blessing",
+     "tell": "The sleeve lifts, with nothing in it.",
+     "answer": "You don't want it. Step out of reach."
+    },
+    "barrage": {
+     "name": "Two hands",
+     "tell": "Two gold hands point at you.",
+     "answer": "Strike them as they come: one sent back stays away."
+    },
+    "own": {
+     "name": "All hands",
+     "tell": "All the hands gather in front of it.",
+     "answer": "Keep moving. Every hand it throws is one it hasn't got any more."
+    }
+   }
+  },
+  {
+   "key": "soughmother",
+   "region": "gale",
+   "rumour": "Everyone in the Galewell says the wind is breathing. They laugh when they say it.",
+   "text": "The wind in the Galewell has to come from someone. She has never once been thanked for it.",
+   "knack": "She stays just out of reach of a plain blow. Jump and cut upwards, or let a draught carry you to her.",
+   "margin": "She wasn't chasing you. She was turning over.",
+   "moves": {
+    "swoop": {
+     "name": "Swoop",
+     "tell": "She banks away to one side, and a line dips through the arena.",
+     "answer": "Drop under the line, or ride a draught above it. Later she turns round and comes back."
+    },
+    "lances": {
+     "name": "Wind-lances",
+     "tell": "She holds still and the air tightens.",
+     "answer": "A mark under every one of you. Move apart, not together."
+    },
+    "squall": {
+     "name": "Squall",
+     "tell": "She rears up, and the floor beneath is marked from edge to edge.",
+     "answer": "Be anywhere else. Then jump the gusts."
+    },
+    "inhale": {
+     "name": "Breath in",
+     "tell": "She sinks low and her gills draw shut.",
+     "answer": "Don't fight the wind all the way: her gills are open, and now every blow counts. Only keep away from the mouth, and jump what comes out."
+    },
+    "summon": {
+     "name": "Call",
+     "tell": "She calls upwards, and something answers.",
+     "answer": "See to her children quickly. They are bad losers."
+    },
+    "shards": {
+     "name": "Falling roof",
+     "tell": "She beats against the ceiling.",
+     "answer": "Look for the marks on the floor and stand between them."
+    }
+   },
+   "forms": [
+    {
+     "key": "soughmother_afterlit",
+     "name": "In the afterlight",
+     "text": "With the great bell still on her tail. When it swings up, leave the spot before her and hop the waves. When she folds herself up, find a gap in the plumes."
+    }
+   ]
+  },
+  {
+   "key": "wicklure",
+   "region": "tide",
+   "rumour": "Count the lamps on the Weeping Steps. Then count them again on your way back.",
+   "text": "One of the lamps down here is pleased to see you.",
+   "knack": "Until somebody comes near it is a lamp post. A lamp with nobody to light it is worth an arrow.",
+   "margin": "The light is its own. It was quite an honest lamp until somebody kept it waiting.",
+   "moves": {
+    "snap": {
+     "name": "Snap",
+     "tell": "The post rears up into a neck and the flame turns white.",
+     "answer": "Back, not sideways: it goes long and low. Then it lies there stretched out, and that is the time."
+    }
+   }
+  },
+  {
+   "key": "ballastback",
+   "region": "tide",
+   "rumour": "Something round comes down the Steps now and then, and goes up again by itself.",
+   "text": "It was thrown overboard to make a ship lighter, and has held it against everybody since.",
+   "margin": "On its back it gets to see the ceiling. It has never asked to be turned over quickly.",
+   "moves": {
+    "roll": {
+     "name": "Roll",
+     "tell": "Legs in, shell down.",
+     "answer": "Nothing gets through the shell but a blow straight down on top, and that stops it dead. Or let it run out of walls."
+    }
+   }
+  },
+  {
+   "key": "knelljelly",
+   "region": "tide",
+   "rumour": "A bell under water, and no boat.",
+   "text": "A bell for somebody lost at sea. It goes looking for them itself.",
+   "margin": "It tolls once for each. It is a long way from finished.",
+   "moves": {
+    "toll": {
+     "name": "Toll",
+     "tell": "It swells, brightens and holds its arms stiff.",
+     "answer": "Out of the ring, or finish it first; you won't interrupt it. Afterwards it hangs limp."
+    }
+   }
+  },
+  {
+   "key": "inkcuttle",
+   "region": "tide",
+   "rumour": "Someone has spilled ink all over the tidelocks. The spill was looking at us.",
+   "text": "It writes you three short letters and leaves before you can answer.",
+   "margin": "Its ink doesn't fade. The harbour's oldest contracts are still trying to swim away.",
+   "moves": {
+    "ink_spit": {
+     "name": "Three lines",
+     "tell": "It swells and draws all its arms to a point.",
+     "answer": "They come straight, one after another. Slash them, or step off the line."
+    },
+    "jet": {
+     "name": "Gone",
+     "tell": "It cringes.",
+     "answer": "It leaves a cloud and lands further back. Go round the cloud and after it: it can't do that twice running."
+    }
+   }
+  },
+  {
+   "key": "oarsman",
+   "region": "tide",
+   "rumour": "On Wreckers' Row you can hear a stroke being called, slowly.",
+   "text": "He was told to keep rowing. There isn't a boat, but he was told.",
+   "margin": "Put the oar into his hands at the end. He sits down.",
+   "moves": {
+    "sweep": {
+     "name": "Low cut",
+     "tell": "The oar goes back, low, behind him.",
+     "answer": "Jump it. Ducking is what the last crew did."
+    },
+    "overhead": {
+     "name": "Smash",
+     "tell": "The oar stands straight up in both hands.",
+     "answer": "Step to the side or well back, and hop the splash. Then he leans on it, tired."
+    }
+   }
+  },
+  {
+   "key": "brinechoir",
+   "region": "tide",
+   "rumour": "Hymns in the Bell Deeps. Whoever you hit there keeps getting up again.",
+   "text": "They sing so that nobody has to stop. It is kindly meant.",
+   "knack": "It hides behind whoever is nearest. See to it first, even if it isn't the one who is hitting you.",
+   "margin": "The hymn has a verse for people who hit them in the middle of it.",
+   "moves": {
+    "chant": {
+     "name": "Chant",
+     "tell": "All its little mouths open, one after another.",
+     "answer": "Any blow at all breaks the song. If you let it finish, its friends feel much better."
+    },
+    "puff": {
+     "name": "Salt",
+     "tell": "Backed against something, it draws itself in.",
+     "answer": "Barely a blow. Step through it and carry on."
+    }
+   }
+  },
+  {
+   "key": "brassshrimp",
+   "region": "tide",
+   "text": "A shrimp in armour, carrying a purse, in a hurry. Questions may be asked.",
+   "margin": "It keeps the accounts of the whole harbour. It was only going to post them.",
+   "moves": {
+    "walk": {
+     "name": "Off it goes",
+     "tell": "Click, click, and the feelers lie flat.",
+     "answer": "It doubles back along the water. Let it, and be there."
+    }
+   }
+  },
+  {
+   "key": "mockpearl",
+   "region": "tide",
+   "text": "An oyster with a pearl in it. The pearl puts out its tongue.",
+   "margin": "It gets terribly lonely in there. It can only do the one face.",
+   "moves": {
+    "bite": {
+     "name": "Clap",
+     "tell": "The shell snaps open and shut on what touched it.",
+     "answer": "Leave your fingers out of it. Wait for the giggle, it opens then."
+    }
+   }
+  },
+  {
+   "key": "shoalmother",
+   "region": "tide",
+   "text": "Bonnet, dinner bell, and no nonsense. There's always room for one more at her table.",
+   "margin": "She saved you a plate. It's gone cold, but it's yours.",
+   "moves": {
+    "call": {
+     "name": "Supper bell",
+     "tell": "The bell on her lure begins to shake.",
+     "answer": "Everybody comes when she rings, and wipes their feet. Stop the bell, or find a doorway."
+    }
+   }
+  },
+  {
+   "key": "ferrymaster",
+   "region": "tide",
+   "text": "The last crossing was paid for. Nobody came. He has kept the lamp lit, which costs extra.",
+   "knack": "From afar he throws, close by he cuts. In between he has to walk.",
+   "margin": "He'd have taken you over for nothing. It was the asking he minded.",
+   "moves": {
+    "sweep": {
+     "name": "Low cut",
+     "tell": "The pole goes back along the boards.",
+     "answer": "Jump it. He cuts twice, so don't land too soon."
+    },
+    "overhead": {
+     "name": "Smash",
+     "tell": "The pole goes up with the lamp still on it.",
+     "answer": "Sideways, then hop the splash."
+    },
+    "throw": {
+     "name": "The ferry's lamp",
+     "tell": "He lifts the lamp off its hook and holds it out behind him.",
+     "answer": "Strike it out of the air. It is his lamp; he may have it back."
+    }
+   }
+  },
+  {
+   "key": "saltwidow",
+   "region": "tide",
+   "text": "She came down to wait for a ship, and did it thoroughly.",
+   "knack": "Watch the statues, not her. The one about to open tells on her.",
+   "margin": "The fourth statue was facing the other way. Towards the stairs, and home.",
+   "moves": {
+    "cleave": {
+     "name": "Veil",
+     "tell": "She draws the veil back with one hand.",
+     "answer": "It reaches as far as the lace does. Stand further."
+    },
+    "hail": {
+     "name": "Tears",
+     "tell": "She bows her head.",
+     "answer": "Four of them, in arcs. Go towards her."
+    },
+    "own": {
+     "name": "Step out",
+     "tell": "She turns white, and somewhere a statue cracks.",
+     "answer": "The one that leaks light is the one she comes out of. Be away from it, then be back."
+    }
+   }
+  },
+  {
+   "key": "sluicejaw",
+   "region": "tide",
+   "text": "The third lock. It was always the difficult one.",
+   "knack": "It goes by the harbour bell. At high water it is quick and shut; at low water it sits there with its gates hanging open.",
+   "margin": "In the back of its shell there is still a boat. The crew have got used to it.",
+   "moves": {
+    "cleave": {
+     "name": "Pincers",
+     "tell": "Both claws spread wide.",
+     "answer": "It lunges with them. Up and over."
+    },
+    "barrage": {
+     "name": "Jet",
+     "tell": "The gates open by a crack.",
+     "answer": "A long thin burst, straight ahead. Be above it or behind."
+    },
+    "own": {
+     "name": "The rush",
+     "tell": "The gates swing open and the water piles up behind.",
+     "answer": "It rides out on it, the whole way across. Get onto something."
+    }
+   }
+  },
+  {
+   "key": "figurehead",
+   "region": "tide",
+   "text": "She was the front of a ship. She doesn't know what became of the rest, and she isn't sorry.",
+   "knack": "Strike the anchor while it is stuck in the floor. She pulls, it comes loose, and down she goes, on her face.",
+   "margin": "She has excellent posture. She was nailed to it.",
+   "moves": {
+    "cleave": {
+     "name": "Broken prow",
+     "tell": "She leans back with all her timber.",
+     "answer": "Out of reach, or close against her side."
+    },
+    "quake": {
+     "name": "Splinters",
+     "tell": "The prow comes down on end.",
+     "answer": "They run along the floor either way. Hop."
+    },
+    "own": {
+     "name": "Anchor",
+     "tell": "The anchor swings round over her head.",
+     "answer": "Be off the mark. She hauls herself along the chain: jump it as she comes."
+    }
+   }
+  },
+  {
+   "key": "divernought",
+   "region": "tide",
+   "text": "The suit was logged empty when it went down. It is a stickler for the log.",
+   "knack": "A bubble can be burst from within as well. Strike as soon as it has you.",
+   "margin": "You can knock on the helmet. Somebody knocks back, from your side.",
+   "moves": {
+    "cleave": {
+     "name": "Lead glove",
+     "tell": "One slow arm comes round.",
+     "answer": "You have all the time in the world. Use it to jump."
+    },
+    "quake": {
+     "name": "Lead boot",
+     "tell": "One slow boot comes up.",
+     "answer": "Silt rolls out both ways. Hop over."
+    },
+    "own": {
+     "name": "Bubbles",
+     "tell": "The porthole lights up and the helmet hisses.",
+     "answer": "Burst them before they reach you. Inside one you can only go up, and watch."
+    }
+   }
+  },
+  {
+   "key": "falselight",
+   "region": "tide",
+   "rumour": "The harbour light was put out years ago. It is lit tonight, and it has moved.",
+   "text": "Ships steered by it for years. Some of them arrived.",
+   "knack": "The open lamp is the soft spot. It shows it when the water is high.",
+   "margin": "The real light is on the other side of the harbour. It had been out for some time.",
+   "moves": {
+    "pincer": {
+     "name": "Pincer",
+     "tell": "A claw goes up beside the lamp.",
+     "answer": "It lunges. Get behind the shell, or jump as the claw comes."
+    },
+    "beam": {
+     "name": "The beam",
+     "tell": "The lamp swings round and a thin line finds you.",
+     "answer": "Run in under the lamp: the beam sweeps away from it. Or dash straight through."
+    },
+    "barnacles": {
+     "name": "Barnacles",
+     "tell": "It hunches down in its shell.",
+     "answer": "Lit, and in arcs. Strike them and it gets its own back."
+    },
+    "surge": {
+     "name": "Flood",
+     "tell": "It bellows, and the water answers.",
+     "answer": "Swim up to the lamp, it stands open now. When the water goes, jump the last wave."
+    },
+    "summon": {
+     "name": "Help",
+     "tell": "It knocks on its own wall.",
+     "answer": "What lives in the harbour comes to look. Thin them out before the next flood."
+    },
+    "scuttle": {
+     "name": "Scuttle",
+     "tell": "Out of its tower it drops low and sideways.",
+     "answer": "Over the top. It is rather shy without the tower."
+    },
+    "flares": {
+     "name": "Flares",
+     "tell": "The bare lamp shines straight up.",
+     "answer": "Falling lights on the marked spots. Stand between."
+    }
+   },
+   "forms": [
+    {
+     "key": "falselight_afterlit",
+     "name": "In the afterlight",
+     "text": "The tower whole, the light still true. It leans back, and all of it comes down in front: your turn. It covers its ears, and three blasts follow."
+    }
+   ]
+  },
+  {
+   "key": "thudkin",
+   "region": "dusk",
+   "rumour": "Thud. Then a pause. Then thud, nearer.",
+   "text": "A plumb bob that got bored of telling people which way is down. Now it shows them.",
+   "margin": "It is never wrong about down. It is the only thing it has.",
+   "moves": {
+    "bound": {
+     "name": "Bound",
+     "tell": "It squats until its line is tight, and marks a spot.",
+     "answer": "Off the spot and over the ripple. It stays stuck in the floor by its point for a while. Any blow while it squats and it forgets what it was doing."
+    }
+   }
+  },
+  {
+   "key": "glintwing",
+   "region": "dusk",
+   "rumour": "Something winks from the top of the Loose Stair. It never winks at anybody near.",
+   "text": "It keeps an eye on you. The whole of it is an eye, so that leaves little for anything else.",
+   "knack": "It only minds those who keep their distance. After a shot it sinks down, tired, to where you can reach it.",
+   "margin": "Look through it from the other end and you see yourself, very small and a long way off, getting on with it.",
+   "moves": {
+    "glint": {
+     "name": "Glint",
+     "tell": "The tube slides out and a hair-thin line follows you about.",
+     "answer": "When the line holds still, move. Or go and stand right under it, where it can't look."
+    }
+   }
+  },
+  {
+   "key": "lacuna",
+   "region": "dusk",
+   "rumour": "On Upside Row people leave a gap in the queue. Nobody is standing in it. Don't step in.",
+   "text": "There is a hole in the dusk, and it's your height.",
+   "margin": "Something used to stand there. People are fairly sure they would remember.",
+   "moves": {
+    "step": {
+     "name": "Step",
+     "tell": "It folds into a slit, and a ring opens on the floor beside you.",
+     "answer": "Strike before it has folded, or leave the ring."
+    },
+    "reave": {
+     "name": "Cut",
+     "tell": "Its lights gather into two eyes and a blade goes up behind them.",
+     "answer": "One cut, and it has to be solid for it. Let it miss, and it is solid for a good while longer."
+    }
+   }
+  },
+  {
+   "key": "lintelhob",
+   "region": "dusk",
+   "rumour": "A doorway is walking along the Slack Lines looking for its wall.",
+   "text": "It carries the top of an arch. The arch fell down years ago, so it is clearly doing it wrong.",
+   "knack": "The stone covers its back and its head. For once, the front is the right side.",
+   "margin": "If all of them stood in a half-circle, you could walk through underneath. Nobody has managed to suggest it.",
+   "moves": {
+    "stoop": {
+     "name": "Butt",
+     "tell": "It rocks back with its brow down.",
+     "answer": "Half a step back. Then the stone has slipped off behind it, and it is soft all round."
+    }
+   }
+  },
+  {
+   "key": "lodehulk",
+   "region": "dusk",
+   "rumour": "At the Long Plumb your boots get heavy before you see why.",
+   "text": "Nobody is pulling you down. It is standing near you, that's all.",
+   "knack": "Close to it everything weighs more. Jumps are short there, so go by foot and go early.",
+   "margin": "It was going to be a statue of somebody light on their feet.",
+   "moves": {
+    "press": {
+     "name": "Press",
+     "tell": "Both lead fists rise above its head, and keep rising.",
+     "answer": "You won't stop it. Get a blow in, then out of the ring before they land."
+    }
+   }
+  },
+  {
+   "key": "splicer",
+   "region": "dusk",
+   "rumour": "There is a red thread in the dusk. Whoever is at the other end is hard to hurt.",
+   "text": "It mends things. It was not asked whether you wanted them mended.",
+   "knack": "While its line holds, the friend at the other end hardly feels a blow. It hides behind that friend.",
+   "margin": "The thread is always red. It says there was a sale.",
+   "moves": {
+    "splice": {
+     "name": "Tie",
+     "tell": "It whirls a thread over its head.",
+     "answer": "Touch it with anything at all and the thread snaps. Or pull its friend away until it does."
+    }
+   }
+  },
+  {
+   "key": "strayounce",
+   "region": "dusk",
+   "text": "One small weight, off on its own. Somewhere a scale is out, and blames the customer.",
+   "margin": "It was the ounce that made the difference. It couldn't stand the responsibility.",
+   "moves": {
+    "walk": {
+     "name": "Off it goes",
+     "tell": "It ticks along, a little lighter with every step.",
+     "answer": "Catch it before it remembers that it could float. One dash will do."
+    }
+   }
+  },
+  {
+   "key": "keyhole",
+   "region": "dusk",
+   "text": "A keyhole, in a brass plate, in a wall. No door. Go on, have a look.",
+   "margin": "You looked. It was just as surprised.",
+   "moves": {
+    "bite": {
+     "name": "Fingers",
+     "tell": "Long fingers come round the edge.",
+     "answer": "Never put an eye to it. Stand off until it puts one to you."
+    }
+   }
+  },
+  {
+   "key": "threadbare",
+   "region": "dusk",
+   "text": "Somebody's doll, darned so often that there is more darn than doll.",
+   "margin": "The buttons don't match. The one on the left was from a good coat.",
+   "moves": {
+    "call": {
+     "name": "A tug",
+     "tell": "It pulls on every one of its threads.",
+     "answer": "There's someone at the other end of each of them. Cut in before it pulls, or stand where they come one at a time."
+    }
+   }
+  },
+  {
+   "key": "assayer",
+   "region": "dusk",
+   "text": "It weighs whoever comes in and writes the figure down. So far everyone has been found a little short.",
+   "knack": "Far away it steps or slings, close by it cuts. Every one of them leaves it standing there.",
+   "margin": "Your figure is in the book. Behind it, in another hand: 'fair'.",
+   "moves": {
+    "step": {
+     "name": "Step",
+     "tell": "It folds shut, and there is a ring beside you.",
+     "answer": "Leave the ring. It steps twice, so leave the second one too."
+    },
+    "reave": {
+     "name": "Cut",
+     "tell": "The blade goes up behind two small lights.",
+     "answer": "Let it pass, then weigh in: it is solid now."
+    },
+    "throw": {
+     "name": "Weight",
+     "tell": "It swings a weight up behind its shoulder.",
+     "answer": "An honest arc. Walk underneath, or strike it."
+    }
+   }
+  },
+  {
+   "key": "stairwright",
+   "region": "dusk",
+   "text": "He builds upwards. He has not been told to where, and it would spoil it.",
+   "knack": "Mortar first, then the steps. He knows exactly what he is doing. Be rid of it before they come up.",
+   "margin": "Each step is a different height. He says you get used to it. He has.",
+   "moves": {
+    "cleave": {
+     "name": "Trowel edge",
+     "tell": "The trowel goes back flat.",
+     "answer": "Jump, or be a step further off."
+    },
+    "downpour": {
+     "name": "New steps",
+     "tell": "He taps the floor and listens.",
+     "answer": "They come up in a row, away from him. Jump along, one by one."
+    },
+    "own": {
+     "name": "Mortar",
+     "tell": "The trowel comes up full and dripping.",
+     "answer": "Don't be hit, you'll set. If you are: dash, it shakes it off."
+    }
+   }
+  },
+  {
+   "key": "upstairs",
+   "region": "dusk",
+   "text": "Somebody lives over your head, and has thoughts about the noise.",
+   "knack": "On the ceiling it thinks it is safe. One good blow from below and the quarrel is on your floor.",
+   "margin": "You only ever wanted to borrow a cup of sugar.",
+   "moves": {
+    "cleave": {
+     "name": "Broom",
+     "tell": "The broom goes back over one shoulder.",
+     "answer": "Under it or well away. It has swept up better than you."
+    },
+    "downpour": {
+     "name": "Stamping",
+     "tell": "One slipper is raised.",
+     "answer": "Plaster comes down on the marked spots, three stamps' worth."
+    },
+    "own": {
+     "name": "Upstairs",
+     "tell": "It gathers up its nightshirt and looks at the ceiling.",
+     "answer": "It falls up. Knock it down with a blow from a jump or a shot, or leave the spot before it comes back."
+    }
+   }
+  },
+  {
+   "key": "linewalker",
+   "region": "dusk",
+   "text": "It crossed every line in the Plumbless. Then it met the floor, and hasn't trusted it since.",
+   "knack": "Always strike from the same side and it goes over. From both sides you are only helping it stand.",
+   "margin": "It would have waved, but both hands were busy.",
+   "moves": {
+    "cleave": {
+     "name": "The pole",
+     "tell": "The long pole dips on one side.",
+     "answer": "The other side comes round. Jump it, or stand in close."
+    },
+    "barrage": {
+     "name": "Bobs",
+     "tell": "It balances on one foot and frees a hand.",
+     "answer": "Two, straight. Hop or strike."
+    },
+    "own": {
+     "name": "Run",
+     "tell": "It rises onto its points.",
+     "answer": "It runs the line from end to end. Be over it."
+    }
+   }
+  },
+  {
+   "key": "deadweight",
+   "region": "dusk",
+   "text": "At the bottom of the longest line in the world hangs this. It is asleep most of the time. That's what it is for.",
+   "knack": "At each end of its swing it stops for a moment to think. Be there.",
+   "margin": "It was heavy because everybody hung something on it. It feels better now.",
+   "moves": {
+    "plunge": {
+     "name": "Let go",
+     "tell": "The line slackens and a spot shows below.",
+     "answer": "Off the spot, over the wave. Then it has to be wound up again."
+    },
+    "nova": {
+     "name": "Yawn",
+     "tell": "It fills its lungs with a noise like a winch.",
+     "answer": "Outside the ring it is only a yawn."
+    },
+    "own": {
+     "name": "The great swing",
+     "tell": "It is drawn up to one side, slowly, by nobody.",
+     "answer": "Three times across, low. Jump it in the middle, strike it at the ends, where it hangs still."
+    }
+   }
+  },
+  {
+   "key": "counterpoise",
+   "region": "dusk",
+   "rumour": "At the end of the Plumbless they say you get weighed. They don't say against what.",
+   "text": "Everything that was ever taken from the Underways lies in one of its pans. In the other, it has put itself.",
+   "knack": "Its eye is the soft spot, and it opens it when it tips the floor.",
+   "margin": "It came to rest exactly level. You could hear the whole Plumbless breathe out.",
+   "moves": {
+    "pan": {
+     "name": "Pan",
+     "tell": "One pan is hauled up over a marked spot.",
+     "answer": "Off the spot, then over the waves. Near the end it drops it twice."
+    },
+    "swing": {
+     "name": "Chains",
+     "tell": "Both chains draw back.",
+     "answer": "Low and wide: jump it, or be behind."
+    },
+    "weights": {
+     "name": "Weights",
+     "tell": "It reaches down into its pan.",
+     "answer": "In arcs, one by one. Strike them if you like the look of one."
+    },
+    "tip": {
+     "name": "Tip",
+     "tell": "The beam tilts, and stays tilted.",
+     "answer": "One side goes heavy, the other light. From the light side you can jump to its open eye."
+    },
+    "summon": {
+     "name": "Ballast",
+     "tell": "It knocks on the floor with its plinth.",
+     "answer": "The Plumbless sends somebody. Deal with them before the floor tips again."
+    },
+    "plumbfall": {
+     "name": "Plumbfall",
+     "tell": "Every line above it goes taut.",
+     "answer": "Bobs on the marked spots. Keep between."
+    },
+    "whirl": {
+     "name": "Whirl",
+     "tell": "Off its plinth, it begins to turn.",
+     "answer": "It spins right across, and low. Jump."
+    }
+   },
+   "forms": [
+    {
+     "key": "counterpoise_afterlit",
+     "name": "In the afterlight",
+     "text": "When it weighed the day against the night. The day slides out on its chain and comes back: jump it twice. When it looks up its line, don't stand under it."
+    }
+   ]
+  },
+  {
+   "key": "ravel",
+   "region": "landing",
+   "rumour": "At the Lowest Landing the fluff in the corners moves.",
+   "text": "A knot out of Old Fathom's beard that has never seen the floor before, and finds it exciting.",
+   "margin": "It wants to be untangled. It wriggles, which doesn't help.",
+   "moves": {
+    "lunge": {
+     "name": "Hop",
+     "tell": "It sinks down into itself.",
+     "answer": "It goes for whoever turns a winch or carries a lantern. One blow, before it gets there."
+    }
+   }
+  },
+  {
+   "key": "fathom",
+   "region": "landing",
+   "rumour": "There is something below the lowest stair. The stair goes a little way into its beard.",
+   "text": "Somebody held all of it up, for a very long time, and nobody ever went down to say that it could be put down.",
+   "knack": "You don't beat it. You undo what is tied round it: climb the sleeves, turn the winches, and keep the Low Lamp burning until it lets go.",
+   "margin": "It waved. It was hard to be sure, at that size, but it waved.",
+   "moves": {
+    "slap": {
+     "name": "Slap",
+     "tell": "A hand goes up, and its shadow stays on the floor.",
+     "answer": "Leave the shadow, then hop the wave. While the hand lies there, strike the knot."
+    },
+    "sweep": {
+     "name": "Sweep",
+     "tell": "A hand is laid flat at the edge.",
+     "answer": "It wipes half the landing. Jump it, or stand on a slab."
+    },
+    "drum": {
+     "name": "Drumming",
+     "tell": "Four fingers, four marks.",
+     "answer": "One after the other, like somebody waiting. Stand where it has already been."
+    },
+    "flick": {
+     "name": "Flick",
+     "tell": "A finger bends behind its thumb.",
+     "answer": "A piece of masonry comes over. You may send it back."
+    }
+   },
+   "forms": [
+    {
+     "key": "fathom_knot",
+     "name": "The Knot",
+     "text": "A rope round each wrist. It comes undone one winding at a time, while the hand lies still."
+    },
+    {
+     "key": "fathom_snag",
+     "name": "The Snag",
+     "text": "At the temples, where the line has caught. Reach it from the shoulder, and mind the brow."
+    },
+    {
+     "key": "fathom_keeping",
+     "name": "The Keeping",
+     "text": "A net of lost lanterns under its chin. It has looked after every one of them."
+    },
+    {
+     "key": "fathom_line",
+     "name": "The Line",
+     "text": "The last lashing, across the brow. When that goes, everything can."
+    }
+   ]
+  }
+ ]
+}

@@ -147,6 +147,11 @@ place, new progress too; only other rows (a new day) rebuild the list, with the 
 finished challenge is one line in the feed and a coin's sound; nothing announces a new day. A row
 with a picture (`Icon::Picture`) shows it small in the list and large over the details.
 
+**Bestiary** (`nodes/game/bestiary.rs`, rules and texts in `logic/bestiary/`, [BESTIARY.md](BESTIARY.md)): a tab of the compendium. The list has
+three filter buttons over it and a living stage (`nodes/bestiary_stage.rs`) over the details; a chosen row opens a page that takes the whole window body: the stage and its
+*Moves* on the left, text, *Read* and *Pages* on the right. The page always has the same buttons, so the focus stays on the one in use while pages turn;
+the keys that change tabs turn pages there. A chapter longer than its box goes on when its button is pressed again.
+
 **Deeds** (`nodes/game/deeds.rs`, rules in `logic/deeds/`, [DEEDS.md](DEEDS.md)): a station screen of its own from the character
 menu's footer, tabs *All*, *Nearly there*, *Done*. A row's picture is a lantern (`ui/deeds.png`: dark, lit in quarters, shuttered), over
 the details stands what the next step brings if there is something to see (`Entry::preview`). Confirm on a row does the one thing

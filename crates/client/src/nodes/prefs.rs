@@ -587,24 +587,33 @@ pub fn menu_pad() -> (Bind, Bind) {
     with(|s| s.controls.menu_pad())
 }
 
+/// What turns the tabs of a menu, for the device used last.
+pub fn tab_keys() -> String {
+    match prompt_device() {
+        Device::Keyboard => "PgUp/PgDn".to_owned(),
+        Device::Gamepad => {
+            let (prev, next) = with(|s| s.controls.menu_pad_tabs());
+            format!("({})/({})", prev.label(), next.label())
+        }
+    }
+}
+
 /// Footer hint for menus and station screens, for the device used last: confirm, back,
 /// switch tabs (shoulder buttons / Page Up-Down) when `tabs`, close.
 pub fn menu_hint(tabs: bool) -> String {
+    let t = if tabs {
+        format!("  {} tabs", tab_keys())
+    } else {
+        String::new()
+    };
     match prompt_device() {
         Device::Keyboard => {
-            let t = if tabs { "  PgUp/PgDn tabs" } else { "" };
             format!(
                 "Enter select  Esc back{t}  {} close",
                 bind_text("inventory")
             )
         }
         Device::Gamepad => {
-            let (prev, next) = with(|s| s.controls.menu_pad_tabs());
-            let t = if tabs {
-                format!("  ({})/({}) tabs", prev.label(), next.label())
-            } else {
-                String::new()
-            };
             let (ok, back) = menu_pad();
             format!(
                 "({}) select  ({}) back{t}  {} close",

@@ -107,6 +107,8 @@ reconnect|90|core|server unreachable -> clear message on the connect screen; ser
 panic-kept|180|core|the code of the game panics: over a message from the network that message is skipped and the game goes on; in a tick the session ends saved, with a sentence on the connect screen, solo too
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
+second-look|90|core|small things that left a player guessing, with real keys: an empty ability slot says so, PgUp / PgDn turn the tabs of the dressing room and of a shop with a row picked, gear under a look of the wardrobe says why it is not seen, a filter kept from last time what it hides, and the word of a fall is not under the box of a world event
+fallen-coins|90|core|what a death costs: coins fall, are still there after the way back from the rest point in another zone and after a restart of the game, and come back in full, once
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
 photo|300|core|photo mode alone with the keyboard: refused over the map; from the pause menu and by its key every row, the camera, two photos of the exact size and crisp; foes and clock stand still, and everything is as before afterwards
 photo-pad|300||photo mode with only a gamepad, then with only the mouse: rows, sticks, zoom, the page away and back, a photo each, one press leaves
@@ -143,6 +145,8 @@ challenges-kept|240||challenges in a kept world: the server dies and comes back 
 deeds|180|core|deeds: a fight bot's kills count and pay once; after a restart, with a second character and after what an older game leaves of the account nothing pays again; an account of a newer version counts nothing
 deeds-old-save|150|core|deeds: a save of 0.1.0 is credited with what it shows in one line, and with nothing the next time, also after 0.2.0 wrote it
 deeds-coop|240||deeds with two: a big one is read by a friend in another zone, a small one and an old save's are not, and of a flood only three lines show
+bestiary|150|core|the bestiary: a fight bot's foe gets a page when it is seen and more on it when it falls, each told once in the feed; after a restart nothing is told again, and what an older game leaves of the account costs no reward
+bestiary-input|240|core|the bestiary with real keys, then a gamepad, then the mouse: menu -> Compendium -> Bestiary, filters, a page, its moves, chapters, the next page, back out; read aloud
 deeds-input|240||the deeds' page with real keys, then a gamepad: character menu -> Deeds -> track one, its line under the quest, Nearly there, Done; the tracked one after a restart
 comfort-settings|150||Settings -> Gameplay with real keys (flashes, quest tracker, hints, status colours, revive toggle); after a restart each is in effect and changes what it should
 wardrobe|120|core|real input events: character menu -> Wardrobe -> dressing room -> pick looks, tabs, Done keeps them
@@ -871,7 +875,7 @@ stage_bag-keys() {
   in_order "$L" "Show: Weapons, shows" "Show: Armour, shows" "Show: Weapons, shows" "Show: All, shows 300 of 300" \
     "[ui] Bag: highest level first" "[ui] Bag: lowest level first" "focus | Empty slot" "[ui] Dropped " "[loot] picked up " \
     "[ui] station opened: Stash" "Newest, newest first" "[ui] Stash: Took " "[ui] station closed: Stash"
-  name="$(grep -o "\[ui\] Dropped .*" "$L" | cut -d' ' -f3-)"
+  name="$(grep -o "\[ui\] Dropped .*" "$L" | cut -d' ' -f3- | sed 's/\. .*//')"
   grep -qF "[loot] picked up $name" "$L" || fail "$name did not come back into the bag"
   sed -n '/the wheel leaves the row in focus/,$p' "$L" | grep "\[input\] focus: " | grep -qv "focus: none" || fail "after the wheel nothing had the focus"
   # What was put there at the start, and what the character had.
@@ -898,7 +902,8 @@ stage_bag-many() {
   grep -q "\[bag\] measured all: 5003 and 4999 stacks" "$L" || fail "not all of it was done, or something is gone"
   no_errors "$L" || fail "errors with 5000 stacks"
   # (A debug build on a busy machine: only what would be a mistake in the way it is done.)
-  awk '/\[bag\] measured .*: [0-9.]+ ms/ && $(NF-1) > 1500 {print; bad = 1} END {exit bad}' "$L" || fail "something took far too long"
+  # Waiting for the disk, which the game never does in play, is the machine's own time.
+  awk '/\[bag\] measured .*: [0-9.]+ ms/ && $(NF-1) > (/wait for the disk/ ? 8000 : 1500) {print; bad = 1} END {exit bad}' "$L" || fail "something took far too long"
   # What 0.5.1 kept back for want of room.
   F="$(ls "$XDG_DATA_HOME"/godot/app_userdata/coop-action-rpg/characters_bag-many/*.json)"
   python3 - "$F" <<'PY'
@@ -3311,6 +3316,53 @@ stage_deeds-input() {
   gd --quit-after 600 -- --solo --zone=hub --profile=dki >"$R" 2>&1
   grep -q "\[deed\] tracker: Deed: " "$R" || fail "restart: the tracked deed is gone"
   no_errors "$R" || fail "errors after the restart"
+}
+
+stage_bestiary() {
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" L="$D/first.log" R="$D/again.log" A="$D/older.log" F
+  local RUN=(--solo --bot --fight --zone=rootwound --enemies=shellgrub --rare=off --elite-seed=0 --seed=7 --respawn=6 --hit-mul=9 --invulnerable --profile=bst)
+  gd --quit-after 2400 -- "${RUN[@]}" >"$L" 2>&1
+  [ "$(grep -c "\[bestiary\] Bestiary: a page for Shellgrub" "$L")" -eq 1 ] || fail "seeing it was not told once"
+  [ "$(grep -c "\[bestiary\] Bestiary: Shellgrub's blows and spoils" "$L")" -eq 1 ] || fail "the first win was not told once"
+  F="$UD/characters_bst.account.json"
+  [ "$(jq '.account.compendium.kills.shellgrub' "$F")" -ge 1 ] || fail "no win in the account"
+  # Everybody of the Ruins beaten, and the file as a game leaves it that knows nothing of the book.
+  jq '.account.compendium.kills += {gloam_moth: 2, bloomspitter: 2, stonehorn: 2, driplurk: 2}
+      | .account.compendium.minis += {tollbar: 1, tangle: 1, clapper: 1, siphon: 1, eavesdrop: 1}
+      | .account.compendium.rares += {cutpurse: 1, mosswink: 1, crumbcaller: 1}
+      | del(.account.compendium.foes_met, .account.compendium.others)' "$F" >"$D/f.json" && cp "$D/f.json" "$F"
+  gd --quit-after 900 -- "${RUN[@]}" >"$R" 2>&1
+  ! grep -q "\[bestiary\] Bestiary: a page for Shellgrub\|Shellgrub's blows" "$R" || fail "after a restart it was told again"
+  [ "$(grep -c "milestone reached: Bestiary, Mossy Ruins: Title: Reader of Moss" "$R")" -eq 1 ] || fail "a whole region did not pay once"
+  jq '.account.titles -= ["moss_reader"]' "$F" >"$D/f.json" && cp "$D/f.json" "$F"
+  gd --quit-after 600 -- "${RUN[@]}" >"$A" 2>&1
+  ! grep -q "milestone reached: Bestiary" "$A" || fail "the region paid twice"
+  jq -e '.account.titles | index("moss_reader")' "$F" >/dev/null || fail "the title an older game threw out is not back"
+  for F in "$L" "$R" "$A"; do no_errors "$F" || fail "errors in $(basename "$F")"; done
+}
+
+stage_bestiary-input() {
+  local K="$D/keys.log" P="$D/pad.log" M="$D/mouse.log" l
+  local GO=(--zone=hub --name=Ash --console="unlock compendium; unlock map")
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/bestiary.txt" "${GO[@]}" --speech-log --profile=bsi-k >"$K" 2>&1 &
+  local A=$!
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/bestiary_pad.txt" "${GO[@]}" --profile=bsi-p >"$P" 2>&1 &
+  local B=$!
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/bestiary_mouse.txt" "${GO[@]}" --profile=bsi-m >"$M" 2>&1
+  wait "$A" "$B" || true
+  for l in "$K" "$P" "$M"; do
+    grep -q "\[input\] end" "$l" || fail "$(basename "$l"): the script did not finish"
+    grep -q "\[ui\] station opened: Compendium" "$l" || fail "$(basename "$l"): the menu's button did not open the page"
+    # A page was open, and the button under the stage changed what is on it.
+    [ "$(grep -oE "\[bestiary\] on stage: [a-z_]+ (Walk|Blow)[^ ]*" "$l" | sort -u | wc -l)" -ge 1 ] || fail "$(basename "$l"): no other move came on the stage"
+    grep -q "\[ui\] station closed: Compendium" "$l" || fail "$(basename "$l"): no way back out"
+    ! grep "nothing visible shows that text" "$l" || fail "$(basename "$l"): a click had nothing to land on"
+    ! grep "\[ui-check\]" "$l" | grep -qv " 0 issue" || fail "layout issues: $(grep "\[ui-check\]" "$l" | grep -v " 0 issue" | head -3)"
+    no_errors "$l" || fail "errors in $(basename "$l")"
+  done
+  grep -q "\[input\] focus: .*Region: Mossy Ruins" "$K" || fail "keys: the region's button did not turn or lost the focus"
+  grep -qE "\[speech\].*Shellgrub.*beaten" "$K" || fail "read aloud: a row is said without how well it is known"
+  grep -qE "\[speech\].*next move" "$K" || fail "read aloud: the button under the stage doesn't say what it does"
 }
 
 stage_challenges-solo() {
@@ -5868,6 +5920,21 @@ DEV
   no_errors "$L" || fail "errors in the log"
 }
 
+stage_fallen-coins() {
+  local L="$D/fell.log" K="$D/again.log" at
+  gd --quit-after 3600 -- --solo --zone=hub --profile=fallen-coins \
+    --console="wait 1; coins 1000; shrine hub; rest; wait 1; tp mossgate_walk; goto 1000 336; spawn shellgrub 3 elite here; waitfor noboss; wait 12; kill all; tp mossgate_walk; wait 1; quit" >"$L" 2>&1
+  grep -q "^\[combat\] died" "$L" || fail "the foes killed nobody"
+  grep -q "^\[zone\] entered hub from mossgate_walk" "$L" || fail "the rest point was not in the hub"
+  grep -q "^\[loot\] 100 coins of ours lie in mossgate_walk" "$L" || fail "the coins did not wait in the zone"
+  at=$(grep -oE "lie in mossgate_walk at [0-9]+ [0-9]+" "$L" | head -1 | grep -oE "[0-9]+ [0-9]+$")
+  gd --quit-after 2400 -- --solo --zone=mossgate_walk --profile=fallen-coins \
+    --console="wait 1; god; kill all; goto $at; wait 1.5; tp hub; tp mossgate_walk; wait 1; quit" >"$K" 2>&1
+  [ "$(grep -c "^\[loot\] 100 coins you had lost are yours again" "$K")" = 1 ] || fail "the coins were not fetched, in full and once, after a restart"
+  [ "$(grep -c "coins of ours lie in mossgate_walk" "$K")" = 1 ] || fail "fetched coins lie there again"
+  no_errors "$L" && no_errors "$K" || fail "errors in the log"
+}
+
 stage_rest-moment() {
   local L="$D/moment.log" from
   gd --quit-after 2400 -- --solo --zone=hub --quest-at=26,24 --hurt-self=4 \
@@ -5880,6 +5947,25 @@ stage_rest-moment() {
   grep -q "\[game\] Rested: healed, checkpoint set, the fallen return" "$L" || fail "no line on the HUD"
   grep -qE "\[audio\].*world_rested=1" "$L" || fail "no sound"
   grep -qE "\[fx\].* rest=1" "$L" || fail "no light"
+  grep -E "\[ui-check\]" "$L"
+  no_errors "$L" || fail "errors in the log"
+}
+
+stage_second-look() {
+  local L="$D/second.log"
+  part() { sed -n "/^\[input\] $1\$/,/^\[input\] $2\$/p" "$L"; }
+  gd --quit-after 7200 -- --solo --zone=hub --console="wait 1; level 20; coins 500; give riveted_helm; give red_tonic 2" \
+    --input-script="$ROOT/scripts/input/second_look.txt" --profile=second-look >"$L" 2>&1
+  grep -q "^\[input\] finished" "$L" || fail "the script did not finish"
+  part "an empty slot" "the dressing room" | grep -qF "Nothing on [1] yet" || fail "an empty ability slot says nothing"
+  part "the dressing room" "a helmet under a look" | grep -q "focus: .*'Head'" || fail "PgDn does not turn the dressing room's tabs"
+  grep -q "\[ui\] Equipped Riveted Helm. It doesn't show: your wardrobe has [A-Z][a-z]* there" "$L" || fail "a covered helmet does not say why"
+  grep -qE "\[ui\] Shows only Weapons: [0-9]+ more in your bag" "$L" || fail "a kept filter does not say what it hides"
+  part "a tab from a picked row" "an event" | grep -q "focus: .*'Sell'" || fail "PgDn is dead with a row of the shop picked"
+  part "an event" "a fall" | grep -q "\[words\] [0-9,]* Glowfall " || fail "no box of the event"
+  part "a fall" "up again" | grep -q "\[words\].* You fell" || fail "no word of the fall"
+  part "a fall" "up again" | grep -q "\[words\] [0-9,]* Glowfall " && fail "the event's box lies over the word of the fall"
+  part "up again" "finished" | grep -q "\[words\] [0-9,]* Glowfall " || fail "the event's box did not come back"
   grep -E "\[ui-check\]" "$L"
   no_errors "$L" || fail "errors in the log"
 }
@@ -7423,7 +7509,8 @@ PY
 }
 
 # Two characters and a stash with a bit of everything, saved by a version without the log. The
-# milestones are claimed: they would pay coins meanwhile.
+# milestones that pay coins are claimed: they would pay meanwhile. (Not those that give a dye: enough
+# dyes are a deed, and that pays coins, too.)
 stash_fixture() { # profile
   python3 - "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1" "$ROOT/crates/client/src/logic/compendium.rs" <<'PY'
 import json, os, re, sys
@@ -7434,7 +7521,7 @@ for n, name in enumerate(["Ada", "Bo"]):
            {"def": 102, "rarity": "Rare", "ilvl": 3, "upgrades": 1 + n}, {"def": 201}]
     c = {"name": name, "coins": 500, "bag": bag, "equipment": {"Weapon": {"def": 101}}}
     json.dump({"version": 5, "character": c}, open(f"{d}/{name.lower()}.json", "w"))
-done = re.findall(r'\bms\("(\w+)"', open(src).read())
+done = re.findall(r'\bms\("(\w+)", [^;]*?Coins\(', "\n".join(l + ";" for l in open(src)))
 done += [f"row_paid/{m}" for m in done]
 stash = [{"def": 951, "count": 7}, {"def": 955, "count": 7}, {"def": 963}]
 json.dump({"version": 1, "account": {"stash": stash, "stash_coins": 700, "milestones": done}}, open(d + ".account.json", "w"))

@@ -152,6 +152,8 @@ pub(super) struct QuestSession {
     pub(super) fallen: std::collections::BTreeSet<&'static str>,
     /// Kinds a quest or bounty wants more of, none of which stand in this zone any more.
     pub(super) dry: std::collections::BTreeSet<String>,
+    /// Things the active quests want brought, with how many are in the bag and in the stash.
+    held: Vec<(u16, (u32, u32))>,
     /// Kinds with fallen ones in the zone we just came (back) to, to be looked at once we stand
     /// in it.
     pub(super) arrived: Vec<&'static str>,
@@ -184,6 +186,7 @@ impl QuestSession {
             events: Vec::new(),
             fallen: Default::default(),
             dry: Default::default(),
+            held: Vec::new(),
             arrived: Vec::new(),
             npcs: Vec::new(),
             talk: None,
@@ -628,6 +631,27 @@ impl Game {
         self.quests_refresh(s);
     }
 
+    /// See [`QuestSession::held`].
+    fn quests_held(&self) -> Vec<(u16, (u32, u32))> {
+        let cat = quests();
+        let q = &self.character.quests;
+        (q.active.iter())
+            .filter_map(|(id, p)| cat.quest(id)?.steps.get(p.step))
+            .flat_map(|step| &step.objectives)
+            .filter_map(|o| match &o.kind {
+                crate::logic::quests::data::ObjKind::Deliver { item, .. } => Some(*item),
+                _ => None,
+            })
+            .map(|item| (item, self.in_bag_and_stash(item)))
+            .collect()
+    }
+
+    /// How many of `item` are in the bag and in the stash.
+    pub(super) fn in_bag_and_stash(&self, item: u16) -> (u32, u32) {
+        let bag = self.character.bag.count_of(item);
+        (bag, self.acct().stash.count_of(item))
+    }
+
     /// Recomputes NPC visibility, quest markers and the tracker.
     pub(super) fn quests_refresh(&mut self, s: &mut Session) {
         let cat = quests();
@@ -662,7 +686,10 @@ impl Game {
                 };
                 marks.push(mark);
             }
-            let mut tracked = tracked_view(cat, q, &s.quests.dry);
+            let mut tracked = tracked_view(cat, q, &s.quests.dry, &|i| {
+                let at = s.quests.held.iter().find(|(item, _)| *item == i);
+                at.map_or((0, 0), |(_, n)| *n)
+            });
             // The free weapon waits: one line more while the tutorial lasts and its giver is
             // about (the marker over their head stays).
             if q.onboarding(cat)
@@ -801,6 +828,11 @@ impl Game {
         self.quests_npcs(s, dt);
         if s.quests.talk.is_some() {
             self.quests_dialogue_tick(s, dt);
+        }
+        let held = self.quests_held();
+        if held != s.quests.held {
+            s.quests.held = held;
+            self.quests_refresh(s);
         }
         // Events.
         let mut events = std::mem::take(&mut s.quests.events);
@@ -1312,7 +1344,10 @@ impl Game {
             }
             Effect::Coins(c) => {
                 self.character.earn(*c);
-                s.rpg.hud.push(&format!("+{c} coins"), theme::COL_COIN);
+                s.rpg.hud.push(
+                    &format!("+{}", crate::logic::econ::coins(*c)),
+                    theme::COL_COIN,
+                );
                 audio::play(crate::logic::audio::ev::COIN);
             }
             Effect::Pay(c) => {
@@ -1561,12 +1596,13 @@ fn tracked_view(
     cat: &QuestCatalog,
     q: &QuestSave,
     dry: &std::collections::BTreeSet<String>,
+    held: crate::logic::quests::text::Held,
 ) -> Option<Tracked> {
     let id = q.tracked.clone().or_else(|| q.pick_tracked(cat))?;
     let def = cat.quest(&id)?;
     let p = q.active.get(&id)?;
     let step = def.steps.get(p.step)?;
-    let mut lines: Vec<(String, bool, bool)> = step_lines(def, p)
+    let mut lines: Vec<(String, bool, bool)> = step_lines(def, p, held)
         .into_iter()
         .map(|(t, d, o)| (fill_keys(&t, &crate::nodes::prefs::key_label), d, o))
         .collect();
