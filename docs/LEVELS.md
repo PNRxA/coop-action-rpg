@@ -144,7 +144,7 @@ and the rest what light is worth. A player is always taken to be alone. What a l
 | its span | at the usual 8 s: 32 tiles of ledge without gaps, 24 with gaps; about 3 tiles more for each second of burn | `lamp_spans` |
 | shaft with a period | open 5 s or more, shut 2 s or more | parser |
 | sweeping shaft | at most 44 px/s: `period` >= 4 + 0.73 x tiles of way; wide enough that 3 tiles stay firm beside what crumbles behind it (8 tiles do at any speed) | parser |
-| where a sweeping shaft lets one off | nobody's home within 5 tiles of the edge: they would push one back into the gap as the light goes | `cargo test -p coop-sim daylight` |
+| where a sweeping shaft lets one off | nobody's home within 5 tiles of the edge, and no castor's anywhere on the far shore: they would push one back into the gap as the light goes | `cargo test -p coop-sim daylight` |
 | between ledges | 3 tiles up, 4 across (a full jump is 3 and 5) | `reach` |
 
 - **Under every span a floor** with a way back up to both sides: planks 3 tiles apart, two tiles of the pit left open. Nobody

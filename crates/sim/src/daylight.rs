@@ -989,7 +989,8 @@ mod tests {
     }
 
     /// A light that walks sets one down where it ends, and is gone in a moment: nobody lives right there, who
-    /// would only push one back into the gap.
+    /// would only push one back into the gap. And what charges lives nowhere on that shore: it comes to the edge
+    /// just as one does. (The way on goes to the right. On the near side one can wait until they are beaten.)
     #[test]
     fn nobody_lives_where_a_walking_light_lets_one_off() {
         const ROOM: i32 = 5;
@@ -1004,8 +1005,15 @@ mod tests {
                     for o in &z.objects {
                         let off = (o.cell.0 - x) * side;
                         let near = o.cell.1 == y - 1 && (1..=ROOM).contains(&off);
-                        let foe = matches!(o.kind, ObjKind::Enemy(_));
-                        assert!(!(near && foe), "{}: {} at {:?}", z.id, o.id, o.cell);
+                        let ObjKind::Enemy(e) = &o.kind else {
+                            continue;
+                        };
+                        let shore = side == 1
+                            && o.cell.1 == y - 1
+                            && off > 0
+                            && (1..=off).all(|k| z.solid(x + k, y));
+                        let charges = shore && e.kind == "castor";
+                        assert!(!(near || charges), "{}: {} at {:?}", z.id, o.id, o.cell);
                     }
                 }
             }
