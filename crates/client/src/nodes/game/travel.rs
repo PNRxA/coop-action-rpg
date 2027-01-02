@@ -2732,6 +2732,9 @@ impl Game {
                 l.bodies.push((e.feet(), V2::ZERO));
                 let room = body.size.x.max(body.size.y) * 0.5 + 32.0;
                 let half = body.size * 0.5;
+                // (The place of its "!", before there is one: a shape in front takes its time to go.)
+                let [x, y] = b.warn_at();
+                l.seen.push(e.feet() + V2::new(x, y - 16.0));
                 l.clear.push(if b.def.flies() {
                     Clear::aloft(body.pos + half, half, room)
                 } else {
