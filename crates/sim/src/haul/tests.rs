@@ -120,9 +120,8 @@ fn play(seed: u32, n: usize, mut party: Party, secs: f32) -> (Run, Road, f32) {
         }
         foes.retain(|f| f.1 > 0.0);
         let mut ones = Vec::new();
-        for i in 0..n {
+        for (i, h) in party.at.iter_mut().enumerate() {
             let who = PlayerId(i as u32 + 1);
-            let h = &mut party.at[i];
             let Chore { at: want, act } = chore(&run.s, &road, who, h.0, i, n);
             let far = (want - h.0).length();
             // (A hundred px a second, as the crow flies; climbing takes longer.)

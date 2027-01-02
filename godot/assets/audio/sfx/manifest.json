@@ -5602,6 +5602,78 @@
    "loop": false,
    "event": "poise_settle",
    "made_from": "other takes, by tools/audiogen/build_afterlit.py"
+  },
+  {
+   "name": "haul_rolls_loop",
+   "path": "res://assets/audio/sfx/player/haul_rolls_loop.wav",
+   "category": "player",
+   "duration_s": 6.0,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": true,
+   "event": "haul_rolls",
+   "prompt": "A heavy old wooden hand cart rolling slowly over stone, iron-rimmed wheels grinding softly, a rhythmic wooden axle creak, close, steady, no footsteps, seamless loop",
+   "requested_duration_s": 6.0,
+   "prompt_influence": 0.55
+  },
+  {
+   "name": "haul_pour",
+   "path": "res://assets/audio/sfx/world/haul_pour.wav",
+   "category": "world",
+   "duration_s": 1.128,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "haul_pour",
+   "prompt": "Oil poured from a small metal can into a brass lamp, thick glugging, then the flame catches with a soft whoomp",
+   "requested_duration_s": 1.6,
+   "prompt_influence": 0.6
+  },
+  {
+   "name": "haul_plank",
+   "path": "res://assets/audio/sfx/world/haul_plank.wav",
+   "category": "world",
+   "duration_s": 0.808,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "haul_plank",
+   "prompt": "One heavy oak plank dropped flat across stone edges, a solid wooden clap with a short bounce",
+   "requested_duration_s": 1.0,
+   "prompt_influence": 0.6
+  },
+  {
+   "name": "haul_shutter",
+   "path": "res://assets/audio/sfx/world/haul_shutter.wav",
+   "category": "world",
+   "duration_s": 0.963,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "haul_shutter",
+   "prompt": "Wooden louvre shutters cranked closed, quick wooden clatter of slats ending in a firm clack",
+   "requested_duration_s": 1.3,
+   "prompt_influence": 0.6
+  },
+  {
+   "name": "haul_dark",
+   "path": "res://assets/audio/sfx/world/haul_dark.wav",
+   "category": "world",
+   "duration_s": 2.399,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "haul_dark",
+   "prompt": "A candle wick guttering and hissing out, then a slow low breath of cold air drawn in close by",
+   "requested_duration_s": 2.6,
+   "prompt_influence": 0.5
+  },
+  {
+   "name": "haul_spill",
+   "path": "res://assets/audio/sfx/world/haul_spill.wav",
+   "category": "world",
+   "duration_s": 1.76,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "haul_spill",
+   "prompt": "A heavy wooden cart slams into a bumper, timber crash, a bell jolts once, liquid splashes on stone",
+   "requested_duration_s": 1.8,
+   "prompt_influence": 0.6
   }
  ]
 }

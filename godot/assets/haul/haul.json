@@ -43,12 +43,12 @@
   "cage": {
    "file": "res://assets/haul/cage.png",
    "cell": [
-    108,
-    21
+    140,
+    26
    ],
    "anchor": [
-    54,
-    3
+    70,
+    5
    ],
    "frames": 1,
    "cols": 1,
@@ -405,12 +405,12 @@
   "winch": {
    "file": "res://assets/haul/winch.png",
    "cell": [
-    44,
-    45
+    49,
+    50
    ],
    "anchor": [
-    19,
-    44
+    24,
+    48
    ],
    "frames": 6,
    "cols": 2,

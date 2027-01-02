@@ -2762,6 +2762,43 @@
    "influence": 0.45,
    "loop": true,
    "text": "One soft sustained glass harmonica chord held without any new notes, low and warm, very far away in a cave, slow gentle shimmer, seamless background loop"
+  },
+  "player/haul_rolls_loop": {
+   "event": "haul_rolls",
+   "duration": 6.0,
+   "influence": 0.55,
+   "loop": true,
+   "text": "A heavy old wooden hand cart rolling slowly over stone, iron-rimmed wheels grinding softly, a rhythmic wooden axle creak, close, steady, no footsteps, seamless loop"
+  },
+  "world/haul_pour": {
+   "event": "haul_pour",
+   "duration": 1.6,
+   "influence": 0.6,
+   "text": "Oil poured from a small metal can into a brass lamp, thick glugging, then the flame catches with a soft whoomp"
+  },
+  "world/haul_plank": {
+   "event": "haul_plank",
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "One heavy oak plank dropped flat across stone edges, a solid wooden clap with a short bounce"
+  },
+  "world/haul_shutter": {
+   "event": "haul_shutter",
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Wooden louvre shutters cranked closed, quick wooden clatter of slats ending in a firm clack"
+  },
+  "world/haul_dark": {
+   "event": "haul_dark",
+   "duration": 2.6,
+   "influence": 0.5,
+   "text": "A candle wick guttering and hissing out, then a slow low breath of cold air drawn in close by"
+  },
+  "world/haul_spill": {
+   "event": "haul_spill",
+   "duration": 1.8,
+   "influence": 0.6,
+   "text": "A heavy wooden cart slams into a bumper, timber crash, a bell jolts once, liquid splashes on stone"
   }
  },
  "parts": {

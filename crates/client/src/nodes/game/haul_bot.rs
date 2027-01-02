@@ -3,7 +3,8 @@
 //! `--haul-open[=SEED]`: opens a road (with this seed) as soon as the session stands. `--haul-join`: goes after the first party member
 //! who is on one (`--haul-join=SECS`: that long after they set out). `--haul-wait=N`: nobody pushes before N are here. `--haul-leave=SECS`: this game ends so long into the journey
 //! (`--haul-leave-can`: with a can in hand, from then on). `--haul-go=SECS`: walks out to Hob instead. `--haul-idle`: does nothing at all.
-//! `--haul-quit`: ends after the results. `--haul-shots=DIR`: pictures. `--haul-level=N`: a character of that level, far enough.
+//! `--haul-quit`: ends after the results. `--haul-shots=DIR`: a picture of every place; `--haul-film=PLACE:SECS`: twelve a second of this one
+//! (`start`, `hoist`...) for so long instead. `--haul-level=N`: a character of that level, far enough.
 
 use coop_protocol::PlayerId;
 use coop_sim::haul::run::{Load, Stage};
@@ -30,6 +31,10 @@ pub(in crate::nodes) struct HaulBot {
     shot: Vec<Kind>,
     /// A picture that is due, and how many more frames are drawn before it.
     due: Option<(String, u8)>,
+    film: Option<(String, f32)>,
+    /// Seconds of it so far.
+    filmed: f32,
+    frame: u32,
     t: f32,
     joined_t: f32,
     done_t: f32,
@@ -60,6 +65,10 @@ impl HaulBot {
             idle: arg("--haul-idle").is_some(),
             quit: arg("--haul-quit").is_some(),
             shots: arg("--haul-shots"),
+            film: arg("--haul-film").and_then(|v| {
+                let (place, secs) = v.split_once(':')?;
+                Some((place.to_owned(), secs.parse().ok()?))
+            }),
             ..Default::default()
         }
     }
@@ -164,6 +173,33 @@ impl Game {
                 }
                 s.haul.bot.due = None;
                 server.set_render_loop_enabled(false);
+            }
+            return;
+        }
+        if let Some((place, secs)) = s.haul.bot.film.clone() {
+            let at = (s.haul.road.as_ref()).and_then(|r| coop_sim::haul::run::place(&s.haul.s, r));
+            let on = at.is_some_and(|k| format!("{k:?}").eq_ignore_ascii_case(&place));
+            let on = on && (at != Some(Kind::Hoist) || s.haul.s.lift > 30.0);
+            server.set_render_loop_enabled(on);
+            if !on {
+                return;
+            }
+            let was = (s.haul.bot.filmed * 12.0) as u32;
+            s.haul.bot.filmed += dt;
+            let now = (s.haul.bot.filmed * 12.0) as u32;
+            if now > was && now > 3 {
+                s.haul.bot.frame += 1;
+                let path = format!("{dir}/film_{:04}.png", s.haul.bot.frame);
+                let view = self.base().get_viewport();
+                let img = view
+                    .and_then(|v| v.get_texture())
+                    .and_then(|t| t.get_image());
+                if let Some(img) = img {
+                    img.save_png(path.as_str());
+                }
+            }
+            if s.haul.bot.filmed > secs {
+                self.base().get_tree().quit();
             }
             return;
         }

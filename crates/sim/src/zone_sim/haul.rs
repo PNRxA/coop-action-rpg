@@ -55,7 +55,7 @@ impl ZoneSim {
             From::Going { kept, .. } => (kept.haul.clone(), kept.haul.is_none()),
         };
         self.stale = over;
-        let seed = self.hits.dice() as u32;
+        let seed = self.hits.dice();
         let run = match snap {
             Some(s) => Run::from(s, &road, seed),
             None => Run::new(&road, seed),

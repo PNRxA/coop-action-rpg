@@ -283,21 +283,22 @@ def jamb():
 
 
 def cage(f=0):
-    """The floor of the hoist: 100 px of oak on two beams, with low rails. Anchor: the middle of its top."""
-    s = K.Spr(112, 40)
+    """The floor of the hoist: 124 px of oak on two beams, a chain shoe at either end. Anchor: the middle of its top."""
+    s = K.Spr(144, 40)
     top = 14
-    for y, t in ((top + 6, (0, 1, 2)),):
-        m = s.poly([(8, y), (103, y), (98, y + 7), (13, y + 7)])
-        s.solid(m, OAK, tones=t, radius=4)
-    m = s.rect(4, top, 107, top + 5)
+    m = s.poly([(10, top + 6), (133, top + 6), (126, top + 14), (17, top + 14)])
+    s.solid(m, OAK, tones=(0, 1, 2), radius=4)
+    m = s.rect(8, top, 135, top + 6)
     s.solid(m, OAK, tones=(1, 2, 3, 4), radius=3, cuts=(0.2, 0.5, 0.84))
-    for x in range(14, 104, 13):
-        s.put(s.rect(x, top, x, top + 5), OAK[1])
-    for x in (4, 103):
-        m = s.rect(x, top - 1, x + 4, top + 7)
+    for x in range(20, 130, 14):
+        s.put(s.rect(x, top, x, top + 6), OAK[1])
+        s.put(s.px((x - 3, top + 2), (x + 3, top + 2)), RUST[4])
+    for x in (4, 133):
+        m = s.rect(x, top - 3, x + 6, top + 9)
         s.solid(m, RUST, tones=(1, 2, 3, 4), radius=3)
-    for x in (30, 78):                          # shoes that run on the chains
-        m = s.rect(x, top + 7, x + 5, top + 15)
+        s.put(s.rect(x + 2, top - 1, x + 4, top + 1), INK)
+    for x in (40, 97):
+        m = s.rect(x, top + 8, x + 6, top + 18)
         s.solid(m, RUST, tones=(1, 2, 3), radius=3)
     return s
 
@@ -420,7 +421,7 @@ FRAMES = {
     "waylamp": (lambda: [("dead", waylamp())] + [(f"lit_{f}", waylamp(1, f)) for f in range(3)], (14, 65)),
     "grille": (lambda: [("grille", grille())], (18, 94)),
     "jamb": (lambda: [("jamb", jamb())], (12, 114)),
-    "cage": (lambda: [("cage", cage())], (56, 14)),
+    "cage": (lambda: [("cage", cage())], (72, 14)),
     "chain": (lambda: [("chain", chain())], (4, 0)),
     "end_lamp": (lambda: [("dead", end_lamp())] + [(f"lit_{f}", end_lamp(1, f)) for f in range(3)], (38, 153)),
     "wisp": (lambda: [(f"{k}_{f}", wisp(k, f)) for k in range(3) for f in range(4)], (2, 22)),

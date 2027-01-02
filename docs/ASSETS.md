@@ -441,6 +441,13 @@ The arm is set backwards: wrist, forearm (nearest drawn angle), elbow, upper arm
 Heights and widths belong to `crates/sim/src/giant/pose.rs`: change both. `verify.py` holds all of it under 20 MB of textures.
 Its props (`low_lamp`, `landing_winch`, `landing_bell`, `low_line`, `lost_lantern`) are in `props.json`; `ui/giant_marks.png` has two 16x16 signs, its hand and a lost lantern.
 
+## The Dead Mile (`assets/haul/`, `tools/artgen/haul_art.py`)
+
+Patience, the lamp cart ([LAMP_CART.md](LAMP_CART.md)), is put together like the giant: far wheels, body (`rest`, `strain`, `nod`: she tips), near wheels (four frames from one
+spoke to the next, by the way rolled), lamp (`out`, `low`, `good`, `bright`, three frames each), bell. The drawings are `redraw/haul_cart.py`; what stands along the road, the cage of the hoist, the
+lamp at Mile's End and the hands of the dark are `redraw/haul_props.py`. `haul/haul.json` has the `pieces` in the giant's format, and `points`: wheels, bell, lamp and flame, from the road between her
+wheels. `shaders/haul_dark.gdshader` is the dark itself, its edge where the rule has it (`coop_sim::haul::lights`).
+
 ## Tiles (original suggestion)
 
 - `tiles/` 16×16 tilesets for Godot `TileMapLayer` with terrain autotiling (47-tile blob or

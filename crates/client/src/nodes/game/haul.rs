@@ -48,7 +48,7 @@ const LAMP: usize = 300;
 const LYING_AT: usize = 400;
 
 /// The cage hangs at least so high before anybody climbs after it (px).
-const UP_THERE: f32 = 36.0;
+const UP_THERE: f32 = 20.0;
 
 /// Choices in its menus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,6 +110,9 @@ struct Was {
     stop: u8,
     lamp: Lamp,
     lamps: u32,
+    /// Planks laid, shutters to.
+    planks: u8,
+    shut: usize,
     oil: f32,
     v: f32,
     home: usize,
@@ -589,6 +592,14 @@ impl Game {
         s.haul.hold_t = RETRY;
         match hold {
             Some(Hold::Work(n)) => {
+                // (At the cage's winch one stands on the cage, not on the ground it has just left.)
+                let r = s.haul.road.clone();
+                let on = r.filter(|r| r.works[n].kind == WorkKind::Cage);
+                if let Some(at) = on.and_then(|r| r.work_at(n, &s.haul.s))
+                    && s.player.bind().feet().y > at.y + 2.0
+                {
+                    s.player.bind_mut().teleport(at - V2::new(0.0, 1.0));
+                }
                 Self::cosmetic_craft_pose(s);
                 self.haul_request(s, Act::Turn, n as u32);
             }
@@ -718,7 +729,7 @@ impl Game {
         let was = h.wick;
         h.wick = (h.wick - dt / slow).max(0.0);
         if was > 3.0 && h.wick <= 3.0 {
-            audio::play_untold(ev::UI_LOCKED, Some(feet));
+            audio::play_at(ev::HAUL_DARK, feet);
         }
         if h.wick > 0.0 || crate::nodes::prefs::hazards() <= 0.0 {
             return;
@@ -919,11 +930,18 @@ impl Game {
         let home = (r.works.iter().zip(&now.works))
             .filter(|(w, v)| w.kind == WorkKind::Winch && **v >= 100)
             .count();
+        let shut = (r.works.iter().zip(&now.works))
+            .filter(|(w, v)| w.kind == WorkKind::Shutter && **v > 0)
+            .count();
+        let stop = r.stops.get(usize::from(now.stop));
+        let hole = stop.is_some_and(|st| st.what == What::Planks);
         let new = Was {
             stage: Stage::from_num(now.stage),
             stop: now.stop,
             lamp,
             lamps: now.lamps,
+            planks: if hole { now.count } else { 0 },
+            shut,
             oil: now.oil,
             v: now.v,
             home,
@@ -967,11 +985,17 @@ impl Game {
             audio::play_at("fathom_winch_home", cart);
         }
         if new.oil > was.oil + 4.0 && new.stage == Stage::Rolls && !Self::haul_rests(s) {
-            audio::play_at(ev::TRIAL_LANTERN, cart);
+            audio::play_at(ev::HAUL_POUR, cart);
         }
         if new.lamps & !was.lamps != 0 {
             audio::play_at(ev::TRIAL_LANTERN, s.player.bind().feet());
             s.toast("A waylamp burns. It stays lit, and nobody is in the dark beside it");
+        }
+        if new.planks > was.planks {
+            audio::play_at(ev::HAUL_PLANK, s.player.bind().feet());
+        }
+        if new.shut > was.shut {
+            audio::play_at(ev::HAUL_SHUTTER, s.player.bind().feet());
         }
         if new.home > was.home {
             audio::play_at("fathom_winch_home", s.player.bind().feet());
@@ -994,7 +1018,7 @@ impl Game {
             s.toast("It is getting cold round the cart. Oil, quickly");
         }
         if was.v > 40.0 && new.v < 10.0 && was.stop == new.stop {
-            audio::play_at("fathom_slap", cart);
+            audio::play_at(ev::HAUL_SPILL, cart);
             s.combat.camera.bind_mut().add_trauma(0.45);
             if new.oil + 8.0 < was.oil {
                 s.toast("She hit the bottom and spilled oil. Two hands hold her back");

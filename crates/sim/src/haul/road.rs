@@ -723,9 +723,9 @@ impl Road {
 }
 
 /// Half the cage's floor, how far past its middle the cart is still over it, and where its winches stand (px).
-pub const CAGE: f32 = 48.0;
+pub const CAGE: f32 = 62.0;
 const CAGE_OUT: f32 = 8.5 * TILE;
-const CAGE_WINCH: f32 = 38.0;
+const CAGE_WINCH: f32 = 54.0;
 
 /// Chars for the legend: free ones, one for each number (from 0 on foes on foot, then those in the air, then the signs).
 const AIR: usize = 100;

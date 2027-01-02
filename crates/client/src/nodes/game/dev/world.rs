@@ -73,6 +73,12 @@ pub(super) const COMMANDS: &[Command] = &[
             .more("call: it is on its way; now: it is here; next: what holds in this part comes undone; flare: the Low Lamp flares; out: the lamp goes out. (To go there: tp lowest_landing.)")
             .examples(&["giant now", "giant next"]),
     ),
+    Command::zone(
+        Spec::new("haul", Section::World, "The lamp cart, on the Dead Mile")
+            .args(&[req("what", Kind::Text), opt("value", Kind::Text)])
+            .more("A number: on to that stop of the road, with a full lamp; oil <0-100>; hurry <times>: everything on the road goes so much faster. (To go there: Hob Tallow, Cinderworks Gate.)")
+            .examples(&["haul 5", "haul oil 10"]),
+    ),
     Command::session(
         Spec::new("freeze", Section::World, "Enemies stand still, or move again")
             .args(&[opt("on", Kind::OnOff)])

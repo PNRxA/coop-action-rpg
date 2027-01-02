@@ -210,6 +210,13 @@ pub mod ev {
     pub const TRIAL_LOCK: &str = "trial_lock";
     pub const TRIAL_TETHER_SNAP: &str = "trial_tether_snap";
     pub const TRIAL_LANTERN: &str = "trial_lantern";
+    // The Dead Mile (docs/LAMP_CART.md). `HAUL_ROLLS` loops.
+    pub const HAUL_ROLLS: &str = "haul_rolls";
+    pub const HAUL_POUR: &str = "haul_pour";
+    pub const HAUL_PLANK: &str = "haul_plank";
+    pub const HAUL_SHUTTER: &str = "haul_shutter";
+    pub const HAUL_DARK: &str = "haul_dark";
+    pub const HAUL_SPILL: &str = "haul_spill";
     // Old Fathom and its ravels (docs/OLD_FATHOM.md). `FATHOM_WINCH` loops.
     pub const FATHOM_HORN: &str = "fathom_horn";
     pub const FATHOM_RISE: &str = "fathom_rise";
@@ -569,6 +576,20 @@ fn base_mix(event: &str, category: &str) -> EventMix {
             max_distance: FATHOM_EARSHOT,
             ..EventMix::sfx(-5.0, 4, 0.04)
         },
+        // It goes on for ten minutes: under everything else.
+        ev::HAUL_ROLLS => EventMix {
+            pitch_jitter: 0.0,
+            volume_jitter_db: 0.0,
+            ..EventMix::sfx(-13.0, 1, 0.0)
+        },
+        ev::HAUL_POUR | ev::HAUL_PLANK | ev::HAUL_SHUTTER => EventMix::sfx(-5.0, 2, 0.1),
+        // (One's own wick: a cue to act on.)
+        ev::HAUL_DARK => EventMix {
+            pitch_jitter: 0.0,
+            volume_jitter_db: 0.0,
+            ..EventMix::sfx(-5.0, 1, 1.0)
+        },
+        ev::HAUL_SPILL => EventMix::sfx(-3.0, 1, 0.5),
         ev::FATHOM_WINCH => EventMix {
             pitch_jitter: 0.0,
             volume_jitter_db: 0.0,
@@ -1344,6 +1365,12 @@ mod tests {
             ev::FATHOM_HAUL,
             ev::FATHOM_WINCH,
             ev::FATHOM_WINCH_HOME,
+            ev::HAUL_ROLLS,
+            ev::HAUL_POUR,
+            ev::HAUL_PLANK,
+            ev::HAUL_SHUTTER,
+            ev::HAUL_DARK,
+            ev::HAUL_SPILL,
             ev::FATHOM_FLARE,
             ev::FATHOM_LAMP_LOW,
             ev::FATHOM_CONTENT,
@@ -1411,6 +1438,7 @@ mod tests {
         assert!(bank.get(ev::SLING_WHIRL).unwrap().looping);
         assert!(bank.get(ev::WISP_HUM).unwrap().looping);
         assert!(bank.get(ev::FATHOM_WINCH).unwrap().looping);
+        assert!(bank.get(ev::HAUL_ROLLS).unwrap().looping);
         assert!(bank.get(ev::AMBIENCE_CAVE).unwrap().looping);
         assert_eq!(bank.get(ev::AMBIENCE_CAVE).unwrap().mix.bus, Bus::Ambience);
         let music = include_str!("../../../../godot/assets/audio/music/manifest.json");

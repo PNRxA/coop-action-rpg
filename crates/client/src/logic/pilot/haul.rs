@@ -68,14 +68,14 @@ pub fn order(r: &RoadView, v: &View, m: &mut Memory) -> Does {
     let carries = carried_by(r.s, r.me).is_some();
     if hoist && let Some(c) = r.road.cage(r.s) {
         let d = v.feet - c;
-        if d.x.abs() < 60.0 && d.y.abs() < 40.0 {
+        if d.x.abs() < 70.0 && d.y > -40.0 && d.y < 14.0 {
             return Does::Keys(on_the_cage(r, v, m, c));
         }
     }
     if hoist
-        && r.s.lift > 40.0
+        && r.s.lift > 24.0
         && let (Some(c), Some(foot)) = (r.road.cage(r.s), r.road.chain())
-        && v.feet.y > c.y + 30.0
+        && v.feet.y > c.y + 18.0
     {
         // Fallen off: after her, up the chain.
         return Does::Order(Order {
@@ -151,7 +151,7 @@ fn on_the_cage(r: &RoadView, v: &View, m: &mut Memory, cage: V2) -> Keys {
         .iter()
         .filter(|f| f.alive && !f.untouchable)
         .filter(|f| {
-            (f.center.x - cage.x).abs() < 86.0 && (f.center.y - v.feet.y + 14.0).abs() < 46.0
+            (f.center.x - cage.x).abs() < 100.0 && (f.center.y - v.feet.y + 14.0).abs() < 46.0
         })
         .min_by(|a, b| {
             let far = |f: &Foe| (f.center - v.feet).length();
@@ -165,7 +165,7 @@ fn on_the_cage(r: &RoadView, v: &View, m: &mut Memory, cage: V2) -> Keys {
         let dx = f.center.x - v.feet.x;
         if dx.abs() > v.reach * 0.8 {
             // (Not off the edge for it.)
-            walk(&mut k, (v.feet.x + dx).clamp(cage.x - 40.0, cage.x + 40.0));
+            walk(&mut k, (v.feet.x + dx).clamp(cage.x - 54.0, cage.x + 54.0));
         } else if f32::from(v.facing) * dx < 0.0 {
             walk(&mut k, v.feet.x + dx.signum() * 8.0);
         }

@@ -868,7 +868,7 @@ impl Run {
             } else {
                 i % 3 == 1
             };
-            let side = if (i + (self.dice & 1) as usize) % 2 == 0 {
+            let side = if (i + (self.dice & 1) as usize).is_multiple_of(2) {
                 1.0
             } else {
                 -1.0
