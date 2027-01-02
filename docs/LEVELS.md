@@ -326,7 +326,13 @@ Wreckers' Row (130,31). Stretches under 100 tiles are left out:
 | Riggers' Rest, Upside Row, Slack Lines | - | 186 / 7 |
 | Slack Lines, Long Plumb | - | 227 / 11 |
 | Long Plumb, Great Balance | - | 176 / 13 |
-@REST@
+| Great Balance, the far door, half-way up the Long Rope | - | 294 / 6 |
+| Long Rope to the Landing | - | 190 / 4 |
+| The Landing, Whisk in the Covered Rooms and back | - | 267 / 2 |
+| The Landing, Covered Rooms, Rafter Walk | - | 245 / 6 |
+| The Rafter Walk's lamps and back | - | 213 / 4 |
+| Rafter Walk, Clock Case (up to the dial) | - | 304 / 8 |
+| Clock Case, Last Shutter | - | 182 / 9 |
 
 Side zones, which no main quest needs:
 
@@ -336,7 +342,7 @@ Side zones, which no main quest needs:
 | Prism Chimney, Echoing Pools, Geode Hollow | 137 / 9 | same |
 | Lantern Quay, Tidelocks, Wreckers' Row, Pearl Cellar, back up, Bell Deeps | 558 / 18 | 162 / 5 + 396 / 13 |
 | Slack Lines, the Assay and back | - | 366 / 4 |
-@SIDE@
+| Rafter Walk, the Lumber Room and back | - | 434 / 6 |
 
 (The Pearl Cellar, Assay and Lumber Room trips are optional and stay long. The Ember
 Vault and the Hushed Reliquary are on the main quests, so they are in the first table. The Ivy
@@ -401,7 +407,11 @@ ways and says how far each level floor is from them.
 | The Slack Lines (62) | The Linewalker | (9,51) | the practice cellar, west | 26 | 351 |
 | The Assay (63) | The Assayer | (45,33) | the hall itself | 51 | its own room |
 | The Long Plumb (64) | Deadweight | (56,14) | the winding room off the first shaft | 21 | 325 |
-@MINI@
+| The Long Rope (67) | Old Bellpull | (26,19) | the top floor, at the end of its own rope | 59 | 174 |
+| The Covered Rooms (69) | The Good Chair | (77,65) | the parlour under the rooms | 37 | 113 |
+| The Rafter Walk (70) | The Lodger | (134,12) | a nest over the east beams | 23 | 246 |
+| The Lumber Room (71) | The Tallboy | (50,33) | the room itself, at the far end | 68 | 471 |
+| The Clock Case (72) | Half-Past | (76,109) | under the works, where the pendulum hangs | 37 | 456 |
 
 (The Ferrymaster and the Assayer are the ordinary foes of rooms made for them.)
 

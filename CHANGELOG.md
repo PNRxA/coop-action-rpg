@@ -6,6 +6,10 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 
 ## Unreleased
 
+- **The Eaves, a seventh region**: the Underways hang, so they hang from something. Go through the Great Balance's far door and up, into a bright, dusty loft over everything, where **light can hold you**: dust gathers into ledges where daylight falls, and old lamps wake when you come near. Seven zones, six new foes, five mini-bosses, three rare ones, and the Caretaker.
+- **The story goes on** for whoever has finished the sixth act. There is dust on every lamp in Lanternrest, and somebody is drawing a sheet over the world. Talk to Wick. Two new people, seven main quests and six side quests.
+- **Daybright**, a new tier of arms and armour, eight relics, two sets of looks, two companions, two furnishings, new things to gather, cook, brew and throw.
+- **Five more deeds**, and new last steps for those that count acts, bosses, places, mini-bosses and fish. What you had finished stays finished.
 - **A new kind of weapon always shows**: a look picked for your blade no longer covers the bow, staff or maul you take in hand next. It is back when you hold a blade again.
 
 ## 0.5.2
@@ -26,9 +30,6 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 
 - **Everyone needs this version to play together**: games and servers of 0.4.0 and 0.4.1 can't join it, nor it them. Update dedicated servers as well. Your characters and worlds stay.
 - **Old Fathom**: a giant fifteen times your height, to be met with friends (up to thirty) or alone. It comes up to the Lowest Landing every two hours, or whenever you send a light down the line: climb its sleeves, turn the winches, keep the lamp burning until it lets go. It gives back a title, looks, a companion, two named pieces and more, one with each day's first win.
-- **The story goes on**: a seventh act for whoever has finished the sixth. There is dust on every lamp in Lanternrest, and somebody is drawing a sheet over the world. Talk to Wick.
-- **In the Eaves**: two new people, seven main quests and six side quests, for a title, a dye, a companion and a little more daylight than there was.
-- **Five more deeds**, and new last steps for those that count acts, bosses, places and fish. What you had finished stays finished.
 
 ## 0.4.1
 

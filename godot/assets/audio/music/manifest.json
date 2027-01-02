@@ -189,12 +189,14 @@
    "name": "exploration_eaves",
    "path": "res://assets/audio/music/exploration_eaves.ogg",
    "format": "ogg vorbis stereo 44.1kHz, -16 LUFS",
-   "duration_s": 103.9,
+   "duration_s": 65.0,
    "use": "Exploration BGM for the Eaves, the loft over the world (loop)",
-   "made_by": "tools/audiogen/eaves_theme.py: composed and synthesised in code; no service involved",
-   "suggested_loop_end_s": 101.45,
-   "loop_start_s": 5.4,
-   "loop_note": "One whole round of 28 bars at 70 beats a minute, so the crossfade lays equal bars on each other. Measured, not listened to."
+   "suggested_loop_end_s": 63.12,
+   "loop_start_s": 6.28,
+   "loop_note": "18 bars of four at 76 beats a minute (56.84 s, by self-similarity), so the crossfade joins equal bars. One of three takes, chosen by measurement: the brightest, in C major as asked, an even level. Not listened to.",
+   "prompt": "Original instrumental video game exploration theme for a huge, quiet loft above the whole world: walnut beams as wide as streets, furniture asleep under linen sheets, shafts of morning sun full of turning dust. Bright, airy, curious and kind, a little wistful, never sad. Nylon guitar arpeggios and a toy piano melody, a breathy wooden flute answering, soft marimba, warm strings swelling slowly, a faint wooden tick for a pulse, light retro synth undertone. Around 76 BPM in four. Warm major key with gentle borrowed chords, one long singable melody that keeps developing, plenty of air between the notes, full arrangement from the first second, steady mood throughout with no intro and no ending so it can loop. No vocals, no big drums, no church bells.",
+   "model": "music_v1",
+   "force_instrumental": true
   },
   {
    "name": "boss_caretaker",

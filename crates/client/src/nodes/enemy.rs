@@ -460,6 +460,15 @@ impl EnemyNode {
         if def.is_boss() || def.archetype == Archetype::Champion {
             mat.set_shader_parameter("keep_lines", &1.0f32.to_variant());
         }
+        // Linen that stands in daylight and lamplight all the time: it takes less of both, or its
+        // folds are gone.
+        if let Some(share) = match def.key.as_str() {
+            "caretaker" => Some(0.4f32),
+            "swathe" => Some(0.6),
+            _ => None,
+        } {
+            mat.set_shader_parameter("lamp_share", &share.to_variant());
+        }
         visual.set_material(&mat);
         inherit_material(&visual.clone().upcast());
         // Glow overlays (eyes, cores, rims) are emissive: they stay bright in the dark.

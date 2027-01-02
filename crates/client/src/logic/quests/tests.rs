@@ -1028,6 +1028,7 @@ fn content_size() {
     let cat = quests();
     assert!(cat.npcs.len() >= 8, "at least 8 NPCs");
     let main = cat.main_chain();
+    // (Seven acts: 44. At six it was 37, and the limit 40.)
     assert!(
         (12..=50).contains(&main.len()),
         "main chain 12-50 ({})",

@@ -6,7 +6,7 @@
 zone rafter_walk
 name The Rafter Walk
 biome eaves
-map -844 -250
+map -784 -250
 seed 70
 exit 1 covered_rooms 2
 exit 2 clock_case 1

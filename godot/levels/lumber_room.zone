@@ -4,7 +4,7 @@
 zone lumber_room
 name The Lumber Room
 biome eaves
-map -812 -166
+map -698 -166
 seed 71
 exit 1 rafter_walk 3
 legend d dust

@@ -12,8 +12,7 @@
   Don't run `process.sh` on these either.
 - `build_eaves.py [names...]` — the same for everything of the Eaves (act 7: lights, foes, the Caretaker, mini-bosses, rare foes,
   wooden footsteps, `ambience_eaves_loop`), and writes their manifest entries. Don't run `process.sh` on these either.
-- `eaves_theme.py` — composes and plays the Eaves' theme `exploration_eaves.ogg` in code (under a minute), with the strings and the
-  room of `ring_kit.py`; `--stems DIR` as there. No service involved. Its toy piano, saw and clock also play in `build_eaves.py`.
+- `eaves_players.py` — the toy piano, saw and clock that play in `build_eaves.py`, synthesised.
 - `music_prompts.json`, `music.py <name>`, `process_music.sh` — same for music (`/v1/music`, music_v1, instrumental) into `godot/assets/audio/music/` (-16 LUFS OGG).
 - `measure.py` — objective checks against per-category targets: duration, peak, loudness (LUFS / RMS), leading silence, loop seams (sample jump and level change at the loop point; music as the game loops it: its 0.6 s crossfade from `suggested_loop_end_s` into `loop_start_s`, failing if the level dips more than 4 dB below the track's own dips). `--fix` trims leading silence, crossfades bad loop seams and pulls over-full-scale peaks to -1 dBFS (keeping the format and bit rate). `python3 -m unittest tools/audiogen/test_measure.py` fails on any outlier not listed in `ACCEPTED`.
 - `check.py` — mechanical sanity stats (format, duration, peak/RMS, active fraction, spectral centroid). Not a substitute for listening.
@@ -67,13 +66,15 @@ The Eaves' sounds (act 7) come from fifteen short takes (`parts/eaves_*` in `pro
 stool, castors, pins, a drawer, a bird, buttons, steps, a sigh, a quiet loft; 346 credits with one retake), sounds the game had, and
 synthesis: tin, iron bells, clockwork, dust and the toy piano are made of numbers. Wind-ups rise by a ramp in level and pitch, or by
 ticks that come closer together, until the moment of the blow. `WHEN` in `build_eaves.py`, and `when` in the manifest, say what
-moment each file is for and at which second its blow falls. `keeper_unveil` plays the first four notes of `exploration_eaves`,
-`keeper_death` ends on its D. `ambience_eaves_loop` is a ring from the start: made-up air under a take of a quiet loft, without
+moment each file is for and at which second its blow falls. `keeper_unveil` plays four notes on the toy piano,
+`keeper_death` ends on a D. `ambience_eaves_loop` is a ring from the start: made-up air under a take of a quiet loft, without
 its rumble, and creaks far off. `boss_caretaker` was generated (62 s for 939 credits, about 15 a second); its loop is 56 bars.
+`exploration_eaves` is one of three takes of 72 s (3,273 credits), chosen by measurement: in C major as asked (another had turned to A minor), at
+76 beats a minute by its onsets, with an even level; 18 of its bars are the loop.
 
 Auth: the scripts send no API key. In the Claude Code cloud environment the network proxy injects it.
 Elsewhere the caller must supply an `xi-api-key` header — set `ELEVENLABS_API_KEY` and the scripts send it.
 Never commit a key.
 
-Licensing: all audio here except the playable instruments and the Eaves' theme (our own synthesis) was generated with ElevenLabs on a paid plan (Starter, later Pro), which grants commercial-use rights per ElevenLabs' terms at generation time. Prompts name no existing game, soundtrack or artist.
+Licensing: all audio here except the playable instruments (our own synthesis) was generated with ElevenLabs on a paid plan (Starter, later Pro), which grants commercial-use rights per ElevenLabs' terms at generation time. Prompts name no existing game, soundtrack or artist.
 Generation is non-deterministic: rerunning a name produces a new take, not the same file.

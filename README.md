@@ -12,14 +12,14 @@ any time, with no lobby and no player cap.
 - Instanced loot, fourteen weapon classes (three shoot, three cast), abilities, relics and status effects.
 - A hub town with a merchant, forge, shared stash, daily bounties and a compendium.
 - Seventeen NPCs with dialogue, a 44-quest story in seven acts, side quests, a quest log and a skippable tutorial.
-- Forty zones across six biomes, five bosses, 31 [mini-bosses](docs/MINIBOSSES.md) and rare foes, waypoints, secrets, gusts, updrafts, tides and places where weight comes loose.
+- Forty-seven zones across seven biomes, six bosses, 36 [mini-bosses](docs/MINIBOSSES.md) and rare foes, waypoints, secrets, gusts, updrafts, tides and places where weight comes loose or light bears you.
 - The Sounding: a weekly-seeded endgame dive through remixed rooms with voted modifiers, solo or with friends.
 - Lantern Trials: short co-op challenge rooms (carry a lantern, paired plates, tethered foes) with ranks, a weekly featured trial and a seal shop ([docs/TRIALS.md](docs/TRIALS.md)).
 - Old Fathom: a giant for a group of friends, up to thirty, by the clock or whenever you call it ([docs/OLD_FATHOM.md](docs/OLD_FATHOM.md)).
 - Drop-in co-op through a small server that keeps your world while nobody is online: shared combat, revives, trading, friendly duels, a player market and a shared chest, emotes and chat.
 - Co-op extras: party markers and a ping wheel, travel to a friend, face-to-face trading and timed world events anyone can join.
 - A dressing room with ~290 looks, dye channels, patterns, poses and shareable outfit codes, earned across the game.
-- Twenty-three [companions](docs/COMPANIONS.md) to find, name, dress and grow close to.
+- Twenty-five [companions](docs/COMPANIONS.md) to find, name, dress and grow close to.
 - Six [instruments](docs/INSTRUMENTS.md) you really play, alone or in time with friends, and tunes to collect.
 - Weather underground that comes and goes for a whole world at once, and a photo mode to catch it ([docs/WEATHER_AND_PHOTOS.md](docs/WEATHER_AND_PHOTOS.md)).
 - Every binding can be remapped; keyboard and gamepad are both supported. Display, graphics and accessibility options: [docs/SETTINGS.md](docs/SETTINGS.md).

@@ -213,6 +213,8 @@ fn met(
         // (Whatever else it does until then is another test's.)
         w.until(&mut b, &feet(start), 9.0, |b| b.winding_up() && b.n == a);
         w.shots.clear();
+        // (Nor may it have marched into whoever stood there and was never pushed.)
+        w.pos.x = w.pos.x.min(x - b.size().x / 2.0 - 8.0);
     }
     let (mut h, mut clock) = (Hero::at(x), 0.0);
     while clock < 12.0 && (b.attacking() || !w.shots.is_empty()) {
@@ -317,10 +319,11 @@ fn every_move_of_the_eaves_is_answered() {
             );
             assert!(
                 !met("quarterjack", AttackId::Strike, x, others, |_, b, w, me| {
-                    // Out from under the hammer first, then over the ring.
+                    // Out from under the hammer first (the warning is long enough to get well clear), then
+                    // over the ring.
                     (
-                        if me.x < 56.0 { 1.0 } else { 0.0 },
-                        me.x > 50.0 && hops(b, w, me),
+                        if me.x - w.pos.x < 84.0 { 1.0 } else { 0.0 },
+                        me.x - w.pos.x > 78.0 && hops(b, w, me),
                     )
                 }),
                 "{x}"

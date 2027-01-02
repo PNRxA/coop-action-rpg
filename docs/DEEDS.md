@@ -144,7 +144,7 @@ What is credited from an old save is never sent.
 | 52 | **And Breathe Out** `soughmother` | Defeat the Soughmother. | 1: 100 coins | from the save, also what was before |
 | 53 | **No Such Harbour** `falselight` | Defeat the Falselight. | 1: 120 coins | from the save, also what was before |
 | 54 | **On the Level** `counterpoise` | Defeat the Counterpoise. | 1: 200 coins, friends hear | from the save, also what was before |
-| 55 | **Let Sleeping Things Lie** `sleeping_things` | Wake the big sleepers off the beaten way and beat them. There are thirty-six, and they were asleep. | 1: 30 coins; 10: 120 coins; 31: 400 coins, friends hear; 36: 100 coins, friends hear | from the save, also what was before |
+| 55 | **Let Sleeping Things Lie** `sleeping_things` | Wake the big sleepers off the beaten way and beat them. There are thirty-six, and they were asleep. | 1: 30 coins; 10: 120 coins; 31: 400 coins, friends hear; 36: 90 coins, friends hear | from the save, also what was before |
 | 56 | **Blink and You'd Miss It** `blink` | Catch different rare foes. They look almost like the others, and leave when noticed. | 1: 30 coins; 6: 80 coins; 12: 200 coins | from the save, also what was before |
 | 57 | **Not a Scratch** `not_a_scratch` | Beat one of the big sleepers without being hurt once in the whole fight. | 1: 150 coins, friends hear | in play, from version 0.3 |
 | 58 | **Second Helping** `second_helping` | Defeat each of the six great bosses twice. The first time might have been luck. | 5: Twice for Luck (title); 6: 100 coins | from the save, also what was before |

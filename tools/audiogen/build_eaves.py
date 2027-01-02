@@ -6,7 +6,7 @@ Usage: build_eaves.py [NAME ...]     e.g.  build_eaves.py keeper_sweep   (defaul
 
 Replaces process.sh for these files, with the tools of build_minis.py. BUILD says what is made from
 what: `take` is one of the fifteen takes `raw/parts/eaves_*.mp3` (generate.py), `ship` a sound the game
-already has; tin, iron, clockwork, dust and the toy piano (eaves_theme.py) are synthesised, with fixed
+already has; tin, iron, clockwork, dust and the toy piano (eaves_players.py) are synthesised, with fixed
 seeds. WHEN is the moment each is meant for; it goes into the manifest. A sound that starts with a
 wind-up rises until the second named there.
 
@@ -19,7 +19,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_minis import (ROOT, SFX, SR, band, cut, db, decay, drive, fade_in, fade_out, finish,  # noqa: E402
                          loudness, mix, ramp, raw, ship, speed, throb)
-from eaves_theme import midi, saw, smooth, tick, toy  # noqa: E402
+from eaves_players import midi, saw, smooth, tick, toy  # noqa: E402
 
 MANIFEST = os.path.join(SFX, "manifest.json")
 
