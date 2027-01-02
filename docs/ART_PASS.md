@@ -127,10 +127,10 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | cairnwarden, cairnwarden_gust | 24 frames + 4 fx | **done** | galewell |
 | hushpiper | 25 frames | **done** | galewell |
 | hushmote | 58 frames | **done** | galewell |
-| wicklure | 19 frames | **done** | slackwater |
+| wicklure | 57 frames | **done** | slackwater |
 | ballastback | 27 frames | **done** | slackwater |
 | knelljelly, knelljelly_ring | 22 frames + 5 fx | **done** | slackwater |
-| inkcuttle, inkcuttle_bolt, inkcuttle_cloud | 19 frames + 6 fx | **done** | slackwater |
+| inkcuttle, inkcuttle_bolt, inkcuttle_cloud | 69 frames + 6 fx | **done** | slackwater |
 | oarsman, oarsman_wave | 31 frames + 4 fx | **done** | slackwater |
 | brinechoir, brinechoir_note, brinechoir_puff | 28 frames + 8 fx | **done** | slackwater |
 | ferrymaster, ferrymaster_lamp | 36 frames + 4 fx | **done** | slackwater |

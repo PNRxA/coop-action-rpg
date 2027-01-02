@@ -1998,6 +1998,7 @@ impl EnemyBrain {
             },
             Archetype::Ambusher => match self.mode {
                 Mode::Attack => "snap",
+                Mode::Recover if self.t <= pose::NECK_FOLD => "fold",
                 Mode::Recover => "recover",
                 _ => "disguise",
             },
@@ -2015,6 +2016,7 @@ impl EnemyBrain {
             Archetype::Jetter => match (self.mode, self.n) {
                 (Mode::Attack, AttackId::Jet) => "jet",
                 (Mode::Attack, _) => "spit",
+                (Mode::Recover, _) => "recover",
                 _ => "swim",
             },
             Archetype::Duelist => match (self.mode, self.n) {

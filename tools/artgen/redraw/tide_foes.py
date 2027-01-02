@@ -22,6 +22,7 @@ import raster as R
 import artkit as K
 from painter import Painter
 from palette import hx
+from redraw.foe_kit import mirrored, mix
 
 from . import pixels
 
@@ -81,10 +82,36 @@ class Q(Painter):
     ink = OUT
     seam = hx("260f22")
     keep = (*LIGHT, FOAM, SHELL_R[6], BRASS_R[6])
+    at = (0, 0)        # where (0, 0) of a pose lies in the cell: poses keep their pixels when a cell gets roomier
+
+    def grid(self):
+        X, Y = R.grid(self.w, self.h)
+        return X - self.at[0], Y - self.at[1]
+
+    def _o(self, q):
+        return q[0] + self.at[0], q[1] + self.at[1]
+
+    def ell(self, cx, cy, rx, ry, rot=0.0):
+        return super().ell(*self._o((cx, cy)), rx, ry, rot)
+
+    def cap(self, a, b, r):
+        return super().cap(self._o(a), self._o(b), r)
+
+    def taper(self, a, b, r0, r1):
+        return super().taper(self._o(a), self._o(b), r0, r1)
+
+    def rect(self, x0, y0, x1, y1):
+        return super().rect(*self._o((x0, y0)), *self._o((x1, y1)))
+
+    def line(self, a, b):
+        return super().line(self._o(a), self._o(b))
+
+    def px(self, x, y):
+        return super().px(*self._o((x, y)))
 
     def xf(self, ox, oy, ang=0.0):
         """Local coordinates (u right, v up) of a frame at (ox, oy) leaning `ang` degrees clockwise."""
-        X, Y = R.grid(self.w, self.h)
+        X, Y = self.grid()
         a = math.radians(ang)
         c, s = K.cos(a), K.sin(a)
         dx, dy = X - ox, Y - oy
@@ -125,6 +152,7 @@ class Q(Painter):
 
     def poly(self, pts):
         """raster.polygon, tested only inside the shape's own box (splines have many edges)."""
+        pts = [self._o(q) for q in pts]
         out = R.empty(self.w, self.h)
         xs, ys = [q[0] for q in pts], [q[1] for q in pts]
         x0, x1 = max(0, math.floor(min(xs))), min(self.w, math.ceil(max(xs)) + 1)
@@ -152,7 +180,7 @@ class Q(Painter):
         return self.form(self.blob(up + lo[::-1]), rmp, bias, outline=outline)
 
     def ball_t(self, cx, cy, rx, ry, lx=0.38, ly=-0.72):
-        X, Y = R.grid(self.w, self.h)
+        X, Y = self.grid()
         nx, ny = (X - cx) / rx, (Y - cy) / ry
         return 0.52 + 0.5 * (nx * lx + ny * ly)
 
@@ -165,7 +193,7 @@ class Q(Painter):
     def limb(self, a, b, r0, r1, rmp, **k):
         """A tapered tube lit from above / the front."""
         m = self.taper(a, b, r0, r1)
-        X, Y = R.grid(self.w, self.h)
+        X, Y = self.grid()
         vx, vy = b[0] - a[0], b[1] - a[1]
         ln = math.hypot(vx, vy) or 1.0
         nx, ny = -vy / ln, vx / ln
@@ -238,6 +266,13 @@ class Q(Painter):
                 self.rgba[y, x] = (q >> 16, (q >> 8) & 255, q & 255, 255)
 
 
+def roomy(w, h, ox, oy):
+    """A canvas whose poses are written from (ox, oy) on."""
+    p = Q(w, h)
+    p.at = (ox, oy)
+    return p
+
+
 def _despeck(idx, mask):
     """kit.merge_specks for one-pixel clusters, vectorised."""
     for _ in range(2):
@@ -295,11 +330,13 @@ def shatter(p, src, seeds, t, floor):
         p.rgba[hit] = src[uy, ux][hit]
 
 
-def collapse(src, seeds, ground=True, floor=None, tag="", lights=()):
+def collapse(src, seeds, ground=True, floor=None, tag="", lights=(), times=(0.4, 0.78, 1.0)):
     """The last three frames of a death: breaking, falling, a settled heap with its light gone up."""
     out = []
-    for k, t in enumerate((0.4, 0.78, 1.0)):
-        p = Q(src.w, src.h)
+    seeds = [(*src._o(d[:2]), *d[2:]) for d in seeds]
+    floor = None if floor is None else floor + src.at[1]
+    for k, t in enumerate(times):
+        p = roomy(src.w, src.h, *src.at)
         shatter(p, src.rgba, seeds, t, (src.h - 1) if floor is None else floor)
         out.append(p.done(ground, tag, lights[k], dark=k > 0))
     return out
@@ -396,17 +433,18 @@ LAMP_ROWS = (
 
 def _lamp_stamp(p, rows, flick=0):
     """Rows of the harbour lamp at its place in the cell (foot at x = 18). flick: flame frame."""
+    ox, oy = p.at
     for y in rows:
         for x, ch in enumerate(LAMP_ROWS[y]):
             if ch != ".":
-                p.rgba[y, x + 10] = hx(LAMP_KEY[ch])
+                p.rgba[y + oy, x + 10 + ox] = hx(LAMP_KEY[ch])
     if flick in (1, 3):                              # the flame leans and swells a little
-        room = p.rgba[8:18, 13:23].copy()
+        glass = (slice(8 + oy, 18 + oy), slice(13 + ox, 23 + ox))
+        room = p.rgba[glass].copy()
         lit = np.any([np.all(room == np.array(c, np.uint8), axis=-1) for c in (L_C, L_W, L_M)], axis=0)
         grown = (R.shift(lit, 1 if flick == 1 else -1, 0) | R.shift(lit, 0, -1)) & ~lit
-        glass = np.all(room == np.array(L_D, np.uint8), axis=-1)
-        room[grown & glass] = L_M
-        p.rgba[8:18, 13:23] = room
+        room[grown & np.all(room == np.array(L_D, np.uint8), axis=-1)] = L_M
+        p.rgba[glass] = room
 
 
 def _lantern_jaws(p, h, ang, jaw, fl, hot, eye, f):
@@ -465,33 +503,40 @@ def _lantern_jaws(p, h, ang, jaw, fl, hot, eye, f):
         p.put(p.ell(e[0], e[1], 1.8, 1.6), OUT)
 
 
-def wicklure_still(f):
-    """The disguise: the lamp itself, and its tells."""
-    p = Q(64, 48)
+WICK = (72, 56, 6, 8)      # its cell, and where the old 64x48 one lies in it
+
+
+def wicklure_still(f, peek=None):
+    """The disguise: the lamp itself, and its tells. peek: where an eye looks out from under the hood (px)."""
+    p = roomy(*WICK)
     _lamp_stamp(p, range(48), f)
     p.put(p.rect(10, 47, 12, 47) | p.rect(23, 47, 25, 47), SHELL_R[4])     # toes
     p.put(p.rect(11, 46, 12, 46) | p.rect(23, 46, 24, 46), SHELL_R[5])
-    if f == 2:
-        p.put(p.rect(20, 7, 21, 7), L_C)                              # looks out ...
-    elif f == 3:
-        p.put(p.rect(20, 7, 21, 7), BRASS_R[2])                       # ... and shuts again
+    if peek is not None:
+        x, open_ = peek
+        p.put(p.rect(x, 7, x + 1, 7), L_C if open_ else BRASS_R[2])
     return p.done(True, "wicklure")
 
 
 def wicklure(h=(18, 21), c1=None, c2=None, ang=0.0, jaw=0.0, fl=1.0, hot=0.0, eye="shut", f=0,
-             stretch=0.0, streak=False, light=None, tag="wicklure"):
-    p = Q(64, 48)
+             stretch=0.0, streak=0, light=None, tag="wicklure"):
+    """streak: 1 the head comes round and down, 2 it goes along the floor."""
+    p = roomy(*WICK)
     b = (18.0, 43.0)
     c1 = c1 or (18, 36)
     c2 = c2 or (18, 28)
-    if streak:
-        for y, x0, x1 in ((22, 14, 28), (27, 20, 36), (43, 28, 42)):
+    if streak == 1:
+        for rad, a0, a1 in ((27, -80, -46), (30, -66, -30), (23, -70, -44)):
+            arc = [K.polar(18, 42, rad, a0 + (a1 - a0) * k / 6) for k in range(7)]
+            p.under(np.any([p.line(a, b) for a, b in zip(arc, arc[1:])], axis=0), FOAM)
+    elif streak == 2:
+        for y, x0, x1 in ((23, 20, 32), (27, 24, 38), (44, 24, 34)):
             p.under(p.line((x0, y), (x1, y)) | p.line((x0 + 4, y + 1), (x1 - 2, y + 1)), FOAM)
     pts = bez(b, c1, c2, h, 20)
     # neck: post wood in rings that part as it stretches, wine flesh between them
     p.path(pts, 2.6, 2.3, FLESH_R if stretch > 0.2 else POST_R)
     n = 6
-    X, Y = R.grid(64, 48)
+    X, Y = p.grid()
     for i in range(n):
         k = int((i + 0.5) / n * 20)
         q, q2 = pts[k], pts[min(20, k + 1)]
@@ -511,23 +556,52 @@ def wicklure(h=(18, 21), c1=None, c2=None, ang=0.0, jaw=0.0, fl=1.0, hot=0.0, ey
 
 
 def wicklure_frames():
-    disguise = [wicklure_still(f) for f in range(4)]
-    windup = [wicklure((15, 23), (22, 37), (20, 29), -12, 0, 0.6, 0, "open", 1),
-              wicklure((11.5, 27), (28, 41), (24, 23), 18, 24, 0.8, 1, "open", 2, stretch=0.3),
-              wicklure((10, 27), (35, 43), (25, 15), 56, 42, 1.1, 1, "open", 3, stretch=0.5)]
-    snap = [wicklure((30, 28), (18, 32), (22, 24), 72, 46, 1.0, 1, "open", 0, stretch=0.8, streak=True),
-            wicklure((40, 34), (20, 32), (30, 30), 90, 38, 1.0, 1, "open", 1, stretch=1.0, streak=True),
-            wicklure((41, 37), (20, 34), (30, 34), 90, 0, 0.8, 1, "open", 2, stretch=1.0)]
-    recover = [wicklure((41, 39), (20, 34), (30, 46), 92, 0, 0.3, 0, "peek", 0, stretch=1.0),
-               wicklure((38, 39.4), (18, 32), (28, 47), 92, 0, 0.3, 0, "shut", 1, stretch=0.9),
-               wicklure((26, 29), (13, 36), (18, 23), 42, 0, 0.6, 0, "peek", 2, stretch=0.4)]
-    hurt = [wicklure((16, 24), (23, 38), (21, 28), -16, 20, 0.6, 1, "x", 0, stretch=0.3)]
+    """How it moves: a post that was patient for a hundred years. It creaks back joint by joint, comes down like a
+    whip with all of its length, lies there as long as it takes, and is a lamp again before anybody has looked."""
+    still = (None, None, None, None, (20, True), (20, True), (20, False), None)
+    disguise = [wicklure_still((0, 1, 2, 3, 0, 1, 2, 3)[i], k) for i, k in enumerate(still)]
+    # Both ways it looks: nobody? Nobody.
+    about = (None, (20, False), (20, True), (20, True), (20, False), (14, True), (14, True), (14, False), None)
+    disguise_look = [wicklure_still(i % 4, k) for i, k in enumerate(about)]
+    REST = ((18, 21), (18, 36), (18, 28), 0, 0, 1.0, 0, 0.0)
+    LEAN = ((15, 23), (22, 37), (20, 29), -12, 0, 0.6, 0, 0.0)
+    GAPE = ((11.5, 27), (28, 41), (24, 23), 18, 24, 0.8, 1, 0.3)
+    REAR = ((10, 27), (35, 43), (25, 15), 56, 42, 1.1, 1, 0.5)
+    FLOOR = ((41, 39), (20, 34), (30, 46), 92, 0, 0.3, 0, 1.0)
+
+    def at(a, b=None, t=0.0, eye="open", f=0, streak=0, **more):
+        v = list(mix(a, b or a, t))
+        for k, n in enumerate(("h", "c1", "c2", "ang", "jaw", "fl", "hot", "stretch")):
+            v[k] = more.get(n, v[k])
+        return wicklure(*v[:7], eye, f, v[7], streak)
+    windup = [at(REST, LEAN, 0.4, f=1), at(LEAN, h=(14, 23), f=2), at(LEAN, GAPE, 0.5, f=3, jaw=10), at(GAPE, f=0), at(GAPE, REAR, 0.6, f=1),
+              at(REAR, f=2), at(REAR, h=(8.4, 28), c1=(37, 43), c2=(25, 13), ang=60, jaw=52, fl=1.5, f=3)]
+    snap = [at(REAR, h=(29, 24), c1=(16, 30), c2=(18, 18), ang=62, jaw=50, stretch=0.8, streak=1),
+            at(FLOOR, h=(41, 33), c1=(20, 30), c2=(30, 28), ang=88, jaw=42, fl=1.1, hot=1, f=1, streak=2),
+            at(FLOOR, h=(43, 36), c1=(20, 32), c2=(31, 32), ang=91, jaw=16, fl=1.0, hot=1, f=2, streak=2),
+            at(FLOOR, h=(43.6, 37.6), c1=(20, 34), c2=(31, 35), ang=92, fl=0.9, hot=1, f=3),
+            at(FLOOR, h=(41.4, 38), c2=(30, 38), ang=90, fl=0.6, f=0)]
+    # It has bitten the floor, or you. Either way it has to get its breath: the glass goes dark, the neck heaves.
+    recover = [at(FLOOR, h=(42, 39), c2=(30, 42), eye="peek"), at(FLOOR, h=(41, 38.4), c2=(30, 45), eye="shut", jaw=5, fl=0.3, f=1),
+               at(FLOOR, h=(41, 39.2), c2=(30, 47), eye="shut"),
+               at(FLOOR, h=(40.6, 39.2), c2=(29, 45), eye="shut", f=1), at(FLOOR, h=(40.2, 39.2), c2=(28.6, 43), eye="peek", f=2, fl=0.4),
+               at(FLOOR, h=(40.2, 39.2), c2=(28.6, 42), eye="peek", f=3, fl=0.4), at(FLOOR, h=(40.6, 39.2), c2=(29, 44), eye="shut", f=0)]
+    UP = ((26, 29), (13, 36), (18, 23), 42, 0, 0.6, 0, 0.4)
+    fold = [at(FLOOR, UP, 0.4, eye="peek", f=1), at(UP, eye="peek", f=2), at(UP, REST, 0.55, eye="peek", f=3, stretch=0.2),
+            at(REST, LEAN, 0.5, eye="shut", f=0), at(REST, LEAN, -0.25, eye="shut", f=1)]
+    HIT = ((16, 24), (23, 38), (21, 28), -16, 20, 0.6, 1, 0.3)
+    hurt = [at(HIT, h=(12.4, 26), c1=(26, 39), ang=-30, jaw=28, eye="x"), at(HIT, eye="x", f=1), at(HIT, REST, 0.6, jaw=0, f=2)]
+    BACK = ((23, 25), (13, 38), (17, 28), 22, 22, 0.6, 1, 0.3)
+    hurt_back = [at(BACK, h=(26, 27), c1=(10, 38), ang=36, jaw=28, eye="x"), at(BACK, eye="x", f=1), at(BACK, REST, 0.6, jaw=0, f=2)]
+    # A felled lamp post: it sways one way, and comes down the other. What was alight in it goes up.
     fall = wicklure((37, 36), (18, 30), (30, 27), 92, 24, 0.7, 0, "x", 2, stretch=0.9)
-    death = [wicklure((16, 25), (23, 38), (21, 27), -14, 26, 0.8, 1, "x", 0, stretch=0.4),
-             wicklure((29, 26), (15, 34), (18, 18), 58, 18, 0.7, 0, "x", 1, stretch=0.7)]
-    death += collapse(fall, ((18, 44, 0, 0, 0), (27, 30, -1, -24, 0), (46, 42, 3, 10, 0), (46, 30, -3, -22, 3)), lights=((42, 22), (43, 13), (42, 5)))
-    return [("disguise", disguise, 4, True), ("windup", windup, 5, False), ("snap", snap, 14, False),
-            ("recover", recover, 3, False), ("hurt", hurt, 1, False), ("death", death, 8, False)]
+    death = [at(HIT, h=(12.6, 26), c1=(26, 39), ang=-30, jaw=30, fl=1.2, eye="x"), at(HIT, h=(15, 24), ang=-20, jaw=8, fl=0.5, eye="x", f=1),
+             at(HIT, h=(21, 22), c1=(16, 36), c2=(18, 24), ang=18, jaw=12, fl=0.8, eye="x", f=2),
+             wicklure((29, 26), (15, 34), (18, 18), 58, 18, 0.7, 0, "x", 1, stretch=0.7), fall]
+    death += collapse(fall, ((18, 44, 0, 0, 0), (27, 30, -1, -24, 0), (46, 42, 3, 10, 0), (46, 30, -3, -22, 3)),
+                      lights=((42, 24), (43, 18), (42, 11), (43, 4), (42, -3)), times=(0.3, 0.62, 0.86, 1.0, 1.0))
+    return [("disguise", disguise), ("disguise_look", disguise_look), ("windup", windup), ("snap", snap), ("recover", recover), ("fold", fold),
+            ("hurt", hurt), ("hurt_back", hurt_back), ("death", death)]
 
 
 # ---------------------------------------------------------------------------
@@ -867,17 +941,21 @@ def knelljelly_frames():
 # ---------------------------------------------------------------------------
 
 def inkcuttle(ph=0.0, mode="swim", swell=0.0, long=0.0, dx=0.0, cy=23.5, tilt=0.0, bead=0.0, eye="open",
-              light=None, limp=0.0, stripes=0.5):
-    p = Q(48, 48)
+              light=None, limp=0.0, stripes=0.5, cloud=(), sx=1.0, pale=False, arms=None):
+    p = roomy(64, 56, 8, 4)
+    if cloud:
+        for x, y, rr, c in cloud:
+            m = p.ell(x, y, rr, rr * 0.8)
+            p.put(m, INK_R[c])
+            p.put(m & ~p.ell(x - rr * 0.2, y + rr * 0.35, rr, rr * 0.8), INK_R[c + 1])
     hx_ = 28.5 + dx                                       # head centre
     H = p.xf(hx_, cy, tilt)
     to = lambda u, v: (hx_ + u * K.cos(math.radians(tilt)) + v * K.sin(math.radians(tilt)),  # noqa: E731
                        cy + u * K.sin(math.radians(tilt)) - v * K.cos(math.radians(tilt)))
     U, V = H
-    rx, ry = 10.6 + long * 1.8, 6.6 + swell * 2.4 - long * 1.8
+    rx, ry = (10.6 + long * 1.8) * sx, 6.6 + swell * 2.4 - long * 1.8
     mc = -rx * 0.86 - 1.5
-    X, Y = R.grid(48, 48)
-    # arms
+        # arms
     n = 6
     for i in range(n):
         k = (i - (n - 1) / 2) / ((n - 1) / 2)
@@ -892,6 +970,12 @@ def inkcuttle(ph=0.0, mode="swim", swell=0.0, long=0.0, dx=0.0, cy=23.5, tilt=0.
                 u, v = 4 + t * (7.5 - 3.0 * abs(k)) + 1.2 * K.sin(t * 3), k * (3 + 10.5 * t)
             elif mode == "jet":
                 u, v = 4 + t * (11.5 + 1.5 * (i % 2)), k * (3 - 1.6 * t) + K.sin(ph * 6.283 + t * 6 + i) * 0.5
+            elif mode == "flare":                          # every arm its own way
+                u, v = 4 + t * (9 - 1.5 * abs(k)), k * (3 + 6.5 * t ** 1.4)
+            elif mode == "tuck":                           # drawn up under its chin
+                u, v = 4 + 4.5 * K.sin(t * 2.6), k * 3 - t * 2.5
+            elif mode == "pull":                           # gathered before the jet: short and tight
+                u, v = 4 + t * 7.5, k * 3.2 * (1 - 0.5 * t)
             else:                                          # limp
                 u, v = 4 + t * 7, k * 3 - t * t * 9 - (i % 2)
             pts.append(to(u, v))
@@ -914,7 +998,11 @@ def inkcuttle(ph=0.0, mode="swim", swell=0.0, long=0.0, dx=0.0, cy=23.5, tilt=0.
     p.ball(h[0], h[1], 5.6, 5.2, SHELL_R)
     p.put(p.ell(*to(1.0, 4.0), 3.4, 1.0) & p.ell(h[0], h[1], 5.6, 5.2), WINE_R[4])
     ex, ey = to(1.4, 0.6)
-    if eye in ("open", "aim"):
+    if eye == "wide":
+        p.put(p.ell(ex, ey, 4.0, 3.9), OUT)
+        p.put(p.ell(ex, ey, 3.1, 3.0), L_C)
+        p.put(p.rect(ex - 0.5, ey - 1, ex + 0.5, ey + 1), OUT)
+    elif eye in ("open", "aim"):
         p.put(p.ell(ex, ey, 3.4, 3.1 if eye == "open" else 2.4), OUT)
         p.put(p.ell(ex, ey, 2.5, 2.2 if eye == "open" else 1.5), L_C)
         p.put(p.line((ex - 1.6, ey), (ex + 1.4, ey)), OUT)         # the wide W-ish pupil
@@ -937,28 +1025,78 @@ def inkcuttle(ph=0.0, mode="swim", swell=0.0, long=0.0, dx=0.0, cy=23.5, tilt=0.
     if mode == "jet":
         for j, (u, v, r) in enumerate(((13, 5, 2.4), (15, -5, 2.0), (17, 1, 1.6))):
             q = to(u + (ph * 4) % 2, v)
-            p.tone(p.ell(q[0], q[1], r, r * 0.8) & (p.rgba[..., 3] == 0) & p.rect(2, 2, 45, 45), INK_R, 0.5, outline=False)
-        for y, x0, x1 in ((cy - 9, 18, 30), (cy + 9, 16, 28), (cy - 12, 26, 36)):
+            p.tone(p.ell(q[0], q[1], r, r * 0.8) & (p.rgba[..., 3] == 0) & p.rect(-6, 0, 52, 48), INK_R, 0.5, outline=False)
+        for y, x0, x1 in ((cy - 9, 22, 22 + 16 * long), (cy + 9, 20, 20 + 16 * long), (cy - 12, 30, 30 + 12 * long)):
             p.under(p.line((x0 + dx, y), (x1 + dx, y)), FOAM)
-    return p.done(False, "inkcuttle", light)
+    return p.done(False, "inkcuttle", light, dark=pale)
+
+
+def cuttlebone(t, x, y, cloud):
+    """What is left of it: a pale bone that rocks itself to rest in the last of the ink."""
+    p = roomy(64, 56, 8, 4)
+    for cx, cy, rr, c in cloud:
+        m = p.ell(cx, cy, rr, rr * 0.7)
+        p.put(m, INK_R[c])
+        p.put(m & ~p.ell(cx - rr * 0.2, cy + rr * 0.3, rr, rr * 0.7), INK_R[c + 1])
+    U, V = p.xf(x, y, t)
+    bone = ((U / 9.5) ** 2 + (V / (2.9 + 0.05 * U)) ** 2 <= 1)
+    p.tone(bone, SHELL_R, 0.72 + 0.12 * V)
+    p.put(bone & (np.abs(V + 0.4) < 0.5) & (np.abs(U) < 6), SHELL_R[3])
+    return p
 
 
 def inkcuttle_frames():
-    swim = [inkcuttle(i / 6, cy=23.5 + K.sin(i / 6 * 6.283) * 0.8) for i in range(6)]
-    aim = [inkcuttle(0.0, "aim", 0.4, dx=-1, bead=1.2, eye="aim", tilt=2, stripes=0.7),
-           inkcuttle(0.2, "aim", 0.8, dx=-1.5, bead=1.9, eye="aim", tilt=3, stripes=0.9),
-           inkcuttle(0.4, "aim", 1.1, dx=-2, bead=2.4, eye="aim", tilt=3, stripes=1.1)]
-    spit = [inkcuttle(0.5, "spit", -0.4, dx=-1, eye="open", long=0.2), inkcuttle(0.7, "spit", -0.1, dx=-2, eye="open")]
-    jet = [inkcuttle(0.0, "jet", 0.0, long=1.0, dx=0.6, eye="shut"), inkcuttle(0.35, "jet", 0.0, long=0.8, dx=0, eye="shut")]
-    hurt = [inkcuttle(0.3, "spit", 0.3, dx=-2, eye="x", tilt=-14)]
-    death = [inkcuttle(0.3, "spit", 0.5, dx=-2, eye="x", tilt=-18),
-             inkcuttle(0.4, "limp", -0.3, dx=-1, eye="x", tilt=24, cy=24),
-             ]
-    death += collapse(inkcuttle(0.4, "limp", -0.8, dx=-3, eye="x", tilt=40, cy=27),
-                      ((34, 38, 2, 30, 0), (26, 27, 1, 24, 0), (19, 22, -1, 30, 0), (12, 15, -3, 50, 0)), False, 44,
-                      lights=((27, 15), (28, 10), (27, 5)))
-    return [("swim", swim, 8, True), ("aim", aim, 5, False), ("spit", spit, 10, False), ("jet", jet, 10, True),
-            ("hurt", hurt, 1, False), ("death", death, 8, False)]
+    """How it moves: nothing of it is ever quite still, least of all its skin. It thinks in stripes: they darken when
+    it takes aim, flash when it is startled, and run out of it at the end."""
+    wave = lambda u, d=0.0: K.sin((u - d) * 2 * math.pi)  # noqa: E731
+    swim = [inkcuttle(i / 8, cy=23.5 + wave(i / 8) * 0.9, tilt=1.6 * wave(i / 8, 0.2), swell=0.12 * wave(i / 8, 0.35)) for i in range(8)]
+    # A wave of colour from the nose to the tail and back; then it tidies its arms.
+    swim_look = []
+    for i, (st, md, tl, e) in enumerate(((0.9, "swim", 0, "open"), (1.4, "swim", 2, "open"), (0.0, "swim", 3, "shut"), (1.4, "tuck", 6, "shut"), (0.2, "tuck", 8, "open"),
+                                         (1.2, "tuck", 6, "open"), (0.5, "flare", -3, "wide"), (0.5, "swim", -1, "open"))):
+        swim_look.append(inkcuttle(i / 8, md, cy=23.5 + wave(i / 8) * 0.9, tilt=tl, stripes=st, eye=e, dx=(0, 0, -1, -1.5, -1.5, -1.5, 0.5, 0)[i]))
+    turn = [mirrored(inkcuttle(0.1, "swim", 0.2, tilt=8, sx=0.86, dx=-2), 31), mirrored(inkcuttle(0.3, "flare", 0.9, tilt=10, sx=0.55, dx=-4.6, eye="wide"), 31),
+            inkcuttle(0.5, "flare", 0.8, tilt=6, sx=0.6, dx=-4, eye="open"), inkcuttle(0.7, "swim", 0.1, tilt=-4, dx=0.6)]
+    notice = [inkcuttle(0.1, "tuck", 0.3, dx=-1, tilt=4, eye="shut", stripes=0.0), inkcuttle(0.3, "flare", 0.9, dx=-3, cy=22, tilt=-10, eye="wide", stripes=1.6),
+              inkcuttle(0.45, "flare", 0.7, dx=-2.4, cy=22.4, tilt=-8, eye="wide", stripes=1.3), inkcuttle(0.6, "swim", 0.2, dx=-0.6, tilt=-2, stripes=0.8)]
+    aim = [inkcuttle(0.0, "aim", 0.2, dx=-0.4, bead=0.7, eye="aim", tilt=1, stripes=0.6), inkcuttle(0.1, "aim", 0.5, dx=-1, bead=1.2, eye="aim", tilt=2, stripes=0.7),
+           inkcuttle(0.2, "aim", 0.8, dx=-1.6, bead=1.7, eye="aim", tilt=3, stripes=0.9), inkcuttle(0.3, "aim", 1.1, dx=-2.2, bead=2.2, eye="aim", tilt=4, stripes=1.1),
+           inkcuttle(0.45, "aim", 1.4, dx=-3, bead=2.7, eye="aim", tilt=5, stripes=1.3), inkcuttle(0.6, "aim", 1.7, dx=-3.8, bead=3.2, eye="wide", tilt=6, stripes=1.6)]
+    spit = []                                  # (a shot every other frame, and the body shoved back by each)
+    for i in range(3):
+        spit += [inkcuttle(0.5 + i * 0.2, "spit", 0.6 - 0.45 * i, dx=-1.0 - 1.2 * i, long=0.3, stripes=1.2 - 0.3 * i, tilt=-1 - i),
+                 inkcuttle(0.6 + i * 0.2, "flare", 0.9 - 0.45 * i, dx=-3.0 - 1.2 * i, eye="shut" if i == 2 else "open", stripes=1.0 - 0.3 * i, tilt=-4 - 2 * i)]
+    spit.append(inkcuttle(0.1, "swim", -0.3, dx=-2.4, eye="shut", tilt=-4, stripes=0.2))
+    recover = [inkcuttle(i / 6, "limp" if i < 4 else "swim", (-0.5, -0.1, -0.5, 0.0, -0.2, 0.0)[i], dx=(-2.4, -2, -1.6, -1, -0.6, 0)[i], cy=(24.4, 25, 25.2, 24.8, 24, 23.5)[i],
+                         tilt=(4, 9, 11, 8, 4, 0)[i], eye=("shut", "shut", "open", "shut", "open", "open")[i], stripes=(0.0, 0.0, 0.1, 0.2, 0.35, 0.5)[i]) for i in range(6)]
+    jet_windup = [inkcuttle(0.0, "pull", 0.5, dx=0.4, eye="wide", stripes=1.0), inkcuttle(0.1, "pull", 1.1, dx=1.0, eye="wide", tilt=3, stripes=1.4),
+                  inkcuttle(0.2, "tuck", 1.7, dx=1.6, eye="shut", tilt=5, stripes=1.7), inkcuttle(0.3, "tuck", 2.1, dx=2.0, eye="shut", tilt=6, stripes=1.9)]
+    burst = ((43, 23, 6.0, 4), (39, 18, 4.0, 3), (40, 29, 4.4, 3), (48, 25, 3.0, 5))
+    jet = [inkcuttle(0.0, "jet", -0.5, long=1.7, dx=-2.6, eye="shut", stripes=0.3, cloud=burst), inkcuttle(0.2, "jet", 0.0, long=1.1, dx=-0.6, eye="shut"),
+           inkcuttle(0.45, "jet", 0.1, long=0.9, dx=0, eye="shut"), inkcuttle(0.7, "jet", 0.0, long=1.0, dx=-0.4, eye="shut")]
+    settle = [inkcuttle(0.2, "flare", 0.8, dx=-1, eye="open", tilt=-6, stripes=0.4), inkcuttle(0.5, "swim", -0.3, dx=0.6, eye="open", tilt=3),
+              inkcuttle(0.8, "swim", 0.1, dx=0.2, eye="open", tilt=-1)]
+    hurt = [inkcuttle(0.3, "spit", 0.5, dx=-3.4, eye="x", tilt=-20, stripes=1.6), inkcuttle(0.5, "flare", 0.3, dx=-2, eye="x", tilt=-12, stripes=0.2),
+            inkcuttle(0.7, "swim", 0.0, dx=-0.6, tilt=-4, stripes=0.8)]
+    hurt_back = [inkcuttle(0.3, "tuck", 0.6, dx=2.6, eye="x", tilt=18, stripes=1.6), inkcuttle(0.5, "flare", 0.3, dx=1.6, eye="x", tilt=10, stripes=0.2),
+                 inkcuttle(0.7, "swim", 0.0, dx=0.4, tilt=3, stripes=0.8)]
+    # Everything it has goes out of it at once, stripes, ink and light. The cloud sinks, and there is the bone.
+    c1 = ((40, 24, 4, 4), (36, 28, 3, 3))
+    c2 = ((38, 24, 6, 3), (30, 29, 5, 3), (22, 27, 4, 3), (44, 27, 3, 4))
+    c3 = ((36, 25, 8, 2), (25, 26, 8, 2), (16, 26, 5, 3), (45, 26, 4, 3), (30, 20, 5, 3))
+    death = [inkcuttle(0.3, "spit", 0.5, dx=-3, eye="x", tilt=-18, stripes=1.6), inkcuttle(0.4, "flare", 1.2, dx=-2, eye="x", tilt=-8, stripes=1.9, cloud=c1),
+             inkcuttle(0.5, "limp", 0.2, dx=-2, eye="x", tilt=12, cy=24, stripes=0.3, cloud=c2, light=(28, 13)),
+             inkcuttle(0.6, "limp", -0.8, dx=-3, eye="x", tilt=22, cy=24.6, sx=0.9, stripes=-0.6, cloud=c3, light=(28, 7), pale=True)]
+    out = []
+    for tt, x, y, cloud, light in ((18, 25, 24, ((34, 26, 7, 2), (22, 26, 8, 2), (14, 28, 4, 3), (43, 28, 3, 3)), (27, 1)),
+                                   (-14, 24, 26.4, ((36, 28, 4, 2), (20, 28.4, 4, 2), (28, 28, 5, 2)), None),
+                                   (8, 24, 27.0, ((38, 29, 2.4, 2), (15, 29, 2.2, 2)), None), (-3, 24, 27.6, (), None), (0, 24, 28.0, (), None)):
+        out.append(cuttlebone(tt, x, y, cloud).done(False, "inkcuttle", light, dark=True))
+    for p in (*death[2:], *out):                # the floor is where its feet would be
+        p.rgba[31 + 4:] = 0
+        p.rgba[31 + 4][p.rgba[30 + 4, :, 3] > 0] = OUT
+    return [("swim", swim), ("swim_look", swim_look), ("turn", turn), ("notice", notice), ("aim", aim), ("spit", spit), ("recover", recover),
+            ("jet_windup", jet_windup), ("jet", jet), ("settle", settle), ("hurt", hurt), ("hurt_back", hurt_back), ("death", death + out)]
 
 
 # ---------------------------------------------------------------------------

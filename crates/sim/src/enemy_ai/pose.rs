@@ -50,8 +50,8 @@ impl Clip {
     }
 }
 
-/// An ambusher starts folding back up (its last `recover` frame) this long before it is done.
-const NECK_FOLD: f32 = 0.33;
+/// An ambusher starts folding back up (`fold`) this long before it is done.
+pub(super) const NECK_FOLD: f32 = 0.45;
 
 /// Row and clip of a wind-up. `None`: this kind has none.
 pub fn windup(def: &'static EnemyDef, attack: AttackId, phase: u8) -> Option<(&'static str, Clip)> {
@@ -89,7 +89,7 @@ pub fn windup(def: &'static EnemyDef, attack: AttackId, phase: u8) -> Option<(&'
         // Shell drawn in, bell swollen: rows named after what the body does.
         Archetype::Roller => ("tuck", Clip::Row),
         Archetype::Pulser => ("charge", Clip::Row),
-        Archetype::Jetter if attack == A::Jet => ("jet", Clip::Row),
+        Archetype::Jetter if attack == A::Jet => ("jet_windup", Clip::Row),
         Archetype::Jetter => ("aim", Clip::Row),
         Archetype::Duelist => match attack {
             A::Overhead => ("over_windup", Clip::Row),
@@ -152,6 +152,7 @@ pub fn clip(b: &EnemyBrain) -> Clip {
             (Archetype::Flyer | Archetype::Swarm, _) => Clip::Into(1),
             // (Two frames to be off in, then the gallop.)
             (Archetype::Brute, _) => Clip::Into(2),
+            (Archetype::Jetter, AttackId::Jet) => Clip::Into(1),
             (Archetype::Champion, _) => super::champion::clip(b),
             // (Its call goes on from the pose its wind-up ended in.)
             (Archetype::Rare, _) => Clip::Hold(2),
@@ -178,9 +179,8 @@ pub fn clip(b: &EnemyBrain) -> Clip {
         },
         // Into the wall, and then it stands there seeing stars.
         Mode::Stunned if b.def.archetype == Archetype::Brute => Clip::Into(3),
-        // Stretched out over the floor: the neck stays down through the whole opening.
-        Mode::Recover if b.def.archetype == Archetype::Ambusher && b.t > NECK_FOLD => Clip::UpTo(1),
-        Mode::Recover if b.def.archetype == Archetype::Ambusher => Clip::Hold(2),
+        // Stretched out over the floor: the neck stays down through the whole opening, and heaves.
+        Mode::Recover if b.def.archetype == Archetype::Ambusher && b.t > NECK_FOLD => Clip::Into(3),
         _ => Clip::Row,
     }
 }

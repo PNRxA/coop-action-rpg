@@ -216,6 +216,8 @@ fall back to the table above. Names must match the table.
   | `driplurk` | 48x40 | `cling` 8, `cling_look` 8, `drop_windup` 5 (hanging), `drop` 3 (falling), `settle` 4 (also after a fall), `idle` 5, `walk` 8, `turn` 4, `notice` 4, `windup` 5, `pounce` 4, `climb` 6 (on its thread), `hurt` 3, `hurt_back` 3, `death` 8 |
   | `sparkmite` | 24x24 | `fly` 8, `fly_look` 8 (blows on its coal), `turn` 3, `notice` 4, `windup` 5, `dart` 4 (by where it goes, 1 to be off in, then a loop of 3), `dart_down` 4, `dart_up` 4, `recover` 5 (burnt out), `hurt` 3, `hurt_back` 3, `death` 8 |
   | `hushmote` | 24x24 | `fly` 8, `fly_look` 8 (goes out, all but), `turn` 3, `notice` 4, `windup` 5, `dart` 4 (as the Sparkmite), `dart_down` 4, `dart_up` 4, `recover` 5 (out of breath), `hurt` 3, `hurt_back` 3, `death` 7 |
+  | `wicklure` | 72x56 | `disguise` 8, `disguise_look` 9 (peeks both ways), `windup` 7 (creaks back, jaws open), `snap` 5, `recover` 7 (3 to lie down in, then it heaves), `fold` 5 (a lamp again), `hurt` 3, `hurt_back` 3, `death` 10 |
+  | `inkcuttle` | 64x56 | `swim` 8, `swim_look` 8 (a wave of colour, tidies its arms), `turn` 4, `notice` 4, `aim` 6, `spit` 7 (a shot every other frame), `recover` 6 (pale, out of breath), `jet_windup` 4, `jet` 4 (1 to be off in, then a loop of 3), `settle` 3 (after the jet), `hurt` 3, `hurt_back` 3, `death` 9 (only the bone is left) |
 
 - `enemies/driplurk_glow.png` (added through `tools/artgen/redraw/driplurk.py`, `driplurk_glow` under
   the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png`.
@@ -248,7 +250,7 @@ fall back to the table above. Names must match the table.
 - Act 5 (`tools/artgen/redraw/tide_foes.py` with the shared kit `artkit.py`; cells may be non-square;
   the last frame of every windup row is meant to be held; deaths end in a settled heap): `wicklure` (64x48, post at x = 18;
   its `disguise` copies `props/harbour_lamp.png` pixel for pixel in `LAMP_ROWS`:
-  `disguise`, `windup`, `snap`, `recover`, `hurt`, `death`), `ballastback` (40x40: `idle`, `walk`,
+  rows below), `ballastback` (40x40: `idle`, `walk`,
   `tuck`, `roll`, `dizzy`, `hurt`, `death`), `knelljelly` (40x40, centred: `drift`, `charge`, `toll`,
   `recover`, `hurt`, `death`; fx `knelljelly_ring`), `inkcuttle` (48x48, centred: `swim`, `aim`,
   `spit`, `jet`, `hurt`, `death`; fx `inkcuttle_bolt`, `inkcuttle_cloud`), `oarsman` and

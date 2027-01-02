@@ -3472,56 +3472,84 @@
    "kind": "lantern mimic (ambusher)",
    "sheet": "res://assets/enemies/wicklure.png",
    "cell": [
-    64,
-    48
+    72,
+    56
    ],
-   "columns": 5,
+   "columns": 6,
    "anchor": [
-    18,
-    47
+    24,
+    55
    ],
    "facing": "right",
    "animations": {
     "disguise": {
      "row": 0,
-     "frames": 4,
+     "col": 0,
+     "frames": 8,
      "fps": 4,
      "loop": true
     },
-    "windup": {
+    "disguise_look": {
      "row": 1,
-     "frames": 3,
-     "fps": 5,
+     "col": 2,
+     "frames": 9,
+     "fps": 7,
      "loop": false
     },
-    "snap": {
+    "windup": {
      "row": 2,
-     "frames": 3,
-     "fps": 14,
+     "col": 5,
+     "frames": 7,
+     "fps": 13,
+     "loop": false,
+     "last": 0.09
+    },
+    "snap": {
+     "row": 4,
+     "col": 0,
+     "frames": 5,
+     "fps": 21,
      "loop": false
     },
     "recover": {
-     "row": 3,
-     "frames": 3,
-     "fps": 3,
+     "row": 4,
+     "col": 5,
+     "frames": 7,
+     "fps": 7,
+     "loop": false
+    },
+    "fold": {
+     "row": 6,
+     "col": 0,
+     "frames": 5,
+     "fps": 11,
      "loop": false
     },
     "hurt": {
-     "row": 4,
-     "frames": 1,
-     "fps": 1,
+     "row": 6,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "hurt_back": {
+     "row": 7,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 5,
-     "frames": 5,
-     "fps": 8,
+     "row": 7,
+     "col": 5,
+     "frames": 10,
+     "fps": 10,
      "loop": false
     }
    },
    "hitbox": [
-    12,
-    3,
+    18,
+    11,
     12,
     44
    ],
@@ -3532,49 +3560,77 @@
     "wicklure_glow": {
      "sheet": "res://assets/enemies/wicklure_glow.png",
      "cell": [
-      64,
-      48
+      72,
+      56
      ],
      "anchor": [
-      18,
-      47
+      24,
+      55
      ],
-     "columns": 5,
+     "columns": 6,
      "animations": {
       "disguise": {
        "row": 0,
-       "frames": 4,
+       "col": 0,
+       "frames": 8,
        "fps": 4,
        "loop": true
       },
-      "windup": {
+      "disguise_look": {
        "row": 1,
-       "frames": 3,
-       "fps": 5,
+       "col": 2,
+       "frames": 9,
+       "fps": 7,
        "loop": false
       },
-      "snap": {
+      "windup": {
        "row": 2,
-       "frames": 3,
-       "fps": 14,
+       "col": 5,
+       "frames": 7,
+       "fps": 13,
+       "loop": false,
+       "last": 0.09
+      },
+      "snap": {
+       "row": 4,
+       "col": 0,
+       "frames": 5,
+       "fps": 21,
        "loop": false
       },
       "recover": {
-       "row": 3,
-       "frames": 3,
-       "fps": 3,
+       "row": 4,
+       "col": 5,
+       "frames": 7,
+       "fps": 7,
+       "loop": false
+      },
+      "fold": {
+       "row": 6,
+       "col": 0,
+       "frames": 5,
+       "fps": 11,
        "loop": false
       },
       "hurt": {
-       "row": 4,
-       "frames": 1,
-       "fps": 1,
+       "row": 6,
+       "col": 5,
+       "frames": 3,
+       "fps": 12,
+       "loop": false
+      },
+      "hurt_back": {
+       "row": 7,
+       "col": 2,
+       "frames": 3,
+       "fps": 12,
        "loop": false
       },
       "death": {
-       "row": 5,
-       "frames": 5,
-       "fps": 8,
+       "row": 7,
+       "col": 5,
+       "frames": 10,
+       "fps": 10,
        "loop": false
       }
      },
@@ -3849,56 +3905,113 @@
    "kind": "ink spitter, swimming (anchor = cell centre)",
    "sheet": "res://assets/enemies/inkcuttle.png",
    "cell": [
-    48,
-    48
+    64,
+    56
    ],
-   "columns": 6,
+   "columns": 7,
    "anchor": [
-    24,
-    24
+    32,
+    28
    ],
    "facing": "right",
    "animations": {
     "swim": {
      "row": 0,
-     "frames": 6,
-     "fps": 8,
+     "col": 0,
+     "frames": 8,
+     "fps": 10,
      "loop": true
+    },
+    "swim_look": {
+     "row": 1,
+     "col": 1,
+     "frames": 8,
+     "fps": 8,
+     "loop": false
+    },
+    "turn": {
+     "row": 2,
+     "col": 2,
+     "frames": 4,
+     "fps": 15,
+     "loop": false
+    },
+    "notice": {
+     "row": 2,
+     "col": 6,
+     "frames": 4,
+     "fps": 11,
+     "loop": false
     },
     "aim": {
-     "row": 1,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 3,
+     "col": 3,
+     "frames": 6,
+     "fps": 11,
+     "loop": false,
+     "last": 0.09
     },
     "spit": {
-     "row": 2,
-     "frames": 2,
-     "fps": 10,
+     "row": 4,
+     "col": 2,
+     "frames": 7,
+     "fps": 13.34,
      "loop": false
     },
+    "recover": {
+     "row": 5,
+     "col": 2,
+     "frames": 6,
+     "fps": 9,
+     "loop": false
+    },
+    "jet_windup": {
+     "row": 6,
+     "col": 1,
+     "frames": 4,
+     "fps": 11,
+     "loop": false,
+     "last": 0.08
+    },
     "jet": {
-     "row": 3,
-     "frames": 2,
-     "fps": 10,
-     "loop": true
+     "row": 6,
+     "col": 5,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "settle": {
+     "row": 7,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
     },
     "hurt": {
-     "row": 4,
-     "frames": 1,
-     "fps": 1,
+     "row": 7,
+     "col": 5,
+     "frames": 3,
+     "fps": 14,
+     "loop": false
+    },
+    "hurt_back": {
+     "row": 8,
+     "col": 1,
+     "frames": 3,
+     "fps": 14,
      "loop": false
     },
     "death": {
-     "row": 5,
-     "frames": 5,
-     "fps": 8,
+     "row": 8,
+     "col": 4,
+     "frames": 9,
+     "fps": 10,
      "loop": false
     }
    },
    "hitbox": [
-    10,
-    16,
+    18,
+    20,
     26,
     15
    ],
@@ -3914,49 +4027,106 @@
     "inkcuttle_glow": {
      "sheet": "res://assets/enemies/inkcuttle_glow.png",
      "cell": [
-      48,
-      48
+      64,
+      56
      ],
      "anchor": [
-      24,
-      24
+      32,
+      28
      ],
-     "columns": 6,
+     "columns": 7,
      "animations": {
       "swim": {
        "row": 0,
-       "frames": 6,
-       "fps": 8,
+       "col": 0,
+       "frames": 8,
+       "fps": 10,
        "loop": true
+      },
+      "swim_look": {
+       "row": 1,
+       "col": 1,
+       "frames": 8,
+       "fps": 8,
+       "loop": false
+      },
+      "turn": {
+       "row": 2,
+       "col": 2,
+       "frames": 4,
+       "fps": 15,
+       "loop": false
+      },
+      "notice": {
+       "row": 2,
+       "col": 6,
+       "frames": 4,
+       "fps": 11,
+       "loop": false
       },
       "aim": {
-       "row": 1,
-       "frames": 3,
-       "fps": 5,
-       "loop": false
+       "row": 3,
+       "col": 3,
+       "frames": 6,
+       "fps": 11,
+       "loop": false,
+       "last": 0.09
       },
       "spit": {
-       "row": 2,
-       "frames": 2,
-       "fps": 10,
+       "row": 4,
+       "col": 2,
+       "frames": 7,
+       "fps": 13.34,
        "loop": false
       },
+      "recover": {
+       "row": 5,
+       "col": 2,
+       "frames": 6,
+       "fps": 9,
+       "loop": false
+      },
+      "jet_windup": {
+       "row": 6,
+       "col": 1,
+       "frames": 4,
+       "fps": 11,
+       "loop": false,
+       "last": 0.08
+      },
       "jet": {
-       "row": 3,
-       "frames": 2,
-       "fps": 10,
-       "loop": true
+       "row": 6,
+       "col": 5,
+       "frames": 4,
+       "fps": 14,
+       "loop": false
+      },
+      "settle": {
+       "row": 7,
+       "col": 2,
+       "frames": 3,
+       "fps": 12,
+       "loop": false
       },
       "hurt": {
-       "row": 4,
-       "frames": 1,
-       "fps": 1,
+       "row": 7,
+       "col": 5,
+       "frames": 3,
+       "fps": 14,
+       "loop": false
+      },
+      "hurt_back": {
+       "row": 8,
+       "col": 1,
+       "frames": 3,
+       "fps": 14,
        "loop": false
       },
       "death": {
-       "row": 5,
-       "frames": 5,
-       "fps": 8,
+       "row": 8,
+       "col": 4,
+       "frames": 9,
+       "fps": 10,
        "loop": false
       }
      },
