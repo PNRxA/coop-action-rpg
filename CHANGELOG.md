@@ -26,6 +26,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **The map also marks where a thing grows**: for the quest you follow, the places you know with the plant, ore, pool or wreck it asks for.
 - **Quests for plants, ore, fish and brass** say which level in the trade the work takes, before you stand in front of it.
 - **Two finished quests for the same person** are handed in one after the other, and each gets its own words. One talk used to close both: Marl never said whose chair the second bowl stood at.
+- **The way up to Farthing** in Upside Row no longer hangs on the very edge of its ledges: you weigh little in the whole width of the light well.
 - **The first light over** hangs at Lanternrest's shrine when you are asked to wave at it.
 - **Reviving a friend**: one step too far away, the game says so.
 - **The Bestiary counts only what fell**: a foe standing beside you when an event or a Trial paid out could be entered as beaten.

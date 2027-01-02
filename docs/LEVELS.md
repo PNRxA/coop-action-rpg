@@ -118,6 +118,8 @@ allowed. For routes, plan with less than the limit:
 - Every tile of drop on the way adds about one more tile of float in a light hollow.
 - A light hollow needs its height: seven tiles over the *highest* take-off, or the jump leaves it and
   the player falls as ever. Hanging blocks may reach into it, not over the middle of a leap.
+- The ledges one leaps from stand in the hollow, two tiles or more: who takes off outside it rises five tiles, not seven (test
+  `nobody_has_to_leap_from_the_tip_of_a_ledge_into_a_hollow`).
 - A light shaft is the cheapest way up and down: ledges on alternate sides, up to 6 tiles apart, and a
   free column between them. Falling in one takes 6 s for 60 tiles, so give the eye something on the way.
 - A heavy hollow never holds the only way on unless steps of 1 tile do it. Use it to keep someone on
