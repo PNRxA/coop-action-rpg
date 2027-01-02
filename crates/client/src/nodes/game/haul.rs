@@ -787,6 +787,11 @@ impl Game {
             }
         };
         if !stands || !near || s.haul.stage().over() {
+            // (Struck off her, or she has run away from us: nobody has let go by themselves.)
+            let lost = hold == Hold::Cart && stands && !s.haul.stage().over();
+            if lost && !self.haul_hoists(s) {
+                s.toast("You have lost hold of her");
+            }
             self.haul_holds(s, None);
             return;
         }
