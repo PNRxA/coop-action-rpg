@@ -40,6 +40,30 @@ struct Left {
     at: f32,
 }
 
+/// What turns by the clock stands still while a menu pauses the game we play alone: a ledge in moving light
+/// would be gone from under us, without its warning, when we go on.
+#[derive(Default)]
+struct Pause {
+    /// All the time it has lasted so far, and since when it does now (s).
+    lasted: f64,
+    since: Option<f64>,
+}
+
+impl Pause {
+    fn is(&mut self, on: bool, clock: f64) {
+        if on {
+            self.since.get_or_insert(clock);
+        } else if let Some(since) = self.since.take() {
+            // (A computer's clock can be set back.)
+            self.lasted += (clock - since).max(0.0);
+        }
+    }
+
+    fn cycle(&self, clock: f64) -> f64 {
+        self.since.unwrap_or(clock) - self.lasted
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Local {
     /// (Told of things by whoever has the session, also where it only looks at it.)
@@ -54,6 +78,7 @@ pub(super) struct Local {
     look_t: f32,
     /// What the zone says is being dealt with. (What that leads to waits its turn.)
     settling: bool,
+    pause: Pause,
     pub(super) watch: Watch,
 }
 
@@ -404,13 +429,21 @@ impl Game {
 
     /// The time in the zone: what cycles runs on the clock everybody has. A bot playing alone uses the
     /// session's own time instead: under `--fixed-fps` a frame budget then means the same tides, platforms
-    /// and gusts on any machine.
+    /// and gusts on any machine. Alone it waits while the game is paused.
     pub(super) fn cycle_of(&self, s: &Session) -> f64 {
         if self.opts.bot && !s.online() {
             f64::from(s.time)
-        } else {
+        } else if s.online() {
             super::econ::cycle_clock()
+        } else {
+            s.local.pause.cycle(super::econ::cycle_clock())
         }
+    }
+
+    /// Every frame, paused or not.
+    pub(super) fn zone_pauses(s: &mut Session, paused: bool) {
+        let on = paused && !s.online();
+        s.local.pause.is(on, super::econ::cycle_clock());
     }
 
     fn zone_clock(&self, s: &Session) -> Clock {
@@ -425,6 +458,7 @@ impl Game {
     // -----------------------------------------------------------------------------------------
 
     fn zone_make(&mut self, s: &mut Session, id: &str, from: From) -> bool {
+        let cycle = self.cycle_of(s);
         let content = s.local.content.get_or_insert_with(zone_content);
         let hooks = s.local.hooks.get_or_insert_with(|| {
             let args = crate::nodes::args();
@@ -434,11 +468,7 @@ impl Game {
         // (A zone nobody has drawn a number for goes by this session's.)
         let seed = draw_elite_seed(s.enc.elite_number, s.enc.rests).into();
         let clock = Clock {
-            cycle: if self.opts.bot {
-                f64::from(s.time)
-            } else {
-                super::econ::cycle_clock()
-            },
+            cycle,
             unix: super::econ::server_now(),
         };
         let setup = Setup {
@@ -639,6 +669,22 @@ mod tests {
             sim: RefCell::new(Some(z)),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_menu_holds_the_light_under_our_feet() {
+        let mut p = Pause::default();
+        p.is(false, 1000.0);
+        assert_eq!(p.cycle(1001.5), 1001.5);
+        for clock in [1002.0, 1005.0, 1030.0] {
+            p.is(true, clock);
+            assert_eq!(p.cycle(clock), 1002.0, "it stands");
+        }
+        p.is(false, 1030.0);
+        assert_eq!(p.cycle(1030.5), 1002.5, "and goes on from there");
+        p.is(true, 1031.0);
+        p.is(false, 900.0);
+        assert_eq!(p.cycle(900.0), 872.0, "the computer's clock was set back");
     }
 
     #[test]

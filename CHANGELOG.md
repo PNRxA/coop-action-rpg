@@ -50,6 +50,9 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **No more "Drop" in the bag**: it was the same as "Destroy", only without asking. Destroy still asks, and things you can neither wear nor use open on "Cancel".
 - **Loot you leave lying comes along**: whatever you didn't pick up, a boss's spoils too, goes into your bag when you leave the area, by whichever way, also when you close the game. One line says how much, and friends hear of a rare find. Coins lost in a fall still wait where you fell.
 - **Big titles in the middle wait for each other**: the name of a piece that had just dropped lay over the name of the area you went to next.
+- **A menu holds the world still**: alone, tides, turning weight and moving light wait too while the game is paused, and no ledge is gone when you go on.
+- **Up puts a sign away** again: it closed and opened it with the same press.
+- **The Caretaker's great sheet** is explained by a tip once it has beaten you.
 
 ## 0.5.2
 

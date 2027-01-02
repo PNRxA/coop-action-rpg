@@ -302,6 +302,8 @@ pub(super) struct ZoneFlow {
     lit: HashSet<&'static str>,
     /// Wakelamps that came alight near us in this zone visit (where their flames are).
     woken: HashSet<(i32, i32)>,
+    /// The Up of this frame put a sign away: it uses nothing more.
+    pub(super) up_spent: bool,
     /// Lanternrest's stripe of morning.
     morning: Option<crate::nodes::morning::Morning>,
     pub(super) weather: super::weather::Watch,
@@ -555,6 +557,7 @@ impl ZoneFlow {
             felt: Felt::default(),
             lit: HashSet::new(),
             woken: HashSet::new(),
+            up_spent: false,
             morning: None,
             weather: Default::default(),
             clock: 0.0,
@@ -1370,6 +1373,8 @@ impl Game {
                 let feet = s.player.bind().feet();
                 if back || just("jump") || just("move_up") || (feet.x - pos.x).abs() > 24.0 {
                     s.zone.close_overlay();
+                    // (That press isn't another look at it.)
+                    s.zone.up_spent = true;
                 }
             }
             Some(Overlay::Shrine {

@@ -996,6 +996,7 @@ impl Game {
             // (An Up just before the pause opens nothing after it.)
             s.interact_up.drop_press();
         }
+        Self::zone_pauses(&mut s, paused);
         let t0 = godot::classes::Time::singleton().get_ticks_usec();
         let ticked = self.tick_safely(&mut s, |g, s| {
             let still = g.contrast_tick(s);

@@ -209,7 +209,14 @@ pub const HINTS: &[Hint] = &[
         "lamp_capped",
         "World",
         "A cone on the lamp",
-        "Something has put this lamp out, and it stays out for a while. Strike the cone and it comes off. Lamps with somebody beside them are left alone.",
+        "Something has put this lamp out, and it stays out for a while. Strike the cone until it comes off. Dousers leave lamps alone that somebody stands beside.",
+        true,
+    ),
+    h(
+        "great_sheet",
+        "World",
+        "The great sheet",
+        "It falls on the whole room, and no jump clears it. Only the light of a burning lamp spares you: when it goes up, run to a lamp and stay there.",
         true,
     ),
     h(
@@ -478,6 +485,7 @@ pub fn of_a_place(id: &str) -> bool {
             | "dust_light"
             | "wakelamp"
             | "lamp_capped"
+            | "great_sheet"
             | "hollow_heavy"
             | "trials"
             | "trial_lantern"

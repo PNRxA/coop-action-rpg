@@ -2,6 +2,7 @@
 """The numbers of scripts/feel.sh: feel_report.py dodge|hits|downs DIR [--check]"""
 import collections
 import glob
+import itertools
 import os
 import re
 import sys
@@ -96,12 +97,46 @@ def downs(d):
     return bad
 
 
+def dust(d):
+    """How long two screens don't agree on a light, who falls through what they see, who stands on nothing."""
+    bad, turns = [], collections.defaultdict(dict)
+    for who, text in logs(d):
+        for i, word, at in re.findall(r"\[feel\] light i=(\d+) (on|off) at=([\d.]+)", text):
+            turns[int(i), word].setdefault(who, []).append(float(at))
+        fell = [float(x) for x in re.findall(r"\[feel\] fell left=(\S+)", text)]
+        # (What the last look at it said, a frame or three before.)
+        early = sum(x > 4 * FRAME for x in fell)
+        air = [float(x) for x in re.findall(r"\[feel\] nothing secs=(\S+)", text)]
+        air = [x for x in air if x > 0.05]
+        print(f"{who}: lost the dust under it {len(fell)} times, {early} of them while it looked firm")
+        if air:
+            row("a friend stands on nothing", air, "s")
+        if who.endswith("Dust") and not fell:
+            bad.append(f"{who} never lost the dust as its light went: nothing was measured")
+        if early:
+            bad.append(f"{who} fell through a ledge it saw {early} times")
+    # (Each turn of a light is matched with the nearest one on the other screen; not those of the first seconds,
+    # when not everybody was there yet.)
+    begun = max((min(t) for by in turns.values() for t in by.values()), default=0) + 3
+    apart = collections.defaultdict(list)
+    for (_, word), by in turns.items():
+        for a, b in itertools.combinations(sorted(by), 2):
+            far = a.startswith("Far") + b.startswith("Far")
+            for x in (x for x in by[a] if x > begun):
+                near = min((abs(x - y) for y in by[b]), default=9)
+                if near < 3:
+                    apart[word, ("two near", "near and far", "two far")[far]].append(near)
+    for (word, who), v in sorted(apart.items()):
+        row(f"a light {word}, {who}: apart", v, "s")
+    return bad
+
+
 def main():
     what, d = sys.argv[1:3]
     load = os.path.join(d, "load.txt")
     if os.path.exists(load):
         print(open(load).read().strip())
-    bad = {"dodge": dodge, "hits": hits, "downs": downs}[what](d)
+    bad = {"dodge": dodge, "hits": hits, "downs": downs, "dust": dust}[what](d)
     for b in bad:
         print("NOT GOOD:", b)
     if "--check" in sys.argv:

@@ -537,8 +537,9 @@ impl ZoneSim {
     }
 
     /// Where a boss covers the whole room but for the light of its lamps, its helpers leave them alone while it
-    /// does, and never take one that somebody needs.
-    fn may_be_capped(&self, by: EntityId, lamp: usize) -> bool {
+    /// does, and never take one that somebody needs. It itself never takes the last (a helper's cone may have come
+    /// down while it reached out).
+    pub(super) fn may_be_capped(&self, by: EntityId, lamp: usize) -> bool {
         let mut all = self.foes.iter();
         let Some((id, f)) = all.find(|(_, f)| keeper::is(&f.brain) && f.brain.fight_active())
         else {
@@ -547,7 +548,11 @@ impl ZoneSim {
         let up = |p: &&Person| p.stands() && !p.spared();
         let people: Vec<V2> = self.people.values().filter(up).map(|p| p.feet).collect();
         let secs = keeper::run_secs(&f.brain, f.brain.phase);
-        *id == by || !keeper::covering(&f.brain) && self.lights.day.may_cap(lamp, &people, secs)
+        if *id == by {
+            let mut lamps = self.lights.day.lamps().iter().enumerate();
+            return lamps.any(|(i, l)| i != lamp && !l.capped());
+        }
+        !keeper::covering(&f.brain) && self.lights.day.may_cap(lamp, &people, secs)
     }
 
     fn foe_cue(&mut self, id: EntityId, cue: Cue, arg: u8) {

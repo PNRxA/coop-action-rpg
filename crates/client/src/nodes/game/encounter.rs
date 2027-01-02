@@ -53,6 +53,8 @@ pub(super) struct Encounter {
     /// The Caretaker's great sheet, made when it first goes up; it has struck us already (once per fall).
     great_sheet: Option<SheetFx>,
     sheet_hit: bool,
+    /// And at all since we came here.
+    pub(super) sheet_met: bool,
     /// Splicers' threads on screen, by splicer.
     threads: std::collections::BTreeMap<EntityId, Gd<BeadLine>>,
     root: Gd<Node2D>,
@@ -82,6 +84,7 @@ impl Encounter {
             tipped: false,
             great_sheet: None,
             sheet_hit: false,
+            sheet_met: false,
             threads: Default::default(),
             root: world_root.clone(),
             logged_state: false,
@@ -331,7 +334,7 @@ impl Game {
         s.combat.hurt_cause = "sheet";
         // (Knocked away from the boss.)
         if self.combat_damage_player_knock(s, raw, at.x, Some(id), 1.2) {
-            s.enc.sheet_hit = true;
+            (s.enc.sheet_hit, s.enc.sheet_met) = (true, true);
             godot_print!("[boss] the great sheet struck us for {raw}");
         }
     }
