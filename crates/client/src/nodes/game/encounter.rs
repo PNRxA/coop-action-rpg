@@ -57,7 +57,7 @@ pub(super) struct Encounter {
     pub(super) sheet_met: bool,
     /// Splicers' threads on screen, by splicer.
     threads: std::collections::BTreeMap<EntityId, Gd<BeadLine>>,
-    root: Gd<Node2D>,
+    pub(super) root: Gd<Node2D>,
     /// Logged the boss's state since this fight became visible to us (late joiners).
     logged_state: bool,
     /// The mini-boss whose bar shows.
