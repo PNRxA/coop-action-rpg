@@ -43,7 +43,7 @@ pub fn plain_weapon(class: WeaponClass) -> u16 {
 }
 
 /// Seeds of the typical gear: every figure of a typical character is the median over these ([`medians`]).
-pub const ROLLS: std::ops::RangeInclusive<u32> = 1..=61;
+pub const ROLLS: std::ops::RangeInclusive<u32> = 1..=201;
 
 /// Uncommon gear of item level `ilvl` (plain weapon of `class`, helm, coat, boots), its affixes not rolled yet.
 pub fn gear(c: &mut Character, ilvl: u16, class: WeaponClass) {
