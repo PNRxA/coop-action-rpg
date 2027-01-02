@@ -92,6 +92,15 @@ pub fn passed(was: f32, is: f32) -> f32 {
     (sound(is) - sound(was)).clamp(0.0, 10.0)
 }
 
+/// A hazard ward keeps out so much of the dark at most (percent): the light has to mean something at every level.
+const WARDED: i32 = 50;
+
+/// What the dark takes in a second of somebody with so much Max HP and hazard ward.
+pub fn dark_bite(max_hp: i32, ward_pct: i32) -> i32 {
+    let kept = (100 - ward_pct.clamp(0, WARDED)) as f32 / 100.0;
+    ((max_hp as f32 * coop_sim::haul::DARK_TAKES * kept).round() as i32).max(1)
+}
+
 /// How often something is asked for that doesn't come about: then we have gone on, and don't want it any more.
 const ASKS: u8 = 3;
 
@@ -507,6 +516,14 @@ mod tests {
         assert_eq!(coins(&mut s, "f", false, 6), 594);
         let mut s: HaulSave = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
         assert_eq!(coins(&mut s, "g", false, 6), 198);
+    }
+
+    #[test]
+    fn a_ward_keeps_out_half_of_the_dark_at_most() {
+        // (Max HP of a typical character of level 32.)
+        let all = [0, 20, 50, 70, 80, 400].map(|ward| dark_bite(178, ward));
+        assert_eq!(all, [7, 6, 4, 4, 4, 4]);
+        assert_eq!((dark_bite(178, -50), dark_bite(3, 80)), (7, 1));
     }
 
     #[test]

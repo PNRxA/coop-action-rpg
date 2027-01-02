@@ -14,7 +14,7 @@ with a lamp as tall as a door. ("That's her name. She hasn't any.") Tallow is no
 ## The rules
 
 - **The lamp** holds 100 of oil and eats it all the time. What is left is how far it shines (70 to 220 px) and how it looks: *bright* (60 and more), *good*, *low* (under 25), *out*.
-- **Your wick**: 9 seconds in the dark. It fills again in any light (the cart's, a lit waylamp's, a can's small glow, the two ends, the rest). Empty, the dark takes 4 % of Max HP a second.
+- **Your wick**: 9 seconds in the dark. It fills again in any light (the cart's, a lit waylamp's, a can's small glow, the two ends, the rest). Empty, the dark takes 4 % of Max HP a second; armour doesn't help, and a hazard ward takes off half of it at most.
 - **The cart** rolls while its lamp burns. Every foe that hangs on to it slows it and drinks.
 
 | Job | How | Notes |

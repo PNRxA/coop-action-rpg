@@ -11,9 +11,7 @@
 use coop_protocol::{ClientMsg, GameEvent, HaulSnap, PlayerId};
 use coop_sim::haul::road::{SpanKind, What, WorkKind};
 use coop_sim::haul::run::{Act, LYING, Load, Outcome, PUSH_REACH, REACH, Stage};
-use coop_sim::haul::{
-    self as hl, DARK_TAKES, HaulId, Lamp, Road, WICK, WICK_FILLS, carried_by, is_road,
-};
+use coop_sim::haul::{self as hl, HaulId, Lamp, Road, WICK, WICK_FILLS, carried_by, is_road};
 use godot::prelude::*;
 
 use super::travel::{Arrival, MenuOpt};
@@ -838,11 +836,13 @@ impl Game {
         if h.bite_t >= 1.0 {
             h.bite_t = 0.0;
             let max = s.player.bind().max_hp;
-            let dmg = ((max as f32 * DARK_TAKES).round() as i32).max(1);
+            let ward = s.kit.relics.hazard_ward_pct.clamp(0, 80);
+            let dmg = crate::logic::haul::dark_bite(max, ward);
             godot_print!("[haul] the dark bites ({dmg})");
-            // (No armour keeps it out.)
+            // (No armour keeps it out, and a ward only as much as is taken off already.)
             let worn = self.character.combat();
-            let dmg = (dmg..dmg * 40).find(|d| worn.damage_taken(*d) >= dmg);
+            let through = |d: &i32| worn.damage_taken(d * (100 - ward) / 100) >= dmg;
+            let dmg = (dmg..dmg * 200).find(through);
             let dmg = dmg.unwrap_or_default();
             s.combat.hurt_cause = "the_dark";
             // (It is no fight: who is stuck in the dark may still ask for the way back to the cart.)
