@@ -1223,7 +1223,7 @@
    "available": {
     "flag": "nell_rescued"
    },
-   "summary": "Nell left her lucky wrench on the high shelf in the Bellows Shaft. Halfway up. On the right.",
+   "summary": "Nell left her lucky wrench on the high shelf in the Bellows Shaft. Near the top. On the right.",
    "steps": [
     {
      "text": "Climb",
@@ -1943,7 +1943,7 @@
       },
       {
        "type": "kill",
-       "text": "Drive off galeshrikes",
+       "text": "Drive off galeshrikes (the gallery, the Sighing Stair)",
        "kind": "galeshrike",
        "count": 3
       }
@@ -3631,7 +3631,7 @@
      "objectives": [
       {
        "type": "enter",
-       "text": "Go down into Upside Row",
+       "text": "Go east into Upside Row",
        "zone": "upside_row"
       },
       {
@@ -3642,7 +3642,7 @@
       },
       {
        "type": "talk",
-       "text": "Find Farthing",
+       "text": "Find Farthing (on a sill over the upper street)",
        "npc": "farthing",
        "dialogue": "farthing_meet"
       }

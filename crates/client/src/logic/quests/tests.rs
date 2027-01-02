@@ -2045,3 +2045,44 @@ fn emotes_come_with_their_key() {
         }
     }
 }
+
+/// "Go west into the Tidelocks": some way into that zone does leave on that side. And what is "near the
+/// top" of a zone is.
+#[test]
+fn directions_in_quests_hold_on_the_map() {
+    use crate::logic::zone::Side;
+    let world = world();
+    let mut told = 0;
+    for (id, q) in &quests().quests {
+        for o in q.steps.iter().flat_map(|s| &s.objectives) {
+            match &o.kind {
+                ObjKind::Enter { zone } => {
+                    let words: Vec<&str> = o.text.split(|c: char| !c.is_alphabetic()).collect();
+                    for (word, side) in [("west", Side::Left), ("east", Side::Right)] {
+                        if !words.contains(&word) {
+                            continue;
+                        }
+                        told += 1;
+                        let holds = world.zones.values().flat_map(|z| &z.exits);
+                        let mut holds = holds.filter(|e| e.target_zone == *zone);
+                        assert!(holds.any(|e| e.side == side), "{id}: {}", o.text);
+                    }
+                }
+                ObjKind::Reach { zone, y, .. } => {
+                    let height = world.zone(zone).unwrap().height as f32;
+                    let text = format!("{} {}", q.summary, o.text).to_lowercase();
+                    let at = *y as f32 / height;
+                    for (word, holds) in [
+                        ("near the top", at < 0.25),
+                        ("halfway", (0.35..0.65).contains(&at)),
+                    ] {
+                        told += usize::from(text.contains(word));
+                        assert!(!text.contains(word) || holds, "{id}: {word}, at {at:.2}");
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    assert!(told >= 6, "{told}");
+}
