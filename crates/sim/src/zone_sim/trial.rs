@@ -276,7 +276,7 @@ impl ZoneSim {
         }
         let changed = match t.room.kind {
             TrialKind::Lantern => false,
-            TrialKind::Plates => self.trial_plates(&mut t, players, dt),
+            TrialKind::Plates | TrialKind::Light => self.trial_plates(&mut t, players, dt),
             TrialKind::Linked => self.trial_tethers(&mut t, players, dt),
         };
         let phase = t.run.phase;

@@ -4,9 +4,9 @@ Work on act 7 ([EAVES.md](EAVES.md)) goes on, one session, in the order below. D
 
 1. **Merged with main (0.5.2)**: done. All client unit tests pass but what is named under *Open*.
 2. **Foes placed, room gates, the story from end to end**: placed in all zones; the Clock Case's two halls are shut by room gates.
-3. **The Caretaker**: 317 frames instead of 164, every move with its in-betweens (cloth, twigs and keys come later than the body), looked at in the game. To do: measure with the pilot for 1, 3 and 8.
+3. **The Caretaker**: 317 frames instead of 164, every move with its in-betweens (cloth, twigs and keys come later than the body), looked at in the game. Alone won 3 of 3, in one or two tries, 4:46 to 4:50; parties below.
 4. **Smoke, balance, docs**: stages `daylight-walk`, `boss6`, `boss6-coop`, `quest-eaves`, a zone in `contrast`; perf scenes `combat-eaves`, `boss6`. To do: run them, budgets, `contrast_weather.sh`, remove `tools/eaves_wip`.
-5. **The Trial** *Borrowed Light*: not begun. No deed counts on it yet.
+5. **The Trial** *Borrowed Light*: built on the Twinlock's locks; the pilot clears it alone in 3:52. To do: a party, smoke `trials-solo` with it.
 
 Last: previews under `previews-tmp/`, a review of the whole diff.
 

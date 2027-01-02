@@ -91,6 +91,7 @@
     "banner_bridges": { "shade": 0.8, "haze": 0.6, "mist": 0.8, "lamps": [[14, 23, "stand"], [40, 19, "stand"], [71, 18, "stand"], [47, 27, "stand"]] },
     "bell_deeps": { "lamps": [[60, 39, "stand"], [83, 19, "stand"]] },
     "bellows_shaft": { "lamps": [[21, 78, "stand"], [28, 47, "hang"], [17, 30, "stand"], [25, 17, "hang"], [13, 4, "hang"]] },
+    "borrowed_light": { "lamps": [[4, 15, "hang"], [32, 5, "hang"], [66, 5, "hang"], [104, 5, "hang"], [150, 5, "hang"]] },
     "breathing_hall": { "mist": 0.8, "ground": 0.8, "lamps": [[48, 23, "hang"], [70, 23, "stand"], [95, 24, "hang"]] },
     "chime_spires": { "lamps": [[16, 55, "hang"], [29, 42, "stand"], [9, 30, "stand"], [28, 18, "stand"], [4, 9, "stand"]] },
     "cinder_gate": { "region": "foundry", "look": { "heat": 0.44 }, "lamps": [[9, 23, "stand"], [34, 15, "hang"], [58, 18, "stand"]] },

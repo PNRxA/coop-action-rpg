@@ -77,7 +77,7 @@ pub fn info(id: u16) -> Option<Trophy> {
                 Plaque::Boss,
             )
         }
-        10..=12 => {
+        10..=13 => {
             let k = crate::logic::trials::TrialKind::ALL[usize::from(id - 10)];
             t(
                 format!("Gold: {}", k.name()),

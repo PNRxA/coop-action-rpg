@@ -223,7 +223,7 @@ named-coop|300||named gear between friends: the Night Door's shell reaches a fri
 mini-kill|300||a first win over a mini-boss whose reward is a title, the game killed before, between and after its two saves: a win that counts always has its title, and is paid once
 sounding|1100||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
 sounding-coop|420||the Sounding co-op: two divers, a third drops in mid-run by travel-to-ally; the landing vote is shared
-trials-solo|120|core|Lantern Trials solo: the Trial Gate opens each trial and a bot clears all three (lantern, plates, tethers); full rewards once each; a shop piece bought with seals
+trials-solo|150|core|Lantern Trials solo: the Trial Gate opens each trial and a bot clears all four (lantern, plates, tethers, borrowed light); full rewards once each; a shop piece bought with seals
 trials-repeat|150||trials solo: the week's featured trial pays its bonus once, a repeat the same day pays seals only, records and seals survive a restart
 trials-lantern-coop|240||Gloam Crossing with two: opened at the gate, joined from the trial board in the hub, carried by one while the other guards, both paid
 trials-plates-coop|240||Twinlock Vault with two: every lock opened with a player on each plate (Kinship), both paid
@@ -2726,11 +2726,11 @@ trials_paid() { # log kind-letter -> fails unless that trial's result and reward
 
 stage_trials-solo() {
   local L="$D/solo.log"
-  gd --quit-after 16000 -- --solo --zone=hub --trial-open=l,p,k --trial-bot --trial-leave --trial-buy --trial-quit --bot --fight --invulnerable --hit-mul=20 --profile=trial-solo >"$L" 2>&1
-  for k in l p k; do
+  gd --quit-after 20000 -- --solo --zone=hub --trial-open=l,p,k,b --trial-bot --trial-leave --trial-buy --trial-quit --bot --fight --invulnerable --hit-mul=20 --profile=trial-solo >"$L" 2>&1
+  for k in l p k b; do
     trials_paid "$L" "$k" || { grep "\[trial\]" "$L" | grep -v status | tail -8; fail "solo trial $k not cleared"; }
   done
-  [ "$(grep -c "\[trial\] reward seals=[0-9]* coins=[1-9][0-9]* .*first_today=true" "$L")" -eq 3 ] || fail "not three first clears with coins"
+  [ "$(grep -c "\[trial\] reward seals=[0-9]* coins=[1-9][0-9]* .*first_today=true" "$L")" -eq 4 ] || fail "not four first clears with coins"
   grep -q "\[trial\] lock 4 opened (1 player(s))" "$L" || fail "the vault's last lock (four plates) never opened alone"
   grep -q "\[trial\] wave 3: [0-9]* tether(s) of 2" "$L" && ! grep -q "\[trial\] wave 4:" "$L" || fail "the Tethered Hall alone is not three waves"
   grep -q "\[trial\] lantern delivered by me" "$L" || fail "the lantern was never delivered"

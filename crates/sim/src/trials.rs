@@ -15,6 +15,8 @@
 //!   paths and opens only while both are held at once; a plate keeps holding for a moment after
 //!   you step off ([`plate_latch`]: seconds alone, a breath with friends). The last lock has four
 //!   plates.
+//! - **Borrowed Light** ([`TrialKind::Light`]): the same locks, each with one plate beside a wakelamp and its twin at the far
+//!   end of the dust that only this lamp's light makes firm (docs/EAVES.md).
 //! - **Tethered Hall** ([`TrialKind::Linked`]): waves of foes bound in tethers. Fell every member
 //!   of a tether within the window ([`link_window`]) or the fallen rise again. Tethers grow with
 //!   the party ([`link_size`]).
@@ -56,10 +58,22 @@ pub enum TrialKind {
     Lantern,
     Plates,
     Linked,
+    /// The Twinlock's rules, with a span of dust between the plates.
+    Light,
 }
 
 impl TrialKind {
-    pub const ALL: [TrialKind; 3] = [TrialKind::Lantern, TrialKind::Plates, TrialKind::Linked];
+    pub const ALL: [TrialKind; 4] = [
+        TrialKind::Lantern,
+        TrialKind::Plates,
+        TrialKind::Linked,
+        TrialKind::Light,
+    ];
+
+    /// Locks with plates that open while all of theirs are held.
+    pub fn has_locks(self) -> bool {
+        matches!(self, TrialKind::Plates | TrialKind::Light)
+    }
 
     pub fn num(self) -> u8 {
         self as u8
@@ -75,6 +89,7 @@ impl TrialKind {
             TrialKind::Lantern => 'l',
             TrialKind::Plates => 'p',
             TrialKind::Linked => 'k',
+            TrialKind::Light => 'b',
         }
     }
 
@@ -90,6 +105,7 @@ impl TrialKind {
             TrialKind::Lantern => "gloam_crossing",
             TrialKind::Plates => "twinlock_vault",
             TrialKind::Linked => "tethered_hall",
+            TrialKind::Light => "borrowed_light",
         }
     }
 
@@ -103,6 +119,7 @@ impl TrialKind {
             TrialKind::Lantern => "Gloam Crossing",
             TrialKind::Plates => "Twinlock Vault",
             TrialKind::Linked => "Tethered Hall",
+            TrialKind::Light => "Borrowed Light",
         }
     }
 
@@ -114,6 +131,7 @@ impl TrialKind {
             }
             TrialKind::Plates => "Hold both plates of a lock at once to open it.",
             TrialKind::Linked => "Fell every foe of a tether within seconds, or they rise.",
+            TrialKind::Light => "Keep a lamp burning while the dust bears somebody across.",
         }
     }
 
@@ -123,6 +141,7 @@ impl TrialKind {
             TrialKind::Lantern => "Flame kept",
             TrialKind::Plates => "Locks in step",
             TrialKind::Linked => "Clean tethers",
+            TrialKind::Light => "Crossed in step",
         }
     }
 
@@ -132,6 +151,7 @@ impl TrialKind {
             TrialKind::Lantern => 330.0,
             TrialKind::Plates => 300.0,
             TrialKind::Linked => 330.0,
+            TrialKind::Light => 240.0,
         }
     }
 }
@@ -633,6 +653,8 @@ impl Run {
             // care per lock that scored about 50 over four locks scored 0.)
             TrialKind::Plates => 100u16.saturating_sub(self.misses.saturating_mul(6)) as u8,
             TrialKind::Linked => 100u16.saturating_sub(self.misses.saturating_mul(15)) as u8,
+            // (Half as many locks as the vault has.)
+            TrialKind::Light => 100u16.saturating_sub(self.misses.saturating_mul(12)) as u8,
         }
     }
 
@@ -640,7 +662,7 @@ impl Run {
     pub fn gates(&self) -> u32 {
         let start = u32::from(self.phase >= Phase::Running);
         match self.kind {
-            TrialKind::Plates => start | self.open & 0xfffe,
+            k if k.has_locks() => start | self.open & 0xfffe,
             _ => start,
         }
     }
@@ -850,7 +872,7 @@ impl Run {
     /// somebody stands on, which stays full (`feet`: everybody up).
     pub fn timers_run_on(&mut self, plates: &[Plate], feet: &[V2], dt: f32) {
         for (i, t) in self.timers.iter_mut().enumerate() {
-            let held = self.kind == TrialKind::Plates
+            let held = self.kind.has_locks()
                 && (plates.get(i)).is_some_and(|p| feet.iter().any(|f| on_plate(p.pos, *f)));
             if !held {
                 *t = (*t - dt).max(0.0);
@@ -867,7 +889,7 @@ impl Run {
         dt: f32,
     ) -> PlatesTick {
         let mut out = PlatesTick::default();
-        if self.kind != TrialKind::Plates || self.phase != Phase::Running {
+        if !self.kind.has_locks() || self.phase != Phase::Running {
             return out;
         }
         self.timers.resize(plates.len(), 0.0);
@@ -1493,6 +1515,18 @@ mod tests {
                             "lock {l} gate"
                         );
                     }
+                }
+                TrialKind::Light => {
+                    let ps = plates(z);
+                    for l in 1..=4u8 {
+                        let of: Vec<&Plate> = ps.iter().filter(|p| p.lock == l).collect();
+                        assert!(of.len() >= 2, "lock {l}");
+                        // One of them is beside a lamp: whoever holds it keeps that burning too.
+                        let day = crate::daylight::Daylight::new(z);
+                        let by = |p: &Plate| day.lamps().iter().any(|a| a.wakes(p.pos));
+                        assert!(of.iter().any(|p| by(p)), "lock {l}: no plate by a lamp");
+                    }
+                    assert!(ps.iter().all(|p| (1..=4).contains(&p.lock)));
                 }
                 TrialKind::Linked => {
                     let slots = link_slots(z);

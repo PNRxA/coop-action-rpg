@@ -215,7 +215,7 @@ Sides: `spring_cleaning` (Nan, combat with swathes), `odd_buttons` (Whisk, Scrou
 | Titles | `nightlight` Nightlight (story), `kept_in_use` Still In Use (`the_lumber_room`), `back_up_again` (deed) |
 | Dyes | `first_morning` First Morning (story), `ticking_blue` Ticking Blue (deed) |
 | Deeds | 34 `all_eaves`, 35 `last_of_light`, 61 `caretaker`, 76 `hats_off`, 141 `minding_it` |
-| Trial | kind 3, letter `b`: **Borrowed Light** ([TRIALS.md](TRIALS.md)) |
+| Trial | kind 3, letter `b`, room `borrowed_light`: **Borrowed Light** ([TRIALS.md](TRIALS.md)) |
 | Sounds (events) | `light_on light_going lamp_wake lamp_out lamp_cap`; `dustkin_gather dustkin_roll dustkin_death douser_step douser_cap douser_drop douser_death swathe_breath swathe_billow swathe_fall swathe_death castor_run castor_bounce castor_tip castor_death pincushion_swell pincushion_pins pincushion_death quarterjack_raise quarterjack_strike quarterjack_death`; `keeper_wake keeper_sweep keeper_beat keeper_cap keeper_sheet_up keeper_sheet_fall keeper_shake keeper_clean keeper_unveil keeper_death`; `ambience_eaves footstep_wood`; mini-bosses' `<key>_wake`, `<key>_own`, `bellpull_rung housemartlet_drop halfpast_tock`, rare foes' `<key>_idle`, `mini_eaves_swing/_fall`, `rare_eaves_act/_fall` (moments: `when` in the SFX manifest) |
 | Music | `exploration_eaves`, `boss_caretaker` |
 

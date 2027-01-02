@@ -3617,7 +3617,7 @@
           "phase_shift_time": 2.4,
           "recover_time": 1.4,
           "stagger_hits": 32,
-          "stagger_hits_per_player": 4,
+          "stagger_hits_per_player": 26,
           "stagger_time": 2.6,
           "stagger_damage_mul": 1.5,
           "reset_after": 3.5,
