@@ -149,14 +149,6 @@ pub const DYE_CATALOG: &[Dye] = &[
     mk_dye("hopper_rose", "Hopper Rose", 240, 150, 176, Reward),
     mk_dye("shrimp_brass", "Shrimp Brass", 196, 150, 74, Reward),
     mk_dye("stray_pewter", "Stray Pewter", 150, 154, 166, Reward),
-    mk_dye(
-        "silverfish_sheen",
-        "Silverfish Sheen",
-        186,
-        190,
-        214,
-        Reward,
-    ),
     mk_dye("old_bell", "Old Bell", 126, 112, 58, Reward),
     // A region of the bestiary, every foe of it beaten.
     mk_dye("heart_of_geode", "Heart of Geode", 232, 126, 206, Reward),
@@ -174,6 +166,15 @@ pub const DYE_CATALOG: &[Dye] = &[
     // The Eaves (act 7): the act's quest dye, and a deed's.
     mk_dye("first_morning", "First Morning", 255, 206, 150, Quest),
     mk_dye("ticking_blue", "Ticking Blue", 112, 122, 206, Deed),
+    // Its rare foe's. (Behind all that 0.5.2 had, like everything new.)
+    mk_dye(
+        "silverfish_sheen",
+        "Silverfish Sheen",
+        186,
+        190,
+        214,
+        Reward,
+    ),
 ];
 
 pub fn dye(id: &str) -> Option<&'static Dye> {

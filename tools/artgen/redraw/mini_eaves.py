@@ -12,6 +12,7 @@ import math
 import artkit as K
 import raster as R
 
+from .foe_kit import enliven, keyed, posed, told
 from .mini_eaves_kit import (
     BEAT,
     BONE,
@@ -35,7 +36,6 @@ from .mini_eaves_kit import (
     pol,
     puffs,
     rows,
-    tumble,
     warm,
 )
 
@@ -183,14 +183,7 @@ def _streaks(p, y0, y1, xs, col):
 
 
 def bellpull_frames():
-    def B(**k):
-        t = k.pop("tag", "bellpull")
-        fx = k.pop("fx", None)
-        p = bellpull(**k)
-        if fx:
-            fx(p)
-        return p.done(False, t)
-
+    B = posed(bellpull, False, "bellpull")
     s4 = BEAT
     sw = (0, 1, 0, -1)
     rest = [B(ln=1.0 + s4[f] * 0.01, near=(-13, 47 + s4[f] * 0.5), far=(13, 46), eye="shut", brow=-0.6, nod=4, sway=sw[f] * 0.5, tag="bellpull.rest") for f in range(4)]
@@ -232,43 +225,56 @@ def bellpull_frames():
     rung = [B(ln=1.0, deg=(5, -5, 4, -4)[f], near=(-13, 18), far=(13, 17), hand=(-150, 150), eye="swirl", brow=-1.6, mouth="roar" if f % 2 == 0 else "o", sway=(-7, 7, -6, 6)[f], flare=1.25, wild=1.0, nod=(-6, 6, -6, 6)[f]) for f in range(4)]
     hurt = [B(deg=13, near=(-22, 20), far=(23, 19), hand=(60, -60), eye="x", brow=-1.4, mouth="o", sway=-9, flare=1.2, wild=0.6), B(deg=6, near=(-20, 30), far=(20, 30), hand=(30, -30), eye="x", brow=-1, sway=-4)]
 
-    # the rope gives: it comes down, unwinds, and is a heap of cord with a knob on it
-    def heap(p, o, d, k):
-        h = (20, 12, 9)[k]
-        w = (13, 20, 24)[k]
-        q = local((o[0], 68))
+    def ding(k):                                               # far up, and not for it
+        def draw(p):
+            for s_ in (-1, 1):
+                for i, l in enumerate((3, 2) if k == 0 else (2,)):
+                    x0 = 40 + s_ * (8 + i * 5 + k * 5)
+                    p.under(p.line((x0, 7 - i), (x0 + s_ * l, 5 - i * 2 - k)), GILT[5 - k])
+        return draw
+
+    def fallen(h, w, knob, rope, near, far, nk, f=0):
+        """A heap of cord, h high and w to either side, with a knob on it; rope: what comes down after it."""
+        p = E(80, 88)
+        _tuft(p, far[:2], far[2], 8, 4, rm=ROSE, bias=-0.1)
+        q = local((39, 68))
         m = p.blob(q((-w, 0), (-w * 0.9, -h * 0.4), (-w * 0.45, -h * 0.9), (0, -h), (w * 0.5, -h * 0.82), (w * 0.92, -h * 0.35), (w, 0)))
         p.form(m, LINEN, 0.0, radius=5, cuts=(0.16, 0.36, 0.66, 0.97))
         for i in range(8):
             u = (i / 7 * 2 - 1)
             p.lines(q((u * w * 0.4, -h * 0.9), (u * w * 0.8, -h * 0.4), (u * w * 0.98, -1)), LINEN[2 if i % 2 else 3], R.erode(m))
         for i in range(5):
-            x = o[0] + (i / 4 * 2 - 1) * (w - 2)
+            x = 39 + (i / 4 * 2 - 1) * (w - 2)
             p.put(p.rect(x - 1, 66, x + 1, 67), TICK[4 if i % 2 else 3])
-        nk = p.poly(local((o[0] - 3, 68 - h * 0.86), (0, -14, -20)[k])((-9, -2), (9, -2), (9, 2), (-9, 2)))
-        p.ring(nk, TICK[1])
-        p.put(nk, TICK[4])
-        p.put(nk & ~R.shift(nk, 0, 1), TICK[6])
-
-    def knob(p, o, d, k):
-        q = local(o, d)
+        n = p.poly(local((36, 68 - h * 0.86), nk)((-9, -2), (9, -2), (9, 2), (-9, 2)))
+        p.ring(n, TICK[1])
+        p.put(n, TICK[4])
+        p.put(n & ~R.shift(n, 0, 1), TICK[6])
+        if len(rope) > 1:
+            _cord(p, K.spline(rope, closed=False, steps=4), 1.3)
+        q = local(knob[:2], knob[2])
         cr = p.poly(q((-3.6, -15), (3.6, -15), (5.4, -10.4), (-5.4, -10.4)))
         p.form(cr, GILT, 0.05, radius=2, cuts=SOFT)
-        _pull_head(p, q, "x", 0, -1, "shut", 0)
-
-    def coil(p, o, d, k):                                      # what is left of its rope
-        q = local(o, d)
-        _cord(p, q((-9, 0), (-3, -4), (3, 0), (9, -3)), 1.3)
-
-    def hand(p, o, d, k):
-        _tuft(p, o, d, 8, 4, rm=ROSE)
-
-    pieces = [(coil, (40, 12, 80), (20, 65, 0), 0), (hand, (60, 38, -20), (68, 59, -8), 4), (heap, (39, 54, 0), (39, 68, 0), 0), (hand, (20, 38, 20), (11, 59, 12), 4), (knob, (41, 28, 10), (52, 56, 62), 6)]
-    death = [B(ln=1.0, deg=-14, near=(-22, 10), far=(20, 13), hand=(120, -120), eye="x", brow=-1.6, mouth="roar", sway=4, wild=0.8, flare=1.1),
-             B(ln=0.94, ring=(41, 14), rope=False, near=(-18, 4), far=(18, 3), hand=(150, -150), eye="x", brow=-1.6, mouth="o", lift=0.2, flare=1.2, wild=0.6),
-             B(ln=0.86, ring=(40, 22), rope=False, deg=5, near=(-23, 30), far=(23, 28), hand=(40, -40), eye="x", mouth="o", lift=0.3, flare=1.7, wild=0.6),
-             *tumble(80, 88, pieces, "bellpull.death", (((41, 18),), ((40, 10), (52, 24)), ()), ground=False)]
-    return [("rest", rest), ("idle", idle), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired), ("rung", rung), ("hurt", hurt), ("death", death)]
+        _pull_head(p, q, "x" if f < 2 else "shut", 0, -1, "shut", 0)
+        _tuft(p, near[:2], near[2], 8, 4, rm=ROSE)
+        if f < 3:
+            for i, x in enumerate((13, 66, 8, 72)[: 4 - f]):
+                p.fluff(x + (f * 3 if x > 40 else -f * 3), 66 - f * 2 - i % 2, 2.2 - 0.4 * f, solid=True)
+        return p.done(False, "bellpull.death")
+    # a hundred years it has hung there for somebody to pull it. It does it itself; somewhere a bell goes; and the rope gives
+    up = dict(hand=(180, -170), look=0.4)
+    death = told(B, B(ln=1.0, deg=-14, near=(-22, 10), far=(20, 13), hand=(120, -120), eye="x", brow=-1.6, mouth="roar", sway=4, wild=0.8, flare=1.1), 0.5,
+                 B(ln=0.97, deg=2, near=(-5, 1), far=(7, 0), brow=-1.0, hot=0.4, nod=-8, **up), B(ln=1.09, near=(-5, 4), far=(7, 3), brow=-0.6, mouth="o", flare=0.7, eye="shut", **up),
+                 B(ln=0.99, near=(-7, 4), far=(9, 3), brow=-1.4, flare=1.1, hot=0.4, nod=-10, fx=ding(0), **up), B(ln=1.0, near=(-9, 14), far=(11, 13), brow=-1.4, hand=(150, -150), eye="shut", nod=6, fx=ding(1)),
+                 B(ln=0.94, ring=(40, 17), rope=False, near=(-20, 8), far=(20, 7), hand=(150, -150), eye="shut", brow=-1.6, mouth="o", lift=0.3, flare=1.4, wild=0.6),
+                 fallen(22, 15, (40, 37, -6), ((40, 24), (43, 12), (38, 2)), (17, 44, 60), (62, 42, -60), -4), fallen(13, 21, (42, 48, 12), ((37, 34), (28, 24), (44, 14), (38, 4)), (12, 56, 30), (68, 54, -30), -10, 1),
+                 fallen(10, 24, (49, 53, 40), ((30, 58), (22, 46), (38, 38), (30, 30)), (11, 59, 14), (69, 58, -10), -16, 2), fallen(9, 24, (52, 56, 66), ((34, 57), (24, 56), (16, 60), (9, 64)), (11, 60, 12), (69, 59, -8), -20, 3),
+                 fallen(9, 24, (52, 56, 60), ((34, 58), (24, 58), (16, 62), (9, 66)), (11, 60, 12), (69, 59, -8), -20, 3), fallen(9, 24, (52, 56, 62), ((34, 58), (24, 58), (16, 62), (9, 66)), (11, 60, 12), (69, 59, -8), -20, 3))
+    return enliven(B, [("rest", rest), ("idle", idle), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired), ("rung", rung), ("hurt", hurt), ("death", death)],
+                   40, dict(near=(-12.0, 42.0), far=(12.0, 41.0), twist=1.2, look=-0.6, flare=0.82),
+                   # it looks up along its rope; gives it a little tug; nothing; and turns once about itself, for something to do
+                   (dict(near=(-12.0, 20.0), hand=(120.0, -8.0), nod=-9.0, look=0.0), dict(near=(-5.0, 3.0), hand=(180.0, -8.0), nod=-9.0, ln=1.03, look=0.0), dict(near=(-14.0, 34.0), nod=10.0, brow=-0.8, eye="shut"), dict(twist=1.4, flare=1.35, sway=3.0, near=(-22.0, 34.0), far=(22.0, 33.0))),
+                   whole=("c", "rung"), wake=({}, dict(eye="open"), dict(eye="open", wild=0.3), dict(hot=0.4, wild=0.5, mouth="o", flare=1.3), dict(hot=0.4)))
 
 
 def bellpull_dust_fx():
@@ -349,15 +355,13 @@ def _claw(p, x, y, far=False, up=0.0):
 
 
 def wingchair(x=44.0, y=0.0, deg=0.0, feet=((-15.0, 0.0), (15.0, 0.0)), near=(-21.0, -22.0), far=(21.0, -22.0), wing=1.0, jaw=0.0, eye="open", hot=0.0, brow=0.0, look=1.0, cord=False, bulge=0.0, sprung=0.0,
-              squash=0.0, cloth=0.0, tongue=0.0, tag="wingchair", under=None):
+              squash=0.0, cloth=0.0, tongue=0.0, dust=0, tag="wingchair"):
     """x: middle of its feet; y: how far it is off them (negative = up); near / far: the fronts of its arms, in its own space (they
     are its fists); wing: 0 laid back .. 1 as built .. 2 folded shut over whoever sits there; jaw: how far the seat drops open; bulge:
-    somebody pushing from inside; sprung: a spring through the seat."""
+    somebody pushing from inside; sprung: a spring through the seat; dust: nobody has moved it for a long time."""
     p = E(120, 80)
     fl = 79.0
     x += 6
-    if under:
-        under(p)
     sx, sy = 1 + squash, 1 - squash
     o = (x, fl + y)
     q = local(o, deg, sx, sy)
@@ -493,6 +497,10 @@ def wingchair(x=44.0, y=0.0, deg=0.0, feet=((-15.0, 0.0), (15.0, 0.0)), near=(-2
         p.ring(k_, INK)
         p.put(k_, BONE[5])
         p.put(p.rect(c[0] - 2, c[1] + 3, c[0] + 2, c[1] + 3) | p.rect(c[0] - 2, c[1] + 5, c[0] + 1, c[1] + 5), BONE[3])
+    if dust:
+        al = p.rgba[..., 3] > 0
+        t = {u: int(K.np.argmax(al[:, u])) + 1 for u in range(p.w) if al[:, u].any()}
+        lies(p, lambda u: t.get(u, 99), [0, 1, 1, 2, 2, 1, 1, 0, 0, 1, 2, 2, 3, 2, 2, 1, 1, 0, 1, 1, 2, 1, 1, 0, 0, 1, 1, 1], 36)
     return p
 
 
@@ -509,22 +517,7 @@ def _swing(p, c, r, a0, a1, w, col=LINEN[5], back=LINEN[3]):
 
 
 def wingchair_frames():
-    def B(**k):
-        t = k.pop("tag", "wingchair")
-        fx = k.pop("fx", None)
-        dust = k.pop("dust", 0)
-        p = wingchair(**k)
-        if dust:
-            lies(p, _tops(p, 36, 64), [0, 1, 1, 2, 2, 1, 1, 0, 0, 1, 2, 2, 3, 2, 2, 1, 1, 0, 1, 1, 2, 1, 1, 0, 0, 1, 1, 1], 36)
-        if fx:
-            fx(p)
-        return p.done(True, t)
-
-    def _tops(p, x0, x1):
-        a = p.rgba[..., 3] > 0
-        t = {x: int(K.np.argmax(a[:, x])) + 1 for x in range(p.w) if a[:, x].any()}
-        return lambda x: t.get(x, 99)
-
+    B = posed(wingchair, True, "wingchair")
     s4 = BEAT
     rest = [B(eye="shut", cord=True, dust=1, squash=s4[f] * 0.006, wing=0.9, tag="wingchair.rest") for f in range(4)]
     idle = [B(squash=s4[f] * 0.012, near=(-21, -22 - (0, 0, 1, 1)[f]), far=(21, -22 - (0, 1, 1, 0)[f]), wing=0.9 + s4[f] * 0.05, jaw=0.1 + s4[f] * 0.06, brow=0.4) for f in range(4)]
@@ -559,50 +552,17 @@ def wingchair_frames():
     tired = [B(x=43, deg=5 + s4[f] * 0.6, squash=0.05 + s4[f] * 0.01, near=(-22, -13), far=(24, -12), wing=0.2, jaw=0.85, tongue=1.3, eye="shut", sprung=1.0 + 0.06 * s4[f], cloth=3) for f in range(4)]
     hurt = [B(x=40, deg=-14, near=(-25, -30), far=(26, -31), eye="x", jaw=0.8, wing=0.5, cloth=-2, feet=((-14, 0), (16, 5))), B(x=42, deg=-6, near=(-23, -24), far=(23, -25), eye="x", jaw=0.4, wing=0.7)]
 
-    def back(p, o, d, k):
-        q = local(o, d)
-        m = p.blob(q((-15, 14), (-17, 2), (-16, -10), (-11, -15), (-5, -16), (0, -19), (5, -16), (11, -15), (16, -10), (17, 2), (15, 14)))
-        p.form(m, ROSE, 0.04, radius=6, cuts=SOFT)
-        cr = p.blob(q((-12, -14), (-6, -17), (0, -21.6), (6, -17), (12, -14), (6, -14.4), (0, -17.6), (-6, -14.4)))
-        p.form(cr, WALNUT, 0.16, radius=2, cuts=SOFT)
-        for u in (-5.6, 7.0):
-            c_ = q((u, 1))[0]
-            s = p.ell(c_[0], c_[1], 4.4, 4.2)
-            p.put(s, INK)
-            p.cross(c_[0], c_[1], L_D)
-
-    def cushion(p, o, d, k):
-        q = local(o, d)
-        m = p.blob(q((-15, -3), (-13, -4.4), (13, -4.4), (15, -3), (15.6, 1), (12, 4.4), (0, 5), (-12, 4.4), (-15.6, 1)))
-        p.form(m, ROSE, 0.10, radius=4, cuts=SOFT)
-        p.lines(q((-14, 1.4), (0, 2), (14, 1.4)), TICK[4], m)
-        a_ = q((-4, -4))[0]
-        _spring(p, a_, (a_[0] - 2, a_[1] - 9), 2.6, 3)
-
-    def arm(p, o, d, k):
-        q = local(o, d)
-        p.limb(q((-9, 2))[0], o, 4.2, 4.4, ROSE)
-        _scroll(p, o)
-
-    def frame(p, o, d, k):
-        q = local(o, d)
-        m = p.poly(q((-17, -5), (17, -5), (17.4, 3), (8, 5), (0, 3), (-8, 5), (-17.4, 3)))
-        p.form(m, WALNUT, 0.02, radius=3, cuts=SOFT)
-        for u in (-15, 15):
-            c_ = q((u, 9))[0]
-            _claw(p, c_[0], min(78.0, c_[1] + 2), False)
-
-    pieces = [(back, (43, 38, -8), (26, 64, -78), 3), (frame, (45, 66, 0), (52, 68, 0), 0), (arm, (66, 54, 10), (82, 74, 4), 5), (cushion, (45, 56, 6), (64, 60, 14), 8), (arm, (22, 54, 170), (14, 74, 178), 5)]
-
-    def stuff(p, k):
-        for i, (x_, y_, r_) in enumerate(((44, 76, 3), (53, 77, 3.4), (78, 77, 2.8), (96, 77, 2.4))):
-            p.fluff(x_, y_ - (8 - i * 2 if k == 0 else 0), r_, (5, 6))
-
-    death = [B(x=40, deg=-20, near=(-27, -38), far=(29, -40), eye="x", jaw=1.1, wing=0.8, cloth=-3, feet=((-12, 0), (17, 10))),
-             B(x=45, deg=8, squash=0.05, near=(-24, -16), far=(25, -14), eye="x", jaw=0.9, wing=0.3, sprung=0.8, tongue=0.8),
-             B(x=45, squash=0.20, near=(-27, -10), far=(28, -9), eye="x", jaw=0.9, wing=0.0, sprung=1.4, tongue=1.2, cloth=2),
-             *tumble(120, 80, [(d_, (u[0] + 6, *u[1:]), (v[0] + 6, *v[1:]), h_) for d_, u, v, h_ in pieces], "wingchair.death", (((44, 30),), ((42, 16), (54, 26)), ()), before=stuff)]
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("shut", shut), ("tired", tired), ("hurt", hurt), ("death", death)]
+    # its springs go, one, two; out comes the breath of a hundred years; and it folds itself shut, round nobody at all
+    quiet = dict(near=(-14, -21), far=(15, -21), wing=2.0)
+    death = told(B, B(x=40, deg=-20, near=(-27, -38), far=(29, -40), eye="x", jaw=1.1, wing=0.8, cloth=-3, feet=((-12, 0), (17, 10))), 0.5,
+                 B(x=45, deg=7, squash=0.05, near=(-24, -16), far=(25, -14), eye="x", jaw=0.9, wing=0.3, sprung=0.9, tongue=0.8), B(x=44, deg=-4, squash=-0.03, near=(-26, -22), far=(27, -21), eye="x", jaw=1.1, wing=0.1, sprung=1.9, tongue=1.1, cloth=-2, feet=((-15, 0), (15, 2))),
+                 B(x=44, squash=0.17, near=(-27, -11), far=(28, -10), eye="shut", jaw=0.8, wing=0.0, sprung=1.3, tongue=1.3, cloth=2, fx=lambda p: puffs(p, 50, 79, 26, 4.2, 0)), B(x=44, squash=0.08, near=(-24, -17), far=(25, -16), eye="shut", jaw=0.4, wing=0.9, sprung=0.8, tongue=0.6, brow=-0.6, fx=lambda p: puffs(p, 50, 79, 32, 3.2, 1)),
+                 B(x=44, squash=0.05, near=(-18, -20), far=(19, -20), eye="shut", jaw=0.1, wing=1.5, brow=-0.6), B(x=44, squash=0.03, deg=1, **quiet), B(x=44, squash=0.12, near=(-14, -20), far=(15, -20), wing=2.0, fx=lambda p: puffs(p, 50, 79, 24, 2.6, 1)), B(x=44, squash=0.08, cord=True, **quiet), B(x=44, squash=0.10, cord=True, dust=1, **quiet), B(x=44, squash=0.10, cord=True, dust=1, **quiet))
+    return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("shut", shut), ("tired", tired), ("hurt", hurt), ("death", death)],
+                   50, dict(feet=((-11.0, 0.0), (11.0, 1.5)), near=(-18.0, -22.0), far=(18.0, -22.0), look=-1.2, wing=0.7),
+                   # it wipes its seat with one arm, there and back. One never knows
+                   (dict(near=(-12.0, -28.0), look=-0.6, brow=0.8), dict(near=(9.0, -26.0), look=1.2, brow=0.8, deg=2.0), dict(near=(-8.0, -26.0), look=-0.8, brow=0.8, deg=-1.0), dict(jaw=0.0, wing=1.0, squash=0.03, eye="shut", near=(-21.0, -21.0))),
+                   loops=("shut",), wake=(dict(cord=True), dict(cord=True, eye="open", squash=0.03), dict(eye="open", cord=True, jaw=0.5), dict(hot=0.4, jaw=0.7, squash=-0.04, near=(-26.0, -27.0), far=(26.0, -28.0)), {}))
 
 
 def wingchair_wave_fx():
@@ -659,9 +619,10 @@ ROWS_Y = ((-17, -7), (-29, -19), (-41, -31))      # the three great drawers, bot
 OUT = 25.0                                        # how far an open one stands out
 
 
-def tallboy(x=36.0, y=0.0, deg=0.0, out=(0.0, 0.0, 0.0), feet=((-14.0, 0.0), (14.0, 0.0)), eye="open", hot=0.0, brow=0.0, look=1.0, lids=0.0, doily=0.0, squash=0.0, dust=0, fling=None, jam=0.0, tag="tallboy", fx=None):
+def tallboy(x=36.0, y=0.0, deg=0.0, out=(0.0, 0.0, 0.0), feet=((-14.0, 0.0), (14.0, 0.0)), eye="open", hot=0.0, brow=0.0, look=1.0, lids=0.0, doily=0.0, squash=0.0, dust=0, fling=None, jam=0.0, lie=0, tag="tallboy", fx=None):
     """x: middle of its feet. out: how far each great drawer is pulled (bottom, middle, top; 0..1). The two small ones at the top
-    are its eyes. lids: how far those have slid out; jam: drawers knocked crooked."""
+    are its eyes. lids: how far those have slid out; jam: drawers knocked crooked;
+    lie: it has fallen over, feet and all."""
     p = E(112, 80)
     fl = 79.0
     x += 6
@@ -671,6 +632,10 @@ def tallboy(x=36.0, y=0.0, deg=0.0, out=(0.0, 0.0, 0.0), feet=((-14.0, 0.0), (14
     # feet: bracket feet that walk
     for i, (fx_, up) in enumerate(feet):
         c = (x + fx_, fl - up)
+        if lie:
+            m = p.blob(local(q((fx_, 0))[0], deg)((-4, -8), (4, -8), (4.4, -4), (6, 0), (-4.6, 0), (-4.6, -4)))
+            p.form(m, WALNUT, -0.06 if i == 0 else 0.08, radius=3, cuts=SOFT)
+            continue
         if y < -2:                                             # up on its toes
             p.limb(q((fx_ * 0.9, -5))[0], (c[0], c[1] - 6), 2.2, 2.0, WALNUT, bound=None)
         m = p.blob([(c[0] - 4, c[1] - 8), (c[0] + 4, c[1] - 8), (c[0] + 4.4, c[1] - 4), (c[0] + 6, c[1]), (c[0] - 4.6, c[1]), (c[0] - 4.6, c[1] - 4)])
@@ -795,7 +760,7 @@ def _rag(p, o, deg, kind=0, s=1.0):
 
 
 def tallboy_frames():
-    B = tallboy
+    B = keyed(tallboy)
     s4 = BEAT
     rest = [B(eye="shut", dust=1, brow=-0.4, squash=s4[f] * 0.004, tag="tallboy.rest") for f in range(4)]
     idle = [B(squash=s4[f] * 0.008, brow=0.5, out=(0, 0.06 * s4[f], 0), look=(1, 1, 1, 0)[f]) for f in range(4)]
@@ -825,50 +790,20 @@ def tallboy_frames():
     tired = [B(deg=6 + s4[f] * 0.6, out=(0.0, 0.34 + 0.03 * s4[f], 0.0), eye="shut", brow=-1, lids=1.0, jam=1.2, squash=0.03 + 0.006 * s4[f], feet=((-16, 0), (15, 0)), doily=2) for f in range(4)]
     hurt = [B(x=35, deg=-12, eye="x", out=(0.3, 0, 0.24), jam=1.6, feet=((-14, 0), (14, 6)), lids=1), B(x=35, deg=-5, eye="x", out=(0.12, 0, 0.1), jam=0.8, feet=((-14, 0), (14, 2)), lids=0.6)]
 
-    def drawer(p, o, d, k):
-        q = local(o, d)
-        m = p.poly(q((-15, -5), (13, -5), (13, 5), (-15, 5)))
-        p.ring(m, WALNUT[1])
-        p.put(m, WALNUT[3])
-        p.put(m & ~R.shift(m, 0, 1), WALNUT[5])
-        fr = p.poly(q((12, -6), (17, -6), (17, 6), (12, 6)))
-        p.form(fr, WALNUT, 0.22, radius=2, cuts=SOFT)
-        c_ = q((18.4, 0))[0]
-        kn = p.ell(c_[0], c_[1], 1.9, 2.1)
-        p.ring(kn)
-        p.put(kn, BONE[5])
-
-    def case(p, o, d, k):
-        q = local(o, d)
-        m = p.poly(q((-18, -26), (18, -26), (18, 26), (-18, 26)))
-        p.form(m, WALNUT, -0.02, radius=3, cuts=SOFT)
-        for y0 in (-6, 6, 17):
-            h_ = p.poly(q((-14, y0 - 4), (14, y0 - 4), (14, y0 + 4), (-14, y0 + 4)))
-            p.put(h_, INK)
-            p.put(h_ & p.poly(q((-14, y0 + 2.4), (14, y0 + 2.4), (14, y0 + 4), (-14, y0 + 4))), WALNUT[2])
-        for u in (-8.4, 8.4):
-            c_ = q((u, -18))[0]
-            s_ = p.poly(q((u - 6, -22), (u + 6, -22), (u + 6, -14), (u - 6, -14)))
-            p.put(s_, WALNUT[5])
-            e_ = p.ell(c_[0], c_[1], 3.6, 3.2)
-            p.put(e_, INK)
-            p.cross(c_[0], c_[1], L_D)
-
-    def board(p, o, d, k):
-        q = local(o, d)
-        m = p.poly(q((-22, -2), (22, -2), (21, 2), (-21, 2)))
-        p.form(m, WALNUT, 0.16, radius=2, cuts=SOFT)
-
-    def rag(kind):
-        return lambda p, o, d, k: _rag(p, o, d, kind)
-
-    pieces = [(case, (37, 50, 8), (36, 60, 90), 2), (board, (38, 20, 6), (74, 74, 176), 2), (drawer, (44, 66, 4), (66, 70, 6), 2), (drawer, (46, 42, 10), (80, 59, -14), 8),
-              (rag(1), (66, 34, 0), (88, 73, 14), 14), (rag(0), (54, 28, 30), (52, 73, 0), 16), (rag(2), (60, 26, 0), (98, 74, 0), 20)]
-    death = [B(x=36, deg=-14, eye="x", out=(0.4, 0.2, 0.4), jam=1.8, feet=((-13, 0), (15, 9)), lids=1.2, doily=-2),
-             B(deg=6, eye="x", out=(0.8, 0.1, 0.7), jam=1.6, lids=1.2, fling=((80, 30, 0, 20),)),
-             B(deg=10, squash=0.06, eye="x", out=(0.9, 0.8, 0.9), jam=2.0, lids=1.2, feet=((-18, 0), (17, 0)), fling=((90, 36, 1, 30), (84, 12, 2, 0))),
-             *tumble(112, 80, [(d_, (u[0] + 6, *u[1:]), (v[0] + 6, *v[1:]), h_) for d_, u, v, h_ in pieces], "tallboy.death", (((44, 30),), ((42, 14), (56, 26)), ()))]
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("open", opened), ("tired", tired), ("hurt", hurt), ("death", death)]
+    # it must be in one of them. The bottom one, the middle one, the top one; and with all three out it goes over, as they do
+    hunt = dict(eye="open", hot=0.0, look=1.4, lids=0.6)
+    down = dict(x=14, y=-18, deg=90, lie=1, eye="x", lids=1.0)
+    death = told(B, B(x=36, deg=-14, eye="x", out=(0.4, 0.2, 0.4), jam=1.8, feet=((-13, 0), (15, 9)), lids=1.2, doily=-2), 0.5,
+                 B(deg=1, out=(1.0, 0, 0), jam=0.6, brow=-0.6, fling=((88, 52, 0, 20),), **hunt), B(deg=3, out=(1.0, 1.0, 0), jam=0.8, brow=-0.8, fling=((96, 30, 1, 30), (90, 74, 0, 4)), **hunt), B(deg=6, out=(1.0, 1.0, 1.0), jam=1.0, brow=-1.2, fling=((88, 12, 2, 0), (98, 56, 1, 60), (90, 74, 0, 4)), **hunt),
+                 B(x=38, deg=13, out=(1.0, 1.0, 1.0), jam=1.2, brow=-1.6, feet=((-15, 7), (14, 0)), fling=((98, 30, 2, 0), (98, 73, 1, 8), (90, 74, 0, 4)), doily=2, **{**hunt, "hot": 0.4}),
+                 B(x=33, y=-3, deg=46, out=(0.5, 0.25, 0.1), jam=1.0, lie=1, eye="open", hot=1.0, lids=0.8, doily=-3, fling=((84, 8, 0, 200),)),
+                 B(squash=-0.03, jam=1.6, fling=((58, 20, 0, 160), (92, 40, 2, 0)), fx=lambda p: puffs(p, 52, 79, 42, 4.0, 0), **{**down, "y": -17.4}), B(jam=1.2, fling=((52, 16, 0, 120), (97, 56, 2, 0)), fx=lambda p: puffs(p, 52, 79, 46, 3.2, 1), **{**down, "deg": 87, "y": -20}),
+                 B(jam=0.9, fling=((49, 24, 0, 60), (99, 75, 2, 0)), **down), B(jam=0.9, fling=((50, 33, 0, 20), (99, 75, 2, 0)), **down), B(jam=0.9, fling=((50, 38, 0, 4), (99, 75, 2, 0)), **down), B(jam=0.9, fling=((50, 38, 0, 4), (99, 75, 2, 0)), **down))
+    return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("open", opened), ("tired", tired), ("hurt", hurt), ("death", death)],
+                   42, dict(feet=((-11.0, 0.0), (11.0, 1.5)), look=-1.0, squash=-0.02, doily=-0.6),
+                   # it has a look whether everything is still there, and shuts itself again with a bump
+                   (dict(out=(0.0, 0.0, 0.22), look=1.4, brow=0.0), dict(out=(0.0, 0.0, 0.46), look=1.4, deg=3.0, brow=-0.6), dict(out=(0.0, 0.0, 0.0), deg=-3.0, jam=0.9, eye="shut", squash=0.02), dict(deg=1.5, jam=0.3, look=0.0)),
+                   loops=("open",), wake=(dict(dust=1), dict(dust=1, eye="open", jam=0.4), dict(dust=1, eye="open", out=(0.14, 0.0, 0.2), jam=0.6), dict(hot=0.4, jam=1.0, out=(0.0, 0.16, 0.0), squash=-0.03, doily=-2.0), {}))
 
 
 def tallboy_sock_fx():
@@ -1043,9 +978,10 @@ def _loot(p, o, kind, deg=0.0):
 
 
 def housemartlet(x=0.0, y=0.0, deg=0.0, wing=130.0, ln=36.0, fold=0.0, head=(0.0, 0.0), nod=0.0, eye="open", hot=0.0, gape=0.0, crest=0.0, feet="tuck", tail=0.0, carry=None, belly=0.0, floor=None, flat=False,
-                 perch=False, loose=(), tag="housemartlet", fx=None):
+                 perch=False, loose=(), spill=(), tag="housemartlet", fx=None):
     """x, y: how far the middle of the bird is from BIRD; deg: its trunk, nose down; wing: where the near one points (90 = up), the far one a little before it;
-    fold: shut wings; carry: what it holds in its feet (see _loot)."""
+    fold: shut wings; carry: what it holds in its feet (see _loot);
+    spill: what it has let go of (kind, x, y, turn)."""
     p = E(104, 88)
     o = (BIRD[0] + x, BIRD[1] + y)
     q = local(o, deg)
@@ -1108,11 +1044,13 @@ def housemartlet(x=0.0, y=0.0, deg=0.0, wing=130.0, ln=36.0, fold=0.0, head=(0.0
     for u, v, d in loose:
         f = p.blob(local((BIRD[0] + u, BIRD[1] + v), d)((-5, 0), (0, -1.8), (5, 0), (0, 1.4)))
         p.form(f, BACK, 0.10, radius=1, cuts=SOFT)
+    for kind, u, v, d in spill:
+        _loot(p, (u, v), kind, d)
     return p.done(floor is not None, tag)
 
 
 def housemartlet_frames():
-    B = housemartlet
+    B = keyed(housemartlet)
     s4 = BEAT
     # asleep on a beam, head sunk, one foot on a button
     rest = [B(y=1 + (0, 0, 1, 1)[f] * 0.5, perch=True, feet="stand", floor=66, eye="shut", head=(-3, 4 + s4[f] * 0.5), nod=12, belly=2 + s4[f] * 0.5, tail=4, tag="housemartlet.rest") for f in range(4)]
@@ -1132,39 +1070,20 @@ def housemartlet_frames():
                loose=((-28, 14, 10), (32, 14, -14))) for f in range(4)]
     hurt = [B(deg=-24, wing=150, eye="x", gape=0.9, crest=4, loose=((-24, -18, 40), (4, -26, -30))), B(deg=-12, wing=168, eye="x", gape=0.5, crest=3, loose=((-28, -8, 60), (2, -20, -10)))]
 
-    def body(p, o, d, k):
-        q = local(o, d)
-        tl = p.poly(q((-10, -4), (-22, -3), (-33, -8), (-26, -0.6), (-31, 5), (-20, 3.6), (-9, 5)))
-        p.form(tl, BACK, -0.08, radius=3, cuts=SOFT)
-        b_ = p.blob(q((15, -3), (12, -9), (3, -12), (-7, -10), (-14, -5), (-17, 0), (-12, 7), (-3, 11), (7, 10), (14, 5)))
-        p.form(b_, BACK, 0.02, radius=8, cuts=SOFT)
-        bl = p.blob(q((16, 1), (10, 0), (0, 3), (-10, 3.4), (-15, 4), (-11, 8), (-3, 12), (8, 11), (15, 6))) & b_
-        p.form(bl, LINEN, 0.16, radius=6, outline=False, cuts=(0.18, 0.40, 0.64, 0.97))
-        for u in (-1.4, 2.4):
-            a_, c_ = q((u, 9), (u + (-3 if u < 0 else 3), 16))
-            t = p.line(a_, c_)
-            p.under(R.dilate(t) & ~t, INK)
-            p.put(t, GILT[4])
-        _bird_head(p, local(q((13, -7))[0], d + 10), "x", 0, 0.5, 2)
-
-    def wing(p, o, d, k):
-        _wing(p, o, d, 27, 0.4)
-
-    def thing(kind):
-        return lambda p, o, d, k: _loot(p, o, kind, d)
-
-    pieces = [(body, (50, 48, -30), (48, 59, -172), 3), (wing, (46, 42, 150), (50, 62, 182), 2), (thing(3), (54, 40, 0), (80, 65, 30), 14), (thing(0), (46, 34, 0), (20, 64, 0), 16), (thing(2), (60, 36, 0), (92, 66, 0), 18)]
-
-    def plumes(p, k):
-        for u, v, d in ((22, 26, 30), (70, 18, -24), (84, 34, 60)):
-            f = p.blob(local((u, min(64, v + 6 + k * 14)), d + 40 * k)((-5, 0), (0, -1.8), (5, 0), (0, 1.4)))
-            p.form(f, BACK, 0.10, radius=1, cuts=SOFT)
-
-    death = [B(deg=-34, wing=140, eye="x", gape=1.0, crest=5, loose=((-26, -20, 40), (6, -30, -30), (28, -14, 10))),
-             B(y=3, deg=-6, wing=120, eye="x", gape=0.7, crest=4, loose=((-28, -8, 70), (12, -26, 0), (32, -4, 40)), carry=0, feet="grab"),
-             B(y=8, deg=28, wing=112, eye="x", gape=0.5, crest=3, loose=((-30, 8, 10), (30, 10, 70))),
-             *tumble(104, 88, [(d_, (u[0], u[1] + 6, u[2]), (v[0], v[1] - 3, v[2]), h_) for d_, u, v, h_ in pieces], "housemartlet.death", (((50, 28),), ((48, 14), (60, 28)), ()), before=plumes, ground=False)]
-    return [("rest", rest), ("idle", idle), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired), ("hurt", hurt), ("death", death)]
+    # everything it ever took falls out of it; it comes down among it, draws the button nearer, and puts its head under its wing
+    sits = dict(perch=True, feet="stand", floor=66, tail=4)
+    all_ = ((3, 80, 62, 8), (2, 88, 61, 0), (1, 22, 61, 90), (3, 16, 63, -6))
+    death = told(B, B(deg=-34, wing=140, eye="x", gape=1.0, crest=5, loose=((-26, -20, 40), (6, -30, -30), (28, -14, 10)), spill=((0, 58, 72, 0),)), 0.5,
+                 B(y=-2, deg=-8, wing=128, eye="x", gape=0.8, crest=4, loose=((-28, -8, 70), (12, -30, 0), (32, -4, 40)), spill=((3, 62, 76, 40), (1, 40, 78, 30), (0, 74, 61, 0))),
+                 B(y=0, deg=8, wing=104, eye="open", gape=0.5, crest=3, feet="grab", loose=((-30, 6, 10), (20, -18, 50)), spill=((2, 66, 74, 60), (3, 30, 73, 120), (1, 24, 61, 60), (0, 77, 61, 0), (3, 80, 62, 8))),
+                 B(y=1, deg=-4, wing=96, eye="shut", gape=0.2, crest=2, floor=66, feet="stand", belly=2, loose=((-32, 14, 10), (26, -4, 20)), spill=(*all_, (0, 78, 61, 0))),
+                 B(y=3, deg=2, eye="shut", belly=5, crest=3, loose=((30, 8, -10),), spill=(*all_, (0, 78, 61, 0)), **sits), B(y=1, eye="open", head=(3, 6), nod=26, belly=2, crest=1, spill=(*all_, (0, 76, 61, 0)), **sits), B(y=1, eye="open", head=(1, 7), nod=30, belly=2, crest=1, spill=(*all_, (0, 70, 61, 0)), **sits),
+                 B(y=2, eye="shut", head=(-6, 4), nod=20, belly=3, spill=(*all_, (0, 69, 61, 0)), **sits), B(y=2, eye="shut", head=(-15, 7), nod=70, belly=4, spill=(*all_, (0, 69, 61, 0)), **sits), B(y=3, eye="shut", head=(-16, 8), nod=78, belly=4, spill=(*all_, (0, 69, 61, 0)), **sits), B(y=3, eye="shut", head=(-16, 8), nod=78, belly=4, spill=(*all_, (0, 69, 61, 0)), **sits))
+    return enliven(B, [("rest", rest), ("idle", idle), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired), ("hurt", hurt), ("death", death)],
+                   50, dict(wing=98.0, ln=26.0, deg=-18.0, head=(-5.0, 0.0), nod=8.0, crest=2.0),
+                   # something under its wing tickles, and it has a word with it
+                   (dict(wing=158.0, head=(-2.0, 2.0), nod=24.0), dict(wing=204.0, head=(-5.0, 6.0), nod=52.0, eye="shut", y=0.0), dict(wing=150.0, head=(-4.0, 5.0), nod=44.0, gape=0.3), dict(wing=120.0, crest=3.0, nod=-8.0, loose=((-16.0, 16.0, 20.0),))),
+                   wake=({}, dict(eye="open"), dict(perch=True, feet="stand", floor=66, y=-1.0, eye="open", crest=3.0, belly=4.0), dict(wing=100.0, hot=0.4, crest=4.0, gape=0.5), dict(wing=150.0, crest=2.0)))
 
 
 def housemartlet_loot_fx():
@@ -1368,7 +1287,7 @@ def _toll(p, k):
 
 
 def halfpast_frames():
-    B = halfpast
+    B = keyed(halfpast)
     s4 = BEAT
     sw = (0, 1, 0, -1)
     low = ((-15, 41), (15, 40))
@@ -1389,66 +1308,22 @@ def halfpast_frames():
     tired = [B(deg=sw[f] * 1.6, hand=(66 + s4[f] * 2, 76 - s4[f] * 2), arms=low, eye="shut", brow=-1.2, mouth=0.4 if f in (1, 2) else 0.2, bezel=0.88 + 0.03 * s4[f], sq=0.02) for f in range(4)]
     hurt = [B(deg=14, hand=(-50, 70), arms=((-26, 20), (24, 24)), eye="x", brow=-1, mouth=0.8, crack=1), B(deg=7, hand=(-10, 60), arms=((-23, 30), (22, 31)), eye="x", brow=-1, mouth=0.5, crack=1)]
 
-    def dial(p, o, d, k):
-        gr = p.ell(o[0], o[1], 17, 16.6)
-        p.ring(gr, GILT[1])
-        p.put(gr, GILT[4])
-        p.put(gr & ~R.shift(gr, 0, 1), GILT[6])
-        f_ = p.ell(o[0], o[1], 14.4, 14)
-        p.ring(f_, GILT[1])
-        p.put(f_, BONE[4])
-        p.put(f_ & p.ell(o[0] + 1.6, o[1] - 1.8, 13.4, 12.6), BONE[5])
-        _numerals(p, o, d, 13, BONE[2])
-        h = local(o, d)
-        for u in (-5, 5.6):
-            c_ = h((u, -3.6))[0]
-            p.put(p.ell(c_[0], c_[1], 3.6, 3.8), INK)
-            p.cross(c_[0], c_[1], L_D)
-        for pts in (((4, -14), (6, -8), (3, -5), (8, 1)), ((-14, 3), (-9, 5), (-7, 10)), ((3, 13), (5, 7), (1, 5))):
-            p.lines(h(*pts), BONE[1], f_)
-        c_ = h((0.3, 3))[0]
-        n = p.ell(c_[0], c_[1], 2.2, 2.2)
-        p.ring(n, GILT[1])
-        p.put(n, GILT[5])
-
-    def case(p, o, d, k):
-        q = local(o, d)
-        m = p.blob(q((-18, -8), (-19, 2), (-13, 12), (0, 16), (13, 12), (19, 2), (18, -8), (10, 3), (0, 7), (-10, 3)))
-        p.form(m, WALNUT, 0.02, radius=5, cuts=SOFT)
-        t = p.blob(q((-3.6, 13), (3.6, 13), (4.6, 17), (0, 22), (-4.6, 17)))
-        p.form(t, GILT, 0.02, radius=3, cuts=SOFT)
-
-    def cog(r, rm):
-        def draw(p, o, d, k):
-            m = p.ell(o[0], o[1], r, r)
-            for i in range(8):
-                a_ = pol(o, d + i * 45, r + 1.4)
-                m |= p.cap(o, a_, 0.9)
-            m &= ~p.ell(o[0], o[1], r * 0.36, r * 0.36)
-            p.ring(m)
-            p.put(m, rm[4])
-            p.put(m & p.ell(o[0] + 0.6, o[1] - 0.8, r * 0.8, r * 0.8), rm[5])
-        return draw
-
-    def hand_(p, o, d, k):
-        q = local(o, d)
-        m = p.blob(q((-8, -0.9), (2, -1.6), (5, -2.4), (10, 0), (5, 1.8), (2, 1.0), (-8, 0.9)))
-        p.ring(m)
-        p.put(m, TICK[3])
-        p.put(m & ~R.shift(m, 0, 1), TICK[5])
-
-    def wt(p, o, d, k):
-        w = local(o, d)
-        m = p.blob(w((-2.2, -5.6), (2.2, -5.6), (3.8, -3), (3.8, 3), (2.2, 5.6), (-2.2, 5.6), (-3.8, 3), (-3.8, -3)))
-        p.form(m, TIN, 0.10, radius=3, cuts=SOFT)
-        p.lines(w((-3.6, -2.4), (3.6, -2.4)), GILT[4], m)
-
-    # (the bottom of its box is y 57)
-    pieces = [(wt, (60, 40, 0), (68, 52, 84), 4), (case, (40, 38, 10), (38, 47, 176), 1), (cog(5.4, GILT), (44, 22, 0), (14, 50, 130), 8), (dial, (40, 32, 10), (47, 40, 66), 6), (cog(3.6, TIN), (36, 24, 0), (64, 53, 90), 14), (hand_, (40, 34, 0), (24, 54, 4), 12), (wt, (20, 40, 0), (9, 52, -80), 4)]
-    death = [B(deg=-14, hand=(-70, 60), arms=((-26, 14), (25, 18)), eye="x", brow=-1.2, mouth=1.1, crack=1), B(ring=(49, 8), rod=False, hand=(-100, 120), arms=((-23, 6), (23, 5)), eye="x", brow=-1.2, mouth=0.9, crack=2),
-             B(ring=(48, 12), rod=False, deg=8, sq=0.09, hand=(90, 90), arms=((-22, 36), (22, 34)), eye="x", mouth=0.6, crack=2, bezel=0.9),
-             *tumble(96, 88, [(d_, (u[0] + 8, *u[1:]), (v[0] + 8, *v[1:]), h_) for d_, u, v, h_ in pieces], "halfpast.death", (((49, 14),), ((48, 6), (60, 18)), ()), ground=False)]
-    return [("rest", rest), ("idle", idle), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired), ("hurt", hurt), ("death", death)]
+    # it swings out, less every time, and its hands creep down to half past for good; then there is nothing that holds it
+    def lying(deg, c, near, far, **k):
+        """On the floor (y 57 here), its face at c, its weights where they fell."""
+        a = math.radians(deg)
+        ring = (c[0] + 26 * math.sin(a), c[1] - 26 * math.cos(a))
+        own = lambda w: ((w[0] - ring[0]) * math.cos(a) + (w[1] - ring[1]) * math.sin(a), -(w[0] - ring[0]) * math.sin(a) + (w[1] - ring[1]) * math.cos(a))  # noqa: E731
+        return B(**{**dict(deg=deg, ring=ring, rod=False, arms=(own(near), own(far)), hand=(90, 90), eye="shut", brow=-1, crack=2), **k})
+    death = told(B, B(deg=-14, hand=(-70, 60), arms=((-26, 14), (25, 18)), eye="x", brow=-1.2, mouth=1.1, crack=1), B(deg=11, hand=(-20, 66), arms=((-25, 30), (17, 38)), eye="x", brow=-1, mouth=0.6, crack=1), B(deg=-7, hand=(24, 74), arms=((-16, 41), (22, 36)), brow=-1, look=(0.2, 0.6), mouth=0.3, crack=1),
+                 B(deg=4, hand=(56, 82), arms=((-18, 40), (15, 41)), brow=-1, look=(0.2, 1), crack=1), B(deg=-1.6, hand=(80, 88), arms=((-15, 42), (16, 41)), brow=-1, eye="shut", crack=1), B(hand=(90, 90), arms=((-15, 42), (15, 42)), brow=-1, eye="shut", crack=1),
+                 B(deg=12, ring=(50, 9), rod=False, hand=(90, 90), arms=((-25, 16), (22, 14)), brow=-1, mouth=0.4, crack=1),
+                 lying(52, (47, 37), (26, 46), (70, 40), sq=0.05, mouth=0.5), lying(84, (45, 36), (18, 46), (76, 45), bezel=0.5), lying(68, (45, 36.6), (15, 53), (78, 53), bezel=0.9), lying(74, (45, 36.6), (15, 53), (78, 53), bezel=0.86), lying(72, (45, 36.6), (15, 53), (78, 53), bezel=0.88), lying(72, (45, 36.6), (15, 53), (78, 53), bezel=0.88))
+    return enliven(B, [("rest", rest), ("idle", idle), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired), ("hurt", hurt), ("death", death)],
+                   48, dict(arms=((-14.0, 38.0), (14.0, 38.0)), look=(-0.6, 0.0), hand=(34.0, 34.0)),
+                   # it sets its moustache to rights, the one side and then the other, and is a minute late with both
+                   (dict(arms=((-15.0, 28.0), (20.0, 36.0)), hand=(-6.0, 24.0), look=(-1.0, 0.4)), dict(arms=((-20.0, 34.0), (16.0, 29.0)), hand=(-20.0, -4.0), look=(1.2, 0.4)), dict(hand=(-20.0, -20.0), brow=-0.4, sq=-0.03, eye="shut"), dict(hand=(36.0, 36.0), sq=0.02, look=(0.0, 1.0))),
+                   wake=({}, dict(eye="open", look=(0.0, 1.0)), dict(eye="open", look=(1.2, 0.0), mouth=0.5), dict(hot=0.4, hand=(-20.0, -20.0), sq=-0.04, mouth=0.4), {}))
 
 
 def halfpast_hand_fx():

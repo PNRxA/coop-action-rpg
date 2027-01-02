@@ -45,9 +45,9 @@ There is no list of places. Every zone on the map takes part by being there, exc
 needs nothing. `places::ground` finds, on entry of nothing but the level:
 
 - three tiles of level rock or planks, two tiles of air over them;
-- that one walks to from every entrance with starting movement (no double or wall jump);
+- that one gets to from an entrance with starting movement (no double or wall jump), by travelling stones and dust in the light, too;
 - three tiles or more from whatever else answers Up or hurts, four from ways out, seven from people and shops, clear of
-  spawners and of the mini-boss, not under water, in a draught, on dust that bears only in the light, or inside a secret wall.
+  spawners and of the mini-boss, not under water, in a draught, in the way of a travelling stone, on dust that bears only in the light, or inside a secret wall.
 
 The walk over the tiles (`Walk`) gives a player less than they can do, since it runs in the game when a chart is made (under a
 millisecond). `every_place_can_be_reached_with_starting_movement` holds every place of every zone against the real
@@ -66,8 +66,8 @@ counts as six tiles, and another region's hatching as 5 % of them. Only what is 
 place. `every_picture_can_be_told_from_every_other_view_of_the_world` checks it over charts of every grade and level.
 
 `cargo test --release -p coop-client --lib charts::tests::dbg_places -- --ignored --nocapture` prints the places of every zone and how near
-their nearest look-alike is; `CHARTS_OUT=<dir> ... dbg_sketches` writes pictures. The Ivy Cistern is the one zone
-that could take part and has no place (it is too narrow and wet); a few have only two or three.
+their nearest look-alike is; `CHARTS_OUT=<dir> ... dbg_sketches` writes pictures. Every zone
+that takes part has a place; the Ivy Cistern has just one, over the ride on the stone, and a few have only two or three.
 
 ## The picture
 
@@ -136,4 +136,4 @@ at once.
 
 Unit tests: `logic/charts/tests.rs`, `digs.rs`, `zone_sim/dig.rs`. Flags: `--chart-give=plain|faded|crooked|torn|riddled[:zone[:x:y]]`
 or `--chart-give=scraps`; `--chart-bot` goes where the chart in hand leads, digs and takes its share. Smoke stages `charts`,
-`charts-quest`, `charts-input` (keys, then gamepad), `charts-coop`. Everything logs `[chart] ...`.
+`charts-quest`, `charts-input` (keys, then gamepad), `charts-coop`, `charts-left` (restarts, loot left lying, the same chart again). Everything logs `[chart] ...`.

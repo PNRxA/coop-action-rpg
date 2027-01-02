@@ -19,6 +19,7 @@ pub mod balance;
 pub mod balance_model;
 #[cfg(test)]
 mod balance_sim;
+pub mod banners;
 #[cfg(test)]
 mod barriers;
 pub mod bestiary;
@@ -92,6 +93,7 @@ pub mod perf;
 pub mod photo;
 pub mod pickups;
 pub mod pilot;
+pub mod pins;
 pub mod plausible;
 pub mod prefs;
 pub mod prof;

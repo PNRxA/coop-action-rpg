@@ -302,6 +302,7 @@ impl Game {
         s.combat.camera.bind_mut().set_free(None);
         self.enter_zone(s, &id, super::travel::Arrival::Spawn, false);
         s.zone.banner.set_visible(false);
+        crate::nodes::banners::hush();
         self.contrast.fight = None;
         // (The last phase after the first: it starts from there.)
         self.contrast.fights = Self::contrast_boss(s)

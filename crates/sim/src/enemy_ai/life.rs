@@ -13,8 +13,10 @@
 //! | `notice` | once as it notices somebody |
 //! | `settle` | once after a blow or a fall that leads straight back to walking or hovering |
 //! | `shake` | once as it comes to itself after having been stunned |
+//! | `rise`, `lift` | once as it gets up from lying open |
 //! | `<row>_look` | now and then instead of one round of a resting row (`idle_look`, `walk_look`, `hover_look`) |
 //! | `hurt_back` | instead of `hurt`, when the blow came from behind |
+//! | `<row>_hit` | once as it is struck while it lies open and no blow interrupts it (`exposed_hit`) |
 //! | `flinch` | once as it is struck, for those that no blow interrupts |
 
 use super::pose::{self, Clip};
@@ -23,17 +25,38 @@ use crate::math::V2;
 use crate::sheet::{SheetAnim, SheetDef};
 
 /// Rows of standing, walking or hovering about, and what each may look like now and then.
-const RESTS: [(&str, &str); 10] = [
+const RESTS: [(&str, &str); 17] = [
     ("idle", "idle_look"),
+    ("idle_thick", "idle_thick_look"),
+    ("walk_thick", "walk_thick_look"),
+    ("rest", "rest_look"),
+    ("run", "run_look"),
+    ("hidden", "hidden_look"),
     ("walk", "walk_look"),
     ("hover", "hover_look"),
     ("fly", "fly_look"),
     ("glide", "glide_look"),
     ("drift", "drift_look"),
+    ("stroke", "stroke_look"),
     ("swim", "swim_look"),
     ("cling", "cling_look"),
     ("crawl", "crawl_look"),
     ("disguise", "disguise_look"),
+    ("burrow", "burrow_look"),
+];
+
+/// Rows in which it lies open to blows and no blow changes its state, and what it shows once for each.
+const OPEN: [(&str, &str); 10] = [
+    ("tired", "tired_hit"),
+    ("spent", "spent_hit"),
+    ("dizzy", "dizzy_hit"),
+    ("exposed", "exposed_hit"),
+    ("stun", "stun_hit"),
+    ("recover", "recover_hit"),
+    ("stuck", "stuck_hit"),
+    ("flat", "flat_hit"),
+    ("tipped", "tipped_hit"),
+    ("bare", "bare_hit"),
 ];
 
 /// Seconds of nothing happening before it looks round: at least, and up to so many more.
@@ -65,6 +88,11 @@ struct Look {
     resting: bool,
     struck: bool,
     hurt: bool,
+}
+
+/// It is at nothing in particular, or on its way to somebody.
+fn idle(m: Mode) -> bool {
+    matches!(m, Mode::Idle | Mode::Chase | Mode::Prowl)
 }
 
 /// 0..1, another for every foe and every time.
@@ -191,24 +219,38 @@ impl Life {
     /// Whether something has happened that it shows by a row of its own.
     fn occur(&mut self, was: Look, now: Look, has: impl Fn(&str) -> bool) {
         if !now.resting {
-            self.extra = None;
+            let hit = OPEN.iter().find(|(r, _)| *r == self.row).map(|x| x.1);
+            if now.struck && !was.struck && hit.is_some_and(&has) {
+                self.extra = hit;
+                self.extra_t = 0.0;
+            } else if self.extra != hit || !now.alive {
+                self.extra = None;
+            }
             return;
         }
         let met = was.alive && !was.hurt;
+        let up = met
+            && !was.resting
+            && matches!(was.mode, Mode::Recover | Mode::Stunned)
+            && now.mode != was.mode;
         let happened = [
             ("flinch", now.struck && !was.struck),
+            ("shut", met && self.row == "hidden" && was.mode != now.mode),
             (
                 "settle",
                 met && matches!(was.mode, Mode::Attack | Mode::Fall) && now.mode != was.mode,
             ),
             ("shake", met && was.mode == Mode::Stunned),
-            ("turn", was.resting && was.facing != now.facing),
+            // (A sheet whose `rise` is its coming out of hiding has a `lift` for getting up.)
+            ("lift", up),
+            ("rise", up),
+            ("turn", met && idle(was.mode) && was.facing != now.facing),
             ("notice", was.resting && now.aggro && !was.aggro),
         ];
         let next = happened.iter().find(|(r, yes)| *yes && has(r));
         if let Some((r, _)) = next {
             // (It faces about while it settles: the blow comes to rest first.)
-            let busy = matches!(self.extra, Some("settle" | "shake" | "flinch"));
+            let busy = matches!(self.extra, Some("settle" | "shake" | "rise" | "flinch"));
             if !(busy && matches!(*r, "turn" | "notice")) {
                 self.extra = Some(r);
                 self.extra_t = 0.0;

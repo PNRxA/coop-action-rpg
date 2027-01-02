@@ -29,7 +29,7 @@ impl Game {
             && !s.charts.busy()
             // (Up is a slash's direction, and nothing else.)
             && !s.coop.duel.on();
-        if !free {
+        if std::mem::take(&mut s.zone.up_spent) || !free {
             s.interact = Verdict::default();
             s.interact_up.drop_press();
             return;

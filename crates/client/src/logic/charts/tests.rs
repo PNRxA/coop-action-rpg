@@ -209,13 +209,10 @@ fn every_place_can_be_reached_with_starting_movement() {
     for (id, _, missed) in &bad {
         assert!(missed.is_empty(), "{id}: nobody gets to {missed:?}");
     }
-    // Almost every zone has some. (The Ivy Cistern is a rest stop under water.)
-    let none: Vec<&str> = bad
-        .iter()
-        .filter(|b| b.1 == 0)
-        .map(|b| b.0.as_str())
-        .collect();
-    assert!(none.len() <= 2, "no place in {none:?}");
+    // Every zone that takes part has some. (The Ivy Cistern has one, over the ride on the stone.)
+    for (id, n, _) in &bad {
+        assert!(*n > 0, "no place in {id}");
+    }
     assert!(bad.iter().map(|b| b.1).sum::<usize>() > 600);
 }
 

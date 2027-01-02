@@ -128,12 +128,12 @@ The glow overlay is exactly the three daylight tones (`eaves_foes_kit.GLOWING`).
 
 | Sheet | Cell | Feet | Rows |
 | --- | --- | --- | --- |
-| `dustkin` | 40x40 | (20, 39) | `idle` 4~ `walk` 6~ `windup` 3 `roll` 4~ `recover` 3 `hurt` 2 `death` 5 `idle_thick` 4~ `walk_thick` 6~ |
-| `douser` | 48x48 | (24, 47) | `idle` 4~ `walk` 6~ `windup` 3 `drop` 3 `stuck` 4~ `cap_windup` 3 `capping` 4~ `recover` 4~ `hurt` 2 `death` 5 |
-| `swathe` | 96x64 | (48, 63) | `hidden` 6~ `rise` 3 `walk` 6~ `windup` 3 `billow` 3 `flat` 4~ `hurt` 2 `death` 5 |
-| `castor` | 56x48 | (28, 47) | `idle` 4~ `walk` 6~ `windup` 3 `run` 4~ `bounce` 3 `tipped` 4~ `hurt` 2 `death` 5 |
-| `pincushion` | 56x48 | (27, 47) | `idle` 4~ `walk` 6~ `windup` 3 `jab` 3 `swell` 3 `pins` 3 `bare` 4~ `recover` 3 `hurt` 2 `death` 5 |
-| `quarterjack` | 80x72 | (36, 71) | `idle` 4~ `walk` 6~ `raise` 3 `strike` 4 `shove_windup` 3 `shove` 3 `recover` 4~ `hurt` 2 `death` 5 |
+| `dustkin` | 40x40 | (20, 39) | `idle` 8~ `idle_look` 8 `walk` 8~ `windup` 7 `roll` 4~ `recover` 6 `settle` 3 `notice` 4 `death` 10 `idle_thick` 8~ `walk_thick` 8~ `flinch` 3 |
+| `douser` | 48x48 | (24, 47) | `idle` 8~ `idle_look` 9 `turn` 4 `walk` 8~ `windup` 7 `drop` 3 `stuck` 8~ `stuck_hit` 2 `rise` 3 `cap_windup` 7 `capping` 8~ `recover` 8~ `notice` 4 `settle` 3 `flinch` 3 `death` 11 |
+| `swathe` | 96x64 | (48, 63) | `hidden` 10~ `hidden_look` 8 `rise` 5 `walk` 8~ `windup` 7 `billow` 3 `flat` 8~ `flat_hit` 2 `settle` 3 `flinch` 3 `death` 11 `lift` 3 `turn` 4 |
+| `castor` | 56x48 | (28, 47) | `idle` 8~ `idle_look` 9 `turn` 4 `walk` 8~ `windup` 7 `run` 4~ `bounce` 5 `tipped` 8~ `tipped_hit` 2 `shake` 5 `notice` 4 `settle` 3 `flinch` 3 `death` 9 |
+| `pincushion` | 56x48 | (27, 47) | `idle` 8~ `idle_look` 9 `turn` 4 `walk` 8~ `windup` 7 `jab` 5 `swell` 7 `pins` 5 `bare` 8~ `bare_hit` 2 `recover` 5 `notice` 4 `settle` 3 `flinch` 3 `death` 11 |
+| `quarterjack` | 80x72 | (36, 71) | `idle` 8~ `idle_look` 9 `turn` 4 `walk` 8~ `raise` 7 `strike` 6 `shove_windup` 7 `shove` 5 `recover` 8~ `recover_hit` 2 `rise` 3 `notice` 4 `settle` 3 `flinch` 3 `death` 12 |
 | `caretaker` | 192x176 | (96, 175) | packed in 8 columns (`col`). Per phase (none, `_2`, `_3`): `idle` 4~ `walk` 6~ `sweep_windup` 3 `sweep` 4 `beat_windup` 3 `beat` 3 `cap_windup` 3 `cap` 3 `cover_windup` 3 `cover` 3 `tangled` 4~ `hurt` 2. Phases 2 and 3: `shake_windup` 3 `shake` 3 `turnout_windup` 3 `turnout` 3. Phase 3: `clean_windup_3` 3 `clean_3` 4~. Once: `rest` 4~ `roar` 4 `unveil` 4 `death` 8 |
 
 - **Dustkin**: `idle` / `walk` are the loose look (pale, asleep), `idle_thick` / `walk_thick` the same in a light (dark, eyes). `windup` gathers, `recover` shakes it loose again.
@@ -144,6 +144,10 @@ The glow overlay is exactly the three daylight tones (`eaves_foes_kit.GLOWING`).
 - **Caretaker**: whole; `_2` the sheet torn and off one shoulder; `_3` a bare frame. Broom down on the boards from frame 1 of `sweep` and `beat`, cone on the lamp from frame 1 of `cap`; in `cover_windup`'s
   held frame its hands are at (32, 23) and (164, 21), where the great sheet is held; `cover` lets go in frame 0. `clean` is about 60 px high. `unveil` starts in the look of phase 2 and ends in that of phase 3.
   In `death` it folds itself up and puts the night-light down: the light still burns at the end, lying low at (136, 163).
+- What the six do between the blows (`idle_look`, `turn`, `notice`, `settle`, `flinch`, struck while open `<row>_hit`) is the same as everywhere
+  ([ASSETS.md](ASSETS.md), "Life between the blows"). A Dustkin has no `turn`: it is round. The Swathe gets up from its opening by `lift`, because `rise` is its coming out of hiding.
+  Their ends: the Dustkin sneezes and is a little fluff with a button on it; the Douser's cone comes down over it and rocks itself still; the Swathe's sheet stands a moment with nobody
+  under it; the Castor loses a wheel and does the splits; the Pincushion's pins leave it one by one; the Quarterjack runs down and its key falls out.
 - `meta.points` of the Caretaker (sheet pixels in the row's last frame, the one a wind-up holds): `light_tangled`, `light_tangled_2` and `light_<row>_3` for every row of phase 3, the night-light (its weak spot; in the other
   rows of phases 1 and 2 it can't be seen); `cone_cap*`, `cone_cap_windup*`, the middle of the cone's rim.
 

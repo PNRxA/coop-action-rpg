@@ -236,9 +236,48 @@ wins at 2 after a fall or two and loses again and again at 1. So the first sleep
 ## Sheets
 
 One sheet each (`tools/artgen/redraw/mini_<biome>.py`, `rare_<biome>.py`), facing right, feet on the anchor row; names, cells, rows and effect sheets are in `tools/artgen/layout.json`.
-Rows of a mini-boss: `rest` (as it is found), `idle`, `walk` (not those that hang, fly or are rooted), `a_windup a b_windup b c_windup c` (a wind-up row's last frame is held; the blow lands in the first two frames of the attack row), `tired` (open), some a row of their own (`bare`, `lean`), `hurt`, `death`.
-Rows of a rare foe: `hidden` (those that hide), `idle`, `move`, `act` (startled / opening / calling), `hurt`, `death`.
+Rows of a mini-boss: `rest` (as it is found), `wake` (1.1 s), `idle`, `idle_look`, `turn`, `walk` (not those that hang, fly or are rooted), `a_windup a b_windup b c_windup c` (a wind-up is in its full pose after about 60 % of its time and holds it; the last frame is its last 0.1 s; the blow lands at the start of the attack row), `tired` (open), `tired_hit`, `rise` (had its breath back), some a row of their own (`bare`, `lean`), `flinch`, `death`. The key poses are in each kind's `*_frames`; `foe_kit.enliven` draws what lies between them with the kind's own painter. A `c` the game counts the frames of (`champion/own*.rs`) keeps them one for one (`whole`).
+The `death` of each is a small story of its own, 10 to 14 pictures at 9 a second (`foe_kit.told`: key pictures, a number between two of them is one that far on the way), held where it counts and ending in something that lies still:
+
+| who | its end |
+|---|---|
+| `tollbar` | stands to attention; its bar falls shut for the last time, and it sits down behind it |
+| `tangle` | all its flowers open once more; it dries up round itself, and one last flower opens on the knot |
+| `clapper` | strikes the floor and tolls once, then rolls over on its side |
+| `siphon` | all it ever drank goes back up the pipe; the skin lies down in it |
+| `eavesdrop` | listens: nothing. Lays its ears over its face; one of them comes up once more |
+| `wickweaver` | its thread parts, the legs draw in; the candle gutters, flares and is smoke |
+| `sevenfold` | opens like the fan it was; the blades drop off the pin one by one and stay standing |
+| `echoheron` | strikes its own fork into the floor, and the note breaks it; a last echo after |
+| `clutchstone` | shuts itself up, a plain stone; then the stone opens, and there is its heart |
+| `snuffer` | looks at the light it had under its cone all the time, and puts it out |
+| `grist` | one last whistle with all the steam there is; the needle sinks, he sits down |
+| `slagwife` | sets to cold slag from the hem up; only the arm with the ladle breaks off |
+| `wheeze` | one long breath out to the very end, and a little one after it |
+| `strongbox` | gives everything back, looks, is empty, and shuts |
+| `gantry` | its chain lets go: the cab drops, and the whole chain comes down after it |
+| `kiteabbot` | the string is let go: it flies as it likes, then comes down like a leaf |
+| `weathercock` | the wind drops: turns slower and slower, stands, and folds up over its foot |
+| `cantor` | its chimes drop one by one, each with its note; it sings the last one |
+| `standard` | plants the standard, lets itself down the pole, and the cloth covers it |
+| `heldbreath` | off round the room with all the air it held, and down |
+| `saintnobody` | there never was anyone: the robe drops, the ring hangs on over nothing, then falls |
+| `divernought` | the window opens and the sea runs out of the suit; the small fish that wore it swims off |
+| `saltwidow` | draws her veil about her and is salt, and the salt runs away from the top down |
+| `sluicejaw` | both leaves open, all its water and its light run out, the gates fall to over nothing |
+| `figurehead` | goes down by the stern, looking out ahead as long as there is anything of her |
+| `stairwright` | its last flight is itself; the level on top says it is true |
+| `upstairs` | a stretch, a yawn, it nods off; and then there is nobody in the shirt |
+| `linewalker` | over to one side, over to the other, and still on one toe; then a weight comes off |
+| `deadweight` | hangs dead plumb for once; the ring gives, and it goes into the floor and on down |
+| `tallboy` | it must be in one of them: pulls out every drawer, the bottom one first, and goes over with all three out |
+| `bellpull` | rings for itself, with both hands; far up something answers; then the rope gives |
+| `wingchair` | its springs go, it breathes out, and it shuts its wings round nobody and hangs up its cord |
+| `housemartlet` | drops all it ever took, comes down among it, and puts its head under its wing |
+| `halfpast` | swings less and less, its hands creep down to half past for good; then the rod lets go |
+
+Rows of a rare foe (44x40, the Silverfish 48x32, the Button Jar and the Dinner Gong 40x40; the last frame of `act` is held until it happens): those that flee `idle`, `walk`, `run`, `turn`, `startle`, `hop`, `spent` (out of breath), `gone` (got away); those that hide `hidden`, `peek`, `idle` (open), `act` and `bite`, `spent`, `shut`; those that call `idle`, `walk`, `turn`, `notice`, `act`, `call`, `settle`; all of them `flinch`, `death` and a look round (`idle_look`, `hidden_look`).
 Rows only some have, Eaves: `open` (the Tallboy, all three drawers out), `rung` (Old Bellpull, stunned by the bell), `shut` (the Good Chair with somebody in it). `c` of the Tallboy is one frame for each drawer and one for
-emptying the top one, so its frames follow the stages of the move, not a clock; the `c` row of the Lodger is the bird in its nest. Old Bellpull hangs from (40, 14) of its sheet and Half-Past from (48, 8), in every row; the last
-four frames of the death have nothing holding them. The rope (undyed cord, `8d7f8e` on `352b44`) and the rod (tarnished brass, `b98f66` on `2e1a30`) up to the roof are the game's to draw.
+emptying the top one, so its frames follow the stages of the move, not a clock; the `c` row of the Lodger is the bird in its nest. Old Bellpull hangs from (40, 14) of its sheet and Half-Past from (48, 8), in every row; from the
+seventh picture of the death on nothing holds them (`HANGS` in `mini_fx/eaves.rs`). The rope (undyed cord, `8d7f8e` on `352b44`) and the rod (tarnished brass, `b98f66` on `2e1a30`) up to the roof are the game's to draw.
 Open drawers, from the Tallboy's feet: tops at 17, 29 and 41 px, from its front to 46 px ahead of its middle. The nest (`housemartlet_nest`): `stand`, `mend` (the Lodger in it), `hit`, `break`.

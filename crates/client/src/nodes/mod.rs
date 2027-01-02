@@ -5,6 +5,7 @@ pub mod ability_hud;
 pub mod appearance_rig;
 pub mod atmosphere;
 pub mod audio;
+pub mod banners;
 pub mod bead_line;
 pub mod bestiary_stage;
 pub mod boss_hud;

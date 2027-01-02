@@ -1480,8 +1480,8 @@
         24
       ],
       "sprite_feet": [
-        24,
-        47
+        32,
+        55
       ],
       "hp": 180,
       "contact": 5,
@@ -1526,8 +1526,8 @@
         22
       ],
       "sprite_feet": [
-        24,
-        47
+        32,
+        55
       ],
       "hp": 102,
       "contact": 4,
@@ -1572,8 +1572,8 @@
         20
       ],
       "sprite_feet": [
-        16,
-        31
+        24,
+        39
       ],
       "hp": 90,
       "contact": 3,
@@ -1792,8 +1792,8 @@
         14
       ],
       "sprite_feet": [
-        24,
-        27
+        32,
+        33
       ],
       "hp": 66,
       "contact": 3,
@@ -1839,8 +1839,8 @@
         18
       ],
       "sprite_feet": [
-        20,
-        39
+        28,
+        47
       ],
       "hp": 120,
       "contact": 4,
@@ -1897,8 +1897,8 @@
         28
       ],
       "sprite_feet": [
-        24,
-        47
+        32,
+        55
       ],
       "hp": 150,
       "contact": 5,
@@ -1945,8 +1945,8 @@
         26
       ],
       "sprite_feet": [
-        20,
-        39
+        28,
+        47
       ],
       "hp": 84,
       "contact": 3,
@@ -2197,8 +2197,8 @@
         44
       ],
       "sprite_feet": [
-        18,
-        47
+        24,
+        55
       ],
       "hp": 105,
       "contact": 0,
@@ -2242,8 +2242,8 @@
         24
       ],
       "sprite_feet": [
-        20,
-        39
+        28,
+        47
       ],
       "hp": 104,
       "contact": 5,
@@ -2289,8 +2289,8 @@
         20
       ],
       "sprite_feet": [
-        20,
-        28
+        28,
+        36
       ],
       "hp": 88,
       "contact": 3,
@@ -2334,8 +2334,8 @@
         15
       ],
       "sprite_feet": [
-        23,
-        31
+        31,
+        35
       ],
       "hp": 80,
       "contact": 3,
@@ -2395,8 +2395,8 @@
         36
       ],
       "sprite_feet": [
-        26,
-        63
+        33,
+        67
       ],
       "hp": 145,
       "contact": 4,
@@ -2460,8 +2460,8 @@
         30
       ],
       "sprite_feet": [
-        23,
-        47
+        31,
+        55
       ],
       "hp": 96,
       "contact": 3,
@@ -2509,8 +2509,8 @@
         40
       ],
       "sprite_feet": [
-        26,
-        63
+        33,
+        67
       ],
       "hp": 152,
       "shot_pct": 60,
@@ -2800,8 +2800,8 @@
         22
       ],
       "sprite_feet": [
-        20,
-        39
+        28,
+        47
       ],
       "hp": 112,
       "contact": 4,
@@ -2847,8 +2847,8 @@
         14
       ],
       "sprite_feet": [
-        24,
-        31
+        30,
+        36
       ],
       "hp": 80,
       "contact": 3,
@@ -2902,8 +2902,8 @@
         34
       ],
       "sprite_feet": [
-        18,
-        47
+        28,
+        55
       ],
       "hp": 112,
       "contact": 3,
@@ -2962,8 +2962,8 @@
         26
       ],
       "sprite_feet": [
-        24,
-        47
+        32,
+        59
       ],
       "hp": 130,
       "contact": 4,
@@ -3015,8 +3015,8 @@
         42
       ],
       "sprite_feet": [
-        32,
-        63
+        42,
+        75
       ],
       "hp": 150,
       "contact": 4,
@@ -3059,8 +3059,8 @@
         22
       ],
       "sprite_feet": [
-        17,
-        39
+        25,
+        51
       ],
       "hp": 78,
       "contact": 2,
@@ -3101,8 +3101,8 @@
         40
       ],
       "sprite_feet": [
-        29,
-        63
+        39,
+        75
       ],
       "hp": 142,
       "shot_pct": 60,
@@ -6310,7 +6310,7 @@
       "archetype": "rare",
       "sprite": "cutpurse",
       "size": [16, 14],
-      "sprite_feet": [16, 31],
+      "sprite_feet": [22, 39],
       "hp": 60,
       "contact": 0,
       "attack": 5,
@@ -6344,7 +6344,7 @@
       "archetype": "rare",
       "sprite": "mosswink",
       "size": [16, 14],
-      "sprite_feet": [16, 31],
+      "sprite_feet": [22, 39],
       "hp": 90,
       "contact": 0,
       "attack": 5,
@@ -6378,7 +6378,7 @@
       "archetype": "rare",
       "sprite": "crumbcaller",
       "size": [16, 20],
-      "sprite_feet": [16, 31],
+      "sprite_feet": [22, 39],
       "hp": 110,
       "contact": 0,
       "attack": 5,
@@ -6412,7 +6412,7 @@
       "archetype": "rare",
       "sprite": "glasshare",
       "size": [18, 16],
-      "sprite_feet": [16, 31],
+      "sprite_feet": [22, 39],
       "hp": 60,
       "contact": 0,
       "attack": 5,
@@ -6446,7 +6446,7 @@
       "archetype": "rare",
       "sprite": "stillshard",
       "size": [16, 18],
-      "sprite_feet": [16, 31],
+      "sprite_feet": [22, 39],
       "hp": 90,
       "contact": 0,
       "attack": 5,
@@ -6480,7 +6480,7 @@
       "archetype": "rare",
       "sprite": "tuningtoad",
       "size": [20, 16],
-      "sprite_feet": [16, 31],
+      "sprite_feet": [22, 39],
       "hp": 120,
       "contact": 0,
       "attack": 5,
@@ -6514,7 +6514,7 @@
       "archetype": "rare",
       "sprite": "cinderstoat",
       "size": [20, 12],
-      "sprite_feet": [16, 31],
+      "sprite_feet": [22, 39],
       "hp": 70,
       "contact": 0,
       "attack": 5,
@@ -6548,7 +6548,7 @@
       "archetype": "rare",
       "sprite": "coldcoal",
       "size": [16, 14],
-      "sprite_feet": [16, 31],
+      "sprite_feet": [22, 39],
       "hp": 100,
       "contact": 0,
       "attack": 5,
@@ -6582,7 +6582,7 @@
       "archetype": "rare",
       "sprite": "ratchethen",
       "size": [18, 18],
-      "sprite_feet": [16, 31],
+      "sprite_feet": [22, 39],
       "hp": 120,
       "contact": 0,
       "attack": 5,
@@ -6616,7 +6616,7 @@
       "archetype": "rare",
       "sprite": "windhopper",
       "size": [16, 18],
-      "sprite_feet": [16, 31],
+      "sprite_feet": [22, 39],
       "hp": 70,
       "contact": 0,
       "attack": 5,
@@ -6650,7 +6650,7 @@
       "archetype": "rare",
       "sprite": "prayerleaf",
       "size": [14, 22],
-      "sprite_feet": [16, 31],
+      "sprite_feet": [22, 39],
       "hp": 100,
       "contact": 0,
       "attack": 5,
@@ -6684,7 +6684,7 @@
       "archetype": "rare",
       "sprite": "loftling",
       "size": [16, 18],
-      "sprite_feet": [16, 31],
+      "sprite_feet": [22, 39],
       "hp": 120,
       "contact": 0,
       "attack": 5,
@@ -6718,7 +6718,7 @@
       "archetype": "rare",
       "sprite": "brassshrimp",
       "size": [18, 22],
-      "sprite_feet": [16, 31],
+      "sprite_feet": [22, 39],
       "hp": 80,
       "contact": 0,
       "attack": 5,
@@ -6752,7 +6752,7 @@
       "archetype": "rare",
       "sprite": "mockpearl",
       "size": [20, 16],
-      "sprite_feet": [16, 31],
+      "sprite_feet": [22, 39],
       "hp": 110,
       "contact": 0,
       "attack": 5,
@@ -6786,7 +6786,7 @@
       "archetype": "rare",
       "sprite": "shoalmother",
       "size": [22, 18],
-      "sprite_feet": [16, 31],
+      "sprite_feet": [22, 39],
       "hp": 130,
       "contact": 0,
       "attack": 5,
@@ -6820,7 +6820,7 @@
       "archetype": "rare",
       "sprite": "strayounce",
       "size": [14, 16],
-      "sprite_feet": [16, 31],
+      "sprite_feet": [22, 39],
       "hp": 80,
       "contact": 0,
       "attack": 5,
@@ -6854,7 +6854,7 @@
       "archetype": "rare",
       "sprite": "keyhole",
       "size": [12, 22],
-      "sprite_feet": [16, 31],
+      "sprite_feet": [22, 39],
       "hp": 110,
       "contact": 0,
       "attack": 5,
@@ -6888,7 +6888,7 @@
       "archetype": "rare",
       "sprite": "threadbare",
       "size": [18, 24],
-      "sprite_feet": [16, 31],
+      "sprite_feet": [22, 39],
       "hp": 130,
       "contact": 0,
       "attack": 5,

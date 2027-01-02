@@ -109,6 +109,16 @@ pub(super) struct ChartSession {
 }
 
 impl ChartSession {
+    /// A cache waits for us here.
+    pub(super) fn lies_open(&self) -> bool {
+        self.caches.iter().any(|c| !c.taken)
+    }
+
+    /// We have had our share of one here.
+    pub(super) fn is_shared(&self) -> bool {
+        self.caches.iter().any(|c| c.taken)
+    }
+
     pub fn new(layer: &mut Gd<CanvasLayer>) -> Self {
         Self {
             atlas: None,
@@ -569,6 +579,7 @@ impl Game {
             s.rpg
                 .hud
                 .push("You have had your share of this one", theme::dim());
+            godot_print!("[chart] paid already: {:x}", c.id);
             s.charts.lock = 1.5;
             return;
         }

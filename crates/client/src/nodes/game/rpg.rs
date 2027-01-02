@@ -389,6 +389,11 @@ impl Game {
         let x = &crate::logic::skills::skills().xp;
         let xp = b.coins as f32 / x.coins_per_xp.max(1.0) + x.material * b.materials as f32;
         s.own_trainer().gleaned(xp);
+        // (Before we tell the server that we go: who stays behind hears it, too.)
+        for (rarity, name) in b.finds.clone() {
+            godot_print!("[loot] friends hear of {name}");
+            s.send(ClientMsg::Event(GameEvent::LootFound { rarity, name }));
+        }
         let text = b.text()?;
         godot_print!(
             "[loot] {text} (from {}), now {} coins",
@@ -463,7 +468,7 @@ impl Game {
                             theme::rarity_color(rarity),
                         );
                         godot_print!("[loot] picked up {label} ({rarity:?})");
-                        if rarity >= Rarity::Rare {
+                        if crate::logic::pickups::worth_telling(rarity) {
                             s.send(ClientMsg::Event(GameEvent::LootFound {
                                 rarity,
                                 name: item.display_name(),

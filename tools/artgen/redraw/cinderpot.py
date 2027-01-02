@@ -1,4 +1,4 @@
-"""Cinderpot (32x32): a grumpy clay kiln that waddles about and lobs its own coals.
+"""Cinderpot (48x40): a grumpy clay kiln that waddles about and lobs its own coals.
 
 Big shape: a fat, lopsided fired-clay pot. Medium: a thick bent mortar spout that aims up and
 forward. Accent: the fire, seen through two angry slits, a grated firebox grin and the spout. The
@@ -7,15 +7,26 @@ rear shoulder carries a lid that rattles with the pressure; an iron band is the 
 A frame is one call of `kiln`: the pot is drawn in its own frame (foot of the pot, tilt, squash),
 the spout is a tube from the pot's shoulder to `mouth`, which is given in cell pixels because the
 bombs leave there: pixel (20, 11).
+
+How it moves: it is full and under pressure, and it has short legs. The weight rolls from foot to foot, the lid says what
+goes on inside, and every shot sits it down. It is cross about all of it.
+
+Poses are written in the pixels of a 32x32 cell with the floor under row 30; the sheet's has 8 px more on either
+side and above.
 """
 from __future__ import annotations
 
+import math
+
 import artkit as K
 import raster as R
+from redraw.afterlit_kit import canvas
 from redraw.bloomspitter import tidy
-from redraw.cinder_kit import CLAY as C, IRON as I
+from redraw.cinder_kit import ASH, CLAY as C, IRON as I
+from redraw.foe_kit import mirrored
 
-CELL = 32
+SPR = canvas(48, 40, 8, 8)
+OX, OY = SPR.at
 FLOOR = 30                      # the floor starts below row 30: outline on 30, clay down to 29
 E = K.EMBER
 HOT = {"a": E[2], "o": E[3], "y": E[4], "w": K.hx("fff09e"), "k": C[0]}     # w: yellow enough for the glow overlay
@@ -87,7 +98,7 @@ BORE = ((C[0], E[1]), (E[2], E[3]), (E[3], E[4]), (E[4], E[5]))
 
 def part(s, m, ramp, tones, cuts=None, line=0, light=None):
     """Ink towards the outside, the ramp's darkest tone where it overlaps the pot."""
-    m = m & s.rect(2, 1, 29, FLOOR - 1)
+    m = m & s.rect(-6, -7, 37, FLOOR - 1)
     ring = R.dilate(m) & ~m
     was = s.alpha
     s.put(ring & ~was, K.INK)
@@ -133,7 +144,7 @@ def kiln(x=15.4, y=26.6, deg=0.0, sx=1.0, sy=1.0, mouth=(23.0, 8.0), aim=-52, be
          face="calm", feet=(0.0, 0.0), step=(0.0, 0.0), toes=(0.0, 0.0), look=0, bulge=0.0):
     """(x, y): foot of the pot; mouth: middle of the spout's opening, aim: where it points; lid:
     (dx, lift, tilt); feet / step / toes: lift, shift and raised tip of the near and the far boot."""
-    s = K.Spr(CELL)
+    s = SPR()
 
     def T(*pts):
         return K.xform(pts, (x, y), deg, sx, sy)
@@ -152,7 +163,7 @@ def kiln(x=15.4, y=26.6, deg=0.0, sx=1.0, sy=1.0, mouth=(23.0, 8.0), aim=-52, be
     cap = K.xform([(-10.2, 0.8), (-9.6, -0.8), (-6.8, -2.6), (-2.6, -2.8), (0.0, -1.4), (0.8, 0.8)], (ox, oy), deg + tilt, pivot=pivot)
     dome = s.poly(cap)
     kx = round(K.xform([(-4.8, -2.6)], (ox, oy), deg + tilt, pivot=pivot)[0][0])
-    ky = int(dome[:, kx].argmax())                           # the knob sits on the lid's top pixel
+    ky = int(dome[:, kx + OX].argmax()) - OY                         # the knob sits on the lid's top pixel
     part(s, s.rect(kx - 2, ky - 2, kx, ky), I, (3,), cuts=())
     s.put(s.rect(kx - 1, ky - 2, kx, ky - 2), I[4])
     part(s, dome, C, (2, 3, 4), cuts=(0.34, 0.74))
@@ -160,18 +171,18 @@ def kiln(x=15.4, y=26.6, deg=0.0, sx=1.0, sy=1.0, mouth=(23.0, 8.0), aim=-52, be
     body = s.blob(T((-5.0, 0.4), (-8.6, -2.6), (-9.4, -6.6), (-8.2, -10.2), (-6.2, -12.2), (0.0, -12.4), (5.4, -11.6), (8.6, -8.4),
                     (8.8, -5.4), (6.8, -1.2), (3.4, 0.5)))
     body = part(s, body, C, (1, 2, 3, 4), cuts=(0.10, 0.35, 1.0),
-                light=K.form(body) + (R.grid(CELL, CELL)[0] - x) * 0.026 + 0.17)
+                light=K.form(body) + (R.grid(s.w, s.h)[0] - OX - x) * 0.026 + 0.17)
     s.put(s.line(*T((-7.4, -6.0), (-5.4, -4.4), (-6.4, -2.8), (-4.6, -1.0))) & body, C[1])
     # iron band: the brow
     a, b, c = T((-10, -9.4), (1.6, -7.4), (10.0, -10.0))
-    band = R.empty(CELL, CELL)
+    band = R.empty(s.w, s.h)
     for k in range(2):
         band |= s.line((a[0], a[1] + k), (b[0], b[1] + k), (c[0], c[1] + k))
     band &= body
     s.put(R.shift(band, 0, 1) & body, C[1])
     s.put(band, I[2])
     s.put(band & ~R.shift(band, 0, 1), I[3])
-    s.put(band & s.rect(0, 0, x - 5, 31), I[1])
+    s.put(band & s.rect(-8, -8, x - 5, 31), I[1])
     if heat > 1:                                             # the glaze splits: fire climbs to the spout
         vein = s.line(*T((-3.6, -8.8), (-1.8, -10.4), (-0.6, -10.0), (0.8, -13.0)))
         s.put((vein | R.shift(vein, 1, 0)) & body & ~band, E[heat])
@@ -187,7 +198,7 @@ def flash(s, x, y, deg, n):
         pts = []
         for a, r in ((0, n), (28, n * 0.42), (62, n * 0.72), (100, n * 0.34), (180, n * 0.2), (-100, n * 0.34), (-62, n * 0.72), (-28, n * 0.42)):
             pts.append(K.polar(x, y, r * k, deg + a))
-        return s.poly(pts) & s.rect(2, 1, 29, 29)
+        return s.poly(pts) & s.rect(-6, -6, 37, 29)
     s.put(R.dilate(star(1)) & ~star(1) & ~s.alpha, E[1])
     s.put(star(1), E[3])
     s.put(star(0.8), E[4])
@@ -226,83 +237,133 @@ def coals(s, *spots, hot=1):
         part(s, s.ell(x, y, r * 1.15, r), E, ((1, 2), (2, 3), (3, 4))[hot], cuts=(0.45,))
 
 
+def steam(s, *puffs):
+    """What comes out under the lid: (x, y, radius, tone)."""
+    for x, y, r, t in puffs:
+        m = s.ell(x, y, r, r * 0.85) & ~s.alpha
+        s.put(m, ASH[t])
+        s.put(m & ~R.shift(m, 1, 1), ASH[t + 1])
+    return s
+
+
 def deaths():
-    # the blow: it staggers back and splits from the rim to the foot
+    """It bursts, as it has always been about to. The lid spins on the floor like a coin and is the last to lie down."""
     a = kiln(deg=-9, sx=1.06, sy=0.94, x=15.6, y=27.4, mouth=(20, 7), aim=-76, face="shut", lid=(-1, 3, 22), step=(-1, 1))
-    was = a.alpha
-    for path, c in ((((9, 14), (12, 18), (10, 22), (13, 27)), 3), (((21, 15), (18, 18), (20, 21), (17, 24)), 3), (((12, 18), (18, 18)), 4)):
-        m = a.line(*path)
-        a.put(R.shift(m, 1, 0) & R.erode(was), E[2])
-        a.put(m & R.erode(was), E[c + 1 if c == 3 else 5])
+    z = kiln(deg=-14, x=17, y=26.8, mouth=(18.4, 6.6), aim=-84, face="shut", lid=(-1, 1, 10), feet=(2, 0), step=(0, 1))
+
+    def split(f, n):
+        was = f.alpha
+        for path, c in ((((9, 14), (12, 18), (10, 22), (13, 27)), 3), (((21, 15), (18, 18), (20, 21), (17, 24)), 3), (((12, 18), (18, 18)), 4))[:n]:
+            m = f.line(*path)
+            f.put(R.shift(m, 1, 0) & R.erode(was), E[2])
+            f.put(m & R.erode(was), E[c + 1 if c == 3 else 5])
+        return f
+    split(a, 3)
+    w = split(kiln(sx=1.24, sy=0.98, x=15.6, y=28.0, mouth=(21, 5.4), aim=-80, heat=3, face="white", lid=(-1.6, 6, 24), bulge=1.2, step=(-2, 2)), 3)
     # it bursts: the wall jumps apart round a clot of fire, the spout is thrown up
-    b = K.Spr(CELL)
-    flash(b, 15.5, 19, -90, 13)
+    b = SPR()
+    flash(b, 15.5, 19, -90, 15)
     foot(b, 9, 0, True)
     foot(b, 21, 0, False)
-    spout(b, (19.0, 10.0), (23.6, 5.4), -44, bend=0.4)
-    lid_piece(b, 8.2, 6.6, -28)
-    shard(b, "back", 7.0, 17.0, -14)
-    shard(b, "face", 25.0, 17.4, 16)
+    spout(b, (19.6, 8.0), (25.6, 2.4), -44, bend=0.4)
+    lid_piece(b, 5.2, 2.6, -28)
+    shard(b, "back", 4.6, 16.0, -14)
+    shard(b, "face", 27.4, 16.4, 16)
     shard(b, "base", 15.4, 26.2, 0, 0.9)
-    # the pieces come down
-    d = K.Spr(CELL)
-    coals(d, (15.0, 19.0, 3.6), (19.4, 22.0, 2.4), hot=2)
-    spout(d, (18.4, 14.6), (25.0, 14.2), -14, bend=0.2)
-    lid_piece(d, 5.8, 14.6, -52)
-    shard(d, "face", 25.0, 23.6, 34)
+    d = SPR()
+    coals(d, (15.0, 19.0, 3.6), (19.4, 22.0, 2.4), (8, 9, 1.4), (24, 7, 1.2), hot=2)
+    spout(d, (20.4, 12.6), (27.4, 12.2), -14, bend=0.2)
+    lid_piece(d, 1.8, 11.6, -72)
+    shard(d, "face", 29.0, 23.6, 34)
     shard(d, "base", 15.0, 26.4, 0)
-    shard(d, "back", 6.6, 22.8, -34)
+    shard(d, "back", 4.6, 22.8, -34)
     coals(d, (18.4, 28.0, 1.6), hot=1)
-    # a heap: the spout rolls off the top
-    e = K.Spr(CELL)
-    coals(e, (14.6, 21.8, 3.2), (18.0, 23.2, 2.4), hot=1)
-    shard(e, "back", 7.4, 24.6, -48, 0.95)
-    spout(e, (16.6, 22.6), (25.4, 21.4), -22, bend=0.0)
-    shard(e, "base", 14.6, 26.6, 0)
-    shard(e, "face", 24.6, 26.4, 62, 0.8)
-    coals(e, (19.6, 28.4, 1.5), hot=1)
-    lid_piece(e, 5.2, 28.6, 0)
-    g = K.Spr(CELL)
-    coals(g, (14.4, 23.0, 2.6), (17.6, 23.8, 2.0), hot=0)
-    shard(g, "back", 7.4, 25.6, -62, 0.95)
-    spout(g, (15.6, 24.8), (25.0, 24.4), -10, bend=0.0)
-    shard(g, "base", 14.6, 26.8, 0)
-    shard(g, "chip", 21.6, 28.2, 0)
-    coals(g, (19.6, 28.6, 1.4), hot=0)
-    lid_piece(g, 6.0, 28.8, 0)
-    return [a, b, d, e, g]
+    out = [z, a, w, b, d]
+    for k, (lx, ly, turn, tone) in enumerate(((-1.0, 25.4, -62, 2), (0.4, 27.0, -34, 1), (-0.4, 27.8, 24, 1), (0.0, 28.6, 0, 0))):
+        e = SPR()
+        coals(e, (14.6, 21.8 + 0.5 * k, 3.2 - 0.2 * k), (18.0, 23.2, 2.4 - 0.1 * k), hot=tone)
+        shard(e, "back", 7.4, 24.6 + min(1.0, 0.4 * k), -48 - 5 * k, 0.95)
+        spout(e, (16.6, 22.6 + min(2.2, k)), (25.4, 21.4 + min(3.0, 1.4 * k)), -22 + 4 * k, bend=0.0)
+        shard(e, "base", 14.6, 26.6, 0)
+        shard(e, "face", 26.0, 26.4, 62, 0.8)
+        coals(e, (19.6, 28.4, 1.5), hot=min(1, tone))
+        lid_piece(e, lx, ly, turn)
+        steam(e, *(((16, 15, 2.2, 1),), ((17, 11, 2.0, 1), (15, 16, 1.4, 1)), ((18, 7, 1.6, 0), (16, 13, 1.2, 1)), ((17, 9, 1.0, 0),))[k])
+        out.append(e)
+    return out
+
+
+def fired(f, big=1.0, at=(23.4, 7.4)):
+    """The muzzle flash, along the bore."""
+    for k, c in ((0, E[1]), (0, E[3]), (0.22, E[4]), (0.5, E[5])):
+        m = f.poly([(at[0] + (x - 23.4) * (1 - k) * big, at[1] + (y - 7.4) * (1 - k) * big) for x, y in
+                    ((18.6, 8.6), (19.0, 2.4), (22.4, 4.4), (29.4, 1.2), (27.2, 6.4), (30.0, 9.6), (24.6, 10.6))])
+        if c == E[1]:
+            m = R.dilate(m) & ~f.alpha
+        f.put(m, c)
+    return f
 
 
 def frames():
-    idle = [kiln(),
-            kiln(sy=0.97, sx=1.01, mouth=(23, 8.6)),
-            kiln(sy=0.93, sx=1.03, mouth=(23, 9)),
-            kiln(sy=0.97, sx=1.01, mouth=(23, 8.4), lid=(0, 1, 6))]
-    # a waddle: the weight falls onto the front foot (2: the far one, 5: the near one), the pot rolls after it
-    walk = [kiln(deg=-4, y=26.6, mouth=(21.6, 8), aim=-56, feet=(0, 2), step=(3, -6), toes=(0, 0)),
-            kiln(deg=0, y=25.6, mouth=(22.4, 8), feet=(0, 3), step=(0, -1), toes=(0, 1), lid=(0, 1, 6)),
-            kiln(deg=5, y=27, mouth=(24, 9.6), aim=-46, step=(-3, 1)),
-            kiln(deg=3, y=26.6, mouth=(23.6, 9), aim=-50, feet=(2, 0), step=(-1, -2)),
-            kiln(deg=0, y=25.6, mouth=(22.4, 8), feet=(3, 0), step=(4, -5), toes=(1, 0), lid=(0, 1, 6)),
-            kiln(deg=-6, y=27, mouth=(21.8, 8.6), aim=-56, step=(6.4, -8.4), look=-1)]
-    windup = [kiln(sx=1.06, sy=0.88, y=27, mouth=(22, 9.6), aim=-62, heat=1, face="amber", lid=(0, 1, 6)),
-              kiln(sx=1.14, sy=0.84, y=28, mouth=(21, 10), aim=-70, heat=2, face="bright", lid=(-1, 3, 12), bulge=0.4, step=(-1, 1)),
-              kiln(sx=1.22, sy=0.84, y=28.8, mouth=(20, 10), aim=-80, heat=3, face="white", lid=(-1.6, 5, 20), bulge=0.8, step=(-2, 2))]
-    attack = [kiln(sx=0.98, sy=0.98, mouth=(21, 9.6), heat=3, face="white", lid=(-1, 5, 26), aim=-60),
-              kiln(sx=1.10, sy=0.84, y=28, mouth=(20, 12), heat=2, face="bright", lid=(0, 1, 8), aim=-66, step=(-1, 1)),
-              kiln(mouth=(20.6, 11), y=27, sy=0.90, sx=1.04, heat=2, face="amber", aim=-62)]
-    hurt = [kiln(deg=-12, x=16.6, mouth=(18.6, 7), aim=-82, face="shut", lid=(-1, 2, 24))]
-    death = deaths()
-    for k, c in ((0, E[1]), (0, E[3]), (0.22, E[4]), (0.5, E[5])):          # the muzzle flash
-        m = attack[0].poly([(x + (23.4 - x) * k, y + (7.4 - y) * k) for x, y in
-                            ((18.6, 8.6), (19.0, 2.4), (22.4, 4.4), (29.4, 1.2), (27.2, 6.4), (30.0, 9.6), (24.6, 10.6))])
-        if c == E[1]:
-            m = R.dilate(m) & ~attack[0].alpha
-        attack[0].put(m, c)
-    out = {"idle": idle, "walk": walk, "windup": windup, "attack": attack, "hurt": hurt, "death": death}
+    idle = [kiln(), kiln(sy=0.97, sx=1.01, mouth=(23, 8.6)), kiln(sy=0.94, sx=1.02, mouth=(23, 9)), kiln(sy=0.93, sx=1.03, mouth=(23, 9), lid=(0, 0, 3)),
+            kiln(sy=0.95, sx=1.02, mouth=(23, 8.6), lid=(0, 1, 6)), kiln(sy=0.98, mouth=(23, 8.2), lid=(0, 0, 2))]
+    # The lid won't keep still. It looks up at it, holds its breath, loses; and is calm, and pretends it was nothing.
+    idle_look = [kiln(sy=0.97, mouth=(23, 8.6), lid=(0, 1, 8)), kiln(sy=0.96, mouth=(23, 8.6), lid=(0, 2, 2), look=-1), kiln(sy=0.94, sx=1.03, mouth=(22.6, 9), lid=(-1, 1, 10), face="blink", look=-1),
+                 kiln(sx=1.12, sy=0.92, y=27.4, mouth=(22, 8.4), aim=-58, lid=(0, 0, 0), face="shut", bulge=0.5), kiln(sx=1.16, sy=0.94, y=27.8, mouth=(21.6, 7.8), aim=-62, lid=(0, 1, 3), face="shut", bulge=0.8),
+                 kiln(sx=0.96, sy=1.06, y=26.0, mouth=(22.6, 6.4), lid=(-1.6, 6, 30), face="bright", feet=(1, 1)), kiln(sx=1.06, sy=0.90, y=27, mouth=(23, 10), lid=(0, 2, 12), face="blink"),
+                 kiln(sx=1.02, sy=0.94, mouth=(23, 9), lid=(0, 0, 4), face="blink"), kiln(lid=(0, 0, 0))]
+    steam(idle_look[1], (3, 8, 1.2, 2))
+    steam(idle_look[5], (2, 6, 3.0, 3), (-2, 3, 2.0, 3), (5, 1, 2.2, 3))
+    steam(idle_look[6], (0, 1, 2.6, 2), (-4, -2, 1.6, 2), (4, -3, 1.8, 2))
+    steam(idle_look[7], (-1, -3, 1.6, 2), (4, -5, 1.0, 2))
+
+    def waddle(i):
+        """The weight falls onto one foot, the pot rolls after it, the lid is late."""
+        u = i / 8 * 2 * math.pi
+        roll, lag = K.sin(u), K.sin(u - 0.9)
+        lift = max(0.0, K.cos(u)) * 3.2, max(0.0, -K.cos(u)) * 3.2             # near, far
+        near, far = -4.6 * K.sin(u), 4.6 * K.sin(u)
+        down = abs(K.cos(u))
+        return kiln(deg=5.0 * roll, y=26.9 - 1.1 * down, sx=1.02 - 0.03 * down, sy=0.97 + 0.03 * down, mouth=(22.8 + 1.2 * roll, 8.6 - 0.6 * down + 0.6 * abs(roll)), aim=-52 + 6 * roll,
+                    feet=lift, step=(3.6 - near * 0.9, -4.4 + far * -0.9), toes=(1 if lift[0] > 1 else 0, 1 if lift[1] > 1 else 0), lid=(0, 1 if lag > 0.5 else 0, 5 * lag))
+    walk = [waddle(i) for i in range(8)]
+    turn = [mirrored(kiln(deg=4, sx=0.94, x=15.0, mouth=(21, 8.4), aim=-60, lid=(0, 1, 6), look=1, step=(2, -2)), 24),
+            mirrored(kiln(deg=3, sx=0.84, sy=1.03, x=14.6, mouth=(17, 6.6), aim=-88, lid=(0, 2, 8), look=2, step=(4, -4), face="blink", feet=(0, 2)), 24),
+            kiln(deg=-3, sx=0.84, sy=1.03, x=15.6, mouth=(17.4, 6.6), aim=-88, lid=(0, 2, 10), look=-2, step=(4, -4), feet=(2, 0)),
+            kiln(deg=-4, sx=1.02, sy=0.96, mouth=(22.4, 8.4), lid=(0, 1, -2), look=-1, step=(1, -1))]
+    notice = [kiln(sx=1.06, sy=0.90, y=27, mouth=(23, 10), face="blink", lid=(0, 0, 0)), kiln(sx=0.94, sy=1.08, y=23.4, mouth=(23.6, 3.0), face="amber", lid=(-1, 6, 16), feet=(3, 3), toes=(1, 1)),
+              kiln(sx=0.97, sy=1.04, y=24.8, mouth=(23.4, 4.8), face="amber", lid=(-1, 4, 22), feet=(2, 2)), kiln(sx=1.10, sy=0.88, y=27.4, mouth=(23, 10.4), face="amber", lid=(0, 1, 4), step=(-1, 1))]
+    # It sits down on its own fire: wider and wider, the heat climbs up the pipe, and it takes aim with all of itself.
+    windup = [kiln(sx=1.02, sy=0.94, mouth=(22.6, 9), aim=-56, face="amber", lid=(0, 1, 4)), kiln(sx=1.06, sy=0.88, y=27, mouth=(22, 9.6), aim=-62, heat=1, face="amber", lid=(0, 1, 6)),
+              kiln(sx=1.12, sy=0.86, y=27.6, mouth=(21.4, 9.8), aim=-68, heat=2, face="bright", lid=(-1, 2, 10), bulge=0.3, step=(-1, 1)),
+              kiln(sx=1.18, sy=0.84, y=28.2, mouth=(20.6, 10), aim=-76, heat=2, face="bright", lid=(-1, 4, 14), bulge=0.6, step=(-1, 2)),
+              kiln(sx=1.24, sy=0.82, y=28.8, mouth=(20, 10.4), aim=-80, heat=3, face="white", lid=(-1.6, 5, 20), bulge=1.0, step=(-2, 2)),
+              kiln(sx=1.30, sy=0.80, y=29.0, mouth=(19.4, 11), aim=-84, heat=3, face="white", lid=(-2, 7, 26), bulge=1.5, step=(-3, 3))]
+    steam(windup[4], (-2, 9, 1.8, 3))
+    steam(windup[5], (-3, 7, 2.4, 3), (-5, 2, 1.6, 2))
+    attack = []                             # (a shot every other frame; each sits it down and leaves it a little emptier)
+    for k in range(3):
+        attack += [fired(kiln(sx=0.98, sy=1.0 - 0.02 * k, mouth=(21, 9.4 + 0.3 * k), heat=3 - (k > 1), face="white", lid=(-1, 5 - k, 26 - 6 * k), aim=-60), 1.1 - 0.1 * k, (23.4, 7.4 + 0.3 * k)),
+                   kiln(sx=1.12 - 0.02 * k, sy=0.84 + 0.02 * k, y=28, mouth=(20, 12), heat=2, face="bright", lid=(0, 1, 8), aim=-66, step=(-1, 1))]
+    attack += [kiln(mouth=(20.6, 11), y=27, sy=0.90, sx=1.04, heat=2, face="amber", aim=-62), kiln(mouth=(21.6, 9.6), y=26.8, sy=0.94, sx=1.02, heat=1, face="amber", aim=-58, lid=(0, 1, 5))]
+    steam(attack[1], (26, 3, 2.0, 3))
+    steam(attack[3], (27, 2, 2.2, 3), (30, -2, 1.4, 2))
+    steam(attack[5], (26, 2, 2.4, 3), (30, -3, 1.6, 2))
+    steam(attack[6], (27, -1, 2.0, 2))
+    recover = [kiln(sx=1.06, sy=0.88, y=27, mouth=(23.4, 11.4), aim=-44, heat=1, face="blink", lid=(0, 0, 4)), kiln(sx=1.08, sy=0.84, y=27, mouth=(24, 13), aim=-36, face="blink"),
+               kiln(sx=1.06, sy=0.87, y=27, mouth=(24, 12.4), aim=-38, face="shut"), kiln(sx=1.08, sy=0.84, y=27, mouth=(24, 13), aim=-36, face="blink"),
+               kiln(sx=1.03, sy=0.92, mouth=(23.6, 10.4), aim=-46, face="calm"), kiln(sx=0.98, sy=1.01, mouth=(23, 7.6), lid=(0, 1, 5))]
+    for f, q in zip(recover, (((28, 5, 2.0, 2),), ((31, 8, 1.8, 2), (30, 2, 1.4, 1)), ((32, 5, 1.6, 1),), ((31, 9, 1.4, 2), (33, 2, 1.0, 1)), ((32, 6, 1.0, 1),), ())):
+        steam(f, *q)
+    hurt = [kiln(deg=-16, x=17.4, y=26.6, mouth=(17.4, 6.4), aim=-88, face="shut", lid=(-1, 4, 30), feet=(0, 3), toes=(0, 2), step=(1, -1)),
+            kiln(deg=-9, x=16.4, mouth=(20, 7.4), aim=-72, face="shut", lid=(-1, 2, 18), feet=(0, 1)), kiln(deg=5, sy=0.95, mouth=(23.6, 9.4), aim=-50, face="blink", lid=(0, 0, 3))]
+    hurt_back = [kiln(deg=15, x=14.0, y=26.6, mouth=(26.4, 10.6), aim=-30, face="shut", lid=(0, 3, -4), feet=(3, 0), step=(0, 1)),
+                 kiln(deg=9, x=14.8, mouth=(25, 9.4), aim=-42, face="shut", lid=(0, 1, 0), feet=(1, 0)), kiln(deg=-5, sy=0.95, mouth=(22, 8.6), aim=-58, face="blink", lid=(0, 1, 8))]
+    out = {"idle": idle, "idle_look": idle_look, "walk": walk, "turn": turn, "notice": notice, "windup": windup, "attack": attack, "recover": recover,
+           "hurt": hurt, "hurt_back": hurt_back, "death": deaths()}
     for row in out.values():
         for f in row:
-            f.rgba[FLOOR + 1:] = 0
+            f.rgba[FLOOR + 1 + OY:] = 0
             tidy(f, (*E, HOT["w"], I[4]))
     return out
 

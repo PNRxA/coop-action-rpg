@@ -987,4 +987,37 @@ mod tests {
         d.lamps[0].put_cap(14.0, 3);
         assert!(!d.may_cap(2, &[right], 9.0), "never the last");
     }
+
+    /// A light that walks sets one down where it ends, and is gone in a moment: nobody lives right there, who
+    /// would only push one back into the gap. And what charges lives nowhere on that shore: it comes to the edge
+    /// just as one does. (The way on goes to the right. On the near side one can wait until they are beaten.)
+    #[test]
+    fn nobody_lives_where_a_walking_light_lets_one_off() {
+        const ROOM: i32 = 5;
+        let mut seen = 0;
+        for z in crate::content::Content::built_in().world.zones.values() {
+            let d = Daylight::new(z);
+            let sweeps = |l: &Light| matches!(l.way, Way::Sweeping { .. });
+            let walks = (0..d.dust.len()).filter(|i| d.lights_on(*i).any(sweeps));
+            for (x, y) in walks.map(|i| d.dust[i].cell) {
+                for side in [-1, 1].into_iter().filter(|s| z.solid(x + s, y)) {
+                    seen += 1;
+                    for o in &z.objects {
+                        let off = (o.cell.0 - x) * side;
+                        let near = o.cell.1 == y - 1 && (1..=ROOM).contains(&off);
+                        let ObjKind::Enemy(e) = &o.kind else {
+                            continue;
+                        };
+                        let shore = side == 1
+                            && o.cell.1 == y - 1
+                            && off > 0
+                            && (1..=off).all(|k| z.solid(x + k, y));
+                        let charges = shore && e.kind == "castor";
+                        assert!(!(near || charges), "{}: {} at {:?}", z.id, o.id, o.cell);
+                    }
+                }
+            }
+        }
+        assert!(seen >= 4, "{seen}");
+    }
 }

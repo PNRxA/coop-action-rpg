@@ -1000,6 +1000,7 @@ impl Game {
             // (An Up just before the pause opens nothing after it.)
             s.interact_up.drop_press();
         }
+        Self::zone_pauses(&mut s, paused);
         let t0 = godot::classes::Time::singleton().get_ticks_usec();
         let ticked = self.tick_safely(&mut s, |g, s| {
             let still = g.contrast_tick(s);
@@ -1126,10 +1127,7 @@ impl Game {
             s.charts
                 .set_covered(covered || menu || s.quests.dialogue_open());
             s.quests.hud.set_covered(s.charts.on_screen());
-            let title = (s.zone.banner.is_visible() && !s.zone.banner.get_text().is_empty())
-                .then(|| s.zone.banner.get_position().y + 18.0);
-            let over = [s.skills.toasts.bottom(), title].into_iter().flatten();
-            s.quests.hud.make_room(over.reduce(f32::max));
+            s.quests.hud.make_room(s.skills.toasts.bottom());
             let hint_busy = busy
                 || s.trials.results_up()
                 || covered
@@ -1331,6 +1329,7 @@ impl Game {
         self.clear_ui();
         // Local clock until a server's `Welcome` says otherwise.
         econ::set_server_time(None);
+        super::banners::hush();
         self.challenges_begin();
         self.deeds_begin();
         self.dusk_begin(trip.is_some(), made.as_ref().map_or(&[], |m| &m.heard));

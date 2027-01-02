@@ -11,6 +11,7 @@ use crate::enemy_ai::{Archetype, Elite, EnemyDef, Rules, catalog, champion, enem
 use crate::math::V2;
 use crate::minis::{MINI_ID, Spot, place_near, rare_roll, rare_seed, recast};
 use crate::world_events::is_pool;
+use crate::zone::{GateTrigger, ObjKind, room_cleared};
 use coop_protocol::{EntityId, GameEvent, is_run_zone};
 
 /// Below this level a zone has rare foes only for players past the opening quests, which count kills
@@ -104,6 +105,17 @@ impl ZoneSim {
         online_elite_seed(self.seed)
     }
 
+    /// A room's gate counts on whoever has its home there. All of them have to fall, also for somebody alone: an
+    /// elite stands among them only where the zone's file says so.
+    fn a_gate_waits_for(&self, home: V2) -> bool {
+        self.zone.objects.iter().any(|o| match o.kind {
+            ObjKind::Gate(GateTrigger::Room(n) | GateTrigger::RoomLatch(n)) => {
+                room_cleared(o.feet(), n, &[(home, false)])
+            }
+            _ => false,
+        })
+    }
+
     /// A (re)spawned enemy: rolls its elite modifier and scales it.
     pub(super) fn foe_renewed(&mut self, id: EntityId) {
         let players = u32::from(self.scale.max(1));
@@ -116,6 +128,7 @@ impl ZoneSim {
         // The Sounding's Elite Tide: every third spawner is an elite.
         let tide = self.room.elite_third && id.0.is_multiple_of(3);
         let dusk = if self.darkens() { self.dusk } else { 0 };
+        let waited_for = (self.foes.get(&id)).is_some_and(|f| self.a_gate_waits_for(f.brain.home));
         let Some(f) = self.foes.get_mut(&id) else {
             return;
         };
@@ -130,7 +143,8 @@ impl ZoneSim {
             b.def.archetype,
             Archetype::Champion | Archetype::Rare | Archetype::Part
         );
-        let elite = if own_kind || (b.summon_only || calm && !all) && !b.forced_elite {
+        let none = b.summon_only || (calm || waited_for) && !all;
+        let elite = if own_kind || none && !b.forced_elite {
             Elite::None
         } else {
             let roll = elite_roll(seed, zone, id.0, b.lives);

@@ -4,11 +4,14 @@
 //!   hurt; for a foe that shoots, to the first on which its shot can. `set`: how long the wind-up was said to be.
 //! - `[feel] hit`: from a hit of ours to the first frame on which the foe flashes, is pushed, has a shorter
 //!   bar, and from our last one until it is down (-: it wasn't within a second). `[feel] down`: it is down by our own count alone.
+//! - `[feel] light`: a lamp or a clocked light comes or goes on this screen (`at`: Unix seconds, to compare screens).
+//!   `[feel] fell`: our player lost the dust under it; `left`: how long that had yet to bear a frame before.
+//!   `[feel] nothing`: a friend was shown standing on dust that wasn't there, for so long.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
-use coop_protocol::EntityId;
+use coop_protocol::{EntityId, PlayerId};
 use godot::prelude::*;
 
 use super::Session;
@@ -21,6 +24,8 @@ use crate::nodes::projectiles::ShotKey;
 const LATEST: f64 = 1.0;
 /// A foe drawn this far from where it was, along the blow, has been pushed (px).
 const PUSHED: f32 = 2.0;
+/// Whoever is in the air so soon after standing on dust has lost it (s).
+const LOST: f64 = 0.15;
 
 struct Warning {
     since: f64,
@@ -54,6 +59,11 @@ struct Probe {
     blows: Vec<Blow>,
     /// Shots that could hurt already.
     live: Vec<ShotKey>,
+    /// Which lights were there; the dust our player stood on last: how long it had yet, and when that was.
+    lights: Vec<bool>,
+    stood: Option<(f32, f64)>,
+    /// Friends on dust that isn't there: since when, and where they were.
+    nothing: BTreeMap<PlayerId, (f64, V2)>,
 }
 
 thread_local! {
@@ -104,11 +114,48 @@ pub(super) fn frame(s: &Session, now: f64) {
         if let Some(p) = p {
             p.dodge(s, now);
             p.felt(s, now);
+            p.dust(s, now);
         }
     });
 }
 
 impl Probe {
+    fn dust(&mut self, s: &Session, now: f64) {
+        let Some(d) = s.zone.props.as_ref().and_then(|p| p.daylight()) else {
+            return;
+        };
+        let day = &d.day;
+        self.lights.resize(day.lights().len(), false);
+        for (i, was) in self.lights.iter_mut().enumerate() {
+            let on = day.light_left(i) > 0.0;
+            if std::mem::replace(was, on) != on {
+                let (at, word) = (super::econ::cycle_clock(), if on { "on" } else { "off" });
+                godot_print!("[feel] light i={i} {word} at={at:.3}");
+            }
+        }
+        let me = s.player.bind();
+        if let Some(left) = day.bears(me.feet()).filter(|_| me.on_floor()) {
+            self.stood = Some((left, now));
+        } else if let Some((left, at)) = self.stood.filter(|_| !me.on_floor()) {
+            // (The body finds out some frames later. Jumped off is another thing.)
+            self.stood = None;
+            if me.velocity().y >= 0.0 && now - at < LOST {
+                godot_print!("[feel] fell left={left:.3}");
+            }
+        }
+        for (id, r) in &s.remotes {
+            let at = r.bind().feet();
+            let on = day.dust_at(at).is_some_and(|c| day.left(c) <= 0.0);
+            let was = self.nothing.get(id).copied();
+            let still = was.is_none_or(|(_, p)| (p.y - at.y).abs() < 0.5);
+            if on && still {
+                self.nothing.entry(*id).or_insert((now, at));
+            } else if let Some((since, _)) = self.nothing.remove(id) {
+                godot_print!("[feel] nothing secs={:.3}", now - since);
+            }
+        }
+    }
+
     fn dodge(&mut self, s: &Session, now: f64) {
         for (id, e) in &s.enemies {
             let e = e.bind();
