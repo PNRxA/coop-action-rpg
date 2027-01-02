@@ -153,6 +153,11 @@ the details stands what the next step brings if there is something to see (`Entr
 there is to do (track, or no longer), without a button in between. The tracked deed is one dim line at the end of the quest
 tracker (`QuestHud::set_deed`): it stays when the list folds and never unfolds it.
 
+**Treasure charts** (`nodes/chart_hud.rs`, `nodes/game/charts_page.rs`, [CHARTS.md](CHARTS.md)): the chart in hand hangs where the quest tracker
+does, which makes way for it; its words run wider until they fit over the feed, and with large text a long riddle
+is only read on the page. The page is a station screen from the character menu's footer, there once one has a scrap. UI tour: `hud_chart`,
+`station_chart_riddled`, `station_chart_crooked`, `station_charts_buried`.
+
 **Photo mode** (`nodes/game/photo_page.rs`, [WEATHER_AND_PHOTOS.md](WEATHER_AND_PHOTOS.md#photo-mode)): a list at the right edge with a cursor of its own (nothing on it
 takes the engine's focus, so the camera's keys can't move it; `speech::choice` reads it), as high as the view lets it be at the UI scale and scrolling
 beyond that, and a strip with the keys in the room beside it. Rows that would do nothing are left out. All other layers of the interface are hidden while it is
