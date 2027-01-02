@@ -10,6 +10,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import artkit as K  # noqa: E402
 import enemies  # noqa: E402
+import glow  # noqa: E402
 import raster as R  # noqa: E402
 import rig  # noqa: E402
 
@@ -40,6 +41,39 @@ class GlowOverlay(unittest.TestCase):
             s.put(s.px((10, 5)), AMBER)          # an eye right beside it
         _, g = self.overlay(tusk)
         self.assertEqual(int((g[..., 3] > 0).sum()), 1)
+
+
+class CutGlowMaps(unittest.TestCase):
+    ENTRY = {"cell": [12, 10], "columns": 3, "animations": {"idle": {"row": 0, "col": 0, "frames": 2}, "walk": {"row": 0, "col": 2, "frames": 3}}}
+
+    def sheet(self):
+        """Six cells: two eyes, the same eyes elsewhere, nothing, a full cell, one pixel in a corner, unused."""
+        s = np.zeros((20, 36, 4), np.uint8)
+        for x, y in ((3, 2), (14, 5)):
+            s[y:y + 2, x:x + 2] = AMBER
+            s[y, x + 4] = CREAM
+        s[10:20, 0:12] = AMBER
+        s[19, 23] = CREAM
+        return s
+
+    def test_what_is_cut_comes_back_as_it_was(self):
+        s = self.sheet()
+        stored, cut = glow.cut(s, self.ENTRY)
+        self.assertTrue((glow.put_back(stored, {**self.ENTRY, "cut": cut}) == s).all())
+
+    def test_the_same_picture_is_kept_once_and_nothing_touches(self):
+        stored, cut = glow.cut(self.sheet(), self.ENTRY)
+        pieces = [tuple(map(int, p.split(","))) for p in cut.split(";")]
+        self.assertEqual(len(pieces), 6)
+        self.assertEqual(pieces[0][:4], pieces[1][:4])
+        self.assertEqual((pieces[0][4:], pieces[1][4:]), ((3, 2), (2, 5)))
+        self.assertEqual((pieces[2], pieces[5]), (glow.NOTHING, glow.NOTHING))
+        self.assertFalse(stored[0, 0].any())
+        lit = np.zeros(stored.shape[:2], int)
+        for x, y, w, h in {p[:4] for p in pieces if p != glow.NOTHING}:
+            lit[y - 1:y + h + 1, x - 1:x + w + 1] += 1          # (each with its pixel of air)
+            lit[y:y + h, x:x + w] += 10
+        self.assertTrue((lit[stored[..., 3] > 0] == 11).all())
 
 
 class Kit(unittest.TestCase):

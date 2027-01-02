@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image
 
 import artkit
+import glow
 import layout
 import redraw
 
@@ -62,10 +63,10 @@ def _clusters(mask):
 
 def _draw(job):
     """One sheet of a table of redraw/, laid out as `entry` says, and its glow overlay (kinds only)."""
-    table, key, entry, glow = job
+    table, key, entry, lit = job
     new = redraw.tables()
     sheet = artkit.sheet_for(entry, new[table][key]())
-    return sheet, new["ENEMY_GLOW"].get(key, glow_overlay)(sheet) if glow else None
+    return sheet, new["ENEMY_GLOW"].get(key, glow_overlay)(sheet) if lit else None
 
 
 def build(out_root):
@@ -92,14 +93,18 @@ def build(out_root):
         manifest[key] = entry
         if f"{key}_glow" not in new["ENEMY_FX"]:
             if g[..., 3].any():
-                save(g, f"{key}_glow")
+                stored, cut = glow.cut(g, entry)
+                save(stored, f"{key}_glow")
                 entry.setdefault("fx", {})[f"{key}_glow"] = {
                     "sheet": f"res://assets/enemies/{key}_glow.png", "cell": entry["cell"],
                     "anchor": entry["anchor"], "columns": entry["columns"], "animations": entry["animations"],
-                    "note": "emissive overlay (eyes, cores, flames)"}
+                    "cut": cut, "note": "emissive overlay (eyes, cores, flames), cut to what is lit (tools/artgen/glow.py)"}
     for key in new["ENEMY_FX"]:
         entry = dict(frozen[owner[key]]["fx"][key])
-        save(drawn[key][0], key)
+        sheet = drawn[key][0]
+        if key.endswith("_glow"):
+            sheet, entry["cut"] = glow.cut(sheet, entry)
+        save(sheet, key)
         manifest[owner[key]].setdefault("fx", {})[key] = entry
     for key, entry in manifest.items():         # the order the manifest has always had
         want = list(frozen.get(key, {}).get("fx", {}))

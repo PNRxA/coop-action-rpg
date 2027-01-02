@@ -407,13 +407,11 @@ impl EnemyNode {
         self.life = Life::new(id.0);
         self.sprite = SheetSprite::new(ENEMIES_MANIFEST, &def.sprite, "idle");
         if let Some(s) = &mut self.sprite {
-            s.sprite
-                .set_offset(Vector2::new(-def.sprite_feet[0], -def.sprite_feet[1]));
+            s.set_corner(Vector2::new(-def.sprite_feet[0], -def.sprite_feet[1]));
             visual.add_child(&s.sprite);
             self.glow = SheetSprite::new(ENEMIES_MANIFEST, &format!("{}_glow", def.sprite), "idle");
             if let Some(g) = &mut self.glow {
-                g.sprite
-                    .set_offset(Vector2::new(-def.sprite_feet[0], -def.sprite_feet[1]));
+                g.set_corner(Vector2::new(-def.sprite_feet[0], -def.sprite_feet[1]));
                 visual.add_child(&g.sprite);
             }
             self.rim = SheetSprite::new(ENEMIES_MANIFEST, &def.sprite, "idle");
@@ -449,7 +447,7 @@ impl EnemyNode {
         // Glow overlays (eyes, cores, rims) are emissive: they stay bright in the dark.
         if let Some(g) = &mut self.glow {
             g.sprite.set_use_parent_material(false);
-            g.sprite.set_material(&super::lighting::unshaded_material());
+            g.sprite.set_material(&super::lighting::glow_map_material());
         }
         if let Some(r) = &mut self.rim {
             let mut m = rim_material();
@@ -1329,7 +1327,7 @@ impl EnemyNode {
             } else {
                 def.sprite_feet
             };
-            s.sprite.set_offset(Vector2::new(-feet[0], -feet[1]));
+            s.set_corner(Vector2::new(-feet[0], -feet[1]));
             // Hidden on the ceiling: a darker body; the rim glow (below) still reads.
             s.sprite.set_self_modulate(if hanging {
                 Color::from_rgba(0.7, 0.75, 0.85, 1.0)
@@ -1338,7 +1336,7 @@ impl EnemyNode {
             });
             if let Some(g) = &mut self.glow {
                 g.show(shown.row, shown.frame);
-                g.sprite.set_offset(Vector2::new(-feet[0], -feet[1]));
+                g.set_corner(Vector2::new(-feet[0], -feet[1]));
                 // Hiding on the ceiling: a slow pulse; otherwise a steady rim.
                 let a = if hanging {
                     super::prefs::steady(0.75 + 0.25 * (self.clock * 2.2).sin().abs(), 0.9)

@@ -255,38 +255,38 @@ fall back to the table above. Names must match the table.
   | `strayounce` | 44x40 | `idle` 8, `idle_look` 9 (makes itself heavy), `walk` 8, `run` 8, `turn` 4, `startle` 4, `hop` 4, `spent` 8 (weighs its ounce again), `spent_hit` 2, `gone` 5 (too light), `flinch` 3, `death` 9 (rings and rolls) |
   | `keyhole` | 44x40 | `hidden` 8, `hidden_look` 9, `peek` 4, `idle` 8 (peeking), `act` 6, `bite` 4, `spent` 10 (holds on until the ringing stops), `spent_hit` 2, `shut` 3, `flinch` 3, `death` 9 (the hands let go) |
   | `threadbare` | 44x40 | `idle` 8, `idle_look` 9 (pulls a thread, sews it up), `walk` 8, `turn` 4, `notice` 4, `act` 6 (winds it round its hand), `call` 5, `settle` 3, `flinch` 3, `death` 9 (comes undone from below) |
-  | `tollbar` | 80x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `tangle` | 96x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `clapper` | 64x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 11, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `siphon` | 80x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `eavesdrop` | 64x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `wickweaver` | 64x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 4, `flinch` 3, `death` 7 |
-  | `sevenfold` | 64x64 | `rest` 4, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 3, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `echoheron` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `clutchstone` | 80x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `bare` 8, `flinch` 3, `death` 7 |
-  | `snuffer` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `grist` | 80x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `slagwife` | 80x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `wheeze` | 80x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `strongbox` | 64x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `gantry` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `kiteabbot` | 80x64 | `rest` 4, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `weathercock` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `cantor` | 64x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `standard` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `heldbreath` | 96x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 4, `flinch` 3, `death` 7 |
-  | `saintnobody` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `saltwidow` | 64x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `sluicejaw` | 96x64 | `rest` 4, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `bare` 8, `flinch` 3, `death` 7 |
-  | `figurehead` | 96x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `divernought` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `stairwright` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `upstairs` | 64x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 3, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
-  | `linewalker` | 96x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `lean` 8, `flinch` 3, `death` 7 |
-  | `deadweight` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 7 |
+  | `tollbar` | 80x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `tangle` | 96x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `clapper` | 64x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 11, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `siphon` | 80x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 10 |
+  | `eavesdrop` | 64x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 12 |
+  | `wickweaver` | 64x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 4, `flinch` 3, `death` 13 |
+  | `sevenfold` | 64x64 | `rest` 4, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 3, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `echoheron` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 13 |
+  | `clutchstone` | 80x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `bare` 8, `flinch` 3, `death` 12 |
+  | `snuffer` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `grist` | 80x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `slagwife` | 80x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `wheeze` | 80x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `strongbox` | 64x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `gantry` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `kiteabbot` | 80x64 | `rest` 4, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `weathercock` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 12 |
+  | `cantor` | 64x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 13 |
+  | `standard` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `heldbreath` | 96x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 4, `flinch` 3, `death` 11 |
+  | `saintnobody` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 14 |
+  | `saltwidow` | 64x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 12 |
+  | `sluicejaw` | 96x64 | `rest` 4, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `bare` 8, `flinch` 3, `death` 13 |
+  | `figurehead` | 96x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `divernought` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 12 |
+  | `stairwright` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 12 |
+  | `upstairs` | 64x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 3, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 12 |
+  | `linewalker` | 96x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `lean` 8, `flinch` 3, `death` 12 |
+  | `deadweight` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 13 |
 
 - `enemies/driplurk_glow.png` (added through `tools/artgen/redraw/driplurk.py`, `driplurk_glow` under
-  the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png`.
+  the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png` (and cut like all of them).
   Any kind gets such an overlay drawn on top automatically if a `<sprite>_glow` sheet exists.
 - Act 3 (`tools/artgen/redraw/anvilback.py`, `slagworm.py`, `cinderpot.py`, `sparkmite.py`,
   `kilnwraith.py`): `anvilback` (48x48: `idle`, `walk`, `windup` reared up, slab hauled high,
@@ -353,6 +353,9 @@ fall back to the table above. Names must match the table.
   surrounded by them, frame-for-frame, listed
   under the kind's `fx`). The game draws it unshaded over the enemy, so eyes, cores and flames
   stay bright under the lighting model. Frames with nothing hot in them may be empty.
+  In the file each frame is cut to what is lit and the same picture is kept once (`tools/artgen/glow.py`; 233 MB of
+  them had become 34); which piece goes where stands in the entry's `cut`. The game draws a piece on the whole cell,
+  with the same corners as the body (`show_frame`, `glow_map.gdshader`), so it falls on the same pixels at any size.
 
 ## Lighting and atmosphere (`tools/artgen/redraw/lights.py`, `assets/lights/`)
 

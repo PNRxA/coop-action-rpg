@@ -98,7 +98,7 @@ def enemies():
     for key, e in manifest("enemies/enemies.json").items():
         out[key] = anim_rows(e)
         for fk, fe in e.get("fx", {}).items():
-            out[key] += anim_rows(fe, f"{fk}: ")
+            out[key] += whole(path_of(fe), fk) if "cut" in fe else anim_rows(fe, f"{fk}: ")
     return out
 
 

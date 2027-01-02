@@ -31,6 +31,31 @@ fn default_fps() -> f32 {
     8.0
 }
 
+/// One frame of a sheet that is cut to what is on it (`tools/artgen/glow.py`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Piece {
+    /// Where it is kept in the file: `[x, y, w, h]`.
+    pub kept: [u16; 4],
+    /// Its top left corner in the cell.
+    pub at: [u16; 2],
+}
+
+/// `x,y,w,h,dx,dy;...`, one piece per frame.
+fn pieces<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Piece>, D::Error> {
+    let text = String::deserialize(d)?;
+    text.split(';')
+        .map(|p| {
+            let n: Vec<u16> = p.split(',').filter_map(|v| v.parse().ok()).collect();
+            <[u16; 6]>::try_from(n)
+                .map(|[x, y, w, h, dx, dy]| Piece {
+                    kept: [x, y, w, h],
+                    at: [dx, dy],
+                })
+                .map_err(|_| serde::de::Error::custom(format!("not a piece: {p:?}")))
+        })
+        .collect()
+}
+
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct SheetDef {
     /// `res://` path of the PNG.
@@ -40,6 +65,10 @@ pub struct SheetDef {
     /// Feet / pivot pixel inside a cell.
     pub anchor: [f32; 2],
     pub animations: BTreeMap<String, SheetAnim>,
+    /// A glow map keeps only what is lit: where each of its frames is kept (by frame of the sheet; empty: an
+    /// ordinary sheet, by its cells).
+    #[serde(default, deserialize_with = "pieces")]
+    pub cut: Vec<Piece>,
     /// Everything else in the entry (collision, hitbox, behaviour notes...).
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
@@ -158,6 +187,30 @@ mod tests {
             m["breakables"].sub_rect("collision", "crate"),
             Some([8.0, 16.0, 16.0, 15.0])
         );
+    }
+
+    #[test]
+    fn every_glow_map_has_a_piece_for_each_frame_of_its_body() {
+        let (m, _) = parse_manifest(ENEMIES).unwrap();
+        let mut maps = 0;
+        for (k, d) in &m {
+            let Some(body) = k.strip_suffix("_glow").and_then(|b| m.get(b)) else {
+                assert!(d.cut.is_empty(), "{k}");
+                continue;
+            };
+            maps += 1;
+            assert_eq!((d.cell, d.columns), (body.cell, body.columns), "{k}");
+            assert_eq!(d.cut.len() as u32, body.rows() * body.columns, "{k}");
+            for p in &d.cut {
+                assert!(p.kept[2] > 0 && p.kept[3] > 0, "{k}: {p:?}");
+                assert!(u32::from(p.at[0] + p.kept[2]) <= d.cell[0], "{k}: {p:?}");
+                assert!(u32::from(p.at[1] + p.kept[3]) <= d.cell[1], "{k}: {p:?}");
+            }
+        }
+        assert!(maps > 80, "{maps}");
+        // What is no piece is no sheet, and says so.
+        let bad = ENEMIES.replacen("\"cut\": \"", "\"cut\": \"1,2;", 1);
+        assert_ne!(parse_manifest(&bad).unwrap().0.len(), m.len());
     }
 
     #[test]

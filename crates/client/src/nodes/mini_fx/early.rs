@@ -336,7 +336,7 @@ impl Mirrors {
         let mut body = crate::nodes::fx::flash_material();
         // (As the true one is lit, `nodes/enemy.rs`.)
         body.set_shader_parameter("self_lit", &0.3f32.to_variant());
-        let glow = lighting::unshaded_material();
+        let glow = lighting::glow_map_material();
         let images = std::array::from_fn(|_| {
             let mut node = |glowing: bool| {
                 let mut s = Sprite2D::new_alloc();
@@ -386,9 +386,8 @@ impl Extra for Mirrors {
     fn update(&mut self, f: &Frame, body: Option<&mut SheetSprite>) {
         let places = own::images(f.b);
         self.shadow.set_visible(places.is_some());
-        let glow = crate::nodes::sheet_sprite::manifest(ENEMIES_MANIFEST)
-            .get("sevenfold_glow")
-            .and_then(|d| crate::nodes::sheet_sprite::texture(&d.sheet));
+        let sheets = crate::nodes::sheet_sprite::manifest(ENEMIES_MANIFEST);
+        let glow = sheets.get("sevenfold_glow");
         for i in 0..2 {
             let x = places
                 .zip(body.as_deref())
@@ -400,17 +399,15 @@ impl Extra for Mirrors {
                 }
                 continue;
             };
-            let textures = [s.sprite.get_texture(), glow.clone()];
-            for (n, t) in self.images[i].iter_mut().zip(textures) {
-                n.set_visible(t.is_some());
-                let Some(t) = t else {
+            let (frame, corner) = s.placed();
+            for (n, def) in self.images[i].iter_mut().zip([Some(&*s.def), glow]) {
+                let tex = def.and_then(|d| crate::nodes::sheet_sprite::texture(&d.sheet));
+                n.set_visible(tex.is_some());
+                let (Some(d), Some(t)) = (def, tex) else {
                     continue;
                 };
                 n.set_texture(&t);
-                n.set_hframes(s.sprite.get_hframes());
-                n.set_vframes(s.sprite.get_vframes());
-                n.set_frame(s.sprite.get_frame());
-                n.set_offset(s.sprite.get_offset());
+                crate::nodes::sheet_sprite::show_frame(n, d, frame, corner);
                 n.set_scale(Vector2::new(f32::from(f.b.facing), 1.0));
                 n.set_position(Vector2::new(x, 0.0));
             }

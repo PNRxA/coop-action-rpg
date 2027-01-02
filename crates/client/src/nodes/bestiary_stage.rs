@@ -388,7 +388,7 @@ impl BestiaryStage {
             world.add_child(&l);
             self.line = Some(l);
         }
-        s.sprite.set_offset(feet);
+        s.set_corner(feet);
         // (The page has no lamps: no shader that waits for them.)
         s.sprite.set_material(&super::lighting::unshaded_material());
         s.sprite.set_self_modulate(if shape {
@@ -411,8 +411,8 @@ impl BestiaryStage {
             let glow = format!("{}_glow", def.sprite);
             self.glow = SheetSprite::new(ENEMIES_MANIFEST, &glow, s.anim());
             if let Some(g) = &mut self.glow {
-                g.sprite.set_offset(feet);
-                g.sprite.set_material(&super::lighting::unshaded_material());
+                g.set_corner(feet);
+                g.sprite.set_material(&super::lighting::glow_map_material());
                 g.sprite.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 0.6));
                 body.add_child(&g.sprite);
             }
@@ -464,10 +464,10 @@ impl BestiaryStage {
             def.sprite_feet
         };
         let offset = Vector2::new(-feet[0], -feet[1]);
-        s.sprite.set_offset(offset);
+        s.set_corner(offset);
         if let Some(g) = &mut self.glow {
             g.show(shown.row, shown.frame);
-            g.sprite.set_offset(offset);
+            g.set_corner(offset);
         }
         let telling = show.winding();
         let squashes = def.archetype == Archetype::Crawler && !s.has_anim("lunge");
