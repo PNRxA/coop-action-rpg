@@ -1766,6 +1766,14 @@ fn steps() -> Vec<Step> {
             crate::nodes::captions::ally_down("Odessa");
             crate::nodes::captions::cue(crate::logic::audio::ev::TRIAL_BELL, None);
         }),
+        // The longest line on what felled one, and the longest on what fits meanwhile.
+        ("hud_felled", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| {
+                g.felled_sample(s);
+                g.meanwhile_sample(s);
+            });
+        }),
         ("hud_busy", 150, |g| {
             close_all(g);
             fake(|f| {
@@ -2395,7 +2403,7 @@ impl Game {
                 ((*z).to_owned(), names)
             })
             .collect();
-        let mut c = world_map::build(world, &zones, &s.zone.zone_id, feet, &party, &lit);
+        let mut c = world_map::build(world, &zones, &s.zone.zone_id, feet, 1, &party, &lit);
         world_map::add_close_hint(&mut c);
         // A mini-boss in every zone that can have one, half of them beaten.
         let minis: Vec<world_map::MiniMark> = world
@@ -2413,7 +2421,7 @@ impl Game {
         // (The longest line: name and zone.)
         let long = (0..minis.len()).max_by_key(|i| minis[*i].name.len());
         world_map::add_mini_marks(&mut c, world, &minis, long, true);
-        world_map::add_quest_marks(&mut c, world, &marks);
+        world_map::add_quest_marks(&mut c, world, 1, &marks);
         world_map::add_hint(&mut c, "use_potion", "party: travel, trade");
         s.zone.show_map(c);
     }

@@ -13,6 +13,7 @@ import enemies  # noqa: E402
 import glow  # noqa: E402
 import raster as R  # noqa: E402
 import rig  # noqa: E402
+import scene  # noqa: E402
 
 INK, AMBER, CREAM, BONE = K.INK, K.EMBER[4], K.EMBER[5], K.BONE[4]
 
@@ -112,6 +113,16 @@ class Poses(unittest.TestCase):
     def test_heads_sit_on_whole_pixels(self):
         for _, _, name, i, sk in rig.all_frames():
             self.assertEqual([round(v % 1, 4) for v in sk.head], [0.5, 0.5], f"{name} {i}")
+
+
+class Scenes(unittest.TestCase):
+    """A still of a zone with a far layer of its own, and of one without."""
+
+    def test_a_zone_becomes_a_picture(self):
+        for zone in ("mossgate_walk", "clock_case"):
+            img = scene.scene(zone, (0, 4), size=(160, 96))
+            self.assertEqual(img.size, (160, 96))
+            self.assertGreater(len(img.getcolors(160 * 96)), 8, zone)
 
 
 def failures():

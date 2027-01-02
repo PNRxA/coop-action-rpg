@@ -10,10 +10,13 @@ use godot::prelude::*;
 use super::Game;
 use super::menus::{Focus, Menu};
 use crate::logic::items::item_def;
+use crate::logic::party::far_above;
 use crate::logic::quests::data::QuestKind;
+use crate::logic::quests::places::leads_to;
 use crate::logic::quests::quests;
 use crate::logic::quests::text::{fill_keys, reward_lines, step_lines};
 use crate::logic::skills::skills;
+use crate::logic::way;
 use crate::nodes::theme;
 
 /// A row of the quest list.
@@ -165,9 +168,13 @@ impl Game {
         let mut v = vec![
             (d.name.clone(), theme::COL_ACCENT),
             (format!("{kind}  -  from {giver}"), theme::dim()),
+        ];
+        // (Near the top: read aloud says the first lines.)
+        v.extend(self.quest_way_lines(&d.id));
+        v.extend([
             (d.summary.clone(), theme::text()),
             (String::new(), theme::text()),
-        ];
+        ]);
         if let Some(p) = q.active.get(&d.id) {
             let step = &d.steps[p.step];
             v.push((
@@ -224,6 +231,38 @@ impl Game {
         if q.is_active(&d.id) {
             v.push((String::new(), theme::text()));
             v.push(("Enter / (A): track in the HUD".into(), theme::dim()));
+        }
+        v
+    }
+
+    /// Where a quest leads, and how strong the foes are there (nothing if nobody lives there).
+    fn quest_way_lines(&self, id: &str) -> Vec<(String, Color)> {
+        const SOME: usize = 3;
+        let q = &self.character.quests;
+        let Some(s) = self.session.as_ref().filter(|_| !q.is_done(id)) else {
+            return Vec::new();
+        };
+        let (w, been) = (
+            super::quests::CharWorld(&self.character),
+            &s.zone.progress.discovered,
+        );
+        let world = &s.zone.world;
+        let mine = self.character.combat_level();
+        let zones = leads_to(quests(), q, &w, world, been, id);
+        let zones = zones.iter().filter_map(|z| world.zone(z));
+        let fought: Vec<_> = zones.filter(|z| way::foes(z).is_some()).collect();
+        let mut v: Vec<(String, Color)> = (fought.iter().take(SOME))
+            .map(|z| {
+                let far = way::foes(z).is_some_and(|f| far_above(f, mine));
+                let c = if far { theme::bad() } else { theme::dim() };
+                (format!("Leads to {}", way::in_words(z, mine)), c)
+            })
+            .collect();
+        if fought.len() > SOME {
+            v.push((format!("and to {} more", fought.len() - SOME), theme::dim()));
+        }
+        if let Some((line, _)) = v.first() {
+            godot_print!("[quest] log: {id}: {line}");
         }
         v
     }

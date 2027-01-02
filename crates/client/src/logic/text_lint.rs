@@ -309,7 +309,7 @@ mod tests {
                 out.extend(all.map(|b| ("note bark".to_owned(), (*b).to_owned())));
             }
             for b in &n.barks {
-                out.push((format!("npc {id} bark"), b.clone()));
+                out.push((format!("npc {id} bark"), b.say.clone()));
             }
         }
         for d in crate::logic::items::ITEM_DB {

@@ -43,6 +43,8 @@ pub struct QuestHud {
     /// Ticks left in which the box is fitted to its new rows.
     settling: u8,
     shown: Option<Tracked>,
+    /// One thing that fits while the quest leads too far up. Quiet, like the deed's line.
+    meanwhile: Option<String>,
     /// The tracked deed's line. It changes often and quietly: it never unfolds the list.
     deed: Option<String>,
     visible: bool,
@@ -118,6 +120,7 @@ impl QuestHud {
             sub,
             settling: 0,
             shown: None,
+            meanwhile: None,
             deed: None,
             visible: true,
             idle: 0.0,
@@ -202,9 +205,27 @@ impl QuestHud {
         }
     }
 
+    /// What fits on the way to a quest that leads too far up (`logic/way.rs`).
+    pub fn set_meanwhile(&mut self, line: Option<String>) {
+        if self.meanwhile != line {
+            if let Some(l) = &line {
+                super::notices::log("tracker", &format!("On the way there: {l}"));
+            }
+            self.meanwhile = line;
+            self.rebuild();
+        }
+    }
+
     fn rebuild(&mut self) {
         self.rebuild_quest();
-        if let Some(line) = &self.deed {
+        // (Folded in the largest letters there is no room to spare.)
+        let room = !(self.folded && super::prefs::text_size() > 1);
+        let way = self
+            .meanwhile
+            .as_ref()
+            .filter(|_| room && self.shown.is_some());
+        let way = way.map(|l| format!("On the way there: {l}"));
+        for line in way.iter().chain(&self.deed) {
             let mut l = label(line, theme::dim());
             l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
             l.set_custom_minimum_size(Vector2::new(WIDTH, 0.0));

@@ -30,6 +30,7 @@ use crate::logic::level::Level;
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
 use crate::logic::party::{Join, JoinAlly, JoinCheck};
+use crate::logic::way;
 use crate::logic::world::{WorldDef, WorldProgress, ZONE_EXT, wire_zone};
 use crate::logic::zone::{ObjKind, Side, ZoneDef};
 use crate::nodes::banners;
@@ -161,6 +162,7 @@ fn say_line(title: &str, options: &[(String, MenuOpt)], sel: usize) {
     let Some((line, _)) = options.get(sel) else {
         return;
     };
+    let line = &way::aloud(line);
     if sel == 0 {
         crate::nodes::speech::choice(&format!("{title}. {line}"));
     } else {
@@ -1380,7 +1382,16 @@ impl Game {
             .filter(|z| z.start || s.zone.progress.waypoints.contains(&z.id))
             .map(|z| (z.id.clone(), false))
             .collect();
-        let mut c = world_map::build(&s.zone.world, &shown, &s.zone.zone_id, feet, &party, &lit);
+        let mine = self.character.combat_level();
+        let mut c = world_map::build(
+            &s.zone.world,
+            &shown,
+            &s.zone.zone_id,
+            feet,
+            mine,
+            &party,
+            &lit,
+        );
         world_map::add_close_hint(&mut c);
         self.mini_map_marks(s, &mut c, named, true);
         self.quests_map_marks(s, &mut c);
@@ -1398,7 +1409,14 @@ impl Game {
                     .zone(z)
                     .map_or(z.to_owned(), |d| d.name.clone())
             };
-            let mut said = format!("World map. You are in {}.", name(&s.zone.zone_id));
+            let strong = |z: &str| {
+                let d = s.zone.world.zone(z);
+                d.map_or(name(z), |d| way::in_words(d, mine))
+            };
+            let mut said = format!("World map. You are in {}.", strong(&s.zone.zone_id));
+            if let Some(z) = self.quest_way(s).first() {
+                said.push_str(&format!(" Your quest leads to {}.", strong(z)));
+            }
             for m in s.zone.party.values() {
                 said.push_str(&format!(" {} is in {}.", m.name, name(&m.zone)));
             }
@@ -1477,18 +1495,19 @@ impl Game {
             "Rest (heal, set respawn point; fallen foes return)".to_owned(),
             MenuOpt::Rest,
         )];
+        let mine = self.character.combat_level();
         if waypoint {
             for z in s
                 .zone
                 .progress
                 .travel_targets(&s.zone.world, &s.zone.zone_id)
             {
-                let name = s.zone.world.zone(z).map_or(z, |d| d.name.as_str());
+                let name = (s.zone.world.zone(z)).map_or(z.to_owned(), |d| way::in_list(d, mine));
                 options.push((format!("Travel: {name}"), MenuOpt::Waypoint(z.to_owned())));
             }
         }
         options.extend(self.giant_way_down(s));
-        for (label, zone, who) in ally_targets(s) {
+        for (label, zone, who) in ally_targets(s, mine) {
             options.push((label, MenuOpt::Ally(zone, who)));
         }
         if options.len() == 1 {
@@ -1577,6 +1596,7 @@ impl Game {
                 &s.zone.progress.discovered,
                 &s.zone.zone_id,
                 feet,
+                self.character.combat_level(),
                 &[],
                 &lit,
             );
@@ -1874,7 +1894,10 @@ impl Game {
         if !s.zone.travel_to_ally || !s.zone.route_finished() || s.zone.overlay.is_some() {
             return;
         }
-        if let Some((label, zone, who)) = ally_targets(s).into_iter().next() {
+        if let Some((label, zone, who)) = ally_targets(s, self.character.combat_level())
+            .into_iter()
+            .next()
+        {
             s.zone.travel_to_ally = false;
             godot_print!("[zone] bot picks shrine option '{label}'");
             self.start_travel(s, &zone, Arrival::Ally(who));
@@ -3162,11 +3185,11 @@ pub(super) fn zone_label(s: &Session, zone: &str) -> String {
 
 /// "Travel to <ally> (<zone name>)" entries: party members currently in other zones.
 /// Party members in other zones (label, zone, who), for the Sounding's well menu.
-pub(super) fn ally_targets_pub(s: &Session) -> Vec<(String, String, PlayerId)> {
-    ally_targets(s)
+pub(super) fn ally_targets_pub(s: &Session, mine: u16) -> Vec<(String, String, PlayerId)> {
+    ally_targets(s, mine)
 }
 
-fn ally_targets(s: &Session) -> Vec<(String, String, PlayerId)> {
+fn ally_targets(s: &Session, mine: u16) -> Vec<(String, String, PlayerId)> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
     for (id, m) in &s.zone.party {
@@ -3178,7 +3201,7 @@ fn ally_targets(s: &Session) -> Vec<(String, String, PlayerId)> {
             .zone
             .world
             .zone(z)
-            .map(|d| d.name.clone())
+            .map(|d| way::beside(d, mine))
             .or_else(|| crate::logic::sounding::RoomId::parse(z).map(|r| r.name()))
             .or_else(|| crate::logic::lodging::is_lodge(z).then(|| zone_label(s, z)))
             .or_else(|| {

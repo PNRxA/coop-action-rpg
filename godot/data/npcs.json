@@ -293,6 +293,46 @@
     255
    ],
    "station": "shop",
+   "barks": [
+    "Look with your eyes, friend! Then pay with your hands!",
+    "I had a better one yesterday. I have a better one tomorrow!",
+    {
+     "say": "Hask's board pays coin, friend. Coin pays me. Go, read!",
+     "when": {
+      "all": [
+       {
+        "done": "moss_and_teeth"
+       },
+       {
+        "not": {
+         "flag": "tamsin_rescued"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "say": "The map lady is back! She never buys. She only corrects.",
+     "when": {
+      "all": [
+       {
+        "flag": "tamsin_rescued"
+       },
+       {
+        "not": {
+         "flag": "lanterns_relit"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "say": "So bright now! Everybody sees the dust on my wares!",
+     "when": {
+      "flag": "lanterns_relit"
+     }
+    }
+   ],
    "dialogue": [
     {
      "when": {
@@ -325,6 +365,35 @@
    ],
    "station": "forge",
    "appear": {},
+   "barks": [
+    "Sparks fly. Mind your sleeves.",
+    "Bring me ore, or bring me quiet.",
+    {
+     "say": "Wick's rack. One of those is yours, free. Go on.",
+     "when": "gift_waiting"
+    },
+    {
+     "say": "Lamps go out. My fire doesn't.",
+     "when": {
+      "all": [
+       {
+        "done": "kindred_flames"
+       },
+       {
+        "not": {
+         "flag": "nell_rescued"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "say": "The apprentice holds a hammer right. I never said that.",
+     "when": {
+      "flag": "nell_rescued"
+     }
+    }
+   ],
    "dialogue": [
     {
      "when": {
@@ -420,6 +489,42 @@
     255
    ],
    "station": "stash",
+   "barks": [
+    "I can hear your pockets from here. Some of that could stay with me.",
+    "Everything has a drawer. Every drawer has a page.",
+    {
+     "say": "Seven candle ends yesterday, four today. I have counted twice.",
+     "when": {
+      "all": [
+       {
+        "done": "first_light"
+       },
+       {
+        "new": "candle_ends"
+       }
+      ]
+     }
+    },
+    {
+     "say": "There is a key on my hook with your name on it.",
+     "when": {
+      "all": [
+       {
+        "done": "kindred_flames"
+       },
+       {
+        "new": "a_place_of_your_own"
+       }
+      ]
+     }
+    },
+    {
+     "say": "Sister Fen labels her jars. I have rarely been so moved.",
+     "when": {
+      "flag": "fen_rescued"
+     }
+    }
+   ],
    "dialogue": [
     {
      "when": {
@@ -469,6 +574,39 @@
     110
    ],
    "station": "board",
+   "barks": [
+    "Board's up. Reading it is free.",
+    "Still standing? Good. Keep at it.",
+    {
+     "say": "Grubs lie flat before they jump. So step back.",
+     "when": {
+      "not": {
+       "done": "moss_and_teeth"
+      }
+     }
+    },
+    {
+     "say": "Sore? Sit down at the shrine. Then go again.",
+     "when": {
+      "all": [
+       {
+        "done": "moss_and_teeth"
+       },
+       {
+        "not": {
+         "done": "lost_lines"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "say": "Heard the big one fall. With the shutters closed.",
+     "when": {
+      "boss": "colossus"
+     }
+    }
+   ],
    "dialogue": [
     {
      "when": {

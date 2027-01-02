@@ -968,7 +968,7 @@ impl Game {
             more: more.into_iter().map(|(m, _)| m).collect(),
             sel: 0,
         });
-        Self::party_window_map(s);
+        self.party_window_map(s);
         audio::play(crate::logic::audio::ev::INVENTORY_OPEN);
         godot_print!("[party] window opened ({} members)", s.zone.party.len());
     }
@@ -991,7 +991,7 @@ impl Game {
     }
 
     /// (Re)draws the map behind the list, the selected member's zone highlighted.
-    fn party_window_map(s: &mut Session) {
+    fn party_window_map(&self, s: &mut Session) {
         let Some(w) = &mut s.coop.window else { return };
         if let Some(mut m) = w.map.take() {
             m.queue_free();
@@ -1023,6 +1023,7 @@ impl Game {
             &s.zone.progress.discovered,
             &s.zone.zone_id,
             feet,
+            self.character.combat_level(),
             &party,
             &lit,
             crate::nodes::world_map::PARTY_AREA,
@@ -1043,7 +1044,7 @@ impl Game {
         {
             w.sel = i;
             audio::play(crate::logic::audio::ev::UI_MOVE);
-            Self::party_window_map(&mut s);
+            self.party_window_map(&mut s);
         }
         self.session = Some(s);
     }

@@ -43,8 +43,12 @@ use crate::nodes::{audio, gv, theme};
 /// How close (px, horizontally) the player must be to talk.
 const TALK_REACH: f32 = 22.0;
 const CHECK_EVERY: f32 = 0.25;
+/// Seconds between two looks for what fits on the way to a quest (`quests_meanwhile`).
+const WAY_EVERY: f32 = 3.0;
 /// Where the first light over hangs, seen from the foot of the shrine.
 const FIRST_LIGHT: V2 = V2::new(0.0, -68.0);
+/// Who stands at the merchant's stall.
+const MERCHANT: &str = "pell";
 const BARK_RANGE: f32 = 72.0;
 const BARK_SECS: f32 = 3.0;
 const BARK_COOLDOWN: f32 = 25.0;
@@ -179,6 +183,9 @@ pub(super) struct QuestSession {
     /// The first light over, at the shrine of Lanternrest (`places::first_light_over`).
     arrival: Option<(SheetSprite, V2)>,
     check_t: f32,
+    /// What the tracker's "On the way there" was looked up for (quest, step, level), and when to look again.
+    way_for: (String, usize, u16),
+    way_at: f32,
     /// Objectives whose XP was paid this session (quest, step, objective).
     paid: HashSet<(String, usize, usize)>,
     /// Remote players currently in a dialogue: their bubble.
@@ -211,6 +218,8 @@ impl QuestSession {
             near: None,
             arrival: None,
             check_t: 0.0,
+            way_for: Default::default(),
+            way_at: 0.0,
             paid: HashSet::new(),
             talking: Default::default(),
             run_px: 0.0,
@@ -255,7 +264,11 @@ impl QuestSession {
     /// UI tour: the NPC nearest to `x` says the longest bark of the game, for as long as a step.
     pub(super) fn tour_bark(&mut self, x: f32, zone_w: f32) {
         let marks: Vec<Rect2> = self.npcs.iter().filter_map(NpcView::mark_rect).collect();
-        let text = quests().npcs.values().flat_map(|n| &n.barks);
+        let text = quests()
+            .npcs
+            .values()
+            .flat_map(|n| &n.barks)
+            .map(|b| &b.say);
         let near = self.npcs.iter_mut().filter(|n| n.visible);
         if let Some(text) = text.max_by_key(|b| b.len())
             && let Some(n) = near.min_by(|a, b| (a.pos.x - x).abs().total_cmp(&(b.pos.x - x).abs()))
@@ -300,7 +313,8 @@ impl QuestSession {
 
     /// Where NPCs stand (each carries a small warm light, see `travel.rs` `tick_lighting`).
     pub fn light_spots(&self) -> impl Iterator<Item = V2> + '_ {
-        self.npcs.iter().filter(|n| n.visible).map(|n| n.pos)
+        let lit = |n: &&NpcView| n.visible && n.sprite.is_some();
+        self.npcs.iter().filter(lit).map(|n| n.pos)
     }
 
     pub fn dialogue_typing(&self) -> bool {
@@ -601,7 +615,12 @@ impl Game {
         let cat = quests();
         let zone = s.zone.zone().clone();
         for o in &zone.objects {
-            let ObjKind::Npc(id) = &o.kind else { continue };
+            let id = match &o.kind {
+                ObjKind::Npc(id) => id,
+                // (Drawn by their stall, as every keeper talked to through their station.)
+                ObjKind::Merchant => MERCHANT,
+                _ => continue,
+            };
             let Some(def) = cat.npc(id) else {
                 godot_warn!("[quest] {}: unknown npc `{id}`", zone.id);
                 continue;
@@ -619,7 +638,7 @@ impl Game {
                 // Like players: the hit-flash shader lifts them out of the biome's darkness.
                 sp.sprite.set_material(&crate::nodes::fx::person_material());
                 node.add_child(&sp.sprite);
-            } else {
+            } else if !def.sprite.is_empty() {
                 godot_warn!("[quest] npc sheet `{}` missing", def.sprite);
             }
             let mut mark = SheetSprite::new(NPCS_MANIFEST, "marks", "available");
@@ -648,7 +667,7 @@ impl Game {
                 });
             root.add_child(&node);
             s.quests.npcs.push(NpcView {
-                id: id.clone(),
+                id: id.to_owned(),
                 node,
                 sprite,
                 mark,
@@ -780,6 +799,7 @@ impl Game {
             }
         }
         s.quests.hud.set(tracked);
+        self.quests_meanwhile(s);
         let over = crate::logic::quests::places::first_light_over(&self.character.quests);
         if let Some((sp, _)) = &mut s.quests.arrival
             && sp.sprite.is_visible() != over
@@ -789,6 +809,52 @@ impl Game {
                 godot_print!("[quest] the first light over is at the shrine");
             }
         }
+    }
+
+    /// The tracker's line on what fits while the quest leads too far up: looked up anew when the quest,
+    /// its step or the level is another, and now and then.
+    fn quests_meanwhile(&mut self, s: &mut Session) {
+        let q = &self.character.quests;
+        let id = q.followed(quests()).unwrap_or_default();
+        let step = q.active.get(&id).map_or(0, |p| p.step);
+        let level = self.character.combat_level();
+        let now = (id, step, level);
+        if s.quests.way_for == now && s.time < s.quests.way_at {
+            return;
+        }
+        (s.quests.way_for, s.quests.way_at) = (now, s.time + WAY_EVERY);
+        let hunts = crate::logic::way::open_hunts(&self.character);
+        let line = self.with_quests(s, |q, w| {
+            crate::logic::way::Traveller {
+                cat: quests(),
+                q,
+                w,
+                world: &s.zone.world,
+                been: &s.zone.progress.discovered,
+                level,
+                hunts,
+                alone: s.remotes.is_empty(),
+            }
+            .meanwhile()
+        });
+        s.quests.hud.set_meanwhile(line);
+    }
+
+    /// UI tour: a long line on what fits meanwhile, until the next look.
+    pub(super) fn meanwhile_sample(&mut self, s: &mut Session) {
+        s.quests.way_at = s.time + WAY_EVERY;
+        let line = "train in Cinderworks Gate, foes level 32";
+        s.quests.hud.set_meanwhile(Some(line.to_owned()));
+    }
+
+    /// The zones the followed quest leads to.
+    pub(super) fn quest_way(&self, s: &Session) -> Vec<String> {
+        let (q, w) = (&self.character.quests, CharWorld(&self.character));
+        let been = &s.zone.progress.discovered;
+        let to = |id: String| {
+            crate::logic::quests::places::leads_to(quests(), q, &w, &s.zone.world, been, &id)
+        };
+        q.followed(quests()).map(to).unwrap_or_default()
     }
 
     /// Evaluates a quest condition for this character now.
@@ -1087,11 +1153,14 @@ impl Game {
             n.bark_cd -= dt;
             if n.bark_cd <= 0.0 && dx < BARK_RANGE && dy < 40.0 && in_talk.is_none() && !barking {
                 n.bark_cd = BARK_COOLDOWN;
-                if let Some(def) = cat.npc(&n.id)
-                    && !def.barks.is_empty()
-                {
-                    let k = (s.time * 7.0) as usize % def.barks.len();
-                    n.say(&def.barks[k], &marks, zone_w);
+                let now = cat.npc(&n.id).map(|d| {
+                    let (q, w) = (&self.character.quests, CharWorld(&self.character));
+                    q.barks(cat, d, &w)
+                });
+                if let Some(lines) = now.filter(|l| !l.is_empty()) {
+                    let k = (s.time * 7.0) as usize % lines.len();
+                    godot_print!("[quest] {} in passing: {}", n.id, lines[k]);
+                    n.say(lines[k], &marks, zone_w);
                     barking = true;
                 }
             }
@@ -1673,10 +1742,11 @@ impl Game {
     /// Quest zones on the world map: a gold diamond with the quest name in the legend.
     pub(super) fn quests_map_marks(&mut self, s: &Session, root: &mut Gd<godot::classes::Control>) {
         let world = &s.zone.world;
+        let mine = self.character.combat_level();
         let marks = self.with_quests(s, |q, w| {
             crate::logic::quests::places::zone_marks(quests(), q, w, world)
         });
-        crate::nodes::world_map::add_quest_marks(root, &s.zone.world, &marks);
+        crate::nodes::world_map::add_quest_marks(root, &s.zone.world, mine, &marks);
     }
 }
 
