@@ -289,7 +289,8 @@ impl Run {
         self.free(who);
         if self.stage() == Stage::Rolls {
             self.s.falls = self.s.falls.saturating_add(1);
-            self.s.oil = (self.s.oil - fall_costs(self.n)).max(1.0);
+            // (A fall doesn't put her lamp out, and doesn't light it either.)
+            self.s.oil = (self.s.oil - fall_costs(self.n)).max(self.s.oil.min(1.0));
             did.push(Did::Log(format!(
                 "[haul] {who:?} fell (falls {}, oil {:.0})",
                 self.s.falls, self.s.oil

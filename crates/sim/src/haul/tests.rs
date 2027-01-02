@@ -323,3 +323,18 @@ fn one_is_set_down_at_her_side_all_along_the_road() {
         }
     }
 }
+
+#[test]
+fn a_fall_does_not_light_her_again() {
+    let road = Road::build(&id(4));
+    let mut run = Run::new(&road, 4);
+    run.jump(4, &road);
+    (run.s.oil, run.s.cold) = (0.0, 60.0);
+    let mut did = Vec::new();
+    run.fell(PlayerId(1), V2::new(run.s.x, 0.0), &mut did);
+    assert_eq!(Lamp::of(run.s.oil), Lamp::Out);
+    // (One that burns is never put out by a fall, either.)
+    run.s.oil = 3.0;
+    run.fell(PlayerId(1), V2::new(run.s.x, 0.0), &mut did);
+    assert_eq!(Lamp::of(run.s.oil), Lamp::Low);
+}
