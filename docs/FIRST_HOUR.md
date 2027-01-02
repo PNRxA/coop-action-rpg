@@ -268,8 +268,40 @@ Then a second round, with the owner's answers. The pilot takes the keys for a fi
 - **Slag Galleries**: the sign at the entrance names the way to the lever too.
 - The nets under the Slack Lines lead into the Assay: meant, and left.
 
-Not done: a whole region with the gamepad (only parts of the Cinderworks); side quests to their end but one (Up the
-Flue); crafting, and a gathering game won; a mini-boss fought by hand or by two; sound.
+### What nobody had played: side quests, room gates, two byways, three bosses
+
+Real keys from a script outside, the pilot for the fights, the console only for the ways between places (level, gear and story state set).
+Fourteen side quests, every one from its giver to its hand-in and paid: Jory's Hot Goods, Small Repairs (region 3); Finders, Keepers, Bell Ringer,
+The Usual, Twice, Salt and Sleep, Choir Practice, The Captain's Share (5); True Vertical, Loose Change, Night Bells, Line and Sinker, Cut the Cord,
+The Assay (6). All can be finished alone; Bell Ringer and Choir Practice take a rest, and say so. The gathering games were won by hand in slow motion,
+most of them with god mode on. Worst first, and fixed:
+
+1. Upside Row: the one way to Farthing, a main quest, is a light well whose light ended where its ledges began. Two of its leaps rose far enough only from the last
+   ten pixels or so of the ledge (70 ms of a run). The light fills the well now; a test holds that no way in any hollow hangs on such a leap (chests may).
+2. Two finished quests for one person were both handed in by one talk, and what is said at the second was never heard (Marl's supper).
+3. Quests for plants, ore, fish and brass did not say that they take level 44 to 50 in the trade; one read it in front of the hull.
+4. The map had no mark for where such a thing grows.
+
+- **Room gates**, opened by fighting, no fall, the line counting down to 1 and gone with the gate: the second in the Bell Deeps (4 foes, two to three minutes, Combat 48),
+  both in the Long Plumb (3 and 4 foes, half a minute and a whole one, Combat 50). A foe of the hall below does not count, and the line says "near".
+- **Pearl Cellar**: the way in, down the ledges, the Ferrymaster (Combat 48, 47 s, no fall), the tide and nine leaps back out. Its chests were only seen.
+- **Upside Row**: from the door over the light well along the upper street to Farthing, and down the turning well to the far door. The script fell
+  twice at first, to a thudkin and a lacuna it did not fight. The attic's mini-boss was left alone.
+- **Bosses** with the pilot as the typical character of the arena's level, one run each: see the table. Entrance, marks, phases, spoils and the way out are as they should be,
+  and Wick, Marl and Edda have their words for it afterwards.
+
+| Boss | Combat | Attempts | The fight that won |
+| --- | --- | --- | --- |
+| Kilnwraith | 42 | 5: three lost in its last phase, one while the script stood still | 4:00 |
+| Falselight | 50 | 1 | 4:40 |
+| Counterpoise | 50 | 1 | 5:10 |
+
+(The Kilnwraith's three losses fit the 1 to 4 attempts measured in [GAMEPLAY.md](GAMEPLAY.md#bosses-measured); one run says nothing about its difficulty.)
+
+Seen and left: "VICTORY" lies over "Quest complete" and "New quest" (the banners take turns on another branch); *The Assay* asks for Scrounging, Foraging and Delving 50 through the
+quests before it, a long way for somebody who follows the story; after a side quest its giver is back to the usual greeting.
+
+Not done: a whole region with the gamepad (only parts of the Cinderworks); crafting; a mini-boss fought by hand or by two; sound.
 
 ## Known, not fixed
 
