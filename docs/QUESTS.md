@@ -135,7 +135,10 @@ on), what you said to Edda about letting the lights go (her report, pinned up at
   prompts follow rebinding and the device.
 - Character menu → **Quests**: active, offered around town, finished; details with objectives
   and rewards; select a quest to track it.
-- World map (M): a gold diamond on every zone an active objective points at, with a legend.
+- World map (M): a gold diamond on every zone an active objective points at, with a legend, the followed quest first
+  (`logic/quests/places.rs`): zones to enter, the people to talk to where they stand in this character's story, and foes where
+  they live. Ordinary foes only for the followed quest, in the zones the character has been to (or the first of them); the talk
+  that ends a step only once the rest of it is done. Gathering and crafting have no mark.
 
 ## Onboarding
 
