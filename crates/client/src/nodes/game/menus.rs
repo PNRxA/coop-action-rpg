@@ -308,6 +308,8 @@ pub(super) fn show_button(view: View, shown: usize, all: usize) -> Gd<Button> {
     let mut b = button(&format!("Show: {}", view.show.name()));
     b.add_theme_font_size_override("font_size", theme::FONT_SMALL);
     b.set_h_size_flags(SizeFlags::EXPAND_FILL);
+    // (Lit like the order that is on: the choice is kept, and hides what was found since.)
+    theme::set_tab(&mut b, view.show != Show::All);
     speech::value(&mut b, &format!("shows {shown} of {all}"));
     b
 }
@@ -466,6 +468,14 @@ impl Game {
             had: false,
             scrolled: 0,
         });
+        let view = crate::nodes::prefs::get().lists.bag;
+        let bag = &self.character.bag;
+        if let Some(why) = view
+            .hides(bag.view(view).len(), bag.used())
+            .filter(|_| tab == Tab::Inventory)
+        {
+            self.menu_message(why);
+        }
         self.menu_rebuild();
         self.quest_menu_event(tab);
         crate::nodes::audio::play(crate::logic::audio::ev::INVENTORY_OPEN);

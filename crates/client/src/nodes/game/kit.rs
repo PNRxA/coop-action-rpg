@@ -678,6 +678,15 @@ impl Game {
     /// Starts the ability on bar slot `slot`: pays kindle, starts the cooldown and telegraph.
     pub(super) fn kit_cast_slot(&mut self, s: &mut Session, slot: usize) -> bool {
         let Some(def) = self.character.kit.slot_def(slot) else {
+            if !self.opts.bot && self.pilot.is_none() {
+                let key = ABILITY_ACTIONS
+                    .get(slot)
+                    .map(|a| crate::nodes::prefs::key_label(a));
+                s.toast(format!(
+                    "Nothing on {} yet. Abilities come from skill trees; the Kit tab puts them on the bar",
+                    key.unwrap_or_default()
+                ));
+            }
             return false;
         };
         let busy =
