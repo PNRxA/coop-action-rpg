@@ -29,8 +29,8 @@ The better the chart, the less it says. What it says is read off the level, so i
 | Plain | Common | whole, with the cross | the name of the zone | none | 1 |
 | Faded | Uncommon | whole, no cross | the region; paces from something in the picture, or from the end of a floor | 2 | 1 |
 | Crooked | Rare | whole, the cross in a wrong place | the region; by how much the cross lies | 2 | 1-2 |
-| Torn | Epic | the side with the cross is torn off | paces past the tear, paces below the upper edge | 3 | 1-2 |
-| Riddled | Legendary | a piece out of the middle | a riddle: what is under, over and beside the place | 4 | 1-3 |
+| Torn | Epic | the side with the cross is torn off | the region; paces past the tear, paces below the upper edge | 3 | 1-2 |
+| Riddled | Legendary | a piece out of the middle | the region; a riddle: what is under, over and beside the place | 4 | 1-3 |
 
 Which grade four scraps make depends on how many hunts one has followed to the end (`grade_odds`): plain ones first, all five
 from the eleventh on. A hunt of several places hands over its next chart in the cache of the one before, never in the

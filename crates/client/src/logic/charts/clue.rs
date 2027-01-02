@@ -230,8 +230,8 @@ impl Fact<'_> {
                 pick(&["I lie in the ground, like a turnip.", "Stone keeps me."])
             }
             Fact::Planks(true) => pick(&[
-                "I hang under boards, and hear your boots.",
-                "Look for me below the planks, not on them.",
+                "I hang under boards. Stand on them and knock.",
+                "Planks keep me, not the ground.",
             ]),
             Fact::Over(0) => "Mind your head above me.".to_owned(),
             Fact::Over(1) => "Somebody could walk over me, on a board.".to_owned(),
@@ -357,7 +357,7 @@ pub fn lines(z: &ZoneDef, c: &Chart, region: &str) -> Vec<String> {
             };
             let high = at.1 - frame.1 + 1;
             vec![
-                format!("The {s} of it is torn off, and the cross with it."),
+                format!("Somewhere in {region}. The {s} is torn off, and the cross with it."),
                 format!(
                     "On what is left: \"{} past the tear, {} below the upper edge.\"",
                     capital(&paces(n)),
@@ -366,7 +366,7 @@ pub fn lines(z: &ZoneDef, c: &Chart, region: &str) -> Vec<String> {
             ]
         }
         Grade::Riddled => {
-            let mut v = vec!["A piece out of the middle, and a riddle:".to_owned()];
+            let mut v = vec![format!("Somewhere in {region}, and a riddle:")];
             v.extend(riddle(z, c).iter().map(|f| f.say(c.seed)));
             v
         }
