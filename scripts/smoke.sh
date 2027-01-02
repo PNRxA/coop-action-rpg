@@ -261,7 +261,7 @@ dev-zones|300|core|developer tools travel, and every area loads: tp into every z
 dev-world|300|core|developer tools solo: spawn and kill (elites too), a boss fight started, skipped through its phases and won, each world event started, advanced and ended, freeze, time scale, pause and step
 dev-coop|300||developer tools with friends: what one spawns is seen by all, late joiners too and whoever has left, an event started by one is joined by the others, time scale only while alone, hostile lines are ignored
 speech|120|core|Read aloud with real keys (its log, no voice needed): title, settings, character select, creator, character menu, a dialogue and the pause menu say something sensible at every focus change; no control without a name
-sound-cues|120|core|captions and signs for sounds: an ordinary foe's wind-up beside the player and a boss's out of sight are told by name with their direction, the boss gets a sign at the edge; nothing with the options off
+sound-cues|120|core|captions and signs for sounds: an ordinary foe's wind-up beside the player and a boss's out of sight are told by name with their direction, the boss gets a sign at the edge; with the options off no caption, and signs only for what strikes at the player from out of view
 pad-remap|120|core|gamepad only, with Attack, Jump, the tonic, Interact, Dash and Ping on other buttons: LT + X / Y / B / A cast the three abilities and Hearthmend and do nothing else; an ability on a button of its own; without LT each button does what it is bound to; the tap-to-toggle modifier casts once and gives up after 3 s
 one-hand|240|core|the layouts for one hand on the keyboard and both halves of a gamepad, each from the title through the first character into play, and out of a connection that waits or fails, with that hand's inputs only: runs on after a tap, jumps, repeats attacks while held, charges with one press, casts, opens the menu, changes its tab, closes it, pauses and resumes
 taps|120|core|taps in place of holds with real keys and a bow: the ping wheel (pick, "here" on the second tap, cancel), aiming, shots while Attack is held, the charged attack with one press, running on and stopping for a menu
@@ -4176,7 +4176,10 @@ stage_sound-cues() {
   grep -qE "\[caption\] \[the Lantern Colossus roars, (left|right)" "$A" || fail "no caption of the boss's roar by name"
   grep -qE "\[caption\] \[Lantern Colossus winds up: [a-z ]+, right, far\]" "$D/boss.log" || fail "no caption of the boss's wind-up out of sight"
   grep -q "\[sign\] boss right" "$D/boss.log" || fail "no sign for a boss winding up out of sight"
-  grep -E "\[caption\]|\[sign\]" "$B" && fail "captions or signs with the options off"
+  grep "\[caption\]" "$B" && fail "captions with the option off"
+  # With the options off too: what strikes at us from out of view has its sign, and nothing else has.
+  sed -n '/^\[dev\] boss$/,$p' "$B" | grep -q "\[sign\] boss right" || fail "no sign for a blow from out of view with the option off"
+  grep "\[sign\]" "$B" | grep -vE "\[sign\] (boss|foe|shot) " && fail "other signs with the option off"
   return 0
 }
 
