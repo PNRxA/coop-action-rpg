@@ -9,6 +9,7 @@ use super::gv;
 use crate::logic::feel::{CameraFollow, Trauma, clamp_view, room_for_bar, zone_view_limits};
 use crate::logic::math::V2;
 use crate::logic::tuning::{CameraTuning, ShakeTuning};
+use coop_sim::view::VIEW;
 
 #[derive(GodotClass)]
 #[class(base = Camera2D, init)]
@@ -22,6 +23,11 @@ pub struct GameCamera {
     trauma: Trauma,
     cam: CameraTuning,
     shake: ShakeTuning,
+    /// Something one works on, twice as large: where the view's middle goes ([`Self::look_close`]).
+    close: Option<V2>,
+    /// How close it is (0: not, 1: there).
+    closer: f32,
+    wants_close: bool,
     want_aside: f32,
     aside: f32,
     shifted: f32,
@@ -100,6 +106,14 @@ impl GameCamera {
         self.want_aside = px;
     }
 
+    /// Goes up to `at` until everything is twice as large, and back again with `None`. It never shows what is past the zone's edge.
+    pub fn look_close(&mut self, at: Option<V2>) {
+        if at.is_some() {
+            self.close = at;
+        }
+        self.wants_close = at.is_some();
+    }
+
     /// How far it does look aside now.
     pub fn shifted(&self) -> f32 {
         self.shifted
@@ -144,6 +158,40 @@ impl GameCamera {
             within(V2::new(plain.x + self.aside.round(), plain.y))
         };
         self.shifted = pos.x - plain.x;
+        // (It comes to rest at twice the size exactly, on a whole pixel.)
+        let step = if super::prefs::calm() { 1.0 } else { dt * 4.0 };
+        let to = f32::from(u8::from(self.wants_close));
+        self.closer += (to - self.closer).clamp(-step, step);
+        let (pos, zoom) = match self.close {
+            Some(at) if self.closer > 0.0 => {
+                let k = self.closer * self.closer * (3.0 - 2.0 * self.closer);
+                let zoom = 1.0 + k;
+                let c = pos + (at - pos) * k;
+                // (Half a view from the edges there are, and no more than it was.)
+                let (hw, hh) = (VIEW.x / 2.0, VIEW.y / 2.0);
+                let slack = V2::new(hw - hw / zoom, hh - hh / zoom);
+                let [l, t, r, b] = self.limits.unwrap_or([c.x, c.y, c.x, c.y]);
+                let c = match self.limits {
+                    Some(_) => V2::new(
+                        c.x.clamp(l + hw - slack.x, (r - hw + slack.x).max(l + hw - slack.x)),
+                        c.y.clamp(
+                            t + hh - slack.y,
+                            (b + low - hh + slack.y).max(t + hh - slack.y),
+                        ),
+                    ),
+                    None => c,
+                };
+                (
+                    if k < 1.0 {
+                        c
+                    } else {
+                        V2::new(c.x.round(), c.y.round())
+                    },
+                    zoom,
+                )
+            }
+            _ => (pos, 1.0),
+        };
         self.trauma.tick(dt, self.shake.decay);
         let (offset, roll) = self.trauma.offset(&self.shake);
         // Player setting: screen shake intensity (0 = off).
@@ -151,7 +199,7 @@ impl GameCamera {
         let (offset, roll) = (offset * k, roll * k);
         let mut b = self.base_mut();
         b.set_limit_enabled(false);
-        b.set_zoom(Vector2::ONE);
+        b.set_zoom(Vector2::new(zoom, zoom));
         b.set_global_position(gv(pos));
         b.set_offset(Vector2::new(offset.x.round(), offset.y.round()));
         b.set_rotation(roll);

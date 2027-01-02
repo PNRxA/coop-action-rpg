@@ -49,14 +49,14 @@ impl Act {
     }
 }
 
-/// What a full can holds, and what a dry lamp drinks. Every blow the bearer takes spills one.
+/// What a full can holds. Every blow the bearer takes spills one; whatever arrives is enough for the lamp.
 pub const GULPS: u8 = 3;
 /// Blows that set a post upright; one right in the middle counts for two.
 pub const BLOWS: u8 = 8;
 pub const KNOTS: u8 = 3;
-/// How often somebody who sits by a shy lamp says so, and how often that is wanted (alone half a minute).
+/// How often somebody who sits by a shy lamp says so, and how often that is wanted (alone twenty seconds).
 pub const SIT_EVERY: f32 = 2.0;
-pub const SITS: u8 = 14;
+pub const SITS: u8 = 10;
 
 /// The post can carry a lamp.
 pub const MENDED: u8 = 100;
@@ -81,7 +81,7 @@ pub fn done(why: Reason, state: u8, act: Act) -> Comes {
     }
     let up_to = |n: u8, all: u8| Comes::Of(if n >= all { MENDED } else { n });
     match (why, act) {
-        (Reason::Dry, Act::Pour(n)) => up_to(state.saturating_add(n), GULPS),
+        (Reason::Dry, Act::Pour(_)) => Comes::Of(MENDED),
         (Reason::Crooked, Act::Strike(n)) => up_to(state.saturating_add(n), BLOWS),
         (Reason::Choked, Act::Cut(k)) => {
             let now = state | 1 << k;
@@ -106,12 +106,11 @@ pub fn share(why: Reason, state: u8) -> f32 {
     }
     let of = |all: u8| f32::from(state) / f32::from(all);
     match why {
-        Reason::Dry => of(GULPS),
         Reason::Crooked => of(BLOWS),
         Reason::Choked => state.count_ones() as f32 / f32::from(KNOTS),
         Reason::Shy => of(SITS),
         Reason::Nested => of(3),
-        Reason::Named => 0.0,
+        Reason::Dry | Reason::Named => 0.0,
     }
     .clamp(0.0, 1.0)
 }
@@ -120,12 +119,11 @@ pub fn share(why: Reason, state: u8) -> f32 {
 /// zone was put down has gone back into it.
 pub fn sound(why: Reason, state: u8) -> u8 {
     let most = match why {
-        Reason::Dry => GULPS - 1,
         Reason::Crooked => BLOWS - 1,
         Reason::Choked => (1 << KNOTS) - 2,
         Reason::Shy => SITS - 1,
         Reason::Nested if state == EMPTY => EMPTY,
-        Reason::Nested | Reason::Named => 0,
+        Reason::Dry | Reason::Nested | Reason::Named => 0,
     };
     if state == MENDED || state <= most {
         state
@@ -149,7 +147,7 @@ mod tests {
     #[test]
     fn every_reason_can_be_put_right_and_only_by_what_it_wants() {
         let right: [(Reason, Vec<Act>); 6] = [
-            (Reason::Dry, vec![Act::Pour(1), Act::Pour(2)]),
+            (Reason::Dry, vec![Act::Pour(1)]),
             (Reason::Nested, vec![Act::Rouse, Act::Clear]),
             (
                 Reason::Crooked,
@@ -177,7 +175,7 @@ mod tests {
     #[test]
     fn the_same_knot_counts_once_and_a_tune_for_two() {
         assert_eq!(all(Reason::Choked, &[Act::Cut(1); 5]), 2);
-        assert_eq!(all(Reason::Shy, &[Act::Sit(2); 7]), MENDED);
+        assert_eq!(all(Reason::Shy, &[Act::Sit(2); 5]), MENDED);
     }
 
     #[test]

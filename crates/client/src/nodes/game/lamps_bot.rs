@@ -8,7 +8,9 @@
 //! | `--lamp-warm` | Warms its hands at every lamp of others here |
 //! | `--lamp-share` | Hangs something on a lamp one was asked to share |
 //! | `--lamp-wait=N` | Begins only when N players are here |
+//! | `--lamp-hurt` | With it: takes a blow in the middle of building |
 //! | `--lamp-quit` | Quits when there is nothing left to do |
+//! | `--lamp-pilot[=1,3]` | With `--pilot --prof-bot`: a player's keys put right the zone's posts one after another (set down beside each), and say how long each took |
 //! | `--lamp-parade[=N]` | So many made-up lamps in a row where one comes in; `0`: one on every post of the zone (pictures, measuring) |
 
 use std::collections::BTreeMap;
@@ -18,10 +20,12 @@ use coop_sim::lamps::work::{EMPTY, MENDED, ROUSED};
 use coop_sim::lamps::{Post, Reason, posts_in};
 use godot::prelude::*;
 
-use super::lamps::{Pick, whose};
+use super::lamps::{Pick, whose, whose_name};
 use super::{Game, Session};
 use crate::logic::lamps::parts::Kind;
 use crate::logic::math::V2;
+use crate::logic::pilot::haul::Does;
+use crate::logic::pilot::{Fight, Keys, Order};
 use crate::logic::zone::{Cell, TILE, ZoneDef};
 
 pub(super) struct LampBot {
@@ -33,7 +37,11 @@ pub(super) struct LampBot {
     share: bool,
     wait: usize,
     quit: bool,
+    hurt: bool,
     parade: Option<usize>,
+    /// Posts a player's keys are still to put right; the one in hand, and for how long (s).
+    play: Option<Vec<u8>>,
+    at: Option<(u8, f32)>,
     t: f32,
     placed: bool,
     calm: f32,
@@ -59,7 +67,13 @@ impl LampBot {
             share: arg("--lamp-share").is_some(),
             wait: num("--lamp-wait").unwrap_or(1),
             quit: arg("--lamp-quit").is_some(),
+            hurt: arg("--lamp-hurt").is_some(),
             parade: arg("--lamp-parade").map(|v| v.parse().unwrap_or(5)),
+            play: arg("--lamp-pilot").map(|v| match v.as_str() {
+                "" => (1..=8).collect(),
+                v => v.split(',').filter_map(|p| p.parse().ok()).collect(),
+            }),
+            at: None,
             t: 0.0,
             placed: false,
             calm: 0.0,
@@ -165,6 +179,13 @@ impl Game {
             // (One of everything further on, then done.)
             let step = s.lamps.bot.step;
             s.lamps.bot.step += 1;
+            if step == 2 && std::mem::take(&mut s.lamps.bot.hurt) {
+                s.lamps.bot.step = 0;
+                let x = s.player.bind().feet().x + 12.0;
+                let took = s.player.bind_mut().take_damage(3, 0, x);
+                godot_print!("[lamp] bot: a blow of {took:?}");
+                return;
+            }
             if step <= Kind::ALL.len() {
                 self.strip_select(s, step);
                 self.strip_step(s, 1);
@@ -256,6 +277,95 @@ impl Game {
                     s.lamps.bot.t = 1.0;
                 }
             }
+        }
+    }
+
+    /// What a player does about the posts here: the same keys, feet and blows as anybody's. (`None`: no such test.)
+    pub(super) fn lamp_pilot(&mut self, s: &mut Session, dt: f32) -> Option<Does> {
+        /// Nobody tries for longer than this (s).
+        const ENOUGH: f32 = 240.0;
+        s.lamps.bot.play.as_ref()?;
+        let none = Some(Does::Keys(Keys::default()));
+        let zone = s.zone.zone_id.clone();
+        if let Some((post, t)) = s.lamps.bot.at {
+            let p = posts_in(&zone).iter().find(|p| p.id == post)?;
+            let t = t + dt;
+            s.lamps.bot.at = Some((post, t));
+            let done = s.lamps.dressing() == Some(post);
+            if done || t > ENOUGH {
+                let how = if done { "put right" } else { "GIVEN UP" };
+                godot_print!(
+                    "[lamp] played {zone}/{post} {}: {how} in {t:.1} s",
+                    p.why.id()
+                );
+                self.strip_close(s, true);
+                s.lamps.bot.at = None;
+                return none;
+            }
+            if s.lamps.busy() {
+                return none;
+            }
+            return Some(Does::Order(self.lamp_order(s, p)));
+        }
+        s.lamps.bot.t -= dt;
+        if s.lamps.bot.t > 0.0 {
+            return none;
+        }
+        s.lamps.bot.t = 1.0;
+        let next = s.lamps.bot.play.as_mut().and_then(|l| {
+            let here = |n: &u8| posts_in(&zone).iter().any(|p| p.id == *n);
+            l.retain(here);
+            (!l.is_empty()).then(|| l.remove(0))
+        });
+        match next.and_then(|n| posts_in(&zone).iter().find(|p| p.id == n)) {
+            Some(p) => {
+                s.player.bind_mut().teleport(p.feet());
+                s.lamps.bot.at = Some((p.id, 0.0));
+            }
+            None => {
+                godot_print!("[lamp] played: all of {zone}");
+                self.base().get_tree().quit();
+            }
+        }
+        none
+    }
+
+    fn lamp_order(&self, s: &Session, p: &Post) -> Order {
+        let state = Self::post_state(s, p);
+        let to = |at: V2, tap: u32| Order {
+            go: Some((at, 6.0)),
+            fight: Fight::Around(60.0),
+            tap_up: Some(tap),
+            ..Default::default()
+        };
+        // (What is done by now makes each Up a new one.)
+        let n = u32::from(p.id) * 1000 + u32::from(state);
+        match p.why {
+            Reason::Dry if s.lamps.can.is_none() => {
+                let at = s.lamps.lies(p).unwrap_or(p.feet());
+                to(at, n + 300)
+            }
+            Reason::Choked => {
+                let i = (0..3).find(|i| state & 1 << i == 0).unwrap_or(0);
+                to(p.place(i).unwrap_or(p.feet()), n + 400 + i as u32)
+            }
+            Reason::Nested if state == ROUSED => Order {
+                go: Some((p.feet(), 30.0)),
+                fight: Fight::Near(p.feet(), 300.0),
+                ..Default::default()
+            },
+            Reason::Named => {
+                // (A look at all three, as somebody who doesn't know.)
+                let i = (0..3).find(|i| !s.lamps.has_looked(p.id, *i));
+                match i.and_then(|i| Some((i, p.place(i)?))) {
+                    Some((i, at)) => to(at, n + 500 + i as u32),
+                    None => Order {
+                        menu: Some(whose_name(&s.zone.zone_id, p.id)),
+                        ..to(p.feet(), n + 600)
+                    },
+                }
+            }
+            _ => to(p.feet(), n),
         }
     }
 }

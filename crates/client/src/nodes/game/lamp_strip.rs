@@ -14,12 +14,14 @@ use godot::classes::text_server::AutowrapMode;
 use godot::classes::{
     Button, Control, HBoxContainer, Input, Label, LineEdit, PanelContainer, VBoxContainer,
 };
+use godot::global::HorizontalAlignment;
 use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::audio::ev;
 use crate::logic::lamps::parts::{self, From, Kind, LINES};
 use crate::logic::lamps::{LampSave, Mine};
+use crate::logic::math::V2;
 use crate::logic::speech::Priority;
 use crate::nodes::{audio, speech, theme};
 
@@ -27,6 +29,11 @@ use crate::nodes::{audio, speech, theme};
 const WORDS: usize = 4;
 /// Friends see a change this long after the last one (s).
 const SEND: f32 = 0.5;
+/// Room for the tallest lamp there is (px).
+const TALL: f32 = 88.0;
+const WIDE: f32 = 572.0;
+/// Said right away where there are others.
+const SHARE: &str = "Up to four share a lamp: friends beside you are asked. Later, Up at it: Ask somebody to share it";
 /// A key that is held goes on after this, then every so often (s).
 const HOLD: (f32, f32) = (0.35, 0.14);
 
@@ -124,7 +131,8 @@ impl Game {
             let mut b = crate::nodes::ui::button("");
             b.set_focus_mode(FocusMode::NONE);
             b.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-            b.set_custom_minimum_size(Vector2::new(96.0, 26.0));
+            b.set_custom_minimum_size(Vector2::new(112.0, 28.0));
+            b.set_text_alignment(HorizontalAlignment::LEFT);
             b.set_h_size_flags(SizeFlags::EXPAND_FILL);
             b.set_clip_text(true);
             b.set_visible(first || i == 3);
@@ -136,12 +144,19 @@ impl Game {
         col.add_child(&row);
         let mut about = Label::new_alloc();
         small(&mut about, false);
-        about.set_custom_minimum_size(Vector2::new(492.0, 20.0));
+        about.set_custom_minimum_size(Vector2::new(WIDE, 20.0));
         col.add_child(&about);
         let mut hint = Label::new_alloc();
         small(&mut hint, true);
-        hint.set_custom_minimum_size(Vector2::new(492.0, 0.0));
+        hint.set_custom_minimum_size(Vector2::new(WIDE, 0.0));
         col.add_child(&hint);
+        if first && s.net.is_some() {
+            let mut l = Label::new_alloc();
+            small(&mut l, true);
+            l.set_custom_minimum_size(Vector2::new(WIDE, 0.0));
+            l.set_text(SHARE);
+            col.add_child(&l);
+        }
         frame.add_child(&col);
         root.add_child(&frame);
         s.lodging.layer.add_child(&root);
@@ -193,6 +208,10 @@ impl Game {
         };
         t.root.queue_free();
         s.lodging.lent = false;
+        s.combat.camera.bind_mut().look_close(None);
+        if let Some(v) = &mut s.lamps.view {
+            v.front(None);
+        }
         if done {
             audio::play(ev::INVENTORY_CLOSE);
             self.lamp_dressed(s, t.post, &t.mine, t.first);
@@ -318,6 +337,10 @@ impl Game {
                 None => ("Words", short(&t.mine.words)),
             };
             b.set_text(&format!("{word}\n{name}"));
+            let n = Kind::ALL.get(i).map_or(0, |k| *t.mine.part(*k));
+            if let Some(pic) = crate::nodes::lamp_view::icon(i, n) {
+                b.set_button_icon(&pic);
+            }
             b.set_tooltip_text(&name);
             theme::set_row(b, i == t.sel);
             if i == t.sel {
@@ -368,13 +391,29 @@ impl Game {
             return;
         };
         t.frames += 1;
+        // A blow ends it, and keeps all there is: nobody is beaten while they choose a ribbon.
+        let (alive, hp) = {
+            let p = s.player.bind();
+            (p.alive(), p.hp)
+        };
+        if t.frames > 1 && (!alive || hp < s.lamps.hp) {
+            godot_print!("[lamp] a blow closes the strip");
+            self.strip_typed(s, true);
+            self.strip_close(s, true);
+            let line = "Something wants you. Your lamp stays as it is: Up at it, and go on";
+            s.rpg.hud.push(line, theme::COL_ACCENT);
+            return;
+        }
         // Out of the lamp's way: over it, or under it where there is no room.
         let size = t.frame.get_size();
         let post = s.lamps.view.as_ref().and_then(|v| v.place(t.post));
         let high = match (post, &s.zone.root) {
             (Some(at), Some(r)) => {
-                let on = r.get_global_transform_with_canvas() * crate::nodes::gv(at);
-                on.y - 90.0 > size.y
+                // The camera comes up to it, so far down that the strip has room above.
+                let mid = V2::new(at.x, at.y - TALL / 2.0 - (size.y + 6.0) / 4.0);
+                s.combat.camera.bind_mut().look_close(Some(mid));
+                let on = r.get_global_transform_with_canvas();
+                (on * crate::nodes::gv(at - V2::new(0.0, TALL))).y > size.y
             }
             _ => true,
         };

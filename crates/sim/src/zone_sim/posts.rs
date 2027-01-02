@@ -7,12 +7,15 @@ use std::collections::BTreeMap;
 use super::ZoneSim;
 use crate::lamps::work::{Act, Comes, EMPTY, MENDED, ROUSED, done, sound};
 use crate::lamps::{Post, post, post_of_prop, posts_in};
+use crate::math::V2;
 use coop_protocol::{EntityId, GameEvent, PlayerId};
 
 /// Lodgers of a nest, before those for more players.
 const LODGERS: u8 = 2;
-/// They go back in when nobody has beaten them for so long (s).
-const PATIENCE: f32 = 180.0;
+/// Whom nobody has beaten for so long (s) moves out all the same: a nest asks for that much at most.
+const PATIENCE: f32 = 45.0;
+/// One that is so far off its nest (px) has had enough of it: nobody has to go and look for what fell down a shaft.
+const STRAYS: (f32, f32) = (340.0, 120.0);
 
 /// A nest whose lodgers are out.
 struct Nest {
@@ -94,14 +97,24 @@ impl ZoneSim {
         let mut over = Vec::new();
         for (i, n) in self.posts.nests.iter_mut().enumerate() {
             n.t += dt;
+            let home = post(&self.zone.id, n.post).map_or(V2::ZERO, Post::feet);
+            for id in &n.lodgers {
+                let strays =
+                    |at: V2| (at.x - home.x).abs() > STRAYS.0 || (at.y - home.y).abs() > STRAYS.1;
+                if let Some(f) = self
+                    .foes
+                    .get_mut(id)
+                    .filter(|f| f.alive() && strays(f.feet()))
+                {
+                    f.despawn();
+                }
+            }
             let up = |id: &EntityId| self.foes.get(id).is_some_and(|f| f.alive());
-            if !n.lodgers.iter().any(up) {
-                over.push((i, EMPTY));
-            } else if n.t > PATIENCE {
-                over.push((i, 0));
+            if !n.lodgers.iter().any(up) || n.t > PATIENCE {
+                over.push(i);
             }
         }
-        for (i, state) in over.into_iter().rev() {
+        for i in over.into_iter().rev() {
             let n = self.posts.nests.remove(i);
             for id in n.lodgers {
                 if let Some(f) = self.foes.get_mut(&id).filter(|f| f.alive()) {
@@ -109,7 +122,7 @@ impl ZoneSim {
                 }
             }
             if let Some(p) = post(&self.zone.id, n.post) {
-                self.post_set(p, state);
+                self.post_set(p, EMPTY);
             }
         }
     }
@@ -166,6 +179,17 @@ mod tests {
         work(&mut z, 1, p, Act::Cut(1));
         assert_eq!(told(&plays(&mut z, 0.1), p), [MENDED]);
         assert_eq!(left(&z).props.get(&p.prop()), Some(&MENDED));
+    }
+
+    #[test]
+    fn who_strays_has_had_enough() {
+        let (mut z, p) = with(Reason::Nested);
+        work(&mut z, 1, p, Act::Rouse);
+        let _ = plays(&mut z, 0.2);
+        for f in z.foes.range_mut(EntityId(FIRST_ID)..).map(|f| f.1) {
+            f.body.feet.y -= STRAYS.1 * 2.0;
+        }
+        assert_eq!(told(&plays(&mut z, 0.2), p), [EMPTY]);
     }
 
     #[test]

@@ -783,6 +783,13 @@ fn section<T: for<'de> Deserialize<'de> + Default>(root: &serde_json::Value, key
         .unwrap_or_default()
 }
 
+impl Settings {
+    /// What somebody wrote on a lamp is not shown: nobody's is, or theirs isn't, or they are muted altogether.
+    pub fn hides_words(&self, who: &str, name: &str) -> bool {
+        self.online.hide_lamp_words || self.online.hides_keeper(who) || self.music.is_muted(name)
+    }
+}
+
 /// The `online` section. Whoever hid their address when there was one setting for both ways
 /// (`hide_address`) goes on hiding it in both, until they choose otherwise. (Read by themselves:
 /// a value nobody can read elsewhere in the section must not show anybody's address.)
@@ -1331,6 +1338,20 @@ mod tests {
         assert_eq!(s.online, OnlinePrefs::default());
         assert_eq!(s.online.seats, 7);
         assert!(!s.online.hide_hosting && !s.online.hide_joining);
+    }
+
+    #[test]
+    fn whoever_is_muted_writes_nothing_on_lamps_either() {
+        let mut s = Settings::default();
+        assert!(!s.hides_words("7", "Bea"));
+        s.music.set_muted("Bea", true);
+        assert!(s.hides_words("7", "Bea") && !s.hides_words("8", "Cy"));
+        s.online.hide_keeper("8", true);
+        assert!(s.hides_words("8", "Cy"));
+        s.music.set_muted("Bea", false);
+        assert!(!s.hides_words("7", "Bea"));
+        s.online.hide_lamp_words = true;
+        assert!(s.hides_words("7", "Bea"));
     }
 
     #[test]

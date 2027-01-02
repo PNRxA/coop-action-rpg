@@ -96,7 +96,7 @@ pub(super) struct LampSession {
     pub can: Option<(u8, u8)>,
     /// Cans somebody of us set down.
     set_down: BTreeMap<u8, (V2, u8)>,
-    hp: i32,
+    pub hp: i32,
     /// What lies about that we have looked at.
     looked: BTreeSet<(u8, usize)>,
     /// Posts we had a hand in.
@@ -161,6 +161,15 @@ impl LampSession {
         self.helped.contains(&post)
     }
 
+    pub fn has_looked(&self, post: u8, i: usize) -> bool {
+        self.looked.contains(&(post, i))
+    }
+
+    /// Where the can of a dry post is.
+    pub fn lies(&self, p: &Post) -> Option<V2> {
+        self.set_down.get(&p.id).map(|c| c.0).or(p.place(0))
+    }
+
     /// We have warmed our hands at it today.
     pub fn warmed(&self, zone: &str, post: u8) -> bool {
         self.today.contains(&today(zone, post))
@@ -183,6 +192,12 @@ fn name_of(npc: &str) -> String {
     all.npcs
         .get(npc)
         .map_or_else(|| npc.to_owned(), |n| n.name.clone())
+}
+
+pub(super) fn whose_name(zone: &str, post: u8) -> &'static str {
+    let all = crate::logic::quests::data::quests();
+    let npc = whose(zone, post).1.npc;
+    all.npcs.get(npc).map_or(npc, |n| &n.name)
 }
 
 fn plate(why: Reason) -> &'static str {
@@ -445,6 +460,7 @@ impl Game {
             .map(|p| (p.id, Self::post_state(s, p)))
             .collect();
         let mut all = s.lamps.lamps.clone();
+        let built = s.lamps.dressing();
         // (What one is choosing is on one's own screen at once.)
         if let Some((post, m)) = s.lamps.strip.as_ref().map(|t| (t.post, &t.mine))
             && let Some(l) = all.get_mut(&post)
@@ -457,6 +473,7 @@ impl Game {
         }
         if let Some(v) = &mut s.lamps.view {
             v.show(&all, |p| state.get(&p).copied().unwrap_or(0));
+            v.front(built);
             for (post, (at, _)) in &s.lamps.set_down {
                 v.can(*post, Some(*at));
             }
@@ -495,7 +512,7 @@ impl Game {
         };
         godot_print!("[lamp] post {post} ({}) stands at {state}", p.why.id());
         let was = s.lamps.state.insert(post, state).unwrap_or(0);
-        let says = [3, 7, 11].iter().position(|at| was < *at && *at <= state);
+        let says = [2, 5, 8].iter().position(|at| was < *at && *at <= state);
         if let Some(i) = says.filter(|_| p.why == Reason::Shy && s.lamps.busy()) {
             s.rpg
                 .hud
@@ -557,7 +574,7 @@ impl Game {
                 s.lamps.last = None;
                 let line = match why {
                     LampNo::Nothing => "Nothing burns here any more",
-                    LampNo::Taken => "Somebody was quicker: their lamp burns here",
+                    LampNo::Taken => "Somebody was quicker. They can share it: Up at it",
                     LampNo::OneEach => "You have a lamp in this place already. One each",
                     LampNo::Full => "Four share it: there is no hook left",
                     LampNo::NotYours => "That is for its keeper to say",
@@ -606,6 +623,11 @@ impl Game {
                     self.character.lamps.hands += 1;
                     self.save_character_soon();
                     let line = "You warm your hands. Somebody will be glad to hear it";
+                    s.rpg.hud.push(line, theme::COL_ACCENT);
+                }
+                let asks = |l: &Lamp| l.asked.contains(&me);
+                if asks(&l) && !was.as_ref().is_some_and(asks) {
+                    let line = "You are asked to share the lamp here: Up at it";
                     s.rpg.hud.push(line, theme::COL_ACCENT);
                 }
                 s.lamps.lamps.insert(post, l);
@@ -781,7 +803,11 @@ impl Game {
         };
         let info = |t: String| (t, MenuOpt::Info);
         let mut opts = Vec::new();
-        let quiet = first != me && (online.hide_lamp_words || hidden(first));
+        // (Whoever is muted is so here, too.)
+        let muted =
+            |k: &coop_protocol::LampKeeper| k.who != me && prefs::music(|m| m.is_muted(&k.name));
+        let quiet = (l.keepers.first())
+            .is_some_and(|k| first != me && prefs::get().hides_words(&first.to_string(), &k.name));
         if !l.design.words.is_empty() {
             opts.push(info(if quiet {
                 "(words hidden)".to_owned()
@@ -797,6 +823,9 @@ impl Game {
             Some(_) => opts.push(pick("Hang something else on it", Pick::Hang(post))),
             None => opts.push(pick("Warm your hands", Pick::Warm(post))),
         }
+        if at.is_none() && !l.asked.contains(&me) && l.keepers.len() < 4 {
+            opts.push(info("Its keeper can ask you to share it".to_owned()));
+        }
         if l.asked.contains(&me) && at.is_none() {
             opts.push(pick("Share it: hang something on it", Pick::Hang(post)));
         }
@@ -809,7 +838,11 @@ impl Game {
         for k in l.keepers.iter().filter(|k| k.who != me) {
             let on = !hidden(k.who);
             let line = if on {
-                format!("Hide what {} writes on lamps", k.name)
+                if muted(k) {
+                    format!("{} is muted: hide the name, too", k.name)
+                } else {
+                    format!("Hide what {} writes on lamps", k.name)
+                }
             } else {
                 "Show again what was hidden".to_owned()
             };
@@ -1153,7 +1186,16 @@ impl Game {
             (Some(_), Reason::Dry) => "Up: take the can of oil",
             (Some(_), Reason::Choked) => "Up: cut the knot",
             (Some(_), _) => "Up: look at it",
-            (None, _) if s.lamps.lamps.contains_key(&p.id) => "Up: see to the lamp",
+            (None, _) if let Some(l) = s.lamps.lamps.get(&p.id) => {
+                let me = self.lamps_me(s);
+                if l.keepers.iter().any(|k| k.who == me) {
+                    "Up: see to your lamp"
+                } else if l.asked.contains(&me) {
+                    "Up: share this lamp"
+                } else {
+                    "Up: warm your hands"
+                }
+            }
             (None, _) if state >= MENDED || known => "Up: light your lamp here",
             (None, Reason::Dry) if s.lamps.can.is_some_and(|c| c.0 == p.id) => "Up: pour it in",
             (None, why) => prompt(why, state),

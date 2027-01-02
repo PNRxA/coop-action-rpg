@@ -233,7 +233,7 @@ What is credited from an old save is never sent.
 | 174 | **Something of My Own** `own_tune` | Record a tune of your own in the tune book. | 1: 40 coins | from the save, also what was before |
 | 175 | **A Light in Every Window** `windows` | Finish other deeds, to the last step. | 10: Strung Lanterns (badge); 25: Five Lantern Pegs (furnishing); 50: Lantern-Strung Cloak (back), the Storied (title), friends hear | from the save, also what was before |
 | 176 | **Loose Shutters** `loose_shutters` | Open five of the shuttered lanterns on this page. They say how, in their way. | 5: Shuttered (title style) | from the save, also what was before |
-| 177 | **Somebody's Round** `somebodys_round` | Put dead lamps right, off the way in every zone with foes, and build your own there. | 1: 40 coins; 3: Somebody (title); 10: A Lamp at Home (furnishing); 25: 300 coins; 50: Keeper of Lamps (title), friends hear | from the save, also what was before |
+| 177 | **Somebody's Round** `somebodys_round` | Put dead lamps right, off the way in every zone with foes, and build your own there. | 1: 10 coins; 3: Somebody (title); 10: A Lamp at Home (furnishing); 50: Keeper of Lamps (title), friends hear | from the save, also what was before |
 
 ### Shuttered (10)
 

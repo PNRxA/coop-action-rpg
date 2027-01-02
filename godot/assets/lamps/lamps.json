@@ -2,43 +2,43 @@
  "feet": [
   {
    "key": "iron_post",
-   "top": -29
+   "top": -38
   },
   {
    "key": "cut_stone",
-   "top": -25
+   "top": -35
   },
   {
    "key": "branch",
-   "top": -29
+   "top": -36
   },
   {
    "key": "milestone",
-   "top": -28
+   "top": -35
   },
   {
    "key": "crystal_stem",
-   "top": -31
+   "top": -37
   },
   {
    "key": "flue_pipe",
-   "top": -30
+   "top": -37
   },
   {
    "key": "spindle",
-   "top": -31
+   "top": -36
   },
   {
    "key": "bollard",
-   "top": -26
+   "top": -33
   },
   {
    "key": "plumb_pillar",
-   "top": -31
+   "top": -37
   },
   {
    "key": "table_leg",
-   "top": -29
+   "top": -36
   }
  ],
  "heads": [
@@ -54,6 +54,56 @@
   "night_light",
   "kettle",
   "patience"
+ ],
+ "flames": [
+  [
+   0,
+   -10
+  ],
+  [
+   0,
+   -9
+  ],
+  [
+   0,
+   -14
+  ],
+  [
+   -1,
+   -17
+  ],
+  [
+   3,
+   -25
+  ],
+  [
+   0,
+   -9
+  ],
+  [
+   0,
+   -8
+  ],
+  [
+   1,
+   -36
+  ],
+  [
+   -4,
+   -14
+  ],
+  [
+   0,
+   -15
+  ],
+  [
+   0,
+   -10
+  ],
+  [
+   -1,
+   -10
+  ]
  ],
  "glasses": [
   {

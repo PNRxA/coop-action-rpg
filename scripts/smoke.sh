@@ -1241,6 +1241,10 @@ stage_lamps-solo() {
     [ "$(grep -c "\[lamp\] dressed $z/" "$l")" = "$N" ] || fail "$z: not every lamp was dressed"
     no_errors "$l" || fail "errors in $z"
   done
+  # A blow in the middle of building: the strip is gone, what was chosen is kept.
+  gd --quit-after 3000 -- --solo --stay --zone=mossgate_walk --bot --fight --route= --hit-mul=50 --prof-bot --lamp-bot=1 --lamp-hurt --lamp-quit --seed=5 --profile=lamp-hurt >"$D/hurt.log" 2>&1
+  grep -A3 "\[lamp\] bot: a blow of Some" "$D/hurt.log" | grep -q "a blow closes the strip" || { grep "\[lamp\]" "$D/hurt.log" | tail -5; fail "a blow does not close the strip"; }
+  grep -q "dressed mossgate_walk/1: Mine { foot: 1, head: 1, " "$D/hurt.log" || { grep "dressed" "$D/hurt.log"; fail "what was chosen is lost with a blow"; }
   # Another day: they burn, and nothing is paid again.
   z=${Z[0]}
   T=$(grep -c "\[lamp\] lit $z/" "$D/$z.log")

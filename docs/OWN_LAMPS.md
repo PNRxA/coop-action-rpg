@@ -16,15 +16,15 @@ good. Friends and strangers see it, warm their hands at it and are counted. It g
 
 ## Why it went out
 
-Six reasons, no two alike within a zone. A post tells its own on a plate (Up), and its state is seen on it from afar. Half a minute to two minutes each.
+Six reasons, no two alike within a zone. A post tells its own on a plate (Up), and its state is seen on it from afar. A quarter of a minute to a minute each, one and a half at most ([times](#times)).
 
 | | What one does | Alone | With friends |
 |---|---|---|---|
-| **Dry** | Carry the can that stands somewhere in the zone to the post. Hands full: no fighting, no dash. Each blow taken spills a third; the lamp wants a whole can, in as many journeys as it takes | fight first, then carry; or run for it | one carries, the others keep the way clear; or everybody takes a can |
-| **Nested** | Knock. What lives in it comes out and minds. Then take the empty nest out | two foes of the zone | one more for every second player |
+| **Dry** | Carry the can that stands somewhere in the zone to the post. Hands full: no fighting, no dash. Each blow taken spills a third; whatever is left on arrival is enough | fight first, then carry; or run for it | one carries, the others keep the way clear |
+| **Nested** | Knock. What lives in it comes out and minds. Beat it, or hold out for three quarters of a minute; what strays far from the nest has had enough, too. Then take the empty nest out | two foes of the zone | one more for every second player |
 | **Crooked** | The professions' strike, eight blows; one in the middle counts for two | 10 to 20 s | everybody hits the same post: with two it is straight in half the time |
 | **Choked** | A vine leads from the post through the zone to three knots. Follow it, cut them | a small climb, no two knots on one floor where it can be helped | share the knots out |
-| **Shy** | It burns only in company. Sit down by it; it tells three lines about itself, and its light grows with them | half a minute; half of that with an instrument played | each one who sits adds their own |
+| **Shy** | It burns only in company. Sit down by it; it tells three lines about itself, and its light grows with them | twenty seconds; half of that with an instrument played | each one who sits adds their own |
 | **Somebody's** | The plate is rubbed out. Three things lie about that were theirs. Look at them, then say whose lamp it was, out of five names | a riddle; a wrong name costs ten seconds | each looks at something else |
 
 How far a post is mended belongs to the zone, so hands add up, and who comes late (or after a restart) finds it half done. Nothing can fail for good.
@@ -33,6 +33,9 @@ How far a post is mended belongs to the zone, so hands add up, and who comes lat
 
 The moment the post is mended it burns: with your last design, or a plain one. So it is yours before anybody else can put theirs there. Then the strip opens over the lamp, with
 the real lamp as the picture: **Foot, Head, Light, Hung on it, Words**. What one chooses stands there at once: the lamp changes on everybody's screen; closing it is saving it. (Left and right: the row; up and down: the part. Wheel and clicks do the same.)
+The camera comes up until all is twice as large, in whole pixels, and the lamp stands before its builder; each cell has a little picture of its part. Where there are others, the strip says how a lamp is shared.
+
+**A blow closes the strip** and keeps everything, also words half typed; Up at the lamp goes on with it. (Foes don't spare a builder: then the strip would be a place to hide in.)
 
 - **41 parts**: 10 feet, 12 heads, 8 lights, 11 things to hang. Every one fits every other. From the start: 3 feet, 3 heads, 3 lights, 2 to hang.
 - **The rest by play**, each with a line saying how: one foot for the first lamp in each of the seven regions; heads and things to hang from professions (levels 10 to 20), quests, bosses,
@@ -46,7 +49,7 @@ the real lamp as the picture: **Foot, Head, Light, Hung on it, Words**. What one
 | 0:45 to 1:00 h | After *The Dimming* Wick shows his page: *Nobody's Round*. He marks the post in **Mossgate Walk**, next to town (crooked: the shortest). Mend, build, come back: some five minutes |
 | From then on | Moths circle every dead post, so the eye finds it first; the world map marks the ones one has read, and one's own lamps |
 | One's level | Always some: one to four in a zone, level 3 to 74 |
-| 1, 3, 10, 50 | A deed, *Somebody's Round*: two titles and a furnishing |
+| 3, 10, 50 | A deed, *Somebody's Round*: two titles and a furnishing |
 
 **Why one comes back.** New parts make old lamps worth a visit. The lamp keeps count of hands, and coming in one hears how many came since. Alone, the
 people of the story pass by: one to three a day, the last of them by name. In a friend's world other lamps stand.
@@ -65,7 +68,7 @@ people of the story pass by: one to three a day, the last of them by name. In a 
 | **A hosted world** | The world keeps them, whoever is there. The founder's own lamps come along: entering a zone, they are put up at posts that are free |
 | **A dedicated server** | The same. Nobody's lamps come along by themselves; lighting one that is in one's book is one press |
 | **A server that keeps nothing** | No lamps are kept there; the post says so. What one mends still counts, and the lamp stands in one's own world |
-| **Strangers** | They see it, warm their hands once a day, can be asked to share. They can't change it. The game has had no way to hide a stranger's words so far; now it has: "Hide their words" at each lamp (that player's, everywhere, also their name), and *Words on others' lamps: Shown / Hidden* in the settings. The founder can take a lamp down |
+| **Strangers** | They see it, warm their hands once a day, can be asked to share. They can't change it. The game has had no way to hide a stranger's words so far; now it has: "Hide their words" at each lamp (that player's, everywhere, also their name); whoever is muted in the music book has their words hidden here without that, and *Words on others' lamps: Shown / Hidden* in the settings. The founder can take a lamp down |
 | **A full zone** | With every post taken one shares, or builds elsewhere. Mending is still possible for a lamp that gives way (below), and every lamp stands in one's own world |
 | **A keeper who never comes back** | Their lamp goes on burning. Only if somebody *wants the post* and none of its keepers has been in the world for 60 days (7, if they all only ever looked in for a day), it may be taken over. The old keeper loses nothing: book and parts are theirs |
 
@@ -74,7 +77,9 @@ people of the story pass by: one to three a day, the last of them by name. In a 
 - **Places**: found by the charts' finder (level ground one walks to with starting movement), at least four steps off every way from door to door, not behind or before a gate, on a ledge that comes and
   goes, in boss, trial or run rooms; four tiles of air over them. No chart leads to a post any more. Written down in `crates/sim/data/lamp_posts.txt` with numbers that never change; tests hold
   them against the levels and the real movement.
-- **Light**: at most the strength of a lit shrine's, behind foes, shots, marks and hazards, no red light and no green near thorns, 5 % flicker. At most four in a zone burn, out of the pool there is. Off with Lighting off. Lights go
+- **Shape**: no lamp is lower than the post one found. Three heads are known by their outline alone: the lighthouse (tall), the paper lantern (wide), the prism (crooked).
+- **Light**: the glass is the brightest thing about a lamp, foot and head are darkened a little so that nothing is washed out. A pool of its colour lies on the ground and the wall, behind everybody: by that one
+  knows a lamp from a screen away. At most the strength of a lit shrine's, behind foes, shots, marks and hazards, no red light and no green near thorns, 5 % flicker. At most four in a zone burn, out of the pool there is. Off with Lighting off. Lights go
   by name in the strip, so nobody needs to tell colours apart.
 - **Wire** (protocol 33): `LampWork` to the zone; `Lamp` / `LampNow` / `LampNo` with the world; a zone's lamps in its welcome; `MyLamps` for the list.
 - **Saves**: an older game reads past `lamps` and drops it: posts would have to be mended again there, and the lamps of one's own solo world be built anew. Coins, deeds, titles and the
@@ -93,4 +98,7 @@ Rules `crates/sim/src/lamps/` (`mod.rs` the posts, `work.rs` what is done about 
 
 - `cargo test -p coop-sim lamps posts`, `-p coop-protocol lamps`, `-p coop-server --test store lamps`, `-p coop-client --lib lamps`, `--test save_compat lamps`.
 - Smoke: `lamps-solo` (all six reasons, paid once, another day), `lamps-coop` (shared, a late joiner, a killed server), `lamps-input` (keys, a gamepad, read aloud, the layout), perf scene `lamps-eight`.
+- `--pilot --pilot-level=N --prof-bot --lamp-pilot` plays every post of a zone with a player's keys and blows, and says how long each took (below).
 - Flags: `game/lamps_bot.rs`.
+
+@@TIMES@@

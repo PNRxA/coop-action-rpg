@@ -5,6 +5,8 @@ on that with its last row. What hangs, hangs by its first row from a hook of the
 colour; own_lamps_art.py dyes it once for each light, and dark."""
 from __future__ import annotations
 
+import numpy as np
+
 import artkit as K
 from artkit import CRIMSON, EARTH, EMBER, GOLD, INK, LEATHER, MOSS, NAVY, SLATE, STEEL, STONE, TEAL, VIOLET, WOOD
 
@@ -16,10 +18,49 @@ RUST = K.ramp("21162a", "40263a", "683a3c", "8f5440", "b87a50", "dcae78")
 CRYSTAL = K.ramp("141a38", "1f2c56", "2f4a7c", "4a86ac", "84c8d4", "d8f4ec")
 GL = [(1, 0, 255, 255), (2, 0, 255, 255), (3, 0, 255, 255), (4, 0, 255, 255), (5, 0, 255, 255), (6, 0, 255, 255)]
 
+# What is drawn is 36 wide; a head has room for 48x48 (`roomy`), a foot is drawn 40 high and then made taller (`RAISE`).
 W = 36
-MID = 18
-FOOT_H = 40
+DRAWN_H = 40
+FOOT_H = 50
 HEAD_H = 36
+HEAD = 48
+# Rows that are drawn twice, so that a lamp is at least as tall as the post one found.
+RAISE = {"iron_post": (24, 9), "cut_stone": (20, 10), "branch": (28, 7), "milestone": (25, 7), "bollard": (31, 7), "crystal_stem": (30, 6),
+         "flue_pipe": (16, 7), "spindle": (30, 5), "plumb_pillar": (20, 6), "table_leg": (33, 7)}
+
+
+def raised(key, s, top):
+    """A foot with some of its rows drawn twice; its floor stays on the last row."""
+    row, n = RAISE[key]
+    a = s.rgba
+    a = np.concatenate([a[:row], np.repeat(a[row:row + n], 2, axis=0), a[row + n:]], axis=0)
+    a = np.concatenate([np.zeros((FOOT_H - a.shape[0], a.shape[1], 4), np.uint8), a], axis=0)
+    return a, top + FOOT_H - DRAWN_H - n
+
+
+def roomy(s):
+    a = s.rgba
+    if a.shape[0] == HEAD:
+        return a
+    out = np.zeros((HEAD, HEAD, 4), np.uint8)
+    out[HEAD - a.shape[0]:, (HEAD - a.shape[1]) // 2:(HEAD + a.shape[1]) // 2] = a
+    return out
+
+
+def small(a, size=24):
+    """Half as large, for a cell of the strip: of four pixels the one that says most, and a line round it."""
+    h, w = a.shape[0] // 2, a.shape[1] // 2
+    s = K.Spr(size)
+    m = np.zeros((size, size), bool)
+    dy, dx = size - 1 - h, (size - w) // 2
+    for y in range(h):
+        for x in range(w):
+            four = [tuple(c) for c in a[2 * y:2 * y + 2, 2 * x:2 * x + 2].reshape(-1, 4) if c[3] and tuple(c[:3]) != tuple(INK[:3])]
+            if four and 0 < y + dy < size - 1 and 0 < x + dx < size - 1:
+                s.rgba[y + dy, x + dx] = max(four, key=lambda c: (four.count(c), sum(map(int, c[:3]))))
+                m[y + dy, x + dx] = True
+    s.put(R.dilate(m) & ~m, INK)
+    return s.rgba
 
 
 def part(s, m, ramp, mid=3, light=4, dark=2):
@@ -54,7 +95,7 @@ def flame(s, x, y, h=6, f=0):
 # --- feet: (sprite, row of the socket) ---------------------------------------------------------
 def iron_post():
     """What the towns along the road had cast by the dozen."""
-    s = K.Spr(W, FOOT_H)
+    s = K.Spr(W, DRAWN_H)
     part(s, s.rect(16, 12, 19, 34), IRON)
     part(s, s.poly([(11, 38), (13, 33), (22, 33), (24, 38)]), IRON)
     part(s, s.rect(14, 22, 21, 23), IRON, 4, 5, 2)
@@ -63,7 +104,7 @@ def iron_post():
 
 
 def cut_stone():
-    s = K.Spr(W, FOOT_H)
+    s = K.Spr(W, DRAWN_H)
     a = s.poly([(8, 38), (9, 30), (27, 30), (28, 38)])
     s.put(R.dilate(a), INK)
     s.solid(a, STONE, tones=(1, 2, 3, 4), radius=4)
@@ -78,7 +119,7 @@ def cut_stone():
 
 def branch():
     """Somebody had no post, and there was this branch."""
-    s = K.Spr(W, FOOT_H)
+    s = K.Spr(W, DRAWN_H)
     m = s.limb([(15, 37), (17, 28), (15, 20), (18, 12)], 3.0, 1.6)
     s.put(R.dilate(m), INK)
     s.solid(m, WOOD, tones=(1, 2, 3, 4), radius=3)
@@ -95,7 +136,7 @@ def branch():
 
 def milestone():
     """A milestone of the old road, upside down to its own opinion, moss on its weather side."""
-    s = K.Spr(W, FOOT_H)
+    s = K.Spr(W, DRAWN_H)
     m = s.blob([(9, 39), (9, 24), (12, 18), (18, 16), (24, 18), (27, 24), (27, 39)]) & s.rect(0, 0, 35, 38)
     s.put(R.dilate(m), INK)
     s.solid(m, STONE, tones=(1, 2, 3, 4), radius=5)
@@ -111,7 +152,7 @@ def milestone():
 
 def bollard():
     """Off a quay that isn't there any more, its rope still on it."""
-    s = K.Spr(W, FOOT_H)
+    s = K.Spr(W, DRAWN_H)
     a = s.blob([(11, 38), (12, 24), (11, 20), (25, 20), (24, 24), (25, 38)])
     s.put(R.dilate(a), INK)
     s.solid(a, WOOD, tones=(1, 2, 3, 4), radius=5)
@@ -127,7 +168,7 @@ def bollard():
 
 def crystal_stem():
     """It grew out of the floor to just this height, and waits."""
-    s = K.Spr(W, FOOT_H)
+    s = K.Spr(W, DRAWN_H)
     for pts in ([(8, 38), (10, 30), (14, 27), (15, 38)], [(21, 38), (23, 31), (27, 33), (28, 38)]):
         m = s.poly(pts)
         s.put(R.dilate(m), INK)
@@ -143,7 +184,7 @@ def crystal_stem():
 
 
 def flue_pipe():
-    s = K.Spr(W, FOOT_H)
+    s = K.Spr(W, DRAWN_H)
     part(s, s.rect(11, 34, 24, 38), IRON)
     part(s, s.rect(14, 14, 21, 33), RUST)
     for y in (14, 24, 32):
@@ -159,7 +200,7 @@ def flue_pipe():
 
 def spindle():
     """Turned by the wind for so long that it is round."""
-    s = K.Spr(W, FOOT_H)
+    s = K.Spr(W, DRAWN_H)
     SAGE = K.ramp("1f2036", "36405a", "566a7e", "80989c", "b0c4b4", "dfe6cc")
     a = s.blob([(10, 38), (12, 34), (24, 34), (26, 38)])
     s.put(R.dilate(a), INK)
@@ -176,7 +217,7 @@ def spindle():
 
 def plumb_pillar():
     """Dressed on all four sides, and true to a hair."""
-    s = K.Spr(W, FOOT_H)
+    s = K.Spr(W, DRAWN_H)
     NIGHT = K.ramp("161430", "262848", "3e4468", "60688e", "9098b8", "ccd2e4")
     part(s, s.rect(10, 35, 25, 38), NIGHT)
     part(s, s.rect(13, 16, 22, 34), NIGHT)
@@ -189,7 +230,7 @@ def plumb_pillar():
 
 
 def table_leg():
-    s = K.Spr(W, FOOT_H)
+    s = K.Spr(W, DRAWN_H)
     m = s.blob([(15, 38), (14, 35), (16, 31), (13, 26), (16, 21), (15, 18), (13, 15), (23, 15), (21, 18), (20, 21), (23, 26), (20, 31), (22, 35), (21, 38)])
     s.put(R.dilate(m), INK)
     s.solid(m, K.ramp("2a1828", "4a2c34", "774a3c", "a4744c", "cba06a", "ecd098"), tones=(1, 2, 3, 4), radius=4)
@@ -241,45 +282,47 @@ def globe(f=0):
 
 
 def lighthouse(f=0):
-    """The False Harbour's tower, as tall as a cat."""
-    s = K.Spr(W, HEAD_H)
-    t = s.poly([(12, 34), (14, 20), (22, 20), (24, 34)])
+    """The False Harbour's tower, as tall as a child: the longest head there is."""
+    s = K.Spr(HEAD)
+    t = s.poly([(18, 46), (21, 18), (27, 18), (30, 46)])
     s.put(R.dilate(t), INK)
     s.put(t, K.BONE[3])
-    s.put(s.poly([(20, 20), (22, 20), (24, 34), (21, 34)]), K.BONE[2])
-    for y in (23, 30):
-        s.put(t & s.rect(0, y, 35, y + 2), CRIMSON[3])
-        s.put(t & s.rect(21, y, 35, y + 2), CRIMSON[2])
-    g = s.rect(14, 12, 22, 18)
+    s.put(s.poly([(25, 18), (27, 18), (30, 46), (26, 46)]), K.BONE[2])
+    for y in (22, 30, 38):
+        s.put(t & s.rect(0, y, 47, y + 3), CRIMSON[3])
+        s.put(t & s.rect(26, y, 47, y + 3), CRIMSON[2])
+    s.put(s.rect(23, 42, 25, 46), INK)
+    g = s.rect(20, 9, 28, 16)
     w = (3, 1, -3)[f % 3]
-    glow(s, g, s.rect(15, 13, 21, 18), s.rect(17 + w // 2, 14, 19 + w // 2, 17))
-    part(s, s.rect(12, 18, 24, 19), IRON, 3, 5, 2)
-    part(s, s.poly([(12, 11), (16, 6), (20, 6), (24, 11)]), CRIMSON)
-    part(s, s.rect(17, 3, 19, 5), BRASS)
+    glow(s, g, s.rect(21, 10, 27, 16), s.rect(23 + w // 2, 11, 25 + w // 2, 15))
+    part(s, s.rect(17, 16, 31, 17), IRON, 3, 5, 2)
+    part(s, s.poly([(18, 8), (22, 4), (26, 4), (30, 8)]), CRIMSON)
+    part(s, s.rect(23, 1, 25, 3), BRASS)
     return s
 
 
 def prism(f=0):
-    """Broken off the ceiling of Glimmerdeep, and it never noticed."""
-    s = K.Spr(W, HEAD_H)
-    g = s.poly([(18, 3), (25, 13), (23, 27), (18, 31), (12, 26), (11, 12)])
-    glow(s, g, s.poly([(18, 6), (22, 14), (20, 27), (14, 24), (14, 13)]), s.poly([(18, 9 + f % 2), (20, 16), (18, 24 - f % 2), (16, 16)]))
-    s.put(s.line((18, 3), (16, 13), (18, 31)) | s.line((11, 12), (16, 13)) | s.line((25, 13), (16, 13)), GL[1])
-    sm = s.poly([(25, 20), (29, 24), (27, 31), (23, 31)])
-    glow(s, sm, s.poly([(26, 23), (27, 26), (25, 30)]))
-    part(s, s.poly([(12, 34), (14, 29), (23, 29), (25, 34)]), IRON)
+    """Broken off the ceiling of Glimmerdeep, and as it fell it stayed: nothing about it is straight."""
+    s = K.Spr(HEAD)
+    g = s.poly([(39, 5), (42, 16), (31, 33), (25, 40), (17, 37), (17, 29), (27, 13)])
+    glow(s, g, s.poly([(37, 9), (38, 16), (28, 32), (21, 34), (21, 29), (30, 15)]), s.poly([(33 + f % 2, 14), (32, 21), (23, 33 - f % 2), (26, 22)]))
+    s.put(s.line((39, 5), (29, 24), (25, 40)) | s.line((27, 13), (29, 24)) | s.line((42, 16), (29, 24)), GL[1])
+    sm = s.poly([(13, 20), (18, 27), (20, 37), (14, 36), (9, 27)])
+    glow(s, sm, s.poly([(13, 24), (16, 29), (16, 34), (12, 28)]))
+    part(s, s.poly([(17, 46), (19, 40), (28, 38), (31, 46)]), IRON)
     return s
 
 
 def paper(f=0):
-    """Folded from a letter; one can still read "yours"."""
-    s = K.Spr(W, HEAD_H)
-    g = s.blob([(13, 32), (9, 24), (9, 16), (13, 9), (23, 9), (27, 16), (27, 24), (23, 32)])
-    glow(s, g, s.ell(18, 21, 6.5, 8), s.ell(18, 23 - (f % 3 == 1), 2.2, 3))
-    for y in (13, 18, 23, 28):
-        s.put(s.rect(0, y, 35, y) & g, GL[1])
-    part(s, s.rect(14, 6, 22, 8), WOOD)
-    part(s, s.rect(14, 32, 22, 34), WOOD)
+    """Folded from a letter, wide as a tray; one can still read "yours"."""
+    s = K.Spr(HEAD)
+    g = s.blob([(4, 32), (9, 25), (18, 22), (30, 22), (39, 25), (44, 32), (39, 39), (30, 42), (18, 42), (9, 39)])
+    glow(s, g, s.ell(24, 33, 14, 6.5), s.ell(24, 34 - (f % 3 == 1), 3, 3.4))
+    for k in (-16, -10, -4, 4, 10, 16):
+        s.put(s.line((24 + k * 5 // 8, 22), (24 + k * 9 // 8, 32), (24 + k * 5 // 8, 42)) & g, GL[1])
+    part(s, s.rect(16, 19, 32, 21), WOOD)
+    part(s, s.rect(22, 15, 26, 18), WOOD)
+    part(s, s.rect(16, 43, 32, 46), WOOD)
     return s
 
 
@@ -380,8 +423,26 @@ def patience(f=0):
     return s
 
 
-# --- what hangs: 11 wide, its first row on the hook ------------------------------------------------
+# --- what hangs: drawn 13x20, its first row on the hook ------------------------------------------------
 HW, HH = 13, 20
+HUNG_W, HUNG_H = 16, 23
+# Columns and rows that are drawn twice: a thing that hangs has to be told from afar.
+WIDER = {"ribbon": ((4, 8), (7, 12)), "chime": ((3, 9), (8, 9)), "bird_house": ((4, 8), (8, 11)), "bell": ((5, 7), (8, 11)),
+         "flower_pot": ((4, 8), (11, 13)), "dried_fish": ((5, 7), (8, 10)), "bottle": ((5, 7), (8, 12)), "spoons": ((4, 8), (6, 7)),
+         "old_boot": ((5, 9), (7, 12)), "pennant": ((4, 8), (5, 10)), "mittens": ((2, 9), (10, 12))}
+
+
+def larger(key, s):
+    """Two columns and two rows more; what it hangs by stays in the middle."""
+    cols, rows = WIDER[key]
+    a = s.rgba
+    for c in sorted(cols, reverse=True):
+        a = np.concatenate([a[:, :c + 1], a[:, c:]], axis=1)
+    for r in sorted(rows, reverse=True):
+        a = np.concatenate([a[:r + 1], a[r:]], axis=0)
+    out = np.zeros((HUNG_H, HUNG_W, 4), np.uint8)
+    out[:a.shape[0], :a.shape[1]] = a
+    return out
 
 
 def chime(f=0):
@@ -548,6 +609,7 @@ def dead(region, why="", mended=False):
     """The post as one finds it, floor on its last row, 52x72. `why` shows from afar what ails it."""
     shaft, stone, growth = REGIONS[region]
     s = K.Spr(DEAD_W, DEAD_H)
+    # (Drawn with a long shaft; `shorter` takes what is too much of it out again.)
     lean = 9 if why == "crooked" and not mended else 0
     mid = 26
 
@@ -607,6 +669,40 @@ def dead(region, why="", mended=False):
         s.put(s.rect(mid - 3 + d, 27, mid + 2 + d, 28), EARTH[1])
         s.put(s.line((mid - 1 + d, 24), (mid - 1 + d, 27)), COLD[5])
         s.put(s.line((mid + 9, 17), (mid + 11, 22), (mid + 4, 32)), COLD[3])
+    return s
+
+
+def shorter(s, row=53, n=8):
+    """The same post with less of a shaft: no lamp that is built is lower than what stood there."""
+    a = s.rgba
+    return np.concatenate([np.zeros((n, a.shape[1], 4), np.uint8), a[:row], a[row + n:]], axis=0)
+
+
+def pool():
+    """What a lamp throws on the ground and the wall behind it, 192x120, white, in steps: dyed by the game. Behind everybody."""
+    h, w = 120, 192
+    y, x = np.mgrid[0:h, 0:w]
+    d = np.hypot((x - 95.5) / 95, (y - 59.5) / 59)
+    a = np.zeros((h, w, 4), np.uint8)
+    a[..., :3] = 255
+    step = np.floor(np.clip(1.0 - d, 0, 1) * 7 + ((x + y) % 2) * 0.5)
+    a[..., 3] = (np.clip(step, 0, 6) * 42).astype(np.uint8)
+    return a
+
+
+def drop(f=0):
+    """A light by itself, for the strip: 24x24."""
+    s = K.Spr(24)
+    glow(s, s.ell(12, 12, 9, 9), s.ell(12, 13, 6.5, 6.5), flame(s, 12, 16, 8, f))
+    return s
+
+
+def page():
+    """A few words: the last picture of the strip."""
+    s = K.Spr(24)
+    part(s, s.rect(4, 5, 19, 19), K.BONE, 4, 5, 3)
+    for y, x in ((8, 16), (11, 17), (14, 13)):
+        s.put(s.rect(7, y, x, y), K.BONE[1])
     return s
 
 

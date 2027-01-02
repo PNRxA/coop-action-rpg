@@ -7,7 +7,7 @@ use coop_protocol::{Lamp, PlayerId};
 use coop_sim::lamps::work::{KNOTS, MENDED, ROUSED};
 use coop_sim::lamps::{Post, Reason};
 use coop_sim::zone::Biome;
-use godot::classes::{FileAccess, Line2D, Node2D, Sprite2D};
+use godot::classes::{AtlasTexture, FileAccess, Line2D, Node2D, Sprite2D};
 use godot::prelude::*;
 use serde::Deserialize;
 
@@ -28,7 +28,9 @@ const SHINE: f32 = 0.55;
 /// What stands so near the light is washed out by it: drawn darker, it has its own colours.
 const NEAR: Color = Color::from_rgb(0.7, 0.68, 0.74);
 /// Light on the world around: about a lit shrine's at most.
-const ENERGY: f32 = 0.32;
+const ENERGY: f32 = 0.22;
+/// Its colour on the ground and the wall behind it, behind everybody: that is what one knows a lamp by from afar.
+const POOL: f32 = 0.5;
 
 #[derive(Debug, Clone, Deserialize)]
 struct Foot {
@@ -47,6 +49,8 @@ struct Glass {
 struct Manifest {
     feet: Vec<Foot>,
     heads: Vec<String>,
+    /// Where each head's flame is, from its foot.
+    flames: Vec<[f32; 2]>,
     glasses: Vec<Glass>,
     hung: Vec<String>,
     hooks: Vec<f32>,
@@ -79,6 +83,16 @@ fn sheet(name: &str, cols: usize, rows: usize, at: (f32, f32)) -> Gd<Sprite2D> {
     s
 }
 
+/// The strip's little picture of a part: `row` the cell, `n` the part.
+pub fn icon(row: usize, n: u8) -> Option<Gd<AtlasTexture>> {
+    const SIZE: f32 = 24.0;
+    let mut a = AtlasTexture::new_gd();
+    a.set_atlas(&texture(&format!("{DIR}icons.png"))?);
+    let at = Vector2::new(f32::from(n) * SIZE, row as f32 * SIZE);
+    a.set_region(Rect2::new(at, Vector2::new(SIZE, SIZE)));
+    Some(a)
+}
+
 /// A lamp put together.
 struct Built {
     root: Gd<Node2D>,
@@ -104,7 +118,17 @@ impl Built {
         let glass = place(glasses, key(parts::Kind::Glass, d.glass));
         let top = m.feet[foot].top;
         let mut root = Node2D::new_alloc();
-        let mut f = sheet("feet", m.feet.len(), 1, (18.0, 40.0));
+        let [r, g, b] = m.glasses[glass].light;
+        let [fx, fy] = m.flames[row];
+        let flame = V2::new(fx, top + 1.0 + fy);
+        let mut pool = sheet("pool", 1, 1, (96.0, 60.0));
+        pool.set_position(Vector2::new(0.0, (flame.y / 2.0).round()));
+        pool.set_modulate(Color::from_rgba8(r, g, b, 255).with_alpha(POOL));
+        pool.set_material(&unshaded_material());
+        pool.set_z_as_relative(false);
+        pool.set_z_index(Z);
+        root.add_child(&pool);
+        let mut f = sheet("feet", m.feet.len(), 1, (18.0, 50.0));
         f.set_frame(foot as i32);
         f.set_modulate(NEAR);
         // (What nobody hung leaves no hook.)
@@ -123,17 +147,17 @@ impl Built {
         root.add_child(&f);
         for (key, hook) in things.iter().zip(&m.hooks) {
             let row = m.hung.iter().position(|h| h == key).unwrap_or(0);
-            let mut s = sheet("hung", 4, m.hung.len(), (6.0, 0.0));
+            let mut s = sheet("hung", 4, m.hung.len(), (7.0, 0.0));
             s.set_position(Vector2::new(*hook, top + 2.0));
             s.set_modulate(NEAR);
             root.add_child(&s);
             hung.push((s, row));
         }
         let cols = 1 + 3 * m.glasses.len();
-        let mut head = sheet("heads", cols, m.heads.len(), (18.0, 36.0));
+        let mut head = sheet("heads", cols, m.heads.len(), (24.0, 48.0));
         head.set_position(Vector2::new(0.0, top + 1.0));
         head.set_self_modulate(NEAR);
-        let mut glow = sheet("heads_glow", cols, m.heads.len(), (18.0, 36.0));
+        let mut glow = sheet("heads_glow", cols, m.heads.len(), (24.0, 48.0));
         glow.set_material(&unshaded_material());
         glow.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, SHINE));
         head.add_child(&glow);
@@ -146,7 +170,7 @@ impl Built {
             hung,
             row: (row * cols) as i32,
             glass: glass as i32,
-            flame: V2::new(0.0, top - 14.0),
+            flame,
         }
     }
 
@@ -350,6 +374,14 @@ impl LampView {
                 m.set_position(at.round());
                 m.set_frame((t * 7.0 + i as f32) as i32 % 2);
             }
+        }
+    }
+
+    /// The one that is being built stands before its builder.
+    pub fn front(&mut self, post: Option<u8>) {
+        for p in &mut self.posts {
+            p.root
+                .set_z_index(if post == Some(p.post.id) { 3 } else { Z });
         }
     }
 

@@ -13,7 +13,7 @@ use crate::logic::charts::places::{Spot, ground, still_there, takes_part, way_th
 use crate::logic::movement::MoveParams;
 use crate::logic::reach::{self, par_map};
 use crate::logic::world::WorldDef;
-use crate::logic::zone::{ObjKind, ZoneDef};
+use crate::logic::zone::{Cell, ObjKind, ZoneDef};
 
 fn world() -> WorldDef {
     WorldDef::load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels")).unwrap()
@@ -284,6 +284,18 @@ fn every_post_stands_where_anybody_gets_to_off_the_way_and_clear_of_everything()
                 if !open.contains_key(at) || !reach.spots.contains(at) {
                     say(p, &format!("nobody gets to {at:?}"));
                 }
+            }
+            // (One Up is for one thing.)
+            let others = posts.iter().filter(|o| o.id != p.id);
+            if (others.map(|o| o.cell)).any(|o| p.places.iter().any(|at| apart(*at, o) < 4)) {
+                say(p, "what belongs to it lies at another post");
+            }
+            // (Nor does anything lie in the air where a lift comes by.)
+            if p.places
+                .iter()
+                .any(|(x, y)| !z.looks_solid(*x, y + 1) && z.cell(*x, y + 1) == Cell::Air)
+            {
+                say(p, "what belongs to it lies in the air");
             }
             let near = way_through(z, &[p.cell]);
             if let (Reason::Dry, Some(can)) = (p.why, p.places.first())

@@ -456,6 +456,15 @@ impl Game {
                 }
             }
         }
+        if let Some(does) = self.lamp_pilot(s, dt) {
+            match does {
+                crate::logic::pilot::haul::Does::Order(o) => order = o,
+                crate::logic::pilot::haul::Does::Keys(k) => {
+                    run.apply(k);
+                    return;
+                }
+            }
+        }
         if let Some(mut story) = run.story.take() {
             let act = self.story_step(s, &mut story, &view, run.deaths, dt);
             run.story = Some(story);

@@ -37,6 +37,19 @@ def _dye(a, ramp):
     return a, np.where(glass[..., None], a, 0).astype(np.uint8)
 
 
+def _flame(a):
+    """Where a head's flame is: (x from its middle, y from its foot)."""
+    from redraw.own_lamps import GL, HEAD
+    y, x = np.nonzero(np.all(a == np.array(GL[5], np.uint8), axis=-1))
+    return [int(round(x.mean())) - HEAD // 2, int(round(y.mean())) - HEAD]
+
+
+def _hung_icon(a):
+    out = np.zeros((24, 24, 4), np.uint8)
+    out[:a.shape[0], 4:4 + a.shape[1]] = a
+    return out
+
+
 def _sheet(rows):
     return np.concatenate([np.concatenate(r, axis=1) for r in rows], axis=0).astype(np.uint8)
 
@@ -46,31 +59,39 @@ def build(out_root):
     d = os.path.join(out_root, "lamps")
     os.makedirs(d, exist_ok=True)
     out = {}
-    feet = [fn() for _, fn in L.FEET]
-    out["feet"] = [[s.rgba for s, _ in feet]]
+    feet = [L.raised(k, *fn()) for k, fn in L.FEET]
+    out["feet"] = [[a for a, _ in feet]]
     plain, glow = [], []
     for _, fn in L.HEADS:
-        row = [_dye(fn(0).rgba, L.COLD)[0]]
+        row = [_dye(L.roomy(fn(0)), L.COLD)[0]]
         lit = [np.zeros_like(row[0])]
         for _, ramp, _ in GLASSES:
             for f in range(3):
-                a, g = _dye(fn(f).rgba, ramp)
+                a, g = _dye(L.roomy(fn(f)), ramp)
                 row.append(a)
                 lit.append(g)
         plain.append(row)
         glow.append(lit)
     out["heads"], out["heads_glow"] = plain, glow
-    out["hung"] = [[fn(f).rgba for f in range(4)] for _, fn in L.HUNG]
+    out["hung"] = [[L.larger(k, fn(f)) for f in range(4)] for k, fn in L.HUNG]
     out["bar"] = [[L.bar(n).rgba] for n in (1, 2, 3, 4)]
-    out["dead"] = [[L.dead(r, w).rgba for w in WHYS] + [L.dead(r, "", True).rgba] for r in L.REGIONS]
+    out["dead"] = [[L.shorter(L.dead(r, w)) for w in WHYS] + [L.shorter(L.dead(r, "", True))] for r in L.REGIONS]
     out["knot"] = [[L.knot().rgba]]
     out["moth"] = [[L.moth(0).rgba, L.moth(1).rgba]]
     out["left"] = [[L.left_things(k).rgba for k in range(3)]]
+    out["pool"] = [[L.pool()]]
+    # The strip's pictures, a row for each of its cells.
+    none = np.zeros((24, 24, 4), np.uint8)
+    hung = [none] + [_hung_icon(r[0]) for r in out["hung"]]
+    icons = [[L.small(a) for a, _ in feet], [L.small(r[1]) for r in plain], [_dye(L.drop().rgba, c)[0] for _, c, _ in GLASSES], hung, [L.page().rgba]]
+    most = max(len(r) for r in icons)
+    out["icons"] = [r + [none] * (most - len(r)) for r in icons]
     for name, rows in out.items():
         Image.fromarray(_sheet(rows), "RGBA").save(os.path.join(d, f"{name}.png"))
     meta = {
         "feet": [{"key": k, "top": top - L.FOOT_H} for (k, _), (_, top) in zip(L.FEET, feet)],
         "heads": [k for k, _ in L.HEADS],
+        "flames": [_flame(L.roomy(fn(0))) for _, fn in L.HEADS],
         "glasses": [{"key": k, "light": list(c)} for k, _, c in GLASSES],
         "hung": [k for k, _ in L.HUNG],
         "hooks": list(L.HOOKS),
