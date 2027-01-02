@@ -37,6 +37,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **Every melee weapon moves its own way**: the hammer comes down from overhead with the whole body, the spear thrusts, the dagger jabs, the axe chops, the long blade sweeps with both hands, the staff whirls, the scythe is set down far out and pulled home, the short blade cuts clean. Combos have a second swing and a last blow with more weight, upwards, downwards and in the air too, and friends see them. They strike as fast and as far as before.
 - **The foes have come alive**: they turn, start when they see you, settle after a blow, reel away from the side you strike from, and look about them when nothing happens. The Shellgrub coils under its stone and rocks to a halt, the Gloam Moth wipes its eye and sees stars after a dive, the Bloomspitter pumps its throat full, the Stonehorn shakes the rubble out of its back, the Driplurk pulls itself home on its thread. Each dies in a way of its own. Warnings are as long as ever, only easier to read.
 - Branches and roots in front of the picture make way for a foe's "!", too, not only for its body.
+- **A menu holds the world still**: alone, tides, turning weight and moving light wait too while the game is paused, and no ledge is gone when you go on.
 
 ## 0.5.2
 
