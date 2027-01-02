@@ -87,6 +87,51 @@ pub fn behind(place: usize) -> f32 {
     50.0 + 11.0 * at as f32 - 2.5 * (row % 4) as f32
 }
 
+/// How often something is asked for that doesn't come about: then we have gone on, and don't want it any more.
+const ASKS: u8 = 3;
+
+/// Something we asked the zone for.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ask {
+    pub act: coop_sim::haul::run::Act,
+    pub arg: u32,
+    every: f32,
+    t: f32,
+    times: u8,
+}
+
+/// What becomes of it now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Asks {
+    Waits,
+    Again,
+    GivesUp,
+}
+
+impl Ask {
+    pub fn new(act: coop_sim::haul::run::Act, arg: u32, every: f32) -> Self {
+        Self {
+            act,
+            arg,
+            every,
+            t: every,
+            times: 1,
+        }
+    }
+
+    pub fn tick(&mut self, dt: f32) -> Asks {
+        self.t -= dt;
+        if self.t > 0.0 {
+            return Asks::Waits;
+        }
+        if self.times >= ASKS {
+            return Asks::GivesUp;
+        }
+        (self.t, self.times) = (self.every, self.times + 1);
+        Asks::Again
+    }
+}
+
 /// The title that comes with the first of them.
 pub const TITLE: &str = "lamp_carter";
 pub const DYE: &str = "lamp_oil";
@@ -336,6 +381,14 @@ mod tests {
         );
         let set: BTreeSet<i32> = all.iter().map(|d| (d * 10.0) as i32).collect();
         assert_eq!(set.len(), all.len(), "two in one place");
+    }
+
+    #[test]
+    fn what_does_not_come_about_is_not_asked_for_for_ever() {
+        let mut a = Ask::new(coop_sim::haul::run::Act::Take, 3, 1.2);
+        let got: Vec<Asks> = (0..100).map(|_| a.tick(0.1)).collect();
+        assert_eq!(got.iter().filter(|g| **g == Asks::Again).count(), 2);
+        assert_eq!(got.last(), Some(&Asks::GivesUp));
     }
 
     #[test]

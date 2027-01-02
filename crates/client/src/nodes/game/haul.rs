@@ -19,7 +19,7 @@ use godot::prelude::*;
 use super::travel::{Arrival, MenuOpt};
 use super::{Game, Session};
 use crate::logic::audio::ev;
-use crate::logic::haul::{Notes, behind};
+use crate::logic::haul::{Ask, Asks, Notes, behind};
 use crate::logic::interact::{Candidate, Source};
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
@@ -80,7 +80,7 @@ pub(super) struct HaulSession {
     off: f32,
     pub hold: Option<Hold>,
     hold_t: f32,
-    pending: Option<(Act, u32, f32)>,
+    pending: Option<Ask>,
     /// How much of our wick is left (s).
     pub wick: f32,
     bite_t: f32,
@@ -360,10 +360,14 @@ impl Game {
     // ---- Asking ------------------------------------------------------------------------------------------------------
 
     pub(super) fn haul_request(&mut self, s: &mut Session, act: Act, arg: u32) {
-        let pos = s.player.bind().feet().arr();
         if !matches!(act, Act::Push | Act::Turn | Act::Rest) {
-            s.haul.pending = Some((act, arg, RETRY));
+            s.haul.pending = Some(Ask::new(act, arg, RETRY));
         }
+        self.haul_says(s, act, arg);
+    }
+
+    fn haul_says(&mut self, s: &mut Session, act: Act, arg: u32) {
+        let pos = s.player.bind().feet().arr();
         let act = act as u8;
         s.send(ClientMsg::Event(GameEvent::HaulAct { act, arg, pos }));
         self.zone_settles(s);
@@ -388,15 +392,18 @@ impl Game {
     }
 
     fn haul_retries(&mut self, s: &mut Session, dt: f32) {
-        let Some((act, arg, t)) = &mut s.haul.pending else {
+        let Some(mut ask) = s.haul.pending.take() else {
             return;
         };
-        *t -= dt;
-        let (act, arg, due) = (*act, *arg, *t <= 0.0);
-        if Self::haul_answered(s, act, arg) {
-            s.haul.pending = None;
-        } else if due {
-            self.haul_request(s, act, arg);
+        if Self::haul_answered(s, ask.act, ask.arg) {
+            return;
+        }
+        let now = ask.tick(dt);
+        if now != Asks::GivesUp {
+            s.haul.pending = Some(ask);
+        }
+        if now == Asks::Again {
+            self.haul_says(s, ask.act, ask.arg);
         }
     }
 
