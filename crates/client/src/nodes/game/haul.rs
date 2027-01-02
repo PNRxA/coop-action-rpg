@@ -294,6 +294,14 @@ impl Game {
         self.haul_go_back(s);
     }
 
+    /// Where whoever leaves the road comes out: where they came from.
+    pub(super) fn haul_leads_to(s: &Session) -> String {
+        let from = s.haul.from.as_ref().filter(|f| f.0 != hl::GATE);
+        from.map_or("Hob Tallow".to_owned(), |f| {
+            super::travel::zone_label(s, &f.0)
+        })
+    }
+
     pub(super) fn haul_go_back(&mut self, s: &mut Session) {
         if s.haul.load_of(s.me()).is_some() {
             self.haul_request(s, Act::Drop, 0);
@@ -529,7 +537,8 @@ impl Game {
                 MenuOpt::Haul(Pick::Results),
             ));
         }
-        opts.push(("Back to Hob Tallow".to_owned(), MenuOpt::Haul(Pick::Leave)));
+        let back = format!("Back to {}", Self::haul_leads_to(s));
+        opts.push((back, MenuOpt::Haul(Pick::Leave)));
         self.show_list_menu(s, hl::NAME, opts, 0);
     }
 
@@ -541,17 +550,17 @@ impl Game {
             return;
         };
         let one = |n: usize, at: V2, reach: f32| Candidate::new(Source::Haul, n, at, reach);
-        let over = h.stage().over();
-        if over {
-            out.push(one(CART, cart, 48.0));
-            return;
-        }
+        // (When it is over, too: somebody may be down there yet.)
         if h.s.lift > UP_THERE
             && let Some(c) = r.chain().filter(|c| (c.y - feet.y).abs() < 30.0)
             // (Not for those who stand on her deck: they want the winches.)
             && r.cage(&h.s).is_some_and(|deck| feet.y > deck.y + 14.0)
         {
             out.push(one(CHAIN, c, 60.0));
+            return;
+        }
+        if h.stage().over() {
+            out.push(one(CART, cart, 48.0));
             return;
         }
         if let Some(load) = h.load_of(s.me()) {
@@ -822,7 +831,10 @@ impl Game {
             let dmg = (dmg..dmg * 40).find(|d| worn.damage_taken(*d) >= dmg);
             let dmg = dmg.unwrap_or_default();
             s.combat.hurt_cause = "the_dark";
+            // (It is no fight: who is stuck in the dark may still ask for the way back to the cart.)
+            let fought = s.combat.last_fight_t;
             self.combat_damage_player_knock(s, dmg, feet.x, None, 0.0);
+            s.combat.last_fight_t = fought;
         }
     }
 
@@ -861,6 +873,12 @@ impl Game {
         s.combat.camera.bind_mut().snap(at);
         s.combat.fx.bind_mut().sparkle(at);
         godot_print!("[haul] stuck: back to the cart");
+    }
+
+    /// We stand at the cart already, as far as "I'm stuck" goes.
+    pub(super) fn haul_at_cart(s: &Session) -> bool {
+        let off = Self::haul_beside(s) - s.player.bind().feet();
+        off.length() <= crate::logic::stuck::AT_REST_POINT
     }
 
     /// Where one stands at the cart.
@@ -1317,7 +1335,7 @@ impl Game {
                 let want = hl::hoist_hands(n);
                 format!("Turn the cage's winches ({want} wanted), and keep her lit")
             }
-            What::Hoist if near => "The Long Hoist: fill her lamp first".to_owned(),
+            What::Hoist if near && h.oil < 85.0 => "The Long Hoist: fill her lamp first".to_owned(),
             What::End if near => "Nearly there".to_owned(),
             _ => "Push, fetch oil, keep them off her".to_owned(),
         }

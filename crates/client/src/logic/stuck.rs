@@ -22,6 +22,8 @@ pub enum Place {
     Lodging,
     /// The Dead Mile.
     Road,
+    /// The same, beside the cart.
+    Cart,
 }
 
 /// What the player is doing.
@@ -54,6 +56,8 @@ pub enum Way {
     ClimbOut,
     /// Beside the lamp cart: nobody gives a journey up for a ledge.
     ToCart,
+    /// Whoever stands there already wants to go: back to Hob.
+    LeaveRoad,
 }
 
 /// Where "I'm stuck" takes the player now, or the reason shown instead.
@@ -83,6 +87,7 @@ pub fn way_out(s: &Situation) -> Result<Way, &'static str> {
         (Place::Trial, _) => Way::LeaveTrial,
         (Place::Sounding, _) => Way::ClimbOut,
         (Place::Road, _) => Way::ToCart,
+        (Place::Cart, _) => Way::LeaveRoad,
         (_, Some((zone, at))) if zone != s.zone || (at - s.feet).length() > AT_REST_POINT => {
             Way::RestPoint(zone.to_owned(), at)
         }
@@ -148,6 +153,7 @@ mod tests {
         assert_eq!(at(Place::Trial), Ok(Way::LeaveTrial));
         assert_eq!(at(Place::Sounding), Ok(Way::ClimbOut));
         assert_eq!(at(Place::Road), Ok(Way::ToCart));
+        assert_eq!(at(Place::Cart), Ok(Way::LeaveRoad));
         assert!(at(Place::Lodging).is_err());
     }
 
