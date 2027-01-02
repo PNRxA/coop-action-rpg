@@ -81,6 +81,12 @@ impl Notes {
     }
 }
 
+/// How far behind her whoever pushes as number `place` walks (px): in rows of four, or the last of many would be out of her reach.
+pub fn behind(place: usize) -> f32 {
+    let (row, at) = (place / 4, place % 4);
+    50.0 + 11.0 * at as f32 - 2.5 * (row % 4) as f32
+}
+
 /// The title that comes with the first of them.
 pub const TITLE: &str = "lamp_carter";
 pub const DYE: &str = "lamp_oil";
@@ -318,6 +324,18 @@ mod tests {
         }
         let mut notes = Notes::default();
         assert!((0..9000).all(|_| notes.tick(0.1, false, 1, true).is_none()));
+    }
+
+    #[test]
+    fn everybody_who_pushes_is_within_her_reach() {
+        use coop_sim::haul::run::PUSH_REACH;
+        let all: Vec<f32> = (0..16).map(behind).collect();
+        assert!(
+            all.iter().all(|d| (40.0..PUSH_REACH + 20.0).contains(d)),
+            "{all:?}"
+        );
+        let set: BTreeSet<i32> = all.iter().map(|d| (d * 10.0) as i32).collect();
+        assert_eq!(set.len(), all.len(), "two in one place");
     }
 
     #[test]

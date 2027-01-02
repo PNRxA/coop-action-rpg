@@ -19,7 +19,7 @@ use godot::prelude::*;
 use super::travel::{Arrival, MenuOpt};
 use super::{Game, Session};
 use crate::logic::audio::ev;
-use crate::logic::haul::Notes;
+use crate::logic::haul::{Notes, behind};
 use crate::logic::interact::{Candidate, Source};
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
@@ -35,9 +35,6 @@ const UP_AGAIN: f32 = 6.0;
 const NEWS: f32 = 40.0;
 /// The speed of somebody who runs (px/s), to walk as fast as she rolls.
 const RUN: f32 = 105.0;
-/// Behind her: where the first shoulder is, and how far apart the others.
-const BEHIND: f32 = 50.0;
-const APART: f32 = 11.0;
 
 /// Things to use, by their number in the arbiter (each from its own hundred on).
 const CART: usize = 0;
@@ -665,7 +662,7 @@ impl Game {
                 self.haul_holds(s, None);
             } else if let (Hold::Cart, Some(cart)) = (hold, s.haul.cart()) {
                 // We walk along behind her.
-                let at = cart.x - BEHIND - APART * Self::haul_place(s) as f32;
+                let at = cart.x - behind(Self::haul_place(s));
                 let off = at - s.player.bind().feet().x;
                 let x = (s.haul.s.v + off * 5.0) / RUN;
                 return MoveInput {
