@@ -44,6 +44,26 @@ mod tests {
         assert!(told >= 3, "{told}");
     }
 
+    /// Nobody is struck while they still fall into a zone: no foe that is awake notices the place where
+    /// they land.
+    #[test]
+    fn no_foe_waits_where_one_falls_in() {
+        use crate::logic::zone::Side;
+        let mut bad = Vec::new();
+        for z in crate::logic::barriers::world().zones.values() {
+            for e in z.exits.iter().filter(|e| e.side == Side::Top) {
+                for (k, at) in z.enemy_spawns() {
+                    let def = crate::logic::enemy_ai::catalog().by_name(&k).unwrap();
+                    let d = at - e.arrival;
+                    if d.x.abs() < def.aggro && d.y.abs() < 100.0 {
+                        bad.push(format!("{} from {}: {k} {d:?}", z.id, e.target_zone));
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
+    }
+
     /// An updraft ends where the rock begins: it would come out of the floor above.
     #[test]
     fn no_updraft_blows_through_rock() {
