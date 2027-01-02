@@ -9,15 +9,12 @@ use super::ZoneSim;
 use crate::daylight::{Daylight, Lamp, LampState, is_lamp};
 use coop_protocol::GameEvent;
 
-/// Blows on a cap closer together than this are one (s): a blade is in it for several ticks.
-const BLOW_GAP: f32 = 0.1;
-
 /// The zone's lights and what was said of its lamps.
 #[derive(Default)]
 pub struct Lights {
     pub(super) day: Daylight,
-    /// How each lamp was told to stand, and the seconds until a blow counts on it again.
-    told: Vec<(Told, f32)>,
+    /// How each lamp was told to stand.
+    told: Vec<Told>,
 }
 
 /// What of a lamp's state is news. (Not every tenth of a second.)
@@ -60,7 +57,7 @@ impl ZoneSim {
                 let l = &mut self.lights.day.lamps_mut()[i];
                 l.hears(*word);
                 // (They have it already. That nobody holds it any more they don't.)
-                self.lights.told[i].0 = told(l);
+                self.lights.told[i] = told(l);
                 l.goes_on();
             }
         }
@@ -90,9 +87,7 @@ impl ZoneSim {
         for i in 0..self.lights.told.len() {
             let l = &self.lights.day.lamps()[i];
             let now = told(l);
-            let t = &mut self.lights.told[i];
-            t.1 = (t.1 - dt).max(0.0);
-            if std::mem::replace(&mut t.0, now) == now {
+            if std::mem::replace(&mut self.lights.told[i], now) == now {
                 continue;
             }
             let (id, state) = (l.id.clone(), l.word());
@@ -116,16 +111,13 @@ impl ZoneSim {
         }
     }
 
-    /// A player struck lamp `id`. `false`: there is no such lamp.
+    /// A player struck lamp `id`. `false`: there is no such lamp. (Their game says each blow once; over a bad
+    /// connection several come in the same moment, and every one counts.)
     pub(super) fn lamp_struck(&mut self, id: &str) -> bool {
         let Some(i) = self.lights.day.lamp(id) else {
             return false;
         };
-        let wait = &mut self.lights.told[i].1;
-        if *wait <= 0.0 {
-            *wait = BLOW_GAP;
-            self.lights.day.lamps_mut()[i].strike();
-        }
+        self.lights.day.lamps_mut()[i].strike();
         true
     }
 }

@@ -45,6 +45,9 @@ const FADES: f32 = 0.3;
 /// Tiles of light for each mote.
 const TILES_PER_MOTE: f32 = 3.2;
 const MOST_MOTES: f32 = 60.0;
+/// A struck lamp wobbles for so long (s), and blows on it closer together than the second number are one.
+const WOBBLES: f32 = 0.3;
+const BLOW_GAP: f32 = 0.1;
 /// Seconds between two warnings that a light is going.
 const QUIET: f32 = 1.2;
 
@@ -658,8 +661,8 @@ impl DaylightBody {
                 }
             }
             let hit = l.capped() && blows.breaks(&l.head());
-            if hit && !n.struck {
-                n.wobble = 0.3;
+            if hit && !n.struck && n.wobble <= WOBBLES - BLOW_GAP {
+                n.wobble = WOBBLES;
                 each(Turn::Struck(i), l.at - V2::new(0.0, 26.0));
             }
             n.struck = hit;

@@ -152,8 +152,6 @@ fn a_cap_is_told_and_blows_take_it_off() {
     z.lamp_cap(0, 14.0, 3);
     assert_eq!(words(&plays(&mut z, 1.0)), [213]);
     let blow = GameEvent::HazardTriggered { id: LAMP.into() };
-    // (Twice in one moment is one blow.)
-    z.hears(PlayerId(1), &blow);
     z.hears(PlayerId(1), &blow);
     assert_eq!(words(&plays(&mut z, 0.5)), [212]);
     z.hears(PlayerId(1), &blow);
@@ -221,4 +219,54 @@ fn lights_cost_next_to_nothing() {
     let each = start.elapsed().as_secs_f64() * 1e6 / 6000.0;
     println!("{each:.1} us a tick, {firm}");
     assert!(each < 200.0, "{each:.1} us a tick");
+}
+
+/// A bad connection hands over in one moment what was struck one after another.
+#[test]
+fn blows_that_come_late_and_together_all_count() {
+    let mut z = make(From::Fresh, 0.0);
+    party(&mut z, 2);
+    plays(&mut z, 0.5);
+    z.lamp_cap(0, 14.0, 3);
+    plays(&mut z, 0.1);
+    let blow = GameEvent::HazardTriggered { id: LAMP.into() };
+    for _ in 0..3 {
+        z.hears(PlayerId(1), &blow);
+    }
+    plays(&mut z, 0.1);
+    assert_eq!(lamp(&z), LampState::Cold);
+    // And two who strike at once strike twice.
+    z.lamp_cap(0, 14.0, 2);
+    plays(&mut z, 0.1);
+    z.hears(PlayerId(1), &blow);
+    z.hears(PlayerId(2), &blow);
+    plays(&mut z, 0.1);
+    assert_eq!(lamp(&z), LampState::Cold);
+}
+
+/// One lamp is always left: a helper's cone may come down while the boss reaches for another.
+#[test]
+fn the_caretaker_never_caps_the_last_lamp() {
+    let mut z = fresh("last_shutter", 0, 0, None);
+    party(&mut z, 1);
+    let at = z.daylight().lamps()[1].at;
+    stands(&mut z, 1, at);
+    for _ in 0..40 {
+        plays(&mut z, 0.25);
+        if let Some((_, f)) = (z.foes.iter()).find(|(_, f)| crate::enemy_ai::keeper::is(&f.brain))
+            && f.brain.fight_active()
+        {
+            break;
+        }
+    }
+    let mut foes = z.foes.iter();
+    let boss = foes.find(|(_, f)| crate::enemy_ai::keeper::is(&f.brain));
+    let (id, f) = boss.unwrap();
+    assert!(f.brain.fight_active());
+    let id = *id;
+    z.lamp_cap(0, 14.0, 3);
+    z.lamp_cap(1, 14.0, 1);
+    assert!(!z.may_be_capped(id, 2));
+    z.lamp_uncap(1);
+    assert!(z.may_be_capped(id, 2));
 }
