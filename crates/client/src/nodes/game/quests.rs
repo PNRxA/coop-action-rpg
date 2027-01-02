@@ -134,6 +134,8 @@ struct Talk {
     speaker: String,
     /// A station screen to open when the dialogue ends.
     open: Option<OpenScreen>,
+    /// The rest of a talk that has counted (`QuestSession::rest`).
+    counted: bool,
     age: f32,
     voice: String,
     bot_t: f32,
@@ -161,6 +163,8 @@ pub(super) struct QuestSession {
     pub(super) arrived: Vec<&'static str>,
     npcs: Vec<NpcView>,
     talk: Option<Talk>,
+    /// What is left of a talk while Wick's rack, asked for in its middle, is open.
+    rest: Option<Run>,
     pub(super) hud: QuestHud,
     layer: Gd<CanvasLayer>,
     /// Interaction hint when next to an NPC.
@@ -194,6 +198,7 @@ impl QuestSession {
             arrived: Vec::new(),
             npcs: Vec::new(),
             talk: None,
+            rest: None,
             hud: QuestHud::new(layer),
             layer: layer.clone(),
             prompt: None,
@@ -875,6 +880,7 @@ impl Game {
         s.quests.sound_t = (s.quests.sound_t - dt).max(0.0);
         self.quest_test_tick(s, dt);
         self.quests_npcs(s, dt);
+        self.quests_say_rest(s);
         if s.quests.talk.is_some() {
             self.quests_dialogue_tick(s, dt);
         }
@@ -1122,27 +1128,52 @@ impl Game {
         let Some((run, fx)) = Run::start(cat, &id) else {
             return false;
         };
+        s.quests.rest = None;
         godot_print!("[dialogue] {npc}: {id}");
+        self.quests_open_box(s, run, false);
+        for e in fx {
+            self.quests_effect(s, &e);
+        }
+        self.quests_show_line(s);
+        true
+    }
+
+    /// What Wick still had to say when we asked for the rack, now that it is closed.
+    fn quests_say_rest(&mut self, s: &mut Session) {
+        if s.quests.talk.is_some() || self.station_is_open() {
+            return;
+        }
+        let Some(run) = s.quests.rest.take() else {
+            return;
+        };
+        // (Gone from there meanwhile, or down.)
+        if s.quests.npc_pos(&run.npc).is_none() || !s.combat.vitals.is_alive() {
+            return;
+        }
+        godot_print!("[dialogue] {}: {} goes on", run.npc, run.id);
+        self.quests_open_box(s, run, true);
+        self.quests_show_line(s);
+    }
+
+    /// `counted`: this talk has counted already.
+    fn quests_open_box(&mut self, s: &mut Session, run: Run, counted: bool) {
+        let npc = run.npc.clone();
         let ui = DialogueBox::new(&mut s.quests.layer);
-        let voice = cat.npc(npc).map_or("mid".to_owned(), |d| d.voice.clone());
+        let voice = (quests().npc(&npc)).map_or("mid".to_owned(), |d| d.voice.clone());
         s.quests.talk = Some(Talk {
             run,
             ui,
             choices: Vec::new(),
             sel: 0,
-            speaker: npc.to_owned(),
+            speaker: npc,
             open: None,
+            counted,
             age: 0.0,
             voice,
             bot_t: 0.0,
         });
         s.send(ClientMsg::Event(GameEvent::Talking { active: true }));
         audio::play("dialogue_open");
-        for e in fx {
-            self.quests_effect(s, &e);
-        }
-        self.quests_show_line(s);
-        true
     }
 
     /// A hub station was used: its keeper's dialogue (the station opens from a choice).
@@ -1316,6 +1347,12 @@ impl Game {
         }
         if moved.ended {
             self.quests_end_dialogue(s, true);
+        } else if dialogue::shown_first(&moved) {
+            // The talk counts from here on, as it did at its end: the rack gives nothing before the
+            // first quest is handed in. What is left of it follows once the rack is closed.
+            let rest = s.quests.talk.as_ref().map(|t| t.run.clone());
+            self.quests_end_dialogue(s, true);
+            s.quests.rest = rest;
         } else {
             self.quests_show_line(s);
         }
@@ -1335,7 +1372,7 @@ impl Game {
             t.run.id,
             if finished { "finished" } else { "left" }
         );
-        if finished {
+        if finished && !t.counted {
             s.quests.push(QuestEvent::Talk {
                 npc: npc.clone(),
                 dialogue: t.run.id.clone(),

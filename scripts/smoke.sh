@@ -47,7 +47,7 @@ ui-audit|600|core|every solo screen (front end, menus, stations, map, pause, HUD
 pad|120|core|gamepad only: title -> solo, Wick's dialogue (A next, B leave), Start pause, B back, LB menu
 rpg|360|core|RPG layer self-test (loot, equipment, inventory, saves)
 econ|360|core|merchant, forge, stash, bounties, compendium, save/reload
-bag-keys|180|core|three hundred stacks in the bag and as many in the stash, with real keys and the mouse: filter and orders both ways, Home, End and page steps, dropped and picked up again beyond the old 32 slots, the wheel, taken from the stash; the choice is kept; nothing is lost
+bag-keys|180|core|three hundred stacks in the bag and as many in the stash, with real keys and the mouse: filter and orders both ways, Home, End and page steps, Destroy asks first, the wheel, taken from the stash; the choice is kept; nothing is lost
 bag-pad|120|core|the same pages with the gamepad alone: filter, orders, page steps, stored and, newest first, taken back
 bag-many|120||five thousand stacks each: bag and stash open, scroll, sort, store, pick up and save, how long each takes; an older save's stack that waited for room arrives
 bounty-board|240||the notice board with real keys: hunts only for foes of places this character has been (a new one, one after the first road, one who has seen everything); online two characters with different boards
@@ -110,6 +110,7 @@ rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, afte
 second-look|90|core|small things that left a player guessing, with real keys: an empty ability slot says so, PgUp / PgDn turn the tabs of the dressing room and of a shop with a row picked, gear under a look of the wardrobe says why it is not seen, a filter kept from last time what it hides, and the word of a fall is not under the box of a world event
 reward-no-kill|60|core|an event pays while a foe stands unhurt beside the player: nothing is entered as beaten, in the feed or in the account
 fallen-coins|90|core|what a death costs: coins fall, are still there after the way back from the rest point in another zone and after a restart of the game, and come back in full, once
+loot-along|180|core|loot left lying goes into the bag when one leaves the area, once and with one line: a boss's spoils by travel, then after a restart; with a death, whose coins stay where they fell; when the game is closed; when the server was lost in between; nobody gets a friend's
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
 photo|300|core|photo mode alone with the keyboard: refused over the map; from the pause menu and by its key every row, the camera, two photos of the exact size and crisp; foes and clock stand still, and everything is as before afterwards
 photo-pad|300||photo mode with only a gamepad, then with only the mouse: rows, sticks, zoom, the page away and back, a photo each, one press leaves
@@ -309,7 +310,7 @@ magic-censer|120||solo bot with a censer: coals smoulder where they land and bit
 magic-gate|180||real keys: wisp, needle and coal pull no lever, stop at a closed gate and pass once it is open; a needle stops at a sealed boss gate; a wisp kept out too long gutters the lamp
 magic-coop|300|core|a censer and a blade in one zone: both screens agree on every hit and kill, the caster's coals are seen and ended on the other one, the blade strikes out lights the caster limned
 companion-quest|150|core|companions: a character that did the first quest hears of the candle ends from Odile (real dialogue), follows the wax along the Mossgate Walk, the wickling comes along at once and home to Odile; account and character are saved with it, after a restart it is out
-companion-travel|150|core|a companion is beside its owner after walking through a zone's exit, after waypoint travel both ways and after a respawn; asleep while its owner rests at the shrine; Up pets it when nothing else is in reach
+companion-travel|150|core|a companion is beside its owner after walking through a zone's exit, after waypoint travel both ways and after a respawn; asleep while its owner rests at the shrine; Up pets it when nothing else is in reach, the prompt for it shows only after it was called
 companion-coop|180||two clients see each other's companion with name, colour, accessory and bond; a new name and colour arrive live; a late joiner sees both as they are now; petting and calling reach the others
 companion-fetch|150||two clients with a fetcher each and drops of their own lying among the other's, out of the magnet's reach: each gets exactly its own coins, once, and what lies too far for one stays there
 companion-pilot|180||the human-like pilot sweeps Rootwound with a fetcher out as without one: foes fall, it never gets stuck, its companion never takes an Up press or a prompt from the zone, no errors
@@ -882,12 +883,11 @@ in_order() {
 
 stage_bag-keys() {
   bag_pages bag-keys bag_keys.txt
-  local L="$D/bag-keys.log" name
+  local L="$D/bag-keys.log"
   in_order "$L" "Show: Weapons, shows" "Show: Armour, shows" "Show: Weapons, shows" "Show: All, shows 300 of 300" \
-    "[ui] Bag: highest level first" "[ui] Bag: lowest level first" "focus | Empty slot" "[ui] Dropped " "[loot] picked up " \
+    "[ui] Bag: highest level first" "[ui] Bag: lowest level first" "focus | Empty slot" "'Really destroy?'" \
     "[ui] station opened: Stash" "Newest, newest first" "[ui] Stash: Took " "[ui] station closed: Stash"
-  name="$(grep -o "\[ui\] Dropped .*" "$L" | cut -d' ' -f3- | sed 's/\. .*//')"
-  grep -qF "[loot] picked up $name" "$L" || fail "$name did not come back into the bag"
+  ! grep -q "\[ui\] Destroyed\|\[ui\] Dropped" "$L" || fail "a thing went without a second press"
   sed -n '/the wheel leaves the row in focus/,$p' "$L" | grep "\[input\] focus: " | grep -qv "focus: none" || fail "after the wheel nothing had the focus"
   # What was put there at the start, and what the character had.
   [ "$(goods_of bag-keys | cut -d' ' -f1)" -ge 599 ] || fail "things are gone: $(goods_of bag-keys)"
@@ -6008,6 +6008,64 @@ stage_rest-moment() {
   no_errors "$L" || fail "errors in the log"
 }
 
+goods_in_bag() { python3 - "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1" <<'PY'
+import glob, json, sys
+c = json.load(open(glob.glob(sys.argv[1] + "/*.json")[0]))["character"]
+print(c["coins"], sum(i.get("count", 1) for i in c["bag"] if i), sum(f["coins"] for f in c.get("fallen", [])))
+PY
+}
+stage_loot-along() {
+  local L="$D/boss.log" n had got A B
+  local BOSS="god; kill all; wait 0.2"
+  brought() { grep -oE "^\[loot\] Brought along: .*" "$1"; }
+  items_of() { brought "$1" | grep -oE "[0-9]+ items?" | grep -oE "[0-9]+" | paste -sd+ | bc; }
+  # A new character, closed at once: what it has without any of this.
+  gd --quit-after 900 -- --solo --zone=hub --profile=loot-along --console="wait 1; quit" >"$D/start.log" 2>&1
+  had=$(goods_in_bag loot-along)
+  # A boss falls out of the magnet's reach, and we are off before anything comes.
+  gd --quit-after 2400 -- --solo --zone=shardcrown_arena --profile=loot-along \
+    --console="wait 2; $BOSS; tp hub; wait 2; quit" >"$L" 2>&1
+  grep -q "^\[boss\] victory over colossus" "$L" || fail "the boss did not fall"
+  [ "$(brought "$L" | wc -l)" = 1 ] || fail "not one line: $(brought "$L")"
+  n=$(items_of "$L"); [ "${n:-0}" -ge 1 ] || fail "nothing came along"
+  got=$(goods_in_bag loot-along)
+  n=$((n + $(echo "$had" | cut -d' ' -f2) + $(grep -c "^\[loot\] picked up" "$L")))
+  [ "$(echo "$got" | cut -d' ' -f2)" = "$n" ] || fail "in the bag: $got, expected $n things (had $had)"
+  # Once: after a restart, back where it lay, and away again.
+  gd --quit-after 2400 -- --solo --zone=hub --profile=loot-along --console="wait 1; god; tp shardcrown_approach; wait 1; tp hub; wait 1; quit" >"$D/again.log" 2>&1
+  [ -z "$(brought "$D/again.log")" ] || fail "came along again: $(brought "$D/again.log")"
+  [ "$(goods_in_bag loot-along)" = "$got" ] || fail "after a restart: $(goods_in_bag loot-along), before: $got"
+  # A death that ends in another area: 30 coins lay there, 100 fell. Only the 30 come along.
+  gd --quit-after 3600 -- --solo --zone=hub --profile=loot-death \
+    --console="wait 1; coins 1000; shrine hub; rest; wait 1; tp mossgate_walk; goto 1000 336; drop_coins 30 300; spawn shellgrub 3 elite here; wait 12; quit" >"$D/death.log" 2>&1
+  grep -q "^\[zone\] entered hub from mossgate_walk" "$D/death.log" || fail "the rest point was not in the hub"
+  [ "$(brought "$D/death.log" | grep -oE "[0-9]+ coins \(")" = "30 coins (" ] || fail "after a death: $(brought "$D/death.log")"
+  echo "$(goods_in_bag loot-death)" | grep -qE "^930 [0-9]+ 100$" || fail "after a death: $(goods_in_bag loot-death)"
+  # The game is closed with something on the floor; the next start has it, and no second time.
+  for n in 1 2; do
+    gd --quit-after 1200 -- --solo --zone=hub --profile=loot-quit --console="$([ "$n" = 1 ] && echo "wait 1; coins 100; drop_coins 30 300; wait 0.5; quit" || echo "wait 2; quit")" >"$D/quit$n.log" 2>&1
+    goods_in_bag loot-quit | grep -q "^130 " || fail "start $n: $(goods_in_bag loot-quit)"
+  done
+  # Two in one zone with coins on the floor each; the server goes, then both leave.
+  start_server --allow-dev
+  for n in "A 30" "B 50"; do
+    set -- $n
+    gd --quit-after 60000 -- --connect="$URL" --world=along --name="Loot$1" --profile="loot-$1" --zone=hub --go="$D/go" \
+      --console="waitfor welcome 60; waitfor friend 60; coins 100; drop_coins $2 300; wait 1; echo LAID; waitfor go 120; tp mossgate_walk; wait 1; quit" >"$D/$1.log" 2>&1 &
+    [ "$1" = A ] && A=$! || B=$!
+  done
+  for n in A B; do wait_log "$D/$n.log" "^\[dev\] LAID" || fail "$n laid nothing down"; done
+  stop_client "$SERVER_PID"
+  for n in A B; do wait_log "$D/$n.log" "\[net\] disconnected" || fail "$n did not lose the server"; done
+  touch "$D/go"
+  wait "$A" "$B"
+  for n in "A 130" "B 150"; do
+    set -- $n
+    [ "$(brought "$D/$1.log" | wc -l)" = 1 ] || fail "$1: $(brought "$D/$1.log")"
+    goods_in_bag "loot-$1" | grep -q "^$2 " || fail "$1 has $(goods_in_bag "loot-$1") coins, things, fallen; not $2"
+  done
+  for n in start boss again death quit1 quit2 A B; do no_errors "$D/$n.log" || fail "errors in $n"; done
+}
 stage_second-look() {
   local L="$D/second.log"
   part() { sed -n "/^\[input\] $1\$/,/^\[input\] $2\$/p" "$L"; }
@@ -6313,7 +6371,7 @@ stage_weapon-gift() {
   L="$D/keys.log"
   gd --quit-after 9000 -- "${H[@]}" --profile=gift --console="quest first_light active 3" --input-script="$I/gift.txt" >"$L" 2>&1
   grep -q "\[input\] quit" "$L" || fail "the keyboard script did not finish"
-  sed '/\[input\] left early/q' "$L" | tr '\n' ' ' | grep -q "chose: Show me the rack.*end wick_first_done (left)" || fail "the first talk was not left before its end"
+  sed '/\[input\] left early/q' "$L" | grep -q "end wick_first_done (left)" || fail "the first talk was not left before its end"
   sed '/\[input\] declined/q' "$L" >"$D/declined.part"
   grep -q "\[dialogue\] chose: Let me think" "$D/declined.part" || fail "Wick did not offer, or was not declined"
   grep -q "\[quest\] started moss_and_teeth" "$D/declined.part" || fail "declining held up the next quest"
@@ -6325,6 +6383,13 @@ stage_weapon-gift() {
   ! sed '1,/\[input\] state taken/d' "$L" | grep -q "chose:" || fail "still offered after the choice"
   grep "\[ui-check\]" "$L" | grep -v " 0 issue" && fail "layout issues"
   gift_saved "$XDG_DATA_HOME" "characters_gift/*" 134 134 || fail "item and choice are not both saved"
+  # Asked for, the rack is there at once, and the rest of the talk after it; the quest counts once.
+  gd --quit-after 3000 -- "${H[@]}" --profile=gift-first --console="quest first_light active 3" --input-script="$I/gift_first.txt" >"$D/first.log" 2>&1
+  in_order "$D/first.log" "chose: Show me the rack" "[ui] station opened: Wick's Training Rack" "[input] state rack" \
+    "[ui] station closed: Wick's Training Rack" "[dialogue] wick: wick_first_done goes on" "[dialogue] wick: Take these tonics" "[input] state end"
+  sed '/\[input\] state rack/q' "$D/first.log" | grep -q "Take these tonics" && fail "the tonics came before the rack"
+  [ "$(grep -c "\[quest\] started moss_and_teeth" "$D/first.log")" = 1 ] || fail "the quest was not handed in once"
+  grep "\[ui-check\]" "$D/first.log" | grep -v " 0 issue" && fail "layout issues after the rack"
   # The same character after a restart, with a gamepad: Wick has nothing to choose.
   gd --quit-after 3000 -- "${H[@]}" --profile=gift --input-script="$I/gift_pad.txt" >"$D/again.log" 2>&1
   grep -q "\[dialogue\] wick: wick_moss_hint" "$D/again.log" || fail "the gamepad did not talk to Wick"
@@ -6335,6 +6400,7 @@ stage_weapon-gift() {
   grep -q "\[quest\] tutorial skipped" "$D/skip.log" || fail "the tutorial was not skipped"
   grep -q "^\[gift\] took Training Sling (136) in_hand=true" "$D/skip.log" || fail "a skipper got no sling with the mouse"
   gift_saved "$XDG_DATA_HOME" "characters_gift-skip/*" 136 136 || fail "the skipper's weapon is not saved"
+  in_order "$D/skip.log" "[gift] took Training Sling" "[dialogue] wick: wick_intro goes on" "(finished)"
   # The same for the last of the rack's Magic section, below the fold.
   sed 's/^clickon Training Sling/mouse 150 200\nwheel 12\nwait 0.4\nclickon Training Censer/; s/Training Sling/Training Censer/' "$I/gift_skip.txt" >"$D/gift_magic.txt"
   gd --quit-after 6000 -- "${H[@]}" --profile=gift-magic --input-script="$D/gift_magic.txt" >"$D/magic.log" 2>&1
@@ -6348,7 +6414,7 @@ stage_weapon-gift() {
   grep -q "\[dialogue\] chose: About that training weapon" "$D/old.log" || fail "an old character was offered nothing"
   grep -q "^\[gift\] took Training Maul (113) in_hand=false" "$D/old.log" || fail "an old character got no maul with the gamepad, or lost the weapon in its hand"
   gift_saved "$XDG_DATA_HOME" "characters_gift-old/*" 113 102 || fail "the old character's weapon is not saved"
-  for L in keys again skip magic old; do no_errors "$D/$L.log" || fail "errors in $L"; done
+  for L in keys first again skip magic old; do no_errors "$D/$L.log" || fail "errors in $L"; done
   # Two friends at Wick's: Ann takes hers, Bea's is still there afterwards.
   start_server --allow-dev
   local C=(--connect="$URL" --world=gift --zone=hub --quest-at=22,24 --quest-done=first_light) A B
@@ -8534,6 +8600,8 @@ END
   W=$(sed -n '/\[rest\] sits down/,/\[rest\] done/p' "$L" | grep "^\[companion\] lies down: " | head -1)
   beside "$W" && echo "$W" | grep -q "does=Sleep" || fail "not asleep during the rest: ${W:-it never lay down}"
   grep -q "\[interact\] Companion #0" "$L" && grep -q "^\[companion\] petted" "$L" || fail "Up did not pet it"
+  ! sed '/^\[dev\] CALLED$/q' "$L" | grep -q "^\[companion\] prompt: pet" || fail "asked to be petted though it only stood beside us"
+  sed -n '/^\[dev\] CALLED$/,/respawned/p' "$L" | grep -q "^\[companion\] prompt: pet Pip" || fail "called, and no prompt to pet it"
   W=$(at UP)
   ! echo "$W" | grep -q "does=Sleep" || fail "still asleep once its owner was up: $W"
   grep -q "\[combat\] respawned" "$L" || fail "no respawn"

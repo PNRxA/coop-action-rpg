@@ -21,9 +21,9 @@ pub(super) const POTION_COOLDOWN: f32 = 4.0;
 pub(super) struct Pickup {
     pub(super) body: PickupBody,
     pub(super) drop: Drop,
-    /// Thrown out of the bag on purpose: a fetcher leaves it.
-    pub(super) discarded: bool,
-    /// Coins lost at a death (`Character::fallen`).
+    /// Coins lost at a death: they never come along by themselves.
+    lost: bool,
+    /// They wait where they lie (`Character::fallen`).
     fallen: bool,
     node: Gd<Node2D>,
     look: vis::PickupLook,
@@ -33,6 +33,8 @@ pub(super) struct Pickup {
 pub(super) struct RpgSession {
     pub hud: Hud,
     pub(super) pickups: Vec<Pickup>,
+    /// Loot of this zone that fell out of it at the bottom.
+    below: Vec<Drop>,
     pub potion_cd: f32,
     pub fury: f32,
     fury_pct: i32,
@@ -44,6 +46,7 @@ impl RpgSession {
         Self {
             hud: Hud::new(layer),
             pickups: Vec::new(),
+            below: Vec::new(),
             potion_cd: 0.0,
             fury: 0.0,
             fury_pct: 0,
@@ -60,11 +63,20 @@ impl RpgSession {
         self.clear_pickups();
     }
 
-    /// Removes loot lying in the world (zone change).
     pub fn clear_pickups(&mut self) {
-        for mut p in self.pickups.drain(..) {
+        self.take_left();
+    }
+
+    /// Clears the floor. Returns the loot that lay there, without the coins lost at a death.
+    fn take_left(&mut self) -> Vec<Drop> {
+        let mut left = std::mem::take(&mut self.below);
+        for mut p in std::mem::take(&mut self.pickups) {
             p.node.queue_free();
+            if !p.lost {
+                left.push(p.drop);
+            }
         }
+        left
     }
 }
 
@@ -122,7 +134,7 @@ impl Game {
             s.world_root.add_child(&node);
             s.rpg.pickups.push(Pickup {
                 body: PickupBody::new(start, vel, delay),
-                discarded: false,
+                lost: false,
                 fallen: false,
                 drop,
                 node,
@@ -148,7 +160,7 @@ impl Game {
         for (at, n) in here {
             self.coins_at(s, at, n);
             if let Some(p) = s.rpg.pickups.last_mut() {
-                p.fallen = true;
+                (p.lost, p.fallen) = (true, true);
             }
             godot_print!(
                 "[loot] {n} coins of ours lie in {zone} at {:.0} {:.0}",
@@ -223,24 +235,6 @@ impl Game {
         }
         self.cosmetic_kill_drop(s);
         self.companion_kill_drop(s, kind);
-    }
-
-    /// Drops an item from the bag into the world in front of the player.
-    pub(super) fn drop_in_world(&mut self, s: &mut Session, item: Item) {
-        let feet = s.player.bind().feet();
-        let facing = f32::from(s.player.bind().state().facing);
-        let (mut node, look) = vis::pickup_visual(&Drop::Item(item.clone()));
-        let start = V2::new(feet.x + facing * 6.0, feet.y - 8.0);
-        node.set_position(gv(start));
-        s.world_root.add_child(&node);
-        s.rpg.pickups.push(Pickup {
-            body: PickupBody::new(start, V2::new(facing * 60.0, -120.0), DROPPED_DELAY),
-            discarded: true,
-            fallen: false,
-            drop: Drop::Item(item),
-            node,
-            look,
-        });
     }
 
     /// Loot for a chest opened at `pos` (wired to the zone props' `chest_opened` hook).
@@ -357,11 +351,12 @@ impl Game {
             let pos = s.player.bind().feet();
             self.spawn_drops(s, pos, vec![Drop::Coins(lost)], DROPPED_DELAY);
             let zone = s.zone.zone_id.clone();
-            if !Self::is_room(&zone) {
+            let waits = !Self::is_room(&zone);
+            if waits {
                 self.character.coins_fell(&zone, pos, lost);
-                if let Some(p) = s.rpg.pickups.last_mut() {
-                    p.fallen = true;
-                }
+            }
+            if let Some(p) = s.rpg.pickups.last_mut() {
+                (p.lost, p.fallen) = (true, waits);
             }
             s.rpg.hud.push(
                 &format!("Dropped {} where you fell", econ::coins(lost)),
@@ -369,6 +364,40 @@ impl Game {
             );
         }
         self.save_character_soon();
+    }
+
+    /// We leave the area, whichever way: the loot we left lying comes along into the bag. Returns what to
+    /// say about it. The caller saves. (It was nowhere but on the floor of this session, so if the
+    /// game dies before that save it is gone, and never there twice.)
+    pub(super) fn bring_along(&mut self, s: &mut Session) -> Option<String> {
+        let left = s.rpg.take_left();
+        if left.is_empty() {
+            return None;
+        }
+        let pct = 100 + s.kit.relics.coin_pct.max(0) as u32;
+        let b = crate::logic::pickups::bring_along(&mut self.character, left, pct);
+        for def in &b.kinds {
+            self.account().compendium.see_item(*def);
+        }
+        let x = &crate::logic::skills::skills().xp;
+        let xp = b.coins as f32 / x.coins_per_xp.max(1.0) + x.material * b.materials as f32;
+        s.own_trainer().gleaned(xp);
+        let text = b.text()?;
+        godot_print!(
+            "[loot] {text} (from {}), now {} coins",
+            s.zone.zone_id,
+            self.character.coins
+        );
+        Some(text)
+    }
+
+    /// [`Self::bring_along`] when the session ends: nobody is there to read it any more.
+    pub(super) fn bring_along_at_end(&mut self, s: &mut Session) {
+        if self.bring_along(s).is_some() {
+            for (skill, n) in s.skills.trainer.drain() {
+                self.character.add_skill_xp(&skill, n);
+            }
+        }
     }
 
     /// Lost coins come back as they were lost; everything else is found.
@@ -494,6 +523,9 @@ impl Game {
             }
             if p.body.pos.y > s.level.pixel_size().y + 64.0 {
                 p.node.queue_free();
+                if !p.lost {
+                    s.rpg.below.push(p.drop);
+                }
                 continue;
             }
             p.node.set_position(gv(p.body.pos).round());

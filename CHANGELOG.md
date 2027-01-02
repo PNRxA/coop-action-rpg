@@ -21,7 +21,6 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **"You are down" is never covered**: the box of a world event makes room for the seconds you have left.
 - **Coins you lose when you fall wait for you**: they were gone as soon as you left the zone, and most falls take you to another one. Now they lie where you fell until you fetch them, also tomorrow, and you get back what you lost.
 - **"Bring me" tasks count what you carry**: the line says so when the things are in your bag already, or in your stash. Recipes name what lies in the stash, too.
-- **Dropping a thing** says what becomes of it: your friends can't see it, and it is gone once you leave. Trade to give something away.
 - **Tabs in the dressing room** turn with PgUp / PgDn and LB / RB like everywhere else, and in shops also with a thing picked.
 - **The map marks where a quest wants you**: whom you are to talk to, whom you are to beat and where the boss waits have a diamond now, not only the zones to walk into. For ordinary foes it shows the places you know, for the quest you follow.
 - **The first light over** hangs at Lanternrest's shrine when you are asked to wave at it.
@@ -37,6 +36,12 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **Every melee weapon moves its own way**: the hammer comes down from overhead with the whole body, the spear thrusts, the dagger jabs, the axe chops, the long blade sweeps with both hands, the staff whirls, the scythe is set down far out and pulled home, the short blade cuts clean. Combos have a second swing and a last blow with more weight, upwards, downwards and in the air too, and friends see them. They strike as fast and as far as before.
 - **The foes have come alive**: they turn, start when they see you, settle after a blow, reel away from the side you strike from, and look about them when nothing happens. The Shellgrub coils under its stone and rocks to a halt, the Gloam Moth wipes its eye and sees stars after a dive, the Bloomspitter pumps its throat full, the Stonehorn shakes the rubble out of its back, the Driplurk pulls itself home on its thread. Each dies in a way of its own. Warnings are as long as ever, only easier to read.
 - Branches and roots in front of the picture make way for a foe's "!", too, not only for its body.
+- **Hide weapon and the training rack**: if you chose not to show your weapon, Wick's rack says that you won't see the new one either, and how to show it again.
+- **"Up: pet" shows only when your companion has just come to you**: called, greeting you after a journey, or new. It came up nearly every time you stood still. Petting works whenever it did.
+- **"Show me the rack" shows the rack**: Wick tells you about the tonics afterwards, once you have looked or picked.
+- **The filter of bag, stash and friends' chest starts on "All"** each time you start the game, so nothing new is hidden. While you play it stays as you set it, and the order is still remembered.
+- **No more "Drop" in the bag**: it was the same as "Destroy", only without asking. Destroy still asks, and things you can neither wear nor use open on "Cancel".
+- **Loot you leave lying comes along**: whatever you didn't pick up, a boss's spoils too, goes into your bag when you leave the area, by whichever way, also when you close the game. One line says how much. Coins lost in a fall still wait where you fell.
 
 ## 0.5.2
 
