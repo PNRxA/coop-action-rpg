@@ -155,6 +155,11 @@ pub fn bright(n: usize) -> f32 {
 pub fn foes(n: usize) -> usize {
     by(n, [2.0, 3.0, 5.0, 9.0]).round() as usize + n.saturating_sub(8) / 2
 }
+/// For how many players each foe is made: most of what is more for a party is more of them.
+pub fn grown(players: u8) -> u8 {
+    players.div_ceil(3)
+}
+
 pub fn between_waves(n: usize) -> f32 {
     by(n, [30.0, 26.0, 22.0, 18.0])
 }

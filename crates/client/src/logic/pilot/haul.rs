@@ -79,8 +79,7 @@ pub fn order(r: &RoadView, v: &View, m: &mut Memory) -> Does {
             return Does::Keys(on_the_cage(r, v, m, c));
         }
     }
-    if hoist
-        && r.s.lift > 24.0
+    if r.s.lift > 24.0
         && let (Some(c), Some(foot)) = (r.road.cage(r.s), r.road.chain())
         && v.feet.y > c.y + 18.0
     {
