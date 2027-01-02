@@ -2397,3 +2397,33 @@ fn what_has_to_be_gathered_names_the_level_it_takes() {
     }
     assert!(seen > 10);
 }
+
+/// With the bell-rope and the supper both ready, one talk handed in both, and Marl never said whose chair it was.
+#[test]
+fn two_quests_for_one_person_are_handed_in_one_after_the_other() {
+    let cat = quests();
+    let (mut s, mut w) = (QuestSave::default(), Mock::new());
+    w.items.insert(978, 3);
+    for (id, counts) in [
+        ("bell_ringer", vec![5, 0]),
+        ("the_usual_twice", vec![2, 0, 0]),
+    ] {
+        let p = QuestProgress {
+            step: 0,
+            counts,
+            race_left: None,
+            failed: false,
+        };
+        s.active.insert(id.into(), p);
+    }
+    for (said, left) in [("marl_bell_done", 1), ("marl_supper_done", 0)] {
+        let d = dialogue::pick(cat, &s, "marl", &w).unwrap();
+        assert_eq!(d, said);
+        let talk = QuestEvent::Talk {
+            npc: "marl".into(),
+            dialogue: d,
+        };
+        s.on_event(cat, &talk, &mut w);
+        assert_eq!(s.active.len(), left, "after {said}");
+    }
+}
