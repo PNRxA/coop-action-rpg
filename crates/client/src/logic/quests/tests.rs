@@ -1068,6 +1068,7 @@ fn content_references_exist() {
     };
     let title = |t: &str| crate::logic::compendium::title_name(t).is_some();
     let mut flags_set: BTreeSet<String> = BTreeSet::new();
+    flags_set.insert(crate::logic::haul::LIT.to_owned());
     let steps = cat.quests.values().flat_map(|q| &q.steps);
     for e in steps
         .flat_map(|s| &s.objectives)
@@ -2209,6 +2210,23 @@ fn every_step_that_leads_somewhere_is_on_the_map() {
     );
     q.tracked = Some("the_last_warden".into());
     assert_eq!(zones(&q, &w), ["gale_stair", "windbreak_gallery"]);
+
+    // Ferry brass is pried out of sunken hulls: where one has seen some, then Dregs.
+    let (mut q, mut w) = (QuestSave::default(), Mock::new());
+    let hulls = |counts: [u32; 2]| QuestProgress {
+        step: 0,
+        counts: counts.to_vec(),
+        race_left: None,
+        failed: false,
+    };
+    q.active.insert("dregs_salvage".into(), hulls([0, 0]));
+    assert_eq!(zones(&q, &w), ["lantern_quay"]);
+    w.zones
+        .extend(["lantern_quay", "tidelocks", "hub"].map(str::to_owned));
+    assert_eq!(zones(&q, &w), ["lantern_quay", "tidelocks"]);
+    q.flags.insert("dregs_met".into());
+    q.active.insert("dregs_salvage".into(), hulls([4, 0]));
+    assert_eq!(zones(&q, &w), ["lantern_quay"]);
 }
 
 /// Whoever is asked to wave at the light in the shrine's glow sees one there.
@@ -2352,4 +2370,67 @@ fn one_piper_is_enough_for_the_breathing_hall() {
     w.zone = "breathing_hall".into();
     q.tick(cat, 0.1, &mut w);
     assert_eq!(q.active["the_breathing_hall"].step, 2);
+}
+
+/// A node too good for one's hands turns one away. Dregs, Fen and Nell sent a fighter who never pried or picked
+/// anything to nodes of level 48 and 50, and it said so only there.
+#[test]
+fn what_has_to_be_gathered_names_the_level_it_takes() {
+    let prof = crate::logic::prof::data::prof();
+    let gives = |n: &&crate::logic::prof::data::NodeDef, item: u16| {
+        n.r#yield.is_some_and(|(i, ..)| i == item) || n.catches.iter().any(|c| c.0 == item)
+    };
+    let mut seen = 0;
+    for def in quests().quests.values() {
+        for o in def.steps.iter().flat_map(|s| &s.objectives) {
+            let (skill, item) = match &o.kind {
+                ObjKind::Gather { skill, item } => (skill.as_deref(), *item),
+                ObjKind::Catch { item } => (Some("angling"), *item),
+                _ => continue,
+            };
+            let Some(item) = item.filter(|_| !o.optional) else {
+                continue;
+            };
+            let n = prof
+                .nodes
+                .iter()
+                .filter(|n| skill.is_none_or(|s| n.skill == s) && gives(n, item))
+                .min_by_key(|n| n.level)
+                .unwrap();
+            let word = format!("{} {}", n.skill, n.level);
+            assert!(o.text.to_lowercase().contains(&word), "{}: {word}", o.text);
+            seen += 1;
+        }
+    }
+    assert!(seen > 10);
+}
+
+/// With the bell-rope and the supper both ready, one talk handed in both, and Marl never said whose chair it was.
+#[test]
+fn two_quests_for_one_person_are_handed_in_one_after_the_other() {
+    let cat = quests();
+    let (mut s, mut w) = (QuestSave::default(), Mock::new());
+    w.items.insert(978, 3);
+    for (id, counts) in [
+        ("bell_ringer", vec![5, 0]),
+        ("the_usual_twice", vec![2, 0, 0]),
+    ] {
+        let p = QuestProgress {
+            step: 0,
+            counts,
+            race_left: None,
+            failed: false,
+        };
+        s.active.insert(id.into(), p);
+    }
+    for (said, left) in [("marl_bell_done", 1), ("marl_supper_done", 0)] {
+        let d = dialogue::pick(cat, &s, "marl", &w).unwrap();
+        assert_eq!(d, said);
+        let talk = QuestEvent::Talk {
+            npc: "marl".into(),
+            dialogue: d,
+        };
+        s.on_event(cat, &talk, &mut w);
+        assert_eq!(s.active.len(), left, "after {said}");
+    }
 }

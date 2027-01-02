@@ -672,6 +672,8 @@ pub struct ZoneGraph<'a> {
     edges: BTreeMap<Spot, Edges>,
     /// For the ways over dust that comes and goes (`None`: there is none).
     lit: Option<Box<Nav>>,
+    /// How far from a ledge's end the middle of the body is at a take-off, at least.
+    lip: f32,
 }
 
 impl<'a> ZoneGraph<'a> {
@@ -686,6 +688,7 @@ impl<'a> ZoneGraph<'a> {
             pos: BTreeMap::new(),
             edges: BTreeMap::new(),
             lit: Self::over_dust(zone, params),
+            lip: BODY_W / 2.0 + 0.5,
         }
     }
 
@@ -742,11 +745,8 @@ impl<'a> ZoneGraph<'a> {
             // farther from the lip); along a floor the neighbours cover the rest.
             let mut xs = vec![cx + TILE / 2.0];
             for (edge, probe) in [
-                (cx + BODY_W / 2.0 + 0.5, cx - BODY_W / 2.0 - 1.0),
-                (
-                    cx + TILE - BODY_W / 2.0 - 0.5,
-                    cx + TILE + BODY_W / 2.0 + 1.0,
-                ),
+                (cx + self.lip, cx - BODY_W / 2.0 - 1.0),
+                (cx + TILE - self.lip, cx + TILE + BODY_W / 2.0 + 1.0),
             ] {
                 if !self.c.on_floor(probe, f) {
                     xs.push(edge);
@@ -756,6 +756,7 @@ impl<'a> ZoneGraph<'a> {
                 // Only from positions where the body actually fits standing there.
                 if !self.c.hits_solid(Collider::body(x, f))
                     && self.c.on_floor(x, f)
+                    && self.firm(x, f)
                     && !starts.iter().any(|&(sx, sf)| sx == x && sf == f)
                 {
                     starts.push((x, f));
@@ -763,6 +764,12 @@ impl<'a> ZoneGraph<'a> {
             }
         }
         starts
+    }
+
+    /// The ledge goes on for `lip` to both sides (one too short for that counts as it is).
+    fn firm(&self, x: f32, f: f32) -> bool {
+        let far = self.lip + BODY_W / 2.0 - 0.5;
+        self.lip < BODY_W || self.c.on_floor(x - far, f) == self.c.on_floor(x + far, f)
     }
 
     fn succ(&mut self, s: Spot) -> Edges {
@@ -935,6 +942,7 @@ impl ZoneGraph<'_> {
             pos: self.pos.clone(),
             edges: self.edges.clone(),
             lit: None,
+            lip: self.lip,
         };
         let new = Collider::new(zone);
         let filled: Vec<(i32, i32)> = (0..new.solid.len())
@@ -1256,6 +1264,34 @@ mod tests {
             "a boss's"
         );
         assert_eq!(unreachable(&loft("hollow 12 2 light")).len(), 1, "too low");
+    }
+
+    /// The way up to Farthing was a light well that ended where its ledges began: one rose far enough only from
+    /// the last ten pixels of each, 70 ms of a run. No way leads over such a leap (to a chest it may).
+    #[test]
+    fn nobody_has_to_leap_from_the_tip_of_a_ledge_into_a_hollow() {
+        let zones: Vec<&ZoneDef> = world()
+            .0
+            .zones
+            .values()
+            .filter(|z| !weight::hollows(z).is_empty())
+            .collect();
+        let bad = par_map(&zones, |z| {
+            let params = MoveParams::default();
+            let (mut all, mut firm) = (ZoneGraph::new(z, params), ZoneGraph::new(z, params));
+            firm.lip = 12.0;
+            let mut bad = Vec::new();
+            for e in &z.exits {
+                let (a, f) = (all.explore(&[e.arrival]), firm.explore(&[e.arrival]));
+                for (name, t) in targets(z) {
+                    if !name.starts_with("chest") && t.hit(&a) && !t.hit(&f) {
+                        bad.push(format!("{}: {name} from exit {}", z.id, e.digit));
+                    }
+                }
+            }
+            bad
+        });
+        assert!(zones.len() > 4 && bad.concat().is_empty(), "{bad:#?}");
     }
 
     #[test]

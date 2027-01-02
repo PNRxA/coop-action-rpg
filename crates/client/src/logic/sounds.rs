@@ -242,6 +242,13 @@ pub const TELLS: &[Tell] = &[
     tell("fathom_gives", "it leaves something for everybody", "the finger, and what lies there after", Always("something is set down, very carefully", Near)),
     tell("fathom_goes", "it is gone", "the hands let go, it sinks", Always("it sinks away, a low, sad note", Main)),
     wind_up("ravel_hop"),
+    // -- the Dead Mile
+    tell("haul_rolls", "the cart rolls", "she moves, her wheels turn", All("the lamp cart creaks along", Small)),
+    tell("haul_pour", "oil for the lamp", "the lamp burns higher, its bar fills", All("oil glugs into the lamp", Small)),
+    tell("haul_plank", "a plank lies over the hole", "the plank, and the count on the tracker", All("a plank claps down", Small)),
+    tell("haul_shutter", "a shutter is to", "its slats are shut", All("shutters clatter to", Small)),
+    warn("haul_dark", "your own wick is nearly out: into the light", "the small bar over your head turns red", Always("your wick gutters: the dark leans in", Main)),
+    warn("haul_spill", "she hit the bottom of the slope and spilled oil", "the picture shakes, the bar of her oil drops", Always("the cart slams into the bottom of the slope", Main)),
     tell("ravel_idle", "a ravel is near", "the foe", Always("a tangle of line shuffles about", Small)),
     // -- the player's life
     warn("player_low_health", "one more blow may be the last", "a red edge around the view, the health bar", Always("heartbeat: low health", Vital)),

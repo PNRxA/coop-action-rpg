@@ -364,6 +364,19 @@ mod tests {
             players: 30,
             slot: 247_814,
         });
+        // The Dead Mile (v33).
+        roundtrip(GameEvent::HaulState(Box::new(sample_haul())));
+        roundtrip(GameEvent::HaulAct {
+            act: 2,
+            arg: 7,
+            pos: [3.0, -4.5],
+        });
+        roundtrip(GameEvent::HaulNotice {
+            zone: "haul-1f-20".into(),
+            stage: 1,
+            way: 40,
+            players: 8,
+        });
         // Deeds (v30).
         roundtrip(GameEvent::DeedDone { deed: 1, step: 5 });
         // Friendly duels (v30).
@@ -953,6 +966,7 @@ mod tests {
             event: None,
             stale: false,
             giant: Some(Box::new(sample_giant())),
+            haul: Some(Box::new(sample_haul())),
         }));
         roundtrip(ServerMsg::Party {
             members: vec![PartyMember {
@@ -999,6 +1013,42 @@ mod tests {
                 by: Some(PlayerId(9)),
             }],
         }
+    }
+
+    fn sample_haul() -> crate::HaulSnap {
+        let load = crate::HaulLoad {
+            id: 200,
+            kind: 1,
+            at: [4000.0, 464.0],
+            by: Some(PlayerId(9)),
+        };
+        crate::HaulSnap {
+            stage: 1,
+            secs: 412.5,
+            x: 4012.25,
+            v: 17.0,
+            lift: 120.0,
+            oil: 61.5,
+            cold: 12.0,
+            stop: 6,
+            count: 2,
+            works: vec![100; 14],
+            spots: vec![12; 20],
+            lamps: 0b1011,
+            loads: vec![load; 3],
+            push: vec![PlayerId(1), PlayerId(2)],
+            turn: vec![(PlayerId(3), 4)],
+            hang: 2,
+            falls: 3,
+            party: 8,
+        }
+    }
+
+    /// It is said once a second and on every change, to everybody on the road.
+    #[test]
+    fn the_carts_state_is_compact() {
+        let bytes = encode(&GameEvent::HaulState(Box::new(sample_haul()))).unwrap();
+        assert!(bytes.len() < 130, "{} bytes", bytes.len());
     }
 
     /// It is said some three times a second while there is a fight.

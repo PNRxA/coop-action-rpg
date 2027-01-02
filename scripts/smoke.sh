@@ -256,6 +256,13 @@ giant-fall|240||everybody falls: Old Fathom withdraws, nobody loses coins, all s
 giant-lost|420|core|the server dies in the middle of the fight with Old Fathom: it goes on in the game from where it stood, and pays once
 giant-broken|300||the landing breaks in the middle of the fight: once, and the fight goes on; for good, and both are told, the caller has the next one free, and it can be called again
 giant-crowd|180||thirty at the landing at once: nobody is thrown out, and what the server needs for it
+lamp-cart-solo|420|core|the Dead Mile alone with the human-like pilot (real keys, real damage): Hob's yard opens a road, the cart is brought from its start to Mile's End, paid in full once with the first gift; back to Hob
+lamp-cart-coop|540||the Dead Mile with two, from the Halfway House on: one opens it, the other goes after them through the party list; both push, fetch and turn, both are paid once
+lamp-cart-late|300||somebody comes to a journey half-way: they are set down at the cart, find it as it stands and lend a hand; the cart never hops
+lamp-cart-can|300||somebody's game ends while they carry oil: the can lies where they were, whoever is left goes on with it
+lamp-cart-left|300||everybody leaves the road: who is back within a minute goes on where the cart stood; after that it is given up, and its name leads back to Hob
+lamp-cart-lost|240|core|nobody fetches oil: low, out, dragged back, lost; paid by the way made, the day's first journey stays open
+lamp-cart-8|540||eight on the Dead Mile from the Halfway House on: nobody is thrown out, the work is shared out, all eight are paid once
 trials-abandon|180||a run everyone left mid-way, entered again by its id while the relay remembers it: no stale lobby, back to the Trial Gate
 critical-path|7200|nightly measure|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Long Plumb swept for 4 min, the five bosses fought to the end, in the gear one finds and, after 25 minutes without a win, in forged gear as a player would who went to the forge; prints downs per zone (difficulty spikes) and who needed the forge; fails on a zone that can't be played or a boss that isn't beaten in forged gear either
 lodge-solo|90|core|lodgings solo: the hub door into your own room, a sparse room bought and placed through the room rules; after a restart the room is the same (hash); Odile's quest counts it and pays its five furnishings
@@ -3327,6 +3334,135 @@ stage_giant-crowd() {
   grep -q "\[giant\] status Hands .*crew=[23][0-9]" "$D/server.log" || { grep "\[giant\]" "$D/server.log" | tail -4; fail "it did not fight thirty"; }
 }
 
+# ---- The Dead Mile (docs/LAMP_CART.md) ----
+haul_pilot() { # level seed: the flags of a pilot on the road
+  echo "--pilot=competent --pilot-level=$1 --pilot-seed=$2 --haul-quit"
+}
+haul_paid() { # log won
+  [ "$(grep -c "\[haul\] settled won=$2 .*paid=true" "$1")" = 1 ] || { grep "\[haul\]" "$1" | grep -v "bites\|status" | tail -6; return 1; }
+}
+# The cart as the zone has it, twice a stage at least: never further on than she rolls.
+haul_rolls() { # log
+  grep -oE "\[haul\] status Rolls t=[0-9]+ x=[0-9]+" "$1" | tr '=' ' ' |
+    awk '{ t = $5; x = $7; if (NR > 1 && t > lt && (x - lx) / (t - lt) > 80) { print "she went from " lx " to " x " in " t - lt " s"; bad = 1 } lt = t; lx = x } END { exit bad }'
+}
+
+stage_lamp-cart-solo() {
+  local L="$D/solo.log" R="$D/again.log"
+  gd --quit-after 90000 -- --solo --zone=cinder_gate --haul-open=42 $(haul_pilot 32 1) --profile=haul-solo >"$L" 2>&1
+  grep -q "\[haul\] opened haul-2a-20" "$L" || fail "Hob opened no road"
+  haul_paid "$L" true || fail "did not come to Mile's End, or was not paid"
+  grep -q "\[haul\] pays .*gift=Some(Lamp) first_today=true" "$L" || fail "the first journey did not pay as the first"
+  haul_rolls "$L" || fail "the cart hopped"
+  no_errors "$L" || fail "errors"
+  echo "   $(grep "\[haul\] settled" "$L")"
+  # The same character, the same day: the end of another road pays little.
+  gd --quit-after 40000 -- --solo --zone=cinder_gate --haul-open=7 --haul-stop=9 $(haul_pilot 32 2) --profile=haul-solo >"$R" 2>&1
+  haul_paid "$R" true || fail "the second journey was not finished"
+  grep -q "\[haul\] pays .*seals=1 gift=None first_today=false" "$R" || fail "the second one paid like the first"
+}
+
+stage_lamp-cart-coop() {
+  SIM="--haul-stop=6" start_server
+  local A B
+  gd --quit-after 90000 -- --connect="$URL" --world=haul --zone=cinder_gate --name=Alpha --haul-open=81 --haul-wait=2 $(haul_pilot 32 1) --profile=haul-a >"$D/a.log" 2>&1 &
+  A=$!
+  gd --quit-after 90000 -- --connect="$URL" --world=haul --zone=hub --name=Bravo --haul-join=1 $(haul_pilot 32 2) --profile=haul-b >"$D/b.log" 2>&1 &
+  B=$!
+  wait "$A"; wait "$B"
+  for l in a b; do haul_paid "$D/$l.log" true || fail "$l: not there, or not paid once"; no_errors "$D/$l.log" || fail "errors in $l"; done
+  grep -q "\[haul\] bot: after" "$D/b.log" || fail "Bravo did not go after Alpha"
+  grep -q "\[haul\] status .* party\|here=2" "$D/server.log" || fail "they were never there together"
+  haul_rolls "$D/server.log" || fail "the cart hopped"
+  echo "   $(grep "\[haul\] settled" "$D/a.log")"
+}
+
+stage_lamp-cart-late() {
+  SIM="--haul-stop=3" start_server
+  local A B x y
+  gd --quit-after 90000 -- --connect="$URL" --world=haul --zone=haul-2a-20 --name=Alpha $(haul_pilot 32 1) --profile=haul-a >"$D/a.log" 2>&1 &
+  A=$!
+  wait_log "$D/server.log" "\[haul\] status Rolls t=[3-9][0-9]" 400 || fail "Alpha did not set out"
+  gd --quit-after 90000 -- --connect="$URL" --world=haul --zone=hub --name=Bravo --haul-join $(haul_pilot 32 2) --profile=haul-b >"$D/b.log" 2>&1 &
+  B=$!
+  wait_log "$D/b.log" "\[haul\] set down at the cart" 200 || fail "Bravo was not set down at the cart"
+  x=$(grep -oE "state Rolls x=[0-9]+" "$D/b.log" | head -1 | grep -oE "[0-9]+$")
+  y=$(grep -oE "set down at the cart, at [0-9]+" "$D/b.log" | grep -oE "[0-9]+$")
+  [ $((x - y)) -lt 90 ] && [ $((y - x)) -lt 90 ] || fail "the cart is at $x, Bravo at $y"
+  wait_log "$D/server.log" "\[haul\] status .*here=2" 200 || fail "the zone does not count two"
+  wait_log "$D/server.log" "\[haul\] .* done .*players=2" 600 || fail "two brought her no further"
+  stop_client "$A"; stop_client "$B"
+  haul_rolls "$D/server.log" || fail "the cart hopped"
+  no_errors "$D/a.log" && no_errors "$D/b.log" || fail "errors"
+}
+
+stage_lamp-cart-can() {
+  SIM="--haul-stop=3" start_server
+  local A B
+  gd --quit-after 90000 -- --connect="$URL" --world=haul --zone=haul-2a-20 --name=Alpha --haul-leave=8 --haul-leave-can $(haul_pilot 32 1) --profile=haul-a >"$D/a.log" 2>&1 &
+  A=$!
+  gd --quit-after 90000 -- --connect="$URL" --world=haul --zone=haul-2a-20 --name=Bravo $(haul_pilot 32 2) --profile=haul-b >"$D/b.log" 2>&1 &
+  B=$!
+  wait_log "$D/a.log" "this game ends here, can in hand: true" 900 || fail "Alpha never had a can in hand"
+  wait_log "$D/server.log" "\[haul\] .* left: what they carried lies at" 100 || fail "the can went with them"
+  grep "\[haul\] status" "$D/server.log" | tail -1 | grep -q "Rolls" || fail "it did not go on"
+  wait_log "$D/server.log" "\[haul\] status Rolls .*here=1" 100 || fail "the zone still counts two"
+  sleep 20
+  grep "\[haul\] status" "$D/server.log" | tail -1 | grep -q "Rolls .*here=1" || fail "it did not go on with one"
+  wait "$A" 2>/dev/null; stop_client "$B"
+  no_errors "$D/b.log" || fail "errors"
+}
+
+stage_lamp-cart-left() {
+  SIM="--haul-stop=3" start_server
+  local P x y
+  local C=(--connect="$URL" --world=haul --zone=haul-2a-20 --name=Alpha)
+  gd --quit-after 90000 -- "${C[@]}" $(haul_pilot 32 1) --haul-leave=20 --profile=haul-a >"$D/a.log" 2>&1 &
+  P=$!
+  wait_log "$D/a.log" "bot: this game ends here" 300 || fail "Alpha is still there"
+  wait "$P" 2>/dev/null
+  x=$(grep -oE "status Rolls t=[0-9]+ x=[0-9]+" "$D/server.log" | tail -1 | grep -oE "[0-9]+$")
+  sleep 15
+  gd --quit-after 90000 -- "${C[@]}" $(haul_pilot 32 1) --haul-leave=30 --profile=haul-a >"$D/b.log" 2>&1 &
+  P=$!
+  wait_log "$D/b.log" "\[haul\] state Rolls" 200 || fail "the journey did not wait"
+  y=$(grep -oE "state Rolls x=[0-9]+" "$D/b.log" | head -1 | grep -oE "[0-9]+$")
+  [ "$y" -ge "$x" ] && [ $((y - x)) -lt 220 ] || fail "she stood at $x and is at $y"
+  wait_log "$D/b.log" "bot: this game ends here" 300 || fail "Alpha is still there"
+  wait "$P" 2>/dev/null
+  sleep 95
+  gd --quit-after 90000 -- "${C[@]}" --profile=haul-a >"$D/c.log" 2>&1 &
+  P=$!
+  wait_log "$D/c.log" "\[haul\] given up: back to Hob" 200 || fail "a journey given up is still to be had"
+  wait_log "$D/c.log" "\[zone\] entered cinder_gate" 100 || fail "not back at Hob's"
+  stop_client "$P"
+  for l in a b c; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_lamp-cart-lost() {
+  local L="$D/solo.log"
+  gd --quit-after 40000 -- --solo --zone=haul-7-20 --haul-stop=6 --haul-idle --haul-quit --invulnerable --pilot --pilot-level=32 --profile=haul-lost >"$L" 2>&1
+  for w in Good Low Out; do grep -q "\[haul\] the lamp is $w" "$L" || fail "the lamp was never $w"; done
+  grep -q "\[haul\] status Rolls .*v=-9 .*cold=[1-9]" "$L" || fail "she was not dragged back"
+  haul_paid "$L" false || fail "not lost, or not paid by the way"
+  grep -q "\[haul\] pays .*loot=0 seals=0 gift=None first_today=false" "$L" || fail "a lost journey paid too much"
+  no_errors "$L" || fail "errors"
+}
+
+stage_lamp-cart-8() {
+  SIM="--haul-stop=6" start_server
+  local P=() i
+  for i in 1 2 3 4 5 6 7 8; do
+    gd --quit-after 90000 -- --connect="$URL" --world=haul --zone=haul-2a-20 --name="P$i" --pilot-wait=8 $(haul_pilot 32 "$i") --profile="haul-$i" >"$D/p$i.log" 2>&1 &
+    P+=($!)
+  done
+  for i in "${P[@]}"; do wait "$i"; done
+  for i in 1 2 3 4 5 6 7 8; do haul_paid "$D/p$i.log" true || fail "P$i: not there, or not paid once"; no_errors "$D/p$i.log" || fail "errors in P$i"; done
+  grep -q "\[haul\] status .*here=8" "$D/server.log" || fail "never eight at once"
+  haul_rolls "$D/server.log" || fail "the cart hopped"
+  echo "   $(grep "\[haul\] settled" "$D/p1.log")"
+}
+
 stage_trials-input() {
   local K="$D/kb.log" R="$D/again.log" P="$D/pad.log"
   local AT=(--zone=hub --quest-at=54,19)
@@ -5392,7 +5528,8 @@ stage_host-online() {
   N="--bot --stay --fight --zone=rootwound --route= --hit-mul=3 --respawn=12"
   friend Ada --host-online --host-code-file="$D/code2" $N; A=$FRIEND_PID
   friend Bryn --join-code-file="$D/code2" $N; B=$FRIEND_PID
-  wait_log "$D/Bryn.log" "\[combat\] kill e=.* n=3" 400 || fail "no fight in the friend's world"
+  # (Not one foe three times: the bot may stand under one on a ledge while the other does the killing.)
+  wait_log "$D/Bryn.log" "\[combat\] hit e=.* by=#2:" 400 && wait_count "$D/Bryn.log" "\[combat\] kill e=" 4 400 || fail "no fight in the friend's world"
   wait_log "$D/Ada.log" "\[combat\] kill e=" || fail "the host did not see it"
   stop_client "$B"; stop_client "$A"
   grep -qF "world=$W" "$D/Ada.log" && grep -qF "world=$W" "$D/Bryn.log" || fail "not the same world as before"

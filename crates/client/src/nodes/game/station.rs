@@ -1083,7 +1083,9 @@ impl Game {
         let has_sel = st.sel.is_some();
         // The test pilot has no business in one, and isn't ticked while it pauses the game.
         // (`pilot_story.rs` takes a weapon off the rack with a player's keys.)
-        if self.pilot.is_some() && !(st.screen == Screen::Rack && self.story_wants_rack()) {
+        if self.pilot.as_ref().is_some_and(|p| p.opts.plays())
+            && !(st.screen == Screen::Rack && self.story_wants_rack())
+        {
             godot_print!("[pilot] leaves a station");
             self.close_station();
             return true;
@@ -2927,7 +2929,8 @@ impl Game {
                     .find(|m| m.reward == compendium::Reward::Title(id))
                     .map(|m| format!("{} {}", m.metric.name(), m.target()))
                     .or_else(|| crate::logic::minis::title_from(id))
-                    .or_else(|| crate::logic::giant::title_from(id));
+                    .or_else(|| crate::logic::giant::title_from(id))
+                    .or_else(|| crate::logic::haul::title_from(id));
                 if have {
                     out.push((
                         compendium::title_name(id).unwrap_or(id).to_owned(),

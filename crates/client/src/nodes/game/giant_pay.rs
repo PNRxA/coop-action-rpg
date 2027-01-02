@@ -75,7 +75,7 @@ impl Game {
     }
 
     /// The XP goes to the weapon in hand; with friends there a half of it to Kinship.
-    fn giant_xp(&mut self, s: &mut Session, xp: u32) -> Option<String> {
+    pub(super) fn giant_xp(&mut self, s: &mut Session, xp: u32) -> Option<String> {
         if xp == 0 {
             return None;
         }

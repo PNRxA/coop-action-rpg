@@ -76,6 +76,26 @@ pub enum Cond {
     Always,
 }
 
+impl Cond {
+    /// A dialogue rule with this condition is where quest `id` is handed in.
+    pub fn hands_in(&self, id: &str) -> bool {
+        match self {
+            Cond::All(l) | Cond::Any(l) => l.iter().any(|c| c.hands_in(id)),
+            Cond::Ready(q) => q == id,
+            _ => false,
+        }
+    }
+
+    /// It asks how quest `id` stands.
+    pub fn names(&self, id: &str) -> bool {
+        match self {
+            Cond::All(l) | Cond::Any(l) => l.iter().any(|c| c.names(id)),
+            Cond::Ready(q) | Cond::Step(q, _) | Cond::Active(q) | Cond::Failed(q) => q == id,
+            _ => false,
+        }
+    }
+}
+
 /// Station screens a dialogue can open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -88,6 +108,8 @@ pub enum OpenScreen {
     Instruments,
     /// Wick's rack: one free training weapon (`logic/gift.rs`).
     Rack,
+    /// Hob Tallow's yard: a journey with the lamp cart (`game/haul.rs`).
+    Haul,
 }
 
 /// What a `music` objective asks for.

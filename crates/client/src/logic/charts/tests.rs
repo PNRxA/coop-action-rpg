@@ -680,6 +680,9 @@ fn what_caches_give_stands_behind_everything_older() {
         (105, "pinned_scraps"),
         (106, "short_stool"),
         (107, "somebodys_box"),
+        // (And the Dead Mile's behind them.)
+        (108, "patience_lamp"),
+        (109, "patience_bell"),
     ] {
         assert_eq!(furn.by_id(id).map(|f| f.key.as_str()), Some(key));
     }

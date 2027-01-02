@@ -704,6 +704,55 @@ fn deeds_default_and_are_credited_once() {
     }
 }
 
+/// The Dead Mile (`Character::haul`): an old character loads without it and is written as before. An older game drops the field and throws the
+/// title and the dye out of the account; the gifts come back all the same, none is given twice, and one more first journey is all it is good for.
+#[test]
+fn what_the_dead_mile_gave_outlives_an_older_game() {
+    use coop_client::logic::haul::{DYE, Gift, TITLE};
+    use coop_sim::haul::run::Outcome;
+    let end = Outcome {
+        won: true,
+        way: 1.0,
+        lamps: 1,
+        secs: 700.0,
+        falls: 0,
+        level: 20,
+    };
+    for c in COMMITS {
+        let mut ch = Character::from_json(&read(c, "character.json")).unwrap();
+        let mut a = Account::from_json(&read(c, "account.json")).unwrap();
+        a.sync_character(&mut ch);
+        let out = ch.to_json();
+        assert!(ch.haul.is_empty() && !out.contains("\"haul\""), "{c}");
+        for day in 1..=2 {
+            let pay = ch.haul.settle(&format!("haul-{day}-14"), &end, 700.0, day);
+            // (As the game hands it out.)
+            if let Some(key) = pay.unwrap().gift.and_then(Gift::furnishing) {
+                ch.lodging.claimed.insert(key.to_owned());
+            }
+            a.sync_character(&mut ch);
+        }
+        assert!(a.titles.contains(TITLE) && a.dyes.contains(DYE), "{c}");
+        // Through the older game.
+        let mut v = json(&ch.to_json());
+        assert_eq!(v["version"], json(&out)["version"], "{c}");
+        v["character"].as_object_mut().unwrap().remove("haul");
+        let mut old = Character::from_json(&v.to_string()).unwrap();
+        let mut v = json(&a.to_json());
+        for (list, gone) in [("titles", TITLE), ("dyes", DYE)] {
+            let list = v["account"][list].as_array_mut().unwrap();
+            list.retain(|x| x != gone);
+        }
+        let mut a = Account::from_json(&v.to_string()).unwrap();
+        a.sync_character(&mut old);
+        assert!(a.titles.contains(TITLE) && a.dyes.contains(DYE), "{c}");
+        let pay = old.haul.settle("haul-9-14", &end, 700.0, 2).unwrap();
+        assert!(pay.first_today && pay.gift == Some(Gift::Bell), "{c}");
+        let pay = old.haul.settle("haul-a-14", &end, 700.0, 2).unwrap();
+        assert!(!pay.first_today && pay.gift.is_none(), "{c}");
+    }
+}
+
 /// The bestiary added two defaulted fields to the account (`compendium.foes_met`, `compendium.others`):
 /// old files look the same when saved again, every foe they have a count of has its page, and what an
 /// older game does to a newer file costs nothing that game knows.

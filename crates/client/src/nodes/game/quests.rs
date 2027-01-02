@@ -1388,12 +1388,16 @@ impl Game {
         if t.open == Some(OpenScreen::Instruments) {
             self.music_open_shelf(s);
         }
+        if t.open == Some(OpenScreen::Haul) {
+            self.haul_menu(s);
+        }
         // (Left before the end, the first quest isn't handed in: the rack would refuse everything.
         // Wick asks again.)
         let shut = !finished && !crate::logic::gift::waiting(&self.character.quests);
         if let Some(screen) = t
             .open
-            .filter(|o| *o != OpenScreen::Instruments && !(*o == OpenScreen::Rack && shut))
+            .filter(|o| !matches!(o, OpenScreen::Instruments | OpenScreen::Haul))
+            .filter(|o| *o != OpenScreen::Rack || !shut)
         {
             self.open_station(s, screen_of(screen));
         }
@@ -1677,8 +1681,8 @@ fn screen_of(o: OpenScreen) -> super::station::Screen {
         OpenScreen::Forge => Screen::Forge,
         OpenScreen::Stash => Screen::Stash,
         OpenScreen::Board => Screen::Board,
-        // (`quests_station` sends these to `game/music_book.rs`.)
-        OpenScreen::Instruments => Screen::Shop,
+        // (`quests_end_dialogue` sends these to `game/music_book.rs` and `game/haul.rs`.)
+        OpenScreen::Instruments | OpenScreen::Haul => Screen::Shop,
         OpenScreen::Rack => Screen::Rack,
     }
 }

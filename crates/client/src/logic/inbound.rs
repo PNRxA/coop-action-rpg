@@ -272,6 +272,8 @@ fn event(e: &mut GameEvent) {
         }
         GameEvent::TrialState(t) => run(t),
         GameEvent::GiantState(g) => coop_sim::giant::tame(g),
+        GameEvent::HaulState(h) => coop_sim::haul::tame(h),
+        GameEvent::HaulNotice { zone, .. } => text(zone, MAX_ZONE_LEN),
         GameEvent::Dev { line } => text(line, MAX_CHAT),
         GameEvent::TrialNotice { zone, .. } => text(zone, MAX_ZONE_LEN),
         GameEvent::Lodging { msg, .. } => match msg {
@@ -359,6 +361,9 @@ pub fn tidy(mut msg: ServerMsg) -> Option<ServerMsg> {
             }
             if let Some(g) = &mut z.giant {
                 coop_sim::giant::tame(g);
+            }
+            if let Some(h) = &mut z.haul {
+                coop_sim::haul::tame(h);
             }
         }
         ServerMsg::Party { members } => {

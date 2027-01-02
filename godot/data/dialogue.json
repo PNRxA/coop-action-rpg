@@ -7063,6 +7063,127 @@
      "say": "Bran wrote down his hammering for you to play on it. The dots are notes. The big dots are soot."
     }
    ]
+  },
+  "hob_greet": {
+   "npc": "hob",
+   "lines": [
+    {
+     "say": "Evening. She's oiled, she's lit, and she's facing the right way. That's the easy part done. Coming?",
+     "alt": [
+      {
+       "when": {
+        "not": {
+         "met": "hob"
+        }
+       },
+       "say": "The lamp at Mile's End was due its oil on a Tuesday. Nineteen years ago. I'm late. ...This is Patience. That's her name. She hasn't any."
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "mile_lit"
+         },
+         {
+          "flag": "keel_even"
+         }
+        ]
+       },
+       "say": "She's been pulling left for years. Since you levelled things she goes straight. I'd got used to left. What'll it be?"
+      },
+      {
+       "when": {
+        "flag": "mile_lit"
+       },
+       "say": "It went out again. Lamps do. Nobody up there said a word about the nineteen years, did you notice? I've been lying awake over that. What'll it be?"
+      }
+     ],
+     "choices": [
+      {
+       "say": "Let's take her out.",
+       "do": [
+        {
+         "open": "haul"
+        }
+       ]
+      },
+      {
+       "say": "What's out there?",
+       "goto": "road"
+      },
+      {
+       "say": "How is it done?",
+       "goto": "how"
+      },
+      {
+       "say": "Why were you late?",
+       "when": {
+        "met": "hob"
+       },
+       "goto": "late"
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    },
+    {
+     "id": "road",
+     "say": "A mile of road and nobody on it. One lamp went, and I thought: next week. Then they'd all gone, and something had moved in. It isn't angry. It leans.",
+     "goto": "road2"
+    },
+    {
+     "id": "road2",
+     "say": "Stand where her light falls. You've nine breaths without it. I've counted them. I had the time.",
+     "choices": [
+      {
+       "say": "Let's take her out.",
+       "do": [
+        {
+         "open": "haul"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "id": "how",
+     "say": "One pushes. One fetches oil. One keeps them off her. One runs ahead, for it's never just a road. Alone you do all four, badly. She waits. She's good.",
+     "choices": [
+      {
+       "say": "Let's take her out.",
+       "do": [
+        {
+         "open": "haul"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "id": "late",
+     "say": "My knee was bad, and it was raining. That's all. You'd think after nineteen years there'd be more to it. I keep looking.",
+     "choices": [
+      {
+       "say": "Let's take her out.",
+       "do": [
+        {
+         "open": "haul"
+        }
+       ]
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    }
+   ]
   }
  }
 }

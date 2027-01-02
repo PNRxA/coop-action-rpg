@@ -1,0 +1,502 @@
+{
+ "pieces": {
+  "bell": {
+   "file": "res://assets/haul/bell.png",
+   "cell": [
+    24,
+    19
+   ],
+   "anchor": [
+    12,
+    3
+   ],
+   "frames": 5,
+   "cols": 2,
+   "names": [
+    "still",
+    "ring_0",
+    "ring_1",
+    "ring_2",
+    "ring_3"
+   ],
+   "glow": null
+  },
+  "body": {
+   "file": "res://assets/haul/body.png",
+   "cell": [
+    98,
+    58
+   ],
+   "anchor": [
+    55,
+    65
+   ],
+   "frames": 3,
+   "cols": 1,
+   "names": [
+    "rest",
+    "strain",
+    "nod"
+   ],
+   "glow": null
+  },
+  "cage": {
+   "file": "res://assets/haul/cage.png",
+   "cell": [
+    140,
+    26
+   ],
+   "anchor": [
+    70,
+    5
+   ],
+   "frames": 1,
+   "cols": 1,
+   "names": [
+    "cage"
+   ],
+   "glow": null
+  },
+  "can": {
+   "file": "res://assets/haul/can.png",
+   "cell": [
+    19,
+    19
+   ],
+   "anchor": [
+    8,
+    18
+   ],
+   "frames": 3,
+   "cols": 2,
+   "names": [
+    "0",
+    "1",
+    "2"
+   ],
+   "glow": "res://assets/haul/can_glow.png"
+  },
+  "cask": {
+   "file": "res://assets/haul/cask.png",
+   "cell": [
+    44,
+    36
+   ],
+   "anchor": [
+    17,
+    34
+   ],
+   "frames": 6,
+   "cols": 2,
+   "names": [
+    "full_0",
+    "full_1",
+    "full_2",
+    "empty_0",
+    "empty_1",
+    "empty_2"
+   ],
+   "glow": "res://assets/haul/cask_glow.png"
+  },
+  "chain": {
+   "file": "res://assets/haul/chain.png",
+   "cell": [
+    8,
+    18
+   ],
+   "anchor": [
+    4,
+    1
+   ],
+   "frames": 1,
+   "cols": 1,
+   "names": [
+    "chain"
+   ],
+   "glow": null
+  },
+  "door": {
+   "file": "res://assets/haul/door.png",
+   "cell": [
+    54,
+    122
+   ],
+   "anchor": [
+    27,
+    120
+   ],
+   "frames": 12,
+   "cols": 5,
+   "names": [
+    "0_0",
+    "0_1",
+    "0_2",
+    "0_3",
+    "1_0",
+    "1_1",
+    "1_2",
+    "1_3",
+    "2_0",
+    "2_1",
+    "2_2",
+    "2_3"
+   ],
+   "glow": null
+  },
+  "end_lamp": {
+   "file": "res://assets/haul/end_lamp.png",
+   "cell": [
+    68,
+    156
+   ],
+   "anchor": [
+    34,
+    154
+   ],
+   "frames": 4,
+   "cols": 3,
+   "names": [
+    "dead",
+    "lit_0",
+    "lit_1",
+    "lit_2"
+   ],
+   "glow": "res://assets/haul/end_lamp_glow.png"
+  },
+  "eyes": {
+   "file": "res://assets/haul/eyes.png",
+   "cell": [
+    13,
+    6
+   ],
+   "anchor": [
+    7,
+    3
+   ],
+   "frames": 3,
+   "cols": 1,
+   "names": [
+    "0",
+    "1",
+    "2"
+   ],
+   "glow": "res://assets/haul/eyes_glow.png"
+  },
+  "grille": {
+   "file": "res://assets/haul/grille.png",
+   "cell": [
+    35,
+    95
+   ],
+   "anchor": [
+    18,
+    94
+   ],
+   "frames": 1,
+   "cols": 1,
+   "names": [
+    "grille"
+   ],
+   "glow": null
+  },
+  "jamb": {
+   "file": "res://assets/haul/jamb.png",
+   "cell": [
+    22,
+    115
+   ],
+   "anchor": [
+    11,
+    114
+   ],
+   "frames": 1,
+   "cols": 1,
+   "names": [
+    "jamb"
+   ],
+   "glow": null
+  },
+  "laid": {
+   "file": "res://assets/haul/laid.png",
+   "cell": [
+    89,
+    9
+   ],
+   "anchor": [
+    45,
+    3
+   ],
+   "frames": 3,
+   "cols": 1,
+   "names": [
+    "0",
+    "1",
+    "2"
+   ],
+   "glow": null
+  },
+  "lamp": {
+   "file": "res://assets/haul/lamp.png",
+   "cell": [
+    38,
+    59
+   ],
+   "anchor": [
+    17,
+    91
+   ],
+   "frames": 12,
+   "cols": 4,
+   "names": [
+    "out_0",
+    "out_1",
+    "out_2",
+    "low_0",
+    "low_1",
+    "low_2",
+    "good_0",
+    "good_1",
+    "good_2",
+    "bright_0",
+    "bright_1",
+    "bright_2"
+   ],
+   "glow": "res://assets/haul/lamp_glow.png"
+  },
+  "pile": {
+   "file": "res://assets/haul/pile.png",
+   "cell": [
+    47,
+    18
+   ],
+   "anchor": [
+    24,
+    17
+   ],
+   "frames": 2,
+   "cols": 1,
+   "names": [
+    "full",
+    "empty"
+   ],
+   "glow": null
+  },
+  "plank": {
+   "file": "res://assets/haul/plank.png",
+   "cell": [
+    46,
+    9
+   ],
+   "anchor": [
+    23,
+    7
+   ],
+   "frames": 1,
+   "cols": 1,
+   "names": [
+    "plank"
+   ],
+   "glow": null
+  },
+  "shutter": {
+   "file": "res://assets/haul/shutter.png",
+   "cell": [
+    41,
+    76
+   ],
+   "anchor": [
+    21,
+    74
+   ],
+   "frames": 8,
+   "cols": 4,
+   "names": [
+    "open_0",
+    "open_1",
+    "open_2",
+    "open_3",
+    "half_0",
+    "half_1",
+    "half_2",
+    "shut"
+   ],
+   "glow": null
+  },
+  "waylamp": {
+   "file": "res://assets/haul/waylamp.png",
+   "cell": [
+    21,
+    66
+   ],
+   "anchor": [
+    11,
+    65
+   ],
+   "frames": 4,
+   "cols": 4,
+   "names": [
+    "dead",
+    "lit_0",
+    "lit_1",
+    "lit_2"
+   ],
+   "glow": "res://assets/haul/waylamp_glow.png"
+  },
+  "wheel_big": {
+   "file": "res://assets/haul/wheel_big.png",
+   "cell": [
+    32,
+    32
+   ],
+   "anchor": [
+    16,
+    16
+   ],
+   "frames": 4,
+   "cols": 2,
+   "names": [
+    "0",
+    "1",
+    "2",
+    "3"
+   ],
+   "glow": null
+  },
+  "wheel_far": {
+   "file": "res://assets/haul/wheel_far.png",
+   "cell": [
+    30,
+    30
+   ],
+   "anchor": [
+    15,
+    15
+   ],
+   "frames": 4,
+   "cols": 2,
+   "names": [
+    "0",
+    "1",
+    "2",
+    "3"
+   ],
+   "glow": null
+  },
+  "wheel_small": {
+   "file": "res://assets/haul/wheel_small.png",
+   "cell": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    12
+   ],
+   "frames": 4,
+   "cols": 2,
+   "names": [
+    "0",
+    "1",
+    "2",
+    "3"
+   ],
+   "glow": null
+  },
+  "winch": {
+   "file": "res://assets/haul/winch.png",
+   "cell": [
+    49,
+    50
+   ],
+   "anchor": [
+    24,
+    48
+   ],
+   "frames": 6,
+   "cols": 2,
+   "names": [
+    "idle",
+    "turn_0",
+    "turn_1",
+    "turn_2",
+    "turn_3",
+    "home"
+   ],
+   "glow": "res://assets/haul/winch_glow.png"
+  },
+  "wisp": {
+   "file": "res://assets/haul/wisp.png",
+   "cell": [
+    51,
+    40
+   ],
+   "anchor": [
+    3,
+    20
+   ],
+   "frames": 12,
+   "cols": 3,
+   "names": [
+    "0_0",
+    "0_1",
+    "0_2",
+    "0_3",
+    "1_0",
+    "1_1",
+    "1_2",
+    "1_3",
+    "2_0",
+    "2_1",
+    "2_2",
+    "2_3"
+   ],
+   "glow": null
+  }
+ },
+ "points": {
+  "big": [
+   -21,
+   -15
+  ],
+  "small": [
+   22,
+   -11
+  ],
+  "bell": {
+   "rest": [
+    37,
+    -53
+   ],
+   "strain": [
+    35,
+    -56
+   ],
+   "nod": [
+    38,
+    -51
+   ]
+  },
+  "lamp": {
+   "rest": [
+    0,
+    0
+   ],
+   "strain": [
+    -2,
+    -1
+   ],
+   "nod": [
+    1,
+    1
+   ]
+  },
+  "flame": [
+   2,
+   -52
+  ],
+  "radius": [
+   14,
+   10
+  ]
+ }
+}

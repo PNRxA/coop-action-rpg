@@ -530,6 +530,73 @@ tables to the rule.
 
 ### Bosses, measured
 
+#### All six, each piece of gear rolled by itself
+
+**This is the table that counts.** Measured with today's numbers, `scripts/boss_measure.sh` with its defaults but for the length of a run (25 minutes):
+the pilot of [below](#how-it-was-first-measured) in typical gear of the arena's level, each piece with an affix of its own (`GEAR=mixed`).
+Every older table of bosses in typical gear, here and in [REMATCHES.md](REMATCHES.md), was measured with the same affix on all four pieces (`GEAR=alike`), and
+the level alone decides which: **4 x Attack for the Colossus, 4 x Move Speed for the other five**. So the Colossus looked easier than it is, and the others harder.
+With `GEAR=alike` today's build still gives about the old tables (the last column), so the bosses are what they were; it was the gear.
+
+| Boss (level) | Aimed for: tries, winning fight | Won (16 runs) | Tries a win | Winning fight: median (middle half; all) | Least life left: median, lowest | As before, `GEAR=alike` (6 runs): won, tries a win, median |
+|---|---|---|---|---|---|---|
+| Lantern Colossus (30) | 3-6, 2-5 min | **8** | **9.5** | **5:16** (5:07-5:31; 4:54-5:49) | 9 %, 2 % | 6, 2.0, 3:50 |
+| Kilnwraith (42) | 3-6, 2-5 min | 16 | **1.4** | 3:37 (3:17-4:20; 2:58-4:37) | 31 %, 23 % | 5, 3.0, 4:02 |
+| Soughmother (50) | 3-6, 2-5 min | 16 | **1.2** | 3:21 (2:52-4:00; 1:57-4:40) | 23 %, 1 % | 5, 5.0, 3:58 |
+| Falselight (58) | 3-6, 2-5 min | 16 | **1.2** | 4:40 (4:07-4:56; 3:18-5:35) | 32 %, 4 % | 6, 2.5, 5:18 |
+| Counterpoise (66) | 2-6, 4-5.5 min; forged over 2 min | 16 | **1.0** | **3:32** (3:21-4:21; 2:19-5:45) | 31 %, 17 % | 4, 4.8, 5:20 |
+| Caretaker (74) | 2-6, 4-5.5 min; forged over 2 min | 16 | **1.0** | **3:47** (3:02-5:02; 1:51-6:25) | 33 %, 17 % | 6, 1.3, 5:00 |
+
+(Bold: not what was aimed for. "Tries a win": all tries of all runs over the wins. "Least life left": of the winning fights. The aims are those of
+[PLUMBLESS.md](PLUMBLESS.md#the-counterpoise) and [EAVES.md](EAVES.md#the-caretaker); the first four have none of their own, only the general one below.)
+
+What hurts most, as a share of all harm: the Colossus' orbs 32 %, its shockwaves 28 %, its body as it throws 16 %; the Kilnwraith's ember bolts 28 %, its trail 24 %;
+the Soughmother's squall waves 23 %, swoop 19 %, inhale 13 %; the Falselight's barnacles 20 %, pincer 12 %, the bolts of its Inkcuttles 12 %; the Counterpoise's pan
+waves 21 %, the bolts of its glintwings 16 %, its weights 11 %; the Caretaker's dustkins 16 %, the waves of its Beat 16 %.
+
+| | New player (`SKILL=novice`, 6 runs): won, tries a win, median | Forged, no upgrades (`GEAR=forged`, 6 runs; all won at the first try): median (all) | Two players (4 runs): won at the first try, median (all) | Four players (4 runs) |
+|---|---|---|---|---|
+| Lantern Colossus | 0 in 55 tries, at best 30 % left | 3:39 (3:00-4:50) | 4, 4:07 (3:54-4:16) | 4, 3:16 (3:08-3:18) |
+| Kilnwraith | 1, 43.0, 3:04 | 2:16 (1:33-3:04) | 4, 2:15 (2:07-2:19) | 4, 1:31 (1:21-1:39) |
+| Soughmother | 6, 2.3, 3:16 | 1:52 (1:39-2:27) | 4, 2:22 (2:05-2:35) | 4, 1:35 (1:29-1:59) |
+| Falselight | 6, 1.0, 4:03 | 2:07 (1:45-2:47) | 4, 3:05 (2:15-4:34) | 4, 2:35 (2:05-2:49) |
+| Counterpoise | 6, 1.3, 4:05 | 1:56 (1:39-2:19) | 4, 2:33 (2:13-3:30) | 4, 2:29 (2:19-3:06) |
+| Caretaker | 6, 1.0, 4:29 | 1:41 (1:25-2:15) | 4, 3:35 (1:45-4:04) | 4, 2:23 (1:55-2:29) |
+
+**How sure.** Sixteen runs each: nine times in ten the median of the winning fight would come out within 16 s of this at the Colossus, within 40 s
+at the next four, within 75 s at the Caretaker, whose length hangs on the gear the most (1:51 with Attack 83, 3:12 to 6:25 with Attack 48). With six runs it would be up to a
+minute and more, so six are enough to see a boss miss its mark by far and no more. The Colossus' 9.5 tries a win are anything from 5.6 to 18. Alone, a run with the same seed
+plays out the same blow for blow, alone on the machine or beside three others (compared); parties run in real time, eight at once with half of
+the machine idle (four players at the Kilnwraith: 1:21 to 1:39 so, 1:27 to 1:43 with nothing beside them).
+
+**Where the pilot is no person.** It never learns: a fight it loses it loses again for the same reason, where a person's fifth try is not their first. On the other hand it
+knows every move from the first try: it answers a boss's move eight times in ten, runs to the lamp the Caretaker leaves burning and to the light side of the
+Counterpoise without being told. So:
+
+- *Colossus*: a poor stand-in, too weak. It stands at the boss's feet as the orbs are thrown, has no answer to the throw itself and dodges an orb by the toss of a coin; orbs, shockwaves
+  and the body as it throws are three quarters of all harm. A person steps back or learns to dash through. The length of the fight is real, though: without a roll of Attack (34) it took 4:59 the one time in six it was won.
+- *Counterpoise, Caretaker*: a poor stand-in, too strong. Their point is to understand the tip and the sheet, and it does. Its tries say nothing about a person's first evening; its times do.
+- *Soughmother, Kilnwraith, Falselight*: fair for the length of the fight; the tries of a person probably lie between its own and the new player's.
+
+**What would bring them back**, measured in a scratch copy, 12 runs each, *not* in the game (`hp` in `godot/data/enemies.json`; the same gear and seeds):
+
+| Boss | Health now | Tried: tries a win, median | Proposed first |
+|---|---|---|---|
+| Lantern Colossus | 7000 | 5500: 1.6, 4:24. 5900: 4.4, 4:28. 6200: 5.6, 4:48 | **5900** |
+| Kilnwraith | 3400 | 4500: 2.6, 4:33. 4700: 2.5, 4:48. 4900: 4.2, 4:50 | **4700** |
+| Soughmother | 2050 | 2900: 2.5, 4:29. 3100: 2.1, 4:35. 3300: 2.3, 4:38 | **2900** |
+| Falselight | 5400 | 5800: 1.2, 4:49. With 5400, `attack` 3 instead of 2: 1.2, 4:15; `cooldown` 0.9 instead of 1.35: 1.2, 4:00; `helper_harm_pct` 90 instead of 45: 1.2, 4:15 | none: its length is right, and no single number tried changes the tries |
+| Counterpoise | 4500 | 5800: 1.5, 4:26. 6200: 1.0, 4:48. 5800 with `cooldown` 1.2 instead of 1.75: 1.6, 4:38 | **5800** |
+| Caretaker | 3200 | 4000: 1.0, 4:43. The same with `attack` 3 instead of 2: 1.0, 4:43; with `cooldown` 1.1 instead of 1.7: 1.1, 4:34; with `helper_harm_pct` 100 instead of 60: 1.0, 4:43 | **4000** |
+
+(The Falselight's 5400 over these 12 seeds: 1.2, 4:15.) In forged gear with the proposed health (the Soughmother at 3100), 6 runs each, all won at the first try: Colossus 3:03, Kilnwraith 3:00, Soughmother 2:32, Counterpoise 2:34,
+Caretaker 2:07, so the last two are over the two minutes they miss today. The balance tests (`cargo test -p coop-client --lib balance`) pass with the proposed health.
+Health mends the length; the tries of the Kilnwraith and the Soughmother stay just under three with it, and those of the last three hardly move. Parties were not measured with it (each boss lasts longer for them too).
+
+#### How it was first measured
+
+*(In typical gear of the old kind, `GEAR=alike`: 4 x Attack for the Colossus, 4 x Move Speed for the others. So are all tables from here to "Named gear, measured" that don't name another gear.)*
+
 The human-like pilot (`--pilot`, `logic/pilot`: real key events, normal damage, a quarter-second
 reaction, misjudged range) as the typical character of the arena's level (`--pilot-level`: the
 balance model's character with the relics and ability bar the model assumes for it, 4 potions,
@@ -589,6 +656,8 @@ heal. Wins in one or two attempts at the Colossus and the Soughmother may be eas
 
 #### The Soughmother made harder
 
+*(Typical gear here is `GEAR=alike`; with gear of every kind: [above](#all-six-each-piece-of-gear-rolled-by-itself).)*
+
 Measured again before the change, on main with the Slackwater's relics in the pilot's kit
 (`scripts/boss_measure.sh`), she already took 1-3 attempts where she was won (5 of 7 runs in 15
 minutes). The logs said why she was easy: 12 hits staggered her, five times a minute, so she spent
@@ -619,6 +688,8 @@ The luck of a run is wide: at HP 2150 ten 15-minute runs gave 7 wins (1-3 attemp
 two 25-minute ones gave none in 7 and 8 attempts, which is why it went down to 2050.
 
 #### All four, after the gear stats change
+
+*(Typical gear here is `GEAR=alike`; with gear of every kind: [above](#all-six-each-piece-of-gear-rolled-by-itself).)*
 
 `scripts/boss_measure.sh`, solo, runs of up to 25 minutes; "Attempts a win" is all attempts of all
 runs over the wins, so runs cut off without a win count.
@@ -652,6 +723,8 @@ Attack on its gear and hits about half again as hard as the average roll, which 
 
 #### The Falselight's helpers
 
+*(Typical gear here is `GEAR=alike`; with gear of every kind: [above](#all-six-each-piece-of-gear-rolled-by-itself).)*
+
 Alone, the typical character of level 58 nearly always lost to it, whatever the weapon: with everything but the blade 2 of 30
 fifteen-minute runs were won. The logs and pictures of the lost fights showed why. Its own blows had been made light when the gear
 stats changed (a barnacle does 12 of 195 health); the helpers it calls from phase 2 on had not: one bolt of an Inkcuttle did 36
@@ -676,6 +749,8 @@ Also tried: only the bot's change, helpers at full strength (blade 1 of 3, bow 0
 3 of 3), left out so that it stays a long, hard fight. The bow is still the weakest here: barnacles and the bolts of phase 3 wear it down.
 
 #### The Counterpoise
+
+*(Typical gear here is `GEAR=alike`; with gear of every kind: [above](#all-six-each-piece-of-gear-rolled-by-itself).)*
 
 Same commands (`BOSSES=counterpoise`), the typical character of level 66 in the gear of act 6, runs of
 up to 25 minutes; parties in real time over a relay, 10 minutes each.
@@ -705,6 +780,8 @@ staying on the floor was worth more), and no blow counts towards a stagger while
 
 #### The Caretaker
 
+*(Typical gear here is `GEAR=alike`; with gear of every kind: [above](#all-six-each-piece-of-gear-rolled-by-itself).)*
+
 Same commands (`BOSSES=caretaker`), the typical character of level 50 in the gear of act 7, runs of up to 15 minutes; parties in real
 time over a relay, one run each (two at the final numbers, all won in the first try).
 
@@ -728,8 +805,8 @@ time over a relay, one run each (two at the final numbers, all won in the first 
 | the same at level 70 (3 seeds) | 111 | 125, 131, 137 | 14 to 18 | 1 |
 
 The least life left was 7 % (the level-74 one), 26 % with mixed gear, 73 % in Starhung. Most harm is its body and the dustkins it turns out, then the waves of
-its Beat; the great sheet struck nine times in the 15 fights. **The character of the tables is a lottery**: it has the same affix on all four pieces, and which one goes by the level alone (4 x Move Speed at 66 and 74, 4 x
-Attack at 62, 70 and 76, [DEVELOPMENT.md](DEVELOPMENT.md)). So its times say as much about the level's affix as about the boss, here and in every table of bosses measured with typical gear.
+its Beat; the great sheet struck nine times in the 15 fights. **The character of the tables is a lottery**: it has the same affix on all four pieces, and which one goes by the level alone (4 x Move Speed at 42, 50, 58, 66 and 74, 4 x
+Attack at 30, 62, 70 and 76, [DEVELOPMENT.md](DEVELOPMENT.md)). So its times say as much about the level's affix as about the boss, here and in every table of bosses measured with typical gear.
 
 No party lost anybody. The more there are the shorter it gets, as with every boss: each more player adds six tenths of its health
 (`hp_per_player`) and the whole of their blows.
@@ -803,9 +880,9 @@ change the player's **own** character on the player's own client. Defaults are t
 | Option | Does | Limits |
 | --- | --- | --- |
 | Damage taken (100 / 75 / 50 / 25 / 10%) | What a foe does to you: its body, attacks, shots, a boss's beam, and the burn or poison they leave. Applied once, after defence and shells. | A blow that does damage does at least 1. Knock-back, the safe second after a hit and stagger are the usual ones. |
-| Hazards (100 / 50 / 0%) | What the level does to you: thorns, spikes, steam vents and their burn, the gloom of the Gloam Crossing. | At 0% spikes and vents still throw you back. Falling out of a level never cost anything, deep water neither. |
-| Time to react (100 / 150 / 200 / 300%) | That much longer: late and early jumps, early attacks and shots, combos, a dash's protection, the deflect window, a down-slash's bounce, the wait before a held Up talks instead of aiming, a tap of Up (pet) or Ping, the grace before the gloom bites. The checks of the trades and the focus hit run that much slower. | A dash's protection ends at least 0.08 s before the next dash (0.37 s with the usual cooldown); the deflect window ends with the swing. No speed, height or dash length changes. |
-| Foes' wind-ups (100 / 125 / 150%) | Foes and bosses stay in their wind-up longer: pose, rim, marks and floor warnings with it. | Only alone in the zone. When somebody comes in, the next wind-up is the usual length. The Counterpoise's tip and a blinker's step (no strikes) keep their length: sound and picture are made to it. |
+| Hazards (100 / 50 / 0%) | What the level does to you: thorns, spikes, steam vents and their burn, the gloom of the Gloam Crossing, the dark of the Dead Mile. | At 0% spikes and vents still throw you back. Falling out of a level never cost anything, deep water neither. |
+| Time to react (100 / 150 / 200 / 300%) | That much longer: late and early jumps, early attacks and shots, combos, a dash's protection, the deflect window, a down-slash's bounce, the wait before a held Up talks instead of aiming, a tap of Up (pet) or Ping, the grace before the gloom or the dark of the Dead Mile bites. The checks of the trades and the focus hit run that much slower. | A dash's protection ends at least 0.08 s before the next dash (0.37 s with the usual cooldown); the deflect window ends with the swing. No speed, height or dash length changes. |
+| Foes' wind-ups (100 / 125 / 150%) | Foes and bosses stay in their wind-up longer: pose, rim, marks and floor warnings with it. The lamp cart's oil lasts as much longer. | Only alone in the zone. When somebody comes in, the next wind-up is the usual length. The Counterpoise's tip and a blinker's step (no strikes) keep their length: sound and picture are made to it. |
 | Aim help (Off / Normal / Strong) | How far off the aim a shot is still drawn to a foe: not at all; the family's cone (9-16 degrees); twice that, at least 24, so that one of the eight directions of the keys always finds it. | Strong also turns a slash to a foe right behind you if no direction is held and nobody is in front. |
 
 **Never touched:** what other players see, take, hit or earn; foes' health, damage, speed, XP and
@@ -820,7 +897,7 @@ character's own, there is no table to compare them on.
 
 Measured with the preset "More time to react" (half damage and hazards, 200% time, 150% wind-ups,
 strong aim help): `SKILL=novice BOSSES=colossus RUNS=3 SETTINGS=<file> scripts/boss_measure.sh`, the
-weak pilot against the Lantern Colossus at level 30, 15 minutes of game time, seeds 1-3.
+weak pilot against the Lantern Colossus at level 30, 15 minutes of game time, seeds 1-3. (Gear: `GEAR=alike`, 4 x Attack.)
 
 | | Won | Attempts per run | Winning fight | Boss's health left at best |
 | --- | --- | --- | --- | --- |
