@@ -47,7 +47,7 @@ ui-audit|600|core|every solo screen (front end, menus, stations, map, pause, HUD
 pad|120|core|gamepad only: title -> solo, Wick's dialogue (A next, B leave), Start pause, B back, LB menu
 rpg|360|core|RPG layer self-test (loot, equipment, inventory, saves)
 econ|360|core|merchant, forge, stash, bounties, compendium, save/reload
-bag-keys|180|core|three hundred stacks in the bag and as many in the stash, with real keys and the mouse: filter and orders both ways, Home, End and page steps, dropped and picked up again beyond the old 32 slots, the wheel, taken from the stash; the choice is kept; nothing is lost
+bag-keys|180|core|three hundred stacks in the bag and as many in the stash, with real keys and the mouse: filter and orders both ways, Home, End and page steps, Destroy asks first, the wheel, taken from the stash; the choice is kept; nothing is lost
 bag-pad|120|core|the same pages with the gamepad alone: filter, orders, page steps, stored and, newest first, taken back
 bag-many|120||five thousand stacks each: bag and stash open, scroll, sort, store, pick up and save, how long each takes; an older save's stack that waited for room arrives
 bounty-board|240||the notice board with real keys: hunts only for foes of places this character has been (a new one, one after the first road, one who has seen everything); online two characters with different boards
@@ -882,12 +882,11 @@ in_order() {
 
 stage_bag-keys() {
   bag_pages bag-keys bag_keys.txt
-  local L="$D/bag-keys.log" name
+  local L="$D/bag-keys.log"
   in_order "$L" "Show: Weapons, shows" "Show: Armour, shows" "Show: Weapons, shows" "Show: All, shows 300 of 300" \
-    "[ui] Bag: highest level first" "[ui] Bag: lowest level first" "focus | Empty slot" "[ui] Dropped " "[loot] picked up " \
+    "[ui] Bag: highest level first" "[ui] Bag: lowest level first" "focus | Empty slot" "'Really destroy?'" \
     "[ui] station opened: Stash" "Newest, newest first" "[ui] Stash: Took " "[ui] station closed: Stash"
-  name="$(grep -o "\[ui\] Dropped .*" "$L" | cut -d' ' -f3- | sed 's/\. .*//')"
-  grep -qF "[loot] picked up $name" "$L" || fail "$name did not come back into the bag"
+  ! grep -q "\[ui\] Destroyed\|\[ui\] Dropped" "$L" || fail "a thing went without a second press"
   sed -n '/the wheel leaves the row in focus/,$p' "$L" | grep "\[input\] focus: " | grep -qv "focus: none" || fail "after the wheel nothing had the focus"
   # What was put there at the start, and what the character had.
   [ "$(goods_of bag-keys | cut -d' ' -f1)" -ge 599 ] || fail "things are gone: $(goods_of bag-keys)"

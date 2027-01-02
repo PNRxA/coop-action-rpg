@@ -611,7 +611,6 @@ impl Game {
             .pickups
             .iter()
             .filter(|p| p.body.delay <= 0.0 && p.body.grounded && !p.body.magnetised)
-            .filter(|p| !p.discarded)
             .map(|p| p.body.pos)
             .collect();
         let magnet = s

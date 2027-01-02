@@ -13,7 +13,7 @@ pub const MAGNET_ACCEL: f32 = 900.0;
 pub const COLLECT_RADIUS: f32 = 12.0;
 /// Seconds before freshly popped loot can be magnetised.
 pub const POP_DELAY: f32 = 0.45;
-/// Seconds before loot the player dropped can be picked up again.
+/// Seconds before coins lost at a death can be picked up again.
 pub const DROPPED_DELAY: f32 = 2.0;
 /// Pickup half-size for collision.
 const R: f32 = 3.0;

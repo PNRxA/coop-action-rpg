@@ -197,7 +197,7 @@ Falls alone, combat with an arbalest, a censer and a maul, an instrument with so
 
 1. Coins lost at a death "where you fell" vanished with the zone, and most deaths lead to a rest point in another one. They wait now, with the character (stage `fallen-coins`).
 2. "Bring Jory Horn Chips 0/2" stood there with five of them in the bag; and the stash, which takes all materials with one press, was never named.
-3. "Drop" looked like a way to give a friend something. Only oneself sees it, and it is gone with the zone.
+3. "Drop" looked like a way to give a friend something. Only oneself saw it, and it was gone with the zone. The button is gone now; *Destroy* asks.
 4. The emote wheel offered number keys to a gamepad.
 
 ## Regions 2 to 6

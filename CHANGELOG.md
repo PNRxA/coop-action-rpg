@@ -21,7 +21,6 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **"You are down" is never covered**: the box of a world event makes room for the seconds you have left.
 - **Coins you lose when you fall wait for you**: they were gone as soon as you left the zone, and most falls take you to another one. Now they lie where you fell until you fetch them, also tomorrow, and you get back what you lost.
 - **"Bring me" tasks count what you carry**: the line says so when the things are in your bag already, or in your stash. Recipes name what lies in the stash, too.
-- **Dropping a thing** says what becomes of it: your friends can't see it, and it is gone once you leave. Trade to give something away.
 - **Tabs in the dressing room** turn with PgUp / PgDn and LB / RB like everywhere else, and in shops also with a thing picked.
 - **The map marks where a quest wants you**: whom you are to talk to, whom you are to beat and where the boss waits have a diamond now, not only the zones to walk into. For ordinary foes it shows the places you know, for the quest you follow.
 - **The first light over** hangs at Lanternrest's shrine when you are asked to wave at it.
@@ -41,6 +40,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **"Up: pet" shows only when your companion has just come to you**: called, greeting you after a journey, or new. It came up nearly every time you stood still. Petting works whenever it did.
 - **"Show me the rack" shows the rack**: Wick tells you about the tonics afterwards, once you have looked or picked.
 - **The filter of bag, stash and friends' chest starts on "All"** each time you start the game, so nothing new is hidden. While you play it stays as you set it, and the order is still remembered.
+- **No more "Drop" in the bag**: it was the same as "Destroy", only without asking. Destroy still asks, and things you can neither wear nor use open on "Cancel".
 
 ## 0.5.2
 

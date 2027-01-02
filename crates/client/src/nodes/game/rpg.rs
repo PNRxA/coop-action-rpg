@@ -21,8 +21,6 @@ pub(super) const POTION_COOLDOWN: f32 = 4.0;
 pub(super) struct Pickup {
     pub(super) body: PickupBody,
     pub(super) drop: Drop,
-    /// Thrown out of the bag on purpose: a fetcher leaves it.
-    pub(super) discarded: bool,
     /// Coins lost at a death (`Character::fallen`).
     fallen: bool,
     node: Gd<Node2D>,
@@ -122,7 +120,6 @@ impl Game {
             s.world_root.add_child(&node);
             s.rpg.pickups.push(Pickup {
                 body: PickupBody::new(start, vel, delay),
-                discarded: false,
                 fallen: false,
                 drop,
                 node,
@@ -223,24 +220,6 @@ impl Game {
         }
         self.cosmetic_kill_drop(s);
         self.companion_kill_drop(s, kind);
-    }
-
-    /// Drops an item from the bag into the world in front of the player.
-    pub(super) fn drop_in_world(&mut self, s: &mut Session, item: Item) {
-        let feet = s.player.bind().feet();
-        let facing = f32::from(s.player.bind().state().facing);
-        let (mut node, look) = vis::pickup_visual(&Drop::Item(item.clone()));
-        let start = V2::new(feet.x + facing * 6.0, feet.y - 8.0);
-        node.set_position(gv(start));
-        s.world_root.add_child(&node);
-        s.rpg.pickups.push(Pickup {
-            body: PickupBody::new(start, V2::new(facing * 60.0, -120.0), DROPPED_DELAY),
-            discarded: true,
-            fallen: false,
-            drop: Drop::Item(item),
-            node,
-            look,
-        });
     }
 
     /// Loot for a chest opened at `pos` (wired to the zone props' `chest_opened` hook).
