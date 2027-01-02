@@ -298,10 +298,24 @@ most of them with god mode on. Worst first, and fixed:
 
 (The Kilnwraith's three losses fit the 1 to 4 attempts measured in [GAMEPLAY.md](GAMEPLAY.md#bosses-measured); one run says nothing about its difficulty.)
 
-Seen and left: "VICTORY" lies over "Quest complete" and "New quest" (the banners take turns on another branch); *The Assay* asks for Scrounging, Foraging and Delving 50 through the
-quests before it, a long way for somebody who follows the story; after a side quest its giver is back to the usual greeting.
+Seen and left: *The Assay* asks for Scrounging, Foraging and Delving 50 through the quests before it, a long way for somebody who follows the story.
 
-Not done: a whole region with the gamepad (only parts of the Cinderworks); crafting; a mini-boss fought by hand or by two; sound.
+And a last round, with a gamepad, with two players, and at the stations. Fixed on the way:
+
+1. An Anvilback struck in the middle of a talk with Jory at the Cinderworks Gate; a slagworm lived two tiles from Nell and a Shellgrub on the floor of Jory's first stall.
+   They stay behind a step now; a test holds that no foe on foot has a level way to somebody or a station.
+2. The list of a station slid down half a page each time something was made, until the row one was on had left the screen.
+3. Hats, companions, furnishings and feasts "unlock a dye", said their recipes.
+4. The gate behind a boss said "1 left" of it; it has a name now. The givers of the fourteen side quests never mentioned one again; spoken to soon after, they do.
+
+- **Gamepad, region 4** (Combat 50): Corra and *Cut Lines* from her word to her thanks, the waypoint menu to town and back, a tonic from Pell, a meal at the camp-fire, the bag, the
+  Banner Bridges from end to end (23 HP lost) and the Breathing Hall to the boss's door. The reelhooks fell with the pilot's help, that is with keys: the script
+  fights badly with a pad. The Breathing Hall's second gate stood open from before. The Sighing Stair and the Chime Spires were not walked.
+- **Two players** on one server: *Horns Down* (the Glimmerdeep, Combat 26) and *Choir Practice* (the Slackwater, 48), one of them coming late both times. Each keeps a count of their own,
+  a kill counts for both wherever both are in the zone, and both are paid. A Kindred Strike counts for whoever lands it. One who walks out of the zone gets nothing, and reads where the other went.
+- **Crafting**: a Riveted Helm at the forge, put on; a Grilled Mudskip in the kitchen, eaten (95 to 102 HP); Soot Smudges at the still, unlocked, not put on. The materials came from the console.
+
+Not done: a whole region with the gamepad without help; a mini-boss fought by hand or by two; sound.
 
 ## Known, not fixed
 

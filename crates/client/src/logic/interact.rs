@@ -242,13 +242,21 @@ impl UpPress {
     }
 }
 
-/// What a shut gate waits for, for whoever stands before it. `left`: the foes that keep it shut. A boss's
-/// and a trial's speak for themselves.
-pub fn gate_words(trigger: &super::zone::GateTrigger, left: usize) -> Option<String> {
+/// What a shut gate waits for, for whoever stands before it. `left`: the foes that keep it shut, `boss`: the
+/// name of one among them that is no "1 left". A boss's own gate and a trial's speak for themselves.
+pub fn gate_words(
+    trigger: &super::zone::GateTrigger,
+    left: usize,
+    boss: Option<&str>,
+) -> Option<String> {
     use super::zone::GateTrigger::{Boss, Clear, Lever, Room, RoomLatch, Trial};
     match trigger {
         Lever(_) => Some("Shut: a lever opens this gate".to_owned()),
         Room(_) | RoomLatch(_) => Some(format!("Shut while foes are near: {left} left")),
+        Clear if boss.is_some() => boss.map(|b| {
+            let name = b.strip_prefix("The ").unwrap_or(b);
+            format!("Shut while the {name} stands")
+        }),
         Clear => Some(format!("Shut while foes are here: {left} left")),
         Boss | Trial(_) => None,
     }
@@ -546,13 +554,27 @@ mod tests {
                     continue;
                 }
                 shut += 1;
-                let words = gate_words(t, 3).unwrap();
+                let words = gate_words(t, 3, None).unwrap();
                 let says = words.contains("lever") || words.contains("3 left");
                 assert!(says, "{}: {words}", z.id);
             }
         }
         assert!(shut > 10, "{shut}");
-        assert_eq!(gate_words(&GateTrigger::Room(9), 0), None, "about to open");
-        assert_eq!(gate_words(&GateTrigger::Boss, 1), None);
+        assert_eq!(
+            gate_words(&GateTrigger::Room(9), 0, None),
+            None,
+            "about to open"
+        );
+        assert_eq!(gate_words(&GateTrigger::Boss, 1, None), None);
+        // The way on behind the Great Kiln said "1 left" of the Kilnwraith.
+        for (boss, said) in [
+            ("Kilnwraith", "Kilnwraith"),
+            ("The Falselight", "Falselight"),
+        ] {
+            assert_eq!(
+                gate_words(&GateTrigger::Clear, 1, Some(boss)),
+                Some(format!("Shut while the {said} stands"))
+            );
+        }
     }
 }

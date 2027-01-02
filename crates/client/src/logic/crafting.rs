@@ -42,6 +42,28 @@ pub struct RecipeOut {
     pub furnishing: Option<String>,
 }
 
+impl RecipeOut {
+    /// What one gets that is no item with a page of its own.
+    pub fn unlocks(&self) -> Option<&'static str> {
+        let look = self.cosmetic.as_deref();
+        Some(if self.dye.is_some() {
+            "Unlocks a dye for all your characters."
+        } else if look.is_some_and(|c| c.starts_with("companion/")) {
+            "Unlocks a companion for all your characters."
+        } else if look.is_some_and(|c| c.starts_with("pattern/")) {
+            "Unlocks a pattern for all your characters."
+        } else if look.is_some() {
+            "Unlocks a look for all your characters. Put it on in the wardrobe."
+        } else if self.furnishing.is_some() {
+            "A piece for your lodging."
+        } else if self.feast.is_some() {
+            "Eaten at once, by everyone at the fire."
+        } else {
+            return None;
+        })
+    }
+}
+
 fn forge_skill() -> String {
     FORGE_SKILL.to_owned()
 }
@@ -511,6 +533,25 @@ mod tests {
         SCRAP_BUNDLE, SUNSTONE,
     };
     use crate::logic::stats::Stat;
+
+    /// Pots, hats, companions and feasts all "unlocked a dye".
+    #[test]
+    fn a_recipe_says_what_it_makes() {
+        let (mut dyes, mut others) = (0, 0);
+        for r in recipes() {
+            let Some(says) = r.out.unlocks() else {
+                assert!(r.out.item.is_some() || r.out.gear.is_some(), "{}", r.id);
+                continue;
+            };
+            assert_eq!(says.contains("dye"), r.out.dye.is_some(), "{}", r.id);
+            *(if says.contains("dye") {
+                &mut dyes
+            } else {
+                &mut others
+            }) += 1;
+        }
+        assert!(dyes > 3 && others > 10, "{dyes} {others}");
+    }
 
     /// A camp-fire lists recipes one finds by experimenting, and has no page to experiment on: it
     /// sends the player to a kitchen, which has to cook the same thing.

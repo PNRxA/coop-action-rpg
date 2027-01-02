@@ -135,6 +135,44 @@ mod tests {
         assert!(bad.is_empty(), "{bad:#?}");
     }
 
+    /// Nobody is struck in the middle of a talk or a trade: no foe on foot has a level way to somebody, a shop or
+    /// another station, nor to a shrine from where it notices one there. The Cinderworks Gate's Anvilback came to
+    /// Jory's stall, and a slagworm lived two tiles from Nell.
+    #[test]
+    fn no_foe_walks_up_to_somebody() {
+        use crate::logic::zone::{Cell, ObjKind, TILE};
+        let (mut pairs, mut bad) = (0, Vec::new());
+        for z in crate::logic::barriers::world().zones.values() {
+            let floor = |x, y| z.solid(x, y) || z.cell(x, y) == Cell::OneWay;
+            let gates: Vec<(i32, i32)> = (z.objects.iter())
+                .filter(|o| matches!(o.kind, ObjKind::Gate(_)))
+                .map(|o| ((o.feet().x / TILE) as i32, (o.feet().y / TILE) as i32 - 1))
+                .collect();
+            for o in &z.objects {
+                let all = match o.kind {
+                    ObjKind::Npc(_) | ObjKind::Station(_) => true,
+                    ObjKind::Shrine | ObjKind::Waypoint => false,
+                    _ => continue,
+                };
+                let (x, y) = ((o.feet().x / TILE) as i32, (o.feet().y / TILE) as i32 - 1);
+                for (k, at) in z.enemy_spawns() {
+                    let def = crate::logic::enemy_ai::catalog().by_name(&k).unwrap();
+                    let (ex, ey) = ((at.x / TILE) as i32, (at.y / TILE) as i32 - 1);
+                    let near = all || ((ex - x) as f32 * TILE).abs() < def.aggro;
+                    if def.is_boss() || def.flies() || ey != y || !near {
+                        continue;
+                    }
+                    pairs += 1;
+                    let mut way = x.min(ex)..=x.max(ex);
+                    if way.all(|x| floor(x, y + 1) && !z.solid(x, y) && !gates.contains(&(x, y))) {
+                        bad.push(format!("{}: {k} at {ex} to {:?} at {x}", z.id, o.kind));
+                    }
+                }
+            }
+        }
+        assert!(pairs > 2 && bad.is_empty(), "{pairs}: {bad:#?}");
+    }
+
     /// Where the way goes from one moving platform to the next, the two come near each other often and for
     /// long enough: in the Glimmerdeep Hall a full jump just reached at a moment that came once a minute.
     #[test]
