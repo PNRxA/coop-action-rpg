@@ -201,6 +201,20 @@ pub struct HaulSave {
     pub had: BTreeSet<Gift>,
     /// Waylamps that burned at the end of a journey, all in all.
     pub lamps: u32,
+    /// The journey we are on, or were on last, as long as it isn't settled.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub on: Option<Under>,
+}
+
+/// A journey that isn't over for us: whoever goes and comes back has been there as long as they were.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Under {
+    pub road: String,
+    /// How long we have been with it (s).
+    pub present: f32,
+    /// When we were there last (server time, s).
+    pub at: u64,
 }
 
 /// An older game drops `Character::haul`, and a title and a dye that it doesn't know. But every game keeps the account's `milestones` and what the
@@ -244,8 +258,13 @@ impl<'de> Deserialize<'de> for HaulSave {
             settled: list(&v["settled"]),
             had: list(&v["had"]).into_iter().collect(),
             lamps: get(&v["lamps"]),
+            on: get(&v["on"]),
         })
     }
+}
+
+fn sound(v: f32) -> f32 {
+    if v.is_finite() { v.max(0.0) } else { 0.0 }
 }
 
 impl HaulSave {
@@ -262,15 +281,40 @@ impl HaulSave {
         self.day != Some(day)
     }
 
+    /// We come to `road`: how long we have been with its journey already (s).
+    pub fn comes(&self, road: &str) -> f32 {
+        let on = self.on.as_ref().filter(|o| o.road == road);
+        on.map_or(0.0, |o| sound(o.present))
+    }
+
+    /// It is under way, `present` seconds of it with us by now.
+    pub fn stays(&mut self, road: &str, present: f32, now: u64) {
+        if !self.is_settled(road) {
+            self.on = Some(Under {
+                road: road.to_owned(),
+                present,
+                at: now,
+            });
+        }
+    }
+
+    /// A journey we left that may still wait for us.
+    pub fn waits(&self, now: u64) -> Option<&str> {
+        let held = coop_sim::haul::HELD as u64;
+        let on = self.on.as_ref();
+        let on = on.filter(|o| now.abs_diff(o.at) < held && !self.is_settled(&o.road));
+        on.map(|o| o.road.as_str())
+    }
+
     /// The journey on `road` is over, `present` seconds of it with us. `None`: nothing to pay, or paid already.
     pub fn settle(&mut self, road: &str, o: &Outcome, present: f32, day: u32) -> Option<Pay> {
         if self.is_settled(road) {
             return None;
         }
         self.settled.push(road.to_owned());
+        self.on.take_if(|o| o.road == road);
         let old = self.settled.len().saturating_sub(SETTLED_KEPT);
         self.settled.drain(..old);
-        let sound = |v: f32| if v.is_finite() { v.max(0.0) } else { 0.0 };
         if sound(present) < PRESENT.min(sound(o.secs) / 3.0).max(10.0) {
             return None;
         }
@@ -369,6 +413,28 @@ mod tests {
         }
         let mut notes = Notes::default();
         assert!((0..9000).all(|_| notes.tick(0.1, false, 1, true).is_none()));
+    }
+
+    #[test]
+    fn whoever_drops_out_and_comes_back_was_there_all_the_same() {
+        let mut s = HaulSave::default();
+        s.stays("haul-1-1e", 600.0, 1000);
+        // (Their game ends here, and starts again.)
+        let mut s: HaulSave = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(s.waits(1060), Some("haul-1-1e"));
+        assert_eq!((s.waits(1095), s.waits(1)), (None, None));
+        assert_eq!((s.comes("haul-1-1e"), s.comes("haul-2-1e")), (600.0, 0.0));
+        let present = s.comes("haul-1-1e") + 5.0;
+        let pay = s.settle("haul-1-1e", &end(true, 1.0), present, 5);
+        assert!(pay.is_some_and(|p| p.first_today));
+        // It is over: nothing to go back to, and nothing that is counted for another one.
+        s.stays("haul-1-1e", 700.0, 1100);
+        assert!(s.on.is_none() && s.waits(1100).is_none());
+        // Going from one road to another doesn't add up.
+        s.stays("haul-2-1e", 300.0, 2000);
+        assert_eq!(s.comes("haul-3-1e"), 0.0);
+        let odd = r#"{"done": 1, "on": {"road": 4}}"#;
+        assert!(serde_json::from_str::<HaulSave>(odd).unwrap().on.is_none());
     }
 
     #[test]

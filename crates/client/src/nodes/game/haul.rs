@@ -35,6 +35,8 @@ const UP_AGAIN: f32 = 6.0;
 const NEWS: f32 = 40.0;
 /// The speed of somebody who runs (px/s), to walk as fast as she rolls.
 const RUN: f32 = 105.0;
+/// How often it is noted that we are on a journey, for whoever drops out of it (s).
+const NOTED_EVERY: f32 = 10.0;
 
 /// Things to use, by their number in the arbiter (each from its own hundred on).
 const CART: usize = 0;
@@ -60,6 +62,8 @@ pub(super) enum Pick {
     Leave,
     /// The results once more.
     Results,
+    /// To the journey we left, as long as it waits.
+    Back,
 }
 
 /// What we hold on to.
@@ -91,6 +95,8 @@ pub(super) struct HaulSession {
     notes: Notes,
     pub(super) note: Option<(Gd<godot::classes::Label>, f32)>,
     present: f32,
+    /// Until it is noted again (s).
+    noted_t: f32,
     settled: bool,
     last: Option<Vec<(String, Color)>>,
     /// We were set down at the cart (or need not be).
@@ -147,6 +153,7 @@ impl HaulSession {
             notes: Notes::default(),
             note: None,
             present: 0.0,
+            noted_t: 0.0,
             settled: false,
             last: None,
             placed: false,
@@ -223,7 +230,8 @@ impl Game {
         (h.road, h.id, h.view, h.heard) = (None, None, None, false);
         h.s = HaulSnap::default();
         (h.hold, h.pending, h.off) = (None, None, 0.0);
-        (h.wick, h.present, h.settled, h.placed) = (WICK, 0.0, false, false);
+        (h.wick, h.settled, h.placed) = (WICK, false, false);
+        (h.present, h.noted_t) = (self.character.haul.comes(zone), NOTED_EVERY);
         h.notes = Notes::default();
         (h.was, h.last, h.down_t) = (Was::default(), None, 0.0);
         let Some(id) = HaulId::parse(zone) else {
@@ -249,6 +257,7 @@ impl Game {
         if !s.haul.here() {
             return;
         }
+        self.haul_notes_down(s);
         for (key, event) in LOOPS {
             audio::set_loop(key, event, None, false);
         }
@@ -262,9 +271,24 @@ impl Game {
 
     /// A journey nobody came back to in time: whoever comes by its name stands at Hob's again.
     pub(super) fn haul_on_welcome(&mut self, s: &mut Session, stale: bool) {
-        if !stale || !s.haul.here() {
-            return;
+        if stale && s.haul.here() {
+            self.haul_given_up(s);
         }
+    }
+
+    /// We are with it: whoever drops out now and comes back in time has been here all the same.
+    fn haul_notes_down(&mut self, s: &Session) {
+        let h = &s.haul;
+        if let (Some(id), Stage::Rolls) = (h.id, h.stage()) {
+            let now = super::econ::server_now();
+            (self.character.haul).stays(&id.zone_id(), h.present, now);
+            self.save_character_soon();
+        }
+    }
+
+    fn haul_given_up(&mut self, s: &mut Session) {
+        self.character.haul.on = None;
+        s.haul.present = 0.0;
         godot_print!("[haul] given up: back to Hob");
         s.toast("That journey was given up. Hob has the cart back; he doesn't say how");
         self.haul_go_back(s);
@@ -340,12 +364,13 @@ impl Game {
         h.s.x += h.off;
         if first {
             godot_print!(
-                "[haul] state {:?} x={:.0} oil={:.0} stop={} party={}",
+                "[haul] state {:?} x={:.0} oil={:.0} stop={} party={} present={:.0}",
                 h.stage(),
                 h.s.x,
                 h.s.oil,
                 h.s.stop,
-                h.s.party
+                h.s.party,
+                h.present
             );
         }
         if h.hold.is_some() && h.hold_t < RETRY - 0.6 {
@@ -435,6 +460,16 @@ impl Game {
                 MenuOpt::Info,
             ),
         ];
+        let waits = (self.character.haul.waits(super::econ::server_now())).filter(|r| {
+            !s.zone
+                .party
+                .values()
+                .any(|m| Some(m.id) != s.my_id && m.zone == **r)
+        });
+        if waits.is_some() {
+            let back = "Go back to Patience: she waits where you left her, not for long".to_owned();
+            opts.insert(0, (back, MenuOpt::Haul(Pick::Back)));
+        }
         for m in s.zone.party.values() {
             if Some(m.id) == s.my_id || !is_road(&m.zone) {
                 continue;
@@ -456,6 +491,12 @@ impl Game {
         match pick {
             Pick::Open => self.haul_open(s, None),
             Pick::Leave => self.haul_go_back(s),
+            Pick::Back => {
+                if let Some(road) = self.character.haul.on.as_ref().map(|o| o.road.clone()) {
+                    audio::play(ev::WAYPOINT_TRAVEL);
+                    self.start_travel(s, &road, Arrival::Spawn);
+                }
+            }
             Pick::Results => {
                 if let Some(lines) = s.haul.last.clone() {
                     Self::trials_results_show(s, &lines);
@@ -835,6 +876,10 @@ impl Game {
         if std::mem::replace(&mut s.haul.placed, true) {
             return;
         }
+        if s.haul.stage() == Stage::Waits && s.haul.present > 0.0 {
+            // (She was under way with us: the server has begun anew since.)
+            return self.haul_given_up(s);
+        }
         if s.haul.stage() == Stage::Rolls
             && s.haul.s.x > s.haul.road.as_ref().map_or(0.0, |r| r.from) + 40.0
         {
@@ -927,6 +972,11 @@ impl Game {
         self.haul_dark(s, dt);
         if s.haul.stage() == Stage::Rolls {
             s.haul.present += dt;
+            s.haul.noted_t -= dt;
+            if s.haul.noted_t <= 0.0 {
+                s.haul.noted_t = NOTED_EVERY;
+                self.haul_notes_down(s);
+            }
         }
         self.haul_news(s, &r);
         self.haul_look(s, &r, dt);

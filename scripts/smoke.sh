@@ -3442,9 +3442,11 @@ stage_lamp-cart-left() {
   wait "$P" 2>/dev/null
   x=$(grep -oE "status Rolls t=[0-9]+ x=[0-9]+" "$D/server.log" | tail -1 | grep -oE "[0-9]+$")
   sleep 15
-  gd --quit-after 90000 -- "${C[@]}" $(haul_pilot 32 1) --haul-leave=30 --profile=haul-a >"$D/b.log" 2>&1 &
+  # (As a player would: their game starts at Hob's, and he knows the way back to her.)
+  gd --quit-after 90000 -- --connect="$URL" --world=haul --zone=cinder_gate --name=Alpha --haul-back $(haul_pilot 32 1) --haul-leave=30 --profile=haul-a >"$D/b.log" 2>&1 &
   P=$!
   wait_log "$D/b.log" "\[haul\] state Rolls" 200 || fail "the journey did not wait"
+  grep -qE "state Rolls .* present=[1-9]" "$D/b.log" || fail "the time before that is forgotten"
   y=$(grep -oE "state Rolls x=[0-9]+" "$D/b.log" | head -1 | grep -oE "[0-9]+$")
   [ "$y" -ge "$x" ] && [ $((y - x)) -lt 220 ] || fail "she stood at $x and is at $y"
   wait_log "$D/b.log" "bot: this game ends here" 300 || fail "Alpha is still there"
