@@ -2376,9 +2376,14 @@ impl Game {
             },
         )];
         for (d, n) in &cost.items {
-            let have = c.bag.count_of(*d);
+            let (have, stash) = self.in_bag_and_stash(*d);
+            let more = if have < u32::from(*n) && stash > 0 {
+                format!(" ({stash} in your stash)")
+            } else {
+                String::new()
+            };
             out.push((
-                format!("{} {}/{}", item_name(*d), have, n),
+                format!("{} {}/{}{more}", item_name(*d), have, n),
                 if have >= u32::from(*n) {
                     theme::good()
                 } else {
