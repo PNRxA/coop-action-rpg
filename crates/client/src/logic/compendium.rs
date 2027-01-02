@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use coop_protocol::Slot;
 use serde::{Deserialize, Serialize};
 
+use super::bestiary::Region;
 use super::cosmetics::{DYE_CATALOG, all_looks};
 use super::items::{DefId, ITEM_DB};
 
@@ -32,6 +33,12 @@ pub struct Compendium {
     /// the milestones that count its kinds mean what they always did.
     pub minis: BTreeMap<String, u32>,
     pub rares: BTreeMap<String, u32>,
+    /// The bestiary (docs/BESTIARY.md): foes met but not beaten yet, and wins over those that are on none of
+    /// the lists above (what comes out of Old Fathom's beard, and it itself).
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub foes_met: BTreeSet<String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub others: BTreeMap<String, u32>,
     /// Named gear seen on somebody else, so that the page tells what it is (docs/NAMED_GEAR.md).
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub named_seen: BTreeSet<DefId>,
@@ -105,6 +112,8 @@ pub enum Metric {
     Minis,
     /// Different rare foes caught.
     Rares,
+    /// Foes of a region beaten, of those the bestiary has.
+    Book(Region),
 }
 
 impl Metric {
@@ -123,6 +132,15 @@ impl Metric {
             Metric::CombatLevel => "Best Combat level",
             Metric::Minis => "Mini-bosses beaten",
             Metric::Rares => "Rare foes caught",
+            Metric::Book(r) => match r {
+                Region::Ruins => "Bestiary, Mossy Ruins",
+                Region::Crystal => "Bestiary, Crystal Caverns",
+                Region::Foundry => "Bestiary, Cinderworks",
+                Region::Gale => "Bestiary, Galewell",
+                Region::Tide => "Bestiary, Slackwater",
+                Region::Dusk => "Bestiary, Plumbless",
+                Region::Landing => "Bestiary, Lowest Landing",
+            },
         }
     }
 }
@@ -148,6 +166,8 @@ impl Milestone {
     pub fn target(&self) -> u32 {
         match self.metric {
             Metric::TotalLevel => self.need + super::skills::skills().total_shift(),
+            // (Every foe of the region, however many there are.)
+            Metric::Book(r) => super::bestiary::tally(r, &Compendium::default()).1,
             _ => self.need,
         }
     }
@@ -222,6 +242,28 @@ pub const MILESTONES: &[Milestone] = &[
     ms("minis_10", Minis, 10, Title("rude_awakening")),
     ms("minis_31", Minis, 31, Dye("old_bell")),
     ms("rares_6", Rares, 6, Coins(500)),
+    // A region of the bestiary, every foe of it beaten.
+    ms("book_ruins", Book(Region::Ruins), 1, Title("moss_reader")),
+    ms(
+        "book_crystal",
+        Book(Region::Crystal),
+        1,
+        Dye("heart_of_geode"),
+    ),
+    ms(
+        "book_foundry",
+        Book(Region::Foundry),
+        1,
+        Title("soot_fingered"),
+    ),
+    ms("book_gale", Book(Region::Gale), 1, Dye("ray_wing")),
+    ms(
+        "book_tide",
+        Book(Region::Tide),
+        1,
+        Title("friend_of_shrimps"),
+    ),
+    ms("book_dusk", Book(Region::Dusk), 1, Dye("splicers_red")),
 ];
 
 /// Title catalogue: (id, text).
@@ -287,6 +329,10 @@ pub const TITLES: &[(&str, &str)] = &[
     ("needs_no_lamp", "Needs No Lamp"),
     ("somebodys_person", "Somebody's Person"),
     ("the_storied", "the Storied"),
+    // The bestiary, region by region.
+    ("moss_reader", "Reader of Moss"),
+    ("soot_fingered", "the Soot-Fingered"),
+    ("friend_of_shrimps", "Friend of Shrimps"),
     // Old Fathom (`logic/giant.rs`), and the deeds round it.
     ("the_fathomed", "the Fathomed"),
     ("finders_keeper", "Finder's Keeper"),
@@ -326,6 +372,7 @@ impl Compendium {
             }
             Metric::Minis => self.minis.len() as u32,
             Metric::Rares => self.rares.len() as u32,
+            Metric::Book(r) => super::bestiary::tally(r, self).0,
             Metric::Zones => self.zones.len() as u32,
             Metric::Chests => self.chests,
             Metric::Crafts => self.crafts,
@@ -380,14 +427,25 @@ impl Compendium {
         if rare {
             add(&mut self.rares);
         }
-        if !rare && (!mini || ENEMY_KINDS.iter().any(|(k, _)| *k == kind)) {
+        if ENEMY_KINDS.iter().any(|(k, _)| *k == kind) {
             add(&mut self.kills);
+        } else if !rare && !mini {
+            add(&mut self.others);
         }
+    }
+
+    /// Notes a foe one has met; true if that is news.
+    pub fn meet(&mut self, kind: &str) -> bool {
+        !self.met(kind) && self.foes_met.insert(kind.to_owned())
+    }
+
+    pub fn met(&self, kind: &str) -> bool {
+        self.foes_met.contains(kind) || self.kills_of(kind) > 0
     }
 
     /// Kills of a kind, wherever they are counted.
     pub fn kills_of(&self, kind: &str) -> u32 {
-        [&self.kills, &self.minis, &self.rares]
+        [&self.kills, &self.minis, &self.rares, &self.others]
             .iter()
             .find_map(|m| m.get(kind).copied())
             .unwrap_or(0)
@@ -402,6 +460,7 @@ pub fn total(m: Metric, zones: usize) -> Option<u32> {
         Metric::EnemyKinds => Some(ENEMY_KINDS.len() as u32),
         Metric::Minis => Some(super::minis::mini_kinds().count() as u32),
         Metric::Rares => Some(super::minis::rare_kinds().count() as u32),
+        Metric::Book(r) => Some(super::bestiary::tally(r, &Compendium::default()).1),
         Metric::Zones => Some(zones as u32),
         Metric::SkillLevel | Metric::CombatLevel => Some(50),
         Metric::TotalLevel => Some(super::skills::skills().max_total()),

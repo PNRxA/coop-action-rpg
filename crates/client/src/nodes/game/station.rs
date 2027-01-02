@@ -30,7 +30,7 @@ use crate::logic::bounties::{self, Goal};
 use crate::logic::challenges::{Deed, shop as shelf};
 use crate::logic::character::item_for_look;
 use crate::logic::companion::{Row, bond, view};
-use crate::logic::compendium::{self, ENEMY_KINDS, MILESTONES, TITLES};
+use crate::logic::compendium::{self, MILESTONES, TITLES};
 use crate::logic::cosmetic_catalog::{Extra, catalog, extra_unlocked};
 use crate::logic::cosmetics::{self, DYE_CATALOG, DyeSource};
 use crate::logic::crafting::{self, Crafted, Target, recipes};
@@ -39,6 +39,7 @@ use crate::logic::inventory::{Inventory, Show, SortBy, View};
 use crate::logic::items::{DefId, ITEM_DB, Item, ItemKind, def_for_part, item_def, tooltip_with};
 use crate::logic::shop;
 use crate::logic::zone;
+use crate::nodes::bestiary_stage::BestiaryStage;
 use crate::nodes::companion::Companion;
 use crate::nodes::long_list::{self, Jump, LongList};
 use crate::nodes::theme;
@@ -47,6 +48,8 @@ const PANEL_W: f32 = 608.0;
 const PANEL_H: f32 = 332.0;
 const LIST_W: f32 = 300.0;
 const ROW_H: f32 = 20.0;
+/// Height of the bestiary's stage beside the list.
+const STAGE_H: f32 = 112.0;
 /// Room for the picture over the details: a paper doll's thumbnail at twice its size.
 const PICTURE_H: f32 = 64.0;
 
@@ -121,11 +124,11 @@ impl Screen {
                 "Milestones",
                 "Items",
                 "Looks",
-                "Foes & zones",
+                "Zones",
                 "Recipes",
                 "Titles",
                 "Companions",
-                "Rare foes",
+                "Bestiary",
                 "Named",
             ],
             Screen::Kitchen => &["Cook", "Experiment"],
@@ -181,13 +184,12 @@ pub(crate) enum Key {
     Active(usize),
     Milestone(usize),
     ItemDef(DefId),
-    Kind(usize),
+    /// A page of the bestiary, by its number.
+    Foe(usize),
     Zone(String),
     Title(&'static str),
     /// A companion's number.
     Companion(u8),
-    /// A mini-boss or a rare foe (`enemies.json` id).
-    Named(u16),
     /// A named piece (item id).
     NamedGear(DefId),
     /// Professions: try something new with what you carry.
@@ -261,6 +263,10 @@ pub(crate) enum Act {
     Dusk(u8),
     /// Keep a deed in sight, or no longer.
     Track,
+    /// An open page of the bestiary: another of its moves, another chapter, another page.
+    BookScene(i8),
+    BookRead(u8),
+    BookPage(i8),
 }
 
 /// A price in one press.
@@ -278,6 +284,9 @@ impl Act {
             Act::MarketCount(_) => Some("Amount"),
             Act::MarketPrice(_) => Some("Price"),
             Act::MarketPriceTo(_) => Some("Price to"),
+            Act::BookScene(_) => Some("Moves"),
+            Act::BookRead(_) => Some("Read"),
+            Act::BookPage(_) => Some("Pages"),
             _ => None,
         }
     }
@@ -375,6 +384,10 @@ pub(crate) struct Station {
     details: Option<Gd<RichTextLabel>>,
     /// What the row in focus looks like, over the details (the glint shelf, deeds).
     picture: Option<Gd<TextureRect>>,
+    /// The bestiary: whoever is in focus, alive.
+    stage: Option<Gd<BestiaryStage>>,
+    /// Frames since the page was built (its sizes are right after the first few).
+    frames: u8,
     root: Option<Gd<Control>>,
     message: String,
     world: String,
@@ -739,7 +752,11 @@ impl Game {
         let Some(screen) = self.station_screen() else {
             return;
         };
-        self.market_bar_press(screen, n);
+        if self.bestiary_is_open() {
+            self.bestiary_bar_press(n);
+        } else {
+            self.market_bar_press(screen, n);
+        }
         if let Some(st) = &mut self.rpg.econ.station {
             st.sel = None;
             st.confirm = false;
@@ -996,6 +1013,8 @@ impl Game {
             widgets: HashMap::new(),
             details: None,
             picture: None,
+            stage: None,
+            frames: 0,
             root: None,
             message: String::new(),
             world,
@@ -1065,6 +1084,18 @@ impl Game {
                 crate::nodes::audio::play(crate::logic::audio::ev::UI_MOVE);
                 self.station_set_tab(tab);
             }
+        } else if has_sel
+            && self.bestiary_is_open()
+            && (i.is_action_just_pressed("ui_tab_prev") || i.is_action_just_pressed("ui_tab_next"))
+        {
+            let by = if i.is_action_just_pressed("ui_tab_next") {
+                1
+            } else {
+                -1
+            };
+            self.station_book(Act::BookPage(by));
+        } else if has_sel && self.bestiary_is_open() {
+            self.station_book_more();
         } else {
             self.station_long_tick();
         }
@@ -1098,6 +1129,14 @@ impl Game {
             }
         }
         self.station_rebuild();
+    }
+
+    /// Chooses the row with `key` on the page that is open.
+    pub(super) fn station_open_key(&mut self, key: &Key) {
+        let st = self.rpg.econ.station.as_ref();
+        if let Some(i) = st.and_then(|st| st.entries.iter().position(|e| e.key == *key)) {
+            self.station_select(i);
+        }
     }
 
     /// UI tour: chooses the row in focus (its buttons show).
@@ -1136,6 +1175,90 @@ impl Game {
         }
     }
 
+    /// An open page of the bestiary: `act`, if it is one of its buttons, and whether it did anything.
+    fn station_book(&mut self, act: Act) -> Option<bool> {
+        if !matches!(act, Act::BookScene(_) | Act::BookRead(_) | Act::BookPage(_)) {
+            return None;
+        }
+        let st = self.rpg.econ.station.as_ref()?;
+        let at = st.sel?;
+        let Key::Foe(i) = st.entries.get(at)?.key else {
+            return Some(false);
+        };
+        // (The chapter that is open already: further down in it, where it is longer than the box.)
+        if self.bestiary_reading(act) && self.station_read_on() {
+            return Some(true);
+        }
+        let done = self.bestiary_act(i, act);
+        if let (Act::BookPage(by), Some(st)) = (act, &mut self.rpg.econ.station) {
+            // The next one in the order of the list, round its ends.
+            let rows: Vec<usize> = (0..st.entries.len())
+                .filter(|i| matches!(st.entries[*i].key, Key::Foe(_)))
+                .collect();
+            let now = rows.iter().position(|r| *r == at).unwrap_or(0) as i32;
+            let to = (now + i32::from(by)).rem_euclid(rows.len().max(1) as i32);
+            st.sel = rows.get(to as usize).copied().or(st.sel);
+        }
+        crate::nodes::speech::rebuilt();
+        self.station_rebuild();
+        Some(done)
+    }
+
+    /// An open chapter that is longer than its box says so on its button: pressed again, it goes on.
+    fn station_book_more(&mut self) {
+        let chapter = (0..4).find(|n| self.bestiary_reading(Act::BookRead(*n)));
+        let Some(st) = &mut self.rpg.econ.station else {
+            return;
+        };
+        st.frames = st.frames.saturating_add(1);
+        if st.frames != 4 {
+            return;
+        }
+        // (Two buttons of moves come before the chapters'.)
+        let at = SFocus::Action(2 + usize::from(chapter.unwrap_or(0)));
+        let bar = st.details.as_mut().and_then(|d| d.get_v_scroll_bar());
+        let long = bar.is_some_and(|b| b.get_max() > b.get_page() + 1.0);
+        let b = st.widgets.get(&at).cloned();
+        if let Some(mut b) = b.and_then(|b| b.try_cast::<Button>().ok())
+            && long
+        {
+            let text = format!("{} >", b.get_text());
+            b.set_text(&text);
+            crate::nodes::speech::value(&mut b, "open, goes on");
+        }
+    }
+
+    /// The details a page further down, from the end back to the top (false: they fit).
+    fn station_read_on(&mut self) -> bool {
+        let st = self.rpg.econ.station.as_mut();
+        let rt = st.and_then(|st| st.details.as_mut());
+        let Some(mut bar) = rt.and_then(|rt| rt.get_v_scroll_bar()) else {
+            return false;
+        };
+        let (page, max, at) = (bar.get_page(), bar.get_max(), bar.get_value());
+        if max <= page + 1.0 {
+            return false;
+        }
+        let end = at + page >= max - 1.0;
+        bar.set_value(if end { 0.0 } else { at + page * 0.8 });
+        ui_event("ui_move");
+        true
+    }
+
+    /// Whether the compendium is open at the bestiary.
+    pub(super) fn bestiary_is_open(&self) -> bool {
+        let st = self.rpg.econ.station.as_ref();
+        st.is_some_and(|st| Self::is_bestiary(st.screen, st.tab))
+    }
+
+    /// The picture over the details of a row: a named piece's.
+    fn named_picture(&self, key: &Key) -> Option<Gd<Texture2D>> {
+        match key {
+            Key::NamedGear(id) => self.named_gear_picture(*id),
+            _ => None,
+        }
+    }
+
     fn station_cancel(&mut self) {
         if let Some(st) = &mut self.rpg.econ.station {
             if let Some(i) = st.sel.take() {
@@ -1171,10 +1294,14 @@ impl Game {
             self.station_act(Act::Track);
             return;
         }
+        if matches!(key, Key::Foe(_)) {
+            self.bestiary_open();
+        }
         if let Some(st) = &mut self.rpg.econ.station {
             st.sel = Some(i);
             st.confirm = false;
-            st.focus = SFocus::Action(0);
+            // (A page opens with "next move" in hand.)
+            st.focus = SFocus::Action(usize::from(matches!(key, Key::Foe(_))));
         }
         self.station_rebuild();
     }
@@ -1195,6 +1322,19 @@ impl Game {
             _ => None,
         };
         let picture = key.as_ref().and_then(|k| self.named_picture(k));
+        let stage = self
+            .rpg
+            .econ
+            .station
+            .as_ref()
+            .and_then(|st| st.stage.clone());
+        if let Some(mut stage) = stage {
+            let foe = key.as_ref().and_then(|k| match k {
+                Key::Foe(i) => Some(*i),
+                _ => None,
+            });
+            self.bestiary_show(&mut stage, foe);
+        }
         let lines = key.map_or_else(|| self.station_hint(), |k| self.station_details(&k));
         if let Some(rt) = self
             .rpg
@@ -1264,6 +1404,9 @@ impl Game {
         let Some(st) = &self.rpg.econ.station else {
             return Vec::new();
         };
+        if let Key::Foe(i) = key {
+            return self.bestiary_actions(*i);
+        }
         let c = &self.character;
         let mut v: Vec<(String, Act)> = match (st.screen, st.tab, key) {
             (Screen::Shop, _, Key::Staple(_)) => {
@@ -1387,6 +1530,9 @@ impl Game {
         }
         if let Act::Dusk(n) = act {
             return self.dusk_choose(n);
+        }
+        if let Some(ok) = self.station_book(act) {
+            return ok;
         }
         if self.market_adjust(act) {
             crate::nodes::speech::rebuilt();
@@ -2132,26 +2278,6 @@ impl Game {
                 }
             }
             (Screen::Compendium, 3) => {
-                let kinds = acct.compendium.value(compendium::Metric::EnemyKinds);
-                out.push(Entry::header(format!(
-                    "Foes defeated {kinds}/{}",
-                    ENEMY_KINDS.len()
-                )));
-                for (i, (id, name)) in ENEMY_KINDS.iter().enumerate() {
-                    let n = acct.compendium.kills.get(*id).copied().unwrap_or(0);
-                    out.push(
-                        Entry::new(
-                            Key::Kind(i),
-                            if n > 0 { *name } else { "???" },
-                            n.to_string(),
-                        )
-                        .color(if n > 0 {
-                            theme::text()
-                        } else {
-                            theme::dim()
-                        }),
-                    );
-                }
                 out.push(Entry::header(format!(
                     "Zones found {}/{}",
                     acct.compendium.zones.len(),
@@ -2240,7 +2366,7 @@ impl Game {
                 }
             }
             (Screen::Challenges, _) => {}
-            (Screen::Compendium, 7) => self.named_entries(&mut out),
+            (Screen::Compendium, super::bestiary::TAB) => self.bestiary_entries(&mut out),
             (Screen::Compendium, 8) => self.named_gear_entries(&mut out),
             (Screen::Rack, _) => {
                 let mut over = None;
@@ -2298,6 +2424,11 @@ impl Game {
             dim_line(String::new()),
             dim_line(crate::nodes::prefs::menu_hint(false)),
         ];
+        if Self::is_bestiary(st.screen, st.tab) {
+            let mut out = self.bestiary_hint();
+            out.extend(keys);
+            return out;
+        }
         if let SFocus::List(n) = st.focus {
             let by = n.checked_sub(1).and_then(|i| SortBy::ALL.get(i));
             let help = list_button_help(Self::list_view(st.screen), by.copied());
@@ -2395,7 +2526,6 @@ impl Game {
         };
         let c = &self.character;
         let acct = self.acct();
-        let b = balance();
         let dim = |s: String| (s, theme::dim());
         let norm = |s: String| (s, theme::text());
         let mut out = Vec::new();
@@ -2688,23 +2818,7 @@ impl Game {
                     out.push(dim("Not yet found".into()));
                 }
             }
-            Key::Kind(i) => {
-                if let Some((id, name)) = ENEMY_KINDS.get(*i) {
-                    let n = acct.compendium.kills.get(*id).copied().unwrap_or(0);
-                    if n > 0 {
-                        out.push((name.to_string(), theme::COL_ACCENT));
-                        out.push(norm(format!("Defeated {n}")));
-                        if let Some(t) = b.loot.kinds.get(*id) {
-                            out.push(dim("Drops:".into()));
-                            for (d, _) in &t.table {
-                                out.push(dim(format!("  {}", item_name(*d))));
-                            }
-                        }
-                    } else {
-                        out.push(dim("Not yet defeated".into()));
-                    }
-                }
-            }
+            Key::Foe(i) => out = self.bestiary_lines(*i, st.sel.is_some()),
             Key::Zone(id) => {
                 let seen = acct.compendium.zones.contains(id);
                 let name = st
@@ -2741,7 +2855,6 @@ impl Game {
                     }
                 }
             }
-            Key::Named(id) => out = self.named_lines(*id),
             Key::NamedGear(id) => out = self.named_gear_lines(*id),
             Key::Dusk(n) => out = self.dusk_lines(*n),
             Key::Deed(n) => out = self.deeds_details(*n),
@@ -3083,6 +3196,8 @@ impl Game {
         st.purse = None;
         st.details = None;
         st.picture = None;
+        st.stage = None;
+        st.frames = 0;
         // (The row of known materials, above them all, comes and goes.)
         let known = |v: &[Entry]| usize::from(v.iter().take(3).any(|e| e.key == Key::Known));
         let before = known(&st.entries);
@@ -3187,8 +3302,18 @@ impl Game {
         st.widgets.insert(SFocus::Close, close.upcast());
         col.add_child(&header);
 
-        if screen.is_market() {
-            let names = self.market_bar(screen, tab);
+        let in_book = Self::is_bestiary(screen, tab);
+        // (An open page of the bestiary has the window to itself.)
+        let page = sel_key.as_ref().and_then(|k| match k {
+            Key::Foe(i) => Some(*i),
+            _ => None,
+        });
+        if screen.is_market() || in_book && page.is_none() {
+            let names = if in_book {
+                self.bestiary_bar()
+            } else {
+                self.market_bar(screen, tab)
+            };
             if !names.is_empty() {
                 let mut bar = hbox(3);
                 for (n, t) in names.iter().enumerate() {
@@ -3198,7 +3323,12 @@ impl Game {
                     b.signals()
                         .pressed()
                         .connect_other(&gd, move |g: &mut Self| g.station_bar_press(n));
-                    if let Some(v) = self.market_bar_value(screen) {
+                    let value = if in_book {
+                        Some(self.bestiary_bar_value())
+                    } else {
+                        self.market_bar_value(screen)
+                    };
+                    if let Some(v) = value {
                         crate::nodes::speech::value(&mut b, &v);
                     }
                     let f = SFocus::Bar(n);
@@ -3250,10 +3380,11 @@ impl Game {
         // Beyond the last title the rows are all alike: if they are many, only some are built.
         let titles = st.entries.iter().rposition(|e| e.key == Key::Header);
         let first = titles.map_or(0, |i| i + 1);
-        let long = st.entries.len() - first > MANY;
+        // (An open page of the bestiary has no list beside it.)
+        let long = page.is_none() && st.entries.len() - first > MANY;
         let (mut widgets, mut rights) = (std::mem::take(&mut st.widgets), HashMap::new());
         for (i, e) in st.entries.iter().enumerate() {
-            if long && i >= first {
+            if page.is_some() || long && i >= first {
                 break;
             }
             if e.key == Key::Header {
@@ -3288,13 +3419,43 @@ impl Game {
             st.long = Some((l, first));
         }
         (st.widgets, st.rights) = (widgets, rights);
-        body.add_child(&scroll);
-        st.scroll = Some(scroll);
+        // An open page of the bestiary: its stage where the list was, and the moves under it.
+        let mut moves: Option<Gd<VBoxContainer>> = None;
+        if page.is_some() {
+            let mut left = vbox(4);
+            left.set_custom_minimum_size(Vector2::new(LIST_W, 0.0));
+            let stage = self.bestiary_stage(page, true, STAGE_H);
+            // (A click on it is a click on the button under it.)
+            let mut over = Button::new_alloc();
+            over.set_flat(true);
+            over.set_focus_mode(godot::classes::control::FocusMode::NONE);
+            over.set_anchors_preset(LayoutPreset::FULL_RECT);
+            over.signals().pressed().connect_other(&gd, |g: &mut Self| {
+                g.station_act(Act::BookScene(1));
+            });
+            // (Nobody comes to it but the mouse.)
+            crate::nodes::speech::name(&mut over, "The stage: next move");
+            stage.clone().add_child(&over);
+            left.add_child(&stage);
+            body.add_child(&left);
+            st.stage = Some(stage);
+            moves = Some(left);
+            let unused = scroll;
+            unused.free();
+        } else {
+            body.add_child(&scroll);
+            st.scroll = Some(scroll);
+        }
 
         let mut side = PanelContainer::new_alloc();
         side.set_theme_type_variation("InsetPanel");
         side.set_h_size_flags(SizeFlags::EXPAND_FILL);
         let mut dcol = vbox(4);
+        if in_book && page.is_none() {
+            let stage = self.bestiary_stage(None, false, STAGE_H);
+            dcol.add_child(&stage);
+            st.stage = Some(stage);
+        }
         let mut picture = TextureRect::new_alloc();
         picture.set_expand_mode(ExpandMode::IGNORE_SIZE);
         picture.set_stretch_mode(StretchMode::KEEP_ASPECT_CENTERED);
@@ -3302,6 +3463,10 @@ impl Game {
         dcol.add_child(&picture);
         st.picture = Some(picture);
         let mut rt = theme::details_text(250.0, 2);
+        if in_book && !(page.is_some() && self.bestiary_lists()) {
+            // (Paragraphs, not a list.)
+            rt.add_theme_constant_override("paragraph_separation", 4);
+        }
         dcol.add_child(&rt);
         if st.sel.is_some() {
             let mut acts = vbox(2);
@@ -3312,7 +3477,8 @@ impl Game {
                     b.add_theme_color_override("font_color", theme::bad());
                 }
                 let act = *act;
-                if let Some(v) = self.market_value(screen, act) {
+                let value = self.market_value(screen, act);
+                if let Some(v) = value.or_else(|| self.bestiary_value(act)) {
                     crate::nodes::speech::value(&mut b, &v);
                 }
                 b.signals()
@@ -3332,14 +3498,28 @@ impl Game {
                             Some((have, row)) if *have == name => row,
                             _ => {
                                 let mut row = hbox(2);
-                                let mut l = label(name, "DimLabel");
-                                l.set_custom_minimum_size(Vector2::new(44.0, 0.0));
-                                row.add_child(&l);
-                                acts.add_child(&row);
+                                if let (Act::BookScene(_), Some(left)) = (act, &mut moves) {
+                                    left.add_child(&row);
+                                } else {
+                                    let mut l = label(name, "DimLabel");
+                                    l.set_custom_minimum_size(Vector2::new(44.0, 0.0));
+                                    row.add_child(&l);
+                                    acts.add_child(&row);
+                                }
                                 &mut line.insert((name, row)).1
                             }
                         };
-                        b.set_h_size_flags(SizeFlags::EXPAND_FILL);
+                        // (The one that goes back is narrow: the other says what is on.)
+                        if act == Act::BookScene(-1) {
+                            crate::nodes::speech::name(&mut b, "Last move");
+                            b.set_custom_minimum_size(Vector2::new(28.0, 0.0));
+                        } else {
+                            b.set_h_size_flags(SizeFlags::EXPAND_FILL);
+                            b.set_clip_text(act == Act::BookScene(1));
+                        }
+                        if self.bestiary_reading(act) {
+                            theme::set_tab(&mut b, true);
+                        }
                         row.add_child(&b);
                     }
                     None => acts.add_child(&b),
@@ -3363,6 +3543,7 @@ impl Game {
                 "One is yours, free. No hurry, it waits for you.  {}",
                 crate::nodes::prefs::menu_hint(tabs)
             ),
+            _ if page.is_some() => crate::nodes::prefs::menu_hint(tabs).replace(" tabs", " pages"),
             _ => crate::nodes::prefs::menu_hint(tabs),
         };
         let msg = if st.message.is_empty() {
@@ -3450,6 +3631,15 @@ impl Game {
             .and_then(|i| st.entries.get(i))
             .and_then(|e| self.named_picture(&e.key));
         write_page(&mut rt, picture, &lines);
+        if let (Some(stage), None) = (&mut st.stage, page) {
+            let foe = shown
+                .and_then(|i| st.entries.get(i))
+                .and_then(|e| match e.key {
+                    Key::Foe(i) => Some(i),
+                    _ => None,
+                });
+            self.bestiary_show(stage, foe);
+        }
         st.details = Some(rt);
         st.show_picture();
         self.rpg.econ.station = Some(st);

@@ -36,23 +36,23 @@ const PAST: f32 = 2.5;
 /// Seconds between being gone and not being there.
 const PUFF: f32 = 0.5;
 
-const PEEK: f32 = 1.4;
+pub(super) const PEEK: f32 = 1.4;
 const OPENING: f32 = 0.25;
 /// Nobody may be this close in front of it when it peeks, nor this close at all while it is open.
 const IN_FRONT: f32 = 70.0;
 const CLOSE: f32 = 48.0;
 /// Someone who came closer faster than this (px/s) dashed: too quick for it to shut.
 const DASHED: f32 = 190.0;
-const BITE_WINDUP: f32 = 0.55;
-const BITE: f32 = 0.2;
+pub(super) const BITE_WINDUP: f32 = 0.55;
+pub(super) const BITE: f32 = 0.2;
 const BITE_BOX: [f32; 4] = [-8.0, -18.0, 32.0, 18.0];
-const AFTER_BITE: f32 = 1.5;
+pub(super) const AFTER_BITE: f32 = 1.5;
 /// Percent of a blow a shut one takes.
 const SHUT_PCT: i32 = 10;
 
 /// How far its call carries.
 pub const CALL_RANGE: f32 = 400.0;
-const CALL_WINDUP: f32 = 0.6;
+pub(super) const CALL_WINDUP: f32 = 0.6;
 const CALL_EVERY: f32 = 9.0;
 const KEEP: [f32; 2] = [100.0, 150.0];
 

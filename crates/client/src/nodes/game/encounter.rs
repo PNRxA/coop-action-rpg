@@ -981,6 +981,17 @@ impl Game {
         };
         // (The giant pays for the whole fight at its end. What comes out of its beard has no end.)
         if coop_sim::giant::is_its(eid) {
+            // (On a page of the bestiary all the same.)
+            if !s
+                .enemies
+                .get(&eid)
+                .is_some_and(|e| e.bind().brain().def.is_part())
+            {
+                let before = crate::logic::bestiary::step_of(kind, &self.acct().compendium);
+                self.account().compendium.add_kill(kind);
+                self.book_grew(s, kind, before);
+                self.econ_mark_dirty();
+            }
             s.quests.push(crate::logic::quests::QuestEvent::Kill {
                 kind: kind.to_owned(),
                 elite,

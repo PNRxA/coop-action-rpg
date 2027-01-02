@@ -92,6 +92,7 @@ deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at th
 - [OLD_FATHOM.md](docs/OLD_FATHOM.md): the giant for groups: the fight, scaling, rewards, how it is built.
 - [TRIALS.md](docs/TRIALS.md): Lantern Trials, the co-op challenge rooms: mechanics, scaling, ranks, rewards, netcode.
 - [CHALLENGES.md](docs/CHALLENGES.md): daily and weekly challenges: the goals, how they are picked, pay, the glint shelf.
+- [BESTIARY.md](docs/BESTIARY.md): the book of every foe: what a page says when, where its words and numbers are, how to add one.
 - [DEEDS.md](docs/DEEDS.md): the achievements: every deed, how it is counted, what it brings, how to add one.
 - [INSTRUMENTS.md](docs/INSTRUMENTS.md): playing instruments: keys, playing together in time, tunes, adding one.
 - [LODGINGS.md](docs/LODGINGS.md): every character's own decoratable room, furnishings, trophies and visiting friends.

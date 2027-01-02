@@ -6,6 +6,7 @@ pub mod appearance_rig;
 pub mod atmosphere;
 pub mod audio;
 pub mod bead_line;
+pub mod bestiary_stage;
 pub mod boss_hud;
 pub mod camera;
 pub mod captions;

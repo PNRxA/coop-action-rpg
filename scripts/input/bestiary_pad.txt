@@ -1,0 +1,63 @@
+# Smoke stage "bestiary-input" on a gamepad only.
+wait 2.0
+pad 0                # Play
+wait 0.8
+pad 0
+wait 0.8
+pad 0                # Solo
+wait 5.0
+pad 4                # Back: the character menu
+wait 0.6
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.2
+pad 14               # Challenges
+wait 0.15
+pad 14               # Compendium
+wait 0.2
+focus
+pad 0
+wait 0.8
+focus
+pad 9                # LB: Named
+wait 0.4
+pad 9                # LB: the Bestiary
+wait 0.6
+pad 12               # the filters
+wait 0.2
+pad 14
+wait 0.2
+focus
+pad 12               # a row
+wait 0.3
+focus
+pad 0                # its page
+wait 0.6
+focus
+pad 0                # the next move
+wait 0.8
+shot page
+check page
+pad 10               # RB: the next page
+wait 0.6
+focus
+pad 1                # B: the list
+wait 0.5
+pad 1
+wait 0.6
+state closed
+log end
+quit
