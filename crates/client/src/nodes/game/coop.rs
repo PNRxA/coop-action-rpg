@@ -623,6 +623,7 @@ impl Game {
             let reserved = &mut s.coop.plates.buf.reserved;
             reserved.clear();
             reserved.extend(s.quests.bark_rect());
+            reserved.extend(s.haul.note_rect());
             declutter_plates(&mut s.coop.plates, dt, me, s.remotes.values());
         }
         self.coop_player_interact(s);

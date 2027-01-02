@@ -19,6 +19,7 @@ use godot::prelude::*;
 use super::travel::{Arrival, MenuOpt};
 use super::{Game, Session};
 use crate::logic::audio::ev;
+use crate::logic::haul::Notes;
 use crate::logic::interact::{Candidate, Source};
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
@@ -49,6 +50,9 @@ const LYING_AT: usize = 400;
 
 /// The cage hangs at least so high before anybody climbs after it (px).
 const UP_THERE: f32 = 20.0;
+/// Nobody reads with a foe nearer than this (px); a note is up for so long (s).
+const PEACE: f32 = 240.0;
+const NOTE_SECS: f32 = 4.5;
 /// How often one hears that the lamp is low (s).
 const WARNS_EVERY: f32 = 9.0;
 
@@ -86,6 +90,9 @@ pub(super) struct HaulSession {
     down_t: f32,
     /// When the low lamp is heard again.
     warns_at: f32,
+    /// Hob's notes on the handle, and the one being read.
+    notes: Notes,
+    pub(super) note: Option<(Gd<godot::classes::Label>, f32)>,
     present: f32,
     settled: bool,
     last: Option<Vec<(String, Color)>>,
@@ -140,6 +147,8 @@ impl HaulSession {
             bite_t: 0.0,
             down_t: 0.0,
             warns_at: 0.0,
+            notes: Notes::default(),
+            note: None,
             present: 0.0,
             settled: false,
             last: None,
@@ -179,6 +188,15 @@ impl HaulSession {
         Some(r.cart(self.s.x, self.s.lift, self.s.stop))
     }
 
+    /// The note on screen, in the world (x, y, w, h): names keep clear of it.
+    pub fn note_rect(&self) -> Option<[f32; 4]> {
+        let (p, s) = self
+            .note
+            .as_ref()
+            .map(|(l, _)| (l.get_position(), l.get_size()))?;
+        Some([p.x, p.y, s.x, s.y])
+    }
+
     /// What `who` carries.
     pub fn load_of(&self, who: PlayerId) -> Option<Load> {
         let l = carried_by(&self.s, who).filter(|_| self.here())?;
@@ -209,6 +227,7 @@ impl Game {
         h.s = HaulSnap::default();
         (h.hold, h.pending, h.off) = (None, None, 0.0);
         (h.wick, h.present, h.settled, h.placed) = (WICK, 0.0, false, false);
+        h.notes = Notes::default();
         (h.was, h.last, h.down_t) = (Was::default(), None, 0.0);
         let Some(id) = HaulId::parse(zone) else {
             return;
@@ -238,6 +257,9 @@ impl Game {
         }
         s.player.bind_mut().set_pose(None, None);
         Self::trials_tracker_warns(s, false);
+        if let Some((mut l, _)) = s.haul.note.take() {
+            l.queue_free();
+        }
         s.enc.shots.lift(None);
     }
 
@@ -905,7 +927,50 @@ impl Game {
         self.haul_news(s, &r);
         self.haul_look(s, &r, dt);
         self.haul_settles(s);
+        self.haul_notes(s, dt);
         self.haul_tracker(s, &r);
+    }
+
+    /// Whoever only pushes, in peace, reads what Hob has tied to the handle.
+    fn haul_notes(&mut self, s: &mut Session, dt: f32) {
+        let me = s.player.bind().feet();
+        let about = |e: &Gd<crate::nodes::enemy::EnemyNode>| {
+            let e = e.bind();
+            e.alive() && (e.feet() - me).length() < PEACE
+        };
+        let calm = s.haul.hold == Some(Hold::Cart)
+            && s.haul.stage() == Stage::Rolls
+            && s.haul.s.v > 2.0
+            // (Hob's yard has enough to read.)
+            && s.haul.s.stop >= 3
+            && Lamp::of(s.haul.s.oil) > Lamp::Low
+            && s.time - s.combat.last_fight_t > 5.0
+            && !s.enemies.values().any(about);
+        let seed = s.haul.id.map_or(0, |i| i.seed);
+        let new = self.character.haul.done == 0;
+        let text = s.haul.notes.tick(dt, calm, seed, new);
+        if let Some(text) = text {
+            godot_print!("[haul] note: {text}");
+            if let Some((mut l, _)) = s.haul.note.take() {
+                l.queue_free();
+            }
+            let (mut l, _) = super::quests::bark_label(text, &mut s.enc.root.clone());
+            l.set_z_index(OVER_DARK);
+            s.haul.note = Some((l, crate::nodes::notices::secs(NOTE_SECS)));
+        }
+        let Some((l, t)) = &mut s.haul.note else {
+            return;
+        };
+        // (A foe is there, or one has let go: it is no time for reading.)
+        *t = (*t - dt).min(if calm { f32::MAX } else { 0.3 });
+        if *t <= 0.0 {
+            l.queue_free();
+            s.haul.note = None;
+            return;
+        }
+        let size = l.get_size();
+        l.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, t.clamp(0.0, 1.0)));
+        l.set_position(Vector2::new((me.x + 22.0 - size.x).max(2.0), me.y - 50.0 - size.y).round());
     }
 
     /// Between two states: she rolls on, the clocks run.
