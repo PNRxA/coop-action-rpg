@@ -11,6 +11,11 @@ key E                # Interact: with tap-to-toggle this flips the revive latch
 wait 0.3
 key E
 down D               # walk into the first foes, slashing (a hit flashes)
+wait 1.5
+down Space           # up the step that keeps them from Jory's stall
+wait 0.4
+up Space
+wait 0.5
 key J
 wait 0.3
 key J
