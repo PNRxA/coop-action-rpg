@@ -1,7 +1,9 @@
-//! Signs for sounds (Settings -> Access -> Sounds as signs), engine-free: which dangers and calls
-//! outside the view get a sign at its edge, and where. Each kind has a shape of its own; the
+//! Signs at the edge of the view, engine-free: which dangers and calls outside it get one, and where.
+//! Blows and shots meant for the player always do; everything else one could only hear with
+//! Settings -> Access -> Sounds as signs. Each kind has a shape of its own; the
 //! pointer beside it says which way. `nodes::sound_signs` draws them.
 
+use super::enemy_ai::AttackId;
 use super::math::{Rect, V2};
 
 /// What a sign stands for, most important first. The order is the sheet's row order too
@@ -48,13 +50,14 @@ impl Kind {
         Some(match event {
             "ping_help" | "ping_danger" => (Kind::Friend, 4.0),
             "tide_bell" | "trial_bell" | "hollow_turn" => (Kind::Bell, 4.0),
-            "hazard_vent_warning" | "hazard_gust_warning" => (Kind::Hazard, 1.5),
+            "hazard_vent_warning" | "hazard_gust_warning" | "light_going" => (Kind::Hazard, 1.5),
             // Old Fathom's hands and head wind up; what threatens the lamp or the floor stays longer.
             "fathom_lift" | "fathom_draw" | "fathom_tap" | "fathom_cock" | "fathom_breath"
             | "fathom_swell" | "fathom_tremble" => (Kind::Boss, 1.5),
             "fathom_reach" | "fathom_cover" | "fathom_haul" => (Kind::Boss, 3.0),
             "fathom_shed" => (Kind::Hazard, 1.5),
             "fathom_lamp_low" => (Kind::Hazard, 3.0),
+            "keeper_sheet_up" => (Kind::Boss, 2.5),
             e if e.ends_with("_roar") || e.ends_with("_wake") => (Kind::Boss, 3.0),
             _ => return None,
         })
@@ -104,6 +107,39 @@ pub fn comes_near(pos: V2, vel: V2, me: V2) -> bool {
     }
     let t = ((d.x * vel.x + d.y * vel.y) / v2).clamp(0.0, 1.5);
     (d - vel * t).length() < 90.0
+}
+
+/// A blow that lands further than this from somebody isn't for them.
+const AIMED_NEAR: f32 = 200.0;
+
+/// Whether a wind-up is a blow meant for `me` (these have a sign for everybody, not only with
+/// *Sounds as signs*): of everyone in the zone (`others`: the rest who stand) I am the nearest to what it
+/// aims at, and it isn't something else altogether (an event's beacon; a boss's leap to its perch is
+/// for everybody). Calls, chants and threads hurt nobody by themselves.
+pub fn meant_for_me(
+    attack: AttackId,
+    aim: V2,
+    me: V2,
+    others: impl IntoIterator<Item = V2>,
+    boss: bool,
+) -> bool {
+    use AttackId::{Chant, Conjure, Splice, Summon};
+    if matches!(attack, Chant | Conjure | Splice | Summon) {
+        return false;
+    }
+    let mine = (aim - me).length();
+    if !boss && mine > AIMED_NEAR {
+        return false;
+    }
+    others.into_iter().all(|o| mine <= (aim - o).length())
+}
+
+/// The point of a body (view coordinates) that is nearest to the picture: a body of which something can
+/// be seen needs no sign.
+pub fn nearest_to_view(body: Rect) -> V2 {
+    let c = VIEW.pos + VIEW.size * 0.5;
+    let to = body.pos + body.size;
+    V2::new(c.x.clamp(body.pos.x, to.x), c.y.clamp(body.pos.y, to.y))
 }
 
 fn boxed(at: V2) -> Rect {
@@ -204,6 +240,60 @@ mod tests {
             (Kind::Foe, V2::new(-120.0, 185.0)),
         ];
         assert_eq!(plan(&cues, &[]).len(), 1);
+    }
+
+    /// `who_strikes_from_out_of_view` (crates/sim, `enemy_ai/tests_view.rs`) lists who does and from how
+    /// far; wherever that is, the sign is there.
+    #[test]
+    fn a_blow_from_out_of_view_is_announced_to_whom_it_is_meant_for() {
+        let me = V2::new(0.0, 0.0);
+        let friend = V2::new(500.0, 0.0);
+        for attack in [
+            AttackId::Dash,
+            AttackId::Glint,
+            AttackId::Lob,
+            AttackId::Own,
+        ] {
+            assert!(
+                meant_for_me(attack, V2::new(0.0, -12.0), me, [], false),
+                "alone"
+            );
+            assert!(meant_for_me(
+                attack,
+                V2::new(20.0, -12.0),
+                me,
+                [friend],
+                false
+            ));
+            assert!(!meant_for_me(
+                attack,
+                V2::new(490.0, 0.0),
+                me,
+                [friend],
+                false
+            ));
+        }
+        assert!(!meant_for_me(AttackId::Chant, me, me, [], false), "no blow");
+        let beacon = V2::new(900.0, 0.0);
+        assert!(!meant_for_me(AttackId::Dive, beacon, me, [], false));
+        assert!(
+            meant_for_me(AttackId::Perch, beacon, me, [], true),
+            "a boss"
+        );
+        for (x, y) in [
+            (678.0, 0.0),
+            (-420.0, -208.0),
+            (0.0, -213.0),
+            (-540.0, 170.0),
+        ] {
+            // (The player in the middle of the picture.)
+            let body = Rect::new(320.0 + x - 10.0, 208.0 + y - 24.0, 20.0, 24.0);
+            let signs = plan(&[(Kind::Foe, nearest_to_view(body))], &[]);
+            assert_eq!(signs.len(), 1, "{x},{y}");
+        }
+        // A head or a tail in the picture is enough.
+        let peeks = Rect::new(-60.0, 100.0, 64.0, 64.0);
+        assert!(plan(&[(Kind::Foe, nearest_to_view(peeks))], &[]).is_empty());
     }
 
     #[test]

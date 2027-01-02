@@ -5,27 +5,28 @@ use super::rouse::{COVER, LEAP};
 use super::*;
 use crate::projectile::{Projectile, Step};
 
-const DT: f32 = 1.0 / 60.0;
+pub(super) const DT: f32 = 1.0 / 60.0;
 
-fn brain(key: &str) -> EnemyBrain {
+pub(super) fn brain(key: &str) -> EnemyBrain {
     EnemyBrain::new(catalog().by_name(key).unwrap(), V2::ZERO, 1)
 }
 
 /// Flat floor at y = 0 between two walls, one-way ledges over it and pits in it.
-struct World {
-    pos: V2,
+pub(super) struct World {
+    pub pos: V2,
     vel: V2,
     on_floor: bool,
     wall: i8,
-    walls: (f32, f32),
+    pub walls: (f32, f32),
     /// (left, right, height)
-    ledges: Vec<(f32, f32, f32)>,
+    pub ledges: Vec<(f32, f32, f32)>,
     pit: Option<(f32, f32)>,
     shots: Vec<Projectile>,
+    clock: f64,
 }
 
 impl World {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             pos: V2::ZERO,
             vel: V2::ZERO,
@@ -35,6 +36,7 @@ impl World {
             ledges: Vec::new(),
             pit: None,
             shots: Vec::new(),
+            clock: 0.0,
         }
     }
 
@@ -48,7 +50,7 @@ impl World {
             .chain((!hole).then_some(0.0))
     }
 
-    fn step(&mut self, b: &mut EnemyBrain, targets: &[V2]) -> Vec<BrainEvent> {
+    pub fn step(&mut self, b: &mut EnemyBrain, targets: &[V2]) -> Vec<BrainEvent> {
         let ahead = self.pos.x + f32::from(b.facing) * (b.size().x / 2.0 + 3.0);
         // What the kinds that look around are told of it.
         let ground: Vec<Rect> = match self.pit {
@@ -64,6 +66,8 @@ impl World {
             .map(|(a, b, h)| Rect::new(*a, -h, b - a, 16.0))
             .collect();
         let mut s = Sense::new(DT, self.pos, targets);
+        self.clock += f64::from(DT);
+        (s.clock, s.time) = (self.clock, self.clock);
         s.footing = b.def.needs_footing().then_some(Footing {
             solids: &ground,
             platforms: &ledges,
@@ -139,7 +143,7 @@ impl World {
 }
 
 /// A shot by someone at `from`: it flies straight at the body.
-fn shoot(b: &mut EnemyBrain, w: &World, from: V2, damage: i32) -> HitResult {
+pub(super) fn shoot(b: &mut EnemyBrain, w: &World, from: V2, damage: i32) -> HitResult {
     let chest = from - V2::new(0.0, 12.0);
     let to = w.pos - V2::new(0.0, b.size().y / 2.0);
     b.take_shot(damage, (to - chest).normalized() * 140.0, w.pos, from)
@@ -495,7 +499,13 @@ fn close_hits_behave_exactly_as_before() {
                 assert_eq!((a.wire(), a.hp, a.facing), (b.wire(), b.hp, b.facing));
                 assert_eq!((wa.pos, wa.vel), (wb.pos, wb.vel));
                 assert!(!b.roused() && b.sight() == k.aggro && b.reach() == k.ai.range);
-                assert!(b.chase_speed() == k.chase_speed && !b.guarding());
+                assert!(
+                    b.chase_speed() == k.chase_speed && !b.guarding(),
+                    "{} {:?} {me:?} {:?}",
+                    k.key,
+                    wa.pos,
+                    b.t
+                );
                 assert!(!b.is_ordinary() || (b.phase, b.wire().meter) == (0, 0));
             }
         }
@@ -539,7 +549,7 @@ fn boss_minute(key: &str, phase: u8, from: V2, walls: (f32, f32), shot: bool) ->
 
 /// The safest ranged spots of the real arenas (zone files), relative to the boss's home:
 /// far corners, side ledges, top ledges.
-const ARENAS: [(&str, (f32, f32), [V2; 4]); 5] = [
+pub(super) const ARENAS: [(&str, (f32, f32), [V2; 4]); 6] = [
     (
         "colossus",
         (-248.0, 344.0),
@@ -588,6 +598,16 @@ const ARENAS: [(&str, (f32, f32), [V2; 4]); 5] = [
             V2::new(-260.0, -48.0),
             V2::new(-310.0, -96.0),
             V2::new(300.0, -96.0),
+        ],
+    ),
+    (
+        "caretaker",
+        (-344.0, 344.0),
+        [
+            V2::new(330.0, 0.0),
+            V2::new(-290.0, -48.0),
+            V2::new(-20.0, -96.0),
+            V2::new(250.0, -96.0),
         ],
     ),
 ];

@@ -8,6 +8,7 @@ import numpy as np
 
 import artkit as kit
 from artkit import CRIMSON, EMBER, GOLD, INK, MOSS, NAVY, SLATE, STEEL, STONE, TEAL, WOOD, Spr
+from redraw.eaves_stalls import nan_stall, whisk_sheet, whisk_stall
 from redraw.hub_stations import CLAY, KEY, PAPER, SOOT, beam, fire, lantern, loop, post, slab
 
 R = kit.R
@@ -568,7 +569,7 @@ def tamsin_stall(f=0):
 
 def stalls():
     """32x32 cells, two frames each; rows as npcs.json lists them."""
-    return kit.pack([[fn(f) for f in range(2)] for fn in (fen_stall, nell_stall, tamsin_stall)], (32, 32), 2)
+    return kit.pack([[fn(f) for f in range(2)] for fn in (fen_stall, nell_stall, tamsin_stall, nan_stall, whisk_stall, whisk_sheet)], (32, 32), 2)
 
 
 PROPS = {

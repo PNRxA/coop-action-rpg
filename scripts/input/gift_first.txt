@@ -1,0 +1,26 @@
+# Smoke stage "weapon-gift": the first quest handed in, "Show me the rack", and the rack is there at once.
+# Looked at and closed: then Wick goes on about the tonics. Keys.
+wait 3.0
+key W                # Wick
+wait 0.4
+key Enter
+wait 0.3
+key Enter
+wait 0.4
+key Enter
+wait 0.4
+key Enter            # Show me the rack.
+wait 0.8
+focus
+shot first_rack
+state rack
+key Escape           # only looked
+wait 0.8
+shot rest
+check rest
+key Enter            # the whole line
+wait 0.3
+key Enter
+wait 1.0
+state end
+quit

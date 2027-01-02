@@ -1910,7 +1910,10 @@ impl Game {
             (Act::Take, Key::Gift(d)) => crate::logic::gift::take(&mut self.character, *d)
                 .map(|t| {
                     godot_print!("[gift] took {} ({d}) in_hand={}", t.name, t.in_hand);
-                    ("gift_take", t.text())
+                    // (Else one looks at an empty hand.)
+                    let unseen = crate::logic::gift::unseen(&self.character).is_some();
+                    let how = " It doesn't show: Hide weapon is on (menu > Wardrobe)";
+                    ("gift_take", t.text() + if unseen { how } else { "" })
                 })
                 .map_err(|x| e(&x)),
             _ => Err(format!("Can't do that here ({screen:?} tab {tab})")),
@@ -2463,7 +2466,14 @@ impl Game {
                 "Whoever made a world decides how dark it is.\nEveryone in it is told when that changes."
             }
             Screen::Rack => {
-                "One is yours, for nothing.\nPell sells every kind if you want another later."
+                let more = crate::logic::gift::unseen(&self.character);
+                let mut out = vec![dim_line(
+                    "One is yours, for nothing.\nPell sells every kind if you want another later."
+                        .into(),
+                )];
+                out.extend(more.map(|t| (t.to_owned(), theme::COL_ACCENT)));
+                out.extend(keys);
+                return out;
             }
             Screen::Kitchen | Screen::Still | Screen::Camp => {
                 return self.prof_station_hint(st.screen);
@@ -2733,6 +2743,10 @@ impl Game {
                     let kind = crate::logic::gift::section(class).1.to_lowercase();
                     let skill = crate::logic::gift::trains(class);
                     out.insert(2, norm(format!("Trains {skill}, a {kind} skill")));
+                }
+                // (Before anything else: the box may be too small for the last line.)
+                if let Some(t) = crate::logic::gift::unseen(&self.character) {
+                    out.insert(1.min(out.len()), (t.to_owned(), theme::COL_ACCENT));
                 }
             }
             Key::Experiment => out = self.prof_experiment_lines(),

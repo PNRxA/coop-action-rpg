@@ -196,6 +196,9 @@ impl Walker {
             footing: around.footing,
             hazards: around.hazards,
             water: around.water,
+            light: None,
+            clock: 0.0,
+            time: 0.0,
         };
         if let Some(z) = &around.bounds
             && self.keep.tick(&self.brain, z, &sense).is_some()
@@ -303,7 +306,14 @@ impl Game {
             })
             .filter_map(|k| kind_id(&k))
             .collect();
-        let strays = all_kinds().into_iter().filter(|k| !placed.contains(k));
+        // (An afterlit boss is at home where the one it remembers is: `Lab::people`.)
+        let home = |k: u16| match &enemy_def(k).remembers {
+            Some(of) => kind_id(of).unwrap_or(k),
+            None => k,
+        };
+        let strays = all_kinds()
+            .into_iter()
+            .filter(|k| !placed.contains(&home(*k)));
         self.foe_physics = Some(FoePhysics {
             strays: strays.collect(),
             zones,
@@ -406,6 +416,16 @@ impl Lab {
         };
         if let Some((kind, at)) = &self.zone.miniboss {
             foes.push((EnemySpawn::new(kind), *at));
+        }
+        // What the hall remembers of its boss stands there, too.
+        for k in all_kinds() {
+            let Some(of) = &enemy_def(k).remembers else {
+                continue;
+            };
+            if let Some((_, at)) = foes.iter().find(|(s, _)| s.kind == *of) {
+                let at = *at;
+                foes.push((EnemySpawn::new(&enemy_def(k).key), at));
+            }
         }
         let spots = spots.iter().cycle();
         foes.extend(

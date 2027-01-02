@@ -164,6 +164,9 @@ pub fn describe_for(e: &RelicEffect, ranks: u8, class: Option<WeaponClass>) -> S
         EffectKind::WaterDamagePct => pct("damage in deep water"),
         EffectKind::WeightDamagePct => pct("damage while light, or falling heavy, in a hollow"),
         EffectKind::WeightWardPct => format!("-{v}% extra weight where it's heavy"),
+        EffectKind::LightDamagePct => pct("damage while you stand in daylight or lamplight"),
+        EffectKind::BeatDamagePct => format!("{v:+}% damage on the beat (every 4 s)"),
+        EffectKind::StatusShedPct => format!("Foes' statuses last {v}% less on you"),
         EffectKind::KillHaste => format!("Haste for {:.1} s after a kill", v as f32 / 10.0),
         EffectKind::WeaponDamagePct => pct("weapon damage"),
         EffectKind::ComboExtra => format!("{v:+} swing per combo"),
@@ -302,7 +305,11 @@ pub fn node_icon(n: &NodeDef) -> String {
         | EffectKind::WindWardPct
         | EffectKind::WeightWardPct
         | EffectKind::AirborneKindle => "air",
-        EffectKind::WaterDamagePct | EffectKind::WeightDamagePct => "attack",
+        EffectKind::WaterDamagePct
+        | EffectKind::WeightDamagePct
+        | EffectKind::LightDamagePct
+        | EffectKind::BeatDamagePct => "attack",
+        EffectKind::StatusShedPct => "defence",
         EffectKind::KillHaste => return "status_haste".into(),
         EffectKind::SkillXpPct => "xp",
         EffectKind::GlowCoolPct

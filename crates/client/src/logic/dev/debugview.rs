@@ -135,6 +135,8 @@ pub fn prop_name(o: &ZoneObject) -> Option<String> {
         | ObjKind::Prop(_)
         | ObjKind::Vent { .. }
         | ObjKind::Crumble
+        | ObjKind::Dust
+        | ObjKind::Shaft { .. }
         | ObjKind::Conveyor { .. }
         | ObjKind::Hidden
         | ObjKind::Gust { .. }

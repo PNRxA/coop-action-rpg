@@ -23,13 +23,14 @@ use std::cell::RefCell;
 use godot::classes::{DisplayServer, Os};
 use godot::prelude::*;
 
-use coop_protocol::{EquipSlot, Rarity, StoreState};
+use coop_protocol::{EquipSlot, Rarity, Slot, StoreState};
 
 use super::Game;
 use super::host_window::{self, Page};
 use super::menus::{Focus, Tab};
 use super::station::Screen;
 use crate::logic::access::Group;
+use crate::logic::character::Look;
 use crate::logic::companion::{Bond, bond};
 use crate::logic::inventory::{Show, SortBy};
 use crate::logic::items::Item;
@@ -1144,8 +1145,14 @@ fn steps() -> Vec<Step> {
         ("station_rack_censer", 20, |g| {
             g.station_tour_focus(0, "Censer")
         }),
+        ("station_rack_hidden", 20, |g| {
+            g.character.set_look(Slot::Weapon, Some(Look::Hidden));
+            g.station_tour_focus(0, "Bow");
+        }),
+        ("station_rack_hidden_take", 20, Game::station_tour_choose),
         ("station_board", 30, |g| {
             close_all(g);
+            g.character.set_look(Slot::Weapon, None);
             // (A day whose board has a hunt: a new character's says why there is none yet.)
             let day = g.opts.shop_day.replace(20_001);
             g.open_station_here(Screen::Board);
@@ -1629,6 +1636,7 @@ fn steps() -> Vec<Step> {
             g.hints_show("hollow_light", true)
         }),
         ("hud_hint_heavy", 30, |g| g.hints_show("hollow_heavy", true)),
+        ("hud_hint_capped", 30, |g| g.hints_show("lamp_capped", true)),
         ("hud_hint_skill", 30, |g| g.hints_show("skill_point", true)),
         ("hud_hint_event", 30, |g| g.hints_show("world_event", true)),
         // The tallest card with the least room: a full party, a boss, a trial's tracker.

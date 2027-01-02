@@ -72,6 +72,8 @@ pub(super) struct DeedState {
     mine: bool,
     /// Shots we sent back (by number) and whose they were.
     returned: HashMap<u32, EntityId>,
+    /// Lamps whose cones we struck and that still have them on.
+    cones: std::collections::BTreeSet<String>,
     dodge_t: f32,
     pet_t: f32,
     /// When a friend last waved.
@@ -329,6 +331,20 @@ impl Game {
             for n in self.deeds.body.tick(&now) {
                 notes::note(n);
             }
+            let day = s.zone.props.as_ref().and_then(|p| p.daylight());
+            if let Some(day) = day.map(|d| &d.day) {
+                let (left, minded) = (day.bears(now.feet), day.minded_by_others(now.feet));
+                let n = self.deeds.body.on_dust(&now, left, minded);
+                n.into_iter().for_each(notes::note);
+                // The cones we struck: one that has come off is ours.
+                self.deeds.cones.retain(|id| {
+                    let on = day.lamp(id).is_some_and(|i| day.lamps()[i].capped());
+                    if !on {
+                        notes::add("hats_off", 1);
+                    }
+                    on
+                });
+            }
         }
         let d = &mut self.deeds;
         d.dodge_t = (d.dodge_t - dt).max(0.0);
@@ -370,6 +386,12 @@ impl Game {
     pub(super) fn deeds_zone_reset(&mut self) {
         self.deeds.fair_fight = false;
         self.deeds.returned.clear();
+        self.deeds.cones.clear();
+    }
+
+    /// We struck the cone on lamp `id`.
+    pub(super) fn deeds_cone(&mut self, id: &str) {
+        self.deeds.cones.insert(id.to_owned());
     }
 
     /// A crumbling ledge began to shake under our feet.

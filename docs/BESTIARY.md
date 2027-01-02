@@ -1,6 +1,6 @@
 # The bestiary
 
-A book of everybody one can fight: 82 pages, for every foe, rare foe, mini-boss and boss, and one for Old Fathom. It is the
+A book of everybody one can fight: 97 pages, for every foe, rare foe, mini-boss and boss, and one for Old Fathom. It is the
 compendium's page **Bestiary** (character menu -> Compendium). What a page says grows with meeting and beating its foe, for the
 whole account.
 
@@ -22,7 +22,7 @@ whole account.
 | Well known | 8 | 2 | 3 | 2 | habits and hide, the odds of every drop |
 | Mastered | 30 | 4 | 6 | 4 | its numbers and a last word in the margin |
 
-- **Everybody of a region beaten once** is a milestone, paid once per account: three titles (*Reader of Moss*, *the Soot-Fingered*, *Friend of Shrimps*) and
+- **Everybody of a region beaten once** is a milestone, paid once per account: four titles (*Reader of Moss*, *the Soot-Fingered*, *Friend of Shrimps*, *Dust to Meet You*) and
   three dyes (*Heart of Geode*, *Ray-Wing*, *Splicer's Red*). No coins, nothing that makes stronger. The Lowest Landing pays nothing: one goes there by
   appointment.
 - When a page grows the feed says so in one quiet line. Nothing pops up.

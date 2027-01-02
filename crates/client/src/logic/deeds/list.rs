@@ -61,7 +61,7 @@ pub const DEEDS: &[Deed] = &[
         "long_way_down",
         Story,
         "The Long Way Down",
-        "Finish the acts of the story, one after the other. There are six.",
+        "Finish the acts of the story, one after the other. There are seven.",
         Save(m::acts),
         &[
             big(1, &[Coins(40)]),
@@ -70,6 +70,7 @@ pub const DEEDS: &[Deed] = &[
             big(4, &[Coins(100)]),
             big(5, &[Coins(120)]),
             big(6, &[Title("long_way_down")]),
+            big(7, &[Title("back_up_again")]),
         ],
     ),
     d(
@@ -90,9 +91,13 @@ pub const DEEDS: &[Deed] = &[
         "first_names",
         Story,
         "On First-Name Terms",
-        "Talk with everybody who has a name. Fifteen people do; most of them come home to Lanternrest.",
+        "Talk with everybody who has a name. Seventeen people do; most of them come home to Lanternrest.",
         Save(m::people),
-        &[s(8, &[Coins(40)]), s(15, &[Coins(120)])],
+        &[
+            s(8, &[Coins(40)]),
+            s(15, &[Coins(120)]),
+            s(17, &[Coins(40)]),
+        ],
     ),
     d(
         4,
@@ -228,7 +233,7 @@ pub const DEEDS: &[Deed] = &[
         "Every Beacon",
         "Light the waypoints, so that you can come back the short way.",
         Save(m::beacons),
-        &[s(4, &[Coins(40)]), s(9, &[Coins(120)])],
+        &[s(4, &[Coins(40)]), s(9, &[Coins(120)]), s(10, &[Coins(40)])],
     ),
     d(
         33,
@@ -241,7 +246,26 @@ pub const DEEDS: &[Deed] = &[
             s(1, &[Coins(20)]),
             s(6, &[Coins(80)]),
             big(12, &[Title("wall_walker")]),
+            s(14, &[Coins(60)]),
         ],
+    ),
+    d(
+        34,
+        "all_eaves",
+        Places,
+        "Upstairs, Mind Your Head",
+        "Find all seven places of the Eaves. One of them has been boarded up, a little too neatly.",
+        Save(m::eaves),
+        &[s(7, &[Dye("ticking_blue")])],
+    ),
+    d(
+        35,
+        "last_of_light",
+        Places,
+        "The Last of the Light",
+        "Jump off a ledge of dust in the Eaves in the last half-second before its light goes.",
+        Live,
+        &[s(1, &[Coins(50)])],
     ),
     // -- Big ones --------------------------------------------------------------------------------
     d(
@@ -294,12 +318,13 @@ pub const DEEDS: &[Deed] = &[
         "sleeping_things",
         Bosses,
         "Let Sleeping Things Lie",
-        "Wake the big sleepers off the beaten way and beat them. There are thirty-one, and they were asleep.",
+        "Wake the big sleepers off the beaten way and beat them. There are thirty-six, and they were asleep.",
         Save(m::minis),
         &[
             s(1, &[Coins(30)]),
             s(10, &[Coins(120)]),
             big(31, &[Coins(400)]),
+            big(36, &[Coins(90)]),
         ],
     ),
     d(
@@ -325,9 +350,9 @@ pub const DEEDS: &[Deed] = &[
         "second_helping",
         Bosses,
         "Second Helping",
-        "Defeat each of the five great bosses twice. The first time might have been luck.",
+        "Defeat each of the six great bosses twice. The first time might have been luck.",
         Save(m::encores),
-        &[s(5, &[Title("twice_shy")])],
+        &[s(5, &[Title("twice_shy")]), s(6, &[Coins(100)])],
     ),
     d(
         59,
@@ -401,6 +426,15 @@ pub const DEEDS: &[Deed] = &[
         Save(m::as_it_was),
         &[big(5, &[Title("remembrancer")])],
     ),
+    d(
+        67,
+        "caretaker",
+        Bosses,
+        "In Writing",
+        "Defeat the Caretaker, who is only putting things away.",
+        Save(m::caretaker),
+        &[big(1, &[Coins(200)])],
+    ),
     // -- Fighting --------------------------------------------------------------------------------
     d(
         70,
@@ -468,6 +502,15 @@ pub const DEEDS: &[Deed] = &[
         Live,
         &[s(10, &[Coins(40)]), s(25, &[Coins(120)])],
     ),
+    d(
+        76,
+        "hats_off",
+        Fighting,
+        "Hats Off",
+        "Knock the cones off lamps that a douser or the Caretaker has put out.",
+        Live,
+        &[s(1, &[Coins(20)]), s(10, &[Coins(80)])],
+    ),
     // -- Skills and trades -----------------------------------------------------------------------
     d(
         90,
@@ -505,12 +548,13 @@ pub const DEEDS: &[Deed] = &[
         "one_of_each",
         Hands,
         "One of Each",
-        "Land the different fish. Every country has its own, and the last ones swim in the dusk.",
+        "Land the different fish. Every country has its own, and the last ones swim in an old bath.",
         Save(m::fish),
         &[
             s(3, &[Coins(40)]),
             s(7, &[Coins(100)]),
             s(11, &[Title("odd_fish")]),
+            s(13, &[Coins(60)]),
         ],
     ),
     d(
@@ -724,6 +768,15 @@ pub const DEEDS: &[Deed] = &[
         "Carry lost lanterns to the Low Lamp while Old Fathom holds on.",
         Live,
         &[s(5, &[Coins(20)]), s(40, &[Title("low_lamp")])],
+    ),
+    d(
+        141,
+        "minding_it",
+        Together,
+        "Somebody's Minding It",
+        "In the Eaves, cross dust held up by a lamp that a friend stays beside.",
+        Live,
+        &[s(1, &[Coins(50)])],
     ),
     // -- The deep --------------------------------------------------------------------------------
     d(

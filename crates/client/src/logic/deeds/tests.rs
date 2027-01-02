@@ -109,6 +109,11 @@ const PINNED: &[(u16, &str)] = &[
     (197, "quicker_down"),
     (198, "last_coin"),
     (199, "it_waved"),
+    (34, "all_eaves"),
+    (35, "last_of_light"),
+    (67, "caretaker"),
+    (76, "hats_off"),
+    (141, "minding_it"),
 ];
 
 #[test]
@@ -122,7 +127,7 @@ fn numbers_and_ids_are_what_they_always_were() {
     }
     assert_eq!(PINNED.len(), DEEDS.len(), "pin the new one");
     assert!(by_num(9999).is_none());
-    assert!((60..=90).contains(&DEEDS.len()), "{}", DEEDS.len());
+    assert!((60..=100).contains(&DEEDS.len()), "{}", DEEDS.len());
     let hidden = DEEDS.iter().filter(|d| d.riddle.is_some()).count();
     assert!((8..=12).contains(&hidden), "{hidden}");
     for d in DEEDS {
@@ -402,6 +407,7 @@ fn needs_match_what_there_is() {
         ("all_gale", Biome::Gale),
         ("all_tide", Biome::Tide),
         ("all_dusk", Biome::Dusk),
+        ("all_eaves", Biome::Eaves),
     ] {
         let n = world.zones.values().filter(|z| z.biome == b).count();
         assert_eq!(last(id), n, "{id}");
@@ -490,8 +496,8 @@ fn coins_stay_small() {
     let coins = c.coins - before;
     assert_eq!(coins, done.iter().map(Done::coins).sum::<u32>());
     // An hour among the foes of level 10 brings about 6900 (docs/GAMEPLAY.md, "Coins in and out"),
-    // and these take the whole game.
-    assert!((4000..=8200).contains(&coins), "{coins}");
+    // and these take the whole game (seven acts: it was 8200 for six).
+    assert!((4000..=9000).contains(&coins), "{coins}");
     // What a new character may finish in an evening buys no piece of gear.
     for d in DEEDS.iter().filter(|d| d.steps.len() > 1) {
         let first: u32 = Done {
@@ -756,14 +762,14 @@ fn a_friend_is_heard_of_for_the_big_ones_and_not_too_often() {
     let of = |id: &str, step| herald::friend_line("Ada", deed(id).unwrap().num, step);
     assert_eq!(
         of("long_way_down", 2).as_deref(),
-        Some("Ada: The Long Way Down (3 of 6)")
+        Some("Ada: The Long Way Down (3 of 7)")
     );
     assert_eq!(
-        of("long_way_down", 5).as_deref(),
+        of("long_way_down", 6).as_deref(),
         Some("Ada: The Long Way Down")
     );
     assert_eq!(of("fair_swap", 0), None, "a small one");
-    assert_eq!(of("long_way_down", 6), None, "no such step");
+    assert_eq!(of("long_way_down", 7), None, "no such step");
     assert_eq!(herald::friend_line("Ada", 60_000, 0), None);
     let mut h = Heard::default();
     let shown = (0..200).filter(|i| h.may(f64::from(*i) * 0.1)).count();
@@ -982,6 +988,52 @@ fn a_ledge_is_left_at_the_last_moment() {
     assert!(leap(5).is_empty(), "too soon");
     assert_eq!(leap(26), [Note::Add("last_one_off", 1)]);
     assert!(leap(50).is_empty(), "it was gone");
+}
+
+#[test]
+fn dust_is_left_with_the_last_of_its_light() {
+    // A ledge of dust whose light goes after a second; a jump `after` so many ticks.
+    let leap = |after: usize| {
+        let mut b = Body::default();
+        let mut got = Vec::new();
+        for i in 0..90 {
+            let left = 1.0 - i as f32 / 60.0;
+            let now = Now {
+                on_floor: i < after && left > 0.0,
+                jumped: i == after,
+                biome: Biome::Eaves,
+                ..at(3.0, 3.0)
+            };
+            got.extend(b.tick(&now));
+            got.extend(b.on_dust(&now, (left > 0.0).then_some(left), false));
+        }
+        got
+    };
+    assert!(leap(15).is_empty(), "too soon");
+    assert_eq!(leap(45), [Note::Add("last_of_light", 1)]);
+    assert_eq!(leap(63), [Note::Add("last_of_light", 1)], "just gone");
+    assert!(leap(80).is_empty(), "falling already");
+}
+
+#[test]
+fn a_crossing_counts_when_a_friend_held_the_lamp() {
+    let cross = |ticks: usize, minded: bool| {
+        let mut b = Body::default();
+        let mut got = Vec::new();
+        for i in 0..ticks + 30 {
+            let on = i < ticks;
+            let now = Now {
+                on_floor: true,
+                ..at(i as f32 * 0.1, 0.0)
+            };
+            got.extend(b.tick(&now));
+            got.extend(b.on_dust(&now, on.then_some(9.0), on && minded));
+        }
+        got
+    };
+    assert_eq!(cross(120, true), [Note::Add("minding_it", 1)]);
+    assert!(cross(120, false).is_empty(), "alone");
+    assert!(cross(40, true).is_empty(), "a step on it");
 }
 
 #[test]

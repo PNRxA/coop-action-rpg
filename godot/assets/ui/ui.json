@@ -3638,6 +3638,390 @@
           5,
           56
         ]
+      },
+      {
+        "id": "mat_dust_skein",
+        "name": "Dust Skein",
+        "atlas": [
+          6,
+          56
+        ]
+      },
+      {
+        "id": "mat_dousers_cone",
+        "name": "Douser's Cone",
+        "atlas": [
+          7,
+          56
+        ]
+      },
+      {
+        "id": "mat_linen_hem",
+        "name": "Linen Hem",
+        "atlas": [
+          0,
+          57
+        ]
+      },
+      {
+        "id": "mat_castor_wheel",
+        "name": "Castor Wheel",
+        "atlas": [
+          1,
+          57
+        ]
+      },
+      {
+        "id": "mat_bent_pins",
+        "name": "Bent Pins",
+        "atlas": [
+          2,
+          57
+        ]
+      },
+      {
+        "id": "mat_jacks_hammer",
+        "name": "Jack's Hammer",
+        "atlas": [
+          3,
+          57
+        ]
+      },
+      {
+        "id": "mat_tallboy_handle",
+        "name": "Tallboy Handle",
+        "atlas": [
+          4,
+          57
+        ]
+      },
+      {
+        "id": "mat_caretakers_key",
+        "name": "Caretaker's Key",
+        "atlas": [
+          5,
+          57
+        ]
+      },
+      {
+        "id": "ore_heartwood",
+        "name": "Heartwood",
+        "atlas": [
+          6,
+          57
+        ]
+      },
+      {
+        "id": "herb_beeswort",
+        "name": "Beeswort",
+        "atlas": [
+          7,
+          57
+        ]
+      },
+      {
+        "id": "mat_bone_button",
+        "name": "Bone Button",
+        "atlas": [
+          0,
+          58
+        ]
+      },
+      {
+        "id": "fish_rafter_bream",
+        "name": "Rafter Bream",
+        "atlas": [
+          1,
+          58
+        ]
+      },
+      {
+        "id": "fish_dustfin",
+        "name": "Dustfin",
+        "atlas": [
+          2,
+          58
+        ]
+      },
+      {
+        "id": "bar_heartwood",
+        "name": "Waxed Heartwood",
+        "atlas": [
+          3,
+          58
+        ]
+      },
+      {
+        "id": "meal_bream_paper",
+        "name": "Bream in Paper",
+        "atlas": [
+          4,
+          58
+        ]
+      },
+      {
+        "id": "meal_dustfin_toast",
+        "name": "Dustfin Toast",
+        "atlas": [
+          5,
+          58
+        ]
+      },
+      {
+        "id": "feast_long_breakfast",
+        "name": "The Long Breakfast",
+        "atlas": [
+          6,
+          58
+        ]
+      },
+      {
+        "id": "tonic_beeswax",
+        "name": "Beeswax Cordial",
+        "atlas": [
+          7,
+          58
+        ]
+      },
+      {
+        "id": "bomb_pin",
+        "name": "Pin Bomb",
+        "atlas": [
+          0,
+          59
+        ]
+      },
+      {
+        "id": "gear_daybright_shortblade",
+        "name": "Daybright Shortblade",
+        "atlas": [
+          1,
+          59
+        ]
+      },
+      {
+        "id": "gear_daybright_longblade",
+        "name": "Daybright Longblade",
+        "atlas": [
+          2,
+          59
+        ]
+      },
+      {
+        "id": "gear_daybright_maul",
+        "name": "Daybright Maul",
+        "atlas": [
+          3,
+          59
+        ]
+      },
+      {
+        "id": "gear_daybright_pike",
+        "name": "Daybright Pike",
+        "atlas": [
+          4,
+          59
+        ]
+      },
+      {
+        "id": "gear_daybright_dagger",
+        "name": "Daybright Dagger",
+        "atlas": [
+          5,
+          59
+        ]
+      },
+      {
+        "id": "gear_daybright_hatchet",
+        "name": "Daybright Hatchet",
+        "atlas": [
+          6,
+          59
+        ]
+      },
+      {
+        "id": "gear_daybright_staff",
+        "name": "Daybright Staff",
+        "atlas": [
+          7,
+          59
+        ]
+      },
+      {
+        "id": "gear_daybright_scythe",
+        "name": "Daybright Scythe",
+        "atlas": [
+          0,
+          60
+        ]
+      },
+      {
+        "id": "gear_daybright_bow",
+        "name": "Daybright Bow",
+        "atlas": [
+          1,
+          60
+        ]
+      },
+      {
+        "id": "gear_daybright_arbalest",
+        "name": "Daybright Arbalest",
+        "atlas": [
+          2,
+          60
+        ]
+      },
+      {
+        "id": "gear_daybright_sling",
+        "name": "Daybright Sling",
+        "atlas": [
+          3,
+          60
+        ]
+      },
+      {
+        "id": "gear_daybright_wisplamp",
+        "name": "Daybright Wisplamp",
+        "atlas": [
+          4,
+          60
+        ]
+      },
+      {
+        "id": "gear_daybright_spindle",
+        "name": "Daybright Spindle",
+        "atlas": [
+          5,
+          60
+        ]
+      },
+      {
+        "id": "gear_daybright_censer",
+        "name": "Daybright Censer",
+        "atlas": [
+          6,
+          60
+        ]
+      },
+      {
+        "id": "gear_daybright_hood",
+        "name": "Daybright Hood",
+        "atlas": [
+          7,
+          60
+        ]
+      },
+      {
+        "id": "gear_daybright_coat",
+        "name": "Daybright Coat",
+        "atlas": [
+          0,
+          61
+        ]
+      },
+      {
+        "id": "gear_daybright_leggings",
+        "name": "Daybright Leggings",
+        "atlas": [
+          1,
+          61
+        ]
+      },
+      {
+        "id": "gear_daybright_cloak",
+        "name": "Daybright Cloak",
+        "atlas": [
+          2,
+          61
+        ]
+      },
+      {
+        "id": "relic_wake_taper",
+        "name": "Wake Taper",
+        "atlas": [
+          3,
+          61
+        ]
+      },
+      {
+        "id": "relic_dust_cloth",
+        "name": "Dust Cloth",
+        "atlas": [
+          4,
+          61
+        ]
+      },
+      {
+        "id": "relic_pin_cushion",
+        "name": "Pin Cushion",
+        "atlas": [
+          5,
+          61
+        ]
+      },
+      {
+        "id": "relic_bellmans_beat",
+        "name": "Bellman's Beat",
+        "atlas": [
+          6,
+          61
+        ]
+      },
+      {
+        "id": "relic_landing_light",
+        "name": "Landing Light",
+        "atlas": [
+          7,
+          61
+        ]
+      },
+      {
+        "id": "relic_night_light",
+        "name": "Night-Light",
+        "atlas": [
+          0,
+          62
+        ]
+      },
+      {
+        "id": "relic_frayed_tassel",
+        "name": "Frayed Tassel",
+        "atlas": [
+          1,
+          62
+        ]
+      },
+      {
+        "id": "relic_borrowed_teaspoon",
+        "name": "Borrowed Teaspoon",
+        "atlas": [
+          2,
+          62
+        ]
+      },
+      {
+        "id": "gear_mini_wingchair",
+        "name": "Antimacassar",
+        "atlas": [
+          3,
+          62
+        ]
+      },
+      {
+        "id": "gear_mini_tallboy",
+        "name": "Sunday Best",
+        "atlas": [
+          4,
+          62
+        ]
+      },
+      {
+        "id": "gear_mini_halfpast",
+        "name": "Minute Hand",
+        "atlas": [
+          5,
+          62
+        ]
       }
     ]
   },

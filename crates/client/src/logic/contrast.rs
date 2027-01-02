@@ -52,6 +52,8 @@ fn kind_of(k: &ObjKind) -> Option<(&'static str, String)> {
         }
         ObjKind::Platform { .. } => Some(("platform", "moving".into())),
         ObjKind::Crumble => Some(("platform", "crumbling".into())),
+        ObjKind::Dust => Some(("platform", "dust".into())),
+        ObjKind::Wakelamp { .. } => own("wakelamp"),
         ObjKind::Sign(_) => own("sign"),
         ObjKind::Merchant => Some(("npc", "merchant".into())),
         ObjKind::Npc(id) => Some(("npc", id.clone())),

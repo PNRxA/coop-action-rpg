@@ -22,6 +22,7 @@ use coop_protocol::{
     EntityState, GameEvent, PlayerId, PlayerState, ServerMsg, ShotSnap, TrialSnap, Visitor,
 };
 use coop_sim::content::Content;
+use coop_sim::daylight::is_lamp;
 use coop_sim::sounding::RoomId;
 use coop_sim::trials::RunId;
 use coop_sim::zone::{GateTrigger, ObjKind};
@@ -626,6 +627,9 @@ pub(crate) fn open_gates(
 fn anew(content: &Content, zone: &str, was: &Kept) -> Kept {
     let mut props = was.props.clone();
     open_gates(content, zone, &mut props);
+    // (Its wakelamps are cold: that has to be told, too.)
+    let lamps = props.iter_mut().filter(|p| is_lamp(p.0));
+    lamps.for_each(|p| *p.1 = 0);
     let dead = |e: &&EntityState| {
         e.hp <= 0 && !dev::is_dev(e.id) && !coop_sim::world_events::is_pool(e.id)
     };

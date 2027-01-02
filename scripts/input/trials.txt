@@ -20,7 +20,9 @@ key S
 wait 0.2
 key S
 wait 0.2
-key S                # Trial shop (after three trials and the featured one)
+key S
+wait 0.2
+key S                # Trial shop (after four trials and the featured one)
 wait 0.2
 key Space            # confirm
 wait 0.8

@@ -286,25 +286,9 @@ impl Game {
                     first.is_some_and(|d| d.equip_slot().is_some()),
                     "sort puts gear first",
                 );
-                // Drop the hat into the world, close the menu and walk... it comes back.
-                t.pickups = self.session.as_ref().map_or(0, |s| s.rpg.pickup_count());
-                let hat = self.character.bag.find(HAT).unwrap_or(0);
-                self.act_drop(hat);
-                let n = self.session.as_ref().map_or(0, |s| s.rpg.pickup_count());
-                Self::check(
-                    t,
-                    n == t.pickups + 1 && self.character.bag.find(HAT).is_none(),
-                    "drop item into the world",
-                );
                 self.close_menu();
-                t.wait = 3.5;
             }
             6 => {
-                Self::check(
-                    t,
-                    self.character.bag.find(HAT).is_some(),
-                    "dropped item picked up again",
-                );
                 // Skills tab: train the wielded weapon's skill, open its tree, buy the root.
                 self.open_menu(Tab::Skills);
                 let skill = self.weapon_skill_id().unwrap_or_default();

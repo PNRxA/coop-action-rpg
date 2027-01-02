@@ -97,6 +97,7 @@ pub mod ev {
     pub const FOOTSTEP_MOSS: &str = "footstep_moss";
     pub const FOOTSTEP_CRYSTAL: &str = "footstep_crystal";
     pub const FOOTSTEP_METAL: &str = "footstep_metal";
+    pub const FOOTSTEP_WOOD: &str = "footstep_wood";
     pub const AMBIENCE_CRYSTAL: &str = "ambience_crystal";
     // Professions (`sfx/professions`).
     pub const PROF_STRIKE: &str = "prof_strike";
@@ -154,6 +155,13 @@ pub mod ev {
     pub const HOLLOW_LIGHT: &str = "hollow_light";
     pub const HOLLOW_HEAVY: &str = "hollow_heavy";
     pub const AMBIENCE_DUSK: &str = "ambience_dusk";
+    // The Eaves' daylight (docs/EAVES.md): a light comes, is about to go; a wakelamp wakes, goes out, is capped.
+    pub const LIGHT_ON: &str = "light_on";
+    pub const LIGHT_GOING: &str = "light_going";
+    pub const LAMP_WAKE: &str = "lamp_wake";
+    pub const LAMP_OUT: &str = "lamp_out";
+    pub const LAMP_CAP: &str = "lamp_cap";
+    pub const AMBIENCE_EAVES: &str = "ambience_eaves";
     pub const WEATHER_RAIN: &str = "weather_rain";
     pub const WEATHER_ASH: &str = "weather_ash";
     pub const WEATHER_GLASS: &str = "weather_glass";
@@ -333,7 +341,7 @@ fn base_mix(event: &str, category: &str) -> EventMix {
         JUMP => EventMix::sfx(-8.0, 2, 0.05),
         LAND => EventMix::sfx(-7.0, 2, 0.08),
         DASH => EventMix::sfx(-5.0, 2, 0.1),
-        FOOTSTEP | FOOTSTEP_MOSS | FOOTSTEP_CRYSTAL | FOOTSTEP_METAL => EventMix {
+        FOOTSTEP | FOOTSTEP_MOSS | FOOTSTEP_CRYSTAL | FOOTSTEP_METAL | FOOTSTEP_WOOD => EventMix {
             volume_jitter_db: 2.5,
             pitch_jitter: 0.1,
             ..EventMix::sfx(-15.0, 3, 0.06)
@@ -388,7 +396,7 @@ fn base_mix(event: &str, category: &str) -> EventMix {
         },
         RARE_ITEM => EventMix::ui(-3.0, 0.3),
         AMBIENCE_CAVE | AMBIENCE_CRYSTAL | AMBIENCE_FOUNDRY | AMBIENCE_GALE | AMBIENCE_TIDE
-        | AMBIENCE_DUSK => EventMix {
+        | AMBIENCE_DUSK | AMBIENCE_EAVES => EventMix {
             bus: Bus::Ambience,
             ..EventMix::ui(-8.0, 0.0)
         },
@@ -427,6 +435,17 @@ fn base_mix(event: &str, category: &str) -> EventMix {
             volume_jitter_db: 0.0,
             max_distance: 420.0,
             ..EventMix::sfx(-8.0, 2, 0.4)
+        },
+        // The same: a creak, whenever a light is about to go.
+        ev::LIGHT_GOING => EventMix {
+            pitch_jitter: 0.0,
+            volume_jitter_db: 0.0,
+            max_distance: 420.0,
+            ..EventMix::sfx(-8.0, 2, 0.4)
+        },
+        ev::LIGHT_ON | ev::LAMP_WAKE | ev::LAMP_OUT | ev::LAMP_CAP => EventMix {
+            max_distance: 360.0,
+            ..EventMix::sfx(-10.0, 3, 0.2)
         },
         // The light file is about 6 dB hotter than the heavy one.
         ev::HOLLOW_LIGHT => EventMix::sfx(-14.0, 2, 0.4),
@@ -619,6 +638,24 @@ fn base_mix(event: &str, category: &str) -> EventMix {
             pitch_jitter: 0.03,
             ..EventMix::sfx(-9.0, 1, 1.5)
         },
+        // The beat of a whole hall: always the same, and one sound however many strike.
+        "quarterjack_raise" | "quarterjack_strike" | "halfpast_tock" => EventMix {
+            pitch_jitter: 0.0,
+            volume_jitter_db: 0.0,
+            max_distance: 420.0,
+            ..EventMix::sfx(-6.0, 1, 0.3)
+        },
+        "swathe_breath" => EventMix {
+            pitch_jitter: 0.04,
+            max_distance: 200.0,
+            ..EventMix::sfx(-12.0, 2, 0.4)
+        },
+        // (The whole arena hears what it is about to do.)
+        e if e.starts_with("keeper_") => EventMix {
+            pitch_jitter: 0.02,
+            max_distance: 700.0,
+            ..EventMix::sfx(-5.0, 2, 0.1)
+        },
         "mini_reward" => EventMix::ui(-3.0, 0.5),
         "rare_glint" => EventMix::sfx(-14.0, 2, 0.5),
         "mini_crystal_fall" | "mini_foundry_fall" => EventMix::sfx(-6.0, 2, 0.3),
@@ -788,6 +825,8 @@ pub enum Track {
     Boss4,
     /// The fifth boss's own theme (the Counterpoise).
     Boss5,
+    /// The sixth boss's own theme (the Caretaker).
+    Boss6,
     /// The giant for groups (Old Fathom, docs/OLD_FATHOM.md).
     Fathom,
 }
@@ -803,6 +842,7 @@ impl Track {
             Track::Boss3 => "boss_soughmother",
             Track::Boss4 => "boss_falselight",
             Track::Boss5 => "boss_counterpoise",
+            Track::Boss6 => "boss_caretaker",
             Track::Fathom => "boss_fathom",
         }
     }
@@ -831,6 +871,7 @@ pub fn explore_track(biome: &str) -> &'static str {
         "gale" => "exploration_gale",
         "tide" => "exploration_tide",
         "dusk" => "exploration_dusk",
+        "eaves" => "exploration_eaves",
         // Lanternrest (the start zone) has its own theme.
         "hub" => "exploration_hub",
         _ => "exploration_ruins",
@@ -845,6 +886,7 @@ pub fn ambience_event(biome: &str) -> &'static str {
         "gale" => ev::AMBIENCE_GALE,
         "tide" => ev::AMBIENCE_TIDE,
         "dusk" => ev::AMBIENCE_DUSK,
+        "eaves" => ev::AMBIENCE_EAVES,
         _ => ev::AMBIENCE_CAVE,
     }
 }
@@ -871,6 +913,7 @@ pub fn footstep_event(surface: super::zone::Surface) -> &'static str {
         Surface::Moss => ev::FOOTSTEP_MOSS,
         Surface::Crystal => ev::FOOTSTEP_CRYSTAL,
         Surface::Metal => ev::FOOTSTEP_METAL,
+        Surface::Wood => ev::FOOTSTEP_WOOD,
     }
 }
 
@@ -1194,6 +1237,7 @@ mod tests {
             ev::FOOTSTEP_MOSS,
             ev::FOOTSTEP_CRYSTAL,
             ev::FOOTSTEP_METAL,
+            ev::FOOTSTEP_WOOD,
             ev::WAYPOINT,
             ev::WAYPOINT_TRAVEL,
             ev::REST,
@@ -1253,6 +1297,11 @@ mod tests {
             ev::HOLLOW_TURN,
             ev::HOLLOW_LIGHT,
             ev::HOLLOW_HEAVY,
+            ev::LIGHT_ON,
+            ev::LIGHT_GOING,
+            ev::LAMP_WAKE,
+            ev::LAMP_OUT,
+            ev::LAMP_CAP,
             "thudkin_windup",
             "thudkin_land",
             "thudkin_death",
@@ -1285,6 +1334,19 @@ mod tests {
             "poise_whirl",
             "poise_line_snap",
             "poise_death",
+            // The Eaves: what its foes and the Caretaker do after a telegraph.
+            "dustkin_roll",
+            "douser_drop",
+            "swathe_fall",
+            "castor_bounce",
+            "castor_tip",
+            "pincushion_pins",
+            "quarterjack_strike",
+            "keeper_sheet_fall",
+            "keeper_unveil",
+            "bellpull_rung",
+            "housemartlet_drop",
+            "halfpast_tock",
             // Mini-bosses and rare foes (theirs from the roster are checked below).
             "mini_reward",
             "rare_glint",
@@ -1356,7 +1418,9 @@ mod tests {
             assert!(bank.get(e).is_some(), "manifest lacks event {e}");
         }
         // Every biome has its music, ambience and footsteps.
-        for biome in ["ruins", "crystal", "foundry", "gale", "tide", "dusk"] {
+        for biome in [
+            "ruins", "crystal", "foundry", "gale", "tide", "dusk", "eaves",
+        ] {
             assert!(bank.get(ambience_event(biome)).unwrap().looping, "{biome}");
             assert_eq!(
                 bank.get(ambience_event(biome)).unwrap().mix.bus,
@@ -1368,6 +1432,7 @@ mod tests {
             crate::logic::zone::Surface::Moss,
             crate::logic::zone::Surface::Crystal,
             crate::logic::zone::Surface::Metal,
+            crate::logic::zone::Surface::Wood,
         ] {
             assert!(bank.get(footstep_event(surface)).is_some(), "{surface:?}");
         }
@@ -1423,11 +1488,14 @@ mod tests {
             Track::Boss3,
             Track::Boss4,
             Track::Boss5,
+            Track::Boss6,
             Track::Fathom,
         ] {
             assert!(tracks.contains_key(t.manifest_name()), "{t:?}");
         }
-        for biome in ["ruins", "crystal", "foundry", "gale", "tide", "dusk"] {
+        for biome in [
+            "ruins", "crystal", "foundry", "gale", "tide", "dusk", "eaves",
+        ] {
             let name = Track::Explore.name_in(biome);
             assert!(tracks[name].loop_end.is_some(), "{biome}: {name}");
         }

@@ -136,6 +136,23 @@ pub fn attack_pct(fury_pct: i32, meal_pct: i32) -> i32 {
     fury_pct.max(meal_pct).max(0)
 }
 
+/// How far the pins of a bomb fly, and how many of them one foe can catch.
+pub const PIN_REACH: f32 = 130.0;
+pub const PINS_EACH: u32 = 3;
+
+/// Who a bomb's `pins` find (index into `foes`, distances from the burst; and how many pins): one
+/// each, nearest first, then round again. What nobody is near enough for is lost.
+pub fn pins_fly(pins: u32, foes: &[f32]) -> Vec<(usize, u32)> {
+    let mut near: Vec<usize> = (0..foes.len()).filter(|i| foes[*i] <= PIN_REACH).collect();
+    near.sort_by(|a, b| foes[*a].total_cmp(&foes[*b]));
+    let n = near.len() as u32;
+    near.into_iter()
+        .zip(0u32..)
+        .map(|(i, k)| (i, (pins / n + u32::from(k < pins % n)).min(PINS_EACH)))
+        .filter(|(_, got)| *got > 0)
+        .collect()
+}
+
 /// The kinds that go through `PotionEffect::Prof` when used from the bag.
 pub fn is_usable(kind: ConsumableKind) -> bool {
     matches!(
@@ -167,6 +184,25 @@ mod tests {
         }
         assert_eq!(healed, 4, "two regen ticks in 7 s");
         assert!(b.meal.is_none(), "expired");
+    }
+
+    #[test]
+    fn pins_go_round() {
+        assert_eq!(pins_fly(8, &[]), []);
+        assert_eq!(pins_fly(8, &[PIN_REACH + 1.0]), []);
+        assert_eq!(
+            pins_fly(8, &[20.0]),
+            [(0, PINS_EACH)],
+            "one foe, a few pins"
+        );
+        assert_eq!(
+            pins_fly(8, &[90.0, 500.0, 10.0, 60.0]),
+            [(2, 3), (3, 3), (0, 2)]
+        );
+        let crowd: Vec<f32> = (0..12).map(|i| i as f32).collect();
+        let hit = pins_fly(8, &crowd);
+        assert_eq!(hit.len(), 8);
+        assert!(hit.iter().all(|(i, n)| *i < 8 && *n == 1));
     }
 
     #[test]

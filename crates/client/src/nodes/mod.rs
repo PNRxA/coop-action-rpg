@@ -12,6 +12,7 @@ pub mod camera;
 pub mod captions;
 pub mod combat_hud;
 pub mod companion;
+pub mod daylight;
 pub mod dev_input;
 pub mod dialogue_box;
 pub mod display;
@@ -22,6 +23,7 @@ pub mod game;
 pub mod giant_view;
 pub mod glow_hud;
 pub mod glyphs;
+pub mod great_sheet;
 pub mod hands;
 pub mod hollow;
 pub mod hud;
@@ -33,6 +35,7 @@ pub mod loot_visuals;
 pub mod magic_fx;
 pub mod mini_fx;
 pub mod monkey;
+pub mod morning;
 pub mod music_fx;
 pub mod music_hud;
 pub mod music_input;
@@ -127,4 +130,6 @@ pub(crate) mod layers {
     pub const WORLD: u32 = 1;
     pub const PLAYERS: u32 = 1 << 1;
     pub const ENEMIES: u32 = 1 << 2;
+    /// Dust in a light (`daylight.rs`): only players stand on it.
+    pub const DUST: u32 = 1 << 3;
 }

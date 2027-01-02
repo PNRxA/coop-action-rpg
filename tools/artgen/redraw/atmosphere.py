@@ -1,5 +1,5 @@
 """The textures of the air in front of the play (`assets/atmosphere/`): `mist.png`, `mist_banks.png`,
-`shafts.png`, the insects and ash.
+`shafts.png`, the insects, ash and dust.
 
 mist, banks and shafts are data, not pictures: the shader reads single channels and cuts them into flat tones itself.
 The dark shapes close to the camera are in atmosphere_front.py and atmosphere_frame.py, the lamps in atmosphere_lamps.py."""
@@ -170,10 +170,20 @@ def ash():
     return s
 
 
+# --- dust ------------------------------------------------------------------------------------
+def dust():
+    """Three 8x8 frames of a wisp of fluff that turns as it sinks, for the Eaves; the same cells as ash.png."""
+    s = kit.Spr(24, 8)
+    for k, art in enumerate(((".a..", "aabb", "..b."), (".a.", "ab.", ".b.", "..b"), ("..a.", ".aab", "bb.."))):
+        s.stamp(art, 8 * k + 2, 2, {"a": hx("e6e0d2"), "b": hx("b0a7a8")})
+    return s
+
+
 FILES = {
     "atmosphere/mist.png": mist,
     "atmosphere/mist_banks.png": mist_banks,
     "atmosphere/shafts.png": shafts,
     "atmosphere/insects.png": insects,
     "atmosphere/ash.png": ash,
+    "atmosphere/dust.png": dust,
 }

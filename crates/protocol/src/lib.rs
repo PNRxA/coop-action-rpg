@@ -91,7 +91,9 @@ pub use store::{
 /// `ZoneWelcome::{authority, empty_secs, memos}`, `Welcome::{authority, entities}`, the sender of `EntityStates`.
 /// v32: Old Fathom (docs/OLD_FATHOM.md): `GameEvent::{GiantState, GiantAct, GiantNotice}` (the last one world-wide),
 /// `ZoneWelcome::giant`; items 1733 and 1734.
-pub const PROTOCOL_VERSION: u16 = 32;
+/// v33: act 7 content (docs/EAVES.md), no message changed: a server simulates the levels compiled into it, so one of
+/// before knows neither the Eaves' zones and foes nor the Great Balance's second gate, and an older game none of their items.
+pub const PROTOCOL_VERSION: u16 = 33;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;
@@ -116,6 +118,8 @@ pub const LEVELS: &[&str] = &[
     "chime_spires",
     "cinder_gate",
     "cinder_lift",
+    "clock_case",
+    "covered_rooms",
     "crucible_hall",
     "echo_pools",
     "ember_vault",
@@ -129,11 +133,15 @@ pub const LEVELS: &[&str] = &[
     "hub",
     "ivy_cistern",
     "lantern_quay",
+    "last_shutter",
     "long_plumb",
+    "long_rope",
     "loose_stair",
+    "lumber_room",
     "mossgate_walk",
     "pearl_cellar",
     "prism_chimney",
+    "rafter_walk",
     "riggers_rest",
     "rootwound",
     "shardcrown_arena",
@@ -141,6 +149,7 @@ pub const LEVELS: &[&str] = &[
     "slag_galleries",
     "sough_arena",
     "sunken_belfry",
+    "the_landing",
     "tidelocks",
     "upside_row",
     "weeping_steps",

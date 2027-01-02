@@ -289,6 +289,7 @@ mod tests {
             "false_roar",
             "tide_bell",
             ev::HOLLOW_TURN,
+            ev::LIGHT_GOING,
             "poise_roar",
             ev::ARBALEST_READY,
             ev::QUIVER_EMPTY,

@@ -182,6 +182,20 @@ def fog_dusk():
     return z.done()
 
 
+def fog_eaves():
+    """Dust that hangs over the floor: long thin layers, hardly any body, one thicker roll low down."""
+    z = Haze(hx("cfc0ac"), hx("a89a9c"))
+    swell = lambda base, *waves: base - turn_wave(X / W, *waves)
+    z.bank(swell(98, (2, 4, .2), (3, 3, .7)), 32, 7, True)
+    z.bank(swell(110, (1, 4, .5), (4, 2, .3)), 66, 6)
+    z.bank(swell(117, (2, 2, .9)), 102, 4)
+    for cx, y, back, front, thick, alpha, far in (
+            (90, 30, 170, 150, 4, 32, True), (380, 42, 180, 140, 4, 32, True), (560, 24, 120, 130, 3, 32, True), (250, 62, 150, 160, 5, 32, True),
+            (520, 74, 160, 130, 5, 32, True), (60, 84, 130, 150, 4, 66, False), (340, 94, 150, 120, 4, 66, False), (600, 100, 100, 110, 4, 66, False)):
+        z.sheet(cx, y, back, front, thick, alpha, power=0.6, soft=1.4, far=far)
+    return z.done()
+
+
 FILES = {
     "lights/light_s.png": lambda: pool(96, 7, 0.32),
     "lights/light_m.png": lambda: pool(160, 7, 0.32),
@@ -192,4 +206,5 @@ FILES = {
     "lights/fog_gale.png": fog_gale,
     "lights/fog_tide.png": fog_tide,
     "lights/fog_dusk.png": fog_dusk,
+    "lights/fog_eaves.png": fog_eaves,
 }

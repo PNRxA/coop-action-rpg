@@ -860,6 +860,47 @@ fn act_six_continues_old_saves_and_bootstraps_after_the_counterpoise() {
 }
 
 #[test]
+fn act_seven_continues_old_saves_and_bootstraps_after_the_caretaker() {
+    let cat = quests();
+    // A save from act 6 that finished Even Keel: dust on the lamps on the next load, and nothing
+    // it had is taken back.
+    let mut w = Mock::new();
+    for b in [
+        "colossus",
+        "kilnwraith",
+        "soughmother",
+        "falselight",
+        "counterpoise",
+    ] {
+        w.bosses.insert(b.into());
+    }
+    let mut q = QuestSave::default();
+    q.bootstrap(cat, true, &mut w);
+    q.mark_done(cat, AFTER_COUNTERPOISE);
+    let json = serde_json::to_string(&q).unwrap();
+    let mut old: QuestSave = serde_json::from_str(&json).unwrap();
+    assert_eq!(
+        old.continue_chains(cat, &mut w),
+        vec!["dust_on_the_lamps".to_owned()]
+    );
+    assert!(old.continue_chains(cat, &mut w).is_empty());
+    assert!(old.is_done("even_keel") && old.flag("keel_even") && old.flag("farthing_home"));
+    // A returning character who already beat the Caretaker lands on the epilogue: Whisk stands by
+    // the note, and nothing it leads to has happened yet.
+    w.bosses.insert("caretaker".into());
+    let mut q = QuestSave::default();
+    q.bootstrap(cat, true, &mut w);
+    assert!(q.is_active(AFTER_CARETAKER));
+    assert!(q.is_done("the_caretaker") && q.flag("whisk_met") && q.flag("knows_nightlight"));
+    assert!(q.flag("keel_even") && !q.flag("shutter_open") && !q.flag("whisk_home"));
+    let whisk = &cat.npc("whisk").unwrap().appear;
+    let at: Vec<&String> = (whisk.iter().filter(|(_, c)| q.check(cat, c, &w)))
+        .map(|(z, _)| z)
+        .collect();
+    assert_eq!(at, ["last_shutter"]);
+}
+
+#[test]
 fn skipping_the_tutorial() {
     let cat = quests();
     let mut q = QuestSave::default();
@@ -989,9 +1030,10 @@ fn content_size() {
     let cat = quests();
     assert!(cat.npcs.len() >= 8, "at least 8 NPCs");
     let main = cat.main_chain();
+    // (Seven acts: 44. At six it was 37, and the limit 40.)
     assert!(
-        (12..=40).contains(&main.len()),
-        "main chain 12-40 ({})",
+        (12..=50).contains(&main.len()),
+        "main chain 12-50 ({})",
         main.len()
     );
     let side = cat.quests.values().filter(|q| !q.is_main()).count();
@@ -1020,6 +1062,14 @@ fn content_references_exist() {
     };
     let title = |t: &str| crate::logic::compendium::title_name(t).is_some();
     let mut flags_set: BTreeSet<String> = BTreeSet::new();
+    let steps = cat.quests.values().flat_map(|q| &q.steps);
+    for e in steps
+        .flat_map(|s| &s.objectives)
+        .filter_map(|o| o.early.as_ref())
+    {
+        assert!(cat.quest(&e.quest).is_some(), "{e:?}");
+        flags_set.insert(e.flag.clone());
+    }
     let mut effects: Vec<(String, &Effect)> = Vec::new();
 
     for q in cat.quests.values() {
@@ -1564,7 +1614,7 @@ fn main_chain_plays_through_without_dead_ends() {
     let mut sim = Sim::new(cat);
     sim.s.bootstrap(cat, false, &mut sim.w);
     let mut order = Vec::new();
-    for _ in 0..40 {
+    for _ in 0..50 {
         let Some(q) = sim
             .s
             .active
@@ -1597,15 +1647,45 @@ fn main_chain_plays_through_without_dead_ends() {
         "knows_hung",
         "balance_level",
         "keel_even",
+        "nan_met",
+        "knows_nightlight",
+        "shutter_open",
+        "morning_comes",
     ] {
         assert!(sim.s.flag(f), "{f}");
     }
     assert_eq!(sim.where_is("dregs").as_deref(), Some("lantern_quay"));
     assert_eq!(sim.where_is("edda").as_deref(), Some("riggers_rest"));
+    assert_eq!(sim.where_is("nan").as_deref(), Some("the_landing"));
     // Everyone rescued lives in the hub now.
-    for npc in ["tamsin", "fen", "nell", "mott", "farthing"] {
+    for npc in ["tamsin", "fen", "nell", "mott", "farthing", "whisk"] {
         assert_eq!(sim.where_is(npc).as_deref(), Some("hub"), "{npc}");
     }
+}
+
+/// "Show me the rack" and then a talk about tonics: the rack comes first, the rest after it.
+#[test]
+fn the_rack_opens_before_the_rest_of_the_talk() {
+    use super::dialogue::shown_first;
+    let cat = quests();
+    for id in ["wick_first_done", "wick_intro"] {
+        let lines = &cat.dialogue(id).unwrap().lines;
+        let offers = |l: &Line| l.choices.iter().any(|c| c.say == "Show me the rack.");
+        let (mut run, _) = Run::start(cat, id).unwrap();
+        run.line = lines.iter().position(offers).unwrap();
+        let mut no = run.clone();
+        assert!(shown_first(&run.choose(cat, 0)), "{id}");
+        let rest = &lines[run.line].say;
+        assert!(
+            rest.contains("tonics") || rest.contains("Talk to me"),
+            "{rest}"
+        );
+        assert!(run.advance(cat).ended, "{id}: one line is left");
+        assert!(!shown_first(&no.choose(cat, 1)), "{id}: declined");
+    }
+    // (Where nothing is left to say, it opens at the end as ever.)
+    let (mut run, _) = Run::start(cat, "wick_moss_hint").unwrap();
+    assert!(!shown_first(&run.choose(cat, 0)));
 }
 
 #[test]
@@ -1748,6 +1828,117 @@ fn an_act_six_choice_takes_back_the_other_one() {
             }
             assert!(!sim.s.flag(flags[first]), "{id}: {}", flags[first]);
         }
+    }
+}
+
+/// Act 7's choices: each takes back the other one, and is heard of again later.
+#[test]
+fn an_act_seven_choice_is_kept_alone_and_heard_of_again() {
+    let cat = quests();
+    let w = Mock::new();
+    for (id, flags) in [
+        ("whisk_meet", ["whisk_led", "whisk_sheeted"]),
+        ("whisk_note", ["told_waking", "told_living"]),
+        ("whisk_note", ["shutter_one", "shutter_two"]),
+        ("whisk_ready", ["whisk_carried", "whisk_walked"]),
+    ] {
+        let sets = |e: &Effect| matches!(e, Effect::Flag(f) if f == flags[0]);
+        let mut lines = cat.dialogues[id].lines.iter();
+        let choices = &lines
+            .find(|l| l.choices.iter().any(|c| c.effects.iter().any(sets)))
+            .unwrap()
+            .choices;
+        assert_eq!(choices.len(), 2, "{id}");
+        for (first, last) in [(0, 1), (1, 0)] {
+            let mut sim = Sim::new(cat);
+            for c in [first, last] {
+                choices[c].effects.iter().for_each(|e| sim.apply(e));
+                assert!(sim.s.flag(flags[c]), "{id}: {}", flags[c]);
+            }
+            assert!(!sim.s.flag(flags[first]), "{id}: {}", flags[first]);
+        }
+    }
+    // (The width of the shutter also shows: `nodes/morning.rs`.)
+    let hears = |id: &str, flags: &[&str]| {
+        let mut s = QuestSave::default();
+        s.flags.extend(flags.iter().map(|f| (*f).to_owned()));
+        let said = cat.dialogues[id].lines.iter().map(|l| {
+            let hit = l.alt.iter().find(|a| s.check(cat, &a.when, &w));
+            hit.map_or(&l.say, |a| &a.say).clone()
+        });
+        said.collect::<Vec<_>>()
+    };
+    for (id, rest, [a, b]) in [
+        ("nan_whisk", &[][..], ["whisk_led", "whisk_sheeted"]),
+        ("nan_after", &[], ["told_waking", "told_living"]),
+        ("wick_morning", &[], ["shutter_one", "shutter_two"]),
+        (
+            "whisk_greet",
+            &["whisk_home"],
+            ["whisk_carried", "whisk_walked"],
+        ),
+    ] {
+        let with = |f: &'static str| hears(id, &[rest, &[f]].concat());
+        assert_ne!(with(a), with(b), "{id}");
+    }
+}
+
+/// Whisk is in one place at a time, at every moment of the story, and so is everybody's talk.
+#[test]
+fn whisk_is_always_somewhere_and_only_there() {
+    let cat = quests();
+    let mut sim = Sim::new(cat);
+    sim.s.bootstrap(cat, false, &mut sim.w);
+    let whisk = &cat.npc("whisk").unwrap().appear;
+    let mut seen = BTreeSet::new();
+    for q in cat.main_chain() {
+        let there = |sim: &Sim| -> Vec<String> {
+            let on = |(_, c): &(&String, &Cond)| sim.s.check(cat, c, &sim.w);
+            whisk.iter().filter(on).map(|(z, _)| z.clone()).collect()
+        };
+        let before = there(&sim);
+        assert_eq!(before.len(), 1, "{}: {before:?}", q.id);
+        seen.extend(before);
+        sim.play(&q.id, 0);
+        let after = there(&sim);
+        assert_eq!(after.len(), 1, "{}: {after:?}", q.id);
+        seen.extend(after);
+    }
+    assert_eq!(seen.len(), 4, "{seen:?}");
+}
+
+/// Small talk of act 7: the dust is spoken of while it falls, and the morning once it comes.
+#[test]
+fn act_seven_small_talk_follows_the_story() {
+    let cat = quests();
+    let w = Mock::new();
+    let first = |s: &QuestSave, id: &str| {
+        let (run, _) = Run::start(cat, id).unwrap();
+        run.view(cat, s, &w).unwrap().text
+    };
+    let talks = [
+        "wick", "bran", "tamsin", "fen", "nell", "hask", "marl", "mott", "corra", "dregs", "odile",
+        "pell", "edda", "farthing",
+    ];
+    for who in talks {
+        let id = format!("{who}_greet");
+        let mut s = QuestSave::default();
+        for f in ["keel_even", "balance_level", "farthing_home", "edda_met"] {
+            s.flags.insert(f.into());
+        }
+        for n in ["wick", "bran", "odile", "pell", "hask"] {
+            s.record_talk(n, w.now);
+        }
+        let before = first(&s, &id);
+        s.flags.insert("dust_fell".into());
+        let dusty = first(&s, &id);
+        s.flags.insert("shutter_open".into());
+        s.flags.insert("morning_comes".into());
+        let morning = first(&s, &id);
+        assert!(
+            before != dusty && dusty != morning && before != morning,
+            "{id}"
+        );
     }
 }
 
@@ -1898,7 +2089,12 @@ fn no_kill_quest_hangs_on_an_elite_roll() {
                 .filter(|(_, e)| kind.as_ref().is_none_or(|k| *k == e.kind))
                 .filter(|(_, e)| !*boss || kind_id(&e.kind).is_some_and(|k| enemy_def(k).is_boss()))
                 .collect();
-            assert!(!prey.is_empty(), "{what}: nothing to defeat");
+            // (A mini-boss stands in its zone by a line of its own, and wakes again after a rest.)
+            let sleeper = world.zones.values().any(|z| {
+                let here = zone.as_deref().is_none_or(|want| want == z.id);
+                here && z.miniboss.as_ref().map(|m| &m.0) == kind.as_ref() && kind.is_some()
+            });
+            assert!(!prey.is_empty() || sleeper, "{what}: nothing to defeat");
             if *elite {
                 assert!(prey.iter().any(|(_, e)| e.elite), "{what}: needs a roll");
             }
@@ -2085,4 +2281,69 @@ fn directions_in_quests_hold_on_the_map() {
         }
     }
     assert!(told >= 6, "{told}");
+}
+
+fn felled(kind: &str) -> QuestEvent {
+    QuestEvent::Kill {
+        kind: kind.into(),
+        elite: false,
+        boss: false,
+    }
+}
+
+/// Edda asks for the one glintwing of the Loose Stair, which whoever comes down it has met already.
+#[test]
+fn a_glintwing_beaten_on_the_way_to_edda_counts() {
+    let cat = quests();
+    for early in [false, true] {
+        let (mut q, mut w) = (QuestSave::default(), Mock::new());
+        quest_setup::set(&mut q, cat, "loose_ends", quest_setup::Want::Active(2)).unwrap();
+        if early {
+            q.on_event(cat, &felled("glintwing"), &mut w);
+            // (It lasts through a save.)
+            q = serde_json::from_str(&serde_json::to_string(&q).unwrap()).unwrap();
+        }
+        q.active.clear();
+        q.start(cat, "riggers_rest", &mut w);
+        let talk = QuestEvent::Talk {
+            npc: "edda".into(),
+            dialogue: "edda_meet".into(),
+        };
+        q.on_event(cat, &talk, &mut w);
+        let p = &q.active["riggers_rest"];
+        assert_eq!((p.step, p.counts[1]), (1, u32::from(early)));
+        w.waypoints.insert("riggers_rest".into());
+        q.tick(cat, 0.1, &mut w);
+        assert_eq!(q.active["riggers_rest"].step, if early { 2 } else { 1 });
+    }
+    // Long before, nobody had asked.
+    let (mut q, mut w) = (QuestSave::default(), Mock::new());
+    q.on_event(cat, &felled("glintwing"), &mut w);
+    assert!(q.flags.is_empty());
+}
+
+/// The Breathing Hall has one piper, and the step asks for one. A save that had beaten one of two goes on.
+#[test]
+fn one_piper_is_enough_for_the_breathing_hall() {
+    let cat = quests();
+    let (mut q, mut w) = (QuestSave::default(), Mock::new());
+    quest_setup::set(
+        &mut q,
+        cat,
+        "the_breathing_hall",
+        quest_setup::Want::Active(1),
+    )
+    .unwrap();
+    let hall = &world().zones["breathing_hall"];
+    let pipers = hall
+        .enemy_spawns()
+        .iter()
+        .filter(|(k, _)| k == "hushpiper")
+        .count();
+    let step = &cat.quest("the_breathing_hall").unwrap().steps[1];
+    assert!(pipers as u32 >= step.objectives[1].count, "{pipers}");
+    q.active.get_mut("the_breathing_hall").unwrap().counts = vec![1, 1];
+    w.zone = "breathing_hall".into();
+    q.tick(cat, 0.1, &mut w);
+    assert_eq!(q.active["the_breathing_hall"].step, 2);
 }

@@ -9,7 +9,7 @@ seed 51
 exit 1 sough_arena 2
 exit 2 lantern_quay 1
 legend a sign The Weeping Steps. All the light\nyou ever wasted ran down here.
-legend e sign Deep water carries you.\nHold Down to sink. Jump to kick up.
+legend e sign The tide comes and goes. Deep water\ncarries you: Down sinks, Jump kicks up.
 legend f tide 21 0 3 0
 legend w enemy wicklure
 legend H prop harbour_lamp

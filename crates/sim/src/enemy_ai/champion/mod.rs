@@ -21,6 +21,7 @@ pub mod own;
 
 pub mod own_deep;
 pub mod own_early;
+pub mod own_eaves;
 pub mod own_middle;
 mod reach;
 
@@ -964,6 +965,9 @@ mod tests;
 
 #[cfg(test)]
 mod tests_early;
+
+#[cfg(test)]
+mod tests_eaves;
 
 #[cfg(test)]
 mod tests_ground;

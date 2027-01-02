@@ -104,8 +104,8 @@ pub fn stock_rolls_n(world: &str, day: u32, extra: usize) -> Vec<StockRoll> {
         .collect()
 }
 
-/// Item level of the best drops there are (the Great Balance's).
-const MAX_ITEM_LEVEL: i32 = 68;
+/// Item level of the best drops there are (the Last Shutter's).
+const MAX_ITEM_LEVEL: i32 = 76;
 
 /// Turns a roll into an item for a viewer of `level`.
 pub fn materialise(roll: &StockRoll, level: u16) -> Item {

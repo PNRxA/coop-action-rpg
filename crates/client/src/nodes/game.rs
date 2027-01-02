@@ -448,6 +448,7 @@ impl INode for Game {
             // (What a mini-boss still holds of ours comes back before we save.)
             self.minis_zone_reset(&mut s);
             self.lodging_session_ends(&mut s);
+            self.bring_along_at_end(&mut s);
             self.session = Some(s);
         }
         self.save_character();
@@ -1565,6 +1566,7 @@ impl Game {
         }
         self.combat_end(&mut s);
         self.minis_zone_reset(&mut s);
+        self.bring_along_at_end(&mut s);
         self.challenges_settle_arrival(&mut s);
         self.lodging_session_ends(&mut s);
         self.dev_session_ended();
@@ -1666,7 +1668,7 @@ impl Game {
         // Lantern Trials: the lantern's bearer can't attack or dash.
         let input = self.trials_input(s, input);
         let input = self.giant_input(s, input);
-        Self::minis_input(s, &input);
+        let input = Self::minis_input(s, input);
         // Ranged weapons: attack draws and looses, the aim turns the body.
         let input = self.ranged_input(s, input);
         // Focuses: attack casts, the aim steers.

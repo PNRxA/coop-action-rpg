@@ -274,6 +274,12 @@ FURNISHINGS = [
      "One blast for fog, two for friends, three for supper. It is always foggy when somebody forgets the third."),
     ("day_and_night", "Day and Night", "Trophies", 5, 5, "floor", 2, None, (255, 236, 170, 1), "deed:paid_in_full/1", 0,
      "A small balance with a day in one pan and a night in the other. It is always a little late for the day."),
+    # The Eaves (act 7).
+    ("sheeted_chair", "Sheeted Chair", "Seating", 3, 4, "floor", 2, "seat", None,
+     C("anvilwork", "forge", 50, [[1114, 1], [1038, 3], [1006, 1]], 200), 0,
+     "There is a chair under it. Probably. You may sit on it either way."),
+    ("landing_light", "Landing Light", "Trophies", 3, 5, "floor", 2, None, (255, 226, 150, 2),
+     "boss:caretaker", 0, "Left on. There is a note about it in a very tidy hand."),
 ]
 
 WALL_STYLES = ["Lamplit Plaster", "Oak Panelling", "Blue Stripe Paper", "Old Stone", "Moss Damask", "Plum Velvet"]

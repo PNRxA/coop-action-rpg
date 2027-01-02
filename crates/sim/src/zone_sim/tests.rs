@@ -7,6 +7,7 @@ mod every_level;
 mod fights;
 mod gates;
 mod hostile;
+mod lamps;
 mod memory;
 mod players;
 mod speed;

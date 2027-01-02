@@ -79,7 +79,7 @@ pub fn order(v: &TrialView, m: &mut Memory, dt: f32) -> Order {
         Phase::Countdown | Phase::Done => Order::default(),
         Phase::Running => match v.kind {
             TrialKind::Lantern => lantern(v, m),
-            TrialKind::Plates => plates(v, m),
+            TrialKind::Plates | TrialKind::Light => plates(v, m),
             TrialKind::Linked => tethers(v),
         },
     }

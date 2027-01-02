@@ -150,8 +150,10 @@ impl ZoneRecord {
     }
 }
 
-/// Opens sealed boss arenas (prop state 2; in the rooms of a dive a state is a vote instead).
+/// How a zone's props stand once nobody is in it: sealed boss arenas open (prop state 2; in the rooms of a
+/// dive a state is a vote instead), and no wakelamp burns.
 pub fn unseal(zone: &str, props: &mut BTreeMap<String, u8>) {
+    coop_sim::zone_sim::daylight::without_lamps(props);
     if !is_run_zone(zone) {
         for state in props.values_mut().filter(|s| **s == 2) {
             *state = 1;

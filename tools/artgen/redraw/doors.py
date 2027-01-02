@@ -12,6 +12,7 @@ import artkit as kit
 from artkit import EMBER, GOLD, INK, MOSS, WOOD, Spr, hx
 
 from . import dusk_tiles as dusk
+from . import eaves_tiles as eaves
 from . import tide_tiles as tide
 from .crystal_palette import BACK as CAVE_WALL
 from .crystal_palette import FROST, ROCK
@@ -302,9 +303,44 @@ def frame_dusk(s, door):
     s.put(o & R.dilate(door), MASON["K"])
 
 
+TIMBER = {"k": eaves.SEAM, "K": eaves.OUT, "q": eaves.BEAM, "r": eaves.FACE_LO, "t": eaves.FACE, "u": eaves.WALNUT[4], "v": eaves.WALNUT[5],
+          "c": eaves.DUST[2], "d": eaves.DUST[3], "e": eaves.DUST[4], "m": eaves.TIN[2], "n": eaves.TIN[4]}
+
+
+def frame_eaves(s, door):
+    """Two posts and a header, pegged; the corners of the opening are cut from the braces. Dust on the header."""
+    o = ~door
+    s.put(s.rect(0, 13, 31, 47) & o, TIMBER["q"])
+    for x0, x1, body, lit in ((0, 4, "r", "t"), (27, 31, "t", "u")):
+        post = s.rect(x0, 13, x1, 47) & o
+        s.put(post, TIMBER[body])
+        s.put(post & s.rect(x1, 0, x1, 47), TIMBER[lit])
+        s.put(post & s.rect(x0, 0, x0, 47), TIMBER["k"])
+        for a, b, x in ((16, 24, x0 + 2), (29, 41, x0 + 1), (36, 45, x0 + 3)):
+            s.put(post & s.rect(x, a, x, b), TIMBER["k" if x0 else "q"])
+    for x in (1, 28):                                   # iron shoes at the foot
+        s.put(s.rect(x - 1, 43, x + 3, 47) & o, TIMBER["m"])
+        s.put(s.rect(x - 1, 43, x + 3, 43) & o, TIMBER["n"])
+    head = s.rect(0, 4, 31, 12) & o
+    s.put(s.rect(4, 12, 27, 14) & o, TIMBER["r"])        # the braces
+    s.put(head, TIMBER["t"])
+    s.put(head & s.rect(0, 10, 31, 12), TIMBER["r"])
+    s.put(head & s.rect(0, 12, 6, 12) | head & s.rect(25, 12, 31, 12), TIMBER["K"])
+    s.put(head & (s.rect(3, 7, 9, 7) | s.rect(10, 8, 14, 8) | s.rect(18, 6, 27, 6)), TIMBER["r"])
+    s.put(head & s.rect(31, 4, 31, 11), TIMBER["u"])
+    for x in (2, 28):
+        s.stamp([".u.", "uvk", ".kk"], x - 1, 7, TIMBER)
+    for x, h in enumerate((1, 2, 2, 2, 3, 3, 2, 2, 1, 1, 1, 2, 2, 3, 3, 3, 3, 2, 2, 1, 1, 1, 1, 2, 2, 2, 3, 3, 2, 2, 2, 1)):
+        s.put(s.rect(x, 4 - h, x, 4), TIMBER["d"])
+        s.put(s.rect(x, 4 - h, x, 4 - h), TIMBER["e"])
+        s.put(s.rect(x, 5, x, 5), TIMBER["c"])
+    s.put(o & R.dilate(door), TIMBER["K"])
+
+
 FRAMES = {"ruins": (frame_ruins, (RUIN["q"], RUIN["r"])), "crystal": (frame_crystal, (ICE["r"], ICE["f"])),
           "foundry": (frame_foundry, (SOOTY["s"], SOOTY["u"])), "gale": (frame_gale, (SAND["q"], SAND["r"])),
-          "tide": (frame_tide, (REEF["e"], REEF["f"])), "dusk": (frame_dusk, (MASON["e"], MASON["f"]))}
+          "tide": (frame_tide, (REEF["e"], REEF["f"])), "dusk": (frame_dusk, (MASON["e"], MASON["f"])),
+          "eaves": (frame_eaves, (TIMBER["c"], TIMBER["d"]))}
 
 
 def gate(biome, lift=0, step=None):
@@ -549,6 +585,45 @@ def surround_dusk():
     return calm(s)
 
 
+LOFT = {"b": eaves.DETAIL["back"], "s": eaves.DETAIL["seam"], "l": eaves.DETAIL["accent"], "v": hx("5f5568"), "o": hx("231a2c"), "f": hx("362c40"),
+        "d": hx("6c6272")}
+
+
+def surround_eaves():
+    """The gable end of a dormer: upright boards of uneven height under two raking barge-boards, a little
+    shuttered window over the door."""
+    s = Spr(96)
+    slope = lambda x: 5 + abs(x - 48) * 0.92
+    for i, x in enumerate(range(8, 88, 8)):
+        top = max(slope(x + (0 if x > 47 else 8)) + 2, 1) + (R.hash01(i, 5) * 5 if 16 < x < 72 else 0)
+        m = s.rect(x, 0, x + 7, FLOOR) & s.rect(0, int(top), 95, 95)
+        s.put(m, LOFT["b"])
+        s.put(m & s.rect(x, 0, x, 95), LOFT["s"])
+        s.put(m & s.rect(x + 1, 0, x + 1, 95), LOFT["l"])
+        y = 34 + int(R.hash01(i, 9) * 34)
+        s.put(m & s.rect(x + 4, y, x + 4, y + 9), LOFT["s"])
+    for a, b, tone, hi in (((4, 48), (48, 6), "l", "v"), ((92, 48), (48, 6), "v", "d")):
+        m = s.poly([a, (a[0], a[1] - 7), (48, b[1] - 5), (48, b[1] + 3)])
+        s.put(R.dilate(m) & ~m & s.alpha, LOFT["s"])
+        s.put(m, LOFT[tone])
+        s.put(edge_of(m, 0, -1), LOFT[hi])
+    s.put(s.rect(41, 18, 54, 29), LOFT["s"])            # the window, its shutter down
+    for y in range(19, 29, 2):
+        s.put(s.rect(42, y, 53, y), LOFT["v"])
+    for x0, x1 in ((25, 32), (63, 70)):                  # posts and lintel round the opening
+        s.put(s.rect(x0, 38, x1, FLOOR), LOFT["l"])
+        s.put(s.rect(x0, 38, x0, FLOOR), LOFT["s"])
+        s.put(s.rect(x1, 38, x1, FLOOR), LOFT["v"])
+    s.put(s.rect(21, 31, 74, 38), LOFT["l"])
+    s.put(s.rect(21, 31, 74, 31), LOFT["d"])
+    s.put(s.rect(21, 38, 74, 38), LOFT["s"])
+    recess(s, LOFT["o"], LOFT["f"])
+    s.put(s.rect(25, 31, 70, 37), LOFT["l"])
+    s.put(s.rect(21, 31, 74, 31), LOFT["d"])
+    s.put(s.rect(33, 38, 62, 38), LOFT["s"])
+    return calm(s)
+
+
 def surround_trial():
     """What is left of the temple wall the Trial Gate was built into, with its carved band."""
     s = Spr(96)
@@ -612,7 +687,7 @@ def surround_lodge():
     return calm(s)
 
 
-PROPS = {"gate": gate_rows("ruins"), **{f"gate_{b}": gate_rows(b) for b in ("crystal", "foundry", "gale", "tide", "dusk")},
+PROPS = {"gate": gate_rows("ruins"), **{f"gate_{b}": gate_rows(b) for b in ("crystal", "foundry", "gale", "tide", "dusk", "eaves")},
          "door_surround": lambda: {"ruins": [surround_ruins()], "crystal": [surround_crystal()], "foundry": [surround_foundry()],
                                    "gale": [surround_gale()], "trial": [surround_trial()], "lodge": [surround_lodge()],
-                                   "tide": [surround_tide()], "dusk": [surround_dusk()]}}
+                                   "tide": [surround_tide()], "dusk": [surround_dusk()], "eaves": [surround_eaves()]}}

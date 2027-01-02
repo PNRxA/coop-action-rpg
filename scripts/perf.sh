@@ -46,6 +46,8 @@ boss3|headless|2400|420|--solo --bot --fight --zone=sough_arena --hit-mul=10 --i
 boss4|headless budget|2400|420|--solo --bot --fight --zone=false_harbour --hit-mul=10 --invulnerable
 combat-tide|headless budget|2400|300|--solo --bot --fight --zone=bell_deeps --respawn=6 --hit-mul=3 --invulnerable
 boss5|headless budget|2400|420|--solo --bot --fight --zone=great_balance --hit-mul=10 --invulnerable
+combat-eaves|headless budget|2400|300|--solo --bot --fight --zone=clock_case --respawn=6 --hit-mul=3 --invulnerable
+boss6|headless budget|2400|420|--solo --bot --fight --zone=last_shutter --hit-mul=10 --invulnerable
 giant|headless budget|6000|900|--solo --zone=lowest_landing --giant-bot --giant-call --giant-coins=1000 --giant-beaten --giant-in=1 --giant-level=66 --invulnerable
 combat-dusk|headless budget|2400|300|--solo --bot --fight --zone=long_plumb --respawn=6 --hit-mul=3 --invulnerable
 ranged-storm|headless budget|2400|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --weapon=sling --shot-storm=96
@@ -73,6 +75,8 @@ w-combat-tide|windowed|900|300|--solo --bot --fight --zone=bell_deeps --respawn=
 w-boss4|windowed|900|420|--solo --bot --fight --zone=false_harbour --hit-mul=10 --invulnerable
 w-combat-dusk|windowed|900|300|--solo --bot --fight --zone=long_plumb --respawn=6 --hit-mul=3 --invulnerable
 w-boss5|windowed|900|420|--solo --bot --fight --zone=great_balance --hit-mul=10 --invulnerable
+w-combat-eaves|windowed|900|300|--solo --bot --fight --zone=clock_case --respawn=6 --hit-mul=3 --invulnerable
+w-boss6|windowed|900|420|--solo --bot --fight --zone=last_shutter --hit-mul=10 --invulnerable
 w-giant|windowed|900|900|--solo --zone=lowest_landing --giant-bot --giant-call --giant-coins=1000 --giant-beaten --giant-in=1 --giant-level=66 --invulnerable
 w-sounding|windowed|900|3000|--solo --bot --fight --zone=windbreak_gallery --sounding-bot=9 --hit-mul=8 --invulnerable
 net-crowd30|net|1200|300|@crowd 30
@@ -81,6 +85,8 @@ net-giant30|net|4000|2600|@crowd 30 lowest_landing
 combat-magic|headless budget|2400|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --weapon=censer
 town-band|net budget|1200|600|@band --zone=hub --route= --cosmetics-test=crowd=30,pets
 boss5-party|net budget|1200|420|@party --zone=great_balance --bot --fight --hit-mul=4 --invulnerable
+lit-party8|net budget|2400|420|@party8 --zone=false_harbour --afterlit --bot --fight --hit-mul=2 --invulnerable
+lit5-party8|net|2400|420|@party8 --zone=great_balance --afterlit --bot --fight --hit-mul=2 --invulnerable
 hub-idle-low|headless budget presets|1200|180|--solo --zone=hub --bot --route= --graphics=low
 hub-idle-medium|headless presets|1200|180|--solo --zone=hub --bot --route= --graphics=medium
 combat-solo-low|headless budget presets|2400|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --graphics=low
@@ -225,9 +231,9 @@ run_scene() { # scene rep
       for i in "${pids[@]}"; do wait "$i" 2>/dev/null; done
       kill "$sp" 2>/dev/null; wait "$sp" 2>/dev/null
       ;;
-    "@band "* | "@party "*)
+    "@band "* | "@party "* | "@party8 "*)
       # The first client is measured, in real time. band: it stands among 30 dressed puppets while five
-      # others play together to a beat; party: a boss fought by a blade and all three focuses.
+      # others play together to a beat; party: a boss fought by a blade and all three focuses; party8: by two of each.
       local port=$((30000 + RANDOM % 20000)) pids=() i extra
       "$SERVER_BIN" --bind 127.0.0.1 --port "$port" --data "$d/worlds" --sim-flags="${flags#* } --rare=off" >"$d/server.log" 2>&1 &
       local sp=$!; PIDS+=("$sp"); sleep 0.5
@@ -237,6 +243,7 @@ run_scene() { # scene rep
         kinds=(--bot --music-bot=lute --music-bot=fiddle --music-bot=drum --music-bot=bars --music-bot=whistle)
       else
         kinds=(--weapon=1 --weapon=wisplamp --weapon=spindle --weapon=censer)
+        [ "${flags%% *}" = @party8 ] && kinds+=("${kinds[@]}")
       fi
       for i in "${!kinds[@]}"; do
         # shellcheck disable=SC2206

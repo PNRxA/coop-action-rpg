@@ -326,7 +326,7 @@ pub struct Piece {
 type Table = &'static [(Stat, i32)];
 
 /// The item level the tables are written for, and from which on they hold in full
-/// ([`forge_pct`]): the best forged tier's.
+/// ([`forge_pct`]): Starhung's. (Daybright's tables follow the level curve from there, give or take a percent.)
 pub const FULL_AT: u16 = 58;
 
 /// First id of the named pieces.

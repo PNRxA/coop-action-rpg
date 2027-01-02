@@ -263,7 +263,7 @@ sleeps.
 Play-testing with real input: `--input-script=<file>` (`logic/input_script.rs`) feeds key,
 gamepad-button, axis, mouse (move, click, click a control by its text, wheel) and text events
 through Godot's input pipeline and can take screenshots,
-log the focused control or the game's state (`state`: player, swings, open screen and developer
+log the focused control or the game's state (`state`: player, HP, swings, foes and moving things in view, open screen and developer
 tool), wait until something is on screen (`waitfor TEXT`: better than a fixed wait where a network or another
 player is waited for) or until a file is there (`waitfile PATH`: the test outside says when to go on), switch window modes and log window sizes. `scripts/input/*.txt` are
 the scripts the smoke stages use; run one windowed under `xvfb-run -a godot
@@ -308,7 +308,7 @@ thing with what is behind and around it, as ordinary and as colour-blind eyes se
 docstring allows. Its table also says why: the thing itself changed (`self`), what is behind it did (`behind`), or something
 in front hides it (`covered`). All zones take about two minutes.
 
-In the five arenas the boss is woken after that and its fight pictured in its first and its last phase, once something flies
+In the six arenas the boss is woken after that and its fight pictured in its first and its last phase, once something flies
 and something is marked (at the latest after half a minute of play): the boss, whom it called, the player, its shots and
 marks, in the light of the fight. They have a table of their own (`fight`).
 

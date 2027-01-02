@@ -19,9 +19,8 @@ use super::{Game, Session};
 use crate::logic::assist::{self, Harm};
 use crate::logic::audio::{MusicDirector, StepTracker, Track, ev};
 use crate::logic::coop::{
-    HitStatus, KillBook, LifeEvent, ReviveChannel, ReviveUpdate, Vitals, life_travels,
-    revive_candidate, revive_hp, revive_near, scaled_damage, scaled_max_hp, threat_nearby,
-    weapon_class,
+    HitStatus, KillBook, LifeEvent, ReviveChannel, ReviveUpdate, Vitals, kind_max_hp, life_travels,
+    revive_candidate, revive_hp, revive_near, scaled_damage, threat_nearby, weapon_class,
 };
 use crate::logic::deeds::notes;
 use crate::logic::feel::HitStop;
@@ -1761,8 +1760,9 @@ impl Game {
                 let was = std::mem::replace(&mut s.combat.scale_players, n);
                 for e in s.enemies.values_mut() {
                     // (By as much as the others, whatever made it tougher than its kind.)
-                    let base = e.bind().base_max_hp();
-                    let of = |n| i64::from(scaled_max_hp(base, n, &s.combat.tuning.coop).max(1));
+                    let (base, def) = (e.bind().base_max_hp(), e.bind().brain().def);
+                    let tuning = &s.combat.tuning.coop;
+                    let of = |n| i64::from(kind_max_hp(def, base, n, tuning).max(1));
                     let max = i64::from(e.bind().max_hp()) * of(n) / of(was);
                     e.bind_mut()
                         .set_display_max(max.clamp(1, i64::from(i32::MAX)) as i32);
@@ -1910,6 +1910,7 @@ impl Game {
         } else if on_platform {
             match zone.biome {
                 crate::logic::zone::Biome::Foundry => Surface::Metal,
+                crate::logic::zone::Biome::Eaves => Surface::Wood,
                 _ => Surface::Stone,
             }
         } else {

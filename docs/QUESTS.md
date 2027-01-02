@@ -1,7 +1,7 @@
 # NPCs, dialogue and quests
 
-Lanternrest has people now: fifteen named NPCs, a dialogue box, a quest log and a story
-in six acts. Everything is data in `godot/data/` (loaded from `res://data/` at startup; the build
+Lanternrest has people now: seventeen named NPCs, a dialogue box, a quest log and a story
+in seven acts. Everything is data in `godot/data/` (loaded from `res://data/` at startup; the build
 embeds the same files as the fallback):
 
 | File | What |
@@ -60,6 +60,17 @@ rigger's 'still here' at nine o'clock, unanswered since a new smith took the anv
 the kettle stays on its hook, and Wick, told that there is nothing under the world but evening, says that every lamp he
 ever lit was hanging from something.
 
+Act 7 (the Eaves, [EAVES.md](EAVES.md)): something is drawing a sheet over the world. There is dust on every lamp, noon goes
+dark in strips, and Bran's pin knocks three times, from *above*. Edda has always wondered what the main line hangs from, and
+hoped it would stay up without being asked. Up the Long Rope is a loft, and on its landing Nan Tallow, the first lamp there ever was: too little of
+her was left to sink, so she went up. The Caretaker of the loft was told to put away what nobody uses, and has found something it missed. One light
+is a mistake; a great many are somebody at home, so Nan would like a great many. Whisk, one of its own hand-brushes, lifted a corner once, saw a colour and
+ran away; it knows of a note by the shutter, under dust. At home Bran hears that the knocking is a nail being put in, properly, and Tamsin finds half a
+line round the pinhole at the top of her map: *night-light, do not*. The Underways are somebody's **night-light**. Whose, nobody knows. The Caretaker
+has to be made to listen, and then Whisk dusts the note: *Night-light. Do not put away. Still in use.* It reads it twice, and writes a line in its own book:
+*leave the landing light on*. The shutter stays open, by a hand or by two, and a stripe of morning walks across Lanternrest. (The Caretaker never speaks: Whisk says what it does.
+It is never evil, and who hung the light is never told. Nan remembers a thumb and something said quietly; the Tallboy kept forty pairs of small socks, all the one size.)
+
 **NPCs**: Wick Amberly (lamplighter, guide), Pell (merchant, moth-folk), Bran Ironsides (smith),
 Odile Fairweather (stash), Warden Hask (bounty board), Tamsin Quell (cartographer, rescued),
 Sister Fen (healer, rescued), Jory Pocketts (wandering trader: Rootwound, later the Cinderworks
@@ -67,11 +78,12 @@ Gate), Mott the Jarkeeper (the odd recurring figure), Nell Tinder (foundry appre
 Corra Windlass (the last warden of the Galewell; stays in the Windbreak Gallery), Hesper Marl
 (ferrykeeper; stays on Lantern Quay), Dregs (wreck-diver; found in Wreckers' Row, then on the quay),
 Edda Trice (the last rigger; stays in Riggers' Rest), Farthing (the new spark, they/them; found in Upside Row, then in
-Riggers' Rest, at the end in Lanternrest).
+Riggers' Rest, at the end in Lanternrest), Nan Tallow (the first lamp there was; stays on the Landing), Whisk (a hand-brush, it/its, speaks in lists; found in the
+Covered Rooms, then on the Landing, at the Last Shutter to read the note, at the end in Lanternrest).
 Rescued NPCs move into the hub with their furniture (map table, cot and herbs, workbench); after
 the ending Mott moves in too.
 
-**Main chain** (37): A Light in Lanternrest, Moss and Teeth, Kindred Flames (the tutorial),
+**Main chain** (44): A Light in Lanternrest, Moss and Teeth, Kindred Flames (the tutorial),
 The Dimming, Lost Lines, Down the Hollow, Glimmer and Grief, The Lamp-Bearer (Colossus), What It
 Carried, Through the Cinderworks Gate, The Smoke Child, Heart of the Kiln, The Kilnwraith, Embers
 Home; act 4: The Draught Below (Mott), The Last Warden, Ropes and Ribbons, What the Wind Carries
@@ -83,7 +95,11 @@ The Last Crossing (Marl, then a wave at Lanternrest's shrine, then Wick; title H
 Drowned Light, the Falselight Shard); act 6: Loose Ends (Wick, then Marl; down the Loose Stair), Riggers' Rest (Edda, light
 the beacon), Half a Farthing (find Farthing in Upside Row), Dead Weight (thud lead for Edda's plumb line), What
 Holds It Up (home: Tamsin's map, Bran's pin), The Long Plumb, The Counterpoise, Even Keel (Edda, Farthing home,
-Bran at nine o'clock, Wick; title Plumbwright, dye First Dusk, the Eye of the Counterpoise). **Act 6 side quests** (6): True Vertical
+Bran at nine o'clock, Wick; title Plumbwright, dye First Dusk, the Eye of the Counterpoise); act 7: Dust on the Lamps (Wick, Bran, Edda; up the Long Rope), The Landing (Nan, light the
+beacon), Swept Under (find Whisk), Lights Out (four dousers' cones; wake three lamps on the Rafter Walk), Not Nine O'Clock (home: Bran's nail, Tamsin's pinhole, Wick), The Caretaker, Still in Use (the
+note, Nan, Whisk home, Wick; title Nightlight, dye First Morning, the Landing Light). **Act 7 side quests** (6): Spring Cleaning (Nan, swathes; the Long Breakfast recipe), Odd Buttons (Whisk,
+Scrounging; Tuffet), Beeswax (Fen, Foraging), Good Timber (Nell, Delving), On the Stroke (Hask, quarterjacks, optional co-op objectives) and, once those five are done,
+The Lumber Room (Nan: the secret room and the Tallboy; title Still In Use). **Act 6 side quests** (6): True Vertical
 (Edda, lintelhobs; the Level Table recipe), Loose Change (Farthing, Scrounging; the Kiteling), Night Bells (Fen, Foraging), Line and Sinker
 (Nell, Delving), Cut the Cord (Hask, splicers, optional co-op objectives) and, once those five are done, The Assay (Edda:
 the secret room and the Assayer; title the Levelheaded, the Even Scale). **Act 5 side quests** (6): Finders, Keepers (Dregs,
@@ -95,9 +111,9 @@ optional co-op objectives). **Act 4 side quests** (9): Shrike Season, Cut Lines,
 Galeglass Samples (Nell, Delving), Windthistle Tea (Fen, Foraging), Fish That Fly (Wick, Angling),
 Ride the Breath (Tamsin, Vaulting: the high east ledge of the Chime Spires; the updraft helps).
 Saves that finished Embers Home before act 4 existed start The Draught Below on load
-(`QuestSave::continue_chains`), saves that finished First Breath start The Tide Turns, and saves that finished The Last Crossing start Loose Ends;
+(`QuestSave::continue_chains`), saves that finished First Breath start The Tide Turns, saves that finished The Last Crossing start Loose Ends, and saves that finished Even Keel start Dust on the Lamps;
 returning characters who already beat the Soughmother are placed at First Breath, those who beat
-the Falselight at The Last Crossing, the Counterpoise at Even Keel. **Side quests before act 4** (30), at least one per non-combat skill: Proof of the Hammer, Small
+the Falselight at The Last Crossing, the Counterpoise at Even Keel, the Caretaker at Still in Use. **Side quests before act 4** (30), at least one per non-combat skill: Proof of the Hammer, Small
 Repairs (Anvilwork), Odile's Ledger (Gleaning), Candle Ends (Odile: the first companion), A Place
 of Your Own (Odile: [LODGINGS.md](LODGINGS.md)), Nobody Came Back For It and Three Tunes (Odile: the
 Reed Whistle, then the Glowbars), A Smaller Bellows (Nell: the Bellowbox; instruments:
@@ -115,7 +131,8 @@ lesson (Tending or Barkhide XP), Mott's spark (a Lorestone or a relic; changes h
 the Colossus' light (trusted or refused: Wick's line), blaming or forgiving Mott (his coda), the
 last jar (freed or kept: Mott's lines in act 5), asking your lamp's name or not (what Wick
 writes; Farthing, an eighth of a Tuppence), how you brought Farthing down (your hand or a striped stone: their lines from then
-on), what you said to Edda about letting the lights go (her report, pinned up at Wick's).
+on), what you said to Edda about letting the lights go (her report, pinned up at Wick's), how Whisk came out (behind you, or as a chair: Nan's greeting), what you told the Caretaker the light
+is for (what it does in Nan's stairwell from then on), how far the shutter stays open (how wide the morning is: `nodes/morning.rs`), and how Whisk left (on your shoulder, or by itself, to the left).
 
 ## Playing it
 
@@ -177,13 +194,15 @@ home). "Returning" = more skill levels than a new character or any boss defeated
 
 One training weapon of the player's choice, free, once per character (`logic/gift.rs`; the screen is a
 station screen, `Screen::Rack`). Wick offers it when the first quest is handed in, after the tutorial
-skip, and in every later small talk (`gift_waiting`) until it is taken; declining changes nothing about the
+skip, and in every later small talk (`gift_waiting`) until it is taken. Asked for, it opens at once: the talk counts from
+there (the quest is handed in), and what Wick still had to say follows when the rack is closed (`QuestSession::rest`). Declining changes nothing about the
 quests. While it waits he shows the `!`, and during the tutorial the tracker has a line for it in the
 hub. What is on the rack is every item that is a training weapon (`ItemDef::is_starter`); a new weapon
 class needs its line in `gift::plays`. It hangs under Melee, Ranged or Magic (`gift::section`).
 
 The weapon goes into the hand if a beginner's one is there (common, level 1, not upgraded), else into the
-bag. Which one was taken is
+bag. Somebody who hides their weapon (the wardrobe's *Hide weapon*) reads at the rack that they will see nothing
+of it and how to show it again (`gift::unseen`). Which one was taken is
 `QuestSave::training_weapon`, in the same save write as the item; it belongs to the character, so friends
 choose for themselves. A training weapon is worth next to nothing sold or salvaged, so new characters
 can't be milked for theirs (`exploits` test). Dev tools: `quest first_light none` gives the choice back
@@ -234,7 +253,7 @@ Jory sells),
    {"start": "tamsin_greet"}]}
 ```
 
-`sprite` / `portrait` / `stall` are keys in `assets/npcs/npcs.json`; `voice` picks the dialogue
+`sprite` / `portrait` / `stall` are keys in `assets/npcs/npcs.json` (`stall` is their corner in the hub; `stalls`: {zone: key} gives them one elsewhere, `under`: {zone: key} draws what they hide under in their place); `voice` picks the dialogue
 blip (`low`, `mid`, `high`, `chirp`); `station` (`shop` / `forge` / `stash` / `board`) makes the
 NPC the keeper of that hub station (their sprite isn't itself interactive: they must stand in the
 station's reach, `station_reach` in `nodes/props.rs`). An NPC stands where
@@ -287,7 +306,7 @@ key tokens):
 | --- | --- | --- |
 | `kill` | `kind`, `elite`, `boss`, `zone`, `with_ally` | kills in your zone (anyone's); a boss with `kind` counts if already defeated |
 | `enter` | `zone` | being there (once reached, stays done) |
-| `discover` | `what` (`zone`/`waypoint`/`secret`/`lever`), `id` | zones / waypoints from your saved progress (count = total, or that one); secrets and levers as they happen |
+| `discover` | `what` (`zone`/`waypoint`/`secret`/`lever`/`lamp`), `id` | zones / waypoints from your saved progress (count = total, or that one); secrets, levers and wakelamps as they happen (each lamp once a visit, whoever of the party woke it, if it was near you) |
 | `reach` | `zone`, `x`, `y`, `r` | standing near a tile (a ledge) |
 | `race` | `zone`, `secs` | reaching a zone before the timer (from the step's start or a `retry`) runs out |
 | `collect` | `item` | holding the items (can go back) |
@@ -312,6 +331,9 @@ key tokens):
 | `trade` | | a finished face-to-face trade |
 | `music` | `what` (`notes`/`tune`/`together`), `tune` (a tune id), `near` (as for `emote`) | playing an instrument: notes (they count in eights), a written tune played through well, playing together with another player |
 | `world_event` | `kind` (`vigil`/`hunt`/`rush`), `with_ally` | world events completed (goal reached; with another player there) |
+
+Any objective may have `"early": {"quest": "loose_ends", "flag": "glintwing_early"}`: done while that quest is active, or in
+an earlier step of its own, it counts from the start, and the flag stays for a dialogue to speak of (Edda's glintwing).
 
 ### Skill XP (`skills.json` `quest_xp`)
 
@@ -352,7 +374,7 @@ Stride, ledges → Vaulting). Meeting someone for the first time pays `met` to `
 
 - `cargo test -p coop-client quests`: every objective type, conditions, dialogue flow, chains,
   the save round trip, old-save bootstrap, the tutorial skip, the content lint and play-throughs.
-- Smoke (`scripts/smoke.sh`, stage 19): `--quest-bot` plays the opening quests through the real
+- Smoke (`scripts/smoke.sh`): `quest-eaves` plays the six side quests of the Eaves; `--quest-bot` plays the opening quests through the real
   dialogue box; `--quest-ff` fast-forwards the whole main chain (real travel, real dialogues,
   stand-ins for kills and bosses); two clients check that a shared kill objective advances for
   both and a hand-in only for the one who hands in.
@@ -364,7 +386,7 @@ Stride, ledges → Vaulting). Meeting someone for the first time pays `met` to `
     objective and sheet of music lying about reachable without double / wall jumps), `gale-walk`, `waypoints`;
   - the fights at the strength the story expects: `critical-path` (nightly): the human-like
     pilot (real keys, real damage, the typical character of the zone's level) sweeps every story
-    zone from Mossgate Walk to the Long Plumb for 4 minutes and fights the five bosses to
+    zone from Mossgate Walk to the Clock Case for 4 minutes and fights the six bosses to
     the end; it prints downs per zone and fails on a zone that can't be played or a boss that
     isn't beaten: 25 minutes (about six attempts) in the gear one finds, then, as a player would,
     25 more in forged gear (8 of 8 runs against the Counterpoise won so at the first try, 6 of 6

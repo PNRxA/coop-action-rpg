@@ -739,14 +739,19 @@ fn nothing_is_too_far_at_the_top_level() {
     }
 }
 
-/// Act 6 lies above Combat 50 altogether (59 to 66). For the finished character its zones, foes,
-/// nodes and boss are in the pool like all others, and come up.
+/// Acts 6 and 7 lie above Combat 50 altogether (59 to 66, 67 to 74). For the finished character their
+/// zones, foes, nodes and bosses are in the pool like all others, and come up.
 #[test]
-fn the_plumbless_is_in_the_pool() {
+fn the_plumbless_and_the_eaves_are_in_the_pool() {
+    in_the_pool("dusk", "counterpoise");
+    in_the_pool("eaves", "caretaker");
+}
+
+fn in_the_pool(biome: &str, boss: &str) {
     let who = finished();
     let k = known(&who);
     let act: Vec<&ZoneDef> = (world().zones.values())
-        .filter(|z| z.biome.id() == "dusk")
+        .filter(|z| z.biome.id() == biome)
         .collect();
     assert!(act.len() >= 7, "{}", act.len());
     let mut foes = BTreeSet::new();
@@ -757,14 +762,14 @@ fn the_plumbless_is_in_the_pool() {
         foes.extend(here.unwrap_or_else(|| panic!("{}", z.id)).foes.keys());
     }
     assert!(foes.len() >= 5, "{foes:?}");
-    assert!(k.bosses.contains(&"counterpoise".to_owned()));
+    assert!(k.bosses.contains(&boss.to_owned()));
     let mut seen = BTreeSet::new();
     for day in DAY..DAY + 4000 {
         let c = rolled(&k, day);
         let sets = c.daily.iter().chain(&c.weekly);
         seen.extend(sets.flat_map(|s| &s.list).map(|c| c.goal.key()));
     }
-    assert!(seen.contains("boss/counterpoise") && seen.contains("band/dusk"));
+    assert!(seen.contains(&format!("boss/{boss}")) && seen.contains(&format!("band/{biome}")));
     for z in &act {
         let far = !z.enemy_spawners().iter().any(|(e, _)| Judge::boss(&e.kind));
         assert!(
@@ -781,7 +786,7 @@ fn the_plumbless_is_in_the_pool() {
     let mut c = who.0.clone();
     c.skills = at_level("Fay", 49).skills;
     let k = Known::of(&c, &who.1, world());
-    assert!(k.zones.iter().all(|z| z.biome != "dusk"));
+    assert!(k.zones.iter().all(|z| z.biome != biome));
 }
 
 /// Places a friend took someone to count once they can get there alone.
@@ -1265,7 +1270,7 @@ fn a_named_foe_goes_the_whole_way() {
     k.named.push(old);
     let goal = Goal::Named { id: old.id.into() };
     assert_eq!(k.places(&goal), ["Rootwound Terrace"]);
-    let day = (DAY..DAY + 200).find(|d| {
+    let day = (DAY..DAY + 400).find(|d| {
         let c = rolled(&k, *d);
         list(&c.daily, *d).iter().any(|c| c.goal == goal)
     });

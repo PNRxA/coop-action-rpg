@@ -29,7 +29,7 @@ Code: the fight `crates/sim/src/enemy_ai/afterlit.rs` and the boss's entry in `g
 | Afterlit Falselight | its tower whole in every phase, bands freshly painted, warm light, a vane, flags and a brass foghorn on the gallery | **Landfall**: the tower leans back over its tail, then comes over and down in front, lamp first; a wave to both sides, from phase 2 marked spots under everybody. It lies there for more than a second: the opening. **Foghorn**: claws over its ears, the horn swells; three blasts along the floor, long, short, long, in phase 3 one behind it, too | Harbour Horn |
 | Afterlit Counterpoise | gilt, whole in every phase, a sun in one pan and a moon in the other, an arch of seven stars over its eye (more of them lit in each phase), its line never cut | **Lend**: the pan with the sun is drawn in, then slides out along the floor on its chain and comes back: jump it twice. From phase 2 a wave runs on from where it stops. **Settle**: it looks up its line, is hauled up by it, hangs, and is let go; a wave to both sides, in phase 3 two | Day and Night |
 
-Each keeps the other moves, the size, level and loot of the one it remembers, and its health (the Kilnwraith has 7 % less, the Soughmother 5 %). What makes it harder: the new moves, and **chains**, one
+Each keeps the other moves, the size, level and loot of the one it remembers, and its health (the Counterpoise) or a little less (5 to 15 %: the moves are what is hard). What makes it harder: the new moves, and **chains**, one
 move going over into the next without the usual pause.
 
 ## Rewards (no farm)
@@ -49,7 +49,7 @@ move going over into the next without the usual pause.
   A new move needs a number in `AttackId` and nothing else in code.
 - **The choice is a prop** of the zone, `afterlight`. A player says how it shall stand, as with a lever; the zone exchanges the sleeping
   boss (the foe of the same id gets another kind, as with rare foes) and answers everybody with how it stands.
-- **Older games** (0.5.0 to 0.5.2) in the same zone don't know the kind: they show the ordinary boss with its name and its bar, and
+- (Since protocol 33 no older game gets in; what follows held for 32.) **Older games** (0.5.0 to 0.5.2) in the same zone don't know the kind: they show the ordinary boss with its name and its bar, and
   the moves and spots they don't know neither show nor hurt there. They are paid as for the ordinary one. An older *host* keeps the prop and does
   nothing with it; the game notices that nothing changed and says so. An older version that reads a saved zone puts the ordinary boss there.
 - A save keeps wins and times in `afterlit`. An older version drops them when it saves that character.
@@ -59,15 +59,29 @@ move going over into the next without the usual pause.
 ## Measured
 
 The pilot of [GAMEPLAY.md](GAMEPLAY.md#bosses-measured) as the typical character of the arena's level, alone, 10 minutes of game time:
-`LIT=1 BOSSES=<boss> RUNS=4 SECS=600 scripts/boss_measure.sh`.
+`LIT=1 BOSSES=<boss> RUNS=8 SECS=600 scripts/boss_measure.sh`. A run ends with the first win; aimed for is a win in about half of the tries.
 
-| Boss (level) | Runs | Won | Winning fight | Best of the others |
-| --- | --- | --- | --- | --- |
-| Afterlit Colossus (30) | 4 | 1 | 3:28 | 5 %, 12 % and 13 % left |
-| Afterlit Kilnwraith (42) | 4 | 1 | 3:20 | 9 %, 10 % and 13 % left |
-| Afterlit Soughmother (50) | 4 | 2 | 3:00, 3:03 | 3 % and 21 % left |
-| Afterlit Falselight (58) | 4 | 1 | 5:21 | 8 %, 17 % and 27 % left |
-| Afterlit Counterpoise (66) | 4 | 1 | 5:31 | 2 %, 3 % and 8 % left |
+| Boss (level) | Runs won | Tries won | Winning fight |
+| --- | --- | --- | --- |
+| Afterlit Colossus (30) | 7 of 8 | 7 of 19 | 3:04-3:34 |
+| Afterlit Kilnwraith (42) | 7 of 8 | 7 of 14 | 3:16-3:36 |
+| Afterlit Soughmother (50) | 7 of 8 | 7 of 13 | 3:06-4:26 |
+| Afterlit Falselight (58) | 7 of 8 | 7 of 12 | 4:02-4:50 |
+| Afterlit Counterpoise (66) | 6 of 8 | 6 of 11 | 5:04-5:45 |
+
+Parties (`PARTIES=3,8 RUNS=2`, real time over a server), every one won at the first try; falls are of all players and both runs:
+
+| Boss | Three players | Eight players |
+| --- | --- | --- |
+| Afterlit Colossus | 2:37, 2:51 (1 fall) | 2:21, 2:21 (no falls) |
+| Afterlit Kilnwraith | 2:51, 3:02 (1 fall) | 2:13, 2:15 (no falls) |
+| Afterlit Soughmother | 2:25, 3:38 (2 falls) | 2:03, 2:35 (14 falls, mostly her swoop) |
+| Afterlit Falselight | 3:44, 3:48 (no falls) | 3:12, 3:14 (no falls) |
+| Afterlit Counterpoise | 4:04, 4:04 (no falls) | 3:40, 3:40 (no falls) |
+
+For that each further player adds 20 hits to what staggers one (4 for the ordinary bosses: eight players kept it on its knees) and a little more health than
+to other foes (`party_hp`), and with more than three players a move that marks spots under everybody marks one each. Alone nothing of it counts.
+Frame time with eight players: scenes `lit-party8` and `lit5-party8` of `scripts/perf.sh`, 0.3 ms of game logic a frame, 575 and 606 nodes.
 
 ## Tests
 
@@ -76,5 +90,5 @@ The pilot of [GAMEPLAY.md](GAMEPLAY.md#bosses-measured) as the typical character
 - `logic/foes_dodged.rs`, `afterlit_moves_leave_a_way_out`: for every own move at every place of every pattern, with whatever
   comes right after it, somebody who reacts a quarter of a second late, decides six times a second and neither dashes nor strikes gets through unhurt (a
   search with the real controller).
-- `zone_sim/tests/afterlight.rs`: the choice, mid-fight, after a loss, a win and an empty zone.
+- `zone_sim/tests/afterlight.rs`: the choice, its health for as many as are there, mid-fight, after a loss, a win and an empty zone.
 - Smoke stages `afterlight`, `afterlight-coop` and `afterlight-halls` (the other four, one character each). `--afterlit` (game, or `--sim-flags` of a server) has it burn all the time.

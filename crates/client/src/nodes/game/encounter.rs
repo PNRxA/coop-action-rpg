@@ -16,6 +16,7 @@ use godot::prelude::*;
 use super::{Game, Session};
 use crate::logic::audio::{Track, ev};
 use crate::logic::coop::scaled_damage;
+use crate::logic::enemy_ai::keeper::{self, Sheet};
 use crate::logic::enemy_ai::{AttackId, Cue};
 use crate::logic::inbound;
 use crate::logic::loot::{Drop, roll_equipment, roll_kill_in};
@@ -23,9 +24,11 @@ use crate::logic::math::V2;
 use crate::logic::movement::AttackDir;
 use crate::logic::named::fight::Caught;
 use crate::logic::projectile::FRIENDLY_BIT;
+use crate::logic::telegraph_look::{Options, Tell, look};
 use crate::nodes::audio;
 use crate::nodes::bead_line::BeadLine;
 use crate::nodes::boss_hud::BossHud;
+use crate::nodes::great_sheet::{Frame, Pool, SheetFx};
 use crate::nodes::prefs;
 use crate::nodes::projectiles::ProjectileLayer;
 
@@ -47,6 +50,9 @@ pub(super) struct Encounter {
     flooded: bool,
     /// It tips its arena (log edge).
     tipped: bool,
+    /// The Caretaker's great sheet, made when it first goes up; it has struck us already (once per fall).
+    great_sheet: Option<SheetFx>,
+    sheet_hit: bool,
     /// Splicers' threads on screen, by splicer.
     threads: std::collections::BTreeMap<EntityId, Gd<BeadLine>>,
     root: Gd<Node2D>,
@@ -74,6 +80,8 @@ impl Encounter {
             beam_hit: false,
             flooded: false,
             tipped: false,
+            great_sheet: None,
+            sheet_hit: false,
             threads: Default::default(),
             root: world_root.clone(),
             logged_state: false,
@@ -91,6 +99,9 @@ impl Encounter {
             l.queue_free();
         }
         self.hud.free();
+        if let Some(mut f) = self.great_sheet.take() {
+            f.free();
+        }
     }
 }
 
@@ -256,6 +267,72 @@ impl Game {
         if self.combat_damage_player_knock(s, raw, beam.origin.x, Some(id), 1.0) {
             s.enc.beam_hit = true;
             self.kit_hurt_by(s, "falselight_beam", raw);
+        }
+    }
+
+    /// The Caretaker's great sheet: how it hangs, and whether it strikes our own character as it comes down
+    /// (victim-authoritative, like the beam): everybody in the room who isn't in the light of a burning lamp.
+    fn enc_sheet_tick(&mut self, s: &mut Session) {
+        let boss = s.enemies.iter().find_map(|(id, e)| {
+            let e = e.bind();
+            let sheet = keeper::sheet(e.brain())?;
+            Some((*id, sheet, e.brain().clone(), e.feet(), e.warned()))
+        });
+        let Some((id, sheet, b, at, (long, left))) = boss else {
+            s.enc.sheet_hit = false;
+            if let Some(f) = &mut s.enc.great_sheet {
+                f.show(None);
+            }
+            return;
+        };
+        let day = s.zone.props.as_ref().and_then(|p| p.daylight());
+        let day = day.map(|d| &d.day);
+        let lamps = day.map_or(&[][..], |d| d.lamps());
+        let pools = lamps.iter().map(|l| Pool {
+            x: l.light.center().x,
+            half: l.light.size.x / 2.0,
+            high: l.light.size.y,
+            lamp: l.at,
+            state: l.state(),
+        });
+        let half = b.def.ai.boss.arena_half;
+        let options = Options {
+            flashes: prefs::flash_scale(),
+            colorblind: prefs::colorblind(),
+            high_contrast: prefs::high_contrast(),
+        };
+        let frame = Frame {
+            sheet,
+            span: (b.home.x - half, b.home.x + half),
+            floor: b.home.y,
+            pools: pools.collect(),
+            warn: look(Tell::Windup(1.0 - left / long.max(0.01)), s.time, options).color,
+            clock: s.time,
+            calm: prefs::flash_scale() < 1.0,
+            clear: prefs::high_contrast(),
+        };
+        let me = s.player.bind();
+        let (feet, up, life) = (me.feet(), me.alive(), me.max_hp);
+        drop(me);
+        let struck = keeper::covers(&b, day, feet);
+        let root = &mut s.enc.root;
+        let fx = s.enc.great_sheet.get_or_insert_with(|| SheetFx::new(root));
+        fx.show(Some(frame));
+        if matches!(sheet, Sheet::Up(_)) {
+            s.enc.sheet_hit = false;
+        }
+        if !struck || s.enc.sheet_hit || !s.combat.vitals.is_alive() || !up {
+            return;
+        }
+        let dmg = b.scale_damage(b.def.ai.boss.cover_damage);
+        let players = s.combat.scale_players.max(1);
+        let raw = scaled_damage(dmg, players, &s.combat.tuning.coop);
+        let raw = keeper::cover_harm(&b, raw, life);
+        s.combat.hurt_cause = "sheet";
+        // (Knocked away from the boss.)
+        if self.combat_damage_player_knock(s, raw, at.x, Some(id), 1.2) {
+            s.enc.sheet_hit = true;
+            godot_print!("[boss] the great sheet struck us for {raw}");
         }
     }
 
@@ -585,6 +662,10 @@ impl Game {
             .hit_spark(pos, V2::new(0.0, -80.0), false);
         s.combat.last_fight_t = s.time;
         godot_print!("[combat] struck down a projectile ({dir:?})");
+        if crate::logic::enemy_ai::projectile_def(kind).is_some_and(|d| d.damage == 0) {
+            // (No shot: the Lodger's nest. There is nothing to throw back or to pocket.)
+            return true;
+        }
         let timed = age <= window && dir != AttackDir::Down;
         let xp = crate::logic::skills::skills().xp.deflect;
         let caught = Caught {
@@ -796,6 +877,7 @@ impl Game {
             }));
         }
         self.enc_beam_tick(s);
+        self.enc_sheet_tick(s);
         Self::enc_live_cues(s);
         let flooded = self.enc_boss_flood(s) > 0.5;
         if flooded != s.enc.flooded {
@@ -861,6 +943,7 @@ impl Game {
                     "sough" => Track::Boss3,
                     "beacon" => Track::Boss4,
                     "scales" => Track::Boss5,
+                    "keeper" => Track::Boss6,
                     _ => Track::Boss,
                 },
             )

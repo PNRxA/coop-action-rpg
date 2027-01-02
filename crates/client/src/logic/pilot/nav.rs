@@ -14,11 +14,16 @@
 //! a turning one belongs to its light or its heavy half ([`Edge::turning`]): the search adds the
 //! wait for it, and the pilot stands still until it has come ([`Nav::wait`]).
 //!
+//! Over dust that needs a light the search knows when each cell has one ([`lit`]); an edge that has to wait
+//! for it says until when ([`Edge::after`]).
+//!
 //! The graph is built lazily (a spot's hops are simulated the first time the search reaches
 //! it) and kept for the zone, so planning again after a knock-back is cheap.
 
+mod lit;
+
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::super::math::V2;
 use super::super::movement::MoveParams;
@@ -40,6 +45,8 @@ pub struct Edge {
     pub air: f32,
     /// The turning hollows it goes through (bits), in the state they are in at `pat.clock`.
     pub turning: u32,
+    /// Not to be started before this moment of the shared clock: a light has to come first.
+    pub after: f64,
 }
 
 impl Edge {
@@ -62,10 +69,14 @@ const SPIKE_COST: f32 = 4.0;
 /// in the simulation and slip when played with keys.
 const JUMP2_SLOP: f32 = 4.0;
 const JUMP2_LATE: f32 = 2.0 / 60.0;
+/// The same for a hop onto dust that comes and goes, or off it, as far off as a competent player starts: there is no
+/// time for a second try.
+const DUST_SLOP: f32 = 5.5;
 
 /// Highest climb (px) planned out of still water.
 const SWIM_CLIMB: f32 = 48.0;
 
+#[derive(Clone)]
 pub struct Nav {
     c: Collider,
     /// The zone without its water floors (`None`: a zone without water).
@@ -91,12 +102,14 @@ pub struct Nav {
     sinks: bool,
     pub width: f32,
     /// The dry collider, shared with [`Eyes`].
-    walls: Rc<Collider>,
+    walls: Arc<Collider>,
+    /// The zone's lights, if dust in it comes and goes.
+    lit: Option<Box<lit::Lit>>,
 }
 
 /// Sees along straight lines past the zone's walls.
 #[derive(Clone)]
-pub struct Eyes(Rc<Collider>);
+pub struct Eyes(Arc<Collider>);
 
 impl Eyes {
     /// Nothing solid between two points (as wide as a shot).
@@ -125,8 +138,16 @@ impl Nav {
             Some(wet) => (wet, Some(Collider::new(z))),
             None => (Collider::new(z), None),
         };
+        // (No zone has both water and such dust.)
+        let mut lit = lit::Lit::new(z, c.clone()).map(Box::new);
+        if lit.is_some() {
+            c = Collider::dusty(z);
+        }
         for &(x, y) in blocked {
             c.block(x, y);
+            if let Some(l) = &mut lit {
+                l.block(x, y);
+            }
             if let Some(d) = &mut dry {
                 d.block(x, y);
             }
@@ -151,7 +172,7 @@ impl Nav {
         Self {
             part_rows: dry.is_some(),
             sinks: false,
-            walls: Rc::new(walls),
+            walls: Arc::new(walls),
             c,
             dry,
             basins: tide::tides(z),
@@ -164,7 +185,19 @@ impl Nav {
             clock: 0.0,
             spikes,
             width: z.width as f32 * TILE,
+            lit,
         }
+    }
+
+    /// Makes a cell rock (a gate that shuts).
+    #[cfg(test)]
+    pub(crate) fn block(&mut self, x: i32, y: i32) {
+        self.c.block(x, y);
+        if let Some(l) = &mut self.lit {
+            l.block(x, y);
+        }
+        self.edges.clear();
+        self.edges2.clear();
     }
 
     /// Plans down through water too (for what lies on a basin's bed: the pilot holds Down for it).
@@ -338,14 +371,19 @@ impl Nav {
 
     /// Does the two-jump hop `p` from (x, f) end at `to` with a little to spare every way?
     fn sturdy(&self, x: f32, f: f32, p: Pattern, to: Spot) -> bool {
+        let slop = if p.jump2_t.is_some() {
+            JUMP2_SLOP
+        } else {
+            DUST_SLOP
+        };
         [
-            (-JUMP2_SLOP, 0.0),
-            (JUMP2_SLOP, 0.0),
+            (-slop, 0.0),
+            (slop, 0.0),
             (0.0, -JUMP2_LATE),
             (0.0, JUMP2_LATE),
         ]
         .into_iter()
-        .all(|(dx, late)| {
+        .all(|(dx, late): (f32, f32)| {
             let x = x + dx;
             if self.c.hits_solid(Collider::body(x, f)) || !self.c.on_floor(x, f) {
                 return true; // no take-off from there
@@ -364,12 +402,24 @@ impl Nav {
     /// The best hop of `pats` to each spot in reach of `s`, but those `known` leads to.
     /// `half_off`: also from the outermost bit of a ledge, the middle of the body past its edge.
     fn expand(&self, s: Spot, pats: &[Pattern], known: &[Edge], half_off: bool) -> Vec<Edge> {
+        self.expand_in(&self.c, s, pats, known, half_off)
+    }
+
+    /// The same in the world `c`.
+    fn expand_in(
+        &self,
+        c: &Collider,
+        s: Spot,
+        pats: &[Pattern],
+        known: &[Edge],
+        half_off: bool,
+    ) -> Vec<Edge> {
         let cx = s.0 as f32 * TILE;
         let mut f = (s.1 + 1) as f32 * TILE;
         // (A swimmer's resting height lies somewhere inside its row.)
         let stands = |y: f32| {
             let x = cx + TILE / 2.0;
-            self.c.on_floor(x, y) && !self.c.hits_solid(Collider::body(x, y))
+            c.on_floor(x, y) && !c.hits_solid(Collider::body(x, y))
         };
         if self.part_rows
             && !stands(f)
@@ -385,7 +435,7 @@ impl Nav {
                 cx + TILE + BODY_W / 2.0 + 1.0,
             ),
         ] {
-            if !self.c.on_floor(probe, f) {
+            if !c.on_floor(probe, f) {
                 xs.push(edge);
             }
         }
@@ -398,21 +448,21 @@ impl Nav {
         // Best edge to each reachable spot (and state of the turning hollows on the way).
         let mut best: BTreeMap<(Spot, u64), Edge> = BTreeMap::new();
         for x in xs {
-            if self.c.hits_solid(Collider::body(x, f)) || !self.c.on_floor(x, f) {
+            if c.hits_solid(Collider::body(x, f)) || !c.on_floor(x, f) {
                 continue;
             }
             // Room for a run-up behind the take-off (the model gives a running start for free).
             let runup = |dir: f32| {
                 (1..=4).all(|i| {
                     let bx = x - dir * 6.0 * i as f32;
-                    !self.c.hits_solid(Collider::body(bx, f)) && self.c.on_floor(bx, f)
+                    !c.hits_solid(Collider::body(bx, f)) && c.on_floor(bx, f)
                 })
             };
-            for p in self.c.hops_at(pats, x, f).iter() {
+            for p in c.hops_at(pats, x, f).iter() {
                 if p.running && p.dir0 != 0.0 && !runup(p.dir0) {
                     continue;
                 }
-                let h = hop(&self.c, self.params, x, f, *p);
+                let h = hop(c, self.params, x, f, *p);
                 for &(to, _, _, t) in &h.spots {
                     if to == s || swim && f - spot_feet(to).y > SWIM_CLIMB {
                         continue;
@@ -444,6 +494,7 @@ impl Nav {
                         secs: cost,
                         air: t,
                         turning: h.turning,
+                        after: f64::NEG_INFINITY,
                     };
                     let key = if e.turning == 0 || e.is_walk() {
                         0
@@ -453,7 +504,10 @@ impl Nav {
                     let key = (to, key);
                     match best.get(&key) {
                         Some(o) if o.secs <= e.secs => {}
-                        _ if p.jump2_t.is_some() && !self.sturdy(x, f, *p, to) => {}
+                        // (Nor by the last pixel onto something that won't wait, or off it.)
+                        _ if (p.jump2_t.is_some()
+                            || !walk && (self.fleeting(to) || self.fleeting(s)))
+                            && !self.sturdy(x, f, *p, to) => {}
                         _ => {
                             best.insert(key, e);
                         }
@@ -478,6 +532,7 @@ impl Nav {
                 secs: 0.25,
                 air: 0.25,
                 turning: 0,
+                after: f64::NEG_INFINITY,
             });
         }
         best.into_values().collect()
@@ -510,6 +565,9 @@ impl Nav {
     ) -> Option<Vec<Edge>> {
         if goal(from) {
             return Some(Vec::new());
+        }
+        if self.lit.is_some() {
+            return self.search_lit(from, goal, toward, budget, double);
         }
         let speed = self.params.run_speed.max(60.0);
         let h = |s: Spot| {
