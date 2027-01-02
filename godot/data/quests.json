@@ -2104,7 +2104,7 @@
    "act": 4,
    "order": 19,
    "giver": "corra",
-   "summary": "Beyond the Banner Bridges the chasm narrows and breathes. Cross it, silence the pipers, and find the Soughing Throat. Rest at a shrine if you need fallen foes back.",
+   "summary": "Beyond the Banner Bridges the chasm narrows and breathes. Cross it, silence its piper, and find the Soughing Throat. Rest at a shrine if you need fallen foes back.",
    "steps": [
     {
      "text": "Cross the Banner Bridges",
@@ -2132,9 +2132,8 @@
       },
       {
        "type": "kill",
-       "text": "Silence the hushpipers",
-       "kind": "hushpiper",
-       "count": 2
+       "text": "Silence the hushpiper",
+       "kind": "hushpiper"
       }
      ]
     },
@@ -3584,7 +3583,11 @@
       {
        "type": "kill",
        "text": "Discourage a glintwing (it shoots whoever is furthest away)",
-       "kind": "glintwing"
+       "kind": "glintwing",
+       "early": {
+        "quest": "loose_ends",
+        "flag": "glintwing_early"
+       }
       }
      ]
     },

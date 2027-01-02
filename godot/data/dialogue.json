@@ -2508,10 +2508,10 @@
    "npc": "mott",
    "lines": [
     {
-     "say": "Ah! You beat me to it. The big lamp. Look at it, hollow as a bell."
+     "say": "Ah! You beat me to it. The big lamp. It will get up again. It always does, from habit. But it hoards nothing now."
     },
     {
-     "say": "There's still a little light in its chest. The last of what it carried. It would fit in this jar. Exactly. I measured.",
+     "say": "This little light rolled out of its chest. The last of what it carried. It would fit in this jar. Exactly. I measured.",
      "choices": [
       {
        "say": "Take it. Keep it safe.",
@@ -4299,6 +4299,14 @@
     },
     {
      "say": "Light my beacon. It's been out four years and I'm saving the oil. And there's a glintwing on the Stair that shoots out my lamps. Discourage it.",
+     "alt": [
+      {
+       "when": {
+        "flag": "glintwing_early"
+       },
+       "say": "Light my beacon. It's been out four years. There was a glintwing on the Stair that shot out my lamps. That was you? It's gone very quiet. Good."
+      }
+     ],
      "do": [
       {
        "xp": {

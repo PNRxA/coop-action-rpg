@@ -2105,6 +2105,8 @@ mod tests;
 mod tests_afterlit;
 #[cfg(test)]
 mod tests_range;
+#[cfg(test)]
+mod tests_view;
 
 #[cfg(test)]
 mod tests_gale;
