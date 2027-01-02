@@ -1365,7 +1365,7 @@
         95
       ],
       "contact_inset": 10.0,
-      "hp": 7000,
+      "hp": 5900,
       "shot_pct": 60,
       "cast_pct": 72,
       "contact": 4,
@@ -1672,7 +1672,7 @@
         95
       ],
       "contact_inset": 4.0,
-      "hp": 3400,
+      "hp": 4700,
       "shot_pct": 54,
       "cast_pct": 98,
       "contact": 3,
@@ -2042,7 +2042,7 @@
         104
       ],
       "contact_inset": 8.0,
-      "hp": 2050,
+      "hp": 2900,
       "shot_pct": 54,
       "cast_pct": 57,
       "contact": 2,
@@ -3181,7 +3181,7 @@
         159
       ],
       "contact_inset": 14.0,
-      "hp": 4500,
+      "hp": 5800,
       "shot_pct": 62,
       "cast_pct": 85,
       "contact": 1,
@@ -3639,7 +3639,7 @@
       "size": [48, 92],
       "sprite_feet": [96, 175],
       "contact_inset": 12.0,
-      "hp": 3200,
+      "hp": 4000,
       "shot_pct": 62,
       "cast_pct": 85,
       "contact": 1,
@@ -7208,7 +7208,7 @@
           "stagger_hits_per_player": 20
         }
       },
-      "hp": 6500,
+      "hp": 5500,
       "party_hp": 0.1
     },
     {
@@ -7735,6 +7735,7 @@
           "stagger_hits_per_player": 20
         }
       },
+      "hp": 4500,
       "party_hp": 0.1
     }
   ],
