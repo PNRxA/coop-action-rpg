@@ -1078,9 +1078,7 @@ impl Game {
                     (r.works.get(usize::from(t.1))).is_some_and(|w| w.kind == WorkKind::Cage)
                 })
                 .count();
-            h.s.lift = (h.s.lift
-                + hl::hoists(h.s.hands.max(1).into(), hands, h.s.wants.into()) * dt)
-                .min(r.rise);
+            h.s.lift = (h.s.lift + hl::hoists(h.s.hands.max(1).into(), hands) * dt).min(r.rise);
         }
     }
 
@@ -1353,10 +1351,10 @@ impl Game {
                 "A rest. Ring her bell when you are ready".to_owned()
             }
             What::Hoist if h.x >= st.x - 4.0 => {
-                let want = usize::from(h.wants.max(1));
+                let want = hl::hoist_hands(hands);
                 let on = h.turn.len();
                 if on > 0 && on < want {
-                    "One more at the other winch: the cage is too heavy for one".to_owned()
+                    "One more at the other winch: with one the cage goes slowly".to_owned()
                 } else {
                     format!("Turn the cage's winches ({want} wanted), and keep her lit")
                 }

@@ -166,8 +166,6 @@ pub struct Run {
     hall: bool,
     /// Where each was when they last did something, and how long ago that is (s).
     busy: Vec<(PlayerId, V2, f32)>,
-    /// How long the cage has hung with one person at it (s).
-    hung_t: f32,
     dice: u32,
     next_load: u8,
     /// Numbers of the last step, for whoever asks.
@@ -227,7 +225,6 @@ impl Run {
             hall_t: 0.0,
             hall: false,
             busy: Vec::new(),
-            hung_t: 0.0,
             dice: mix(seed ^ 0x0dd5_eed5),
             next_load: next.wrapping_add(1),
             n: 1,
@@ -449,12 +446,6 @@ impl Run {
         }
         let hands = self.busy.iter().filter(|b| b.2 < AWAY).count();
         self.s.hands = hands.clamp(1, 255) as u8;
-        let wants = if self.hung_t >= HANGS {
-            1
-        } else {
-            hoist_hands(self.hands_on())
-        };
-        self.s.wants = wants as u8;
     }
 
     // ---- The step -------------------------------------------------------------------------------------------------
@@ -481,7 +472,6 @@ impl Run {
         let early = s.what == What::Push && self.pours(road);
         self.s.count = if early { self.s.count } else { 0 };
         (self.hall, self.hall_t) = (false, 0.0);
-        self.hung_t = 0.0;
         did.extend([Did::Say, Did::Tell]);
     }
 
@@ -719,12 +709,8 @@ impl Run {
             What::Hoist if here => {
                 let hands = self.cage_hands(road);
                 let was = self.s.lift;
-                if hands == 1 && self.s.wants > 1 {
-                    self.hung_t += dt;
-                }
-                self.s.lift =
-                    (was + dt * hoists(self.hands_on(), hands, self.s.wants.into())).min(road.rise);
-                if hands == 0 && self.hands_on() > 1 && self.hung_t < HANGS {
+                self.s.lift = (was + dt * hoists(self.hands_on(), hands)).min(road.rise);
+                if hands == 0 && self.hands_on() > 1 {
                     self.s.lift = (was - dt * 2.0).max(0.0);
                 }
                 self.s.lift >= road.rise
@@ -969,7 +955,6 @@ impl Run {
         self.s.cold = 0.0;
         self.s.lift = 0.0;
         (self.hall, self.hall_t, self.wave_t) = (false, 0.0, 12.0);
-        self.hung_t = 0.0;
         let before = |k: usize| road.stops[k].x + 2.0;
         let piece = road.pieces[road.stops[i].piece].x0 + 24.0;
         self.s.x = if i == 0 {

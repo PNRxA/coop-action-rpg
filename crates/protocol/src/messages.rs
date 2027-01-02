@@ -921,8 +921,6 @@ pub struct HaulSnap {
     pub party: u8,
     /// How many have a hand in it now: whoever is away from their keys isn't one, and nothing waits for them.
     pub hands: u8,
-    /// How many the cage wants at its winches now.
-    pub wants: u8,
 }
 
 /// Shared state of a Lantern Trial run (`GameEvent::TrialState`, protocol v15), owned by the

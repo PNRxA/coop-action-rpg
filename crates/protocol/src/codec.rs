@@ -1042,7 +1042,6 @@ mod tests {
             falls: 3,
             party: 8,
             hands: 7,
-            wants: 2,
         }
     }
 
