@@ -492,11 +492,18 @@ impl BestiaryStage {
         if let (Some(m), Some(l)) = (&mut self.rim_mat, &look) {
             set_rim(m, l);
         }
+        // (Wherever its mark would be in play, it stays in the picture.)
+        let room = (self.laid.y - FLOOR * self.zoom.min(2.0)) / self.zoom;
+        let over = if glides(def) { room * AIR } else { 0.0 };
         if let Some(w) = &mut self.warn {
             w.sprite.set_visible(telling.is_some());
             if let (Some(_), Some(l)) = (telling, &look) {
                 let [x, y] = show.b.warn_at();
-                let top = if hanging { def.size[1] + 8.0 } else { y - 11.0 };
+                let top = if hanging {
+                    def.size[1] + 8.0
+                } else {
+                    (y - 11.0).max(over - room + 9.0)
+                };
                 let [r, g, b] = l.color;
                 w.sprite.set_modulate(Color::from_rgb(r, g, b));
                 w.sprite.set_position(Vector2::new(x.round(), top.round()));
@@ -504,8 +511,7 @@ impl BestiaryStage {
             }
         }
         // Up where it keeps, and down where it dies.
-        let room = (self.laid.y - FLOOR * self.zoom.min(2.0)) / self.zoom;
-        let mut up = if glides(def) { room * AIR } else { 0.0 };
+        let mut up = over;
         if !show.b.alive() {
             up *= (1.0 - self.fallen(dt)).max(0.0);
         } else {
