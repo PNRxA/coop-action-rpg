@@ -1210,6 +1210,42 @@
       },
       {
        "when": {
+        "all": [
+         {
+          "done": "cut_the_cord"
+         },
+         {
+          "not": {
+           "since": {
+            "npc": "hask",
+            "secs": 120
+           }
+          }
+         }
+        ]
+       },
+       "say": "Somebody held the ladder for me this morning. I said thank you. Out loud. Pick a notice."
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "done": "choir_practice"
+         },
+         {
+          "not": {
+           "since": {
+            "npc": "hask",
+            "secs": 1200
+           }
+          }
+         }
+        ]
+       },
+       "say": "No singing since. I find I hum now. Don't repeat that. Pick a notice."
+      },
+      {
+       "when": {
         "flag": "morning_comes"
        },
        "say": "Sun's on the board at noon. Can't read a word of it. Quarter of an hour, nobody can take a job. I've come to like it. Pick a notice."
@@ -2162,6 +2198,42 @@
      "alt": [
       {
        "when": {
+        "all": [
+         {
+          "done": "night_bells"
+         },
+         {
+          "not": {
+           "since": {
+            "npc": "fen",
+            "secs": 120
+           }
+          }
+         }
+        ]
+       },
+       "say": "One of them rolled over last night, and stayed down. I nearly clapped. Sit, if you're hurt."
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "done": "salt_and_sleep"
+         },
+         {
+          "not": {
+           "since": {
+            "npc": "fen",
+            "secs": 1200
+           }
+          }
+         }
+        ]
+       },
+       "say": "They still dream of the water. They've stopped asking me to make it go away. Sit, if you're hurt."
+      },
+      {
+       "when": {
         "flag": "morning_comes"
        },
        "say": "They sleep, and then they wake up. All at once, on purpose, when that stripe goes over. I never knew people did that. Sit, if you're hurt."
@@ -2377,6 +2449,24 @@
         }
        },
        "say": "Jory Pocketts, traveller in goods! Lost goods, mostly, since that stonehorn."
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "done": "jorys_hot_goods"
+         },
+         {
+          "not": {
+           "since": {
+            "npc": "jory",
+            "secs": 1200
+           }
+          }
+         }
+        ]
+       },
+       "say": "My buyer wants to know who found that scrap. I said a friend of a friend. That's me. Twice."
       },
       {
        "when": {
@@ -3045,6 +3135,42 @@
     {
      "say": "I can fix that. Probably. What is it?",
      "alt": [
+      {
+       "when": {
+        "all": [
+         {
+          "done": "line_and_sinker"
+         },
+         {
+          "not": {
+           "since": {
+            "npc": "nell",
+            "secs": 120
+           }
+          }
+         }
+        ]
+       },
+       "say": "The boots work! I've walked all the way to the bench! It took the whole morning!"
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "done": "small_repairs"
+         },
+         {
+          "not": {
+           "since": {
+            "npc": "nell",
+            "secs": 1200
+           }
+          }
+         }
+        ]
+       },
+       "say": "The bird's got one wing! It's made of your bits! It still won't fly, but now it won't fly in a CIRCLE!"
+      },
       {
        "when": {
         "flag": "morning_comes"
@@ -4237,6 +4363,42 @@
      "alt": [
       {
        "when": {
+        "all": [
+         {
+          "done": "the_usual_twice"
+         },
+         {
+          "not": {
+           "since": {
+            "npc": "marl",
+            "secs": 120
+           }
+          }
+         }
+        ]
+       },
+       "say": "Two bowls, and both came back empty. I'd forgotten what that looks like. What do you need, child?"
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "done": "bell_ringer"
+         },
+         {
+          "not": {
+           "since": {
+            "npc": "marl",
+            "secs": 1200
+           }
+          }
+         }
+        ]
+       },
+       "say": "Hear that? No? That's the bell, not ringing when it shouldn't. Best rope I ever had. What do you need?"
+      },
+      {
+       "when": {
         "flag": "morning_comes"
        },
        "say": "There's a bit of gold comes down the well, about noon, and walks along the quay. The whole queue turns round to look. What do you need, child?"
@@ -4517,6 +4679,42 @@
     {
      "say": "Found a boot today! Left one. I live in hope.",
      "alt": [
+      {
+       "when": {
+        "all": [
+         {
+          "done": "the_captains_share"
+         },
+         {
+          "not": {
+           "since": {
+            "npc": "dregs",
+            "secs": 120
+           }
+          }
+         }
+        ]
+       },
+       "say": "No boots under the Row! I listened for an hour! Just me, breathing! Lovely! What do you need?"
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "done": "dregs_salvage"
+         },
+         {
+          "not": {
+           "since": {
+            "npc": "dregs",
+            "secs": 1200
+           }
+          }
+         }
+        ]
+       },
+       "say": "I've polished your brass! You can see your face in the spoon! Upside down, but it's you! What do you need?"
+      },
       {
        "when": {
         "flag": "morning_comes"
@@ -5262,6 +5460,42 @@
       },
       {
        "when": {
+        "all": [
+         {
+          "done": "the_assay"
+         },
+         {
+          "not": {
+           "since": {
+            "npc": "edda",
+            "secs": 120
+           }
+          }
+         }
+        ]
+       },
+       "say": "I still wake up at the place where it used to say 'and one'. Then I go back to sleep. What is it?"
+      },
+      {
+       "when": {
+        "all": [
+         {
+          "done": "true_vertical"
+         },
+         {
+          "not": {
+           "since": {
+            "npc": "edda",
+            "secs": 1200
+           }
+          }
+         }
+        ]
+       },
+       "say": "The arch is up. I'm not holding it. I look in now and then, so it doesn't think I've stopped caring. What is it?"
+      },
+      {
+       "when": {
         "flag": "morning_comes"
        },
        "say": "Fourteen ounces lighter, the whole of it. That's the dust gone. I wrote 'thank you' in the column. It isn't a figure, but there was room."
@@ -5554,6 +5788,24 @@
     {
      "say": "Hello! I'm on a line! I can go eleven feet! I've been all of them!",
      "alt": [
+      {
+       "when": {
+        "all": [
+         {
+          "done": "loose_change"
+         },
+         {
+          "not": {
+           "since": {
+            "npc": "farthing",
+            "secs": 1200
+           }
+          }
+         }
+        ]
+       },
+       "say": "Is the kite being good? Did it ask about me? It can't talk, but did it ask?"
+      },
       {
        "when": {
         "flag": "morning_comes"

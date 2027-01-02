@@ -299,7 +299,7 @@ most of them with god mode on. Worst first, and fixed:
 (The Kilnwraith's three losses fit the 1 to 4 attempts measured in [GAMEPLAY.md](GAMEPLAY.md#bosses-measured); one run says nothing about its difficulty.)
 
 Seen and left: "VICTORY" lies over "Quest complete" and "New quest" (the banners take turns on another branch); *The Assay* asks for Scrounging, Foraging and Delving 50 through the
-quests before it, a long way for somebody who follows the story; after a side quest its giver is back to the usual greeting.
+quests before it, a long way for somebody who follows the story. The fourteen givers' greetings never mentioned a quest again; spoken to soon after, they do now.
 
 Not done: a whole region with the gamepad (only parts of the Cinderworks); crafting; a mini-boss fought by hand or by two; sound.
 

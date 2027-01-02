@@ -2433,3 +2433,44 @@ fn two_quests_for_one_person_are_handed_in_one_after_the_other() {
         assert_eq!(s.active.len(), left, "after {said}");
     }
 }
+
+/// Whoever had a side quest done says so when spoken to again soon after; on a later day they greet as the story has it.
+#[test]
+fn a_giver_has_a_word_for_the_quest_just_done() {
+    let cat = quests();
+    let quests = [
+        ("jory", "jorys_hot_goods"),
+        ("nell", "small_repairs"),
+        ("nell", "line_and_sinker"),
+        ("marl", "bell_ringer"),
+        ("marl", "the_usual_twice"),
+        ("dregs", "dregs_salvage"),
+        ("dregs", "the_captains_share"),
+        ("fen", "salt_and_sleep"),
+        ("fen", "night_bells"),
+        ("hask", "choir_practice"),
+        ("hask", "cut_the_cord"),
+        ("edda", "true_vertical"),
+        ("edda", "the_assay"),
+        ("farthing", "loose_change"),
+    ];
+    let mut said = BTreeSet::new();
+    for (npc, quest) in quests {
+        let (mut s, mut w) = (QuestSave::default(), Mock::new());
+        w.now = 100_000;
+        s.flags
+            .extend(["edda_met", "morning_comes"].map(str::to_owned));
+        s.record_talk(npc, w.now - 5);
+        let line = |s: &QuestSave, w: &Mock| {
+            let (run, _) = Run::start(cat, &format!("{npc}_greet")).unwrap();
+            run.view(cat, s, w).unwrap().text
+        };
+        let usual = line(&s, &w);
+        s.done.insert(quest.into());
+        let now = line(&s, &w);
+        assert_ne!(now, usual, "{quest}");
+        assert!(said.insert(now), "{quest}");
+        w.now += 86_400;
+        assert_eq!(line(&s, &w), usual, "{quest}, the day after");
+    }
+}
