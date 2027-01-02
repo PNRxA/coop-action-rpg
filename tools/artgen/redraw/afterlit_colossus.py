@@ -1,4 +1,4 @@
-"""The Lantern Colossus, Afterlit (docs/REMATCHES.md): the same blocks as redraw/colossus.py before they were
+"""The Afterlit Colossus (docs/REMATCHES.md): the same blocks as redraw/colossus.py before they were
 ruins. Its battlement is whole and a beacon burns in it, no moss has grown, and it has the lamp-post it
 lit the road with: a crook of iron, taller than itself, the lantern swinging a beat behind every move.
 

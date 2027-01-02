@@ -502,6 +502,9 @@ impl Game {
             // fight.
             Cue::Intro | Cue::Reset | Cue::Stagger if mini && !Self::mini_near(s, eid) => {}
             Cue::Intro => {
+                if !mini && !super::dev::is_dev_enemy(eid) {
+                    Self::afterlight_fight(s, true);
+                }
                 if mini {
                     // ("... wakes": the caption is its sound's, `logic/sounds.rs`.)
                     audio::play_at(&roar, feet);
@@ -543,6 +546,7 @@ impl Game {
                 s.enc.hud.banner(&text, 2.5);
             }
             Cue::Reset => {
+                Self::afterlight_fight(s, false);
                 s.enc
                     .hud
                     .banner(&format!("{} slumbers again...", the_name(&name, true)), 2.5);
@@ -959,6 +963,7 @@ impl Game {
                 e.is_boss() && !super::dev::is_dev_enemy(eid),
                 e.brain().def.name.clone(),
                 e.brain().summon_only,
+                e.brain().def.remembers.is_some(),
             )
         });
         let xp = match s.enemies.get(&eid) {
@@ -970,7 +975,7 @@ impl Game {
             }
             None => xp,
         };
-        let Some((kind, level, elite, rolls, boss, name, summoned)) = info else {
+        let Some((kind, level, elite, rolls, boss, name, summoned, afterlit)) = info else {
             self.grant_kill_rewards_for(s, Some(eid), xp, None, 1, false, pos);
             return;
         };
@@ -1037,8 +1042,11 @@ impl Game {
                 the_name(&name, false)
             ));
             Self::dusk_story_over(s, kind);
-        } else {
+        } else if !afterlit {
             s.toast(format!("{} falls again.", the_name(&name, true)));
+        }
+        if afterlit {
+            self.afterlight_won(s, kind, &the_name(&name, true));
         }
         // (Last: a piece's name takes the banner's place.)
         if named {

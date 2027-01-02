@@ -14873,7 +14873,7 @@
     "behaviour": "a tangle out of Old Fathom's beard: scuttles, sinks down, hops"
   },
   "colossus_afterlit": {
-    "name": "Lantern Colossus, Afterlit",
+    "name": "Afterlit Colossus",
     "kind": "boss",
     "sheet": "res://assets/enemies/colossus_afterlit.png",
     "cell": [

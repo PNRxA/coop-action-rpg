@@ -2718,6 +2718,35 @@
     24,
     48
    ]
+  },
+  {
+   "id": 98,
+   "key": "road_lamp",
+   "name": "Road Lamp",
+   "cat": "Trophies",
+   "w": 4,
+   "h": 7,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": [
+    255,
+    206,
+    120,
+    2
+   ],
+   "source": {
+    "kind": "deed",
+    "deed": "road_lamps/1"
+   },
+   "price": 0,
+   "blurb": "The last lamp of a road nobody finds any more. It leans a little, as if somebody had only just let go.",
+   "atlas": [
+    242,
+    230,
+    32,
+    56
+   ]
   }
  ]
 }

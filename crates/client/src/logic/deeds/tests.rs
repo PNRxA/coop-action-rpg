@@ -49,6 +49,7 @@ const PINNED: &[(u16, &str)] = &[
     (58, "second_helping"),
     (59, "arms_wide"),
     (60, "its_pockets"),
+    (61, "road_lamps"),
     (70, "return_to_sender"),
     (71, "not_there"),
     (72, "bounce"),
@@ -244,6 +245,11 @@ fn finished() -> (Account, Character, WorldProgress, WorldDef) {
     let world = world();
     let mut a = Account::default();
     let mut c = Character::new("Vet");
+    for k in &crate::logic::enemy_ai::catalog().kinds {
+        if let Some(of) = &k.remembers {
+            c.afterlit.won(of, Some(200.0), 1);
+        }
+    }
     for id in crate::logic::quests::quests().quests.keys() {
         c.quests.done.insert(id.clone());
     }

@@ -11,6 +11,7 @@ far arm at the right, dimmer and cooler. Pixel corner (48, 95) is the ground poi
 """
 from __future__ import annotations
 
+import contextlib
 import math
 
 import numpy as np
@@ -40,8 +41,31 @@ GAPS = tuple(r[0] for r in (IRON, SOOT, CLAY, CLOTH, FAR_IRON, FAR_SOOT, FAR_CLA
 PART, HEAD = 0.8, 0.9
 
 
+# A roomier cell for the afterlit one (redraw/afterlit_kilnwraith.py): how far the old one lies inside it.
+DX = DY = 0
+WHOLE = False
+
+
+@contextlib.contextmanager
+def roomy(size, dx, dy, **swap):
+    """Draws into a `size` cell, the ground point moved by (dx, dy); `swap`: other ramps for the same parts."""
+    g = globals()
+    new = dict(S=size, DX=dx, DY=dy, WHOLE=True, **swap)
+    old = {k: g[k] for k in new}
+    g.update(new)
+    try:
+        yield
+    finally:
+        g.update(old)
+
+
 def at(p):
-    return 50 + (p[0] - 48) * 0.76, 95 - (95 - p[1]) * 0.94
+    return 50 + (p[0] - 48) * 0.76 + DX, 95 - (95 - p[1]) * 0.94 + DY
+
+
+def moved(*pts):
+    """Places given in px of the old cell."""
+    return [(x + DX, y + DY) for x, y in pts]
 
 
 def down(deg, length):
@@ -191,7 +215,7 @@ class Rig:
             for pts, r in tongues:
                 c = K.spline(pts, closed=False, steps=8)
                 c = c[:max(int(len(c) * kl), 3)]
-                r0 = 0.8 if pts[0][1] >= 93.1 else 0.3                    # only the floor cuts a flame off flat
+                r0 = 0.8 if pts[0][1] >= 93.1 + DY else 0.3                    # only the floor cuts a flame off flat
                 a = taper([c[0], c[len(c) // 4], c[len(c) * 2 // 3], c[-1]], (r * kr * r0, r * kr, r * kr * 0.62, 0.2))
                 m |= s.poly(a)
             if tone == tones[0]:
@@ -249,7 +273,10 @@ def mask(r, org, deg, eye="idle", mouth=2, cracked=False):
     s = r.s
     hollow = {"out": INK, "dim": INK}.get(eye, EMBER[3])
     # far horn: short, broken off
-    horn(r, H, [(6, -10), (12, -14), (15, -20), (13, -27)], (2.9, 2.5, 2.1, 1.9), far(SOOT, 0.25), 3, (0.6,), hollow)
+    if WHOLE:
+        horn(r, H, [(6, -10), (14, -14), (19, -22), (16, -33)], (3.2, 2.8, 2.3, 1.9), far(SOOT, 0.25), 3, (0.3, 0.7), hollow)
+    else:
+        horn(r, H, [(6, -10), (12, -14), (15, -20), (13, -27)], (2.9, 2.5, 2.1, 1.9), far(SOOT, 0.25), 3, (0.6,), hollow)
     # the face: a kiln front, long and narrowing to the stoking mouth
     face = r.plate(H([(-6, -14), (3, -15), (9, -11), (11, -4), (10, 4), (8, 12), (5, 15), (-3, 15), (-7, 8), (-10, -1), (-10, -9)]),
                    CLAY, 3, 1.6)
@@ -366,6 +393,7 @@ def wraith(spine=((46, 34), (45, 56), (47, 77)), width=(16, 19, 18, 17, 19), swa
     ns, fs = M(-0.82, 0.2), M(0.86, 0.2)
     ns = (ns[0] + sh_near[0], ns[1] + sh_near[1])
     fs = (fs[0] + sh_far[0], fs[1] + sh_far[1])
+    near, far_ = (a(sh) if callable(a) else a for a, sh in ((near, ns), (far_, fs)))
     if crown:
         r.flames(crown, (2, 3, 4, 5) if level else (1, 2, 3, 4))
     if tail:
@@ -493,7 +521,7 @@ def embers(f, *paths):
     def draw(r, core):
         for path in paths:
             if path[f]:
-                x, y = path[f]
+                x, y = path[f][0] + DX, path[f][1] + DY
                 r.s.put(r.s.rect(x, y, x + 1, y + (f + 1) % 2), EMBER[3 if f < 2 else 2])
     return draw
 
@@ -597,7 +625,7 @@ def cast():
         out.append(wraith(spine=((40, 34), (48, 56), (44, 78)), width=(16, 20, 20, 19, 20), split=1.05, heat=1.7 + 0.1 * w, level=4, mouth=4,
                           crown=crown_at(31, 26, f, 4, 0.8, 1.1, 0.95), tail=stand(48, 79, f), sway=(-9 + 3 * w, 0),
                           near=(-30, 20 + 3 * w, 62), far_=(34, 58 - 3 * w, 30 + 3 * w), squash=(1, 0.7), far_front=True, claws=(0.9, None), nod=(0, -5, -18), eye="hot",
-                          after=lambda r, core, f=f: ball(r, 58, 67, (3.6, 4.6, 5.4, 4.6)[f], f)))
+                          after=lambda r, core, f=f: ball(r, 58 + DX, 67 + DY, (3.6, 4.6, 5.4, 4.6)[f], f)))
     return out
 
 
@@ -710,14 +738,14 @@ def death():
 
     def ember(r):
         s = r.s
-        s.put(s.poly([(33, 82), (37, 78), (42, 80), (43, 85), (36, 87)]), EMBER[2])
-        s.put(s.poly([(35, 83), (38, 80), (41, 82), (40, 85)]), EMBER[4])
-        s.put(s.rect(36, 70, 37, 71) | s.rect(33, 64, 33, 65), EMBER[3])
+        s.put(s.poly(moved((33, 82), (37, 78), (42, 80), (43, 85), (36, 87))), EMBER[2])
+        s.put(s.poly(moved((35, 83), (38, 80), (41, 82), (40, 85))), EMBER[4])
+        s.put(s.rect(36 + DX, 70 + DY, 37 + DX, 71 + DY) | s.rect(33 + DX, 64 + DY, 33 + DX, 65 + DY), EMBER[3])
 
     def last(r):
         s = r.s
-        s.put(s.poly([(34, 84), (37, 81), (41, 82), (42, 86), (36, 87)]), EMBER[1])
-        s.put(s.rect(37, 83, 39, 84), EMBER[3])
+        s.put(s.poly(moved((34, 84), (37, 81), (41, 82), (42, 86), (36, 87))), EMBER[1])
+        s.put(s.rect(37 + DX, 83 + DY, 39 + DX, 84 + DY), EMBER[3])
 
     return [wraith(spine=((42, 38), (49, 58), (45, 80)), width=(16, 20, 20, 19, 20), split=1.0, heat=2, level=5, mouth=0, eye="dim", cracked=True,
                    crown=crown_at(35, 28, 0, 4, 0.7, 1.2), tail=stand(48, 81, 0), sway=(-6, -4), near=(-66, -20, 0), far_=(56, 34, 0),

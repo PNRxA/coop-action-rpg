@@ -10694,7 +10694,7 @@
    "behaviour": "a tangle out of Old Fathom's beard: scuttles, sinks down, hops"
   },
   "colossus_afterlit": {
-   "name": "Lantern Colossus, Afterlit",
+   "name": "Afterlit Colossus",
    "kind": "boss",
    "sheet": "res://assets/enemies/colossus_afterlit.png",
    "cell": [
@@ -13662,6 +13662,34 @@
     }
    },
    "note": "held: anchor of the hand = its ring at (8, 4)"
+  },
+  "afterlight": {
+   "sheet": "res://assets/props/afterlight.png",
+   "cell": [
+    32,
+    56
+   ],
+   "columns": 8,
+   "anchor": [
+    16,
+    55
+   ],
+   "collision": null,
+   "animations": {
+    "asleep": {
+     "row": 0,
+     "frames": 6,
+     "fps": 5,
+     "loop": true
+    },
+    "lit": {
+     "row": 1,
+     "frames": 8,
+     "fps": 9,
+     "loop": true
+    }
+   },
+   "note": "before a boss's hall (docs/REMATCHES.md). The light's middle is at (16, 20)"
   }
  }
 }

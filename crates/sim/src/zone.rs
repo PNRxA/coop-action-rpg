@@ -1075,9 +1075,10 @@ impl ZoneDef {
                             | ObjKind::Station(Station::Mirror | Station::Market | Station::Chest)
                             | ObjKind::TrialGate
                             | ObjKind::Lodge(_)
+                            | ObjKind::Prop(_)
                     ) {
                         return Err(err(
-                            "place: only `node`, `station`, `npc`, `mirror`, `market`, `friends_chest`, \
+                            "place: only `node`, `station`, `npc`, `mirror`, `market`, `friends_chest`, `prop`, \
                              `trials` and lodging objects"
                                 .into(),
                         ));
@@ -1244,6 +1245,7 @@ impl ZoneDef {
                 ObjKind::Npc(_) => "npc",
                 ObjKind::TrialGate => "trials",
                 ObjKind::Lodge(o) => o.tag(),
+                ObjKind::Prop(_) => "prop",
                 _ => "station",
             };
             let n = counters.entry(tag).or_default();

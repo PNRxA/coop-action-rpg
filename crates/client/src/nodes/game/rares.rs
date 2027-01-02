@@ -122,9 +122,11 @@ impl Game {
         let Some(def) = catalog().kind(kind) else {
             return false;
         };
-        let ordinary = self.ordinary(s, id).is_some_and(|(k, ..)| k == kind);
-        let anew =
-            (ordinary || def.is_rare() || dusk::may_stray(def)) && self.rare_recast(s, id, kind);
+        let own = self.ordinary(s, id).and_then(|(k, ..)| catalog().kind(k));
+        let may = own.is_some_and(|k| k.id == kind || def.remembers.as_ref() == Some(&k.key))
+            || def.is_rare()
+            || dusk::may_stray(def);
+        let anew = may && self.rare_recast(s, id, kind);
         if anew && s.online() {
             godot_print!("[rare] e={} is a {} (seen)", id.0, def.key);
         }

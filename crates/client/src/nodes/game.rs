@@ -7,6 +7,7 @@
 //! Shared combat and game feel live in the child module `game/combat.rs` (hooks `combat_*`).
 
 mod access_page;
+mod afterlight;
 mod answer;
 mod assist;
 mod bag_test;
@@ -201,6 +202,8 @@ struct Session {
     trials: trials::TrialSession,
     /// Old Fathom, the giant at its landing (see `game/giant.rs`).
     giant: giant::GiantSession,
+    /// The afterlight before a boss's hall (see `game/afterlight.rs`).
+    afterlight: afterlight::AfterlightSession,
     /// Taps in place of holds, running on (`logic::hands`).
     hands: crate::logic::hands::Hands,
     /// Instruments: ours, others', the shared beat, tunes (see `game/music.rs`).
@@ -1477,6 +1480,7 @@ impl Game {
             },
             trials,
             giant,
+            afterlight: Default::default(),
             lodging,
             music,
             companions: Default::default(),
@@ -1704,6 +1708,7 @@ impl Game {
         self.sounding_tick(s, dt);
         self.trials_tick(s, dt);
         self.giant_tick(s, dt);
+        self.afterlight_tick(s, dt);
         self.lodging_tick(s, dt);
         self.dev_session_tick(s, dt);
         drop(span);

@@ -6204,7 +6204,7 @@
       "id": 110,
       "key": "colossus_afterlit",
       "remembers": "colossus",
-      "name": "Lantern Colossus, Afterlit",
+      "name": "Afterlit Colossus",
       "sprite": "colossus_afterlit",
       "sprite_feet": [128, 159],
       "warn_at": [34, -112],

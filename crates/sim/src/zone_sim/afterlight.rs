@@ -39,6 +39,14 @@ impl ZoneSim {
         self.props.get(PROP) == Some(&LIT)
     }
 
+    /// Test hook `--afterlit`.
+    pub(super) fn afterlight_new(&mut self) {
+        if self.hooks.afterlit && self.afterlight_boss().is_some() {
+            self.props.insert(PROP.to_owned(), LIT);
+            self.afterlight_tick();
+        }
+    }
+
     /// Somebody wants it to stand so. Everybody is told how it does.
     pub(super) fn afterlight_heard(&mut self, state: u8) {
         let Some((id, ..)) = self.afterlight_boss() else {
@@ -80,7 +88,7 @@ impl ZoneSim {
         };
         if !b.alive() {
             // (What fell is what it was lit for.)
-            if b.def.id == lit && self.afterlight_lit() {
+            if b.def.id == lit && self.afterlight_lit() && !self.hooks.afterlit {
                 self.props.insert(PROP.to_owned(), 0);
                 self.afterlight_say();
             }

@@ -168,6 +168,11 @@ pub fn marked(b: &EnemyBrain) -> Option<(f32, f32)> {
     Some(((x + w / 2.0) * f32::from(b.facing), w))
 }
 
+/// The floor its marks lie on, when it stands or hangs at `feet`.
+pub fn floor(b: &EnemyBrain, feet: V2) -> f32 {
+    if flies(b.def) { b.home.y } else { feet.y }
+}
+
 /// How long it waits after the move it has just made: `usual`, or hardly if that one is chained to the next.
 pub(super) fn pause(b: &EnemyBrain, usual: f32) -> f32 {
     let p = &b.def.ai.boss.patterns;
@@ -260,7 +265,7 @@ fn flies(def: &EnemyDef) -> bool {
 
 /// Everything of `m` that is due after `before` and by `now` leaves.
 fn fire(b: &mut EnemyBrain, m: &'static OwnMove, s: &Sense, before: f32, now: f32) {
-    let floor = if flies(b.def) { b.home.y } else { s.pos.y };
+    let floor = floor(b, s.pos);
     let half = b.def.ai.boss.arena_half;
     let face = f32::from(b.facing);
     for f in &m.fires {
