@@ -2216,6 +2216,11 @@ stage_afterlight() {
   [ "$(grep -c "\[afterlight\] lit" "$L")" = 2 ] && [ "$(grep -c "e=3 is colossus now" "$L")" = 1 ] || fail "it did not open, close and open"
   grep -q "\[ui-check\] afterlight: 0 issue" "$L" || fail "the menu's layout"
   no_errors "$L" || fail "errors before the fight"
+  # The same menu with a gamepad.
+  gd --quit-after 1500 -- --solo --zone=shardcrown_arena --input-script="$ROOT/scripts/input/afterlight_pad.txt" --profile=lit-pad \
+    --console="quest shardcrown done; god; goto 728 367" >"$P" 2>&1
+  [ "$(grep -c "\[afterlight\] lit" "$P")" = 1 ] && [ "$(grep -c "e=3 is colossus now" "$P")" = 1 ] || fail "the gamepad did not open and close it"
+  no_errors "$P" || fail "errors with the gamepad"
   # The fight itself by the bot, to its end and beyond.
   L="$D/fight.log"
   gd --quit-after 16000 -- --solo --bot --fight --afterlit --zone=shardcrown_arena --hit-mul=12 --invulnerable --profile=lit >"$L" 2>&1

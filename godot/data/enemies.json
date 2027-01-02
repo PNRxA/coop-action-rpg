@@ -939,7 +939,7 @@
       "sprite": "afterlit_plume",
       "size": [11, 11],
       "gravity": 0.0,
-      "damage": 6,
+      "damage": 4,
       "life": 4.0,
       "strikable": true,
       "round": true
@@ -955,6 +955,19 @@
       "strikable": false,
       "ground": true,
       "pierce": true
+    },
+    {
+      "id": 95,
+      "key": "bell_wave",
+      "sprite": "soughmother_wave",
+      "size": [24, 16],
+      "gravity": 0.0,
+      "damage": 3,
+      "life": 2.6,
+      "strikable": false,
+      "ground": true,
+      "pierce": true,
+      "knock": 1.4
     }
   ],
   "kinds": [
@@ -6469,26 +6482,26 @@
               "fires": [
                 {
                   "at": 0.1,
-                  "proj": "squall_wave",
+                  "proj": "bell_wave",
                   "xs": [78],
                   "vel": [150.0, 0.0]
                 },
                 {
                   "at": 0.1,
-                  "proj": "squall_wave",
+                  "proj": "bell_wave",
                   "xs": [78],
                   "vel": [-150.0, 0.0]
                 },
                 {
                   "at": 0.62,
-                  "proj": "squall_wave",
+                  "proj": "bell_wave",
                   "xs": [78],
                   "vel": [150.0, 0.0],
                   "phase": 3
                 },
                 {
                   "at": 0.62,
-                  "proj": "squall_wave",
+                  "proj": "bell_wave",
                   "xs": [78],
                   "vel": [-150.0, 0.0],
                   "phase": 3

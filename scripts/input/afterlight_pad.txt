@@ -1,0 +1,22 @@
+# Smoke stage "afterlight": the same menu with nothing but a gamepad: open it, and close it again.
+wait 4
+pad 11
+wait 0.6
+check afterlight
+pad 0                # open it
+wait 1.2
+log opened
+pad 11
+wait 0.6
+pad 12         # (a line that only tells something)
+wait 0.2
+pad 11
+wait 0.2
+pad 0                # close it
+wait 1.2
+log closed
+pad 11
+wait 0.6
+pad 1                # leave it be
+wait 1.2
+log lit

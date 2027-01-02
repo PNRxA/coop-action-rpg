@@ -65,7 +65,9 @@ The pilot of [GAMEPLAY.md](GAMEPLAY.md#bosses-measured) as the typical character
 | --- | --- | --- | --- | --- |
 | Afterlit Colossus (30) | 4 | 1 | 3:28 | 5 %, 12 % and 13 % left |
 | Afterlit Kilnwraith (42) | 4 | 1 | 3:20 | 9 %, 10 % and 13 % left |
+| Afterlit Soughmother (50) | 4 | 2 | 3:00, 3:03 | 3 % and 21 % left |
 | Afterlit Falselight (58) | 4 | 1 | 5:21 | 8 %, 17 % and 27 % left |
+| Afterlit Counterpoise (66) | 4 | 1 | 5:31 | 2 %, 3 % and 8 % left |
 
 ## Tests
 
