@@ -91,6 +91,7 @@ pub mod perf;
 pub mod photo;
 pub mod pickups;
 pub mod pilot;
+pub mod pins;
 pub mod plausible;
 pub mod prefs;
 pub mod prof;

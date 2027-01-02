@@ -113,6 +113,16 @@ impl SheetSprite {
         &self.anim
     }
 
+    /// Which picture of its row it shows, and how many there are.
+    pub fn drawn(&self) -> (usize, usize) {
+        let Some(a) = self.def.animations.get(&self.anim) else {
+            return (0, 1);
+        };
+        let first = a.row * self.def.columns + a.col;
+        let at = (self.sprite.get_frame() as u32).saturating_sub(first);
+        (at as usize, a.frames.max(1) as usize)
+    }
+
     pub fn has_anim(&self, anim: &str) -> bool {
         self.def.animations.contains_key(anim)
     }

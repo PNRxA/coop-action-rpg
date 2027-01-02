@@ -11,6 +11,7 @@ use crate::logic::enemy_ai::defs::Own;
 use crate::logic::enemy_ai::pose::Clip;
 use crate::logic::enemy_ai::{AttackId, EnemyBrain, Mode};
 use crate::logic::math::V2;
+use crate::logic::pins::{Pins, pin};
 use crate::nodes::lighting;
 use crate::nodes::outline::SpriteOutline;
 use crate::nodes::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite};
@@ -241,13 +242,19 @@ impl INode2D for ChainLine {
 /// From the Figurehead's fist to her anchor.
 struct AnchorChain(Gd<ChainLine>);
 
-/// Her fist in the row she throws and hauls with, per frame (px from the feet, facing right).
-const FIST: [(f32, f32); 4] = [(29.0, -37.0), (29.0, -32.0), (33.0, -28.0), (33.0, -27.0)];
+/// Her fist in the row she throws and hauls with (px from the feet, facing right).
+const FIST: Pins = &[
+    ("idle", &[[29.0, -37.0]]),
+    (
+        "c",
+        &[[29.0, -37.0], [29.0, -32.0], [33.0, -28.0], [33.0, -27.0]],
+    ),
+];
 
 impl Extra for AnchorChain {
     fn update(&mut self, f: &Frame, body: Option<&mut SheetSprite>) {
-        let frame = body.map_or(0, |s| s.sprite.get_frame() as u32 % s.def.columns);
-        let (x, y) = FIST[(frame as usize).min(3)];
+        let (i, n) = body.map_or((0, 1), |s| s.drawn());
+        let [x, y] = pin(FIST, "c", i, n).unwrap_or([33.0, -27.0]);
         let fist = Vector2::new(x * f32::from(f.b.facing), y);
         let ends = anchor(f.b, f.feet)
             .filter(|_| f.b.alive())

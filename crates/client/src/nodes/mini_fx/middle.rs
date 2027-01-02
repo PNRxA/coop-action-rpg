@@ -15,6 +15,7 @@ use crate::logic::enemy_ai::champion::own_middle as mid;
 use crate::logic::enemy_ai::defs::{MoveDef, Own, Pattern, mix};
 use crate::logic::enemy_ai::{EnemyBrain, Mode, champion};
 use crate::logic::math::V2;
+use crate::logic::pins::{Pins, pin};
 
 pub fn extra(own: Own, parent: &mut Gd<Node2D>) -> Option<Box<dyn Extra>> {
     Some(match own {
@@ -408,28 +409,15 @@ impl Extra for Pennant {
 // Chain and string
 // ---------------------------------------------------------------------------------------------
 
-/// Where something fastened to the body leaves the drawn frame (sheet px), by row and frame; a row
-/// that isn't there keeps the last one listed. `None`: nothing is fastened any more.
-type Tops = &'static [(&'static str, &'static [[f32; 2]])];
-
-fn top(tops: Tops, body: &SheetSprite, facing: f32) -> Option<Vector2> {
-    let cols = body.def.columns.max(1);
-    let row = body.def.animations.get(body.anim()).map_or(0, |a| a.row);
-    let frame = (body.sprite.get_frame() as u32).saturating_sub(row * cols) as usize;
-    let (name, at) = tops
-        .iter()
-        .find(|(n, _)| *n == body.anim())
-        .or(tops.first())?;
-    let p = if *name == "death" {
-        at.get(frame)?
-    } else {
-        at.get(frame).or(at.last())?
-    };
+/// Where something fastened to the body leaves the drawn picture (px from its feet).
+fn top(pins: Pins, body: &SheetSprite, facing: f32) -> Option<Vector2> {
+    let (i, n) = body.drawn();
+    let p = pin(pins, body.anim(), i, n)?;
     let [ax, ay] = body.def.anchor;
     Some(Vector2::new((p[0] - ax) * facing, p[1] - ay))
 }
 
-const GANTRY: Tops = &[
+const GANTRY: Pins = &[
     ("idle", &[[40.0, 21.0]]),
     ("rest", &[[40.0, 22.0]]),
     ("a_windup", &[[40.0, 21.0], [40.0, 17.0], [40.0, 13.0]]),
@@ -443,7 +431,7 @@ const GANTRY: Tops = &[
     ("death", &[[31.0, 15.0], [47.0, 12.0]]),
 ];
 
-const KITE: Tops = &[
+const KITE: Pins = &[
     ("idle", &[[40.0, 30.0], [40.0, 31.0], [40.0, 32.0]]),
     ("rest", &[[40.0, 3.0]]),
     ("a_windup", &[[41.0, 32.0], [39.0, 35.0], [38.0, 38.0]]),
