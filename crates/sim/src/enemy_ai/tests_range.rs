@@ -36,7 +36,7 @@ impl World {
             ledges: Vec::new(),
             pit: None,
             shots: Vec::new(),
-            clock: 0.0,
+            clock: crate::testing::TODAY,
         }
     }
 

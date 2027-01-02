@@ -26,7 +26,10 @@ pub fn setup<'a>(zone: &'a str, from: From<'a>, hooks: &'a Hooks) -> Setup<'a> {
         dusk: 0,
         seed: 0xfeed_beef,
         from,
-        clock: Clock::default(),
+        clock: Clock {
+            cycle: crate::testing::TODAY,
+            ..Default::default()
+        },
         hooks,
         first: Visitor::default(),
     }
@@ -82,7 +85,7 @@ impl Stage {
         self.t += f64::from(DT);
         let clock = Clock {
             cycle: self.t,
-            unix: self.t as u64,
+            unix: (self.t - crate::testing::TODAY).max(0.0) as u64,
         };
         self.z.tick(DT, clock);
         self.said.extend(self.z.take_out());

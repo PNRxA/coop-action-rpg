@@ -51,7 +51,8 @@ impl World {
             partner: None,
             players: 1,
             shots: Vec::new(),
-            clock: 0.5,
+            // (`testing::TODAY`: this file is also part of the game's tests.)
+            clock: 1_800_000_000.5,
             day: None,
         }
     }
