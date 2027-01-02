@@ -383,6 +383,24 @@ pub const DEEDS: &[Deed] = &[
         Save(m::fair_warning),
         &[big(1, &[Furnishing("harbour_horn")])],
     ),
+    d(
+        65,
+        "paid_in_full",
+        Bosses,
+        "Paid in Full",
+        "Defeat the Afterlit Counterpoise. You come out even.",
+        Save(m::paid_in_full),
+        &[big(1, &[Furnishing("day_and_night")])],
+    ),
+    d(
+        66,
+        "as_it_was",
+        Bosses,
+        "As It Was",
+        "Defeat all five afterlit bosses. Somebody ought to remember them in one piece.",
+        Save(m::as_it_was),
+        &[big(5, &[Title("remembrancer")])],
+    ),
     // -- Fighting --------------------------------------------------------------------------------
     d(
         70,

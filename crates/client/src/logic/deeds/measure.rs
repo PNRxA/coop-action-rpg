@@ -211,6 +211,14 @@ pub fn fair_warning(v: &View) -> u32 {
     u32::from(v.c.afterlit.beaten("falselight"))
 }
 
+pub fn paid_in_full(v: &View) -> u32 {
+    u32::from(v.c.afterlit.beaten("counterpoise"))
+}
+
+pub fn as_it_was(v: &View) -> u32 {
+    BOSSES.iter().filter(|b| v.c.afterlit.beaten(b)).count() as u32
+}
+
 /// What Old Fathom gave back.
 pub fn pockets(v: &View) -> u32 {
     n(v.c.giant.had.len())

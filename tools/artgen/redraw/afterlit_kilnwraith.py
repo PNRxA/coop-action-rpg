@@ -1,6 +1,6 @@
 """The Kilnwraith, Afterlit (docs/REMATCHES.md): the kiln of redraw/kilnwraith.py while it was still at work.
 Its plates are glazed, both horns are whole, two flues stand on its back with fire in them, and it has the
-glassblower's pipe. Cell 176x176, ground point (88, 175); facing right.
+glassblower's pipe. Cell 192x192, ground point (88, 191); facing right.
 
 Poses are written on the old roomy sheet (`kilnwraith.at`); claws are put where they shall be (`grip`).
 """
@@ -14,7 +14,7 @@ from redraw import kilnwraith as W
 from redraw.cinder_kit import IRON
 
 R = K.R
-S, DX, DY = 176, 40, 80
+S, DX, DY = 192, 40, 96
 CX, FLOOR = 88, 175
 WHITE = K.hx("ffffff")
 # Celadon over dark clay; the plates below it in deep oxblood glaze.
@@ -291,7 +291,7 @@ def bubble():
             s.put(s.ell(16, 16, 9.4, 9.4), WHITE)
         for k in range(9):
             d = k * 40 + 8
-            a, n, w = ((8, 7, 2.6), (9.5, 5.4, 2.2), (11.6, 4, 1.7), (13.4, 2.2, 1.1))[f]
+            a, n, w = ((8, 7, 2.6), (9.5, 5.4, 2.2), (11.0, 2.6, 1.7), (12.6, 2.0, 1.1))[f]
             P = lambda u, v: K.xform([(u, v + f * f * 0.5)], (16, 16), d)[0]
             s.put(s.poly([P(a, -w), P(a + n, 0), P(a, w), P(a - 1.5, 0)]), EMBER[(5, 4, 4, 3)[f] - (k % 3 == 0)])
         burst.append(s)
@@ -306,7 +306,7 @@ def door():
         s = K.Spr(32, 48)
         a, b = K.wave(f, 6), K.wave(f, 6, 0.33)
         tongues = (((10, 48), (11 + a, 36), (4 + b, 24 - 2 * a), 6.5), ((16, 48), (18 + b, 30), (13 - a, 13 + 3 * b), 7.5),
-                   ((22, 48), (25 + a, 36), (23 - b, 22 + 2 * a), 6.0))
+                   ((22, 48), (24 + a, 36), (23 - b, 22 + 2 * a), 6.0))
         for k, tone in ((1.0, 2), (0.78, 3), (0.5, 4), (0.24, 5)):
             m = R.empty(32, 48)
             for p0, p1, p2, r_ in tongues:
@@ -318,7 +318,7 @@ def door():
         s.put(s.rect(5 + f % 3 * 2, 46, 27 - f % 2 * 2, 47), EMBER[4])
         for x, y, n in ((4, 30, 0), (27, 14, 2), (9, 8, 4)):                                     # sparks it throws up behind it
             j = (f + n) % 6
-            s.put(s.rect(x - j, y - 2 * j + 6, x - j + (j < 3), y - 2 * j + 6 + (j < 3)), EMBER[4 if j < 3 else 3])
+            s.put(s.rect(max(1, x - j), y - 2 * j + 6, max(1, x - j) + (j < 3), y - 2 * j + 6 + (j < 3)), EMBER[4 if j < 3 else 3])
         roll.append(s)
     return {"roll": roll}
 

@@ -20,6 +20,8 @@ legend Q prop star_jar
 legend A prop rigger_winch
 legend B hollow 11 36 light
 legend D hollow 43 29 scale
+// What the hall remembers (docs/REMATCHES.md).
+place 25 35 prop afterlight
 grid
 #########11111################################################################
 #########11111################################################################

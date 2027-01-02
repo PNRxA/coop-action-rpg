@@ -1,9 +1,9 @@
 """The Soughmother, Afterlit (docs/REMATCHES.md): the wind-ray of redraw/soughmother.py before she swallowed the
 procession, when she still went before it. Her silk is whole and pale, ribbons stream from the spars, a crest
 stands between the horns, little bells hang where the lanterns will, and her tail is twice as long and ends in
-the great bell. Cell 224x200, feet at (108, 146); facing right.
+the great bell. Cell 252x200, feet at (132, 146); facing right.
 
-Poses are in the pixels of the old cell, which lies at (32, 42) of this one (`afterlit_kit.Roomy`).
+Poses are in the pixels of the old cell, which lies at (56, 42) of this one (`afterlit_kit.Roomy`).
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from redraw.soughmother import OSS, lerp, off
 
 R = K.R
 WHITE = K.hx("ffffff")
-CANVAS = canvas(224, 200, 32, 42)
+CANVAS = canvas(252, 200, 56, 42)
 SILK = K.ramp("2a1838", "5c3a58", "9a6a70", "c99c84", "e6cba4", "f8efd0")
 RIBBON = K.ramp("2e1230", "6a1c40", "a8324a", "d45a4c", "ec9260", "f9cc92")
 MOTHER, TAIL = M.mother, M.tail
@@ -272,7 +272,7 @@ def burst(r, k):
             r.flat(s.poly(K.xform([(18, -2), (64, 0), (18, 2)], (x, y), d)), WHITE, ink=False)
     for j in range(12):
         px, py = K.polar(x, y, 74 + 14 * k, j * 30 + 11 + 7 * k)
-        r.flat(s.rect(round(px), round(py), round(px) + (1 if k < 2 else 0), round(py) + 1), EMBER[(5, 4, 3)[k]], ink=False)
+        r.flat(s.rect(round(px), round(py), round(px) + (1 if k < 2 else 0), round(py) + 1) & s.whole(), EMBER[(5, 4, 3)[k]], ink=False)
 
 
 def furl():
@@ -326,7 +326,7 @@ def plume():
         q = lambda pts, d=0: K.xform(pts, (12, 12), f * 30 + d)
         m = R.empty(24, 24)
         for d in (0, 180):
-            m |= s.blob(q([(0, -2.6), (5, -4.2), (10, -1.6), (10.6, 0.6), (5, 2.2), (0, 2.2)], d))
+            m |= s.blob(q([(0, -2.6), (5, -4.2), (9, -1.6), (9.6, 0.6), (5, 2.2), (0, 2.2)], d))
         s.put(R.dilate(m) & ~m, EMBER[0])
         s.put(m, EMBER[3])
         for d in (0, 180):

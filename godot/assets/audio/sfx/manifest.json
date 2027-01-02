@@ -5582,6 +5582,26 @@
    "prompt": "Stone lighthouse tower toppling and smashing onto a wet harbour floor, short rising creak then one huge masonry crash with glass and rubble, boss game sfx, dry",
    "requested_duration_s": 1.6,
    "prompt_influence": 0.6
+  },
+  {
+   "name": "poise_lend",
+   "path": "res://assets/audio/sfx/enemies/poise_lend.wav",
+   "category": "enemies",
+   "duration_s": 2.168,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "poise_lend",
+   "made_from": "other takes, by tools/audiogen/build_afterlit.py"
+  },
+  {
+   "name": "poise_settle",
+   "path": "res://assets/audio/sfx/enemies/poise_settle.wav",
+   "category": "enemies",
+   "duration_s": 2.532,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "poise_settle",
+   "made_from": "other takes, by tools/audiogen/build_afterlit.py"
   }
  ]
 }

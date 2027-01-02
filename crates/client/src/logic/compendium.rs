@@ -272,6 +272,7 @@ pub const TITLES: &[(&str, &str)] = &[
     ("long_way_down", "of the Long Way Down"),
     ("odd_jobber", "Odd-Jobber"),
     ("wall_walker", "Wall-Walker"),
+    ("remembrancer", "the Remembrancer"),
     ("twice_shy", "Twice for Luck"),
     ("return_to_sender", "Return to Sender"),
     ("elsewhere", "Usually Elsewhere"),

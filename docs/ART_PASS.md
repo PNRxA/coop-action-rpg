@@ -63,7 +63,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | Tilesets | 6 | 6 |
 | Parallax | 18 | 18 |
 | Enemies | 74 | 74 |
-| Bosses | 15 | 15 |
+| Bosses | 16 | 16 |
 | Props | 100 | 100 |
 | NPC sprites | 14 | 14 |
 | Portraits | 15 | 15 |
@@ -207,6 +207,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | kilnwraith_afterlit, afterlit_bubble, afterlit_door | 65 frames + 16 fx | **done** | its own session |
 | soughmother_afterlit, afterlit_plume | 144 frames + 10 fx | **done** | its own session |
 | falselight_afterlit, afterlit_blast | 166 frames + 4 fx | **done** | its own session |
+| counterpoise_afterlit | 173 frames | **done** | its own session |
 
 ### Props
 
@@ -599,7 +600,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| furnishings | 101 drawings | **done** | effects |
+| furnishings | 102 drawings | **done** | effects |
 | walls | 6 drawings | **done** | effects |
 | floors | 6 drawings | **done** | effects |
 | trophies | 8 drawings | **done** | effects |

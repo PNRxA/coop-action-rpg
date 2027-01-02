@@ -6328,7 +6328,7 @@
       "remembers": "kilnwraith",
       "name": "Afterlit Kilnwraith",
       "sprite": "kilnwraith_afterlit",
-      "sprite_feet": [88, 175],
+      "sprite_feet": [88, 191],
       "warn_at": [20, -112],
       "sounds": {
         "attacks": {
@@ -6425,7 +6425,7 @@
       "remembers": "soughmother",
       "name": "The Afterlit Soughmother",
       "sprite": "soughmother_afterlit",
-      "sprite_feet": [108, 146],
+      "sprite_feet": [132, 146],
       "warn_at": [40, -96],
       "sounds": {
         "attacks": {
@@ -6434,7 +6434,7 @@
         }
       },
       "ai": {
-        "cooldown": 0.9,
+        "cooldown": 0.95,
         "boss": {
           "patterns": [
             ["knell", "lances", "furl", "swoop", "inhale"],
@@ -6590,7 +6590,7 @@
           ]
         }
       },
-      "hp": 1850
+      "hp": 1950
     },
     {
       "id": 113,
@@ -6706,6 +6706,131 @@
                   "proj": "afterlit_blast",
                   "xs": [-56],
                   "vel": [-215.0, 0.0],
+                  "phase": 3
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 114,
+      "key": "counterpoise_afterlit",
+      "remembers": "counterpoise",
+      "name": "The Afterlit Counterpoise",
+      "sprite": "counterpoise_afterlit",
+      "sprite_feet": [96, 159],
+      "warn_at": [-30, -132],
+      "sounds": {
+        "attacks": {
+          "lend": "poise_lend",
+          "settle": "poise_settle"
+        }
+      },
+      "ai": {
+        "cooldown": 1.3,
+        "boss": {
+          "eye": [
+            [-1, -97],
+            [-1, -97],
+            [-1, -97]
+          ],
+          "eye_tip": [
+            [5, -98],
+            [5, -98],
+            [5, -98]
+          ],
+          "patterns": [
+            ["lend", "pan", "settle", "swing", "weights", "tip"],
+            ["settle+", "swing", "lend", "summon", "tip", "weights", "pan"],
+            ["lend+", "settle", "whirl", "tip", "plumbfall", "settle+", "swing", "lend+", "whirl", "weights"]
+          ],
+          "own": [
+            {
+              "name": "lend",
+              "windup": 0.95,
+              "time": 1.55,
+              "recover": 0.6,
+              "reach": 250.0,
+              "instead": "settle",
+              "warn": [32, 166],
+              "beats": [0.0, 0.08, 0.17, 0.3, 0.68, 0.78, 0.88, 1.06],
+              "hits": [
+                {
+                  "from": 0.0,
+                  "to": 0.08,
+                  "rect": [64, -22, 40, 22]
+                },
+                {
+                  "from": 0.08,
+                  "to": 0.17,
+                  "rect": [78, -22, 74, 22]
+                },
+                {
+                  "from": 0.17,
+                  "to": 0.3,
+                  "rect": [126, -22, 66, 22]
+                },
+                {
+                  "from": 0.68,
+                  "to": 0.78,
+                  "rect": [130, -22, 62, 22]
+                },
+                {
+                  "from": 0.78,
+                  "to": 0.88,
+                  "rect": [78, -22, 74, 22]
+                },
+                {
+                  "from": 0.88,
+                  "to": 1.0,
+                  "rect": [42, -26, 56, 26]
+                }
+              ],
+              "fires": [
+                {
+                  "at": 0.3,
+                  "proj": "pan_wave",
+                  "xs": [196],
+                  "vel": [165.0, 0.0],
+                  "phase": 2
+                }
+              ]
+            },
+            {
+              "name": "settle",
+              "windup": 0.95,
+              "time": 2.0,
+              "recover": 0.5,
+              "warn": [-82, 164],
+              "beats": [0.0, 0.16, 0.36, 0.8, 0.92, 1.06, 1.3, 1.64],
+              "sink": [
+                [0.0, 0.26, 84.0],
+                [0.26, 0.8, 84.0],
+                [0.8, 0.92, 0.0]
+              ],
+              "hits": [
+                {
+                  "from": 0.92,
+                  "to": 1.06,
+                  "rect": [-82, -26, 164, 26]
+                }
+              ],
+              "fires": [
+                {
+                  "at": 0.92,
+                  "proj": "pan_wave",
+                  "xs": [84],
+                  "vel": [165.0, 0.0],
+                  "both": true
+                },
+                {
+                  "at": 1.3,
+                  "proj": "pan_wave",
+                  "xs": [60],
+                  "vel": [165.0, 0.0],
+                  "both": true,
                   "phase": 3
                 }
               ]

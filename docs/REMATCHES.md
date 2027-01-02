@@ -27,13 +27,14 @@ Code: the fight `crates/sim/src/enemy_ai/afterlit.rs` and the boss's entry in `g
 | Afterlit Kilnwraith | a chimney of four flues on its back, feet under it, a blower's pipe as long as itself | **Blow**: cheeks full, pipe up, then two bubbles of glass, one low to jump, one high to run under (strike them and they are gone), from phase 3 a third. **Shut**: claws thrown wide, then clapped; doors of fire run in from both ends of the hall, to be jumped one after the other | Glass Float |
 | Afterlit Soughmother | a long tail with a great bell at its end, a crest of plumes, ribbons and chimes on her wings | **Knell**: the bell swung up over her back, then down in front; a wave to both sides, in phase 3 a second one from its bounce. **Furl**: shut in her own wings, then out of them in a ring of plumes with gaps, from phase 2 a second ring in the gaps | Quiet Bell |
 | Afterlit Falselight | its tower whole in every phase, bands freshly painted, warm light, a vane, flags and a brass foghorn on the gallery | **Landfall**: the tower leans back over its tail, then comes over and down in front, lamp first; a wave to both sides, from phase 2 marked spots under everybody. It lies there for more than a second: the opening. **Foghorn**: claws over its ears, the horn swells; three blasts along the floor, long, short, long, in phase 3 one behind it, too | Harbour Horn |
+| Afterlit Counterpoise | gilt, whole in every phase, a sun in one pan and a moon in the other, an arch of seven stars over its eye (more of them lit in each phase), its line never cut | **Lend**: the pan with the sun is drawn in, then slides out along the floor on its chain and comes back: jump it twice. From phase 2 a wave runs on from where it stops. **Settle**: it looks up its line, is hauled up by it, hangs, and is let go; a wave to both sides, in phase 3 two | Day and Night |
 
-Each keeps the other moves, the size, level and loot of the one it remembers, and its health (the Kilnwraith has 7 % less, the Soughmother 10 %). What makes it harder: the new moves, and **chains**, one
+Each keeps the other moves, the size, level and loot of the one it remembers, and its health (the Kilnwraith has 7 % less, the Soughmother 5 %). What makes it harder: the new moves, and **chains**, one
 move going over into the next without the usual pause.
 
 ## Rewards (no farm)
 
-- First win: a deed each ([DEEDS.md](DEEDS.md)) that brings a trophy for the lodging.
+- First win: a deed each ([DEEDS.md](DEEDS.md)) that brings a trophy for the lodging. All five: the title "the Remembrancer".
 - Every win leaves what the ordinary boss does, with the same wait of half a minute until something sleeps there again, in a longer
   fight. So there is no reason to fight it for loot, and nothing of it makes anyone stronger.
 
@@ -74,4 +75,4 @@ The pilot of [GAMEPLAY.md](GAMEPLAY.md#bosses-measured) as the typical character
   comes right after it, somebody who reacts a quarter of a second late, decides six times a second and neither dashes nor strikes gets through unhurt (a
   search with the real controller).
 - `zone_sim/tests/afterlight.rs`: the choice, mid-fight, after a loss, a win and an empty zone.
-- Smoke stages `afterlight` and `afterlight-coop`. `--afterlit` (game, or `--sim-flags` of a server) has it burn all the time.
+- Smoke stages `afterlight`, `afterlight-coop` and `afterlight-halls` (the other four, one character each). `--afterlit` (game, or `--sim-flags` of a server) has it burn all the time.

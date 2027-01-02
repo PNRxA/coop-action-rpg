@@ -2824,6 +2824,35 @@
     48,
     40
    ]
+  },
+  {
+   "id": 102,
+   "key": "day_and_night",
+   "name": "Day and Night",
+   "cat": "Trophies",
+   "w": 5,
+   "h": 5,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": [
+    255,
+    236,
+    170,
+    1
+   ],
+   "source": {
+    "kind": "deed",
+    "deed": "paid_in_full/1"
+   },
+   "price": 0,
+   "blurb": "A small balance with a day in one pan and a night in the other. It is always a little late for the day.",
+   "atlas": [
+    390,
+    230,
+    40,
+    40
+   ]
   }
  ]
 }

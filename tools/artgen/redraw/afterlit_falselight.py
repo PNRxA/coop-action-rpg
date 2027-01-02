@@ -292,7 +292,7 @@ def blast():
                 p.put(m & ~R.shift(m, -1, 0) & p.rect(0, 39 - h * 0.8, 31, 39 - h * 0.2), (L_W, L_C)[tone])
         for i in range(4):
             q = R.hash01(i, 8)
-            x = (27 - i * 7 - f * 3.5 * (1 + q)) % 27 + 2
+            x = (23 - i * 7 - f * 3.5 * (1 + q)) % 21 + 5
             m = p.ell(x, 37.5 - 3 * q * (f % 2), 1.5 + q, 1.2 + 0.6 * q)
             p.under(m, M.SHELL_R[4])
             p.under(R.dilate(m) & p.rect(0, 0, 31, 39), M.OUT)

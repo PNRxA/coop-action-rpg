@@ -10808,13 +10808,13 @@
    "kind": "boss",
    "sheet": "res://assets/enemies/kilnwraith_afterlit.png",
    "cell": [
-    176,
-    176
+    192,
+    192
    ],
    "columns": 8,
    "anchor": [
     88,
-    175
+    191
    ],
    "facing": "right",
    "animations": {
@@ -10917,7 +10917,7 @@
    },
    "hitbox": [
     70,
-    111,
+    127,
     36,
     64
    ],
@@ -10978,12 +10978,12 @@
    "kind": "boss",
    "sheet": "res://assets/enemies/soughmother_afterlit.png",
    "cell": [
-    224,
+    252,
     200
    ],
    "columns": 8,
    "anchor": [
-    108,
+    132,
     146
    ],
    "facing": "right",
@@ -11244,7 +11244,7 @@
     }
    },
    "hitbox": [
-    53,
+    77,
     106,
     110,
     40
@@ -11636,6 +11636,354 @@
      }
     }
    }
+  },
+  "counterpoise_afterlit": {
+   "name": "Afterlit Counterpoise",
+   "kind": "boss",
+   "sheet": "res://assets/enemies/counterpoise_afterlit.png",
+   "cell": [
+    300,
+    160
+   ],
+   "columns": 8,
+   "anchor": [
+    96,
+    159
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "col": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 0,
+     "col": 4,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "pan_windup": {
+     "row": 1,
+     "col": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "pan": {
+     "row": 1,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "swing_windup": {
+     "row": 2,
+     "col": 0,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "swing": {
+     "row": 2,
+     "col": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "tip_windup": {
+     "row": 2,
+     "col": 7,
+     "frames": 3,
+     "fps": 4,
+     "loop": false
+    },
+    "tip": {
+     "row": 3,
+     "col": 2,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "heave": {
+     "row": 3,
+     "col": 6,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "lob": {
+     "row": 4,
+     "col": 1,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "hurt": {
+     "row": 4,
+     "col": 4,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "idle_2": {
+     "row": 4,
+     "col": 6,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "idle_3": {
+     "row": 5,
+     "col": 2,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk_2": {
+     "row": 0,
+     "col": 4,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "walk_3": {
+     "row": 0,
+     "col": 4,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "pan_windup_2": {
+     "row": 1,
+     "col": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "pan_windup_3": {
+     "row": 1,
+     "col": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "pan_2": {
+     "row": 1,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "pan_3": {
+     "row": 1,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "swing_windup_2": {
+     "row": 2,
+     "col": 0,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "swing_windup_3": {
+     "row": 2,
+     "col": 0,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "swing_2": {
+     "row": 2,
+     "col": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "swing_3": {
+     "row": 2,
+     "col": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "tip_windup_2": {
+     "row": 2,
+     "col": 7,
+     "frames": 3,
+     "fps": 4,
+     "loop": false
+    },
+    "tip_windup_3": {
+     "row": 2,
+     "col": 7,
+     "frames": 3,
+     "fps": 4,
+     "loop": false
+    },
+    "tip_2": {
+     "row": 3,
+     "col": 2,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "tip_3": {
+     "row": 3,
+     "col": 2,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "heave_2": {
+     "row": 3,
+     "col": 6,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "heave_3": {
+     "row": 3,
+     "col": 6,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "lob_2": {
+     "row": 4,
+     "col": 1,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "lob_3": {
+     "row": 4,
+     "col": 1,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "hurt_2": {
+     "row": 5,
+     "col": 6,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "hurt_3": {
+     "row": 6,
+     "col": 0,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "gather_2": {
+     "row": 6,
+     "col": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "gather_3": {
+     "row": 6,
+     "col": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "cast_2": {
+     "row": 6,
+     "col": 5,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "cast_3": {
+     "row": 6,
+     "col": 5,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "whirl_windup_3": {
+     "row": 7,
+     "col": 1,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "whirl_3": {
+     "row": 7,
+     "col": 4,
+     "frames": 4,
+     "fps": 14,
+     "loop": true
+    },
+    "rest": {
+     "row": 8,
+     "col": 0,
+     "frames": 4,
+     "fps": 2,
+     "loop": true
+    },
+    "roar": {
+     "row": 8,
+     "col": 4,
+     "frames": 4,
+     "fps": 4,
+     "loop": false
+    },
+    "death": {
+     "row": 9,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
+     "loop": false
+    },
+    "lend_windup": {
+     "row": 10,
+     "col": 0,
+     "frames": 3,
+     "fps": 7,
+     "loop": false
+    },
+    "lend": {
+     "row": 10,
+     "col": 3,
+     "frames": 8,
+     "fps": 12,
+     "loop": false
+    },
+    "settle_windup": {
+     "row": 11,
+     "col": 3,
+     "frames": 3,
+     "fps": 7,
+     "loop": false
+    },
+    "settle": {
+     "row": 11,
+     "col": 6,
+     "frames": 8,
+     "fps": 12,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    68,
+    75,
+    56,
+    84
+   ],
+   "hp_tier": "boss",
+   "contact_damage": true,
+   "behaviour": "the Counterpoise while it weighed the day against the night; lend slides a pan out along the floor and back, settle has it hauled up by its line and dropped (docs/REMATCHES.md)"
   }
  },
  "props": {

@@ -6,7 +6,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 
 ## Unreleased
 
-- **Afterlit bosses**: once you have beaten a region's boss, a light without a lamp hangs before its gate. Open it, and behind the gate waits the boss from before it broke: the Colossus with the lamp-post it once lit the road with, the Kilnwraith blowing glass, the Soughmother with her great bell, the Falselight with its tower whole and its foghorn loud. New moves, a new rhythm, no longer health bar. Alone or with friends, with your best times, and something for your lodging for the first win over each. Friends with 0.5.0 to 0.5.2 can be there, but see the old boss.
+- **Afterlit bosses**: once you have beaten a region's boss, a light without a lamp hangs before its gate. Open it, and behind the gate waits the boss from before it broke: the Colossus with the lamp-post it once lit the road with, the Kilnwraith blowing glass, the Soughmother with her great bell, the Falselight with its tower whole and its foghorn loud, the Counterpoise with the day in one pan and the night in the other. New moves, a new rhythm, no longer health bar. Alone or with friends, with your best times, and something for your lodging for the first win over each and a title for all five. Friends with 0.5.0 to 0.5.2 can be there, but see the old boss.
 - **A new kind of weapon always shows**: a look picked for your blade no longer covers the bow, staff or maul you take in hand next. It is back when you hold a blade again.
 
 ## 0.5.2
