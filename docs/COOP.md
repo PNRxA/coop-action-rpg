@@ -191,7 +191,7 @@ Dead lamp posts are mended by many hands at once, up to four keepers share the l
 
 ## Treasure charts
 
-A chart one unfolds is seen by everybody in the world, and everybody at the dig has a whole share of their own: [CHARTS.md](CHARTS.md#together).
+A chart one unfolds can be looked at by everybody in the world (it stays folded until they take it in hand), and everybody at the dig has a whole share of their own: [CHARTS.md](CHARTS.md#together).
 
 ## Friendly duels (protocol v30)
 

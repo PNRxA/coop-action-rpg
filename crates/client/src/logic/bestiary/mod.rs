@@ -4,6 +4,7 @@
 //! plays by. Engine-free; the pages are drawn in `nodes/game/bestiary.rs`.
 
 pub mod drops;
+pub mod felled;
 pub mod page;
 
 use std::collections::BTreeMap;

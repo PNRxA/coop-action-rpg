@@ -67,6 +67,9 @@ lamps-quest|120||Wick's quest played through: the loose page, the lamp in Mossga
 lamps-eight|90||eight lamps lit in one zone, twice as many as there can be, in three regions, with a fight going on: nothing breaks
 lamps-input|120||a lamp of one's own with real keys (words typed) and with a gamepad alone: post, strip, menu, map; read aloud; the layout
 charts-coop|150||a friend sees the chart one unfolds, digs along and has a whole share
+charts-late|150||a friend who comes into the zone when the owner has had their share and holds the next chart of the hunt still finds the cache open
+charts-hands|180||a chart given in a trade and one put in the friends' chest are followed by who got them: theirs, one share, and nothing left with who gave them
+charts-lost|180||the server dies while the guards of a dig are up: it goes on in the game and the cache lies open; and after both are started again the same chart is dug anew, and pays once
 prof-coop|150||professions co-op: two players work the same node; a camp-fire feast feeds both
 zones|120||route bot walks hub -> rootwound -> hub
 multiplayer|420|core|two clients: drop-in, zone changes, party, travel to ally, one leaves, shared XP
@@ -117,6 +120,7 @@ reconnect|90|core|server unreachable -> clear message on the connect screen; ser
 panic-kept|180|core|the code of the game panics: over a message from the network that message is skipped and the game goes on; in a tick the session ends saved, with a sentence on the connect screen, solo too
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
+where-to|180|core|where one chooses the way, with real keys, then with the gamepad in the largest letters: the map, the waypoint's list and the quest log say how strong a place's foes are, the tracker what fits while the quest leads too far up, Pell speaks in passing and talks again once met, and under the word of a fall stands whose blow it was
 second-look|90|core|small things that left a player guessing, with real keys: an empty ability slot says so, PgUp / PgDn turn the tabs of the dressing room and of a shop with a row picked, gear under a look of the wardrobe says why it is not seen, a filter kept from last time what it hides, and the word of a fall is not under the box of a world event
 reward-no-kill|60|core|an event pays while a foe stands unhurt beside the player: nothing is entered as beaten, in the feed or in the account
 fallen-coins|90|core|what a death costs: coins fall, are still there after the way back from the rest point in another zone and after a restart of the game, and come back in full, once
@@ -1161,7 +1165,7 @@ stage_charts-input() {
   local K="$D/keys.log" P="$D/pad.log" l
   gd --quit-after 6000 -- --solo --zone=mossgate_walk --chart-give=plain:mossgate_walk:77:20 --invulnerable --prof-bot --speech-log --seed=5 --input-script="$ROOT/scripts/input/charts.txt" --profile=ch-k >"$K" 2>&1 &
   local A=$!
-  gd --quit-after 6000 -- --solo --zone=mossgate_walk --chart-give=scraps --invulnerable --prof-bot --seed=5 --input-script="$ROOT/scripts/input/charts_pad.txt" --profile=ch-p >"$P" 2>&1
+  gd --quit-after 6000 -- --solo --zone=mossgate_walk --chart-give=scraps --invulnerable --prof-bot --seed=5 --speech-log --input-script="$ROOT/scripts/input/charts_pad.txt" --profile=ch-p >"$P" 2>&1
   wait "$A"
   for l in "$K" "$P"; do
     grep -q "\[input\] script done" "$l" || fail "$(basename "$l"): the script did not finish"
@@ -1172,6 +1176,7 @@ stage_charts-input() {
   grep -q "\[chart\] probed: " "$K" || fail "keys: Up did not dig in the wrong place"
   grep -q "\[chart\] share of .* ours=true" "$K" || { grep -E "\[chart\]|state" "$K"; fail "keys: no share of the cache"; }
   grep -q "\[speech\].*Plain Halfpace Chart" "$K" || fail "read aloud: the chart is not said"
+  grep -q "\[speech\].*The picture: .*The cross is " "$P" || fail "read aloud: the picture is not described"
   grep -q "Pieced together: Plain Halfpace Chart" "$P" || fail "pad: the scraps were not pieced together"
   grep -q "Folded it up" "$P" || fail "pad: the chart was not folded up"
   grep -q "\[chart\] \(probed\|digging\)" "$P" || fail "pad: D-pad up did not dig"
@@ -1322,13 +1327,109 @@ stage_charts-coop() {
   local B=$!
   wait "$A" "$B"
   grep -q "\[chart\] Ada#[0-9]* shows" "$D/b.log" || fail "Bryn did not see Ada's chart"
+  grep -q "^\[chart\] unfolded .* (Of(" "$D/b.log" || fail "Ada's chart opened by itself, or Bryn could not take it out"
   grep -q "\[chart\] share of .* ours=true" "$D/a.log" || fail "the owner had no share"
   grep -q "\[chart\] share of .* ours=false" "$D/b.log" || fail "the friend had no share"
   for l in a b; do
     grep -q "is guarded" "$D/$l.log" || fail "$l: no guards"
     [ "$(grep -c "\[chart\] share of" "$D/$l.log")" = 1 ] || fail "$l: not exactly one share"
+    ! grep "the zone says nothing" "$D/$l.log" || fail "$l: opened without a word from the zone, past the guards"
     no_errors "$D/$l.log" || fail "errors in $l"
   done
+  ! grep -iE "panick|refused" "$D/server.log" || fail "errors on the server"
+}
+
+stage_charts-hands() {
+  start_server
+  local C=(--connect="$URL" --world=hands --zone=hub --bot --route= --invulnerable) A B l n
+  # A trade: the last thing in the bag changes hands.
+  gd --quit-after 200000 -- "${C[@]}" --name=Ada --chart-give=plain:mossgate_walk:42:20 --trade-test --profile=chh-a >"$D/a.log" 2>&1 &
+  A=$!
+  wait_log "$D/a.log" "^\\[chart\\] got " || fail "Ada has no chart"
+  gd --quit-after 200000 -- "${C[@]}" --name=Bryn --trade-test --profile=chh-b >"$D/b.log" 2>&1 &
+  B=$!
+  wait_log "$D/a.log" "\\[trade\\] done with" 300 && wait_log "$D/b.log" "\\[trade\\] done with" 100 || fail "no trade"
+  sleep 1
+  stop_client "$A"; stop_client "$B"
+  # The chest: put in by one, taken out by another.
+  gd --quit-after 200000 -- "${C[@]}" --name=Cleo --chart-give=plain:mossgate_walk:61:20 --chest-put=1802:1 --profile=chh-c >"$D/c.log" 2>&1 &
+  A=$!
+  wait_log "$D/c.log" "It is in the chest" 300 || fail "the chart is not in the chest"
+  sleep 1
+  stop_client "$A"
+  gd --quit-after 200000 -- "${C[@]}" --name=Dov --chest-take=1 --profile=chh-d >"$D/d.log" 2>&1 &
+  B=$!
+  wait_log "$D/d.log" "Took .*Chart.* from the chest" 300 || fail "Dov did not get the chart"
+  sleep 1
+  stop_client "$B"
+  # Each takes what they have now in hand: who got one follows it, who gave it has none.
+  for l in a b c d; do
+    gd --quit-after 2000 -- --solo --zone=mossgate_walk --bot --fight --stay --hit-mul=50 --invulnerable --chart-bot --profile="chh-$l" >"$D/$l-dig.log" 2>&1
+    no_errors "$D/$l.log" && no_errors "$D/$l-dig.log" || fail "errors in $l"
+  done
+  for l in b d; do
+    [ "$(grep -c "^\\[chart\\] share of .* ours=true" "$D/$l-dig.log")" = 1 ] || fail "$l: no share of the chart that is theirs now"
+  done
+  for l in a c; do
+    # (Cleo's test flag has made her a second one.)
+    n=$(grep -oE "^\[chart\] got [0-9a-f]+" "$D/$l.log" | head -1 | awk '{print $3}')
+    ! grep "^\[chart\] .*$n" "$D/$l-dig.log" || fail "$l still has the chart"
+  done
+}
+
+stage_charts-lost() {
+  start_server
+  local C=(--connect="$URL" --world=lost --zone=mossgate_walk --name=Ada --invulnerable --chart-bot) A
+  gd --quit-after 200000 -- "${C[@]}" --chart-give=riddled:mossgate_walk:42:20 --go="$D/go" --console="waitfor go 90; kill all; wait 4; kill all; wait 4; kill all" --profile=chx-a >"$D/a.log" 2>&1 &
+  A=$!
+  wait_log "$D/a.log" "^\\[chart\\] .* is guarded" || fail "no guards"
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  wait_log "$D/a.log" "\\[zone\\] goes on here" 200 || fail "the zone did not go on"
+  touch "$D/go"
+  wait_log "$D/a.log" "^\\[chart\\] share of .* ours=true" 120 || fail "the cache never opened once the server was gone"
+  stop_client "$A"
+  # Both die in the middle of a dig, and come back.
+  start_server
+  C[0]="--connect=$URL"
+  gd --quit-after 200000 -- "${C[@]}" --chart-give=riddled:mossgate_walk:61:20 --profile=chx-b >"$D/b1.log" 2>&1 &
+  A=$!
+  wait_log "$D/b1.log" "^\\[chart\\] .* is guarded" || fail "no guards the second time"
+  sleep 1
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  stop_client "$A" KILL
+  start_server
+  C[0]="--connect=$URL"
+  gd --quit-after 200000 -- "${C[@]}" --bot --fight --stay --hit-mul=50 --profile=chx-b >"$D/b2.log" 2>&1 &
+  A=$!
+  wait_log "$D/b2.log" "^\\[chart\\] share of .* ours=true" || fail "the chart did not lead anywhere after a restart"
+  sleep 1
+  stop_client "$A"
+  [ "$(cat "$D"/b?.log | grep -c "^\\[chart\\] share of")" = 1 ] || fail "not one share"
+  for A in a b1 b2; do no_errors "$D/$A.log" || fail "errors in $A"; done
+  ! grep -iE "panick" "$D/server.log" || fail "errors on the server"
+}
+
+stage_charts-late() {
+  start_server --allow-dev
+  local G=(--connect="$URL" --world=charts-late --invulnerable) id
+  gd --quit-after 200000 -- "${G[@]}" --zone=hub --name=Bryn --go="$D/go" --console="waitfor go 90; tp mossgate_walk; wait 4; quit" --profile=chl-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "^\[zone\] entered hub" || fail "Bryn is not there"
+  gd --quit-after 200000 -- "${G[@]}" --zone=mossgate_walk --bot --fight --stay --hit-mul=50 --chart-bot --name=Ada --chart-give=crooked:mossgate_walk:42:20:2 --profile=chl-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_count "$D/b.log" "^\[chart\] .* shows " 2 || fail "Bryn did not see both charts"
+  touch "$D/go"
+  wait "$B"
+  kill "$A"; wait "$A" 2>/dev/null
+  id=$(grep -oE "^\[chart\] share of [0-9a-f]+" "$D/a.log" | head -1 | awk '{print $4}')
+  [ -n "$id" ] || fail "the owner had no share"
+  grep -q "^\[chart\] got .* leg 2/2" "$D/a.log" || fail "the hunt did not go on"
+  grep -q "^\[chart\] Ada#[0-9]* shows $id" "$D/b.log" || fail "Bryn did not see the first chart"
+  grep "^\[chart\]" "$D/b.log" | grep -qv "shows $id" || fail "Bryn did not see the second chart"
+  # (Nothing opens by itself over the quest tracker of somebody who hasn't asked for it.)
+  ! grep -qE "^\[chart\] (drew|unfolded)" "$D/b.log" || fail "a friend's chart is in Bryn's hand unasked"
+  grep -q "^\[chart\] $id lies open" "$D/b.log" || fail "the cache is not open to who comes late"
+  no_errors "$D/a.log" && no_errors "$D/b.log" || fail "errors"
   ! grep -iE "panick|refused" "$D/server.log" || fail "errors on the server"
 }
 
@@ -3434,6 +3535,8 @@ stage_lamp-cart-solo() {
   haul_paid "$L" true || fail "did not come to Mile's End, or was not paid"
   grep -q "\[haul\] pays .*gift=Some(Lamp) first_today=true" "$L" || fail "the first journey did not pay as the first"
   haul_rolls "$L" || fail "the cart hopped"
+  grep "\[haul\] note: " "$L" | head -1 | grep -q "Left knee first" || fail "no note of Hob's was read while pushing"
+  [ -z "$(grep "\[haul\] note: " "$L" | sort | uniq -d)" ] || fail "a note came twice"
   no_errors "$L" || fail "errors"
   echo "   $(grep "\[haul\] settled" "$L")"
   # The same character, the same day: the end of another road pays little.
@@ -6445,6 +6548,36 @@ stage_second-look() {
   part "up again" "finished" | grep -q "\[words\] [0-9,]* Glowfall " || fail "the event's box did not come back"
   grep -E "\[ui-check\]" "$L"
   no_errors "$L" || fail "errors in the log"
+}
+
+stage_where-to() {
+  local L="$D/keys.log" P="$D/pad.log"
+  part() { sed -n "/^\[input\] $2\$/,/^\[input\] $3\$/p" "$1"; }
+  gd --quit-after 9000 -- --solo --zone=hub --speech-log --input-script="$ROOT/scripts/input/where_to.txt" --profile=where-to \
+    --console="wait 1; god; level 3; quest down_the_hollow active; tp mossgate_walk; wait 1; tp hollow_drop; wait 1; tp hub waypoint; wait 1" >"$L" 2>&1 &
+  local keys=$!
+  look_settings where-to-pad '{"access": {"largest_text": true}, "video": {"large_text": true}}'
+  gd --quit-after 3000 -- --solo --zone=hub --speech-log --input-script="$ROOT/scripts/input/where_to_pad.txt" --profile=where-to-pad \
+    --console="wait 1; level 3; unlock map; quest down_the_hollow active; tp hub waypoint" >"$P" 2>&1 &
+  wait "$keys" $! || true
+  for n in "$L" "$P"; do
+    grep -q "^\[input\] done" "$n" || fail "$n: the script did not finish"
+    ! grep -E "\[ui-check\] .*: [1-9][0-9]* issue" "$n" || fail "$n: layout issues"
+    no_errors "$n" || fail "$n: errors in the log"
+  done
+  part "$L" "the tracker" "the map" | grep -q "\[words\].*On the way there: .*, a quest of Warden Hask" || fail "nothing on the way there"
+  [ "$(grep -c "\[speech\].*On the way there: " "$L")" -le 3 ] || fail "it is said again and again"
+  part "$L" "the map" "the quest log" | grep -q "\[words\] [0-9,]* 3$" || fail "no level on the map"
+  part "$L" "the map" "the quest log" | grep -q "\[words\] [0-9,]* 14!$" || fail "no warning on the map"
+  grep -q "\[speech\].*Your quest leads to .*, foes level [0-9]*, far above your 3" "$L" || fail "the map read aloud says no level"
+  part "$L" "the quest log" "Pell" | grep -q "log: down_the_hollow: Leads to .*, foes level [0-9]*, far above your 3" || fail "no level in the quest log"
+  grep -q "\[quest\] pell in passing: " "$L" || fail "Pell says nothing in passing"
+  [ "$(part "$L" "Pell" "a fall" | grep -c "\[dialogue\] pell: pell_greet")" = 2 ] || fail "Pell does not talk again once met"
+  part "$L" "a fall" "done" | grep -q "\[words\].* Felled by: Shellgrub[,.] " || fail "not said what felled us"
+  grep -q "\[speech\].*Felled by: Shellgrub" "$L" || fail "what felled us is not read aloud"
+  part "$P" "the waypoint" "the quest log" | grep -q "\[words\].*Travel: [A-Za-z ]* (foes [0-9]*!)" || fail "no level in the waypoint's list"
+  grep -q "\[speech\].*Travel: .*foes level [0-9]*, far above you" "$P" || fail "the list read aloud says no level"
+  part "$P" "the quest log" "done" | grep -q "log: .*: Leads to .*, foes level [0-9]*, far above your 3" || fail "no level in the quest log (pad)"
 }
 
 # From cell $3,$4 of zone $2 to zone $5, by an input script ($6) or the route bot ($6 = its exit);

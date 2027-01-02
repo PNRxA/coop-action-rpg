@@ -1,6 +1,7 @@
 //! World map screen: a chart of the underground. Discovered zones are plates laid out by their
 //! `map` coordinates and joined by passages; the local player, the party, lit waypoints and
-//! quests are small marks; a legend explains them. Art: `tools/artgen/redraw/ui_map.py`.
+//! quests are small marks; a legend explains them. Beside a name stands the level of the zone's foes, red and
+//! with a "!" where they are far above one (`logic/way.rs`). Art: `tools/artgen/redraw/ui_map.py`.
 
 use std::collections::BTreeSet;
 
@@ -15,6 +16,7 @@ use godot::prelude::*;
 use super::{glyphs, prefs, theme};
 use crate::logic::bindings::{Bind, Device, keys, pad};
 use crate::logic::math::V2;
+use crate::logic::way;
 use crate::logic::world::{WorldDef, map_rect};
 use crate::logic::zone::{Biome, Side, TILE, ZoneDef};
 
@@ -62,6 +64,8 @@ const INSET: f32 = 2.0;
 /// Half the width of a passage's floor.
 const PASSAGE: f32 = 1.5;
 const TITLE_H: f32 = 24.0;
+/// A level stands at most this far from the plate it belongs to, or beside the name.
+const LEVEL_ADRIFT: f32 = 6.0;
 /// A name moves off its plate rather than cover more of it than this.
 const MAX_HIDDEN: f32 = 0.3;
 
@@ -532,6 +536,104 @@ fn grow_names(
     }
 }
 
+/// The levels to write on a chart, those nearest to one's own first: they are what one chooses by.
+fn levels_of(
+    world: &WorldDef,
+    zones: &[(String, String, Rect2)],
+    mine: u16,
+) -> Vec<(String, String)> {
+    let mut v: Vec<(u16, String, String)> = (zones.iter())
+        .filter_map(|(id, _, _)| world.zone(id))
+        .filter_map(|z| {
+            Some((
+                way::foes(z)?.abs_diff(mine),
+                z.id.clone(),
+                way::level(z, mine)?,
+            ))
+        })
+        .collect();
+    v.sort();
+    v.into_iter().map(|(_, id, text)| (id, text)).collect()
+}
+
+/// Places the level of a zone's foes (`texts`: zone, text) beside its name, else on its plate: never on a
+/// name or another level, off the marks and other plates where there is a choice. In letters of size `most` if they
+/// have the room, else smaller. Where a full chart has no room, the last of `texts` go without.
+fn place_levels(
+    texts: &[(String, String)],
+    tags: &[Tag],
+    zones: &[(String, String, Rect2)],
+    marks: &[Rect2],
+    area: Rect2,
+    most: u8,
+    size: &dyn Fn(&str, u8) -> Vector2,
+) -> Vec<Tag> {
+    let mut out: Vec<Tag> = Vec::new();
+    for (id, text) in texts {
+        let Some((_, _, plate)) = zones.iter().find(|z| z.0 == *id) else {
+            continue;
+        };
+        let name = tags.iter().find(|t| t.zone == *id).map(|t| t.rect);
+        let found = (0..=most).rev().find_map(|n| {
+            let s = size(text, n);
+            let mut at: Vec<(f32, Vector2)> = Vec::new();
+            if let Some(r) = name {
+                // (Right of it, as one reads; left; under and over it from the middle outwards.)
+                let y = r.position.y;
+                for dy in [0.0, r.size.y - s.y] {
+                    at.push((0.0, Vector2::new(r.end().x, y + dy)));
+                    at.push((4.0, Vector2::new(r.position.x - s.x, y + dy)));
+                }
+                let mid = (r.center().x - s.x / 2.0).round();
+                let reach = ((r.size.x - s.x) / 4.0).max(0.0) as i32;
+                for dx in -reach..=reach {
+                    let x = mid + 2.0 * dx as f32;
+                    let far = dx.abs() as f32 * 0.2;
+                    at.push((6.0 + far, Vector2::new(x, r.end().y)));
+                    at.push((7.0 + far, Vector2::new(x, y - s.y)));
+                }
+            }
+            // (On the plate, or so close to it that the eye joins them.)
+            let home = (plate.center() - s / 2.0).round();
+            let far = ((plate.size + s) / 2.0 + Vector2::ONE * LEVEL_ADRIFT) / 2.0;
+            for y in -(far.y as i32)..=(far.y as i32) {
+                for x in -(far.x as i32)..=(far.x as i32) {
+                    let off = Vector2::new(x as f32 * 2.0, y as f32 * 2.0);
+                    let on = within(Rect2::new(home + off, s), plate.grow(2.0));
+                    let away = if on {
+                        0.0
+                    } else {
+                        (off.x.abs() + off.y.abs()) * 0.3
+                    };
+                    at.push((8.0 + away, home + off));
+                }
+            }
+            at.into_iter()
+                .map(|(cost, p)| (cost, Rect2::new(p, s)))
+                .filter(|(_, r)| {
+                    within(*r, area) && tags.iter().chain(&out).all(|t| overlap(*r, t.rect) == 0.0)
+                })
+                .map(|(cost, r)| {
+                    let on_marks: f32 = marks.iter().map(|m| overlap(r, *m)).sum();
+                    let others = zones.iter().filter(|z| z.0 != *id);
+                    let on_others: f32 = others.map(|z| overlap(r, z.2)).sum();
+                    (cost + on_marks * 10.0 + on_others * 0.3, r)
+                })
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                // (Larger letters only where they hide nothing.)
+                .filter(|(cost, _)| n == 0 || *cost < 20.0)
+                .map(|(_, rect)| Tag {
+                    zone: id.clone(),
+                    text: text.clone(),
+                    rect,
+                    size: n,
+                })
+        });
+        out.extend(found);
+    }
+    out
+}
+
 /// The order to place names in: the zone we are in, then the smallest plates (they have the
 /// least room).
 fn by_need(zones: &mut [(String, String, Rect2)], current: &str) {
@@ -705,12 +807,26 @@ fn draw_plate(parent: &mut Gd<Control>, z: &ZoneDef, r: Rect2, here: bool) {
 
 /// The strip of a zone name.
 fn draw_tag(parent: &mut Gd<Control>, t: &Tag, here: bool) {
-    let size = t.size;
     let c = if here {
         theme::COL_ACCENT
     } else {
         theme::text()
     };
+    draw_strip(parent, t, if here { "tag_here" } else { "tag" }, c);
+}
+
+/// The level of a zone's foes: red and with its "!" far above one.
+fn draw_level(parent: &mut Gd<Control>, t: &Tag) {
+    let c = if t.text.ends_with('!') {
+        theme::bad()
+    } else {
+        theme::dim()
+    };
+    draw_strip(parent, t, "tag", c);
+}
+
+fn draw_strip(parent: &mut Gd<Control>, t: &Tag, art: &str, c: Color) {
+    let size = t.size;
     let mut l = label(&t.text, t.rect, theme::FONT_SMALL, c);
     l.set_theme_type_variation(theme::map_type(size));
     if size > 0 {
@@ -718,7 +834,6 @@ fn draw_tag(parent: &mut Gd<Control>, t: &Tag, here: bool) {
         l.remove_theme_font_size_override("font_size");
     }
     l.set_horizontal_alignment(HorizontalAlignment::CENTER);
-    let art = if here { "tag_here" } else { "tag" };
     if !prefs::high_contrast()
         && let Some(mut sb) = theme::nine_slice_margins(&format!("{ART}{art}.png"), [2.0; 4])
     {
@@ -847,6 +962,24 @@ fn draw_symbols(parent: &mut Gd<Control>, x: f32, y: f32, width: f32) {
             theme::dim(),
         ));
     }
+    draw_level_word(parent, x, y, width);
+}
+
+/// What the number beside a name is: the last place of the symbols' grid.
+fn draw_level_word(parent: &mut Gd<Control>, x: f32, y: f32, width: f32) {
+    let col = (width / LEGEND_COLS as f32).floor();
+    let i = Mark::ALL.len();
+    let at = Vector2::new(
+        x + (i % LEGEND_COLS) as f32 * col,
+        y + (i / LEGEND_COLS) as f32 * LEGEND_ROW,
+    );
+    for (text, dx, w, c) in [
+        ("14", 1.0, 16.0, theme::dim()),
+        ("Foes' level", 18.0, col - 18.0, theme::dim()),
+    ] {
+        let r = Rect2::new(at + Vector2::new(dx, 0.0), Vector2::new(w, LEGEND_ROW));
+        parent.add_child(&label(text, r, theme::FONT_SMALL, c));
+    }
 }
 
 /// A list under the symbols, one line each, that never leaves `r`.
@@ -917,16 +1050,19 @@ pub fn add_hint(root: &mut Gd<Control>, action: &str, text: &str) {
 }
 
 /// Builds the full-screen map control. `waypoints`: lit waypoints to mark (zone id, selected
-/// as the fast-travel destination).
+/// as the fast-travel destination). `mine`: one's own Combat level.
 pub fn build(
     world: &WorldDef,
     discovered: &BTreeSet<String>,
     current: &str,
     me: V2,
+    mine: u16,
     party: &[MapMember],
     waypoints: &[(String, bool)],
 ) -> Gd<Control> {
-    build_in(world, discovered, current, me, party, waypoints, AREA, true)
+    build_in(
+        world, discovered, current, me, mine, party, waypoints, AREA, true,
+    )
 }
 
 /// [`build`] drawing the map into `area` (the Party window keeps the right side for its list);
@@ -938,6 +1074,7 @@ pub fn build_in(
     discovered: &BTreeSet<String>,
     current: &str,
     me: V2,
+    mine: u16,
     party: &[MapMember],
     waypoints: &[(String, bool)],
     area: Rect2,
@@ -1051,6 +1188,11 @@ pub fn build_in(
             draw_leader(&mut sheet, t.rect, z.2);
         }
         draw_tag(&mut names, t, t.zone == current);
+    }
+    let levels = levels_of(world, &order, mine);
+    let size = |t: &str, n: u8| types[usize::from(n)].tag(t);
+    for l in place_levels(&levels, &tags, &order, &taken, area, most, &size) {
+        draw_level(&mut names, &l);
     }
     sheet.add_child(&names);
     sheet.add_child(&marks);
@@ -1316,7 +1458,12 @@ pub fn add_mini_marks(
 
 /// Quest markers on a map built by [`build`]: a gold diamond on each zone an active quest
 /// points at, and a legend line per zone (bottom right).
-pub fn add_quest_marks(root: &mut Gd<Control>, world: &WorldDef, marks: &[(String, Vec<String>)]) {
+pub fn add_quest_marks(
+    root: &mut Gd<Control>,
+    world: &WorldDef,
+    mine: u16,
+    marks: &[(String, Vec<String>)],
+) {
     let chart = Chart::new(world, AREA);
     // (The diamonds take the free places.)
     let mut taken = taken_on(root);
@@ -1329,7 +1476,9 @@ pub fn add_quest_marks(root: &mut Gd<Control>, world: &WorldDef, marks: &[(Strin
         let at = free_spot(Mark::Quest, want, p, &taken);
         taken.push(Mark::Quest.rect(at));
         add_mark(&mut layer, Mark::Quest, at);
-        rows.push(format!("{}: {}", z.name, names.join(", ")));
+        // (It may be a place one hasn't been to, with no name on the chart.)
+        let place = way::on_chart(z, mine);
+        rows.push(format!("{place}: {}", names.join(", ")));
     }
     let list = legend_list(usize::from(root.has_node("MiniLine")));
     draw_list(&mut layer, list, rows, Mark::Quest, theme::COL_ACCENT);
@@ -1396,6 +1545,41 @@ mod tests {
                     }
                     let hidden = overlap(t.rect, *plate) / (plate.size.x * plate.size.y);
                     assert!(hidden < 0.5, "{t:?} hides {hidden:.2} of {id} {plate:?}");
+                }
+            }
+        }
+    }
+
+    /// The levels stand by their zones and on no name. On the full map every one has its place, whatever is known; on the
+    /// narrow chart of the Party window too, until nearly the whole world is on it.
+    #[test]
+    fn levels_stand_by_their_zones() {
+        let w = levels();
+        for (area, most_missing) in [(AREA, 0), (PARTY_AREA, 20)] {
+            let chart = Chart::new(&w, area);
+            for (mine, known) in [(3, 14), (10, 24), (20, 32), (30, 44), (50, 99), (1, 99)] {
+                let mut zones: Vec<_> = (w.zones.values())
+                    .filter(|z| way::foes(z).is_none_or(|f| f <= known))
+                    .map(|z| (z.id.clone(), z.name.clone(), chart.plate(z)))
+                    .collect();
+                by_need(&mut zones, "hub");
+                let tags = place_names(&zones, &[], area, &size);
+                let texts = levels_of(&w, &zones, mine);
+                let larger = |t: &str, n: u8| size(t) * (1.0 + 0.25 * f32::from(n));
+                let out = place_levels(&texts, &tags, &zones, &[], area, 2, &larger);
+                let missing = texts.len() - out.len();
+                let allowed = if known == 99 { most_missing } else { 0 };
+                assert!(missing <= allowed, "{missing} of {} at {mine}", texts.len());
+                for (i, l) in out.iter().enumerate() {
+                    assert!(within(l.rect, area), "{l:?}");
+                    for o in tags.iter().chain(&out[i + 1..]) {
+                        assert!(overlap(l.rect, o.rect) == 0.0, "{l:?} on {o:?}");
+                    }
+                    let plate = zones.iter().find(|z| z.0 == l.zone).unwrap().2;
+                    let name = tags.iter().find(|t| t.zone == l.zone).unwrap().rect;
+                    let close = overlap(l.rect.grow(1.0), name) > 0.0
+                        || overlap(l.rect.grow(LEVEL_ADRIFT + 2.0), plate) > 0.0;
+                    assert!(close, "{l:?} is adrift");
                 }
             }
         }

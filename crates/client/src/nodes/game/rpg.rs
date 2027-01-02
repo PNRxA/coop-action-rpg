@@ -592,8 +592,10 @@ impl Game {
                     _ => true,
                 }
         };
-        let left = s.enemies.iter().filter(|(id, e)| keeps(id, e)).count();
-        crate::logic::interact::gate_words(trigger, left)
+        let left: Vec<_> = s.enemies.iter().filter(|(id, e)| keeps(id, e)).collect();
+        let boss = left.iter().map(|(_, e)| e.bind()).find(|e| e.is_boss());
+        let boss = boss.map(|e| e.brain().def.name.clone());
+        crate::logic::interact::gate_words(trigger, left.len(), boss.as_deref())
     }
 
     fn hud_data(&self, s: &Session, prompt: Option<String>) -> HudData {

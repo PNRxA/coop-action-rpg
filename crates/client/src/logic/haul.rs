@@ -35,6 +35,52 @@ pub enum Gift {
     Bell,
 }
 
+/// Notes in Hob's hand, tied to the cart's handle: to be read by whoever has only pushed for a while.
+pub const NOTES: [&str; 12] = [
+    "'If you can read this, the lamp's still lit. Good.'",
+    "'Lift with the legs. I didn't.'",
+    "'She squeaks on the left. That's her singing.'",
+    "'Don't count the lamps. I counted the lamps.'",
+    "'Somebody lit these every night. Imagine the oil.'",
+    "'Nearly turned back here. Tuesday.'",
+    "'Nearly turned back here as well.'",
+    "'There's a biscuit under the seat.' It's crossed out.",
+    "'If it's quiet, it's only listening.'",
+    "'Talk to her. Not about hills.'",
+    "'Sorry about the wheel.'",
+    "'Mile's End waves if you wave. It did, anyway.'",
+];
+/// The first one anybody ever reads.
+pub const FIRST_NOTE: &str = "A note on the handle, in Hob's hand: 'Left knee first.'";
+/// So many on one journey; the first after so much pushing in peace, and so long between two (s).
+const NOTES_EACH: usize = 6;
+const NOTE_AFTER: f32 = 7.0;
+const NOTE_EVERY: f32 = 22.0;
+
+/// Which of them comes next on a journey.
+#[derive(Debug, Clone, Default)]
+pub struct Notes {
+    read: usize,
+    calm: f32,
+    wait: f32,
+}
+
+impl Notes {
+    /// `calm`: our shoulder is to her, she rolls, and nobody is about. `new`: we have never been at Mile's End.
+    pub fn tick(&mut self, dt: f32, calm: bool, seed: u32, new: bool) -> Option<&'static str> {
+        self.wait -= dt;
+        self.calm = if calm { self.calm + dt } else { 0.0 };
+        if self.calm < NOTE_AFTER || self.wait > 0.0 || self.read >= NOTES_EACH {
+            return None;
+        }
+        let n = self.read;
+        (self.read, self.wait) = (n + 1, NOTE_EVERY);
+        // (Two of them belong one behind the other: every journey begins somewhere else, and goes through them in order.)
+        let at = (seed as usize % NOTES.len() + n) % NOTES.len();
+        Some(if new && n == 0 { FIRST_NOTE } else { NOTES[at] })
+    }
+}
+
 /// The title that comes with the first of them.
 pub const TITLE: &str = "lamp_carter";
 pub const DYE: &str = "lamp_oil";
@@ -250,6 +296,28 @@ mod tests {
         assert!(s.settle("d", &end(true, 1.0), 4.0, 6).is_none());
         assert!(s.settle("d", &end(true, 1.0), 700.0, 6).is_none());
         assert!(s.settle("e", &end(true, f32::NAN), f32::NAN, 6).is_none());
+    }
+
+    #[test]
+    fn hobs_notes_come_in_peace_one_at_a_time_and_never_twice() {
+        for seed in 0..40 {
+            let mut notes = Notes::default();
+            let mut got: Vec<(u32, &str)> = Vec::new();
+            for t in 0..6000u32 {
+                // (A foe comes by now and then.)
+                let calm = t % 400 > 60;
+                let text = notes.tick(0.1, calm, seed, seed == 3);
+                assert!(text.is_none() || calm);
+                got.extend(text.map(|x| (t, x)));
+            }
+            assert_eq!(got.len(), NOTES_EACH);
+            assert!(got.windows(2).all(|w| w[1].0 - w[0].0 >= 219));
+            assert_eq!(got[0].1 == FIRST_NOTE, seed == 3);
+            let all: BTreeSet<&str> = got.iter().map(|g| g.1).collect();
+            assert_eq!(all.len(), got.len());
+        }
+        let mut notes = Notes::default();
+        assert!((0..9000).all(|_| notes.tick(0.1, false, 1, true).is_none()));
     }
 
     #[test]

@@ -9,7 +9,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **Everyone needs this version to play together**: games and servers of 0.5.0 to 0.5.2 can't join it, nor it them. Update dedicated servers as well. Your characters and worlds stay.
 - **The Eaves, a seventh region**: the Underways hang, so they hang from something. Go through the Great Balance's far door and up, into a bright, dusty loft over everything, where **light can hold you**: dust gathers into ledges where daylight falls, and old lamps wake when you come near. Seven zones, six new foes, five mini-bosses, three rare ones, and the Caretaker.
 - **The story goes on** for whoever has finished the sixth act. There is dust on every lamp in Lanternrest, and somebody is drawing a sheet over the world. Talk to Wick. Two new people, seven main quests and six side quests.
-- **Treasure charts**: scraps of old charts turn up from foes, chests and rubbish; four make a picture of a real place somewhere you have been. Find it, dig, and mind what was buried with it. Friends see the chart you unfold, and everybody at the dig gets a whole share. Tamsin has the first one, once she is home.
+- **Treasure charts**: scraps of old charts turn up from foes, chests and rubbish; four make a picture of a real place somewhere you have been. Find it, dig, and mind what was buried with it. Friends can take a look at the chart you unfold, and everybody at the dig gets a whole share. Tamsin has the first one, once she is home. Read aloud, a chart's picture is described in words.
 - **Borrowed Light**, a fourth Lantern Trial: one stays with the lamp while its light bears the others across.
 - **Daybright**, a new tier of arms and armour, eight relics, two sets of looks, two companions, two furnishings, new things to gather, cook, brew and throw.
 - **Five more deeds**, and new last steps for those that count acts, bosses, places, mini-bosses and fish. What you had finished stays finished.
@@ -23,6 +23,11 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **Helmets, coats and trousers look like their names**: the Riveted Helm is a helm now and no green hood, the Bastion Plate a breastplate and no ragged shirt. Where no picture fitted, the name changed: Feathered Cap, Toadstool Cap, Duskwool Headband, Leafweave Wreath, Ironleaf Wrap, Roamer's Skirt, Banded Kilt, Swiftwind Scarf. What they do stays as it was, and so do looks you have unlocked.
 - **Armour you put on but can't see says why**: a look from the wardrobe lies over it. And a locked look names the gear it comes with.
 - **"You are down" is never covered**: the box of a world event makes room for the seconds you have left.
+- **How strong a place is, before you go**: the world map, the waypoint's list and the quest log say the level of a place's foes, with a "!" in red where they are far above you. Read aloud says it, too.
+- **"On the way there"**: when the quest you follow leads more than eight levels above you, the tracker names one thing that fits now: a quest, a hunt or a place to train. It goes when you turn the tracker off.
+- **What felled you**: under "You fell" you read whose blow it was, and what to do about it as soon as your bestiary knows that blow. It stays until you have had time to read it.
+- **Pell, Bran, Odile and Hask talk to you as you walk by**, and not about the same things all through the story.
+- **Pell's own quests can be had and handed in** also once you have met: the stall always opened the shop at once. There is a mark over Pell now, as over everybody with a quest.
 - **Coins you lose when you fall wait for you**: they were gone as soon as you left the zone, and most falls take you to another one. Now they lie where you fell until you fetch them, also tomorrow, and you get back what you lost.
 - **"Bring me" tasks count what you carry**: the line says so when the things are in your bag already, or in your stash. Recipes name what lies in the stash, too.
 - **Tabs in the dressing room** turn with PgUp / PgDn and LB / RB like everywhere else, and in shops also with a thing picked.
@@ -31,6 +36,11 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **Quests for plants, ore, fish and brass** say which level in the trade the work takes, before you stand in front of it.
 - **Two finished quests for the same person** are handed in one after the other, and each gets its own words. One talk used to close both: Marl never said whose chair the second bowl stood at.
 - **The way up to Farthing** in Upside Row no longer hangs on the very edge of its ledges: you weigh little in the whole width of the light well.
+- **After a side quest** in the Cinderworks, the Slackwater and the Plumbless, whoever gave it has a word about it when you speak to them again.
+- **Nobody strikes you while you talk** to Jory in Rootwound and at the Cinderworks Gate, or to Nell in the Bellows Shaft: their foes stay behind a step.
+- **The gate behind a boss** says who keeps it shut.
+- **The forge's list stays where it is** when you have made something; it slid down a little each time, until the row you were on was gone from the screen.
+- **Recipes say what they make**: hats, companions, furnishings and feasts all claimed to unlock a dye.
 - **The first light over** hangs at Lanternrest's shrine when you are asked to wave at it.
 - **Reviving a friend**: one step too far away, the game says so.
 - **The Bestiary counts only what fell**: a foe standing beside you when an event or a Trial paid out could be entered as beaten.
@@ -64,6 +74,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **Up puts a sign away** again: it closed and opened it with the same press.
 - **The Caretaker's great sheet** is explained by a tip once it has beaten you.
 - **Tides, turning weight, vents and platforms run alike for everybody in a world**, also where a computer's clock is a second or two off.
+- **The first boss is kinder, four later ones last longer**: the Lantern Colossus has about a sixth less health. The Kilnwraith, the Soughmother, the Counterpoise and the Caretaker have a quarter to two fifths more: they fell too soon. How they fight stays as it was.
 
 ## 0.5.2
 

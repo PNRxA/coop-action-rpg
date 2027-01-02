@@ -57,6 +57,14 @@ fn name(k: &ObjKind) -> Option<&str> {
     })
 }
 
+fn called(k: &ObjKind) -> Option<Cow<'_, str>> {
+    let n = name(k)?;
+    Some(match k {
+        ObjKind::Node { .. } => Cow::Owned(format!("the {n}")),
+        _ => Cow::Borrowed(n),
+    })
+}
+
 pub fn number(n: i32) -> String {
     const WORDS: [&str; 21] = [
         "no",
@@ -132,18 +140,82 @@ fn beside<'a>(z: &'a ZoneDef, c: &Chart) -> Option<(Cow<'a, str>, i32, i32)> {
         (left.0..left.1).contains(&(o.0 - frame.0)) && (0..VIEW_H).contains(&(o.1 - frame.1))
     };
     let all = z.objects.iter().filter(|o| seen(o.cell));
-    let called = |k: &'a ObjKind| {
-        let n = name(k)?;
-        Some(match k {
-            ObjKind::Node { .. } => Cow::Owned(format!("the {n}")),
-            _ => Cow::Borrowed(n),
-        })
-    };
     let named = all.filter_map(|o| Some((called(&o.kind)?, at.0 - o.cell.0, at.1 - o.cell.1)));
     named
         // (Right on top of it there is no left or right.)
         .filter(|(_, dx, dy)| *dx != 0 && dx.abs() <= 16 && dy.abs() <= 9)
         .min_by_key(|(_, dx, dy)| dx.abs() + 3 * dy.abs())
+}
+
+/// The picture in a sentence or two, for who has it read to them: how it ends on either side, what stands in it from
+/// left to right, and where a cross or a tear is. Only what anybody sees who looks at it.
+pub fn picture(z: &ZoneDef, c: &Chart) -> String {
+    let (frame, at) = (c.frame(z), c.spot());
+    let left = super::places::left_of(z, at, c.seed, c.grade);
+    let cols = (frame.0 + left.0, frame.0 + left.1 - 1);
+    let rows = frame.1..frame.1 + VIEW_H;
+    let mut things: Vec<(Spot, Cow<str>)> = (z.objects.iter())
+        .filter(|o| (cols.0..=cols.1).contains(&o.cell.0) && rows.contains(&o.cell.1))
+        .filter_map(|o| Some((o.cell, called(&o.kind)?)))
+        .collect();
+    things.sort_by_key(|t| t.0);
+    let solid = |x: i32| rows.clone().filter(|y| z.looks_solid(x, *y)).count() * 3;
+    let walled = |x: i32| solid(x) >= 2 * rows.len();
+    let mut out = match (walled(cols.0), walled(cols.1)) {
+        (true, true) => "The picture: walls on both sides".to_owned(),
+        (true, false) => "The picture: a wall on the left, open on the right".to_owned(),
+        (false, true) => "The picture: open on the left, a wall on the right".to_owned(),
+        (false, false) => "The picture: open on both sides".to_owned(),
+    };
+    if things.is_empty() {
+        out += ", and nothing in it to go by.";
+    } else {
+        out += ". In it, from left to right: ";
+        let mut last: Option<Spot> = None;
+        let said: Vec<String> = (things.iter())
+            .map(|(cell, what)| {
+                // (How far on from the one before, and whether up or down.)
+                let on = last.map_or_else(String::new, |l| {
+                    let (dx, dy) = (cell.0 - l.0, cell.1 - l.1);
+                    match dx {
+                        0 => format!(" {}", and_height(dy).trim_start_matches(", and ")),
+                        _ => format!(" {} on{}", number(dx), and_height(dy).replace(", and", ",")),
+                    }
+                });
+                last = Some(*cell);
+                format!("{what}{on}")
+            })
+            .collect();
+        out += &said.join("; ");
+        out.push('.');
+    }
+    let from = |s: Spot| {
+        let near = (things.iter().filter(|(o, _)| o.0 != s.0))
+            .min_by_key(|(o, _)| (s.0 - o.0).abs() + 3 * (s.1 - o.1).abs());
+        near.map(|(o, what)| {
+            let (dx, dy) = (s.0 - o.0, s.1 - o.1);
+            format!("{} {} of {what}{}", paces(dx), side(dx), and_height(dy))
+        })
+    };
+    let middle = |x: i32| format!("{} from the left edge", paces(x - frame.0 + 1));
+    match c.look(z).cross {
+        Some(x) => {
+            out += &format!(" The cross is {}.", from(x).unwrap_or_else(|| middle(x.0)));
+        }
+        None if left.0 > 0 && c.grade == Grade::Torn => {
+            // (Nothing says how high a tear is.)
+            if let Some((o, what)) = things.first() {
+                out += &format!(" The tear is {} left of {what}.", paces(o.0 - cols.0));
+            }
+        }
+        None if c.grade == Grade::Torn => {
+            if let Some((o, what)) = things.last() {
+                out += &format!(" The tear is {} right of {what}.", paces(cols.1 - o.0));
+            }
+        }
+        None => {}
+    }
+    out
 }
 
 /// How a floor ends: at a wall, or at a drop.
@@ -383,17 +455,52 @@ pub fn lines(z: &ZoneDef, c: &Chart, region: &str) -> Vec<String> {
     }
 }
 
+/// The nearer end of the floor: how far, what, and on which side.
+fn nearest_end(z: &ZoneDef, at: Spot) -> Option<(i32, End, i32)> {
+    [-1, 1]
+        .into_iter()
+        .filter_map(|s| end(z, at, s).map(|(n, e)| (n, e, s)))
+        .min_by_key(|(n, ..)| *n)
+}
+
+/// Whether the words of a chart of `at` with this `seed` lead to one place. (A riddle counts if need be; what lies and
+/// what is torn says how far. Only faded ones may fit two: as many notices, or floors that end after two paces.)
+pub fn tells(z: &ZoneDef, at: Spot, seed: u32, grade: Grade) -> bool {
+    let c = Chart {
+        id: 0,
+        grade,
+        zone: z.id.clone(),
+        x: at.0,
+        y: at.1,
+        seed,
+        leg: 1,
+        of: 1,
+    };
+    grade != Grade::Faded || one_place(z, &c)
+}
+
+/// Whether the words of a faded chart fit no other place in its picture.
+pub(super) fn one_place(z: &ZoneDef, c: &Chart) -> bool {
+    let (frame, at) = (c.frame(z), c.spot());
+    let fits: Box<dyn Fn(Spot) -> bool> = match beside(z, c) {
+        Some((what, dx, dy)) => Box::new(move |s| {
+            let same = |k| called(k).is_some_and(|n| n == what);
+            let from = (s.0 - dx, s.1 - dy);
+            (z.objects.iter()).any(|o| o.cell == from && same(&o.kind))
+        }),
+        None => Box::new(|s| nearest_end(z, s) == nearest_end(z, at)),
+    };
+    let all = standing(z, frame, (0, VIEW_W));
+    all.into_iter().all(|s| same(s, at) || !fits(s))
+}
+
 /// A place with nothing beside it, by where its floor ends.
 fn by_the_ends(z: &ZoneDef, at: Spot) -> String {
     let what = |e: End| match e {
         End::Wall => "wall",
         End::Drop => "edge",
     };
-    let best = [-1, 1]
-        .into_iter()
-        .filter_map(|s| end(z, at, s).map(|(n, e)| (n, e, s)))
-        .min_by_key(|(n, ..)| *n);
-    match best {
+    match nearest_end(z, at) {
         Some((n, e, s)) => format!(
             "Beside it: \"{} from the {} on the {}.\"",
             capital(&paces(n)),

@@ -7,7 +7,7 @@ its names, rules and numbers; what was measured stands at the end.
 
 The lamp at **Mile's End** was due its oil on a Tuesday, nineteen years ago. **Hob Tallow**, carter (Cinderworks Gate, from region 3 on), is late. The
 road there is dead: no lamp on it has burned since, and the dark has moved in. So the oil goes as it always did: on **Patience**, a hand cart
-with a lamp as tall as a door. ("That's her name. She hasn't any.") Where her light falls one can stand. Elsewhere not for long.
+with a lamp as tall as a door. ("That's her name. She hasn't any.") Tallow is no family: every carter on the Mile takes the name, after Nan, the first lamp there was ([EAVES.md](EAVES.md)). Where her light falls one can stand. Elsewhere not for long.
 
 10 to 15 minutes, one player or any number, different every time. Nobody is given a part: things lie about that want doing, and whoever is next to one does it.
 
@@ -62,7 +62,8 @@ drops what they carried where they stood. Somebody who falls costs the lamp some
 ## Seen, heard, eased
 
 A foe that strikes comes forward out of the dark as it winds up, with its mark and the line of its attack; shots fly over the dark. Under 25 % the oil's bar turns to the colour of a warning and a low
-tone is heard, wherever one is, again every nine seconds. The quest tracker steps aside for the journey. Of the [assist options](GAMEPLAY.md#assist-options) *Time to react* lengthens your own wick, *Hazards*
+tone is heard, wherever one is, again every nine seconds. The quest tracker steps aside for the journey. Whoever has only pushed for a while, with no foe about and the lamp not low, reads one of Hob's notes, tied to the
+handle: at most six on a journey, none twice (`NOTES` in `logic/haul.rs`). Each player reads their own. Of the [assist options](GAMEPLAY.md#assist-options) *Time to react* lengthens your own wick, *Hazards*
 eases what the dark takes, and for somebody alone *Foes' wind-ups* makes her oil last as much longer, as with the foes only until a second player is there.
 
 ## How it goes wrong

@@ -171,6 +171,7 @@ impl Game {
                 };
                 let mut out = vec![(c.name(), theme::rarity_color(c.grade.rarity()))];
                 out.extend(Self::chart_lines(s, c).into_iter().map(norm));
+                out.extend(Self::chart_in_words(s, c).map(dim));
                 if let Some(name) = whose {
                     out.push(dim(format!(
                         "{name}'s chart. You can look for the place and dig; {name} has to be there when it opens."

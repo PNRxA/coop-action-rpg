@@ -42,7 +42,7 @@ impl Clip {
             Clip::UpTo(h) => f.min(h),
             Clip::From(s) => s + f,
             Clip::NotBefore(s) => f.max(s),
-            Clip::Into(s) if f > last => s + (f - s) % (last.saturating_sub(s) + 1),
+            Clip::Into(s) if f > last => s + f.saturating_sub(s) % (last.saturating_sub(s) + 1),
             Clip::Into(_) => f,
             Clip::Loop(lo, hi) => lo + f % (hi.saturating_sub(lo) + 1),
         }
@@ -234,6 +234,36 @@ mod tests {
     use super::*;
     use crate::math::V2;
     use crate::sheet::{SheetManifest, parse_manifest};
+
+    /// A row may be shorter than the part that is to go round.
+    #[test]
+    fn no_clip_shows_a_picture_its_row_has_not() {
+        let clips = (0..5).flat_map(|n| {
+            use Clip::*;
+            [
+                Row,
+                Hold(n),
+                UpTo(n),
+                From(n),
+                NotBefore(n),
+                Into(n),
+                Loop(n, 3),
+            ]
+        });
+        for (clip, frames) in clips.flat_map(|c| (1..7).map(move |f| (c, f))) {
+            for looping in [false, true] {
+                let a = SheetAnim {
+                    frames,
+                    looping,
+                    fps: 10.0,
+                    ..sheets()["shellgrub"].animations["idle"].clone()
+                };
+                for t in 0..40 {
+                    assert!(clip.frame(&a, t as f32 * 0.1 + 0.05) < frames, "{clip:?}");
+                }
+            }
+        }
+    }
 
     fn sheets() -> SheetManifest {
         let json = include_str!("../../../../godot/assets/enemies/enemies.json");

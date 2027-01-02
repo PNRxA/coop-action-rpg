@@ -2754,8 +2754,8 @@ impl Game {
                         }));
                     } else if let Some(d) = r.out.item {
                         out.extend(self.item_lines(&Item::new(d, 1)).into_iter().skip(1));
-                    } else {
-                        out.push(dim("Unlocks a dye for all your characters.".into()));
+                    } else if let Some(what) = r.out.unlocks() {
+                        out.push(dim(what.into()));
                     }
                     out.push((
                         crate::nodes::game::prof_station::requirement_text(r),
@@ -3663,6 +3663,12 @@ impl Game {
         st.focus = target;
         if let Some(w) = st.widgets.get_mut(&target) {
             w.call_deferred("grab_focus", &[]);
+        }
+        // (The list follows the focus before it has its height, and came to rest further down each time.)
+        if let Some(s) = &mut st.scroll
+            && st.scrolled > 0
+        {
+            s.call_deferred("set_v_scroll", &[st.scrolled.to_variant()]);
         }
         let lines = if st.sel.is_some() {
             details

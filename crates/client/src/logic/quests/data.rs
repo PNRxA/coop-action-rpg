@@ -184,6 +184,33 @@ pub struct DialogueRule {
     pub start: String,
 }
 
+/// Something said in passing: plain text, or `{"say": ..., "when": ...}` for a while of the story.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(from = "BarkForm")]
+pub struct Bark {
+    pub say: String,
+    pub when: Option<Cond>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum BarkForm {
+    Plain(String),
+    While { say: String, when: Cond },
+}
+
+impl From<BarkForm> for Bark {
+    fn from(f: BarkForm) -> Self {
+        match f {
+            BarkForm::Plain(say) => Self { say, when: None },
+            BarkForm::While { say, when } => Self {
+                say,
+                when: Some(when),
+            },
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct NpcDef {
     pub id: String,
@@ -217,7 +244,7 @@ pub struct NpcDef {
     pub dialogue: Vec<DialogueRule>,
     /// Short lines said over their head when the player walks by (random, rate limited).
     #[serde(default)]
-    pub barks: Vec<String>,
+    pub barks: Vec<Bark>,
     /// Sheet key of furniture drawn beside the NPC in the hub (a rescued NPC's corner).
     #[serde(default)]
     pub stall: Option<String>,

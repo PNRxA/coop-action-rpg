@@ -1,6 +1,8 @@
 //! Where a quest sends the player: whom it names stands in some zone, as this character's story has
 //! it, and the foes it asks for live somewhere.
 
+use std::collections::BTreeSet;
+
 use super::data::{DiscoverWhat, NpcDef, ObjKind, Objective, QuestCatalog};
 use super::state::{QuestSave, QuestWorld};
 use crate::logic::world::WorldDef;
@@ -68,6 +70,7 @@ fn homes(
     q: &QuestSave,
     w: &dyn QuestWorld,
     world: &WorldDef,
+    been: &dyn Fn(&str) -> bool,
     o: &Objective,
 ) -> Vec<String> {
     if let Some(z) = o.zone() {
@@ -83,16 +86,41 @@ fn homes(
         }
         _ => return Vec::new(),
     };
-    let been: Vec<String> = all
-        .iter()
-        .filter(|z| w.discovered(DiscoverWhat::Zone, Some(z)) > 0)
-        .cloned()
-        .collect();
-    if been.is_empty() {
+    let known: Vec<String> = all.iter().filter(|z| been(z)).cloned().collect();
+    if known.is_empty() {
         all.into_iter().take(1).collect()
     } else {
-        been
+        known
     }
+}
+
+/// Zones quest `id` leads to now (one not begun: with its first step), what it asks for by the way left out
+/// while there is something to do, like the talk that ends the step. `been`: the zones one has been to.
+pub fn leads_to(
+    cat: &QuestCatalog,
+    q: &QuestSave,
+    w: &dyn QuestWorld,
+    world: &WorldDef,
+    been: &BTreeSet<String>,
+    id: &str,
+) -> Vec<String> {
+    let p = q.active.get(id);
+    let step = (cat.quest(id)).and_then(|d| d.steps.get(p.map_or(0, |p| p.step)));
+    let Some(step) = step else { return Vec::new() };
+    let done = |i: usize| p.and_then(|p| p.counts.get(i).copied()).unwrap_or(0);
+    let open = (step.objectives.iter().enumerate())
+        .filter(|(i, o)| !o.optional && done(*i) < o.count)
+        .map(|(_, o)| o);
+    let busy = open.clone().any(|o| o.npc().is_none());
+    let mut out: Vec<String> = Vec::new();
+    for o in open.filter(|o| !(busy && o.npc().is_some())) {
+        for z in homes(cat, q, w, world, &|z| been.contains(z), o) {
+            if !out.contains(&z) {
+                out.push(z);
+            }
+        }
+    }
+    out
 }
 
 /// Zones the active quests point at (world map markers) with the names of the quests, those of the
@@ -105,11 +133,8 @@ pub fn zone_marks(
     w: &dyn QuestWorld,
     world: &WorldDef,
 ) -> Vec<(String, Vec<String>)> {
-    let followed = q
-        .tracked
-        .clone()
-        .filter(|id| q.active.contains_key(id))
-        .or_else(|| q.pick_tracked(cat));
+    let followed = q.followed(cat);
+    let been = |z: &str| w.discovered(DiscoverWhat::Zone, Some(z)) > 0;
     let mut ids: Vec<&String> = q.active.keys().collect();
     ids.sort_by_key(|id| followed.as_ref() != Some(id));
     let mut out: Vec<(String, Vec<String>)> = Vec::new();
@@ -145,7 +170,7 @@ pub fn zone_marks(
             {
                 continue;
             }
-            for z in homes(cat, q, w, world, o) {
+            for z in homes(cat, q, w, world, &been, o) {
                 let at = out.iter().position(|(have, _)| *have == z);
                 let at = at.unwrap_or_else(|| {
                     out.push((z, Vec::new()));

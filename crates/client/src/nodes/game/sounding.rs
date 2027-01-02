@@ -247,7 +247,9 @@ impl Game {
             let week = week_now();
             let rec = &self.character.sounding;
             let mut opts = vec![("Descend: start a new dive".to_owned(), MenuOpt::SoundStart)];
-            for (label, zone, who) in super::travel::ally_targets_pub(s) {
+            for (label, zone, who) in
+                super::travel::ally_targets_pub(s, self.character.combat_level())
+            {
                 if sd::is_room(&zone) {
                     opts.push((label, MenuOpt::Ally(zone, who)));
                 }

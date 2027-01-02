@@ -675,6 +675,7 @@ impl Game {
         for h in hits {
             s.local.hears(me, &GameEvent::Hit(h));
         }
+        self.charts_zone_goes_on(s);
         self.zone_settles(s);
     }
 

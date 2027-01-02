@@ -218,6 +218,14 @@ impl Game {
         let Some((_, p)) = r.piece_at(x) else {
             return;
         };
+        // (Hob's first note, a second after it came up.)
+        let reads = s.haul.note.as_ref().is_some_and(|(_, t)| *t < 3.5);
+        if reads && !s.haul.bot.struck.iter().any(|k| k == "note") {
+            s.haul.bot.struck.push("note".into());
+            s.haul.bot.due = Some((format!("{dir}/note.png"), 8));
+            server.set_render_loop_enabled(true);
+            return;
+        }
         // (And each kind of foe once as it winds up out in the dark.)
         let strikes = s.enemies.values().find_map(|e| {
             let e = e.bind();

@@ -125,7 +125,7 @@ pub const HINTS: &[Hint] = &[
         "chart_friend",
         "Growing",
         "A friend's chart",
-        "You see what a friend unfolds. Look for the place together: everybody at the dig gets a whole share, and nobody can empty it for you.",
+        "A friend holds up a chart. Take it in hand under Charts ({inventory}) and look together: everybody at the dig gets a whole share.",
         true,
     ),
     h(
