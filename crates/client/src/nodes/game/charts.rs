@@ -99,6 +99,8 @@ pub(super) struct ChartSession {
     theirs: BTreeMap<u32, (f32, bool)>,
     caches: Vec<Cache>,
     lock: f32,
+    /// Out of the way of a fight.
+    aside: bool,
     /// How often we have dug somewhere.
     pub probes: u32,
     images: Images,
@@ -132,6 +134,7 @@ impl ChartSession {
             theirs: BTreeMap::new(),
             caches: Vec::new(),
             lock: 0.0,
+            aside: false,
             probes: 0,
             images: Images::default(),
             pictures: BTreeMap::new(),
@@ -152,9 +155,9 @@ impl ChartSession {
         self.hud.set_covered(on);
     }
 
-    /// The picture is on the screen, where the quest tracker would be.
-    pub fn on_screen(&self) -> bool {
-        self.hud.on_screen()
+    /// It has the place of the quest tracker: on the screen, or out of the way of a fight for the moment.
+    pub fn holds_place(&self) -> bool {
+        self.hud.on_screen() || self.aside
     }
 
     pub fn in_hand(&self) -> bool {
@@ -399,6 +402,7 @@ impl Game {
 
     pub(super) fn charts_candidates(&self, s: &Session, feet: V2, out: &mut Vec<Candidate>) {
         if s.charts.hand.is_some()
+            && !s.charts.aside
             && s.charts.lock <= 0.0
             && s.charts.waiting.is_none()
             && s.player.bind().on_floor()
@@ -961,6 +965,11 @@ impl Game {
 
     fn chart_hud_tick(&mut self, s: &mut Session) {
         let hidden = s.quests.hud.is_suppressed() || s.quests.dialogue_open();
+        // (Folded for as long as a fight goes on and a few seconds after it, with its spade.)
+        s.charts.aside = s.charts.hand.is_some()
+            && crate::logic::party::in_fight(s.enc.boss_active, s.time - s.combat.last_fight_t);
+        let aside = s.charts.aside;
+        s.charts.hud.set_aside(aside);
         let view = (!hidden)
             .then(|| self.chart_in_hand(s))
             .flatten()

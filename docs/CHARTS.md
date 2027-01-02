@@ -15,7 +15,7 @@ words, `loot` and `gifts` what lies there, `mod` the chart itself and the save),
 - **Scraps** turn up from then on: foes (1.2 %, elites 6 %, bosses 15 %), chests (30 %), and heaps of rubbish (Scrounging, 5 %).
   Any four make a chart: *Use* them in the bag, or piece them together on the **Charts** page (character menu, bottom row).
 - **In hand**: a chart you unfold hangs under the player frame, in place of the quest tracker, until you fold it up (at its own size
-  whatever the UI scale; where there is no room for a long riddle, with large text or a larger UI scale, its words are on the Charts page alone). Up, where
+  whatever the UI scale; in a fight it steps aside with its spade, and is back after five calm seconds; where there is no room for a long riddle, with large text or a larger UI scale, its words are on the Charts page alone). Up, where
   nothing else answers it, puts a spade into the ground where you stand. Wrong place: *only packed earth*; within five
   paces: *it sounds hollow here*. Within a pace and a half of the place it is the strike check of the professions.
 - Then it lies open, or something was buried with it.
