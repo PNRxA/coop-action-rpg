@@ -264,7 +264,8 @@ impl Game {
             "skill_point" => u32::MAX - self.character.skills.unspent_total(),
             "companion_met" => s.companions.pets,
             "chart_scrap" => self.character.charts.done + u32::from(s.charts.in_hand()),
-            "chart_hand" | "chart_friend" => s.charts.probes,
+            "chart_hand" => s.charts.probes,
+            "chart_friend" => any(&[s.charts.in_hand()]),
             "relic_slot" => self.character.kit.relics.len() as u32,
             "profession_node" => any(&[s.prof.busy()]),
             // A quiver or so: long enough to read the card between shots.

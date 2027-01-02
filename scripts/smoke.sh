@@ -1219,6 +1219,7 @@ stage_charts-coop() {
   local B=$!
   wait "$A" "$B"
   grep -q "\[chart\] Ada#[0-9]* shows" "$D/b.log" || fail "Bryn did not see Ada's chart"
+  grep -q "^\[chart\] unfolded .* (Of(" "$D/b.log" || fail "Ada's chart opened by itself, or Bryn could not take it out"
   grep -q "\[chart\] share of .* ours=true" "$D/a.log" || fail "the owner had no share"
   grep -q "\[chart\] share of .* ours=false" "$D/b.log" || fail "the friend had no share"
   for l in a b; do
@@ -1247,6 +1248,8 @@ stage_charts-late() {
   grep -q "^\[chart\] got .* leg 2/2" "$D/a.log" || fail "the hunt did not go on"
   grep -q "^\[chart\] Ada#[0-9]* shows $id" "$D/b.log" || fail "Bryn did not see the first chart"
   grep "^\[chart\]" "$D/b.log" | grep -qv "shows $id" || fail "Bryn did not see the second chart"
+  # (Nothing opens by itself over the quest tracker of somebody who hasn't asked for it.)
+  ! grep -qE "^\[chart\] (drew|unfolded)" "$D/b.log" || fail "a friend's chart is in Bryn's hand unasked"
   grep -q "^\[chart\] $id lies open" "$D/b.log" || fail "the cache is not open to who comes late"
   no_errors "$D/a.log" && no_errors "$D/b.log" || fail "errors"
   ! grep -iE "panick|refused" "$D/server.log" || fail "errors on the server"

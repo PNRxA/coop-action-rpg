@@ -284,7 +284,9 @@ impl Game {
     /// Takes a chart of ours in hand, or folds it up.
     pub(super) fn chart_toggle(&mut self, s: &mut Session, id: u32) -> String {
         if s.charts.is_unfolded(id) {
-            s.charts.hand = None;
+            if let Some((Whose::Of(p), _)) = s.charts.hand.take() {
+                s.charts.friends.look(p, false);
+            }
             audio::play(ev::INVENTORY_CLOSE);
             return "Folded it up".to_owned();
         }
@@ -297,7 +299,11 @@ impl Game {
         s.charts.hand = Some((whose, id));
         audio::play(ev::INVENTORY_OPEN);
         godot_print!("[chart] unfolded {id:x} ({whose:?})");
-        "Unfolded. It stays in view; your friends see it too".to_owned()
+        if let Whose::Of(p) = whose {
+            s.charts.friends.look(p, true);
+            return "Unfolded. It stays in view, and so will their next ones".to_owned();
+        }
+        "Unfolded. It stays in view; your friends can look at it too".to_owned()
     }
 
     /// Pieces a chart together from scraps.
@@ -363,7 +369,8 @@ impl Game {
     pub(super) fn charts_hints(&self, s: &Session) -> Vec<&'static str> {
         match s.charts.hand {
             Some((Whose::Ours, _)) => vec!["chart_hand"],
-            Some((Whose::Of(_), _)) => vec!["chart_friend"],
+            Some((Whose::Of(_), _)) => Vec::new(),
+            None if s.charts.friends.all().next().is_some() => vec!["chart_friend"],
             None if self.character.bag.count_of(SCRAP) > 0 => vec!["chart_scrap"],
             None => Vec::new(),
         }
@@ -516,16 +523,20 @@ impl Game {
         if self.chart_of_ours(c.id).is_some() {
             return;
         }
-        s.rpg.hud.push(
-            &format!("{name} unfolds a chart: {}", c.name()),
-            theme::COL_ACCENT,
-        );
+        s.rpg
+            .hud
+            .push(&format!("{name} holds up a chart"), theme::dim());
         let id = c.id;
         let paid = self.character.charts.was_paid(id);
         s.charts.friends.show(from, name, c);
-        // (Or it was another's, who has given it to them.)
-        let old = (s.charts.hand).is_some_and(|h| h.0 == Whose::Of(from) || h.1 == id);
-        if (s.charts.hand.is_none() || old) && !paid {
+        // (We look at it already, and it was another's, who has given it to them.)
+        let same = s.charts.hand.is_some_and(|h| h.1 == id);
+        if same {
+            s.charts.friends.look(from, true);
+        }
+        // Only our own opens by itself, and that of whoever we look with.
+        let free = (s.charts.hand).is_none_or(|h| h.0 == Whose::Of(from));
+        if same || free && !paid && s.charts.friends.looks_with(from) {
             s.charts.hand = Some((Whose::Of(from), id));
             audio::play(ev::INVENTORY_OPEN);
         }
@@ -1056,6 +1067,11 @@ impl Game {
             return;
         }
         let Some((_, c)) = self.chart_in_hand(s) else {
+            // (A friend's has to be taken out first.)
+            let theirs = s.charts.friends.all().next().map(|f| f.1.id);
+            if let Some(id) = theirs {
+                self.chart_toggle(s, id);
+            }
             return;
         };
         if c.zone != s.zone.zone_id {

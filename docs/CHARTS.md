@@ -81,8 +81,10 @@ The same zone, tile and seed give the same pixels. Without a renderer (headless)
 
 ## Together
 
-- Whoever unfolds a chart shows it to everybody in the world, wherever they are; who comes later is shown it too. It is in
-  their hands as if it were theirs: picture, words, spade.
+- Whoever unfolds a chart holds it up for everybody in the world, wherever they are; who comes later is shown it too. For them it
+  stays folded: one line in the feed, and the quest tracker stays. On the Charts page (character menu) they take it in hand, and
+  then have it as if it were theirs: picture, words, spade. From then on the next charts of the same owner open by themselves,
+  until one is folded up or either leaves (`logic/charts/friends.rs`). A share of the cache needs no chart in hand.
 - Anybody can dig. The owner has to be in the zone when the place is hit.
 - **Everybody has a whole share of their own**: the same rolls, the same chances, whoever's chart it is. The cache waits
   five minutes for whoever is still on the way, and nobody can take anything from it that is somebody else's.
@@ -94,7 +96,7 @@ The same zone, tile and seed give the same pixels. Without a renderer (headless)
 The zone sends them (`zone_sim/dig.rs`): of its own kinds, of its level, at the sides of the hole, one more for every second player. Those
 that can't fight by themselves wherever they are set down stay away (turrets, ceiling hangers, burrowers, menders...). Two hunts of
 three have them; the last place of a longer hunt always. None under planks, and none in a zone without foes. Once they are down the cache is
-open. Guards nobody beats go back after four minutes, and one digs again. They give XP and loot as foes do.
+open. While the guards of four digs are up in a zone, a fifth dig has none. Guards nobody beats go back after four minutes, and one digs again. They give XP and loot as foes do.
 
 ### On the wire
 
