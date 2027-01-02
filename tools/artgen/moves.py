@@ -16,6 +16,8 @@ must exist. BACK: side rows that come from below (the arc is drawn upside down).
 Times are the simulation's (`logic/movement.rs`): a blow is live from the press for ACTIVE s, so its
 striking frame has to show by STRIKE_BY; whatever comes after SWING s is only seen standing still.
 
+The swing's effect begins with the striking frame, never before: weapon, body and smear are one movement.
+
 Files: `characters/moves/<class>.pack`, all layers' variants for one class: `LBMOVES1`, the
 length of a JSON index (u32, little endian), the index `{"rows": n, "files": {stem: [offset, length]}}`
 (offsets from the end of the index) and the PNGs, each 6 cells wide like the base sheets. A weapon's
@@ -72,6 +74,23 @@ def frames(cls):
         yield i // rig.COLS, i % rig.COLS, name, rig.build(p)
 
 
+# Classes that thrust: their effect is a line out of the hand, not an arc about the body.
+THRUSTS = ("spear", "dagger")
+
+
+def effect(cls, row, pose, back):
+    """How the swing's effect hangs on the striking pose. `lead`: how much of it has happened by then (an arc
+    that ends low is full once the weapon is below the level, else it has got as far as the level); `off`: how
+    far beside its usual line a thrust is."""
+    out, sk, row = {}, rig.build(pose), row.removeprefix("air_")
+    if cls in THRUSTS:
+        dx, dy = round(sk.hand_f[0] - 24.5), round(sk.hand_f[1] - 28.5)
+        out["off"] = [dx, 0] if row in ("up", "down") else [0, dy]
+    elif row not in ("up", "down") and (sk.weapon_dir > 91 if back else sk.weapon_dir < 89):
+        out["lead"] = round(1 / 18, 4)                                        # one picture of `vfx/slash_*`
+    return out
+
+
 def manifest():
     """The `moves` entry of anim.json."""
     import moves_poses
@@ -80,6 +99,7 @@ def manifest():
         at = {n: i for i, n in enumerate(cells)}
         out[cls] = {"rows": height(cls), "moves": {
             n: {"strike": strike, "cells": [at[c] for c, _ in fr], "secs": [s for _, s in fr],
+                **effect(cls, n, cells[fr[strike][0]], n.removeprefix("air_") in moves_poses.BACK.get(cls, ())),
                 **({"back": True} if n.removeprefix("air_") in moves_poses.BACK.get(cls, ()) else {})}
             for n, (strike, fr) in rows.items()}}
     return out

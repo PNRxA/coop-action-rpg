@@ -12,7 +12,7 @@ use super::{gv, rect_points};
 use crate::logic::coop::weapon_from_id;
 use crate::logic::interp::InterpBuffer;
 use crate::logic::math::V2;
-use crate::logic::moves::{ComboGuess, Swing, is_attack};
+use crate::logic::moves::{ComboGuess, Trail, is_attack};
 use crate::logic::nameplates::{Placed, Plate, ROW_H};
 
 #[derive(GodotClass)]
@@ -54,6 +54,8 @@ pub struct RemotePlayer {
     title_w: f32,
     /// Which swing of a combo each of their attacks is (`logic/moves.rs`).
     combo: ComboGuess,
+    /// Their last swing's effect, until the puppet strikes: direction, weapon byte, since when.
+    arc: Option<([i8; 2], u8, f64)>,
     /// Time of the last `update`.
     clock: f64,
 }
@@ -310,10 +312,27 @@ impl RemotePlayer {
         self.freeze_t = self.freeze_t.max(secs);
     }
 
-    /// They swung (`AttackStarted`; `weapon` is its class byte): returns which swing it is.
-    pub fn swung(&mut self, weapon: u8) -> Swing {
+    /// They swung (`AttackStarted`; `weapon` is its class byte). Returns whether the effect is to be
+    /// drawn now: with moves of their own it waits for the blow ([`Self::take_arc`]).
+    pub fn swung(&mut self, dir: [i8; 2], weapon: u8) -> bool {
         let class = weapon_from_id(weapon & 0x7f);
-        (self.combo).swung(self.clock, class, weapon & 0x80 != 0)
+        (self.combo).swung(self.clock, class, weapon & 0x80 != 0);
+        let waits = self.rig.as_ref().is_some_and(|r| r.bind().has_moves());
+        self.arc = waits.then_some((dir, weapon, self.clock));
+        !waits
+    }
+
+    /// The effect of a swing whose blow the puppet shows now: direction, weapon byte.
+    pub fn take_arc(&mut self) -> Option<([i8; 2], u8, Trail)> {
+        let (dir, weapon, since) = self.arc?;
+        // (A swing that never showed: they were hurt, or its state was lost.)
+        if self.clock > since + 0.3 {
+            self.arc = None;
+            return None;
+        }
+        let trail = self.rig.as_mut()?.bind_mut().take_trail()?;
+        self.arc = None;
+        Some((dir, weapon, trail))
     }
 
     /// Placed and shown.

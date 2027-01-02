@@ -1746,6 +1746,7 @@ impl Game {
         for r in s.remotes.values_mut() {
             r.bind_mut().update(now, dt);
         }
+        self.combat_friends_arcs(s);
         self.ranged_remote_whirl(s);
         if let Some((_, secs)) = self.opts.block_after.take_if(|b| s.time >= b.0) {
             godot_print!("[game] test hook: standing still for {secs} s");

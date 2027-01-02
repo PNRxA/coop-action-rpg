@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use crate::logic::coop::weapon_from_id;
-use crate::logic::moves::Swing;
+use crate::logic::moves::Trail;
 use crate::logic::stats::WeaponClass;
 use crate::logic::vfx::{SheetDef, parse_manifest};
 use godot::classes::cpu_particles_2d::Parameter;
@@ -19,7 +19,6 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
-use super::appearance_rig::from_below;
 use super::display::part;
 use super::gv;
 use crate::logic::feel::{damage_number_rise, damage_text};
@@ -363,7 +362,12 @@ struct Transient {
     age: f32,
     life: f32,
     motion: Motion,
+    /// A swing's effect goes along with whoever swings: who, and where from their feet.
+    hangs: Option<(u32, V2)>,
 }
+
+/// How long it does: as long as the blow is live.
+const HANGS: f32 = 0.12;
 
 #[derive(GodotClass)]
 #[class(base = Node2D, init)]
@@ -479,6 +483,7 @@ impl FxLayer {
             age: 0.0,
             life,
             motion,
+            hangs: None,
         });
     }
 
@@ -522,11 +527,33 @@ impl FxLayer {
         true
     }
 
+    /// `who` stands at `feet` now: the effect of their running blow goes along.
+    pub fn follow(&mut self, who: u32, feet: V2) {
+        for t in &mut self.items {
+            if let Some((w, off)) = t.hangs
+                && w == who
+                && t.age < HANGS
+                && t.node.is_instance_valid()
+            {
+                t.node.set_position(gv(feet + off).round());
+            }
+        }
+    }
+
     /// Slash arc for a swing in direction `dir` (x, y in -1..=1) from a character at `feet`.
     /// `weapon` is the class byte of `AttackStarted` (top bit: a charged heavy swing): every
     /// class has its own arc, as long as its hitbox.
-    /// `swing`: a class with moves of its own cuts upwards every other time.
-    pub fn slash(&mut self, feet: V2, dir: [i8; 2], weapon: u8, swing: Swing, tint: Color) {
+    /// `trail`: how it hangs on the picture of a class with moves of its own. `who` swings:
+    /// [`Self::follow`] keeps it with them.
+    pub fn slash(
+        &mut self,
+        who: u32,
+        feet: V2,
+        dir: [i8; 2],
+        weapon: u8,
+        trail: Trail,
+        tint: Color,
+    ) {
         let (name, center, angle) = match dir {
             [_, -1] => (
                 "slash_up",
@@ -564,16 +591,22 @@ impl FxLayer {
             Some(class) => (slash_sheet(class), row),
             None => ("slash_arc", row.trim_end_matches("_heavy")),
         };
-        let below = dir[1] == 0 && class.is_some_and(|c| from_below(c, swing));
+        let below = dir[1] == 0 && trail.back;
         // (Upside down about the middle of the blow, which is 2 px above the chest.)
-        let at = if below {
-            chest - V2::new(0.0, 4.0)
-        } else {
-            chest
-        };
+        let up = if below { 4.0 } else { 0.0 };
+        let at = chest + V2::new(trail.off[0] * flip, trail.off[1] - up);
         if self.try_sheet(name, sheet, row, at, flip, tint) {
-            if below && let Some(t) = self.items.last_mut() {
-                t.node.set_scale(Vector2::new(flip, -1.0));
+            if let Some(t) = self.items.last_mut() {
+                if below {
+                    t.node.set_scale(Vector2::new(flip, -1.0));
+                }
+                t.hangs = Some((who, at - feet));
+                t.age = trail.lead;
+                if let (Motion::Sheet { base, fps, .. }, Ok(mut s)) =
+                    (&t.motion, t.node.clone().try_cast::<Sprite2D>())
+                {
+                    s.set_frame(*base + (t.age * *fps + 0.01) as i32);
+                }
             }
             return;
         }

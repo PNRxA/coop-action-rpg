@@ -27,6 +27,7 @@ use crate::logic::feel::HitStop;
 use crate::logic::magic;
 use crate::logic::math::{Rect, V2};
 use crate::logic::movement::{AttackDir, MoveInput};
+use crate::logic::moves::Trail;
 use crate::logic::own_hits::OwnHits;
 use crate::logic::tuning::{TUNING_PATH, Tuning};
 use crate::nodes::audio;
@@ -118,6 +119,8 @@ pub(super) struct Combat {
     heartbeat_t: f32,
     wall_dust_t: f32,
     clank_swing: u32,
+    /// Our last swing's effect until the weapon strikes in the picture: direction, weapon byte.
+    arc: Option<([i8; 2], u8)>,
     interact_held: bool,
     /// Settings -> revive toggle: a tap latched "reviving" on.
     revive_latch: bool,
@@ -187,6 +190,7 @@ impl Combat {
             heartbeat_t: 0.0,
             wall_dust_t: 0.0,
             clank_swing: u32::MAX,
+            arc: None,
             interact_held: false,
             revive_latch: false,
             rewarded: std::collections::HashMap::new(),
@@ -344,7 +348,6 @@ impl Game {
                     .and_then(|d| d.weapon_class()),
             );
             let d = dir_vec(dir, facing);
-            let swing = s.player.bind().swing_shown();
             // Heavy (charged) swings are flagged in the weapon byte's top bit.
             let weapon = if out.events.heavy {
                 weapon | 0x80
@@ -360,13 +363,23 @@ impl Game {
                 audio::play(ev::DASH);
             }
             audio::play(ev::SWING);
-            s.combat.fx.bind_mut().slash(
-                feet,
-                d,
-                weapon,
-                swing,
-                Color::from_rgba8(255, 255, 255, 230),
-            );
+            s.combat.arc = Some((d, weapon));
+        }
+        // The effect comes with the blow in the picture, never before the weapon.
+        let me = s.me().0;
+        s.combat.fx.bind_mut().follow(me, feet);
+        if let Some((d, weapon)) = s.combat.arc {
+            let trail = if s.player.bind().has_moves() {
+                s.player.bind_mut().take_trail()
+            } else {
+                Some(Trail::default())
+            };
+            if let Some(trail) = trail {
+                s.combat.arc = None;
+                let tint = Color::from_rgba8(255, 255, 255, 230);
+                let mut fx = s.combat.fx.bind_mut();
+                fx.slash(me, feet, d, weapon, trail, tint);
+            }
         }
         if out.events.charged {
             audio::play(ev::UI_MOVE);
@@ -1662,6 +1675,39 @@ impl Game {
         s.enc.free();
     }
 
+    fn friend_slash(
+        s: &mut Session,
+        who: PlayerId,
+        feet: V2,
+        dir: [i8; 2],
+        weapon: u8,
+        trail: Trail,
+    ) {
+        let tint = if weapon & 0x80 != 0 {
+            Color::from_rgba8(255, 215, 130, 230)
+        } else {
+            Color::from_rgba8(190, 225, 255, 200)
+        };
+        let mut fx = s.combat.fx.bind_mut();
+        fx.slash(who.0, feet, dir, weapon, trail, tint);
+    }
+
+    /// The effects of friends' swings: each with the blow its puppet shows, and along with it.
+    pub(super) fn combat_friends_arcs(&mut self, s: &mut Session) {
+        let mut due = Vec::new();
+        for (id, r) in &mut s.remotes {
+            let mut r = r.bind_mut();
+            let feet = r.feet();
+            s.combat.fx.bind_mut().follow(id.0, feet);
+            if let Some((dir, weapon, trail)) = r.take_arc() {
+                due.push((*id, feet, dir, weapon, trail));
+            }
+        }
+        for (id, feet, dir, weapon, trail) in due {
+            Self::friend_slash(s, id, feet, dir, weapon, trail);
+        }
+    }
+
     /// New combat events from other players.
     pub(super) fn handle_combat_event(
         &mut self,
@@ -1674,14 +1720,11 @@ impl Game {
             GameEvent::AttackStarted { dir, weapon } => {
                 if let Some(r) = s.remotes.get_mut(&from) {
                     let feet = r.bind().feet();
-                    let swing = r.bind_mut().swung(weapon);
+                    let now = r.bind_mut().swung(dir, weapon);
                     audio::play_at(ev::SWING, feet);
-                    let tint = if weapon & 0x80 != 0 {
-                        Color::from_rgba8(255, 215, 130, 230)
-                    } else {
-                        Color::from_rgba8(190, 225, 255, 200)
-                    };
-                    s.combat.fx.bind_mut().slash(feet, dir, weapon, swing, tint);
+                    if now {
+                        Self::friend_slash(s, from, feet, dir, weapon, Trail::default());
+                    }
                 }
             }
             GameEvent::AbilityCast { .. }

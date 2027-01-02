@@ -14,7 +14,7 @@ use super::fx::{flash_material, inherit_material, set_flash};
 use super::{gv, layers, lv};
 use crate::logic::math::{Rect, V2};
 use crate::logic::movement::{AttackDir, Contacts, Controller, MoveInput, StepEvents};
-use crate::logic::moves::Swing;
+use crate::logic::moves::{Swing, Trail};
 use crate::logic::stats::CombatProfile;
 
 pub const HURTBOX: V2 = V2::new(10.0, 26.0);
@@ -164,6 +164,15 @@ impl PlayerAvatar {
     pub fn swing_shown(&self) -> Swing {
         let c = &self.controller;
         Swing::new(c.combo_step(), c.params.combo_len, c.swing_heavy())
+    }
+
+    /// The effect of a swing waits for the blow in the picture (`AppearanceRig::take_trail`).
+    pub fn has_moves(&self) -> bool {
+        self.rig.as_ref().is_some_and(|r| r.bind().has_moves())
+    }
+
+    pub fn take_trail(&mut self) -> Option<Trail> {
+        self.rig.as_mut()?.bind_mut().take_trail()
     }
 
     pub fn set_photo(&mut self, posed: Option<super::appearance_rig::Posed>) {

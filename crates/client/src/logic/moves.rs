@@ -25,9 +25,31 @@ pub struct Move {
     /// A side blow that comes from below: its arc is drawn upside down.
     #[serde(default)]
     pub back: bool,
+    /// The effect begins with the striking frame; this much of it has happened by then.
+    #[serde(default)]
+    pub lead: f32,
+    /// How far beside its usual line a thrust's effect lies (px, facing right).
+    #[serde(default)]
+    pub off: [f32; 2],
+}
+
+/// How the effect of a blow hangs on its picture.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Trail {
+    pub back: bool,
+    pub lead: f32,
+    pub off: [f32; 2],
 }
 
 impl Move {
+    pub fn trail(&self) -> Trail {
+        Trail {
+            back: self.back,
+            lead: self.lead,
+            off: self.off,
+        }
+    }
+
     /// When the striking frame begins.
     pub fn strike_at(&self) -> f32 {
         self.secs.iter().take(self.strike).sum()
@@ -271,6 +293,13 @@ mod tests {
                             let seen = live.iter().filter(|t| mv.cell_at(**t) == strike).count();
                             assert!(seen * 2 > live.len(), "{what}: {seen} of {}", live.len());
                             assert!(mv.length() >= p.attack_time, "{what}");
+                            // The effect is at most one picture in, and near the body's middle.
+                            assert!(mv.lead <= 1.0 / 18.0 + 1e-3, "{what}");
+                            assert!(
+                                mv.off.iter().all(|o| o.abs() <= 8.0),
+                                "{what}: {:?}",
+                                mv.off
+                            );
                             assert!(mv.cells.iter().all(|c| *c < m.rows * 6), "{what}");
                         }
                     }
@@ -327,6 +356,8 @@ mod tests {
             cells: vec![c, c + 1],
             secs: vec![0.05, 0.3],
             back: false,
+            lead: 0.0,
+            off: [0.0; 2],
         };
         let m = ClassMoves {
             rows: 1,

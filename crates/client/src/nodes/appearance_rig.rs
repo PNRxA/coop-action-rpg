@@ -28,7 +28,7 @@ use godot::prelude::*;
 use super::{color, rect_points};
 use crate::logic::compose::{Done, Job, JobLayer, Pixels, Pool, Src, run_job, strip_gdim};
 use crate::logic::cosmetic_catalog::weapon_variant_class;
-use crate::logic::moves::{ClassMoves, Move, PackIndex, Swing, is_attack};
+use crate::logic::moves::{ClassMoves, Move, PackIndex, Swing, Trail, is_attack};
 use crate::logic::paperdoll::{
     AnimSheet, LayerSpec, RenderLayer, placeholder_rects, render_layers, stance_row,
 };
@@ -287,15 +287,6 @@ fn job_src(path: &str) -> Option<Src> {
         }
     }
     godot_image(path).map(Src::Pixels)
-}
-
-/// Whether `class` strikes `swing` from below (its arc is drawn upside down then).
-pub fn from_below(class: WeaponClass, swing: Swing) -> bool {
-    anim_sheet()
-        .moves
-        .get(class_key(class))
-        .and_then(|m| m.pick(AnimState::AttackSide, false, swing))
-        .is_some_and(|m| m.back)
 }
 
 fn pack_path(class: &str) -> String {
@@ -717,6 +708,8 @@ struct Blow {
     t: f32,
     /// Nobody said which swing it is (yet).
     guessed: bool,
+    /// Its effect has been asked for ([`AppearanceRig::take_trail`]).
+    trailed: bool,
 }
 
 #[derive(GodotClass)]
@@ -1018,6 +1011,7 @@ impl AppearanceRig {
                         dir: anim,
                         t: 0.0,
                         guessed: next.is_none(),
+                        trailed: false,
                     });
                 }
             }
@@ -1050,6 +1044,24 @@ impl AppearanceRig {
         if let Some(b) = &mut self.blow {
             b.t = b.t.max(at);
         }
+    }
+
+    /// The look has moves of its own: its swings' effects wait for the blow ([`Self::take_trail`]).
+    pub fn has_moves(&self) -> bool {
+        self.class_moves().is_some()
+    }
+
+    /// Once per swing, as soon as the weapon strikes in the picture: how its effect hangs on it.
+    pub fn take_trail(&mut self) -> Option<Trail> {
+        let m = self.blow_move()?;
+        let (at, trail) = (m.strike_at(), m.trail());
+        let b = self.blow.as_mut()?;
+        // (As `Move::cell_at` counts.)
+        if b.trailed || b.t < at - 1e-3 {
+            return None;
+        }
+        b.trailed = true;
+        Some(trail)
     }
 
     /// The attacks the look carries for its weapon's class.
