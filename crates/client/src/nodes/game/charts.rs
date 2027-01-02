@@ -983,6 +983,8 @@ impl Game {
                 let up = prefs::key_label("move_up");
                 let keys = if s.charts.waiting.as_ref().is_some_and(|w| w.guarded) {
                     "Beat what came up with it".to_owned()
+                } else if s.interact.of(Source::Dig).is_some_and(|i| i > SPADE) {
+                    format!("{up} Open it")
                 } else {
                     format!("{up} dig where you stand")
                 };
