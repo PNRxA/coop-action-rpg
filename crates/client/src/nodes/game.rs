@@ -54,6 +54,9 @@ mod frontend_selftest;
 mod giant;
 mod giant_bot;
 mod giant_pay;
+mod haul;
+mod haul_bot;
+mod haul_pay;
 mod hints;
 mod host_window;
 mod interact;
@@ -206,6 +209,7 @@ struct Session {
     trials: trials::TrialSession,
     /// Old Fathom, the giant at its landing (see `game/giant.rs`).
     giant: giant::GiantSession,
+    haul: haul::HaulSession,
     /// The afterlight before a boss's hall (see `game/afterlight.rs`).
     afterlight: afterlight::AfterlightSession,
     /// Taps in place of holds, running on (`logic::hands`).
@@ -449,6 +453,7 @@ impl INode for Game {
             self.photo_close(&mut s, crate::logic::photo::Why::Ended);
             self.duel_broken(&mut s);
             self.giant_leaves(&mut s);
+            self.haul_leaves(&mut s);
             // (What a mini-boss still holds of ours comes back before we save.)
             self.minis_zone_reset(&mut s);
             self.lodging_session_ends(&mut s);
@@ -897,6 +902,7 @@ fn zone_says(ev: &GameEvent) -> bool {
         | GameEvent::EnemyCue { .. }
         | GameEvent::TrialState(_)
         | GameEvent::GiantState(_)
+        | GameEvent::HaulState(_)
         | GameEvent::WorldEventState { .. } => true,
         GameEvent::ProjectileFired { kind, .. } => kind & FRIENDLY_BIT == 0,
         _ => false,
@@ -1114,6 +1120,7 @@ impl Game {
                 || ui_tour::fake(|f| f.boss.is_some())
                 || s.coop.wev.running_here()
                 || s.trials.running()
+                || s.haul.here()
                 || s.coop.window_on_screen()
                 || s.lodging.captures_input()
                 // (An instrument in hand has the keys, but leaves the screen to them.)
@@ -1126,7 +1133,7 @@ impl Game {
             // (A chart in hand hangs where the tracker does.)
             s.charts
                 .set_covered(covered || menu || s.quests.dialogue_open());
-            s.quests.hud.set_covered(s.charts.on_screen());
+            s.quests.hud.set_covered(s.charts.holds_place());
             s.quests.hud.make_room(s.skills.toasts.bottom());
             let hint_busy = busy
                 || s.trials.results_up()
@@ -1395,6 +1402,7 @@ impl Game {
 
         let coop = coop::CoopSession::new(&mut world_root);
         let giant = giant::GiantSession::new();
+        let haul = haul::HaulSession::new();
         let trials = trials::TrialSession::new(&mut world_root);
         let lodging = lodging::LodgingSession::new(&mut world_root);
         let mut host = self.base().clone().upcast::<Node>();
@@ -1490,6 +1498,7 @@ impl Game {
             },
             trials,
             giant,
+            haul,
             afterlight: Default::default(),
             lodging,
             music,
@@ -1567,6 +1576,7 @@ impl Game {
         self.photo_close(&mut s, crate::logic::photo::Why::Ended);
         self.duel_broken(&mut s);
         self.giant_leaves(&mut s);
+        self.haul_leaves(&mut s);
         if let Some(mut c) = self.captions.take() {
             c.free();
         }
@@ -1679,6 +1689,7 @@ impl Game {
         // Lantern Trials: the lantern's bearer can't attack or dash.
         let input = self.trials_input(s, input);
         let input = self.giant_input(s, input);
+        let input = self.haul_input(s, input);
         let input = Self::minis_input(s, input);
         // Ranged weapons: attack draws and looses, the aim turns the body.
         let input = self.ranged_input(s, input);
@@ -1721,6 +1732,7 @@ impl Game {
         self.sounding_tick(s, dt);
         self.trials_tick(s, dt);
         self.giant_tick(s, dt);
+        self.haul_tick(s, dt);
         self.afterlight_tick(s, dt);
         self.lodging_tick(s, dt);
         self.dev_session_tick(s, dt);
@@ -1985,6 +1997,7 @@ impl Game {
                 GameEvent::Chat { .. }
                     | GameEvent::TrialNotice { .. }
                     | GameEvent::GiantNotice { .. }
+                    | GameEvent::HaulNotice { .. }
                     | GameEvent::DeedDone { .. }
                     | GameEvent::Lodging { to: Some(_), .. }
                     // (Their steps reach us in any zone: one lost on the way through a door
@@ -2210,6 +2223,9 @@ impl Game {
             ev @ (GameEvent::GiantState(_)
             | GameEvent::GiantAct { .. }
             | GameEvent::GiantNotice { .. }) => self.giant_on_event(s, ev),
+            ev @ (GameEvent::HaulState(_)
+            | GameEvent::HaulAct { .. }
+            | GameEvent::HaulNotice { .. }) => self.haul_on_event(s, ev),
             ev @ (GameEvent::ShotLoosed { .. } | GameEvent::ShotEnded { .. }) => {
                 self.ranged_on_event(s, from, ev)
             }

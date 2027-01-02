@@ -131,7 +131,9 @@ pub fn life_travels(
     checkpoint: Option<&(String, [f32; 2])>,
     here: &str,
 ) -> Option<(String, [f32; 2])> {
-    let room = super::trials::is_trial(here) || coop_sim::giant::is_landing(here);
+    let room = super::trials::is_trial(here)
+        || coop_sim::giant::is_landing(here)
+        || coop_sim::haul::is_road(here);
     (ev == LifeEvent::Respawned && !room)
         .then_some(checkpoint)?
         .filter(|(zone, _)| zone != here)

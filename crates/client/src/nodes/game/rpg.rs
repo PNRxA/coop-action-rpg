@@ -344,7 +344,7 @@ impl Game {
     /// Death penalty: lose a share of coins, dropped where you fell (recoverable).
     /// (Not in a world darker than one is ready for, docs/DUSK.md.)
     pub(super) fn on_player_died(&mut self, s: &mut Session) {
-        if s.giant.here() {
+        if s.giant.here() || s.haul.here() {
             self.save_character_soon();
             return;
         }
@@ -592,8 +592,10 @@ impl Game {
                     _ => true,
                 }
         };
-        let left = s.enemies.iter().filter(|(id, e)| keeps(id, e)).count();
-        crate::logic::interact::gate_words(trigger, left)
+        let left: Vec<_> = s.enemies.iter().filter(|(id, e)| keeps(id, e)).collect();
+        let boss = left.iter().map(|(_, e)| e.bind()).find(|e| e.is_boss());
+        let boss = boss.map(|e| e.brain().def.name.clone());
+        crate::logic::interact::gate_words(trigger, left.len(), boss.as_deref())
     }
 
     fn hud_data(&self, s: &Session, prompt: Option<String>) -> HudData {

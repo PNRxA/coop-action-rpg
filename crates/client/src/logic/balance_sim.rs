@@ -267,13 +267,12 @@ use super::balance_model as model;
 
 /// How long a boss may take alone (`boss_seconds`; `buffed`: what the best meal and coating leave of a fight).
 ///
-/// The Soughmother falls short of it: on paper she lasts 96 s, and the pilot beats her quicker than meant
-/// (docs/GAMEPLAY.md, "All six, each piece of gear rolled by itself"). Her health is the owner's to decide;
-/// until then this holds her where she is. Take the exception out when she has more.
+/// The afterlit Soughmother falls short of it, 91 s on paper: the health her living self was given she has not.
+/// Until that is decided this holds her where she is. Take the exception out when she has more.
 fn boss_seconds(key: &str, buffed: f64) -> (f64, f64) {
     let (least, most) = balance().sim.boss_seconds;
-    match model::remembered(key) {
-        "soughmother" => (90.0 * buffed, most),
+    match key {
+        "soughmother_afterlit" => (88.0 * buffed, most),
         _ => (least, most),
     }
 }

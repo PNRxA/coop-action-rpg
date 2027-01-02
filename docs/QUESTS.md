@@ -1,6 +1,6 @@
 # NPCs, dialogue and quests
 
-Lanternrest has people now: seventeen named NPCs, a dialogue box, a quest log and a story
+Lanternrest has people now: eighteen named NPCs, a dialogue box, a quest log and a story
 in seven acts. Everything is data in `godot/data/` (loaded from `res://data/` at startup; the build
 embeds the same files as the fallback):
 
@@ -79,7 +79,9 @@ Corra Windlass (the last warden of the Galewell; stays in the Windbreak Gallery)
 (ferrykeeper; stays on Lantern Quay), Dregs (wreck-diver; found in Wreckers' Row, then on the quay),
 Edda Trice (the last rigger; stays in Riggers' Rest), Farthing (the new spark, they/them; found in Upside Row, then in
 Riggers' Rest, at the end in Lanternrest), Nan Tallow (the first lamp there was; stays on the Landing), Whisk (a hand-brush, it/its, speaks in lists; found in the
-Covered Rooms, then on the Landing, at the Last Shutter to read the note, at the end in Lanternrest).
+Covered Rooms, then on the Landing, at the Last Shutter to read the note, at the end in Lanternrest),
+Hob Tallow (carter; Cinderworks Gate, no quest: he takes one along the Dead Mile,
+[LAMP_CART.md](LAMP_CART.md)).
 Rescued NPCs move into the hub with their furniture (map table, cot and herbs, workbench); after
 the ending Mott moves in too.
 
@@ -147,6 +149,10 @@ is for (what it does in Nan's stairwell from then on), how far the shutter stays
 - Markers over NPCs (shape, not only colour, tells them apart): gold `!` a quest to offer, a
   `?` in a round gold badge a turn-in, a grey hourglass someone a quest needs you to talk to
   later.
+- Under the tracked quest, when it leads to foes more than 8 levels (`party::FAR_ABOVE`) above the character: **"On the way
+  there: ..."**, one thing that fits now (`logic/way.rs`, `Traveller::meanwhile`): another active quest whose step is a fight, else a hunt taken from the board, else a side
+  quest somebody offers, else a known place to train. Of several the one whose foes are nearest to two levels above. Nothing
+  during the tutorial, nothing for two when alone. It hides with the tracker.
 - HUD tracker (top left, under the status row): the tracked quest, its step and objectives with
   progress; `{action}` tokens in objective text show the bound key (`[Space]`), so the tutorial
   prompts follow rebinding and the device.
@@ -247,7 +253,7 @@ Jory sells),
  "sprite": "tamsin", "portrait": "tamsin", "stall": "tamsin_stall",
  "voice": "high", "color": [130, 210, 255],
  "appear": {"whisper_nook": {"not": {"flag": "tamsin_rescued"}}, "hub": {"flag": "tamsin_rescued"}},
- "barks": ["North is wherever I say it is."],
+ "barks": ["North is wherever I say it is.", {"say": "So that is where the road went.", "when": {"done": "blank_spaces"}}],
  "dialogue": [
    {"when": {"all": [{"step": ["lost_lines", 0]}, {"ready": "lost_lines"}]}, "start": "tamsin_found"},
    {"start": "tamsin_greet"}]}
@@ -258,7 +264,7 @@ blip (`low`, `mid`, `high`, `chirp`); `station` (`shop` / `forge` / `stash` / `b
 NPC the keeper of that hub station (their sprite isn't itself interactive: they must stand in the
 station's reach, `station_reach` in `nodes/props.rs`). An NPC stands where
 a zone places it (`legend N npc tamsin`, see [LEVELS.md](LEVELS.md)); `appear` lists, per zone,
-when it is there (zones not listed: always). `offers` is a condition: while it holds the NPC shows the
+when it is there (zones not listed: always); `barks` are said in passing, at random: plain text, or `{"say", "when"}` for a part of the story (at most three lines of 28 letters). `offers` is a condition: while it holds the NPC shows the
 `!` of a side quest, for something else they have (Wick's rack).
 
 ### dialogue.json

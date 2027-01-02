@@ -104,7 +104,7 @@ never fights and nothing can hurt it. More: [COMPANIONS.md](COMPANIONS.md).
   the game: it goes on solo, and the pause menu has *Reconnect*.
 - **Pause menu** (Esc / Start in game): resume, party and world (co-op), character, settings, **Help**,
   **I'm stuck**, return to title, quit. Menus pause the game only in solo; in co-op the world keeps
-  running. *I'm stuck* takes you back to your last rest point (home to Lanternrest if you have none
+  running. *I'm stuck* takes you back to your last rest point (beside the cart on the Dead Mile; home to Lanternrest if you have none
   or stand at it); it costs nothing and heals nothing, and waits until a fight is over.
 - **Help**: how to play, by topic (basics, growing, world, together, style, with friends), and the controls
   for the device you are using, with your current bindings.
@@ -130,6 +130,11 @@ Details: [TRIALS.md](TRIALS.md).
 A giant for a group of friends (one can do it alone, too). It comes up to the **Lowest Landing** every two hours, and whenever somebody who has levelled the Great Balance
 sends a light down the line at the landing's bell. The way down is the Low Line in Riggers' Rest, or any shrine while it is on its way. Undo what it holds on by, carry lost lanterns to the
 Low Lamp, turn the winches. Details: [OLD_FATHOM.md](OLD_FATHOM.md).
+
+## The Dead Mile
+
+Hob Tallow, just inside the far end of Cinderworks Gate, has a lamp cart to bring along a road nobody lights any more. Talk to Hob to set out, or to go after a friend
+who is on the way; 10 to 15 minutes, alone or with any number. Up at the cart puts your shoulder to her, Up at a cask takes oil, Up at a winch or shutter turns it. Stay in the light. Details: [LAMP_CART.md](LAMP_CART.md).
 
 Launch flags that start a session (`--solo`, `--connect=`, `--customise`, the self-tests) skip
 the menus; see [DEVELOPMENT.md](DEVELOPMENT.md#launch-flags).

@@ -326,6 +326,7 @@ character gets up, a trial's lantern is set down.
 | `rest` | Rests as at a shrine: heals you, the world's fallen enemies return. Regular enemies stay down until someone rests. Where other players are, those in anyone's sight wait until nobody can see them. | local: only you |
 | `rare [kind]` | A rare foe stands in for the zone's foe nearest to you. One of the biome's, or the one named; any other rare foe here is an ordinary one again. | for everybody in the zone |
 | `giant <call\|now\|next\|flare\|out>` | Old Fathom, at the Lowest Landing. call: it is on its way; now: it is here; next: what holds in this part comes undone; flare: the Low Lamp flares; out: the lamp goes out. (To go there: tp lowest_landing.) | for everybody in the zone |
+| `haul <what> [value]` | The lamp cart, on the Dead Mile. A number: on to that stop of the road, with a full lamp; oil <0-100>; hurry <times>: everything on the road goes so much faster. (To go there: Hob Tallow, Cinderworks Gate.) | for everybody in the zone |
 | `freeze [on\|off]` | Enemies stand still, or move again. Boss timers stop too; shots already in the air fly on, and touching an enemy still hurts. Ends when you change zones. | for everybody in the zone |
 | `put <id> <x> <y>` | Sets an enemy down anywhere, over a drop too. Its feet go exactly there, in rock or out of the zone if you say so; its home stays where it was. `spawn` says an enemy's number. | for everybody in the zone |
 | `phase <n>` | Skips the zone's boss to a phase (1 starts the fight over) | for everybody in the zone |

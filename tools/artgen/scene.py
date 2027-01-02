@@ -46,6 +46,7 @@ class Zone:
         path = os.path.join(ROOT, "godot", "levels", f"{name}.zone")
         if not os.path.exists(path):            # the Lantern Trials' rooms
             path = os.path.join(ROOT, "godot", "levels", "trials", f"{name}.zone")
+        self.id = name
         lines = open(path, encoding="utf-8").read().split("\n")
         a, b = lines.index("grid"), lines.index("end")
         self.rows = lines[a + 1:b]

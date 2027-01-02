@@ -104,6 +104,9 @@ struct Row {
     kindle: Gd<ProgressBar>,
 }
 
+/// Width of the lines in the middle.
+const WHY_W: f32 = 280.0;
+
 pub struct CombatHud {
     layer: Gd<CanvasLayer>,
     vignette: Gd<ColorRect>,
@@ -114,6 +117,8 @@ pub struct CombatHud {
     /// Holds `status` and `progress`.
     center: Gd<VBoxContainer>,
     status: Gd<Label>,
+    /// What felled us, under `status`.
+    why: Gd<Label>,
     progress: Gd<ProgressBar>,
 }
 
@@ -174,16 +179,24 @@ impl CombatHud {
         root.add_child(&panel);
 
         let mut center = VBoxContainer::new_alloc();
-        center.set_position(Vector2::new(320.0 - 90.0, 34.0));
-        center.set_custom_minimum_size(Vector2::new(180.0, 0.0));
+        center.set_position(Vector2::new(320.0 - WHY_W / 2.0, 34.0));
+        center.set_custom_minimum_size(Vector2::new(WHY_W, 0.0));
         center.add_theme_constant_override("separation", 2);
         let mut status = label("", "Label");
         status.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         status.set_custom_minimum_size(Vector2::new(180.0, 0.0));
         let mut progress = bar("CdBar", 180.0, 4.0);
         progress.set_visible(false);
+        progress.set_h_size_flags(godot::classes::control::SizeFlags::SHRINK_CENTER);
+        let mut why = label("", "BodyLabel");
+        why.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        why.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+        why.set_custom_minimum_size(Vector2::new(WHY_W, 0.0));
+        why.set_visible(false);
         center.add_child(&status);
         center.add_child(&progress);
+        center.add_child(&why);
+        super::display::hang(&mut center.clone().upcast(), false);
         root.add_child(&center);
         layer.add_child(&root);
 
@@ -197,6 +210,7 @@ impl CombatHud {
             rows: Vec::new(),
             center,
             status,
+            why,
             progress,
         }
     }
@@ -216,13 +230,8 @@ impl CombatHud {
     /// Centre status line and optional progress (0..1).
     pub fn set_status(&mut self, text: &str, progress: Option<f32>) {
         if self.status.get_text() != text {
-            // (Above 100 % it is wide enough to run into the player frame: under it.)
-            let y = if super::display::ui_scale() > 1.0 {
-                50.0
-            } else {
-                34.0
-            };
-            self.center.set_position(Vector2::new(230.0, y));
+            self.status.set_visible(!text.is_empty());
+            self.place_center();
             self.status.set_text(text);
         }
         match progress {
@@ -234,9 +243,30 @@ impl CombatHud {
         }
     }
 
+    /// At the top in the middle; above 100 % UI scale it is wide enough to run into the player frame: under
+    /// that and its row of coins (the quest tracker makes room).
+    fn place_center(&mut self) {
+        let y = if super::display::ui_scale() > 1.0 {
+            66.0
+        } else {
+            34.0
+        };
+        self.center
+            .set_position(Vector2::new(320.0 - WHY_W / 2.0, y));
+    }
+
+    /// What felled us: a line under the status.
+    pub fn set_why(&mut self, why: &str) {
+        if self.why.get_text() != why {
+            self.place_center();
+            self.why.set_text(why);
+            self.why.set_visible(!why.is_empty());
+        }
+    }
+
     /// The bottom edge of the centre status line, when it says something.
     pub fn status_bottom(&self) -> Option<f32> {
-        (!self.status.get_text().is_empty())
+        (!self.status.get_text().is_empty() || self.why.is_visible())
             .then(|| self.center.get_position().y + self.center.get_combined_minimum_size().y)
     }
 

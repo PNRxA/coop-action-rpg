@@ -30,6 +30,7 @@ use crate::logic::level::Level;
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
 use crate::logic::party::{Join, JoinAlly, JoinCheck};
+use crate::logic::way;
 use crate::logic::world::{WorldDef, WorldProgress, ZONE_EXT, wire_zone};
 use crate::logic::zone::{ObjKind, Side, ZoneDef};
 use crate::nodes::banners;
@@ -138,6 +139,8 @@ pub(super) enum MenuOpt {
     TrialResults,
     /// Old Fathom (`game/giant.rs`): down the Low Line, call it, the bell, up again.
     Giant(super::giant::Pick),
+    /// The Dead Mile (`game/haul.rs`): Hob's yard, the way back.
+    Haul(super::haul::Pick),
     /// The afterlight before a boss's hall (`game/afterlight.rs`).
     Afterlight(super::afterlight::Pick),
     /// Lodgings (`game/lodging.rs`): the door, the ledger and their pickers.
@@ -159,6 +162,7 @@ fn say_line(title: &str, options: &[(String, MenuOpt)], sel: usize) {
     let Some((line, _)) = options.get(sel) else {
         return;
     };
+    let line = &way::aloud(line);
     if sel == 0 {
         crate::nodes::speech::choice(&format!("{title}. {line}"));
     } else {
@@ -455,6 +459,7 @@ impl ZoneFlow {
                     || super::trials::build_zone(z).is_some()
                     || crate::logic::lodging::is_lodge(z)
                     || coop_sim::giant::is_landing(z)
+                    || coop_sim::haul::HaulId::parse(z).is_some()
             })
             .unwrap_or_else(|| progress.entry_zone(&world).to_owned());
         if let Some(r) = crate::logic::sounding::RoomId::parse(&zone_id)
@@ -476,6 +481,11 @@ impl ZoneFlow {
             std::rc::Rc::make_mut(&mut world)
                 .zones
                 .insert(room.id.clone(), room);
+        }
+        if let Some(road) = coop_sim::haul::Road::of_zone(&zone_id) {
+            std::rc::Rc::make_mut(&mut world)
+                .zones
+                .insert(zone_id.clone(), road.zone);
         }
         if let Some(room) = super::lodging::build_zone(&zone_id) {
             std::rc::Rc::make_mut(&mut world)
@@ -782,6 +792,7 @@ impl Game {
         self.sounding_ensure(s, id);
         self.trials_ensure(s, id);
         self.giant_ensure(s, id);
+        self.haul_ensure(s, id);
         self.lodging_ensure(s, id);
         let world = s.zone.world.clone();
         let Some(zone) = world.zone(id) else {
@@ -793,6 +804,7 @@ impl Game {
         self.sounding_entered(s, id);
         self.trials_entered(s, id);
         self.giant_entered(s, id);
+        self.haul_entered(s, id);
         self.lodging_entered(s, id);
         let from = if s.zone.root.is_some() {
             s.zone.zone_id.clone()
@@ -918,6 +930,8 @@ impl Game {
         self.trials_build_visuals(s, &mut root);
         // Old Fathom: its parts, its picture, what of it one can stand on (`game/giant.rs`).
         self.giant_build(s, &mut root);
+        // The Dead Mile: the cart, what stands along the road, the dark (`game/haul.rs`).
+        self.haul_build(s, &mut root);
         // What a boss's hall remembers (`game/afterlight.rs`).
         self.afterlight_build(s, &mut root);
         // Lodgings: the room's furnishings, styles and trophy board (`game/lodging.rs`).
@@ -1104,6 +1118,7 @@ impl Game {
         crate::logic::sounding::is_room(id)
             || Self::trials_is_room(id)
             || coop_sim::giant::is_landing(id)
+            || coop_sim::haul::is_road(id)
             || crate::logic::lodging::is_lodge(id)
     }
 
@@ -1148,12 +1163,16 @@ impl Game {
         if let Some(g) = zw.giant {
             self.giant_on_state(s, *g);
         }
+        if let Some(h) = zw.haul {
+            self.haul_on_state(s, *h);
+        }
         if let Some(e) = zw.event {
             self.handle_event(s, PlayerId::ZONE, super::coop_event::state_of(&e));
         }
         self.zone_arrived(s);
         // A trial run everyone left mid-way is over: not a lobby with its old gates and foes.
         self.trials_on_welcome(s, zw.stale);
+        self.haul_on_welcome(s, zw.stale);
     }
 
     /// Who travelled to an ally stands next to them as soon as it is known where that is. An ally
@@ -1363,7 +1382,16 @@ impl Game {
             .filter(|z| z.start || s.zone.progress.waypoints.contains(&z.id))
             .map(|z| (z.id.clone(), false))
             .collect();
-        let mut c = world_map::build(&s.zone.world, &shown, &s.zone.zone_id, feet, &party, &lit);
+        let mine = self.character.combat_level();
+        let mut c = world_map::build(
+            &s.zone.world,
+            &shown,
+            &s.zone.zone_id,
+            feet,
+            mine,
+            &party,
+            &lit,
+        );
         world_map::add_close_hint(&mut c);
         self.mini_map_marks(s, &mut c, named, true);
         self.quests_map_marks(s, &mut c);
@@ -1381,7 +1409,14 @@ impl Game {
                     .zone(z)
                     .map_or(z.to_owned(), |d| d.name.clone())
             };
-            let mut said = format!("World map. You are in {}.", name(&s.zone.zone_id));
+            let strong = |z: &str| {
+                let d = s.zone.world.zone(z);
+                d.map_or(name(z), |d| way::in_words(d, mine))
+            };
+            let mut said = format!("World map. You are in {}.", strong(&s.zone.zone_id));
+            if let Some(z) = self.quest_way(s).first() {
+                said.push_str(&format!(" Your quest leads to {}.", strong(z)));
+            }
             for m in s.zone.party.values() {
                 said.push_str(&format!(" {} is in {}.", m.name, name(&m.zone)));
             }
@@ -1460,18 +1495,19 @@ impl Game {
             "Rest (heal, set respawn point; fallen foes return)".to_owned(),
             MenuOpt::Rest,
         )];
+        let mine = self.character.combat_level();
         if waypoint {
             for z in s
                 .zone
                 .progress
                 .travel_targets(&s.zone.world, &s.zone.zone_id)
             {
-                let name = s.zone.world.zone(z).map_or(z, |d| d.name.as_str());
+                let name = (s.zone.world.zone(z)).map_or(z.to_owned(), |d| way::in_list(d, mine));
                 options.push((format!("Travel: {name}"), MenuOpt::Waypoint(z.to_owned())));
             }
         }
         options.extend(self.giant_way_down(s));
-        for (label, zone, who) in ally_targets(s) {
+        for (label, zone, who) in ally_targets(s, mine) {
             options.push((label, MenuOpt::Ally(zone, who)));
         }
         if options.len() == 1 {
@@ -1560,6 +1596,7 @@ impl Game {
                 &s.zone.progress.discovered,
                 &s.zone.zone_id,
                 feet,
+                self.character.combat_level(),
                 &[],
                 &lit,
             );
@@ -1652,6 +1689,7 @@ impl Game {
             MenuOpt::TrialBuy(key) => self.trials_buy(s, &key),
             MenuOpt::TrialResults => self.trials_results_again(s),
             MenuOpt::Giant(pick) => self.giant_menu_pick(s, pick),
+            MenuOpt::Haul(pick) => self.haul_menu_pick(s, pick),
             MenuOpt::Afterlight(pick) => self.afterlight_menu_pick(s, pick),
             MenuOpt::Lodge(act) => self.lodging_menu_pick(s, act),
         }
@@ -1856,7 +1894,10 @@ impl Game {
         if !s.zone.travel_to_ally || !s.zone.route_finished() || s.zone.overlay.is_some() {
             return;
         }
-        if let Some((label, zone, who)) = ally_targets(s).into_iter().next() {
+        if let Some((label, zone, who)) = ally_targets(s, self.character.combat_level())
+            .into_iter()
+            .next()
+        {
             s.zone.travel_to_ally = false;
             godot_print!("[zone] bot picks shrine option '{label}'");
             self.start_travel(s, &zone, Arrival::Ally(who));
@@ -2064,6 +2105,7 @@ impl Game {
         self.sounding_ensure(s, zone);
         self.trials_ensure(s, zone);
         self.giant_ensure(s, zone);
+        self.haul_ensure(s, zone);
         self.lodging_ensure(s, zone);
         if s.zone.fade.is_some() || s.zone.world.zone(zone).is_none() {
             return;
@@ -2440,10 +2482,12 @@ impl Game {
     fn on_prop_event(&mut self, s: &mut Session, ev: PropEvent) {
         match ev {
             // (The landing's shrine is for whoever falls there. It is no place of the world to come back to.)
-            PropEvent::ShrineActivated { pos, .. } if s.giant.here() => {
+            PropEvent::ShrineActivated { pos, .. } if s.giant.here() || s.haul.here() => {
                 s.player.bind_mut().spawn = pos;
             }
-            PropEvent::ShrineUsed { .. } if s.giant.here() => self.open_shrine_menu(s, false),
+            PropEvent::ShrineUsed { .. } if s.giant.here() || s.haul.here() => {
+                self.open_shrine_menu(s, false);
+            }
             PropEvent::ShrineActivated { pos, .. } => {
                 let zone = s.zone.zone_id.clone();
                 s.zone.progress.checkpoint = Some((zone.clone(), pos.arr()));
@@ -2729,6 +2773,8 @@ impl Game {
         const BODY: V2 = V2::new(9.0, 17.0);
         // Lantern Trials: the lantern and the altar; the gloom darkens the crossing.
         let (trial_lights, gloam) = Self::trials_lights(s);
+        let (haul_lights, dead) = Self::haul_lights(s);
+        let gloam = gloam || dead;
         let lodge_lights = Self::lodging_lights(s);
         let giant_lights = Self::giant_lights(s);
         let afterlight = self.afterlight_lights(s);
@@ -2757,6 +2803,7 @@ impl Game {
         }
         for t in (trial_lights.into_iter().chain(lodge_lights))
             .chain(giant_lights)
+            .chain(haul_lights)
             .chain(afterlight)
             .chain(beacon)
         {
@@ -3127,6 +3174,9 @@ pub(super) fn zone_label(s: &Session, zone: &str) -> String {
     if coop_sim::giant::is_landing(zone) {
         return "the Lowest Landing".to_owned();
     }
+    if coop_sim::haul::is_road(zone) {
+        return "the Dead Mile".to_owned();
+    }
     s.zone
         .world
         .zone(zone)
@@ -3135,11 +3185,11 @@ pub(super) fn zone_label(s: &Session, zone: &str) -> String {
 
 /// "Travel to <ally> (<zone name>)" entries: party members currently in other zones.
 /// Party members in other zones (label, zone, who), for the Sounding's well menu.
-pub(super) fn ally_targets_pub(s: &Session) -> Vec<(String, String, PlayerId)> {
-    ally_targets(s)
+pub(super) fn ally_targets_pub(s: &Session, mine: u16) -> Vec<(String, String, PlayerId)> {
+    ally_targets(s, mine)
 }
 
-fn ally_targets(s: &Session) -> Vec<(String, String, PlayerId)> {
+fn ally_targets(s: &Session, mine: u16) -> Vec<(String, String, PlayerId)> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
     for (id, m) in &s.zone.party {
@@ -3151,10 +3201,13 @@ fn ally_targets(s: &Session) -> Vec<(String, String, PlayerId)> {
             .zone
             .world
             .zone(z)
-            .map(|d| d.name.clone())
+            .map(|d| way::beside(d, mine))
             .or_else(|| crate::logic::sounding::RoomId::parse(z).map(|r| r.name()))
             .or_else(|| crate::logic::lodging::is_lodge(z).then(|| zone_label(s, z)))
-            .or_else(|| coop_sim::giant::is_landing(z).then(|| zone_label(s, z)));
+            .or_else(|| {
+                let room = coop_sim::giant::is_landing(z) || coop_sim::haul::is_road(z);
+                room.then(|| zone_label(s, z))
+            });
         if *z != s.zone.zone_id
             && let Some(name) = name
             && seen.insert((m.name.clone(), z.clone()))

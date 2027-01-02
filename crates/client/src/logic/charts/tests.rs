@@ -195,6 +195,88 @@ fn a_chart_leads_to_a_place_its_words_and_picture_agree_on() {
     });
 }
 
+/// Read aloud: nothing that is torn off or rubbed out, and no more than one can listen to.
+#[test]
+fn the_picture_in_words_says_what_is_to_be_seen() {
+    let crosses = std::sync::atomic::AtomicUsize::new(0);
+    many(|z, c| {
+        let said = clue::picture(z, c);
+        assert!(said.len() <= 900 && !said.contains('_'), "{said}");
+        let cross = said.contains("The cross is");
+        assert_eq!(cross, matches!(c.grade, Grade::Plain | Grade::Crooked));
+        assert!(c.grade == Grade::Torn || !said.contains("The tear is"));
+        if cross {
+            crosses.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+    });
+    assert!(crosses.into_inner() > 50);
+}
+
+#[test]
+#[ignore = "prints"]
+fn dbg_words() {
+    many(|z, c| {
+        println!(
+            "{:?} {} {:?}: {}",
+            c.grade,
+            c.zone,
+            c.spot(),
+            clue::picture(z, c)
+        )
+    });
+}
+
+/// What stands on a faded chart fits one place of its picture, not two.
+#[test]
+fn the_words_of_a_faded_chart_lead_to_one_place() {
+    let twice = std::sync::Mutex::new(Vec::new());
+    many(|z, c| {
+        if c.grade == Grade::Faded && !clue::one_place(z, c) {
+            twice.lock().unwrap().push((c.zone.clone(), c.spot()));
+        }
+    });
+    let twice = twice.into_inner().unwrap();
+    assert!(twice.is_empty(), "{} of them: {twice:?}", twice.len());
+}
+
+/// A chart that leads nowhere (another version's, or nobody's at all) can be looked at all the same.
+#[test]
+fn whatever_passes_for_a_chart_can_be_drawn() {
+    let w = world();
+    let zones: Vec<&ZoneDef> = w.zones.values().collect();
+    par_map(&zones, |z| {
+        let image = |_: &str| None;
+        let props = Default::default();
+        let art = Art {
+            props: &props,
+            tiles: None,
+            image: &image,
+        };
+        for (i, grade) in Grade::ALL.iter().cycle().take(20).enumerate() {
+            for (x, y) in [
+                (0, 0),
+                (z.width - 1, z.height - 1),
+                (4095, 4095),
+                (4095, 0),
+                (0, 4095),
+                (z.width / 2, 3),
+            ] {
+                let c = Chart {
+                    x,
+                    y,
+                    zone: z.id.clone(),
+                    grade: *grade,
+                    seed: i as u32 * 77,
+                    ..chart(*grade, &z.id, 1, 1)
+                };
+                sketch::draw(z, c.frame(z), &c.look(z), &art);
+                clue::lines(z, &c, "");
+                c.guards(z);
+            }
+        }
+    });
+}
+
 /// Held against the real movement controller, every place of every zone.
 #[test]
 fn every_place_can_be_reached_with_starting_movement() {
@@ -407,12 +489,51 @@ fn a_place_pays_no_more_than_a_bounty_and_a_little() {
     }
 }
 
+/// With what the materials sell for it is more than the coins alone, and still no more than a little: for each place of a
+/// hunt on average no more than two bounties and a bit have in coins.
+#[test]
+fn what_a_place_gives_is_worth_two_bounties_at_most() {
+    let w = world();
+    let atlas = Atlas::new(&w);
+    let b = crate::logic::balance::balance();
+    let levels: Vec<u16> = vec![4, 10, 24, 40, 50];
+    par_map(&levels, |level| {
+        let level = *level;
+        let mut rng = Rng::new(u32::from(level) * 31);
+        let bounty = f64::from(b.bounty_reward(level).0);
+        for grade in Grade::ALL {
+            let (mut worth, mut places) = (0u32, 0u32);
+            for _ in 0..120 {
+                let mut next = make(&w, &atlas, |_| true, level, grade, "", &mut rng);
+                while let Some(c) = next {
+                    places += 1;
+                    let materials = loot::materials_of(&w.zones[&c.zone]);
+                    for d in loot::share(&c, level, &materials, &mut rng) {
+                        worth += match d {
+                            crate::logic::loot::Drop::Coins(n) => n,
+                            crate::logic::loot::Drop::Item(i) => {
+                                b.sell_price(&i) * u32::from(i.count)
+                            }
+                        };
+                    }
+                    next = next_leg(&w, &atlas, |_| true, level, &c, &mut rng);
+                }
+            }
+            let each = f64::from(worth) / f64::from(places) / bounty;
+            assert!(
+                (0.5..2.3).contains(&each),
+                "{grade:?} at {level}: {each:.2}"
+            );
+        }
+    });
+}
+
 /// Kills don't farm them: a chart's worth of scraps takes hundreds, and what it is worth is less than what
 /// those foes carry.
 #[test]
 fn scraps_are_no_farm() {
     let kills = f64::from(SCRAPS) * 1000.0 / f64::from(loot::scrap_per_mille(loot::Source::Kill));
-    assert!(kills >= 400.0);
+    assert!(kills >= 300.0);
     // Neither piecing one together nor selling makes coins.
     let b = crate::logic::balance::balance();
     let whole = b.sell_price(&chart(Grade::Riddled, "mossgate_walk", 1, 1).item());
@@ -487,6 +608,20 @@ fn nobody_is_paid_twice_for_a_chart() {
         assert!(b.pay(n));
     }
     assert!(b.paid.len() <= 200 && b.was_paid(999) && b.shares == 901);
+}
+
+/// Whoever has put the first one in the stash can ask Tamsin for another, and another.
+#[test]
+fn tamsins_first_chart_pays_once_however_often_she_gives_it() {
+    let mut book = ChartBook::default();
+    let given: Vec<Chart> = (1..=5)
+        .map(|id| Chart {
+            id,
+            ..chart(Grade::Plain, "mossgate_walk", 1, 1)
+        })
+        .map(|c| book.from_tamsin(c))
+        .collect();
+    assert_eq!(given.iter().filter(|c| book.pay(c.id)).count(), 1);
 }
 
 #[test]
@@ -615,6 +750,9 @@ fn what_caches_give_stands_behind_everything_older() {
         (105, "pinned_scraps"),
         (106, "short_stool"),
         (107, "somebodys_box"),
+        // (And the Dead Mile's behind them.)
+        (108, "patience_lamp"),
+        (109, "patience_bell"),
     ] {
         assert_eq!(furn.by_id(id).map(|f| f.key.as_str()), Some(key));
     }

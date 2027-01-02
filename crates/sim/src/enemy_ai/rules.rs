@@ -2,6 +2,7 @@
 //! a darker world's. Every brain holds its zone's.
 
 use crate::dusk;
+use crate::haul::HaulId;
 use crate::sounding::{RoomId, Scaling};
 use crate::trials::RunId;
 
@@ -71,7 +72,9 @@ impl Rules {
     ) -> Self {
         let own = scaling.cloned().or_else(|| {
             let dive = RoomId::parse(zone_id).map(|r| r.scaling());
+            let haul = || HaulId::parse(zone_id).map(|r| r.scaling());
             dive.or_else(|| RunId::parse(zone_id).map(|r| r.scaling()))
+                .or_else(haul)
         });
         let rules = match own {
             Some(s) => Self::of_room(&s),

@@ -17,6 +17,8 @@ pub enum Said {
     Guarded { id: u32 },
     /// It lies open, for everybody who knows the chart.
     Open { id: u32 },
+    /// The zone: nobody has beaten its guards, and they are back in the ground. One digs again.
+    Gone { id: u32 },
 }
 
 /// Most guards one dig asks for.
@@ -25,7 +27,9 @@ pub const MAX_GUARDS: u8 = 6;
 impl Said {
     pub fn id(&self) -> u32 {
         match self {
-            Self::Dug { id, .. } | Self::Guarded { id } | Self::Open { id } => *id,
+            Self::Dug { id, .. } | Self::Guarded { id } | Self::Open { id } | Self::Gone { id } => {
+                *id
+            }
         }
     }
 
@@ -36,6 +40,7 @@ impl Said {
             }
             Self::Guarded { id } => format!("chart:guarded:{id:x}"),
             Self::Open { id } => format!("chart:open:{id:x}"),
+            Self::Gone { id } => format!("chart:gone:{id:x}"),
         }
     }
 
@@ -58,6 +63,7 @@ impl Said {
             }
             "guarded" => Self::Guarded { id },
             "open" => Self::Open { id },
+            "gone" => Self::Gone { id },
             _ => return None,
         };
         p.next().is_none().then_some(said)
@@ -78,6 +84,7 @@ mod tests {
             },
             Said::Guarded { id: 0 },
             Said::Open { id: 77 },
+            Said::Gone { id: 78 },
         ];
         for s in all {
             assert_eq!(Said::read(&s.word()), Some(s));

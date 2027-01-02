@@ -1068,6 +1068,7 @@ fn content_references_exist() {
     };
     let title = |t: &str| crate::logic::compendium::title_name(t).is_some();
     let mut flags_set: BTreeSet<String> = BTreeSet::new();
+    flags_set.insert(crate::logic::haul::LIT.to_owned());
     let steps = cat.quests.values().flat_map(|q| &q.steps);
     for e in steps
         .flat_map(|s| &s.objectives)
@@ -1213,10 +1214,9 @@ fn content_references_exist() {
             assert!(zone(z), "npc {}: appear zone {z}", n.id);
             conds.push((format!("npc {}", n.id), c));
         }
-        for r in &n.dialogue {
-            if let Some(c) = &r.when {
-                conds.push((format!("npc {}", n.id), c));
-            }
+        let barks = n.barks.iter().filter_map(|b| b.when.as_ref());
+        for c in (n.dialogue.iter().filter_map(|r| r.when.as_ref())).chain(barks) {
+            conds.push((format!("npc {}", n.id), c));
         }
     }
     for q in cat.quests.values() {
@@ -2431,5 +2431,91 @@ fn two_quests_for_one_person_are_handed_in_one_after_the_other() {
         };
         s.on_event(cat, &talk, &mut w);
         assert_eq!(s.active.len(), left, "after {said}");
+    }
+}
+
+/// Whoever had a side quest done says so when spoken to again soon after; on a later day they greet as the story has it.
+#[test]
+fn a_giver_has_a_word_for_the_quest_just_done() {
+    let cat = quests();
+    let quests = [
+        ("jory", "jorys_hot_goods"),
+        ("nell", "small_repairs"),
+        ("nell", "line_and_sinker"),
+        ("marl", "bell_ringer"),
+        ("marl", "the_usual_twice"),
+        ("dregs", "dregs_salvage"),
+        ("dregs", "the_captains_share"),
+        ("fen", "salt_and_sleep"),
+        ("fen", "night_bells"),
+        ("hask", "choir_practice"),
+        ("hask", "cut_the_cord"),
+        ("edda", "true_vertical"),
+        ("edda", "the_assay"),
+        ("farthing", "loose_change"),
+    ];
+    let mut said = BTreeSet::new();
+    for (npc, quest) in quests {
+        let (mut s, mut w) = (QuestSave::default(), Mock::new());
+        w.now = 100_000;
+        s.flags
+            .extend(["edda_met", "morning_comes"].map(str::to_owned));
+        s.record_talk(npc, w.now - 5);
+        let line = |s: &QuestSave, w: &Mock| {
+            let (run, _) = Run::start(cat, &format!("{npc}_greet")).unwrap();
+            run.view(cat, s, w).unwrap().text
+        };
+        let usual = line(&s, &w);
+        s.done.insert(quest.into());
+        let now = line(&s, &w);
+        assert_ne!(now, usual, "{quest}");
+        assert!(said.insert(now), "{quest}");
+        w.now += 86_400;
+        assert_eq!(line(&s, &w), usual, "{quest}, the day after");
+    }
+}
+
+/// The four at the stations have something to say in passing in every part of the story, and it fits the strip
+/// over their heads. What belongs to one part is not said in another.
+#[test]
+fn the_keepers_speak_in_passing() {
+    let cat = quests();
+    let w = Mock::new();
+    let mut q = QuestSave::default();
+    let said = |q: &QuestSave, id: &str| -> Vec<String> {
+        let n = cat.npc(id).unwrap();
+        q.barks(cat, n, &w).into_iter().map(str::to_owned).collect()
+    };
+    for id in ["pell", "bran", "odile", "hask"] {
+        assert!(cat.npc(id).unwrap().barks.len() >= 5, "{id}");
+        assert!(said(&q, id).len() >= 2, "{id}: always two");
+    }
+    let has = |q: &QuestSave, id: &str, part: &str| said(q, id).iter().any(|l| l.contains(part));
+    assert!(has(&q, "hask", "Grubs lie flat"));
+    assert!(!has(&q, "odile", "candle ends"));
+    q.done
+        .extend(["first_light", "moss_and_teeth", "kindred_flames"].map(str::to_owned));
+    assert!(!has(&q, "hask", "Grubs lie flat"));
+    assert!(has(&q, "odile", "candle ends") && has(&q, "odile", "key on my hook"));
+    assert!(has(&q, "bran", "Wick's rack"));
+    for f in [
+        "tamsin_rescued",
+        "fen_rescued",
+        "nell_rescued",
+        "lanterns_relit",
+    ] {
+        q.flags.insert(f.to_owned());
+    }
+    assert!(has(&q, "pell", "So bright") && !has(&q, "pell", "map lady"));
+    for n in cat.npcs.values() {
+        for b in &n.barks {
+            let lines = crate::logic::social::wrap(&b.say, 28, 3);
+            assert!(
+                !lines.last().unwrap().ends_with(".."),
+                "{}: cut: {}",
+                n.id,
+                b.say
+            );
+        }
     }
 }

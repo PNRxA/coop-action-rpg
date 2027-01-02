@@ -369,6 +369,12 @@ impl ZoneSim {
     /// Foes' life follows the number of players; each keeps its share of it.
     pub(super) fn scale_tick(&mut self) {
         let n = self.people.len().min(255) as u8;
+        // (Along the Dead Mile a party meets more of them.)
+        let n = if self.haul.is_some() {
+            crate::haul::grown(n)
+        } else {
+            n
+        };
         if n == 0 || n == self.scale {
             return;
         }

@@ -1,0 +1,36 @@
+# The same with the gamepad alone, in the largest letters: the waypoint's list, the quest log.
+wait 4
+pad 11
+wait 1
+log the waypoint
+words
+check waypoint
+shot waypoint
+pad 12
+wait 0.3
+pad 12
+wait 0.3
+pad 12
+wait 0.3
+pad 12
+wait 0.3
+pad 12
+wait 0.3
+pad 12
+wait 0.3
+words
+shot waypoint_far
+pad 1
+wait 0.5
+log the quest log
+pad 4
+wait 0.8
+pad 10
+wait 0.5
+pad 10
+wait 0.5
+words
+focus
+check quest_log
+shot quest_log_pad
+log done

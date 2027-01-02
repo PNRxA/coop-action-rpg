@@ -162,9 +162,15 @@ way from foe to foe that decides, not the damage, so no single number puts it ri
 (`ranged_keeps_pace_with_melee`).
 
 **Pace.** These runs go faster than real time, and then whatever goes by the wall clock (platforms, gusts, turning hollows) all but stands still.
-Four seeds of blade, bow and censer at the game's own pace (`REALTIME=1`): Slack Lines the same (bow / melee 1.11 in kills, 1.03 before), Glimmer
-Hall with its two platforms 4.2 kills a minute for the blade instead of 5.7, bow / melee 0.76 instead of 0.64. None of the
-arenas has a platform, a gust, a tide or a hollow that turns.
+At the game's own pace (`REALTIME=1`) Slack Lines comes out the same (4 seeds: bow / melee 1.11 in kills, 1.03 before). Glimmer Hall with its two
+platforms, 8 seeds, nothing else on the machine: blade 5.2 kills a minute, bow 3.7 (0.70, nine times in ten between 0.62 and 0.80), censer 4.7 (0.90).
+None of the arenas has a platform, a gust, a tide or a hollow that turns.
+
+**Why the bow is slower in Glimmer Hall.** Not the height: hardly anybody fights the foes on the upper ledge, whatever the weapon. It fells as many
+Shellgrubs as the blade (8.9 a run, 7.6) but less than half of what stands in the crowded middle (Stonehorns 1.5 instead of 4.9, Bloomspitters 2.5 and 5.5,
+Driplurks 2.4 and 4.8): it backs off from the crowd, is at either end of the hall a quarter of the time (the blade a ninth), and a wounded
+Stonehorn lasts 73 s instead of 18. Of its arrows 68 % hit, 22 % end in rock. In all it does 0.79 of the blade's damage. Most of that is how the bot
+walks, so no number is proposed; a person should try the hall with a bow.
 
 The model follows: `balance_model::played` is the character on paper (the best a competent player
 keeps up out of taps, specials and both, trickled or in volleys, with the real quiver and draw)
