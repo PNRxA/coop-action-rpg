@@ -19,7 +19,7 @@
 # its own, by seed; GEAR=alike: all four with the same one, which the level decides: only to compare with tables
 # measured so; forged | best: a full set of the level's best forged tier), SKILL (competent | good | novice), LEVEL (instead of the
 # zone's, 50 at most), NEAR=1 (set down beside it instead of walking there: only the fight), DEBUG=1, SERVER (relay binary). Solo runs use --fixed-fps 60 (as fast as the CPU
-# allows; Sluicejaw's in real time, for the tide's sake); parties run in real time against their own relay.
+# allows; Sluicejaw's and Half-Past's in real time, for the wall clock's sake); parties run in real time against their own relay.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 1
@@ -69,9 +69,10 @@ one() {
   LV="${LEVEL:-$LV}"
   local D="$OUT/$K-${WEAPON//[, ]/_}-$N-s$SEED"
   rm -rf "$D"; mkdir -p "$D"
-  # (The tide goes by the wall clock: a fight in it at the CPU's pace would be mostly high water.)
+  # (The tide and Half-Past's swing go by the wall clock: at the CPU's pace it would be mostly high water, and
+  # Half-Past would hang all but still.)
   local PACE=(--fixed-fps 60)
-  [ "$K" = sluicejaw ] && PACE=()
+  case "$K" in sluicejaw | halfpast) PACE=() ;; esac
   local P=(--pilot="$SKILL" --pilot-level="$LV" --pilot-mini="$SECS")
   [ "$GEAR" = alike ] || P+=(--pilot-gear="$GEAR")
   [ -n "${NEAR:-}" ] && P+=(--pilot-mini-near)
