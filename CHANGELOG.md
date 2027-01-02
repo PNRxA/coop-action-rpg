@@ -39,6 +39,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - Branches and roots in front of the picture make way for a foe's "!", too, not only for its body.
 - **Hide weapon and the training rack**: if you chose not to show your weapon, Wick's rack says that you won't see the new one either, and how to show it again.
 - **"Up: pet" shows only when your companion has just come to you**: called, greeting you after a journey, or new. It came up nearly every time you stood still. Petting works whenever it did.
+- **"Show me the rack" shows the rack**: Wick tells you about the tonics afterwards, once you have looked or picked.
 
 ## 0.5.2
 

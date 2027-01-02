@@ -1663,6 +1663,31 @@ fn main_chain_plays_through_without_dead_ends() {
     }
 }
 
+/// "Show me the rack" and then a talk about tonics: the rack comes first, the rest after it.
+#[test]
+fn the_rack_opens_before_the_rest_of_the_talk() {
+    use super::dialogue::shown_first;
+    let cat = quests();
+    for id in ["wick_first_done", "wick_intro"] {
+        let lines = &cat.dialogue(id).unwrap().lines;
+        let offers = |l: &Line| l.choices.iter().any(|c| c.say == "Show me the rack.");
+        let (mut run, _) = Run::start(cat, id).unwrap();
+        run.line = lines.iter().position(offers).unwrap();
+        let mut no = run.clone();
+        assert!(shown_first(&run.choose(cat, 0)), "{id}");
+        let rest = &lines[run.line].say;
+        assert!(
+            rest.contains("tonics") || rest.contains("Talk to me"),
+            "{rest}"
+        );
+        assert!(run.advance(cat).ended, "{id}: one line is left");
+        assert!(!shown_first(&no.choose(cat, 1)), "{id}: declined");
+    }
+    // (Where nothing is left to say, it opens at the end as ever.)
+    let (mut run, _) = Run::start(cat, "wick_moss_hint").unwrap();
+    assert!(!shown_first(&run.choose(cat, 0)));
+}
+
 #[test]
 fn skipping_the_tutorial_through_wick_works() {
     let cat = quests();

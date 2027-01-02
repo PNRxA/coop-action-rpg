@@ -194,7 +194,8 @@ home). "Returning" = more skill levels than a new character or any boss defeated
 
 One training weapon of the player's choice, free, once per character (`logic/gift.rs`; the screen is a
 station screen, `Screen::Rack`). Wick offers it when the first quest is handed in, after the tutorial
-skip, and in every later small talk (`gift_waiting`) until it is taken; declining changes nothing about the
+skip, and in every later small talk (`gift_waiting`) until it is taken. Asked for, it opens at once: the talk counts from
+there (the quest is handed in), and what Wick still had to say follows when the rack is closed (`QuestSession::rest`). Declining changes nothing about the
 quests. While it waits he shows the `!`, and during the tutorial the tracker has a line for it in the
 hub. What is on the rack is every item that is a training weapon (`ItemDef::is_starter`); a new weapon
 class needs its line in `gift::plays`. It hangs under Melee, Ranged or Magic (`gift::section`).

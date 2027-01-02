@@ -6313,7 +6313,7 @@ stage_weapon-gift() {
   L="$D/keys.log"
   gd --quit-after 9000 -- "${H[@]}" --profile=gift --console="quest first_light active 3" --input-script="$I/gift.txt" >"$L" 2>&1
   grep -q "\[input\] quit" "$L" || fail "the keyboard script did not finish"
-  sed '/\[input\] left early/q' "$L" | tr '\n' ' ' | grep -q "chose: Show me the rack.*end wick_first_done (left)" || fail "the first talk was not left before its end"
+  sed '/\[input\] left early/q' "$L" | grep -q "end wick_first_done (left)" || fail "the first talk was not left before its end"
   sed '/\[input\] declined/q' "$L" >"$D/declined.part"
   grep -q "\[dialogue\] chose: Let me think" "$D/declined.part" || fail "Wick did not offer, or was not declined"
   grep -q "\[quest\] started moss_and_teeth" "$D/declined.part" || fail "declining held up the next quest"
@@ -6325,6 +6325,13 @@ stage_weapon-gift() {
   ! sed '1,/\[input\] state taken/d' "$L" | grep -q "chose:" || fail "still offered after the choice"
   grep "\[ui-check\]" "$L" | grep -v " 0 issue" && fail "layout issues"
   gift_saved "$XDG_DATA_HOME" "characters_gift/*" 134 134 || fail "item and choice are not both saved"
+  # Asked for, the rack is there at once, and the rest of the talk after it; the quest counts once.
+  gd --quit-after 3000 -- "${H[@]}" --profile=gift-first --console="quest first_light active 3" --input-script="$I/gift_first.txt" >"$D/first.log" 2>&1
+  in_order "$D/first.log" "chose: Show me the rack" "[ui] station opened: Wick's Training Rack" "[input] state rack" \
+    "[ui] station closed: Wick's Training Rack" "[dialogue] wick: wick_first_done goes on" "[dialogue] wick: Take these tonics" "[input] state end"
+  sed '/\[input\] state rack/q' "$D/first.log" | grep -q "Take these tonics" && fail "the tonics came before the rack"
+  [ "$(grep -c "\[quest\] started moss_and_teeth" "$D/first.log")" = 1 ] || fail "the quest was not handed in once"
+  grep "\[ui-check\]" "$D/first.log" | grep -v " 0 issue" && fail "layout issues after the rack"
   # The same character after a restart, with a gamepad: Wick has nothing to choose.
   gd --quit-after 3000 -- "${H[@]}" --profile=gift --input-script="$I/gift_pad.txt" >"$D/again.log" 2>&1
   grep -q "\[dialogue\] wick: wick_moss_hint" "$D/again.log" || fail "the gamepad did not talk to Wick"
@@ -6335,6 +6342,7 @@ stage_weapon-gift() {
   grep -q "\[quest\] tutorial skipped" "$D/skip.log" || fail "the tutorial was not skipped"
   grep -q "^\[gift\] took Training Sling (136) in_hand=true" "$D/skip.log" || fail "a skipper got no sling with the mouse"
   gift_saved "$XDG_DATA_HOME" "characters_gift-skip/*" 136 136 || fail "the skipper's weapon is not saved"
+  in_order "$D/skip.log" "[gift] took Training Sling" "[dialogue] wick: wick_intro goes on" "(finished)"
   # The same for the last of the rack's Magic section, below the fold.
   sed 's/^clickon Training Sling/mouse 150 200\nwheel 12\nwait 0.4\nclickon Training Censer/; s/Training Sling/Training Censer/' "$I/gift_skip.txt" >"$D/gift_magic.txt"
   gd --quit-after 6000 -- "${H[@]}" --profile=gift-magic --input-script="$D/gift_magic.txt" >"$D/magic.log" 2>&1
@@ -6348,7 +6356,7 @@ stage_weapon-gift() {
   grep -q "\[dialogue\] chose: About that training weapon" "$D/old.log" || fail "an old character was offered nothing"
   grep -q "^\[gift\] took Training Maul (113) in_hand=false" "$D/old.log" || fail "an old character got no maul with the gamepad, or lost the weapon in its hand"
   gift_saved "$XDG_DATA_HOME" "characters_gift-old/*" 113 102 || fail "the old character's weapon is not saved"
-  for L in keys again skip magic old; do no_errors "$D/$L.log" || fail "errors in $L"; done
+  for L in keys first again skip magic old; do no_errors "$D/$L.log" || fail "errors in $L"; done
   # Two friends at Wick's: Ann takes hers, Bea's is still there afterwards.
   start_server --allow-dev
   local C=(--connect="$URL" --world=gift --zone=hub --quest-at=22,24 --quest-done=first_light) A B

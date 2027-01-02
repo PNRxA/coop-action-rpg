@@ -12,9 +12,7 @@ key Enter
 wait 0.4
 key Enter
 wait 0.4
-key Enter            # Show me the rack.
-wait 0.4
-key Escape           # but off before the last line: nothing is handed in, no rack opens
+key Escape           # off before the last line: nothing is handed in, no rack opens
 wait 0.8
 log left early
 key W                # and from the start
