@@ -54,6 +54,7 @@ mod foes_dodged;
 pub mod giant;
 pub mod gift;
 pub mod hands;
+pub mod haul;
 pub mod hints;
 pub mod identity;
 pub mod inbound;

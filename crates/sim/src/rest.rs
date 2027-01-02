@@ -164,7 +164,11 @@ mod tests {
 
     #[test]
     fn dives_and_trials_are_run_zones() {
-        for p in [super::super::trials::PREFIX, super::super::sounding::PREFIX] {
+        for p in [
+            super::super::trials::PREFIX,
+            super::super::sounding::PREFIX,
+            super::super::haul::PREFIX,
+        ] {
             assert!(coop_protocol::is_run_zone(&format!("{p}x")), "{p}");
         }
         assert!(!coop_protocol::is_run_zone("rootwound"));

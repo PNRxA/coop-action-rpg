@@ -371,6 +371,7 @@ mod tests {
         let is: Vec<_> = DYE_CATALOG.iter().map(|d| d.id).collect();
         assert_eq!(was.len(), 83);
         assert_eq!(was, is[..was.len()]);
+        assert_eq!(is.last(), Some(&crate::logic::haul::DYE));
     }
 
     #[test]

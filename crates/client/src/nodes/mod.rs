@@ -27,6 +27,7 @@ pub mod glow_hud;
 pub mod glyphs;
 pub mod great_sheet;
 pub mod hands;
+pub mod haul_view;
 pub mod hollow;
 pub mod hud;
 pub mod input_script;

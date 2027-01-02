@@ -138,6 +138,8 @@ pub(super) enum MenuOpt {
     TrialResults,
     /// Old Fathom (`game/giant.rs`): down the Low Line, call it, the bell, up again.
     Giant(super::giant::Pick),
+    /// The Dead Mile (`game/haul.rs`): Hob's yard, the way back.
+    Haul(super::haul::Pick),
     /// The afterlight before a boss's hall (`game/afterlight.rs`).
     Afterlight(super::afterlight::Pick),
     /// Lodgings (`game/lodging.rs`): the door, the ledger and their pickers.
@@ -453,6 +455,7 @@ impl ZoneFlow {
                     || super::trials::build_zone(z).is_some()
                     || crate::logic::lodging::is_lodge(z)
                     || coop_sim::giant::is_landing(z)
+                    || coop_sim::haul::HaulId::parse(z).is_some()
             })
             .unwrap_or_else(|| progress.entry_zone(&world).to_owned());
         if let Some(r) = crate::logic::sounding::RoomId::parse(&zone_id)
@@ -474,6 +477,11 @@ impl ZoneFlow {
             std::rc::Rc::make_mut(&mut world)
                 .zones
                 .insert(room.id.clone(), room);
+        }
+        if let Some(road) = coop_sim::haul::Road::of_zone(&zone_id) {
+            std::rc::Rc::make_mut(&mut world)
+                .zones
+                .insert(zone_id.clone(), road.zone);
         }
         if let Some(room) = super::lodging::build_zone(&zone_id) {
             std::rc::Rc::make_mut(&mut world)
@@ -779,6 +787,7 @@ impl Game {
         self.sounding_ensure(s, id);
         self.trials_ensure(s, id);
         self.giant_ensure(s, id);
+        self.haul_ensure(s, id);
         self.lodging_ensure(s, id);
         let world = s.zone.world.clone();
         let Some(zone) = world.zone(id) else {
@@ -790,6 +799,7 @@ impl Game {
         self.sounding_entered(s, id);
         self.trials_entered(s, id);
         self.giant_entered(s, id);
+        self.haul_entered(s, id);
         self.lodging_entered(s, id);
         let from = if s.zone.root.is_some() {
             s.zone.zone_id.clone()
@@ -915,6 +925,8 @@ impl Game {
         self.trials_build_visuals(s, &mut root);
         // Old Fathom: its parts, its picture, what of it one can stand on (`game/giant.rs`).
         self.giant_build(s, &mut root);
+        // The Dead Mile: the cart, what stands along the road, the dark (`game/haul.rs`).
+        self.haul_build(s, &mut root);
         // What a boss's hall remembers (`game/afterlight.rs`).
         self.afterlight_build(s, &mut root);
         // Lodgings: the room's furnishings, styles and trophy board (`game/lodging.rs`).
@@ -1059,6 +1071,7 @@ impl Game {
         crate::logic::sounding::is_room(id)
             || Self::trials_is_room(id)
             || coop_sim::giant::is_landing(id)
+            || coop_sim::haul::is_road(id)
             || crate::logic::lodging::is_lodge(id)
     }
 
@@ -1103,12 +1116,16 @@ impl Game {
         if let Some(g) = zw.giant {
             self.giant_on_state(s, *g);
         }
+        if let Some(h) = zw.haul {
+            self.haul_on_state(s, *h);
+        }
         if let Some(e) = zw.event {
             self.handle_event(s, PlayerId::ZONE, super::coop_event::state_of(&e));
         }
         self.zone_arrived(s);
         // A trial run everyone left mid-way is over: not a lobby with its old gates and foes.
         self.trials_on_welcome(s, zw.stale);
+        self.haul_on_welcome(s, zw.stale);
     }
 
     /// Who travelled to an ally stands next to them as soon as it is known where that is. An ally
@@ -1607,6 +1624,7 @@ impl Game {
             MenuOpt::TrialBuy(key) => self.trials_buy(s, &key),
             MenuOpt::TrialResults => self.trials_results_again(s),
             MenuOpt::Giant(pick) => self.giant_menu_pick(s, pick),
+            MenuOpt::Haul(pick) => self.haul_menu_pick(s, pick),
             MenuOpt::Afterlight(pick) => self.afterlight_menu_pick(s, pick),
             MenuOpt::Lodge(act) => self.lodging_menu_pick(s, act),
         }
@@ -2019,6 +2037,7 @@ impl Game {
         self.sounding_ensure(s, zone);
         self.trials_ensure(s, zone);
         self.giant_ensure(s, zone);
+        self.haul_ensure(s, zone);
         self.lodging_ensure(s, zone);
         if s.zone.fade.is_some() || s.zone.world.zone(zone).is_none() {
             return;
@@ -2394,10 +2413,12 @@ impl Game {
     fn on_prop_event(&mut self, s: &mut Session, ev: PropEvent) {
         match ev {
             // (The landing's shrine is for whoever falls there. It is no place of the world to come back to.)
-            PropEvent::ShrineActivated { pos, .. } if s.giant.here() => {
+            PropEvent::ShrineActivated { pos, .. } if s.giant.here() || s.haul.here() => {
                 s.player.bind_mut().spawn = pos;
             }
-            PropEvent::ShrineUsed { .. } if s.giant.here() => self.open_shrine_menu(s, false),
+            PropEvent::ShrineUsed { .. } if s.giant.here() || s.haul.here() => {
+                self.open_shrine_menu(s, false);
+            }
             PropEvent::ShrineActivated { pos, .. } => {
                 let zone = s.zone.zone_id.clone();
                 s.zone.progress.checkpoint = Some((zone.clone(), pos.arr()));
@@ -2683,6 +2704,8 @@ impl Game {
         const BODY: V2 = V2::new(9.0, 17.0);
         // Lantern Trials: the lantern and the altar; the gloom darkens the crossing.
         let (trial_lights, gloam) = Self::trials_lights(s);
+        let (haul_lights, dead) = Self::haul_lights(s);
+        let gloam = gloam || dead;
         let lodge_lights = Self::lodging_lights(s);
         let giant_lights = Self::giant_lights(s);
         let afterlight = self.afterlight_lights(s);
@@ -2711,6 +2734,7 @@ impl Game {
         }
         for t in (trial_lights.into_iter().chain(lodge_lights))
             .chain(giant_lights)
+            .chain(haul_lights)
             .chain(afterlight)
             .chain(beacon)
         {
@@ -3081,6 +3105,9 @@ pub(super) fn zone_label(s: &Session, zone: &str) -> String {
     if coop_sim::giant::is_landing(zone) {
         return "the Lowest Landing".to_owned();
     }
+    if coop_sim::haul::is_road(zone) {
+        return "the Dead Mile".to_owned();
+    }
     s.zone
         .world
         .zone(zone)
@@ -3108,7 +3135,10 @@ fn ally_targets(s: &Session) -> Vec<(String, String, PlayerId)> {
             .map(|d| d.name.clone())
             .or_else(|| crate::logic::sounding::RoomId::parse(z).map(|r| r.name()))
             .or_else(|| crate::logic::lodging::is_lodge(z).then(|| zone_label(s, z)))
-            .or_else(|| coop_sim::giant::is_landing(z).then(|| zone_label(s, z)));
+            .or_else(|| {
+                let room = coop_sim::giant::is_landing(z) || coop_sim::haul::is_road(z);
+                room.then(|| zone_label(s, z))
+            });
         if *z != s.zone.zone_id
             && let Some(name) = name
             && seen.insert((m.name.clone(), z.clone()))

@@ -522,7 +522,8 @@ impl Game {
     /// Per-tick: zone discovery, periodic sync/milestones and autosave.
     pub(super) fn econ_tick(&mut self, s: &mut Session, dt: f32) {
         let zone = s.zone.zone_id.clone();
-        if self.account().compendium.see_zone(&zone) {
+        // (Every journey is a road of its own: no place to have been to.)
+        if !coop_sim::haul::is_road(&zone) && self.account().compendium.see_zone(&zone) {
             godot_print!("[econ] compendium: found zone {zone}");
             self.econ_mark_dirty();
         }

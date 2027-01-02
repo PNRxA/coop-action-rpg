@@ -168,6 +168,9 @@ pub struct Character {
     /// saves load with none).
     #[serde(skip_serializing_if = "crate::logic::giant::GiantSave::is_empty")]
     pub giant: crate::logic::giant::GiantSave,
+    /// The Dead Mile (docs/LAMP_CART.md).
+    #[serde(skip_serializing_if = "crate::logic::haul::HaulSave::is_empty")]
+    pub haul: crate::logic::haul::HaulSave,
     /// The afterlit bosses it has beaten (docs/REMATCHES.md).
     #[serde(skip_serializing_if = "crate::logic::afterlight::AfterlitSave::is_empty")]
     pub afterlit: crate::logic::afterlight::AfterlitSave,
@@ -247,6 +250,7 @@ impl Character {
             fallen: Vec::new(),
             named: crate::logic::named::source::NamedSave::default(),
             giant: crate::logic::giant::GiantSave::default(),
+            haul: crate::logic::haul::HaulSave::default(),
             afterlit: Default::default(),
             dusk: 0,
             deed: None,

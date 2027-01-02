@@ -1169,6 +1169,7 @@ impl Game {
             (_, Some(Func::MusicBox)) if mine => "Up: choose the music box's tune".to_owned(),
             (_, Some(Func::MusicBox)) => "Up: listen to the music box".to_owned(),
             (_, Some(Func::Stash)) => "Up: open your stash".to_owned(),
+            (_, Some(Func::Bell)) => "Up: ring the bell".to_owned(),
             (_, Some(Func::Instrument)) => {
                 let Some(inst) = def.and_then(FurnDef::instrument) else {
                     return;
@@ -1260,6 +1261,10 @@ impl Game {
             Some(Func::MusicBox) => {
                 let m = s.lodging.shown.as_ref().map_or(0, |sh| sh.room.music);
                 s.toast(format!("The music box plays: {}", MUSIC[usize::from(m)].0));
+            }
+            Some(Func::Bell) => {
+                godot_print!("[lodge] rang {}", p.key);
+                audio::play_at(crate::logic::audio::ev::TRIAL_BELL, s.player.bind().feet());
             }
             Some(Func::Stash) if mine => {
                 self.open_station(s, super::station::Screen::Stash);

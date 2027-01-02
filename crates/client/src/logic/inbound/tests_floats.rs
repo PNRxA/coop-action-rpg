@@ -276,6 +276,7 @@ fn no_bad_float_of_any_message_gets_through() {
         "GameEvent::FocusLit",
         "GameEvent::TrialState",
         "GameEvent::GiantState",
+        "GameEvent::HaulState",
         "MusicMsg::Notes",
         "LodgingMsg::Layout",
         "TradeStep::ReadyByServer",
@@ -423,6 +424,10 @@ fn a_zone_is_entered_with_bad_floats_in_it() {
         stale: false,
         giant: Some(Box::new(coop_protocol::GiantSnap {
             t: f32::NAN,
+            ..Default::default()
+        })),
+        haul: Some(Box::new(coop_protocol::HaulSnap {
+            x: f32::NAN,
             ..Default::default()
         })),
     });

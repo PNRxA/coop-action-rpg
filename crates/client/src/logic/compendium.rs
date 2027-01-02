@@ -360,6 +360,7 @@ pub const TITLES: &[(&str, &str)] = &[
     ("friend_of_shrimps", "Friend of Shrimps"),
     // Old Fathom (`logic/giant.rs`), and the deeds round it.
     ("the_fathomed", "the Fathomed"),
+    ("lamp_carter", "Lamp-Carter"),
     ("finders_keeper", "Finder's Keeper"),
     ("low_lamp", "of the Low Lamp"),
     ("waving_terms", "on Waving Terms"),
@@ -521,7 +522,7 @@ mod tests {
                 assert!(m.target() <= t, "{} is unreachable", m.id);
             }
         }
-        // Every reward dye is granted by some milestone, or left behind by a rare foe.
+        // Every reward dye is granted by some milestone, left behind by a rare foe, or given by Hob.
         use super::super::minis::{FINDS, Find};
         for d in DYE_CATALOG
             .iter()
@@ -529,7 +530,8 @@ mod tests {
         {
             assert!(
                 MILESTONES.iter().any(|m| m.reward == Reward::Dye(d.id))
-                    || FINDS.iter().any(|(_, f)| *f == Find::Dye(d.id)),
+                    || FINDS.iter().any(|(_, f)| *f == Find::Dye(d.id))
+                    || d.id == super::super::haul::DYE,
                 "{}",
                 d.id
             );
