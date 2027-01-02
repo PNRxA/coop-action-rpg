@@ -92,13 +92,13 @@ never stands about, so people take longer. Roads `7`, `2a`, `51` are the seeds.
 
 | Pilots | Road | Time | Outcome |
 |---|---|---|---|
-| 1 | 7 | 9:11 | home, no fall |
-| 1 | 2a | 10:31 | home, no fall |
-| 2 | 7 | 11:11 | home, one fall (an earlier build) |
-| 3 | 7 | 12:12 | home, 4 falls |
-| 3 | 51 | 9:43 | home, no fall |
-| 8 | 2a | 11:56 | home, no fall; her lamp went out on the hoist |
-| 8 | 51 | @@ | @@ |
+| 1 | 7 | 10:18 | home, no fall |
+| 1 | 2a | 10:34 | home, no fall |
+| 2 | 7 | 11:11 | home, one fall (numbers a little older) |
+| 3 | 7 | 8:59 | home, no fall |
+| 3 | 51 | 10:26 | home, no fall |
+| 8 | 2a | 10:37 | home, no fall, four waylamps lit |
+| 8 | 51 | 14:39 | home, one fall; her lamp went out in the Sunk Yard and again on the hoist |
 
 ## Tests
 
