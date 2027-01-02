@@ -148,7 +148,8 @@ Resting: 145 tiles and 7 foes to the first shrine past town (`cargo test rest_wa
 
 1. **The story outruns the character.** Combat 1-4 where foes are 8 to 26. Recommended: each main quest from *The
    Dimming* on names a Combat level ("Wick thinks you want Combat 8 for this"), and side quests and bounties
-   fill the way there; or lower the levels of the first two acts' zones. Now there is only the warning.
+   fill the way there; or lower the levels of the first two acts' zones. Since then the gentle half of it is there: map, waypoint and quest log
+   say how strong a place is, and the tracker names one thing that fits meanwhile ("On the way there", [QUESTS.md](QUESTS.md#playing-it)). No number changed.
 2. **A friend's kills.** Next to a level-15 friend a newcomer went from Combat 1 to 4 in nine kills they hardly
    touched. Recommended: count a foe as at most 5 levels above you for shared XP.
 

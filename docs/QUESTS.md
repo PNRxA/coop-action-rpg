@@ -149,6 +149,10 @@ is for (what it does in Nan's stairwell from then on), how far the shutter stays
 - Markers over NPCs (shape, not only colour, tells them apart): gold `!` a quest to offer, a
   `?` in a round gold badge a turn-in, a grey hourglass someone a quest needs you to talk to
   later.
+- Under the tracked quest, when it leads to foes more than 8 levels (`party::FAR_ABOVE`) above the character: **"On the way
+  there: ..."**, one thing that fits now (`logic/way.rs`, `Traveller::meanwhile`): another active quest whose step is a fight, else a hunt taken from the board, else a side
+  quest somebody offers, else a known place to train. Of several the one whose foes are nearest to two levels above. Nothing
+  during the tutorial, nothing for two when alone. It hides with the tracker.
 - HUD tracker (top left, under the status row): the tracked quest, its step and objectives with
   progress; `{action}` tokens in objective text show the bound key (`[Space]`), so the tutorial
   prompts follow rebinding and the device.

@@ -114,6 +114,8 @@ Spacing scale: `SP_XS` 1, `SP_S` 2, `SP_M` 4, `SP_L` 6, `SP_XL` 10; windows keep
    above it), the interaction prompt bottom centre, the hint card at the right edge under the zone
    name or the party list (below). The quest tracker folds to the
    quest and its next step after 12 s without a change (Settings -> Quest tracker: Auto) and
+   its line "On the way there" (one thing that fits while the quest leads too far up, `logic/way.rs`) is as quiet as
+   a tracked deed's: no sound, no unfolding, and none in the largest letters once folded. The tracker
    steps aside during a boss fight, a world event in the zone, a co-op window, the emote wheel
    or the chat line. Hint cards wait while anything more important is on screen. While the
    dialogue box is open the quest tracker, the quiver and the party list step aside, and whatever

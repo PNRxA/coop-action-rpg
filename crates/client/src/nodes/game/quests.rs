@@ -43,6 +43,8 @@ use crate::nodes::{audio, gv, theme};
 /// How close (px, horizontally) the player must be to talk.
 const TALK_REACH: f32 = 22.0;
 const CHECK_EVERY: f32 = 0.25;
+/// Seconds between two looks for what fits on the way to a quest (`quests_meanwhile`).
+const WAY_EVERY: f32 = 3.0;
 /// Where the first light over hangs, seen from the foot of the shrine.
 const FIRST_LIGHT: V2 = V2::new(0.0, -68.0);
 /// Who stands at the merchant's stall.
@@ -175,6 +177,9 @@ pub(super) struct QuestSession {
     /// The first light over, at the shrine of Lanternrest (`places::first_light_over`).
     arrival: Option<(SheetSprite, V2)>,
     check_t: f32,
+    /// What the tracker's "On the way there" was looked up for (quest, step, level), and when to look again.
+    way_for: (String, usize, u16),
+    way_at: f32,
     /// Objectives whose XP was paid this session (quest, step, objective).
     paid: HashSet<(String, usize, usize)>,
     /// Remote players currently in a dialogue: their bubble.
@@ -207,6 +212,8 @@ impl QuestSession {
             near: None,
             arrival: None,
             check_t: 0.0,
+            way_for: Default::default(),
+            way_at: 0.0,
             paid: HashSet::new(),
             talking: Default::default(),
             run_px: 0.0,
@@ -786,6 +793,7 @@ impl Game {
             }
         }
         s.quests.hud.set(tracked);
+        self.quests_meanwhile(s);
         let over = crate::logic::quests::places::first_light_over(&self.character.quests);
         if let Some((sp, _)) = &mut s.quests.arrival
             && sp.sprite.is_visible() != over
@@ -795,6 +803,42 @@ impl Game {
                 godot_print!("[quest] the first light over is at the shrine");
             }
         }
+    }
+
+    /// The tracker's line on what fits while the quest leads too far up: looked up anew when the quest,
+    /// its step or the level is another, and now and then.
+    fn quests_meanwhile(&mut self, s: &mut Session) {
+        let q = &self.character.quests;
+        let id = q.followed(quests()).unwrap_or_default();
+        let step = q.active.get(&id).map_or(0, |p| p.step);
+        let level = self.character.combat_level();
+        let now = (id, step, level);
+        if s.quests.way_for == now && s.time < s.quests.way_at {
+            return;
+        }
+        (s.quests.way_for, s.quests.way_at) = (now, s.time + WAY_EVERY);
+        let hunts = crate::logic::way::open_hunts(&self.character);
+        let line = self.with_quests(s, |q, w| {
+            crate::logic::way::Traveller {
+                cat: quests(),
+                q,
+                w,
+                world: &s.zone.world,
+                been: &s.zone.progress.discovered,
+                level,
+                hunts,
+                alone: s.remotes.is_empty(),
+            }
+            .meanwhile()
+        });
+        s.quests.hud.set_meanwhile(line);
+    }
+
+    /// UI tour: a long line on what fits meanwhile, until the next look.
+    pub(super) fn meanwhile_sample(&mut self, s: &mut Session) {
+        s.quests.way_at = s.time + WAY_EVERY;
+        let line = "train in Cinderworks Gate, foes level 32";
+        s.quests.hud.set_meanwhile(Some(line.to_owned()));
     }
 
     /// The zones the followed quest leads to.
