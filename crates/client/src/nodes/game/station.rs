@@ -2498,14 +2498,17 @@ impl Game {
 
     pub(super) fn cost_lines(&self, cost: &Cost) -> Vec<(String, Color)> {
         let c = &self.character;
-        let mut out = vec![(
-            format!("Coins {} (you have {})", cost.coins, c.coins),
-            if c.coins >= cost.coins {
-                theme::good()
-            } else {
-                theme::bad()
-            },
-        )];
+        let mut out = Vec::new();
+        if cost.coins > 0 {
+            out.push((
+                format!("Coins {} (you have {})", cost.coins, c.coins),
+                if c.coins >= cost.coins {
+                    theme::good()
+                } else {
+                    theme::bad()
+                },
+            ));
+        }
         for (d, n) in &cost.items {
             let (have, stash) = self.in_bag_and_stash(*d);
             let more = if have < u32::from(*n) && stash > 0 {
