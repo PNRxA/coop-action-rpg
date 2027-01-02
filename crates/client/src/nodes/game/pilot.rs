@@ -170,6 +170,12 @@ impl PilotOpts {
             while_file: arg("--pilot-while="),
         })
     }
+
+    /// It has the keys now (not an input script that only hands over for a fight).
+    pub fn plays(&self) -> bool {
+        let file = self.while_file.as_ref();
+        file.is_none_or(|f| std::path::Path::new(f).exists())
+    }
 }
 
 /// A planner for a zone with its closed gates: (zone id, closed gate cells, planner).
@@ -321,8 +327,7 @@ impl Game {
     }
 
     fn pilot_step(&mut self, s: &mut Session, run: &mut PilotRun, dt: f32) {
-        let file = run.opts.while_file.as_ref();
-        if file.is_some_and(|f| !std::path::Path::new(f).exists()) {
+        if !run.opts.plays() {
             run.apply(Keys::default());
             run.pilot.reset_route();
             run.sweep_zone = None;
