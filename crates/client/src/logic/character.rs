@@ -1070,11 +1070,11 @@ mod tests {
         c.set_tint(Slot::Cape, tint);
         assert_eq!(c.tint(Slot::Cape), tint);
         c.add_item(Item::new(501, 1)).unwrap();
-        c.set_look(Slot::Cape, Some(Look::Part(1)));
+        c.set_look(Slot::Cape, Some(Look::Part(2)));
         assert_eq!(c.effective_appearance().get(Slot::Cape).unwrap().tint, tint);
         // Gear looks: owned ones plus the catalogue's free looks; no locked ones.
         let opts = c.look_options(Slot::Headgear, 3);
-        assert!(opts.contains(&3) && !opts.contains(&2));
+        assert!(opts.contains(&8) && !opts.contains(&2));
         let free = crate::logic::cosmetic_catalog::catalog()
             .slot_items(Slot::Headgear)
             .filter(|i| i.source.kind == crate::logic::cosmetic_catalog::SourceKind::Free)
