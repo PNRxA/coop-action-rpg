@@ -3568,7 +3568,7 @@
       "size": [48, 92],
       "sprite_feet": [96, 175],
       "contact_inset": 12.0,
-      "hp": 4700,
+      "hp": 3000,
       "shot_pct": 62,
       "cast_pct": 85,
       "contact": 1,

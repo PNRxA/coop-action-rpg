@@ -18,7 +18,7 @@ const ONE: f32 = 0.09;
 pub const PINS: u8 = 8;
 /// The lowest pins leave this steep (rad), the others evenly between them, from so far over its feet.
 const LOWEST: f32 = 0.6;
-const FROM: f32 = 8.0;
+const FROM: f32 = 13.0;
 pub const GROWS: f32 = 0.55;
 
 pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {

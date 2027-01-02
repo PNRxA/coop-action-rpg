@@ -6,6 +6,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 
 ## Unreleased
 
+- **Everyone needs this version to play together**: games and servers of 0.5.0 to 0.5.2 can't join it, nor it them. Update dedicated servers as well. Your characters and worlds stay.
 - **The Eaves, a seventh region**: the Underways hang, so they hang from something. Go through the Great Balance's far door and up, into a bright, dusty loft over everything, where **light can hold you**: dust gathers into ledges where daylight falls, and old lamps wake when you come near. Seven zones, six new foes, five mini-bosses, three rare ones, and the Caretaker.
 - **The story goes on** for whoever has finished the sixth act. There is dust on every lamp in Lanternrest, and somebody is drawing a sheet over the world. Talk to Wick. Two new people, seven main quests and six side quests.
 - **Daybright**, a new tier of arms and armour, eight relics, two sets of looks, two companions, two furnishings, new things to gather, cook, brew and throw.

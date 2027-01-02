@@ -6,8 +6,8 @@ them. Networking details are in [ARCHITECTURE.md](ARCHITECTURE.md), zones in
 
 ## World
 
-A world of forty tile-based zones across six biomes: mossy ruins, crystal caverns, the
-Cinderworks foundry, the Galewell, the Slackwater and the Plumbless. There is a hub town (Lanternrest) with a merchant and signposts, branching
+A world of forty-seven tile-based zones across seven biomes: mossy ruins, crystal caverns, the
+Cinderworks foundry, the Galewell, the Slackwater, the Plumbless and the Eaves. There is a hub town (Lanternrest) with a merchant and signposts, branching
 paths, vertical shafts, secret walls and nooks, two boss arenas and a shortcut lift, plus
 checkpoint shrines, waypoints, chests, gates and levers, spikes, steam vents, crumbling ledges,
 conveyors, breakables and moving platforms.
@@ -40,6 +40,12 @@ conveyors, breakables and moving platforms.
   (waypoint, shrine, camp-fire, Edda Trice), Upside Row, the Slack Lines, the secret Assay, the Long Plumb and the Great Balance
   (boss). Its movement is **weight**: in a light hollow a jump rises 7.9 tiles and you fall slowly, in a heavy one 2
   tiles; some turn from one to the other on the wall clock, with a chime 1.6 s before ([LEVELS.md](LEVELS.md)).
+- **The Eaves** (act 7, through the Great Balance's far door, which opens once the Counterpoise is down): the loft that the
+  Underways hang from, bright, dusty and full of sheeted furniture, seven zones: the Long Rope, the Landing (waypoint, shrine, camp-fire, Nan
+  Tallow), the Covered Rooms, the Rafter Walk, the secret Lumber Room, the Clock Case and the Last Shutter (boss). Its
+  movement is **daylight on dust**: dust bears you as a ledge only where a light falls on it. Shafts of daylight open and shut by the shared
+  clock or sweep to and fro; wakelamps burn while a player is beside them and for some seconds after, so alone one touches the lamp and
+  runs, and with friends one holds it for the others. Ledges crumble at the edges 1.6 s before they go ([LEVELS.md](LEVELS.md)).
 - **Hazards**: steam vents (hiss, then a scalding column; on the wall clock, so every player
   sees the same cycle), crumbling ledges (give way under whoever stands on them, for everyone
   in the zone; re-form a few seconds later) and conveyor belts.
@@ -430,6 +436,15 @@ tables to the rule.
     foe do 30 %. Any hit on the splicer, or 180 px between them, snaps it and leaves it tangled.
   - The Assayer (Plumbless): the elite lacuna of the Assay: steps twice, and slings a weight
     (strike it down).
+  - Dustkin (Eaves): a ball of fluff. Loose, a blow does 40 %; it gathers itself to tumble at you, and from
+    then until it has shaken loose, or while it is in a light, it takes everything.
+  - Douser (Eaves): caps the wakelamps nobody minds (one blow frees them), else hops up and drops its cone on a marked spot.
+  - Swathe (Eaves): looks like sheeted furniture until somebody is near. Billows up, comes down wide, then lies open.
+  - Castor (Eaves): a footstool on wheels: charges, comes back off the wall twice, each time slower, then tips over. Jump
+    it, or tip it with a down-slash.
+  - Pincushion (Eaves): two blows within a second and all its pins fly, over the head of whoever steps back. Then it is bare: extra damage.
+  - Quarterjack (Eaves): a clock's bellman. All of them strike together every four seconds on the shared clock: out from under the
+    hammer, over the ring.
 - Every attack is telegraphed (red pulse + warning mark, at least 0.35 s) with fixed timings;
   down-slash pogo works on all of them.
 - **Shot from afar** (bow, arbalest, sling, or cast at with a focus) a foe is roused: walkers come running, Shellgrubs and
@@ -473,6 +488,15 @@ tables to the rule.
   and the pans fall twice. A player up on a ledge gets weights and bobs instead of what can't reach
   them. Every client works out its own player's weight from the boss's replicated state
   (`scales::tilt`), without a step when it is staggered, changes phase or falls mid-tip.
+- **The Caretaker** (the Last Shutter, the Eaves): a clothes-horse four times your height under a grey sheet, a broom in
+  one hand, a pole with a candle-snuffer in the other. Three wakelamps stand in its arena. Sweep (the broom low along the
+  floor, a roll of dust runs on: jump it or be on a ledge), Beat (the broom down on a marked spot, waves both ways), Cap (the
+  snuffer onto a lamp, a ring round it first: dark until three blows knock the cone off, or 14 s), Cover (it holds up the great
+  sheet, 2.6 s, then it falls on the whole room, and only the light of a burning lamp spares you; one lamp is always left
+  that everybody can reach in time. Afterwards it stands tangled, the night-light in its ribs showing: 140 % for a slash there);
+  from phase 2 Shake (mothballs, one player after another, can be struck down), Turn Out (dustkins and a douser) and two caps
+  at a time; in phase 3, the sheet off, Spring Clean (behind its broom across the room and back, low enough to jump), and the great
+  sheet comes after 2.0 s.
 - **Elites** (tinted, larger, tougher) carry one modifier (shielded: absorbs hits; swift; or
   volatile: a fused blast where it dies), appear more often with more players, guard chests and
   drop better loot. Which ordinary foes turn out elite differs from session to session (none in
@@ -796,7 +820,7 @@ Three runs a row are few, and the same seed doesn't play out the same twice. Her
   cooldowns; other players' and enemies' sounds are positional. Buses Master / Music / SFX / UI /
   Ambience (`default_bus_layout.tres`), volumes in Settings.
 - **Music**: exploration themes per biome (ruins, caverns, Cinderworks, Galewell, Slackwater,
-  Plumbless) crossfading to combat music (enemies near / recent fighting), boss themes for all five
+  Plumbless, Eaves) crossfading to combat music (enemies near / recent fighting), boss themes for all six
   bosses, and a title theme.
 - **Ambience and effects**: ambience beds per biome (crossfaded when you change biome), a
   wall-slide loop, per-surface footsteps (stone, moss, crystal, iron) synced to the run cycle,

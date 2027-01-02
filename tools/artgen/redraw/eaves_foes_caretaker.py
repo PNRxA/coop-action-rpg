@@ -611,7 +611,8 @@ def _row(name, ph, keys):
         k.insert(0, rest)
     elif ends:
         k.append(rest if ends == "-" else keys[ends][0])
-    return tween(k, when, n, ease, mark=1 if ends and ends != "+" else None, skip=(int(ends == "+"), int(ends == "-")))
+    # (The cone hangs straight on the lamp from the fourth frame on.)
+    return tween(k, when, n, ease, mark=(3 if name == "cap" else 1) if ends and ends != "+" else None, skip=(int(ends == "+"), int(ends == "-")))
 
 
 def _phase(ph):
