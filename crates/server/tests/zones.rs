@@ -62,7 +62,12 @@ impl Server {
             },
             store: dir.map(|d| Store::open(Config::new(d)).unwrap()),
             control: control.clone(),
-            hooks: Hooks::parse(flags.split_whitespace().chain(["--elite-seed=0", "--bot"])),
+            hooks: Hooks::parse(
+                // (The usual world events go by the real clock, and now and then one is where a test looks.)
+                std::iter::once("--world-event=vigil@assay_room:100000:60")
+                    .chain(flags.split_whitespace())
+                    .chain(["--elite-seed=0", "--bot"]),
+            ),
             ..Default::default()
         };
         let task = tokio::spawn(serve_entrances(serving, async {

@@ -18,7 +18,7 @@ legend D chest
 legend q prop crucible
 legend k prop anvil_stack
 legend h prop chain_hoist
-legend a sign The belts still run. Ride them, or fight them.
+legend a sign The belts still run: ride or fight them.\nUp these ledges: the lever of the lift-gate.
 legend b sign The lift-gate west answers to the lever on the loft.\nThe ledges at the east door lead up there.
 // Professions: resource nodes (every player harvests their own copy) and stations.
 place 65 17 node slag_pool

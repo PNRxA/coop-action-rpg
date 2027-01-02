@@ -108,6 +108,9 @@ pub(super) struct PilotOpts {
     /// `--pilot-perch=X,Y`: fight bosses with a ranged weapon from this standing place.
     pub perch: Option<V2>,
     pub reversed: bool,
+    /// `--pilot-while=FILE`: it has the keys only while that file is there. An input script walks, and hands
+    /// over for a fight.
+    pub while_file: Option<String>,
 }
 
 impl PilotOpts {
@@ -145,6 +148,7 @@ impl PilotOpts {
             mini: a.iter().any(|x| x.starts_with("--pilot-mini")),
             perch: super::pilot_ranged::perch(arg("--pilot-perch=")),
             reversed: a.iter().any(|x| x == "--pilot-roles-reversed"),
+            while_file: arg("--pilot-while="),
         })
     }
 }
@@ -298,6 +302,13 @@ impl Game {
     }
 
     fn pilot_step(&mut self, s: &mut Session, run: &mut PilotRun, dt: f32) {
+        let file = run.opts.while_file.as_ref();
+        if file.is_some_and(|f| !std::path::Path::new(f).exists()) {
+            run.apply(Keys::default());
+            run.pilot.reset_route();
+            run.sweep_zone = None;
+            return;
+        }
         if s.zone.fade_active() || s.zone.awaiting_welcome {
             run.apply(Keys::default());
             run.pilot.reset_route();
