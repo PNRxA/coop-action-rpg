@@ -423,6 +423,17 @@ pub struct View {
     pub show: Show,
 }
 
+/// What to say when `name` is dropped. What lies on the floor is each player's own, and goes with the
+/// zone: nobody should learn that by laying something down for a friend.
+pub fn dropped(name: &str, friends: bool) -> String {
+    let how = if friends {
+        "Your friends can't see it: trade to give it away"
+    } else {
+        "It is gone once you leave here"
+    };
+    format!("Dropped {name}. {how}")
+}
+
 impl View {
     /// What to say when a list opens with a filter kept from last time: `shown` of `all` are seen.
     pub fn hides(&self, shown: usize, all: usize) -> Option<String> {
@@ -512,6 +523,12 @@ mod tests {
     use super::*;
     use crate::logic::items::{HEARTY_DRAUGHT, RED_TONIC};
     use crate::logic::loot::Rng;
+
+    #[test]
+    fn a_drop_says_what_becomes_of_it() {
+        assert!(dropped("Riveted Helm", true).contains("trade"));
+        assert!(dropped("Riveted Helm", false).contains("gone once you leave"));
+    }
 
     /// A filter kept from yesterday hid the helmet found today.
     #[test]
