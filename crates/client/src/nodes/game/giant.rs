@@ -750,8 +750,8 @@ impl Game {
             return;
         };
         s.zone.prompt = Some(match n {
-            BELL => "Up: the bell",
-            LINE => "Up: the Low Line",
+            BELL => "Up: ring the bell",
+            LINE => "Up: take the Low Line down",
             CARRIED => "Up: set the light down",
             _ if n >= LANTERN => "Up: carry it to the Low Lamp (no fighting meanwhile)",
             _ if s.giant.turning.is_some() => "Turning. Move to let go",
