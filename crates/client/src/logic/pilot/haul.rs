@@ -121,12 +121,23 @@ pub fn order(r: &RoadView, v: &View, m: &mut Memory) -> Does {
     let shunned = m.shun.is_some_and(|((a, n), t)| {
         t > 0.0 && c.act.is_some_and(|c| c.0 == a && (n == ALL || n == c.1))
     });
-    let fight = if carries {
+    let threat = v.foes.iter().any(|f| at_hand(f, v));
+    // (Among friends every other one leaves the foes to the rest for a while.)
+    let covered = r.party >= 3 && r.role % 2 == 0;
+    m.brawl += if threat || m.brawl < 0.0 {
+        dt
+    } else {
+        -m.brawl
+    };
+    if m.brawl > BRAWL {
+        m.brawl = if covered { -WINDS } else { 0.0 };
+    }
+    let threat = threat && m.brawl >= 0.0;
+    let fight = if carries || m.brawl < 0.0 {
         Fight::Avoid
     } else {
         Fight::Around(NEAR)
     };
-    let threat = v.foes.iter().any(|f| at_hand(f, v));
     if shunned {
         let cart = r.road.cart(r.s.x, r.s.lift, r.s.stop);
         return Does::Order(Order {

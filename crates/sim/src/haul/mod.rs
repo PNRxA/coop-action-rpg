@@ -153,7 +153,7 @@ pub fn bright(n: usize) -> f32 {
 
 /// Foes about at once, and how long it is from one wave to the next (s).
 pub fn foes(n: usize) -> usize {
-    by(n, [2.0, 3.0, 5.0, 9.0]).round() as usize + n.saturating_sub(8) / 2
+    by(n, [2.0, 3.0, 5.0, 8.0]).round() as usize + n.saturating_sub(8) / 2
 }
 /// For how many players each foe is made: most of what is more for a party is more of them.
 pub fn grown(players: u8) -> u8 {
@@ -161,7 +161,7 @@ pub fn grown(players: u8) -> u8 {
 }
 
 pub fn between_waves(n: usize) -> f32 {
-    by(n, [30.0, 26.0, 22.0, 18.0])
+    by(n, [30.0, 27.0, 25.0, 24.0])
 }
 
 /// How much of her pace one foe that hangs on to her takes.

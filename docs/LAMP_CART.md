@@ -53,7 +53,7 @@ Everything goes by who is there *now*; nothing is counted out once.
 | She rolls by herself (px/s), each pusher adds | 12, +5 | 8, +6 | 6, +6 +5 +4 | 5, +6 +5 +4 +3 |
 | The lamp eats (a second) | 0.45 | 0.6 | 0.85 | 1.3 |
 | Winches, planks, lamps, shutters wanted | 1 | 1 to 2 | 2 | 2 to 3 |
-| Foes at once; between two waves | 2; 30 s | 3; 26 s | 5; 22 s | 9; 18 s |
+| Foes at once; between two waves | 2; 30 s | 3; 27 s | 5; 25 s | 8; 24 s |
 | The hoist (px/s) with everybody at its winches | 7 | 10 | 10 | 8 |
 
 Foes have half of their usual health and hit at 0.8 of it (one has a cart to mind as well); since a party meets more of them, each grows only for a third of it (4 to 6 players count as two, 7 to 9 as three). From four players on the hoist wants two at its winches. Winches stay where they are when one person lets go, and slip back slowly among more. Whoever comes in stands at the cart. Whoever goes
