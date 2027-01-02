@@ -712,10 +712,12 @@ impl Game {
             cell: c.spot(),
             guards,
         };
+        // (Somebody was quicker, and what they woke is up: the zone may not say so again.)
+        let guarded = s.charts.theirs.get(&c.id).is_some_and(|t| t.1);
         s.charts.waiting = Some(Waiting {
             chart: c,
             t: 0.0,
-            guarded: false,
+            guarded,
         });
         s.send(ClientMsg::Event(GameEvent::HazardTriggered {
             id: word.word(),
@@ -973,6 +975,7 @@ impl Game {
                             prefs::key_label("inventory")
                         ),
                         epoch: prefs::epoch(),
+                        quiver: s.ranged.wielded() || s.magic.wielded(),
                         title: c.name(),
                         lines,
                         keys,

@@ -14,6 +14,8 @@ use crate::logic::charts::sketch;
 
 /// Under the quiver and the coins, like the tracker.
 const POS: Vector2 = Vector2::new(6.0, 76.0);
+/// How far the coins reach that stand over it, and the quiver if there is one (at 100 %).
+const OVER: [f32; 2] = [62.0, 75.0];
 /// Half the picture's pixels: whole ones from a window of 1280 x 720 on.
 const SIZE: Vector2 = Vector2::new(sketch::WIDTH as f32 / 2.0, sketch::HEIGHT as f32 / 2.0);
 
@@ -35,6 +37,8 @@ pub struct ChartView {
     pub elsewhere: String,
     /// Of the settings (`prefs::epoch`): with another text size the words are laid out anew.
     pub epoch: u32,
+    /// A quiver (or a focus' light) stands under the coins.
+    pub quiver: bool,
 }
 
 pub struct ChartHud {
@@ -176,7 +180,12 @@ impl ChartHud {
             // (One pixel between the lines.)
             h + h / size.max(1) as f32
         };
-        let room = BOTTOM - POS.y - SIZE.y - 8.0;
+        // (At a larger UI scale what stands over it reaches further down than it hangs. Then it hangs lower, and
+        // keeps its size, or there would be no room for it at all.)
+        let grown = super::display::stays_small(&mut self.panel.clone().upcast());
+        let y = POS.y.max(OVER[usize::from(v.quiver)] * grown);
+        self.panel.set_position(Vector2::new(POS.x, y));
+        let room = BOTTOM - y - SIZE.y - 8.0;
         let all = |w: f32| {
             let (t, k) = (
                 height(&self.text, &words, w),

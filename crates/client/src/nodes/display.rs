@@ -118,6 +118,12 @@ pub fn yields(c: &mut Gd<Control>) {
     c.set_meta(YIELDS, &true.to_variant());
 }
 
+/// `c` stays at 100 % whatever the UI scale. Returns how far what stands above it has grown.
+pub fn stays_small(c: &mut Gd<Control>) -> f32 {
+    c.set_meta(HELD, &1.0f32.to_variant());
+    current().ui_scale.max(1.0)
+}
+
 /// Places the panel of an event or trial tracker (`logic::display::tracker_lane`); returns the
 /// width for its lines and whether it has room only for the short form. Firm (at the UI scale,
 /// `firm_issues` tells when not) but under a dialogue box.
