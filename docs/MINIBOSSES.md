@@ -238,6 +238,8 @@ Ferrymaster and Deadweight, each about forty seconds.
 | The Strongbox | 1000 | 94, 122 | 750: 73, 90 | **750** |
 | The Weathercock | 950 | 100 (1 fall), 90 (7 of 8, 1 fall) | 750: 84, 80 | **750** |
 
+The balance and mini-boss tests pass with the proposed health.
+
 A fight not won was seldom a fight lost: the bot had backed off to where the mini-boss could not get at it, which warded itself and went back to
 sleep, whole (the bow at Wickweaver, Wheeze and the Lodger, two to eleven fresh starts a run), or it couldn't get up to it or kept turning back on the way (the
 blade at Old Gantry on his rail and at two of Deadweight's). That is the bot's footwork. Half-Past and Sluicejaw go by the
