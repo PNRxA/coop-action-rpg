@@ -627,6 +627,20 @@ impl Game {
                 }
                 g
             }),
+            haul: s.haul.snap().map(|mut h| {
+                let mine = |c: &mut PlayerId| {
+                    if Some(*c) == was {
+                        *c = me;
+                    }
+                };
+                h.loads
+                    .iter_mut()
+                    .filter_map(|l| l.by.as_mut())
+                    .for_each(mine);
+                h.push.iter_mut().for_each(mine);
+                h.turn.iter_mut().for_each(|t| mine(&mut t.0));
+                h
+            }),
         };
         let trial = s.trials.snap().map(|mut t| {
             t.carrier = t.carrier.map(|c| if Some(c) == was { me } else { c });

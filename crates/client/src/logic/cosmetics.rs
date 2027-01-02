@@ -176,6 +176,8 @@ pub const DYE_CATALOG: &[Dye] = &[
         214,
         Reward,
     ),
+    // The Dead Mile (docs/LAMP_CART.md).
+    mk_dye("lamp_oil", "Lamp Oil", 204, 142, 40, Reward),
 ];
 
 pub fn dye(id: &str) -> Option<&'static Dye> {

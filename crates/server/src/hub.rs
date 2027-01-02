@@ -30,9 +30,9 @@ use std::time::{Duration, Instant};
 use coop_protocol::secure::{HostProof, Role, Transcript};
 use coop_protocol::{
     Appearance, ClientMsg, DuelMsg, DuskRefusal, EntityId, EntityState, EventSnap, GameEvent,
-    GiantSnap, LodgingLayout, MarketSale, PartyMember, Place, PlayerId, PlayerInfo, PublicId,
-    RejectReason, ServerMsg, ShotSnap, StoreInfo, StoreReq, StoreState, TrialSnap, Visitor,
-    Welcome, WorldPage, is_run_zone, normalize_zone,
+    GiantSnap, HaulSnap, LodgingLayout, MarketSale, PartyMember, Place, PlayerId, PlayerInfo,
+    PublicId, RejectReason, ServerMsg, ShotSnap, StoreInfo, StoreReq, StoreState, TrialSnap,
+    Visitor, Welcome, WorldPage, is_run_zone, normalize_zone,
 };
 use coop_sim::content::Content;
 use coop_sim::daylight::is_lamp;
@@ -148,6 +148,7 @@ struct Zone {
     event: Option<EventSnap>,
     trial: Option<TrialSnap>,
     giant: Option<GiantSnap>,
+    haul: Option<HaulSnap>,
     shots: Vec<ShotSnap>,
     scale: u8,
     stale: bool,
@@ -753,6 +754,18 @@ impl World {
         }
     }
 
+    /// Whether a journey along the Dead Mile may still be gone on with (or whoever comes back too late should hear that it was given up):
+    /// roads are only in memory, so the world has to stay there for so long.
+    fn holds_road(&self) -> bool {
+        let long = (coop_sim::haul::HELD * 2000.0) as u64;
+        let roads = self
+            .zones
+            .iter()
+            .filter(|(n, z)| z.haul.is_some() && coop_sim::haul::is_road(n));
+        let mut left = roads.filter_map(|(_, z)| z.emptied_at);
+        left.any(|t| store::now_ms().saturating_sub(t) < long)
+    }
+
     /// Tells `zone` that `id` is there now.
     fn entered_zone(&mut self, zone: &str, id: PlayerId) {
         if let Some(m) = self.members.get(&id)
@@ -1271,7 +1284,8 @@ impl Hub {
             let bare = z.entities.is_empty()
                 && z.props.is_empty()
                 && z.event.is_none()
-                && z.giant.is_none();
+                && z.giant.is_none()
+                && z.haul.is_none();
             z.origin = match secs {
                 None if bare => Origin::New,
                 secs => Origin::Left(secs.unwrap_or(0.0)),
@@ -1938,7 +1952,10 @@ impl Hub {
                     world.settle(Some(store), code, done);
                 }
                 let runs = world.zones.values().any(|z| z.live.is_some());
-                let done = world.members.is_empty() && !runs && !store.is_writing(code);
+                let done = world.members.is_empty()
+                    && !runs
+                    && !store.is_writing(code)
+                    && !world.holds_road();
                 if done {
                     debug!(world = %code, "world empty; put away");
                     store.forget(code);

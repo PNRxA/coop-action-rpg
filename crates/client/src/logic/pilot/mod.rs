@@ -18,6 +18,7 @@
 //! to hold this frame. Never used in normal play (only with `--pilot`).
 
 pub mod archer;
+pub mod haul;
 #[cfg(test)]
 mod lamp_spans;
 pub mod mage;

@@ -80,6 +80,7 @@ pub(crate) fn is_simulated(content: &Content, zone: &str) -> bool {
         || RoomId::parse(zone).is_some()
         || RunId::parse(zone).is_some()
         || coop_sim::giant::is_landing(zone)
+        || coop_sim::haul::HaulId::parse(zone).is_some()
 }
 
 /// Whom something a player says is for.
@@ -100,6 +101,7 @@ pub(crate) fn meant_for(ev: &GameEvent) -> For {
         | Visits(_)
         | TrialAct { .. }
         | GiantAct { .. }
+        | HaulAct { .. }
         | WorldEventPoints { .. }
         | Dev { .. } => For::Zone,
         PropChanged { .. }
@@ -120,7 +122,9 @@ pub(crate) fn meant_for(ev: &GameEvent) -> For {
         | TrialState(_)
         | TrialNotice { .. }
         | GiantState(_)
-        | GiantNotice { .. } => For::Nobody,
+        | GiantNotice { .. }
+        | HaulState(_)
+        | HaulNotice { .. } => For::Nobody,
         _ => For::Others,
     }
 }
@@ -651,6 +655,8 @@ fn anew(content: &Content, zone: &str, was: &Kept) -> Kept {
         event: None,
         // (A fight that can't be taken up is over. Whoever paid for it has the next one free; by the clock it has been.)
         giant: was.giant.as_ref().map(coop_sim::giant::quiet),
+        // (A journey is over where it was: everybody is paid for the way they came.)
+        haul: was.haul.as_ref().map(coop_sim::haul::broken_off),
     }
 }
 

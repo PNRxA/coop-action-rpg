@@ -1,6 +1,6 @@
 # NPCs, dialogue and quests
 
-Lanternrest has people now: seventeen named NPCs, a dialogue box, a quest log and a story
+Lanternrest has people now: eighteen named NPCs, a dialogue box, a quest log and a story
 in seven acts. Everything is data in `godot/data/` (loaded from `res://data/` at startup; the build
 embeds the same files as the fallback):
 
@@ -79,7 +79,9 @@ Corra Windlass (the last warden of the Galewell; stays in the Windbreak Gallery)
 (ferrykeeper; stays on Lantern Quay), Dregs (wreck-diver; found in Wreckers' Row, then on the quay),
 Edda Trice (the last rigger; stays in Riggers' Rest), Farthing (the new spark, they/them; found in Upside Row, then in
 Riggers' Rest, at the end in Lanternrest), Nan Tallow (the first lamp there was; stays on the Landing), Whisk (a hand-brush, it/its, speaks in lists; found in the
-Covered Rooms, then on the Landing, at the Last Shutter to read the note, at the end in Lanternrest).
+Covered Rooms, then on the Landing, at the Last Shutter to read the note, at the end in Lanternrest),
+Hob Tallow (carter; Cinderworks Gate, no quest: he takes one along the Dead Mile,
+[LAMP_CART.md](LAMP_CART.md)).
 Rescued NPCs move into the hub with their furniture (map table, cot and herbs, workbench); after
 the ending Mott moves in too.
 

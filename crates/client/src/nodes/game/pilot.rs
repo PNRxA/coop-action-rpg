@@ -192,6 +192,7 @@ pub(super) struct PilotRun {
     nav: Option<ZoneNav>,
     held: Keys,
     mem: trial::Memory,
+    road: crate::logic::pilot::haul::Memory,
     menu_t: f32,
     done_t: f32,
     reported: bool,
@@ -235,6 +236,7 @@ impl PilotRun {
             nav: None,
             held: Keys::default(),
             mem: trial::Memory::default(),
+            road: Default::default(),
             menu_t: 0.0,
             done_t: 0.0,
             reported: false,
@@ -444,6 +446,16 @@ impl Game {
         }
         let view = self.pilot_view(s, dt, alive, run.opts.mini);
         let mut order = self.pilot_order(s, run, &view, dt);
+        if let Some(does) = self.haul_pilot(s, &view, &mut run.road, run.opts.wait) {
+            match does {
+                crate::logic::pilot::haul::Does::Order(o) => order = o,
+                crate::logic::pilot::haul::Does::Keys(k) => {
+                    run.apply(k);
+                    run.pilot.reset_route();
+                    return;
+                }
+            }
+        }
         if let Some(mut story) = run.story.take() {
             let act = self.story_step(s, &mut story, &view, run.deaths, dt);
             run.story = Some(story);

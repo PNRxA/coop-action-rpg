@@ -222,6 +222,7 @@ pub fn on_map(id: &str) -> bool {
         && !super::lodge::is_lodge(id)
         && !super::trials::is_trial(id)
         && !super::giant::is_landing(id)
+        && !super::haul::is_road(id)
 }
 
 /// A zone's rectangle on the world map, in world tiles.

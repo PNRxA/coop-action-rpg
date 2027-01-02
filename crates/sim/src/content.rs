@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
 use super::giant;
+use super::haul::{HaulId, Road};
 use super::sounding::{RoomId, build_room};
 use super::trials::{RunId, TrialKind, build_run};
 use super::tuning::Tuning;
@@ -65,7 +66,7 @@ impl Content {
         BUILT_IN.get_or_init(make).clone()
     }
 
-    /// The zone called `id`: a level, the giant's landing, or a room made from its id (a dive's, a trial's). `None` for one
+    /// The zone called `id`: a level, the giant's landing, or one made from its id (a dive's room, a trial's, the lamp cart's road). `None` for one
     /// that doesn't exist, and for lodgings, where there is nothing to simulate.
     pub fn zone(&self, id: &str) -> Option<Arc<ZoneDef>> {
         if giant::is_landing(id) {
@@ -74,6 +75,9 @@ impl Content {
         let made = || {
             if let Some(r) = RoomId::parse(id) {
                 return Some(build_room(self.world.zone(r.base_zone())?, &r));
+            }
+            if let Some(r) = HaulId::parse(id) {
+                return Some(Road::build(&r).zone);
             }
             let r = RunId::parse(id)?;
             Some(build_run(self.trial_room(r.kind)?, &r))

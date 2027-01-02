@@ -15,6 +15,7 @@ mod event;
 mod foes;
 mod gates;
 mod giant;
+mod haul;
 mod hits;
 mod kept;
 mod people;
@@ -31,8 +32,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use coop_protocol::{
-    EntityId, EntityState, EventSnap, GameEvent, GiantSnap, PlayerId, PlayerState, ShotSnap,
-    TrialSnap, Visitor,
+    EntityId, EntityState, EventSnap, GameEvent, GiantSnap, HaulSnap, PlayerId, PlayerState,
+    ShotSnap, TrialSnap, Visitor,
 };
 
 use super::content::Content;
@@ -40,6 +41,7 @@ use super::daylight::Daylight;
 use super::digs::Said;
 use super::dusk::{DARKEST, reaches};
 use super::enemy_ai::{Rules, rare};
+use super::haul::HaulId;
 use super::level::Level;
 use super::math::{Rect, V2};
 use super::sounding::{RoomId, Scaling};
@@ -80,6 +82,9 @@ pub struct Hooks {
     pub giant_every: Option<u64>,
     pub giant_in: Option<f32>,
     pub giant_hold: Option<f32>,
+    /// The lamp cart: everything on its road goes so much faster, and it begins at this stop.
+    pub haul_hurry: Option<f32>,
+    pub haul_stop: Option<usize>,
 }
 
 impl Hooks {
@@ -107,6 +112,8 @@ impl Hooks {
                 "--giant-every" => h.giant_every = val.and_then(|v| v.parse().ok()),
                 "--giant-in" => h.giant_in = num().filter(|v| *v >= 0.0),
                 "--giant-hold" => h.giant_hold = num().filter(|v| *v > 0.0),
+                "--haul-hurry" => h.haul_hurry = num().filter(|v| (0.1..=20.0).contains(v)),
+                "--haul-stop" => h.haul_stop = val.and_then(|v| v.parse().ok()),
                 "--bot" => h.no_rares = true,
                 "--afterlit" => h.afterlit = true,
                 _ => {}
@@ -126,6 +133,8 @@ pub struct Kept {
     pub event: Option<EventSnap>,
     /// The giant, at its landing. (A fight nobody has been at for a while is over.)
     pub giant: Option<GiantSnap>,
+    /// The lamp cart, on its road. (The same.)
+    pub haul: Option<HaulSnap>,
 }
 
 /// What a zone starts from.
@@ -237,6 +246,7 @@ pub struct ZoneSim {
     trial: Option<trial::Trial>,
     event: event::Events,
     giant: Option<giant::Giant>,
+    haul: Option<haul::Haul>,
 }
 
 impl ZoneSim {
@@ -254,6 +264,7 @@ impl ZoneSim {
         let seed = kept.map_or(s.seed, |k| k.seed);
         let room = RoomId::parse(&zone.id).map(|r| r.scaling());
         let room = room.or_else(|| RunId::parse(&zone.id).map(|r| r.scaling()));
+        let room = room.or_else(|| HaulId::parse(&zone.id).map(|r| r.scaling()));
         let mut z = Self {
             content: content.clone(),
             ground: Ground::new(&zone),
@@ -284,6 +295,7 @@ impl ZoneSim {
             trial: None,
             event: Default::default(),
             giant: None,
+            haul: None,
             zone,
         };
         z.terrain.tick(0.0, s.clock.cycle);
@@ -311,6 +323,7 @@ impl ZoneSim {
         }
         z.roll_new(s.first.novice);
         z.trial_new(trial);
+        z.haul_new(&s.from);
         Some(z)
     }
 
@@ -326,6 +339,7 @@ impl ZoneSim {
         };
         self.trial_leaves(id, p.st.map(|_| p.feet));
         self.giant_leaves(id, p.feet);
+        self.haul_leaves(id, p.feet);
         self.dev_ends(id);
     }
 
@@ -362,14 +376,17 @@ impl ZoneSim {
                 self.person_down(from, true);
                 self.trial_hears(from, ev);
                 self.giant_hears(from, ev);
+                self.haul_hears(from, ev);
             }
             GameEvent::PlayerRespawned | GameEvent::PlayerRevived { .. } => {
                 self.person_down(from, false);
                 self.trial_hears(from, ev);
                 self.giant_hears(from, ev);
+                self.haul_hears(from, ev);
             }
             GameEvent::TrialAct { .. } => self.trial_hears(from, ev),
             GameEvent::GiantAct { .. } => self.giant_hears(from, ev),
+            GameEvent::HaulAct { .. } => self.haul_hears(from, ev),
             GameEvent::WorldEventPoints { slot, amount } => {
                 self.event_hears(from, *slot, *amount);
             }
@@ -405,6 +422,7 @@ impl ZoneSim {
         self.lamps_tick(dt);
         self.trial_tick(dt);
         self.giant_tick(dt);
+        self.haul_tick(dt);
         self.rest_tick();
         self.scale_tick();
         self.dev_tick(dt);
@@ -436,7 +454,7 @@ impl ZoneSim {
         self.scale.max(1)
     }
 
-    /// An abandoned trial: it can't go on.
+    /// An abandoned trial, or a journey nobody came back to: it can't go on.
     pub fn stale(&self) -> bool {
         self.stale
     }

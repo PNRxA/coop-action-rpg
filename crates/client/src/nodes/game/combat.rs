@@ -1352,7 +1352,7 @@ impl Game {
         if externally_dead && s.combat.vitals.is_alive() {
             self.combat_on_lethal(s, false);
         }
-        if self.giant_life(s, dt) {
+        if self.giant_life(s, dt) || self.haul_life(s, dt) {
             return;
         }
         let allies = s.allies_present();
