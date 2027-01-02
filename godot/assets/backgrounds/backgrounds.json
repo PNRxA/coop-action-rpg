@@ -151,6 +151,90 @@
       "path": "res://assets/backgrounds/eaves_bg_near.png",
       "suggested_motion_scale": 1.25,
       "note": "draw in front of gameplay"
+    },
+    {
+      "name": "eaves_bg_mid_the_landing",
+      "biome": "eaves",
+      "path": "res://assets/backgrounds/eaves_bg_mid_the_landing.png",
+      "suggested_motion_scale": 0.4,
+      "note": "behind gameplay"
+    },
+    {
+      "name": "eaves_bg_near_the_landing",
+      "biome": "eaves",
+      "path": "res://assets/backgrounds/eaves_bg_near_the_landing.png",
+      "suggested_motion_scale": 1.25,
+      "note": "draw in front of gameplay"
+    },
+    {
+      "name": "eaves_bg_mid_long_rope",
+      "biome": "eaves",
+      "path": "res://assets/backgrounds/eaves_bg_mid_long_rope.png",
+      "suggested_motion_scale": 0.4,
+      "note": "behind gameplay"
+    },
+    {
+      "name": "eaves_bg_near_long_rope",
+      "biome": "eaves",
+      "path": "res://assets/backgrounds/eaves_bg_near_long_rope.png",
+      "suggested_motion_scale": 1.25,
+      "note": "draw in front of gameplay"
+    },
+    {
+      "name": "eaves_bg_mid_rafter_walk",
+      "biome": "eaves",
+      "path": "res://assets/backgrounds/eaves_bg_mid_rafter_walk.png",
+      "suggested_motion_scale": 0.4,
+      "note": "behind gameplay"
+    },
+    {
+      "name": "eaves_bg_near_rafter_walk",
+      "biome": "eaves",
+      "path": "res://assets/backgrounds/eaves_bg_near_rafter_walk.png",
+      "suggested_motion_scale": 1.25,
+      "note": "draw in front of gameplay"
+    },
+    {
+      "name": "eaves_bg_mid_lumber_room",
+      "biome": "eaves",
+      "path": "res://assets/backgrounds/eaves_bg_mid_lumber_room.png",
+      "suggested_motion_scale": 0.4,
+      "note": "behind gameplay"
+    },
+    {
+      "name": "eaves_bg_near_lumber_room",
+      "biome": "eaves",
+      "path": "res://assets/backgrounds/eaves_bg_near_lumber_room.png",
+      "suggested_motion_scale": 1.25,
+      "note": "draw in front of gameplay"
+    },
+    {
+      "name": "eaves_bg_mid_clock_case",
+      "biome": "eaves",
+      "path": "res://assets/backgrounds/eaves_bg_mid_clock_case.png",
+      "suggested_motion_scale": 0.4,
+      "note": "behind gameplay"
+    },
+    {
+      "name": "eaves_bg_near_clock_case",
+      "biome": "eaves",
+      "path": "res://assets/backgrounds/eaves_bg_near_clock_case.png",
+      "suggested_motion_scale": 1.25,
+      "note": "draw in front of gameplay"
+    },
+    {
+      "name": "eaves_bg_mid_last_shutter",
+      "biome": "eaves",
+      "path": "res://assets/backgrounds/eaves_bg_mid_last_shutter.png",
+      "suggested_motion_scale": 0.4,
+      "note": "behind gameplay"
+    },
+    {
+      "name": "eaves_bg_near_last_shutter",
+      "biome": "eaves",
+      "path": "res://assets/backgrounds/eaves_bg_near_last_shutter.png",
+      "suggested_motion_scale": 1.25,
+      "note": "draw in front of gameplay"
     }
   ]
 }

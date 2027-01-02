@@ -62,10 +62,10 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | Group | Done | Of |
 | --- | --- | --- |
 | Tilesets | 7 | 7 |
-| Parallax | 21 | 21 |
+| Parallax | 33 | 33 |
 | Enemies | 83 | 83 |
-| Bosses | 17 | 17 |
-| Props | 125 | 125 |
+| Bosses | 18 | 18 |
+| Props | 126 | 126 |
 | NPC sprites | 16 | 16 |
 | Portraits | 17 | 17 |
 | UI kit | 11 | 11 |
@@ -113,6 +113,18 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | eaves_bg_far | 640x360 | **done** | eaves |
 | eaves_bg_mid | 640x360 | **done** | eaves |
 | eaves_bg_near | 640x360 | **done** | eaves |
+| eaves_bg_mid_the_landing | 640x360 | **done** | eaves |
+| eaves_bg_near_the_landing | 640x360 | **done** | eaves |
+| eaves_bg_mid_long_rope | 640x360 | **done** | eaves |
+| eaves_bg_near_long_rope | 640x360 | **done** | eaves |
+| eaves_bg_mid_rafter_walk | 640x360 | **done** | eaves |
+| eaves_bg_near_rafter_walk | 640x360 | **done** | eaves |
+| eaves_bg_mid_lumber_room | 640x360 | **done** | eaves |
+| eaves_bg_near_lumber_room | 640x360 | **done** | eaves |
+| eaves_bg_mid_clock_case | 640x360 | **done** | eaves |
+| eaves_bg_near_clock_case | 640x360 | **done** | eaves |
+| eaves_bg_mid_last_shutter | 640x360 | **done** | eaves |
+| eaves_bg_near_last_shutter | 640x360 | **done** | eaves |
 
 ### Enemies
 

@@ -386,7 +386,9 @@ fall back to the table above. Names must match the table.
   (11-14) have seams on rows 10 and 15 and one line of grain that crosses every tile border on row 4. `redraw/eaves_bg.py` draws
   `eaves_bg_*`: trusses one behind another to a round window in the far gable, slits of daylight, sheeted furniture as hills, lights
   of the world below between the floorboards; an armchair, washing and a wardrobe on a joist; dark timbers in front. It is the one
-  bright backdrop (ART_STYLE.md section 8). `fog_eaves` is in `redraw/lights.py`.
+  bright backdrop (ART_STYLE.md section 8). Six zones have a middle and a near layer of their own, `eaves_bg_{mid,near}_<zone>.png` from
+  `redraw/eaves_rooms_bg.py` (a landmark each: the stairs' balustrade, the rope's drum, collar beams with cages and a nest, trunks and a
+  rocking horse, the clock's wheels, the shutter), and see the far roof from elsewhere (`SEEN_FROM` in `nodes/zone_view.rs`). `fog_eaves` is in `redraw/lights.py`.
 - **Eaves props (`tools/artgen/redraw/eaves_props.py`)**. `dust_ledge` (16x16, anchor (8,0) = the walk surface, collision the top 6 px):
   the four **columns are parts**, left end, middle, right end, single; the rows are `unlit` (dotted outline), `solid`, `crumble_1` to
   `crumble_4` (the last 1.6 s; backwards the gathering); every stage has an outline of its own. `wakelamp` (24x40, flame at (12,13), light

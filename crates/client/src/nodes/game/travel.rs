@@ -845,7 +845,7 @@ impl Game {
                 s.zone.secrets.mark_found(i);
             }
         }
-        let mut backdrop = Backdrop::new(zone.biome, &mut root);
+        let mut backdrop = Backdrop::new(zone.biome, &zone.id, &mut root);
         if s.lodging.here.is_some() {
             backdrop.drop_near();
         }

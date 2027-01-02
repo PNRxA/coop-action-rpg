@@ -112,7 +112,7 @@
     "hub": { "region": "ruins", "look": { "grade": 0.8, "shade": 0.6, "cold": [0.32, 0.36, 0.66], "high": [1.42, 0.98, 0.46], "glow": 1.1, "reach": 1.6, "depth": 0.78, "edges": 0.6, "banks": 0.2, "haze": 0.1, "haze_tone": [0.16, 0.18, 0.36], "mist_tone": [0.3, 0.27, 0.36], "shafts": 0.26, "shaft_tone": [0.4, 0.28, 0.14], "lamp_tone": [1.0, 0.7, 0.34] }, "mist": 0.6, "ground": 0.6, "shafts": 0.65, "lamps": [[2, 24, "stand"], [13, 24, "stand"], [10, 14, "hang"]] },
     "ivy_cistern": { "shade": 0.8, "lamps": [[16, 11, "hang"], [31, 5, "hang"], [40, 10, "hang"]] },
     "lantern_quay": { "lamps": [[4, 13, "hang"], [71, 12, "stand"]] },
-    "last_shutter": { "region": "eaves", "look": { "fight": 1.2, "edges": 0.3 }, "lamps": [[3, 35, "stand"], [25, 35, "stand"], [30, 35, "stand"], [70, 35, "stand"]] },
+    "last_shutter": { "region": "eaves", "haze": 0.1, "look": { "fight": 1.2, "edges": 0.3 }, "lamps": [[3, 35, "stand"], [25, 35, "stand"], [30, 35, "stand"], [70, 35, "stand"]] },
     "long_plumb": { "shade": 0.8, "lamps": [[18, 16, "stand"], [31, 31, "stand"], [31, 51, "stand"], [39, 66, "stand"], [95, 96, "stand"], [69, 100, "stand"]] },
     "long_rope": { "lamps": [[34, 99, "stand"], [56, 99, "stand"], [40, 87, "stand"], [21, 69, "stand"], [67, 69, "stand"], [52, 19, "stand"], [91, 14, "hang"]] },
     "loose_stair": { "lamps": [[13, 16, "stand"], [34, 41, "hang"]] },

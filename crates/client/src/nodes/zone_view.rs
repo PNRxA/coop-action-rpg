@@ -631,6 +631,8 @@ pub struct Backdrop {
     root: Gd<Node2D>,
     /// Settings -> Graphics -> Parallax applied last.
     mode: Option<crate::logic::prefs::ParallaxMode>,
+    /// Where the far and the middle layer begin ([`SEEN_FROM`]).
+    from: [f32; 2],
     /// (sprite, motion scale, drift px/s): tiled layers scrolled through their region.
     layers: Vec<(Gd<Sprite2D>, f32, f32)>,
     /// Light shafts (god rays): (sprite, x in the 700 px period).
@@ -656,6 +658,18 @@ const BACKDROP_LAYERS: [(&str, f32, i32, f32); 3] = [
     ("near", 1.25, z::BACKDROP_NEAR, 0.55),
 ];
 
+/// Zones that see their region's far scenery from elsewhere, and their own things on the middle layer
+/// (`<biome>_bg_mid_<zone>.png`) from there: where each layer begins (px).
+const SEEN_FROM: [(&str, [f32; 2]); 6] = [
+    ("the_landing", [120.0, 0.0]),
+    ("long_rope", [430.0, 0.0]),
+    ("rafter_walk", [250.0, 0.0]),
+    ("lumber_room", [540.0, 0.0]),
+    ("clock_case", [60.0, 0.0]),
+    // (The shutter stands behind the middle of the arena.)
+    ("last_shutter", [350.0, 252.0]),
+];
+
 /// Motion scale of the light shafts and their period (wider than the screen, so they wrap).
 const SHAFT_SCALE: f32 = 0.55;
 const SHAFT_PERIOD: f32 = 700.0;
@@ -675,14 +689,24 @@ fn backdrop_sprite(tex: &Gd<godot::classes::Texture2D>, zi: i32) -> Gd<Sprite2D>
 }
 
 impl Backdrop {
-    pub fn new(biome: Biome, parent: &mut Gd<Node2D>) -> Self {
+    /// The backdrop of `zone`: its region's, and its own layers where it has some.
+    pub fn new(biome: Biome, zone: &str, parent: &mut Gd<Node2D>) -> Self {
         let mut root = Node2D::new_alloc();
         root.set_name("Backdrop");
+        let from = SEEN_FROM.iter().find(|(z, _)| *z == zone);
+        let from = from.map_or([0.0; 2], |(_, f)| *f);
         let mut layers = Vec::new();
         let mut size = Vector2::new(640.0, 360.0);
         for (name, scale, zi, alpha) in BACKDROP_LAYERS {
-            let path = format!("res://assets/backgrounds/{}_bg_{name}.png", biome.id());
-            let Some(tex) = texture(&path) else { continue };
+            let path = format!("res://assets/backgrounds/{}_bg_{name}", biome.id());
+            // (Which zones have some: `SEEN_FROM`, so that nothing is looked for in vain.)
+            let own = SEEN_FROM.iter().any(|(z, _)| *z == zone) && name != "far";
+            let own = own
+                .then(|| texture(&format!("{path}_{zone}.png")))
+                .flatten();
+            let Some(tex) = own.or_else(|| texture(&format!("{path}.png"))) else {
+                continue;
+            };
             size = tex.get_size();
             let mut s = backdrop_sprite(&tex, zi);
             s.set_region_enabled(true);
@@ -730,6 +754,7 @@ impl Backdrop {
             tint: Color::WHITE,
             root,
             mode: None,
+            from,
             layers,
             shafts,
             haze: super::atmosphere::Haze::default(),
@@ -844,8 +869,9 @@ impl Backdrop {
             godot::classes::Time::singleton().get_ticks_msec() as f32 / 1000.0,
             0.0,
         );
-        for (s, scale, drift) in &mut self.layers {
-            let off = (view_centre.x * *scale + t * *drift)
+        for (i, (s, scale, drift)) in self.layers.iter_mut().enumerate() {
+            let from = self.from.get(i).copied().unwrap_or(0.0);
+            let off = (from + view_centre.x * *scale + t * *drift)
                 .rem_euclid(self.size.x)
                 .round();
             let r = s.get_region_rect();
