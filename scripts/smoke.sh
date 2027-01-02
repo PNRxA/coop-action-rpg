@@ -63,6 +63,8 @@ charts-input|120|core|a chart with real keys: a spade in the wrong place, the ri
 charts-left|120|core|a cache and a restart: dug up but not opened, it is there to dig again and pays once; the loot of a share left lying comes along once, by travel or when the game is closed; the same chart dug again pays nothing
 charts-coop|150||a friend sees the chart one unfolds, digs along and has a whole share
 charts-late|150||a friend who comes into the zone when the owner has had their share and holds the next chart of the hunt still finds the cache open
+charts-hands|180||a chart given in a trade and one put in the friends' chest are followed by who got them: theirs, one share, and nothing left with who gave them
+charts-lost|180||the server dies while the guards of a dig are up: it goes on in the game and the cache lies open; and after both are started again the same chart is dug anew, and pays once
 prof-coop|150||professions co-op: two players work the same node; a camp-fire feast feeds both
 zones|120||route bot walks hub -> rootwound -> hub
 multiplayer|420|core|two clients: drop-in, zone changes, party, travel to ally, one leaves, shared XP
@@ -1158,7 +1160,7 @@ stage_charts-input() {
   local K="$D/keys.log" P="$D/pad.log" l
   gd --quit-after 6000 -- --solo --zone=mossgate_walk --chart-give=plain:mossgate_walk:77:20 --invulnerable --prof-bot --speech-log --seed=5 --input-script="$ROOT/scripts/input/charts.txt" --profile=ch-k >"$K" 2>&1 &
   local A=$!
-  gd --quit-after 6000 -- --solo --zone=mossgate_walk --chart-give=scraps --invulnerable --prof-bot --seed=5 --input-script="$ROOT/scripts/input/charts_pad.txt" --profile=ch-p >"$P" 2>&1
+  gd --quit-after 6000 -- --solo --zone=mossgate_walk --chart-give=scraps --invulnerable --prof-bot --seed=5 --speech-log --input-script="$ROOT/scripts/input/charts_pad.txt" --profile=ch-p >"$P" 2>&1
   wait "$A"
   for l in "$K" "$P"; do
     grep -q "\[input\] script done" "$l" || fail "$(basename "$l"): the script did not finish"
@@ -1169,6 +1171,7 @@ stage_charts-input() {
   grep -q "\[chart\] probed: " "$K" || fail "keys: Up did not dig in the wrong place"
   grep -q "\[chart\] share of .* ours=true" "$K" || { grep -E "\[chart\]|state" "$K"; fail "keys: no share of the cache"; }
   grep -q "\[speech\].*Plain Halfpace Chart" "$K" || fail "read aloud: the chart is not said"
+  grep -q "\[speech\].*The picture: .*The cross is " "$P" || fail "read aloud: the picture is not described"
   grep -q "Pieced together: Plain Halfpace Chart" "$P" || fail "pad: the scraps were not pieced together"
   grep -q "Folded it up" "$P" || fail "pad: the chart was not folded up"
   grep -q "\[chart\] \(probed\|digging\)" "$P" || fail "pad: D-pad up did not dig"
@@ -1220,6 +1223,7 @@ stage_charts-coop() {
   local B=$!
   wait "$A" "$B"
   grep -q "\[chart\] Ada#[0-9]* shows" "$D/b.log" || fail "Bryn did not see Ada's chart"
+  grep -q "^\[chart\] unfolded .* (Of(" "$D/b.log" || fail "Ada's chart opened by itself, or Bryn could not take it out"
   grep -q "\[chart\] share of .* ours=true" "$D/a.log" || fail "the owner had no share"
   grep -q "\[chart\] share of .* ours=false" "$D/b.log" || fail "the friend had no share"
   for l in a b; do
@@ -1229,6 +1233,76 @@ stage_charts-coop() {
     no_errors "$D/$l.log" || fail "errors in $l"
   done
   ! grep -iE "panick|refused" "$D/server.log" || fail "errors on the server"
+}
+
+stage_charts-hands() {
+  start_server
+  local C=(--connect="$URL" --world=hands --zone=hub --bot --route= --invulnerable) A B l n
+  # A trade: the last thing in the bag changes hands.
+  gd --quit-after 200000 -- "${C[@]}" --name=Ada --chart-give=plain:mossgate_walk:42:20 --trade-test --profile=chh-a >"$D/a.log" 2>&1 &
+  A=$!
+  wait_log "$D/a.log" "^\\[chart\\] got " || fail "Ada has no chart"
+  gd --quit-after 200000 -- "${C[@]}" --name=Bryn --trade-test --profile=chh-b >"$D/b.log" 2>&1 &
+  B=$!
+  wait_log "$D/a.log" "\\[trade\\] done with" 300 && wait_log "$D/b.log" "\\[trade\\] done with" 100 || fail "no trade"
+  sleep 1
+  stop_client "$A"; stop_client "$B"
+  # The chest: put in by one, taken out by another.
+  gd --quit-after 200000 -- "${C[@]}" --name=Cleo --chart-give=plain:mossgate_walk:61:20 --chest-put=1802:1 --profile=chh-c >"$D/c.log" 2>&1 &
+  A=$!
+  wait_log "$D/c.log" "It is in the chest" 300 || fail "the chart is not in the chest"
+  sleep 1
+  stop_client "$A"
+  gd --quit-after 200000 -- "${C[@]}" --name=Dov --chest-take=1 --profile=chh-d >"$D/d.log" 2>&1 &
+  B=$!
+  wait_log "$D/d.log" "Took .*Chart.* from the chest" 300 || fail "Dov did not get the chart"
+  sleep 1
+  stop_client "$B"
+  # Each takes what they have now in hand: who got one follows it, who gave it has none.
+  for l in a b c d; do
+    gd --quit-after 2000 -- --solo --zone=mossgate_walk --bot --fight --stay --hit-mul=50 --invulnerable --chart-bot --profile="chh-$l" >"$D/$l-dig.log" 2>&1
+    no_errors "$D/$l.log" && no_errors "$D/$l-dig.log" || fail "errors in $l"
+  done
+  for l in b d; do
+    [ "$(grep -c "^\\[chart\\] share of .* ours=true" "$D/$l-dig.log")" = 1 ] || fail "$l: no share of the chart that is theirs now"
+  done
+  for l in a c; do
+    # (Cleo's test flag has made her a second one.)
+    n=$(grep -oE "^\[chart\] got [0-9a-f]+" "$D/$l.log" | head -1 | awk '{print $3}')
+    ! grep "^\[chart\] .*$n" "$D/$l-dig.log" || fail "$l still has the chart"
+  done
+}
+
+stage_charts-lost() {
+  start_server
+  local C=(--connect="$URL" --world=lost --zone=mossgate_walk --name=Ada --invulnerable --chart-bot) A
+  gd --quit-after 200000 -- "${C[@]}" --chart-give=riddled:mossgate_walk:42:20 --go="$D/go" --console="waitfor go 90; kill all; wait 4; kill all; wait 4; kill all" --profile=chx-a >"$D/a.log" 2>&1 &
+  A=$!
+  wait_log "$D/a.log" "^\\[chart\\] .* is guarded" || fail "no guards"
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  wait_log "$D/a.log" "\\[zone\\] goes on here" 200 || fail "the zone did not go on"
+  touch "$D/go"
+  wait_log "$D/a.log" "^\\[chart\\] share of .* ours=true" 120 || fail "the cache never opened once the server was gone"
+  stop_client "$A"
+  # Both die in the middle of a dig, and come back.
+  start_server
+  C[0]="--connect=$URL"
+  gd --quit-after 200000 -- "${C[@]}" --chart-give=riddled:mossgate_walk:61:20 --profile=chx-b >"$D/b1.log" 2>&1 &
+  A=$!
+  wait_log "$D/b1.log" "^\\[chart\\] .* is guarded" || fail "no guards the second time"
+  sleep 1
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  stop_client "$A" KILL
+  start_server
+  C[0]="--connect=$URL"
+  gd --quit-after 200000 -- "${C[@]}" --bot --fight --stay --hit-mul=50 --profile=chx-b >"$D/b2.log" 2>&1 &
+  A=$!
+  wait_log "$D/b2.log" "^\\[chart\\] share of .* ours=true" || fail "the chart did not lead anywhere after a restart"
+  sleep 1
+  stop_client "$A"
+  [ "$(cat "$D"/b?.log | grep -c "^\\[chart\\] share of")" = 1 ] || fail "not one share"
+  for A in a b1 b2; do no_errors "$D/$A.log" || fail "errors in $A"; done
+  ! grep -iE "panick" "$D/server.log" || fail "errors on the server"
 }
 
 stage_charts-late() {
@@ -1248,6 +1322,8 @@ stage_charts-late() {
   grep -q "^\[chart\] got .* leg 2/2" "$D/a.log" || fail "the hunt did not go on"
   grep -q "^\[chart\] Ada#[0-9]* shows $id" "$D/b.log" || fail "Bryn did not see the first chart"
   grep "^\[chart\]" "$D/b.log" | grep -qv "shows $id" || fail "Bryn did not see the second chart"
+  # (Nothing opens by itself over the quest tracker of somebody who hasn't asked for it.)
+  ! grep -qE "^\[chart\] (drew|unfolded)" "$D/b.log" || fail "a friend's chart is in Bryn's hand unasked"
   grep -q "^\[chart\] $id lies open" "$D/b.log" || fail "the cache is not open to who comes late"
   no_errors "$D/a.log" && no_errors "$D/b.log" || fail "errors"
   ! grep -iE "panick|refused" "$D/server.log" || fail "errors on the server"

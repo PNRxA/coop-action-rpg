@@ -53,6 +53,8 @@ pub struct ChartHud {
     of: Option<u32>,
     /// A window lies over the HUD.
     covered: bool,
+    /// Out of the way of a fight.
+    aside: bool,
     /// Ticks left in which the strip is fitted to its new words.
     settling: u8,
 }
@@ -113,6 +115,7 @@ impl ChartHud {
             shown: None,
             of: None,
             covered: false,
+            aside: false,
             settling: 0,
         }
     }
@@ -152,13 +155,30 @@ impl ChartHud {
     }
 
     fn look(&mut self) {
-        self.root.set_visible(self.shown.is_some() && !self.covered);
+        self.root
+            .set_visible(self.shown.is_some() && !self.covered && !self.aside);
     }
 
     /// A window or a dialogue is open: out of sight meanwhile.
     pub fn set_covered(&mut self, on: bool) {
         if on != self.covered {
             self.covered = on;
+            self.look();
+        }
+    }
+
+    /// A fight is on: out of sight until it is over.
+    pub fn set_aside(&mut self, on: bool) {
+        if on != self.aside {
+            self.aside = on;
+            godot_print!(
+                "[chart] {}",
+                if on {
+                    "out of the way of a fight"
+                } else {
+                    "back"
+                }
+            );
             self.look();
         }
     }

@@ -1133,7 +1133,7 @@ impl Game {
             // (A chart in hand hangs where the tracker does.)
             s.charts
                 .set_covered(covered || menu || s.quests.dialogue_open());
-            s.quests.hud.set_covered(s.charts.on_screen());
+            s.quests.hud.set_covered(s.charts.holds_place());
             s.quests.hud.make_room(s.skills.toasts.bottom());
             let hint_busy = busy
                 || s.trials.results_up()

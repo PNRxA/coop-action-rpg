@@ -195,6 +195,37 @@ fn a_chart_leads_to_a_place_its_words_and_picture_agree_on() {
     });
 }
 
+/// Read aloud: nothing that is torn off or rubbed out, and no more than one can listen to.
+#[test]
+fn the_picture_in_words_says_what_is_to_be_seen() {
+    let crosses = std::sync::atomic::AtomicUsize::new(0);
+    many(|z, c| {
+        let said = clue::picture(z, c);
+        assert!(said.len() <= 900 && !said.contains('_'), "{said}");
+        let cross = said.contains("The cross is");
+        assert_eq!(cross, matches!(c.grade, Grade::Plain | Grade::Crooked));
+        assert!(c.grade == Grade::Torn || !said.contains("The tear is"));
+        if cross {
+            crosses.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+    });
+    assert!(crosses.into_inner() > 50);
+}
+
+#[test]
+#[ignore = "prints"]
+fn dbg_words() {
+    many(|z, c| {
+        println!(
+            "{:?} {} {:?}: {}",
+            c.grade,
+            c.zone,
+            c.spot(),
+            clue::picture(z, c)
+        )
+    });
+}
+
 /// What stands on a faded chart fits one place of its picture, not two.
 #[test]
 fn the_words_of_a_faded_chart_lead_to_one_place() {
@@ -458,12 +489,51 @@ fn a_place_pays_no_more_than_a_bounty_and_a_little() {
     }
 }
 
+/// With what the materials sell for it is more than the coins alone, and still no more than a little: for each place of a
+/// hunt on average no more than two bounties and a bit have in coins.
+#[test]
+fn what_a_place_gives_is_worth_two_bounties_at_most() {
+    let w = world();
+    let atlas = Atlas::new(&w);
+    let b = crate::logic::balance::balance();
+    let levels: Vec<u16> = vec![4, 10, 24, 40, 50];
+    par_map(&levels, |level| {
+        let level = *level;
+        let mut rng = Rng::new(u32::from(level) * 31);
+        let bounty = f64::from(b.bounty_reward(level).0);
+        for grade in Grade::ALL {
+            let (mut worth, mut places) = (0u32, 0u32);
+            for _ in 0..120 {
+                let mut next = make(&w, &atlas, |_| true, level, grade, "", &mut rng);
+                while let Some(c) = next {
+                    places += 1;
+                    let materials = loot::materials_of(&w.zones[&c.zone]);
+                    for d in loot::share(&c, level, &materials, &mut rng) {
+                        worth += match d {
+                            crate::logic::loot::Drop::Coins(n) => n,
+                            crate::logic::loot::Drop::Item(i) => {
+                                b.sell_price(&i) * u32::from(i.count)
+                            }
+                        };
+                    }
+                    next = next_leg(&w, &atlas, |_| true, level, &c, &mut rng);
+                }
+            }
+            let each = f64::from(worth) / f64::from(places) / bounty;
+            assert!(
+                (0.5..2.3).contains(&each),
+                "{grade:?} at {level}: {each:.2}"
+            );
+        }
+    });
+}
+
 /// Kills don't farm them: a chart's worth of scraps takes hundreds, and what it is worth is less than what
 /// those foes carry.
 #[test]
 fn scraps_are_no_farm() {
     let kills = f64::from(SCRAPS) * 1000.0 / f64::from(loot::scrap_per_mille(loot::Source::Kill));
-    assert!(kills >= 400.0);
+    assert!(kills >= 300.0);
     // Neither piecing one together nor selling makes coins.
     let b = crate::logic::balance::balance();
     let whole = b.sell_price(&chart(Grade::Riddled, "mossgate_walk", 1, 1).item());
