@@ -221,6 +221,10 @@ fall back to the table above. Names must match the table.
   | `anvilback` | 64x56 | `idle` 6, `idle_look` 8 (looks round its door), `walk` 8, `walk_look` 8 (over it), `brace` 5 (by how far it has turned), `turn` 3, `notice` 4, `windup` 7 (door and all on its hind legs), `bash` 4, `recover` 8 (the door lies flat), `flinch` 3 (iron rings), `death` 9 |
   | `slagworm` | 64x56 | `burrow` 8, `burrow_look` 8 (breathes out), `rumble` 7 (the mound opens), `erupt` 6, `exposed` 8 (2 to slap down in, then it heaves), `exposed_hit` 2 (struck while it lies there), `dive` 6, `death` 9 (goes cold from the floor up) |
   | `cinderpot` | 48x40 | `idle` 6, `idle_look` 9 (the lid will not keep still), `walk` 8, `turn` 4, `notice` 4, `windup` 6, `attack` 8 (a shot every other frame), `recover` 6 (empty), `hurt` 3, `hurt_back` 3, `death` 9 |
+  | `galeshrike` | 64x56 | `glide` 12, `glide_look` 11 (peers down and cries), `turn` 4, `notice` 4, `windup` 6, `rake` 5 (1 to be off in, then it trembles), `recover` 12 (stalls, rows itself up), `hurt` 3, `hurt_back` 3, `death` 9 (the mask falls after it) |
+  | `reelhook` | 56x48 | `idle` 6, `idle_look` 9 (tries the point of its hook), `walk` 8, `turn` 4, `notice` 4, `windup` 7 (round its head), `reel` 6 (thrown, then hand over hand), `snap_windup` 5, `bite` 4, `recover` 7, `hurt` 3, `hurt_back` 3, `death` 9 (the line runs out) |
+  | `cairnwarden` | 64x56 | `idle` 6, `idle_look` 9 (sets its top stone right), `walk` 8, `brace` 5 (by how far it has turned), `turn` 4, `notice` 4, `windup` 7, `shove` 5, `recover` 7, `recover_hit` 2 (struck while it is open), `flinch` 3, `death` 10 (a cairn again) |
+  | `hushpiper` | 56x48 | `idle` 6, `idle_look` 9 (one quiet note), `walk` 8, `turn` 4, `notice` 4, `play_windup` 8 (the notes gather), `play` 4 (and go out), `hush_windup` 5 (the pipe overhead), `hush` 5, `recover` 7, `hurt` 3, `hurt_back` 3, `death` 9 (a last breath through the pipe) |
 
 - `enemies/driplurk_glow.png` (added through `tools/artgen/redraw/driplurk.py`, `driplurk_glow` under
   the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png`.

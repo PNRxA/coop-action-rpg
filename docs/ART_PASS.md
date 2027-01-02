@@ -122,10 +122,10 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | slagworm | 54 frames | **done** | cinderworks |
 | cinderpot, cinderpot_bomb | 66 frames + 8 fx | **done** | cinderworks |
 | sparkmite | 59 frames | **done** | cinderworks |
-| galeshrike | 21 frames | **done** | galewell |
-| reelhook, reelhook_hook | 29 frames + 4 fx | **done** | galewell |
-| cairnwarden, cairnwarden_gust | 24 frames + 4 fx | **done** | galewell |
-| hushpiper | 25 frames | **done** | galewell |
+| galeshrike | 69 frames | **done** | galewell |
+| reelhook, reelhook_hook | 75 frames + 4 fx | **done** | galewell |
+| cairnwarden, cairnwarden_gust | 70 frames + 4 fx | **done** | galewell |
+| hushpiper | 75 frames | **done** | galewell |
 | hushmote | 58 frames | **done** | galewell |
 | wicklure | 57 frames | **done** | slackwater |
 | ballastback | 27 frames | **done** | slackwater |

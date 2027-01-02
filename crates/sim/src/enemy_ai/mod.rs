@@ -1989,6 +1989,7 @@ impl EnemyBrain {
             Archetype::Warden => match self.mode {
                 Mode::Attack => "shove",
                 Mode::Recover => "recover",
+                Mode::Chase if self.t > 0.0 => "brace",
                 _ if moving => "walk",
                 _ => "idle",
             },

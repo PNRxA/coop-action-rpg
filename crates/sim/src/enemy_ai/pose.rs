@@ -68,8 +68,8 @@ pub fn windup(def: &'static EnemyDef, attack: AttackId, phase: u8) -> Option<(&'
         Archetype::Burrower => ("rumble", Clip::Row),
         Archetype::Grappler if attack == A::Hook => ("windup", Clip::Row),
         Archetype::Grappler => ("snap_windup", Clip::Row),
-        Archetype::Summoner if attack == A::Hush => ("hush", Clip::Hold(0)),
-        Archetype::Summoner => ("play", Clip::Row),
+        Archetype::Summoner if attack == A::Hush => ("hush_windup", Clip::Row),
+        Archetype::Summoner => ("play_windup", Clip::Row),
         Archetype::Champion => (super::champion::windup_row(def, attack), Clip::Row),
         Archetype::Rare => ("act", Clip::Row),
         Archetype::Boss => match def.ai.boss.style.as_str() {
@@ -137,6 +137,11 @@ pub fn pre_impact(b: &EnemyBrain) -> bool {
     }
 }
 
+/// Those that take their time to turn: on their way to somebody, their clock says how far they have got.
+pub(super) fn braces(def: &EnemyDef) -> bool {
+    matches!(def.archetype, Archetype::Guard | Archetype::Warden)
+}
+
 /// The clip of the row [`EnemyBrain::sprite_anim`] names, for the current state.
 pub fn clip(b: &EnemyBrain) -> Clip {
     if !b.alive() || (b.stun_t > 0.0 && !b.def.is_boss()) {
@@ -149,16 +154,14 @@ pub fn clip(b: &EnemyBrain) -> Clip {
         Mode::Windup => windup(b.def, b.n, b.phase).map_or(Clip::Row, |(_, c)| c),
         Mode::Attack => match (b.def.archetype, b.n) {
             // (Off like a shot, and then it only trembles.)
-            (Archetype::Flyer | Archetype::Swarm, _) => Clip::Into(1),
+            (Archetype::Flyer | Archetype::Swarm | Archetype::Skimmer, _) => Clip::Into(1),
             // (Two frames to be off in, then the gallop.)
             (Archetype::Brute, _) => Clip::Into(2),
             (Archetype::Jetter, AttackId::Jet) => Clip::Into(1),
             (Archetype::Champion, _) => super::champion::clip(b),
             // (Its call goes on from the pose its wind-up ended in.)
             (Archetype::Rare, _) => Clip::Hold(2),
-            (Archetype::Summoner, AttackId::Hush) | (Archetype::Mender, AttackId::Puff) => {
-                Clip::From(1)
-            }
+            (Archetype::Mender, AttackId::Puff) => Clip::From(1),
             (Archetype::Boss, n)
                 if !matches!(
                     b.def.ai.boss.style.as_str(),
@@ -180,7 +183,7 @@ pub fn clip(b: &EnemyBrain) -> Clip {
         // It slaps down, and then it heaves.
         Mode::Recover if b.def.archetype == Archetype::Burrower => Clip::Into(2),
         // As far round as it is, and not a moment further.
-        Mode::Chase if b.def.archetype == Archetype::Guard && b.t > 0.0 => {
+        Mode::Chase if braces(b.def) && b.t > 0.0 => {
             Clip::Hold((b.t / b.def.ai.turn_time.max(0.01) * 5.0) as u32)
         }
         // Into the wall, and then it stands there seeing stars.

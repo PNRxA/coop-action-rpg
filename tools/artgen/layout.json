@@ -2322,56 +2322,91 @@
    "kind": "anti-air raptor (anchor = under the body)",
    "sheet": "res://assets/enemies/galeshrike.png",
    "cell": [
-    48,
-    48
+    64,
+    56
    ],
-   "columns": 6,
+   "columns": 7,
    "anchor": [
-    24,
-    27
+    32,
+    33
    ],
    "facing": "right",
    "animations": {
     "glide": {
      "row": 0,
-     "frames": 6,
-     "fps": 8,
+     "col": 0,
+     "frames": 12,
+     "fps": 13,
      "loop": true
     },
-    "windup": {
+    "glide_look": {
      "row": 1,
-     "frames": 3,
-     "fps": 8,
+     "col": 5,
+     "frames": 11,
+     "fps": 9,
      "loop": false
     },
+    "turn": {
+     "row": 3,
+     "col": 2,
+     "frames": 4,
+     "fps": 15,
+     "loop": false
+    },
+    "notice": {
+     "row": 3,
+     "col": 6,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "windup": {
+     "row": 4,
+     "col": 3,
+     "frames": 6,
+     "fps": 11,
+     "loop": false,
+     "last": 0.09
+    },
     "rake": {
-     "row": 2,
-     "frames": 2,
+     "row": 5,
+     "col": 2,
+     "frames": 5,
      "fps": 14,
-     "loop": true
+     "loop": false
     },
     "recover": {
-     "row": 3,
-     "frames": 4,
-     "fps": 6,
-     "loop": true
+     "row": 6,
+     "col": 0,
+     "frames": 12,
+     "fps": 10,
+     "loop": false
     },
     "hurt": {
-     "row": 4,
-     "frames": 1,
-     "fps": 1,
+     "row": 7,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "hurt_back": {
+     "row": 8,
+     "col": 1,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 5,
-     "frames": 5,
-     "fps": 8,
+     "row": 8,
+     "col": 4,
+     "frames": 9,
+     "fps": 10,
      "loop": false
     }
    },
    "hitbox": [
-    13,
-    13,
+    21,
+    19,
     22,
     14
    ],
@@ -2382,49 +2417,84 @@
     "galeshrike_glow": {
      "sheet": "res://assets/enemies/galeshrike_glow.png",
      "cell": [
-      48,
-      48
+      64,
+      56
      ],
      "anchor": [
-      24,
-      27
+      32,
+      33
      ],
-     "columns": 6,
+     "columns": 7,
      "animations": {
       "glide": {
        "row": 0,
-       "frames": 6,
-       "fps": 8,
+       "col": 0,
+       "frames": 12,
+       "fps": 13,
        "loop": true
       },
-      "windup": {
+      "glide_look": {
        "row": 1,
-       "frames": 3,
-       "fps": 8,
+       "col": 5,
+       "frames": 11,
+       "fps": 9,
        "loop": false
       },
+      "turn": {
+       "row": 3,
+       "col": 2,
+       "frames": 4,
+       "fps": 15,
+       "loop": false
+      },
+      "notice": {
+       "row": 3,
+       "col": 6,
+       "frames": 4,
+       "fps": 12,
+       "loop": false
+      },
+      "windup": {
+       "row": 4,
+       "col": 3,
+       "frames": 6,
+       "fps": 11,
+       "loop": false,
+       "last": 0.09
+      },
       "rake": {
-       "row": 2,
-       "frames": 2,
+       "row": 5,
+       "col": 2,
+       "frames": 5,
        "fps": 14,
-       "loop": true
+       "loop": false
       },
       "recover": {
-       "row": 3,
-       "frames": 4,
-       "fps": 6,
-       "loop": true
+       "row": 6,
+       "col": 0,
+       "frames": 12,
+       "fps": 10,
+       "loop": false
       },
       "hurt": {
-       "row": 4,
-       "frames": 1,
-       "fps": 1,
+       "row": 7,
+       "col": 5,
+       "frames": 3,
+       "fps": 12,
+       "loop": false
+      },
+      "hurt_back": {
+       "row": 8,
+       "col": 1,
+       "frames": 3,
+       "fps": 12,
        "loop": false
       },
       "death": {
-       "row": 5,
-       "frames": 5,
-       "fps": 8,
+       "row": 8,
+       "col": 4,
+       "frames": 9,
+       "fps": 10,
        "loop": false
       }
      },
@@ -2437,74 +2507,113 @@
    "kind": "grappler",
    "sheet": "res://assets/enemies/reelhook.png",
    "cell": [
-    40,
-    40
+    56,
+    48
    ],
-   "columns": 6,
+   "columns": 5,
    "anchor": [
-    20,
-    39
+    28,
+    47
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 4,
+     "col": 0,
+     "frames": 6,
+     "fps": 6,
      "loop": true
+    },
+    "idle_look": {
+     "row": 1,
+     "col": 1,
+     "frames": 9,
+     "fps": 8,
+     "loop": false
     },
     "walk": {
-     "row": 1,
-     "frames": 6,
-     "fps": 8,
-     "loop": true
-    },
-    "windup": {
-     "row": 2,
-     "frames": 3,
-     "fps": 6,
-     "loop": false
-    },
-    "reel": {
      "row": 3,
-     "frames": 2,
-     "fps": 8,
+     "col": 0,
+     "frames": 8,
+     "fps": 10.7,
      "loop": true
     },
-    "snap_windup": {
+    "turn": {
      "row": 4,
-     "frames": 3,
-     "fps": 10,
+     "col": 3,
+     "frames": 4,
+     "fps": 15,
      "loop": false
     },
-    "bite": {
+    "notice": {
      "row": 5,
-     "frames": 2,
+     "col": 2,
+     "frames": 4,
      "fps": 12,
      "loop": false
     },
-    "recover": {
+    "windup": {
      "row": 6,
-     "frames": 3,
-     "fps": 5,
+     "col": 1,
+     "frames": 7,
+     "fps": 12,
+     "loop": false,
+     "last": 0.09
+    },
+    "reel": {
+     "row": 7,
+     "col": 3,
+     "frames": 6,
+     "fps": 10,
+     "loop": false
+    },
+    "snap_windup": {
+     "row": 8,
+     "col": 4,
+     "frames": 5,
+     "fps": 13,
+     "loop": false,
+     "last": 0.08
+    },
+    "bite": {
+     "row": 9,
+     "col": 4,
+     "frames": 4,
+     "fps": 22,
+     "loop": false
+    },
+    "recover": {
+     "row": 10,
+     "col": 3,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     },
     "hurt": {
-     "row": 7,
-     "frames": 1,
-     "fps": 1,
+     "row": 12,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "hurt_back": {
+     "row": 12,
+     "col": 3,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 8,
-     "frames": 5,
-     "fps": 8,
+     "row": 13,
+     "col": 1,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    10,
-    21,
+    18,
+    29,
     20,
     18
    ],
@@ -2520,67 +2629,106 @@
     "reelhook_glow": {
      "sheet": "res://assets/enemies/reelhook_glow.png",
      "cell": [
-      40,
-      40
+      56,
+      48
      ],
      "anchor": [
-      20,
-      39
+      28,
+      47
      ],
-     "columns": 6,
+     "columns": 5,
      "animations": {
       "idle": {
        "row": 0,
-       "frames": 4,
-       "fps": 4,
+       "col": 0,
+       "frames": 6,
+       "fps": 6,
        "loop": true
+      },
+      "idle_look": {
+       "row": 1,
+       "col": 1,
+       "frames": 9,
+       "fps": 8,
+       "loop": false
       },
       "walk": {
-       "row": 1,
-       "frames": 6,
-       "fps": 8,
-       "loop": true
-      },
-      "windup": {
-       "row": 2,
-       "frames": 3,
-       "fps": 6,
-       "loop": false
-      },
-      "reel": {
        "row": 3,
-       "frames": 2,
-       "fps": 8,
+       "col": 0,
+       "frames": 8,
+       "fps": 10.7,
        "loop": true
       },
-      "snap_windup": {
+      "turn": {
        "row": 4,
-       "frames": 3,
-       "fps": 10,
+       "col": 3,
+       "frames": 4,
+       "fps": 15,
        "loop": false
       },
-      "bite": {
+      "notice": {
        "row": 5,
-       "frames": 2,
+       "col": 2,
+       "frames": 4,
        "fps": 12,
        "loop": false
       },
-      "recover": {
+      "windup": {
        "row": 6,
-       "frames": 3,
-       "fps": 5,
+       "col": 1,
+       "frames": 7,
+       "fps": 12,
+       "loop": false,
+       "last": 0.09
+      },
+      "reel": {
+       "row": 7,
+       "col": 3,
+       "frames": 6,
+       "fps": 10,
+       "loop": false
+      },
+      "snap_windup": {
+       "row": 8,
+       "col": 4,
+       "frames": 5,
+       "fps": 13,
+       "loop": false,
+       "last": 0.08
+      },
+      "bite": {
+       "row": 9,
+       "col": 4,
+       "frames": 4,
+       "fps": 22,
+       "loop": false
+      },
+      "recover": {
+       "row": 10,
+       "col": 3,
+       "frames": 7,
+       "fps": 9,
        "loop": false
       },
       "hurt": {
-       "row": 7,
-       "frames": 1,
-       "fps": 1,
+       "row": 12,
+       "col": 0,
+       "frames": 3,
+       "fps": 12,
+       "loop": false
+      },
+      "hurt_back": {
+       "row": 12,
+       "col": 3,
+       "frames": 3,
+       "fps": 12,
        "loop": false
       },
       "death": {
-       "row": 8,
-       "frames": 5,
-       "fps": 8,
+       "row": 13,
+       "col": 1,
+       "frames": 9,
+       "fps": 9,
        "loop": false
       }
      },
@@ -2613,62 +2761,105 @@
    "kind": "paired ward-bearer",
    "sheet": "res://assets/enemies/cairnwarden.png",
    "cell": [
-    48,
-    48
+    64,
+    56
    ],
-   "columns": 6,
+   "columns": 7,
    "anchor": [
-    24,
-    47
+    32,
+    55
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 4,
-     "loop": true
-    },
-    "walk": {
-     "row": 1,
+     "col": 0,
      "frames": 6,
      "fps": 6,
      "loop": true
     },
-    "windup": {
-     "row": 2,
-     "frames": 3,
-     "fps": 6,
+    "idle_look": {
+     "row": 0,
+     "col": 6,
+     "frames": 9,
+     "fps": 8,
      "loop": false
     },
-    "shove": {
+    "walk": {
+     "row": 2,
+     "col": 1,
+     "frames": 8,
+     "fps": 8,
+     "loop": true
+    },
+    "brace": {
      "row": 3,
-     "frames": 2,
-     "fps": 10,
+     "col": 2,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    },
+    "turn": {
+     "row": 4,
+     "col": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": false
+    },
+    "notice": {
+     "row": 4,
+     "col": 4,
+     "frames": 4,
+     "fps": 11,
+     "loop": false
+    },
+    "windup": {
+     "row": 5,
+     "col": 1,
+     "frames": 7,
+     "fps": 12,
+     "loop": false,
+     "last": 0.09
+    },
+    "shove": {
+     "row": 6,
+     "col": 1,
+     "frames": 5,
+     "fps": 17,
      "loop": false
     },
     "recover": {
-     "row": 4,
-     "frames": 3,
-     "fps": 4,
+     "row": 6,
+     "col": 6,
+     "frames": 7,
+     "fps": 7.5,
      "loop": false
     },
-    "hurt": {
-     "row": 5,
-     "frames": 1,
-     "fps": 1,
+    "recover_hit": {
+     "row": 7,
+     "col": 6,
+     "frames": 2,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 8,
+     "col": 1,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 6,
-     "frames": 5,
-     "fps": 8,
+     "row": 8,
+     "col": 4,
+     "frames": 10,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    13,
-    19,
+    21,
+    27,
     22,
     28
    ],
@@ -2680,55 +2871,98 @@
     "cairnwarden_glow": {
      "sheet": "res://assets/enemies/cairnwarden_glow.png",
      "cell": [
-      48,
-      48
+      64,
+      56
      ],
      "anchor": [
-      24,
-      47
+      32,
+      55
      ],
-     "columns": 6,
+     "columns": 7,
      "animations": {
       "idle": {
        "row": 0,
-       "frames": 4,
-       "fps": 4,
-       "loop": true
-      },
-      "walk": {
-       "row": 1,
+       "col": 0,
        "frames": 6,
        "fps": 6,
        "loop": true
       },
-      "windup": {
-       "row": 2,
-       "frames": 3,
-       "fps": 6,
+      "idle_look": {
+       "row": 0,
+       "col": 6,
+       "frames": 9,
+       "fps": 8,
        "loop": false
       },
-      "shove": {
+      "walk": {
+       "row": 2,
+       "col": 1,
+       "frames": 8,
+       "fps": 8,
+       "loop": true
+      },
+      "brace": {
        "row": 3,
-       "frames": 2,
-       "fps": 10,
+       "col": 2,
+       "frames": 5,
+       "fps": 8,
+       "loop": false
+      },
+      "turn": {
+       "row": 4,
+       "col": 0,
+       "frames": 4,
+       "fps": 14,
+       "loop": false
+      },
+      "notice": {
+       "row": 4,
+       "col": 4,
+       "frames": 4,
+       "fps": 11,
+       "loop": false
+      },
+      "windup": {
+       "row": 5,
+       "col": 1,
+       "frames": 7,
+       "fps": 12,
+       "loop": false,
+       "last": 0.09
+      },
+      "shove": {
+       "row": 6,
+       "col": 1,
+       "frames": 5,
+       "fps": 17,
        "loop": false
       },
       "recover": {
-       "row": 4,
-       "frames": 3,
-       "fps": 4,
+       "row": 6,
+       "col": 6,
+       "frames": 7,
+       "fps": 7.5,
        "loop": false
       },
-      "hurt": {
-       "row": 5,
-       "frames": 1,
-       "fps": 1,
+      "recover_hit": {
+       "row": 7,
+       "col": 6,
+       "frames": 2,
+       "fps": 12,
+       "loop": false
+      },
+      "flinch": {
+       "row": 8,
+       "col": 1,
+       "frames": 3,
+       "fps": 12,
        "loop": false
       },
       "death": {
-       "row": 6,
-       "frames": 5,
-       "fps": 8,
+       "row": 8,
+       "col": 4,
+       "frames": 10,
+       "fps": 9,
        "loop": false
       }
      },
@@ -2761,62 +2995,113 @@
    "kind": "summoner",
    "sheet": "res://assets/enemies/hushpiper.png",
    "cell": [
-    40,
-    40
+    56,
+    48
    ],
-   "columns": 6,
+   "columns": 5,
    "anchor": [
-    20,
-    39
+    28,
+    47
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 4,
+     "col": 0,
+     "frames": 6,
+     "fps": 6,
      "loop": true
+    },
+    "idle_look": {
+     "row": 1,
+     "col": 1,
+     "frames": 9,
+     "fps": 7.5,
+     "loop": false
     },
     "walk": {
-     "row": 1,
-     "frames": 6,
-     "fps": 7,
+     "row": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 9.3,
      "loop": true
+    },
+    "turn": {
+     "row": 4,
+     "col": 3,
+     "frames": 4,
+     "fps": 15,
+     "loop": false
+    },
+    "notice": {
+     "row": 5,
+     "col": 2,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "play_windup": {
+     "row": 6,
+     "col": 1,
+     "frames": 8,
+     "fps": 10,
+     "loop": false,
+     "last": 0.1
     },
     "play": {
-     "row": 2,
+     "row": 7,
+     "col": 4,
      "frames": 4,
-     "fps": 8,
-     "loop": true
+     "fps": 11.5,
+     "loop": false
+    },
+    "hush_windup": {
+     "row": 8,
+     "col": 3,
+     "frames": 5,
+     "fps": 12,
+     "loop": false,
+     "last": 0.09
     },
     "hush": {
-     "row": 3,
-     "frames": 3,
-     "fps": 10,
+     "row": 9,
+     "col": 3,
+     "frames": 5,
+     "fps": 15,
      "loop": false
     },
     "recover": {
-     "row": 4,
-     "frames": 2,
-     "fps": 4,
+     "row": 10,
+     "col": 3,
+     "frames": 7,
+     "fps": 8,
      "loop": false
     },
     "hurt": {
-     "row": 5,
-     "frames": 1,
-     "fps": 1,
+     "row": 12,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "hurt_back": {
+     "row": 12,
+     "col": 3,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 6,
-     "frames": 5,
-     "fps": 8,
+     "row": 13,
+     "col": 1,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    12,
-    13,
+    20,
+    21,
     16,
     26
    ],
@@ -2827,55 +3112,106 @@
     "hushpiper_glow": {
      "sheet": "res://assets/enemies/hushpiper_glow.png",
      "cell": [
-      40,
-      40
+      56,
+      48
      ],
      "anchor": [
-      20,
-      39
+      28,
+      47
      ],
-     "columns": 6,
+     "columns": 5,
      "animations": {
       "idle": {
        "row": 0,
-       "frames": 4,
-       "fps": 4,
+       "col": 0,
+       "frames": 6,
+       "fps": 6,
        "loop": true
+      },
+      "idle_look": {
+       "row": 1,
+       "col": 1,
+       "frames": 9,
+       "fps": 7.5,
+       "loop": false
       },
       "walk": {
-       "row": 1,
-       "frames": 6,
-       "fps": 7,
+       "row": 3,
+       "col": 0,
+       "frames": 8,
+       "fps": 9.3,
        "loop": true
+      },
+      "turn": {
+       "row": 4,
+       "col": 3,
+       "frames": 4,
+       "fps": 15,
+       "loop": false
+      },
+      "notice": {
+       "row": 5,
+       "col": 2,
+       "frames": 4,
+       "fps": 12,
+       "loop": false
+      },
+      "play_windup": {
+       "row": 6,
+       "col": 1,
+       "frames": 8,
+       "fps": 10,
+       "loop": false,
+       "last": 0.1
       },
       "play": {
-       "row": 2,
+       "row": 7,
+       "col": 4,
        "frames": 4,
-       "fps": 8,
-       "loop": true
+       "fps": 11.5,
+       "loop": false
+      },
+      "hush_windup": {
+       "row": 8,
+       "col": 3,
+       "frames": 5,
+       "fps": 12,
+       "loop": false,
+       "last": 0.09
       },
       "hush": {
-       "row": 3,
-       "frames": 3,
-       "fps": 10,
+       "row": 9,
+       "col": 3,
+       "frames": 5,
+       "fps": 15,
        "loop": false
       },
       "recover": {
-       "row": 4,
-       "frames": 2,
-       "fps": 4,
+       "row": 10,
+       "col": 3,
+       "frames": 7,
+       "fps": 8,
        "loop": false
       },
       "hurt": {
-       "row": 5,
-       "frames": 1,
-       "fps": 1,
+       "row": 12,
+       "col": 0,
+       "frames": 3,
+       "fps": 12,
+       "loop": false
+      },
+      "hurt_back": {
+       "row": 12,
+       "col": 3,
+       "frames": 3,
+       "fps": 12,
        "loop": false
       },
       "death": {
-       "row": 6,
-       "frames": 5,
-       "fps": 8,
+       "row": 13,
+       "col": 1,
+       "frames": 9,
+       "fps": 9,
        "loop": false
       }
      },
