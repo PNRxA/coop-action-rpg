@@ -139,6 +139,17 @@ impl Kind {
         }
     }
 
+    /// What somebody is called whom nobody has met.
+    pub const fn unmet(self) -> &'static str {
+        match self {
+            Kind::Foe => "A foe not met yet",
+            Kind::Rare => "A rare foe not met yet",
+            Kind::Mini => "A mini-boss not met yet",
+            Kind::Boss => "A boss not met yet",
+            Kind::Giant => "Nobody knows what",
+        }
+    }
+
     /// Wins after which its page says more: beaten, known, mastered.
     pub const fn steps(self) -> [u32; 3] {
         match self {

@@ -1221,7 +1221,7 @@ fn steps() -> Vec<Step> {
             g.station_tour_focus(7, "Old Tollbar");
         }),
         ("station_bestiary_unknown", 20, |g| {
-            g.station_tour_focus(7, "???")
+            g.station_tour_focus(7, "not met yet")
         }),
         // Open pages: the longest words and the largest bodies.
         ("station_bestiary_rumour", 30, |g| {

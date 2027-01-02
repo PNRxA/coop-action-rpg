@@ -37,7 +37,7 @@ fn color(t: Tone) -> Color {
         Tone::Title => theme::COL_ACCENT,
         Tone::Text => theme::text(),
         Tone::Quiet => theme::dim(),
-        Tone::Warn => theme::COL_HOT,
+        Tone::Warn => theme::bad(),
         Tone::Good => theme::good(),
     }
 }
@@ -105,7 +105,7 @@ impl Game {
             let step = e.step(book);
             let n = e.count(book);
             let name = if step == Step::Rumour {
-                "???"
+                e.kind().unmet()
             } else {
                 e.name()
             };
@@ -251,8 +251,7 @@ impl Game {
     /// What the voice says of them beyond their names.
     pub(super) fn bestiary_value(&self, act: Act) -> Option<String> {
         match act {
-            Act::BookScene(-1) => Some("last move".to_owned()),
-            Act::BookScene(_) => Some("next move".to_owned()),
+            Act::BookScene(1) => Some("next move".to_owned()),
             Act::BookRead(n)
                 if Chapter::ALL.get(usize::from(n)) == Some(&self.rpg.book.chapter) =>
             {
@@ -264,6 +263,11 @@ impl Game {
 
     pub(super) fn bestiary_reading(&self, act: Act) -> bool {
         matches!(act, Act::BookRead(n) if Chapter::ALL.get(usize::from(n)) == Some(&self.rpg.book.chapter))
+    }
+
+    /// Whether the open chapter is a list.
+    pub(super) fn bestiary_lists(&self) -> bool {
+        self.rpg.book.chapter == Chapter::Spoils
     }
 
     /// A page is opened: from the start.

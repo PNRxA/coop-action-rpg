@@ -193,7 +193,12 @@ fn places(r: &Reader, key: &str) -> Vec<Line> {
         let name = world.zone(z).map_or(z.as_str(), |d| d.name.as_str());
         format!("{name} ({})", (r.level)(z))
     };
-    let mut names: Vec<String> = known.iter().map(name).collect();
+    // (Some are at home half the world over.)
+    const SOME: usize = 4;
+    let mut names: Vec<String> = known.iter().take(SOME).map(name).collect();
+    if known.len() > SOME {
+        names.push(format!("{} more", known.len() - SOME));
+    }
     if names.is_empty() && !other.is_empty() {
         return vec![("Lives somewhere you haven't been.".into(), Tone::Quiet)];
     }
@@ -247,7 +252,7 @@ pub fn lines(e: &'static Entry, chapter: Chapter, at: usize, r: &Reader) -> Vec<
     let step = e.step(r.book);
     let mut out: Vec<Line> = Vec::new();
     if step == Step::Rumour {
-        out.push(("???".into(), Tone::Title));
+        out.push((e.kind().unmet().to_owned(), Tone::Title));
         out.push((
             format!("{}, {}", e.kind().name(), e.region.name()),
             Tone::Quiet,
@@ -303,11 +308,16 @@ fn about(e: &'static Entry, step: Step, r: &Reader, out: &mut Vec<Line>) {
 fn blows(e: &'static Entry, step: Step, at: usize, out: &mut Vec<Line>) {
     let all = scenes(e, step);
     let Some(s) = all.get(at) else { return };
-    out.push((s.name.clone(), Tone::Text));
-    if !s.tell.is_empty() {
+    // (Which one: the heading, with whose page it is.)
+    out[0].0 = format!("{}: {}", e.name(), s.name);
+    if s.answer.is_empty() {
+        // (A form of it: what it is.)
+        out.extend((!s.tell.is_empty()).then(|| (s.tell.clone(), Tone::Text)));
+    } else {
+        // (In words as well as in colour.)
+        out.push(("What gives it away".into(), Tone::Quiet));
         out.push((s.tell.clone(), Tone::Warn));
-    }
-    if !s.answer.is_empty() {
+        out.push(("What to do".into(), Tone::Quiet));
         out.push((s.answer.clone(), Tone::Good));
     }
     let secs = match (s.act, e.def()) {
@@ -389,7 +399,9 @@ fn spoils(e: &'static Entry, step: Step, out: &mut Vec<Line>) {
 }
 
 fn percent(p: f32) -> String {
-    if p >= 10.0 {
+    if p >= 99.5 {
+        drops::odds_word(p).to_owned()
+    } else if p >= 10.0 {
         format!("{p:.0} %")
     } else {
         format!("{p:.1} %")

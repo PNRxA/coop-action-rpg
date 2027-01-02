@@ -41,6 +41,8 @@ pub enum Sight {
 /// Height of the floor at the foot of the stage, in pixels of the picture.
 const FLOOR: f32 = 10.0;
 const TILE: f32 = 16.0;
+/// How much of a ceiling shows over those that hang from one.
+const ROOF: f32 = 5.0;
 /// How high those that fly keep (share of the room over the floor).
 const AIR: f32 = 0.28;
 /// Px a second the floor goes by under somebody who walks without a speed of their own.
@@ -197,7 +199,7 @@ impl BestiaryStage {
         // (Whole pixels only: as large as it may be and still stand in the picture.)
         let fit = |tall: f32, wide: f32| {
             let room = Vector2::new(size.x - 16.0, size.y - FLOOR - 8.0);
-            (room.y / tall).min(room.x / wide).floor().clamp(1.0, 4.0)
+            (room.y / tall).min(room.x / wide).floor().clamp(1.0, 5.0)
         };
         let sprite = match sight {
             Sight::Foe { def, .. } | Sight::Shape(def) => {
@@ -214,7 +216,7 @@ impl BestiaryStage {
             (Some((def, s, row)), _) => {
                 let [tall, wide] = standing(def, s, row);
                 // (Room for what it does with its arms.)
-                let air = if def.flies() { 1.0 + AIR } else { 1.0 };
+                let air = if glides(def) { 1.0 + AIR } else { 1.0 };
                 fit(tall * air + 6.0, wide * 1.2)
             }
             _ => 1.0,
@@ -266,7 +268,9 @@ impl BestiaryStage {
             s.set_material(&super::lighting::additive_material());
             world.add_child(&s);
         }
-        self.add_floor(&mut world, biome_id, half, lift(1.5 * walls.max(0.6)));
+        let hung = matches!(&sprite, Some((d, ..)) if d.archetype == Archetype::Dropper);
+        let roof = hung.then(|| -(size.y - FLOOR * z.min(2.0)) / z);
+        self.add_floor(&mut world, biome_id, half, roof, lift(1.5 * walls.max(0.6)));
         match sight {
             Sight::Nobody | Sight::Fathom { met: false } => {}
             Sight::Fathom { met: true } => {
@@ -276,8 +280,11 @@ impl BestiaryStage {
                     s.set_hframes(2);
                     s.set_vframes(2);
                     s.set_offset(Vector2::new(-74.0, -130.0));
-                    s.set_z_index(-1);
                     world.add_child(&s);
+                    // (Behind the edge of the landing.)
+                    if let Some(f) = &self.floor {
+                        world.move_child(&s, f.get_index());
+                    }
                     self.far = Some(s);
                 }
             }
@@ -300,6 +307,7 @@ impl BestiaryStage {
             let mut l = Label::new_alloc();
             l.set_text("?");
             l.set_theme_type_variation("TitleLabel");
+            l.add_theme_font_size_override("font_size", 64);
             l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
             l.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
             l.add_theme_color_override("font_color", theme::text());
@@ -312,7 +320,15 @@ impl BestiaryStage {
         godot_print!("[bestiary] on stage: {}", self.told());
     }
 
-    fn add_floor(&mut self, world: &mut Gd<Node2D>, biome: &str, half: f32, c: Color) {
+    /// The floor, and a ceiling whose top edge is at `roof`.
+    fn add_floor(
+        &mut self,
+        world: &mut Gd<Node2D>,
+        biome: &str,
+        half: f32,
+        roof: Option<f32>,
+        c: Color,
+    ) {
         let Some(tex) = sheet_sprite::texture(&format!("res://assets/tiles/{biome}_tiles.png"))
         else {
             return;
@@ -334,6 +350,14 @@ impl BestiaryStage {
                 s.set_position(Vector2::new(x as f32 * TILE, row as f32 * TILE));
                 floor.add_child(&s);
             }
+        }
+        for x in -n..=n {
+            let Some(top) = roof else { break };
+            let mut s = plain(&tex);
+            s.set_region_enabled(true);
+            s.set_region_rect(Rect2::from_components(TILE, 2.0 * TILE, TILE, TILE));
+            s.set_position(Vector2::new(x as f32 * TILE, top + ROOF - TILE));
+            floor.add_child(&s);
         }
         world.add_child(&floor);
         self.floor = Some(floor);
@@ -418,8 +442,9 @@ impl BestiaryStage {
     fn advance(&mut self, dt: f32) {
         self.clock += dt;
         if let Some(f) = &mut self.far {
-            // (It raises its lids, looks, and lowers them: nobody hurries it.)
-            f.set_frame((self.clock / 1.6) as i32 % 4);
+            // It waves, slowly, and holds the hand up a while before it does again.
+            let t = self.clock % 5.0;
+            f.set_frame(if t < 2.4 { (t / 0.3) as i32 % 4 } else { 0 });
         }
         let (Some(show), Some(s)) = (&mut self.show, &mut self.sprite) else {
             return;
@@ -480,7 +505,7 @@ impl BestiaryStage {
         }
         // Up where it keeps, and down where it dies.
         let room = (self.laid.y - FLOOR * self.zoom.min(2.0)) / self.zoom;
-        let mut up = if def.flies() { room * AIR } else { 0.0 };
+        let mut up = if glides(def) { room * AIR } else { 0.0 };
         if !show.b.alive() {
             up *= (1.0 - self.fallen(dt)).max(0.0);
         } else {
@@ -488,7 +513,8 @@ impl BestiaryStage {
         }
         let Some(show) = &self.show else { return };
         if let Some(d) = show.dropped() {
-            up = (room - 2.0) * (1.0 - d);
+            // (From under the ceiling, its back against it.)
+            up = (room - ROOF - def.size[1]) * (1.0 - d);
         }
         let squashes = matches!(def.archetype, Archetype::Crawler | Archetype::Dropper);
         let (sx, sy) = match telling {
@@ -531,6 +557,11 @@ impl BestiaryStage {
         self.went = (self.went + dt * 2.2).min(1.0);
         self.went * self.went
     }
+}
+
+/// Those that keep to the air (the Soughmother too, whose kind is that of the other bosses).
+fn glides(def: &EnemyDef) -> bool {
+    def.flies() || def.ai.boss.style == "sough"
 }
 
 /// Those that hang from something, and what one sees of it here.

@@ -386,6 +386,8 @@ pub(crate) struct Station {
     picture: Option<Gd<TextureRect>>,
     /// The bestiary: whoever is in focus, alive.
     stage: Option<Gd<BestiaryStage>>,
+    /// Frames since the page was built (its sizes are right after the first few).
+    frames: u8,
     root: Option<Gd<Control>>,
     message: String,
     world: String,
@@ -1006,6 +1008,7 @@ impl Game {
             details: None,
             picture: None,
             stage: None,
+            frames: 0,
             root: None,
             message: String::new(),
             world,
@@ -1086,6 +1089,8 @@ impl Game {
                 -1
             };
             self.station_book(Act::BookPage(by));
+        } else if has_sel && self.bestiary_is_open() {
+            self.station_book_more();
         } else {
             self.station_long_tick();
         }
@@ -1192,6 +1197,30 @@ impl Game {
         crate::nodes::speech::rebuilt();
         self.station_rebuild();
         Some(done)
+    }
+
+    /// An open chapter that is longer than its box says so on its button: pressed again, it goes on.
+    fn station_book_more(&mut self) {
+        let chapter = (0..4).find(|n| self.bestiary_reading(Act::BookRead(*n)));
+        let Some(st) = &mut self.rpg.econ.station else {
+            return;
+        };
+        st.frames = st.frames.saturating_add(1);
+        if st.frames != 4 {
+            return;
+        }
+        // (Two buttons of moves come before the chapters'.)
+        let at = SFocus::Action(2 + usize::from(chapter.unwrap_or(0)));
+        let bar = st.details.as_mut().and_then(|d| d.get_v_scroll_bar());
+        let long = bar.is_some_and(|b| b.get_max() > b.get_page() + 1.0);
+        let b = st.widgets.get(&at).cloned();
+        if let Some(mut b) = b.and_then(|b| b.try_cast::<Button>().ok())
+            && long
+        {
+            let text = format!("{} >", b.get_text());
+            b.set_text(&text);
+            crate::nodes::speech::value(&mut b, "open, goes on");
+        }
     }
 
     /// The details a page further down, from the end back to the top (false: they fit).
@@ -3140,6 +3169,7 @@ impl Game {
         st.details = None;
         st.picture = None;
         st.stage = None;
+        st.frames = 0;
         // (The row of known materials, above them all, comes and goes.)
         let known = |v: &[Entry]| usize::from(v.iter().take(3).any(|e| e.key == Key::Known));
         let before = known(&st.entries);
@@ -3322,10 +3352,11 @@ impl Game {
         // Beyond the last title the rows are all alike: if they are many, only some are built.
         let titles = st.entries.iter().rposition(|e| e.key == Key::Header);
         let first = titles.map_or(0, |i| i + 1);
-        let long = st.entries.len() - first > MANY;
+        // (An open page of the bestiary has no list beside it.)
+        let long = page.is_none() && st.entries.len() - first > MANY;
         let (mut widgets, mut rights) = (std::mem::take(&mut st.widgets), HashMap::new());
         for (i, e) in st.entries.iter().enumerate() {
-            if long && i >= first {
+            if page.is_some() || long && i >= first {
                 break;
             }
             if e.key == Key::Header {
@@ -3374,6 +3405,8 @@ impl Game {
             over.signals().pressed().connect_other(&gd, |g: &mut Self| {
                 g.station_act(Act::BookScene(1));
             });
+            // (Nobody comes to it but the mouse.)
+            crate::nodes::speech::name(&mut over, "The stage: next move");
             stage.clone().add_child(&over);
             left.add_child(&stage);
             body.add_child(&left);
@@ -3402,6 +3435,10 @@ impl Game {
         dcol.add_child(&picture);
         st.picture = Some(picture);
         let mut rt = theme::details_text(250.0, 2);
+        if in_book && !(page.is_some() && self.bestiary_lists()) {
+            // (Paragraphs, not a list.)
+            rt.add_theme_constant_override("paragraph_separation", 4);
+        }
         dcol.add_child(&rt);
         if st.sel.is_some() {
             let mut acts = vbox(2);
@@ -3446,6 +3483,7 @@ impl Game {
                         };
                         // (The one that goes back is narrow: the other says what is on.)
                         if act == Act::BookScene(-1) {
+                            crate::nodes::speech::name(&mut b, "Last move");
                             b.set_custom_minimum_size(Vector2::new(28.0, 0.0));
                         } else {
                             b.set_h_size_flags(SizeFlags::EXPAND_FILL);
@@ -3477,6 +3515,7 @@ impl Game {
                 "One is yours, free. No hurry, it waits for you.  {}",
                 crate::nodes::prefs::menu_hint(tabs)
             ),
+            _ if page.is_some() => crate::nodes::prefs::menu_hint(tabs).replace(" tabs", " pages"),
             _ => crate::nodes::prefs::menu_hint(tabs),
         };
         let msg = if st.message.is_empty() {

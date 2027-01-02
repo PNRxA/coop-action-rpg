@@ -34,3 +34,5 @@ wait 0.5
 clickon Close
 wait 0.5
 state closed
+log end
+quit
