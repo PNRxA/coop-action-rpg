@@ -17,7 +17,7 @@ whole account.
 | Step | Foe | Rare foe | Mini-boss, boss | Old Fathom | What the page has from then on |
 | --- | --- | --- | --- | --- | --- |
 | Rumour | | | | | its shape and a line of hearsay; no name, and of a boss no shape either |
-| Seen | in sight once | in sight once | in sight once | in a fight once | name, what it is, where it lives, its first blow |
+| Seen | in sight once | in sight, open | in sight, awake | in a fight once | name, what it is, where it lives, its first blow |
 | Beaten | 1 | 1 | 1 | 1 | every blow: what gives it away and what to do; what it drops |
 | Well known | 8 | 2 | 3 | 2 | habits and hide, the odds of every drop |
 | Mastered | 30 | 4 | 6 | 4 | its numbers and a last word in the margin |

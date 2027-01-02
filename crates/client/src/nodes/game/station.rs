@@ -3412,8 +3412,8 @@ impl Game {
             body.add_child(&left);
             st.stage = Some(stage);
             moves = Some(left);
-            let mut unused = scroll;
-            unused.queue_free();
+            let unused = scroll;
+            unused.free();
         } else {
             body.add_child(&scroll);
             st.scroll = Some(scroll);

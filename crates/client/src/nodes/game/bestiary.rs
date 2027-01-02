@@ -10,8 +10,7 @@ use super::station::{Act, Entry, Key, Screen};
 use super::{Game, Session};
 use crate::logic::bestiary::page::{self, Chapter, Reader, Scene, Tone};
 use crate::logic::bestiary::{self, FATHOM, Kind, Look, Order, Region, Step};
-use crate::logic::enemy_ai::catalog;
-use crate::logic::enemy_ai::{rare, show};
+use crate::logic::enemy_ai::{Archetype, EnemyBrain, Mode, catalog, rare, show};
 use crate::nodes::bestiary_stage::{BestiaryStage, Sight};
 use crate::nodes::theme;
 
@@ -39,6 +38,15 @@ fn color(t: Tone) -> Color {
         Tone::Quiet => theme::dim(),
         Tone::Warn => theme::bad(),
         Tone::Good => theme::good(),
+    }
+}
+
+/// Nothing but a lamp, a gate post, a pillar to whoever walks by: that would be telling.
+fn asleep(b: &EnemyBrain) -> bool {
+    match b.def.archetype {
+        Archetype::Ambusher => b.mode == Mode::Idle,
+        Archetype::Champion | Archetype::Boss => b.phase == 0,
+        _ => false,
     }
 }
 
@@ -353,8 +361,9 @@ impl Game {
                 || d.y.abs() > IN_SIGHT[1]
                 || b.untouchable()
                 || b.hanging()
-                || b.summon_only && !e.aggro() && b.mode == crate::logic::enemy_ai::Mode::Idle
+                || b.summon_only && !e.aggro() && b.mode == Mode::Idle
                 || rare::hidden(b)
+                || asleep(b)
             {
                 continue;
             }

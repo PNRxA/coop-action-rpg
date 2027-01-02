@@ -305,6 +305,19 @@ fn every_drop_shown_is_real() {
                 assert!(shown.iter().any(on), "{}: {}", e.key, g.name);
             }
         }
+        // Companions that follow somebody home: from this foe, and where the page says.
+        for r in Region::PAID {
+            let nobody = Account::default();
+            let all = crate::logic::cosmetic_catalog::companion_drops(&nobody, r.biome(), d.id);
+            for (id, pm) in all {
+                let cat = crate::logic::cosmetic_catalog::catalog();
+                let name = &cat.companions.iter().find(|c| c.id == id).unwrap().name;
+                let what = format!("Companion: {name}, in the {}", r.name());
+                let on =
+                    |s: &&drops::Spoil| s.what == what && s.when == When::Any(pm as f32 / 10.0);
+                assert!(shown.iter().any(|s| on(&s)), "{}: {what}", e.key);
+            }
+        }
         // Named gear: what its source hands out, sooner or later.
         let named: BTreeSet<DefId> = shown
             .iter()

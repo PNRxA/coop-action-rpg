@@ -337,7 +337,10 @@ fn blows(e: &'static Entry, step: Step, at: usize, out: &mut Vec<Line>) {
     } else if s.tell.is_empty() {
         let blow = |s: &&Scene| !matches!(s.act, Some(Act::Walk)) && !s.answer.is_empty();
         match all.iter().filter(blow).count() {
-            0 => {}
+            0 => out.push((
+                "It has no blow. It would rather be gone.".into(),
+                Tone::Quiet,
+            )),
             1 => out.push(("It has one blow. Go on to it.".into(), Tone::Quiet)),
             n => out.push((format!("It has {n} blows. Go on to them."), Tone::Quiet)),
         }

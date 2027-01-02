@@ -1,7 +1,7 @@
 //! What a foe leaves behind, worked out from the tables that the kills are rolled from
 //! (`balance.json`, `cosmetics.json`, `logic/{minis,named,giant}.rs`): nothing is listed here by hand.
 
-use super::{Entry, FATHOM};
+use super::{Entry, FATHOM, Region};
 use crate::logic::balance::balance;
 use crate::logic::cosmetic_catalog::{self as looks, SourceKind};
 use crate::logic::enemy_ai::EnemyDef;
@@ -119,7 +119,12 @@ pub fn of(e: &Entry) -> Vec<Spoil> {
             }
             if x.source.kind == SourceKind::Drop && x.source.foes.contains(&def.id) {
                 let pct = x.source.per_mille.unwrap_or(10) as f32 / 10.0;
-                out.push(say(format!("{word}: {}", x.name), When::Any(pct)));
+                // (Only where it lives itself.)
+                let land = Region::ALL
+                    .into_iter()
+                    .find(|r| x.source.biome.as_deref() == Some(r.biome()));
+                let at = land.map_or(String::new(), |r| format!(", in the {}", r.name()));
+                out.push(say(format!("{word}: {}{at}", x.name), When::Any(pct)));
             }
         }
     }
