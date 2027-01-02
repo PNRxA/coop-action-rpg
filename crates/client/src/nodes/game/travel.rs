@@ -24,6 +24,7 @@ use godot::classes::{
 use godot::prelude::*;
 
 use super::{Game, Session};
+use crate::logic::banners::Place;
 use crate::logic::inbound;
 use crate::logic::level::Level;
 use crate::logic::math::V2;
@@ -31,6 +32,7 @@ use crate::logic::movement::MoveInput;
 use crate::logic::party::{Join, JoinAlly, JoinCheck};
 use crate::logic::world::{WorldDef, WorldProgress, ZONE_EXT, wire_zone};
 use crate::logic::zone::{ObjKind, Side, ZoneDef};
+use crate::nodes::banners;
 use crate::nodes::enemy::{EnemyNode, SpawnInfo};
 use crate::nodes::lighting::{self, Lighting, Mood};
 use crate::nodes::props::{PropCtx, PropEvent, ZoneProps};
@@ -279,7 +281,6 @@ pub(super) struct ZoneFlow {
     /// When a rest last filled the kindle (session time).
     kindled_t: f32,
     pub(super) banner: Gd<Label>,
-    banner_t: f32,
     fade: Option<Fade>,
     /// "I'm stuck" brought us here, to this place: arriving earns and heals nothing.
     returned_to: Option<V2>,
@@ -543,7 +544,6 @@ impl ZoneFlow {
             resting: None,
             kindled_t: f32::NEG_INFINITY,
             banner,
-            banner_t: 0.0,
             fade: None,
             returned_to: None,
             warned: HashSet::new(),
@@ -797,6 +797,11 @@ impl Game {
             "(start)".to_owned()
         };
         self.duel_leaves_zone(s);
+        // Every way from one area to another comes by here.
+        if let Some(text) = self.bring_along(s) {
+            s.rpg.hud.push(&text, theme::COL_ACCENT);
+            self.save_character_soon();
+        }
         s.zone.close_overlay();
         // (Moved within the zone, the places of its last sounds still hold.)
         if from != id {
@@ -820,7 +825,6 @@ impl Game {
         for (_, mut r) in std::mem::take(&mut s.remotes) {
             r.queue_free();
         }
-        s.rpg.clear_pickups();
         s.zone.shared.clear();
         s.zone.told.clear();
         s.zone.wind_logged = 0;
@@ -1002,9 +1006,7 @@ impl Game {
         // Stride trees: haste for a few seconds after entering a zone.
         s.skills.on_zone_entered();
         s.zone.save_progress();
-        s.zone.banner.set_text(&zone.name);
-        theme::fit_banner(&mut s.zone.banner, 300.0);
-        crate::nodes::notices::log("zone", &zone.name);
+        banners::say(Place::Area, &zone.name, "", 2.5);
         // Nothing else tells how strong the foes of a place are; the story leads into places far
         // above a new character. (Said once a session for each.)
         let (foes, mine) = (
@@ -1021,8 +1023,6 @@ impl Game {
             godot_print!("[game] {text}");
             s.rpg.hud.push(&text, theme::bad());
         }
-        s.zone.banner.set_visible(true);
-        s.zone.banner_t = crate::nodes::notices::secs(2.5);
         let load_ms = load_t0.elapsed().as_secs_f64() * 1000.0;
         crate::logic::perf::event(crate::logic::perf::Sys::ZoneLoad, load_ms);
         if crate::logic::perf::enabled() {
@@ -2143,17 +2143,13 @@ impl Game {
         // Banner.
         if s.quests.dialogue_open() {
             // (The box covers it.)
-            s.zone.banner_t = s.zone.banner_t.min(dt);
+            banners::forget(Place::Area);
         }
-        if s.zone.banner_t > 0.0 {
-            s.zone.banner_t -= dt;
-            let a = s.zone.banner_t.clamp(0.0, 1.0);
-            s.zone
-                .banner
-                .set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
-            if s.zone.banner_t <= 0.0 {
-                s.zone.banner.set_visible(false);
-            }
+        if let Some(b) = banners::tick(Place::Area, &mut [&mut s.zone.banner], dt, true) {
+            s.zone.banner.set_text(&b.title);
+            theme::fit_banner(&mut s.zone.banner, 300.0);
+            crate::nodes::notices::log("zone", &b.title);
+            s.zone.banner.set_visible(true);
         }
 
         // Camera-following backdrop, lights and ambient particles.
@@ -2967,6 +2963,7 @@ impl Game {
                     }
                     self.enter_zone(s, &id, Arrival::Spawn, false);
                     s.zone.banner.set_visible(false);
+                    banners::hush();
                     t.wait = 0.8;
                 }
                 1 => {
@@ -3033,6 +3030,7 @@ impl Game {
             let start = s.zone.world.start.clone();
             self.enter_zone(s, &start, Arrival::Spawn, false);
             s.zone.banner.set_visible(false);
+            banners::hush();
             self.open_map(s);
             t.step = 1;
             t.wait = 0.5;

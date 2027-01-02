@@ -99,6 +99,9 @@ conveyors, breakables and moving platforms.
 - **Kill XP** goes to the skills you used in that fight (weapon by damage dealt, Emberlore for
   ability damage, Barkhide if you were hurt, Kinship for assists); allies in the zone get a
   share in the skills they used recently.
+- **Loot left lying** goes into the bag when its owner leaves the area, by an exit, fast travel, to a friend, after a death, out of a trial or a
+  rematch, or when the session ends (`Game::bring_along`, in `enter_zone`, `end_session` and `exit_tree`; smoke stage `loot-along`), with one
+  line in the feed; friends hear of each rare find, as when it is picked up. It lay only in the memory of that client, so a crash loses it and can't double it. Coins lost at a death are left out.
 - **Death** drops 10% of carried coins where you fell (go back for them: they wait, also over a restart; smoke stage `fallen-coins`); you respawn at the
   last checkpoint shrine.
 - **Looks never cost stats**: the wardrobe can show any part you own (or hide a slot) whatever
@@ -131,8 +134,8 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
 - **No limits**: bag and stash grow as needed (`logic/inventory.rs`: whole rows of 8, with at least 8 free
   slots behind the last thing, never fewer than 32) and shrink again. Bag, stash and friends' chest are
   shown by kind, rarity, level, value, name or newest first (the button of the order in use turns it
-  round), and all of it or one kind of thing. Sorting merges stacks. Each page keeps its choice
-  (`settings.json`, `lists`). "Newest" goes by `got`, a number each thing gets when it comes into the bag
+  round), and all of it or one kind of thing. Sorting merges stacks. Each page keeps its order
+  (`settings.json`, `lists`); what it shows starts on "All" each time the game does. "Newest" goes by `got`, a number each thing gets when it comes into the bag
   or the stash; what older versions saved has none and counts as old.
 - **Market** and **friends' chest**: the players of a world sell to each other and share a chest, also
   while they are away; the server keeps both ([MARKET.md](MARKET.md)).
@@ -505,7 +508,7 @@ tables to the rule.
 - **Elites** (tinted, larger, tougher) carry one modifier (shielded: absorbs hits; swift; or
   volatile: a fused blast where it dies), appear more often with more players, guard chests and
   drop better loot. Which ordinary foes turn out elite differs from session to session (none in
-  the first combat zone); a rest rolls anew for what it brings back and for the zones nobody is
+  the first combat zone, none that a room's gate waits for); a rest rolls anew for what it brings back and for the zones nobody is
   in. The chest guards always are, and Lantern Trials and the Sounding are the same for everyone.
   Enemy level = the zone's level (HP, damage, XP, loot).
 - **Lantern Colossus** (Shardcrown Arena): wakes when you cross the arena gate (roar, boss

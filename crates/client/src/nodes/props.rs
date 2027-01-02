@@ -854,6 +854,17 @@ impl ZoneProps {
             .map(|p| (p.id.clone(), p.pos))
     }
 
+    /// The shut gate `feet` stand before, and what opens it.
+    pub fn shut_gate_at(&self, feet: V2) -> Option<(V2, &GateTrigger)> {
+        self.props.iter().find_map(|p| match &p.kind {
+            Kind::Gate { trigger, .. } if !p.done => {
+                let d = p.pos - feet;
+                (d.x.abs() < 34.0 && d.y.abs() < 24.0).then_some((p.pos, trigger))
+            }
+            _ => None,
+        })
+    }
+
     /// Closed gates as rects (enemy projectiles stop at them like at a wall).
     pub fn closed_gate_rects(&self) -> Vec<Rect> {
         self.closed_gate_cells()

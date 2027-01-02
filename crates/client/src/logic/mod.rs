@@ -19,6 +19,7 @@ pub mod balance;
 pub mod balance_model;
 #[cfg(test)]
 mod balance_sim;
+pub mod banners;
 #[cfg(test)]
 mod barriers;
 pub mod bestiary;

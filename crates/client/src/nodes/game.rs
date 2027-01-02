@@ -448,6 +448,7 @@ impl INode for Game {
             // (What a mini-boss still holds of ours comes back before we save.)
             self.minis_zone_reset(&mut s);
             self.lodging_session_ends(&mut s);
+            self.bring_along_at_end(&mut s);
             self.session = Some(s);
         }
         self.save_character();
@@ -1118,10 +1119,7 @@ impl Game {
                 || s.music.book_open()
                 || s.social.inspect_open();
             s.quests.hud.set_suppressed(busy);
-            let title = (s.zone.banner.is_visible() && !s.zone.banner.get_text().is_empty())
-                .then(|| s.zone.banner.get_position().y + 18.0);
-            let over = [s.skills.toasts.bottom(), title].into_iter().flatten();
-            s.quests.hud.make_room(over.reduce(f32::max));
+            s.quests.hud.make_room(s.skills.toasts.bottom());
             let hint_busy = busy
                 || s.trials.results_up()
                 || covered
@@ -1323,6 +1321,7 @@ impl Game {
         self.clear_ui();
         // Local clock until a server's `Welcome` says otherwise.
         econ::set_server_time(None);
+        super::banners::hush();
         self.challenges_begin();
         self.deeds_begin();
         self.dusk_begin(trip.is_some(), made.as_ref().map_or(&[], |m| &m.heard));
@@ -1566,6 +1565,7 @@ impl Game {
         }
         self.combat_end(&mut s);
         self.minis_zone_reset(&mut s);
+        self.bring_along_at_end(&mut s);
         self.challenges_settle_arrival(&mut s);
         self.lodging_session_ends(&mut s);
         self.dev_session_ended();

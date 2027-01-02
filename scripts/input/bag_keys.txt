@@ -67,7 +67,7 @@ key Down
 wait 0.15
 key Down
 wait 0.15
-log choose and drop
+log choose, and destroy asks
 key Enter
 wait 0.4
 shot chosen
@@ -75,10 +75,14 @@ key Down
 wait 0.2
 key Up
 wait 0.2
-clickon Drop
-wait 0.5
+clickon Destroy
+wait 0.4
+focus
+shot destroy
+clickon Cancel
+wait 0.4
 key Escape
-wait 3.5
+wait 0.5
 log wheel
 key Tab
 wait 0.4

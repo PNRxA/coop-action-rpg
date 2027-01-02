@@ -21,15 +21,21 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **"You are down" is never covered**: the box of a world event makes room for the seconds you have left.
 - **Coins you lose when you fall wait for you**: they were gone as soon as you left the zone, and most falls take you to another one. Now they lie where you fell until you fetch them, also tomorrow, and you get back what you lost.
 - **"Bring me" tasks count what you carry**: the line says so when the things are in your bag already, or in your stash. Recipes name what lies in the stash, too.
-- **Dropping a thing** says what becomes of it: your friends can't see it, and it is gone once you leave. Trade to give something away.
 - **Tabs in the dressing room** turn with PgUp / PgDn and LB / RB like everywhere else, and in shops also with a thing picked.
 - **The map marks where a quest wants you**: whom you are to talk to, whom you are to beat and where the boss waits have a diamond now, not only the zones to walk into. For ordinary foes it shows the places you know, for the quest you follow.
 - **The first light over** hangs at Lanternrest's shrine when you are asked to wave at it.
 - **Reviving a friend**: one step too far away, the game says so.
 - **The Bestiary counts only what fell**: a foe standing beside you when an event or a Trial paid out could be entered as beaten.
-- **Advice in time**: the signs about Cairnwardens and Hushpipers stand before the first of them now, not behind.
+- **Advice in time**: the signs about Cairnwardens and Hushpipers stand before the first of them now, not behind. So do the ones about vents and crumbling ledges at the Cinderworks Gate, and the sign at the Slag Galleries' lift-gate says where one climbs to its lever, as does the one at the entrance.
 - **The Sighing Stair's updraft** ends at the rock above it; it blew through and lifted you on the floor over it.
 - **No blow out of nowhere**: when a boss or a foe beyond the edge of the screen strikes or shoots at you, a sign at the edge shows from where.
+- **The ferry and the lift over the Glimmerdeep's shard pit meet** once every round now: before, the jump from one to the other worked only for a blink about once a minute. Whoever falls in near the far side can climb out there.
+- **A shut gate says what it waits for**: stand before it and read how many foes near it are left, or that a lever opens it.
+- **Lantern Quay**: the pier's west end has no hole any more that everybody ran into. And the first sign on the Weeping Steps says that the tide comes and goes: at low water one waits in a pool for it.
+- **The Loose Stair's first leap**: a stone hung over the ledge you leap to, and you hit your head on it. It is gone.
+- **Gates that wait for a room** no longer wait for an elite the dice put there, only for one who belongs there.
+- **The Bellows Shaft**: a knock costs half as much of the climb at most, and the floor before the vault is out of the fire: a place to catch your breath.
+- **Resting in peace**: a charging elite noticed you the moment you travelled to the Geode Hollow, and a shellgrub at the Hollow Drop's shrine. Both keep their distance.
 - **Landing in peace**: in the Hollow Drop, the Prism Chimney and the Sighing Stair nobody waits under the hole you come in by any more.
 - **The glintwing you beat on the way to Edda counts** when she asks for it, and the Breathing Hall asks for the one piper it has.
 - **Signs, steps and people that sent you the wrong way**: how to get down the hole in Lanternrest, where Mott waits after the story's third act, where Nell's wrench lies, which street Farthing is stuck over. A camp-fire no longer asks you to experiment where you can't.
@@ -37,6 +43,13 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **Every melee weapon moves its own way**: the hammer comes down from overhead with the whole body, the spear thrusts, the dagger jabs, the axe chops, the long blade sweeps with both hands, the staff whirls, the scythe is set down far out and pulled home, the short blade cuts clean. Combos have a second swing and a last blow with more weight, upwards, downwards and in the air too, and friends see them. They strike as fast and as far as before.
 - **The foes have come alive**: they turn, start when they see you, settle after a blow, reel away from the side you strike from, and look about them when nothing happens. The Shellgrub coils under its stone and rocks to a halt, the Gloam Moth wipes its eye and sees stars after a dive, the Bloomspitter pumps its throat full, the Stonehorn shakes the rubble out of its back, the Driplurk pulls itself home on its thread. Each dies in a way of its own. Warnings are as long as ever, only easier to read.
 - Branches and roots in front of the picture make way for a foe's "!", too, not only for its body.
+- **Hide weapon and the training rack**: if you chose not to show your weapon, Wick's rack says that you won't see the new one either, and how to show it again.
+- **"Up: pet" shows only when your companion has just come to you**: called, greeting you after a journey, or new. It came up nearly every time you stood still. Petting works whenever it did.
+- **"Show me the rack" shows the rack**: Wick tells you about the tonics afterwards, once you have looked or picked.
+- **The filter of bag, stash and friends' chest starts on "All"** each time you start the game, so nothing new is hidden. While you play it stays as you set it, and the order is still remembered.
+- **No more "Drop" in the bag**: it was the same as "Destroy", only without asking. Destroy still asks, and things you can neither wear nor use open on "Cancel".
+- **Loot you leave lying comes along**: whatever you didn't pick up, a boss's spoils too, goes into your bag when you leave the area, by whichever way, also when you close the game. One line says how much, and friends hear of a rare find. Coins lost in a fall still wait where you fell.
+- **Big titles in the middle wait for each other**: the name of a piece that had just dropped lay over the name of the area you went to next.
 - **A menu holds the world still**: alone, tides, turning weight and moving light wait too while the game is paused, and no ledge is gone when you go on.
 - **Up puts a sign away** again: it closed and opened it with the same press.
 - **The Caretaker's great sheet** is explained by a tip once it has beaten you.

@@ -23,13 +23,14 @@ use std::cell::RefCell;
 use godot::classes::{DisplayServer, Os};
 use godot::prelude::*;
 
-use coop_protocol::{EquipSlot, Rarity, StoreState};
+use coop_protocol::{EquipSlot, Rarity, Slot, StoreState};
 
 use super::Game;
 use super::host_window::{self, Page};
 use super::menus::{Focus, Tab};
 use super::station::Screen;
 use crate::logic::access::Group;
+use crate::logic::character::Look;
 use crate::logic::companion::{Bond, bond};
 use crate::logic::inventory::{Show, SortBy};
 use crate::logic::items::Item;
@@ -1144,8 +1145,14 @@ fn steps() -> Vec<Step> {
         ("station_rack_censer", 20, |g| {
             g.station_tour_focus(0, "Censer")
         }),
+        ("station_rack_hidden", 20, |g| {
+            g.character.set_look(Slot::Weapon, Some(Look::Hidden));
+            g.station_tour_focus(0, "Bow");
+        }),
+        ("station_rack_hidden_take", 20, Game::station_tour_choose),
         ("station_board", 30, |g| {
             close_all(g);
+            g.character.set_look(Slot::Weapon, None);
             // (A day whose board has a hunt: a new character's says why there is none yet.)
             let day = g.opts.shop_day.replace(20_001);
             g.open_station_here(Screen::Board);
@@ -1663,6 +1670,7 @@ fn steps() -> Vec<Step> {
             fake(|f| f.boss = Some(("The Upstairs Neighbour".into(), 900, 1400, 0, 0)));
             with_session(g, |_, s| {
                 let head = "First victory over The Upstairs Neighbour";
+                crate::nodes::banners::hush();
                 s.enc.hud.banner("First victory!", 0.5);
                 s.rpg.hud.push(
                     &format!("{head}! Broom-End (relic)"),
@@ -1733,6 +1741,7 @@ fn steps() -> Vec<Step> {
                 f.boss = Some(("The Lantern Colossus".into(), 3400, 5200, 2, 3));
             });
             with_session(g, |g, s| {
+                crate::nodes::banners::hush();
                 s.quests
                     .hud
                     .banner("New quest", "A Light in Lanternrest", 6.0);
@@ -1863,6 +1872,7 @@ fn steps() -> Vec<Step> {
                         .toasts
                         .level_up("Stride", "stride", 7, "Tree point");
                 }
+                crate::nodes::banners::hush();
                 s.quests
                     .hud
                     .banner("New quest", "A Light in Lanternrest", 1.0);

@@ -19,8 +19,6 @@ use crate::logic::input_script::{Step, TAP_SECS, parse, shot_file};
 
 /// Seconds between two looks of a `waitfor` or `waitfile` step.
 const WAIT_FOR_EVERY: f32 = 0.1;
-/// And of `--input-follow` for new lines: whoever steers by what the game answers can't wait long.
-const FOLLOW_EVERY: f32 = 0.02;
 
 #[derive(GodotClass)]
 #[class(base = Node, init)]
@@ -137,8 +135,8 @@ impl INode for InputScript {
         while self.wait <= 0.0 && self.typing.is_empty() {
             let Some(step) = self.steps.get(self.next).cloned() else {
                 if self.follow.is_some() {
+                    // (Every frame: a script outside may steer by what `state` says.)
                     self.read_on();
-                    self.wait = f64::from(FOLLOW_EVERY);
                     return;
                 }
                 if self.next == self.steps.len() {
