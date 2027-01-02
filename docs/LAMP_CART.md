@@ -95,18 +95,16 @@ If everybody leaves, the road waits 90 seconds (a lost connection) and is given 
 The human-like pilot (`--pilot=competent`, real keys, real damage, a typical character) at level 32, start to end. It knows what to do next and
 never stands about, so people take longer. Roads `7`, `2a`, `51` are the seeds.
 
-| Pilots | Road | Time | Outcome |
-|---|---|---|---|
-| 1 | 7 | 10:18 | home, no fall |
-| 1 | 2a | 10:34 | home, no fall |
-| 1 | 51 | 10:41 | home, no fall |
-| 2 | 7 | 11:11 | home, one fall (numbers a little older) |
-| 3 | 7 | 8:59 | home, no fall |
-| 3 | 51 | 10:26 | home, no fall |
-| 8 | 2a | 10:37 | home, no fall, four waylamps lit |
-| 8 | 51 | 14:39 | home, one fall; her lamp went out in the Sunk Yard and again on the hoist |
+| Pilots | Road | Time | Outcome | Lamp at its lowest | Nothing to do: longest, share | Only pushing: longest, share |
+|---|---|---|---|---|---|---|
+| 1 | 7 | 8:51 | home, no fall | 41 | 0 s | 35 s, 33 % |
+| 1 | 2a | 10:34 | home, no fall | 7 | 0 s | 32 s, 25 % |
+| 3 | 7 | 8:31 | home, no fall | 32 | 0 s | 51 s, 37 to 39 % |
+| 3 | 51 | 9:34 | home, no fall | 31 | 0 s | 44 s, 29 to 45 % |
+| 8 | 2a | 9:36 | home, no fall, 13 waylamps | 13 | the two on guard 20 s, 25 to 31 % | 32 s, 21 to 30 % |
+| 8 | 51 | 10:15 | home, no fall, 9 waylamps | 28 | the two on guard 30 s, 29 to 34 % | 37 s, 20 to 38 % |
 
-The second half alone (`lamp-cart-8`) took eight of them 5:14, 5:11 and 5:25; an earlier pilot, all of them fighting at once in the cage, lost her there.
+"Nothing" is no job, no foe near and empty hands; the time at the Rest doesn't count. The others of eight never stood idle. Two pilots (an earlier build) took 11:11 on road 7, with one fall.
 
 ## Tests
 
