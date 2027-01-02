@@ -1086,7 +1086,7 @@ impl Game {
         if owned {
             t.push_str("\nUnlocked");
         } else {
-            t.push_str(&format!("\nLocked - {}", it.hint));
+            t.push_str(&format!("\nLocked - {}", it.how()));
             t.push_str("\n(try-on only)");
         }
         if it.source.kind == SourceKind::Gear && owned {
@@ -1365,7 +1365,7 @@ impl Game {
             godot_print!("[wardrobe] picked {} {v}", slot.as_str());
         } else {
             d.tryon.insert(slot, v);
-            let hint = catalog().item(slot, v).map_or("", |i| i.hint.as_str());
+            let hint = catalog().item(slot, v).map_or(String::new(), |i| i.how());
             d.message = format!("Locked - {hint}. Shown as a try-on only.");
             godot_print!("[wardrobe] tried on locked {} {v}", slot.as_str());
         }

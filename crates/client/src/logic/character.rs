@@ -922,7 +922,7 @@ pub enum SaveError {
     TooNew(u32),
 }
 
-/// Exposed so the UI can show which item would show a given part.
+/// The gear that shows a given part.
 pub fn item_for_look(slot: Slot, variant: u16) -> Option<&'static str> {
     def_for_part(slot, variant).map(|d| d.name)
 }
