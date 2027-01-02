@@ -14,7 +14,7 @@
 # Env: GODOT, OUT (log dir, default a temp dir), JOBS (parallel runs, default 2), SECS (game
 # seconds per run, default 900), RUNS / SEED0 (seeds SEED0..SEED0+RUNS-1), SKILL (competent |
 # good | novice), GEAR=forged (a full set of the level's best forged tier; GEAR=best: Epic and +10, WEAR too), MIX (the players' weapons in turn: melee or any
-# --weapon value; default all melee; one OUT per mix), WEAR=1703,1715 (named gear on top of it, made at the arena's level), DUSK=1-3 (a darker world; the character is of level 60 at least), LIT=1 (the afterlit ones, docs/REMATCHES.md; solo), DEBUG=1 (pilot decisions in the log), SERVER (relay binary),
+# --weapon value; default all melee; one OUT per mix), WEAR=1703,1715 (named gear on top of it, made at the arena's level), DUSK=1-3 (a darker world; the character is of level 60 at least), LIT=1 (the afterlit ones, docs/REMATCHES.md), DEBUG=1 (pilot decisions in the log), SERVER (relay binary),
 # SETTINGS=<settings.json> (the first player's settings, e.g. the assist options). Solo runs use
 # --fixed-fps 60 (as fast as the CPU allows); parties run in real time against their own relay
 # server, so give those a machine that is not busy.
@@ -79,7 +79,7 @@ one() {
       timeout $((SECS * 2 + 300)) "$GODOT" --headless --fixed-fps 60 --path godot -- \
       --solo --zone="$ZONE" "${P[@]}" --pilot-seed="$SEED" --profile=m >"$D/c0.log" 2>&1
   else
-    "$SERVER" --bind 127.0.0.1 --port "$PORT" --no-store >"$D/server.log" 2>&1 &
+    "$SERVER" --bind 127.0.0.1 --port "$PORT" --no-store --sim-flags="${LIT:+--afterlit}" >"$D/server.log" 2>&1 &
     local SPID=$!
     for _ in $(seq 50); do (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null && break; sleep 0.1; done
     local pids=() i
