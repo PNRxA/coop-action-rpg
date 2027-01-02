@@ -2856,5 +2856,38 @@
       }
     },
     "note": "held: anchor of the hand = its ring at (8, 4)"
+  },
+  "chart_cache": {
+    "sheet": "res://assets/props/chart_cache.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 4,
+    "anchor": [
+      16,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "closed": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "opening": {
+        "row": 1,
+        "frames": 4,
+        "fps": 12,
+        "loop": false
+      },
+      "open": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
   }
 }

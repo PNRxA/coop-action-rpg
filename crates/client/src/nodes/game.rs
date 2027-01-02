@@ -2056,6 +2056,7 @@ impl Game {
                     self.coop_on_player_joined(s, id);
                     self.lodging_on_player_joined(s, id);
                     self.music_on_player_joined(s);
+                    self.charts_on_player_joined(s);
                 }
                 if !self.host_window_said(s, id) {
                     s.toast(format!("{name} dropped in"));

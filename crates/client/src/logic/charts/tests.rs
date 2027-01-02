@@ -24,6 +24,7 @@ fn doors(z: &ZoneDef) -> Vec<V2> {
 /// `cargo test -p coop-client --lib charts::tests::dbg_places -- --ignored --nocapture`
 #[test]
 #[ignore = "prints a table"]
+#[allow(clippy::type_complexity)]
 fn dbg_places() {
     let w = world();
     let t = std::time::Instant::now();
@@ -369,4 +370,210 @@ fn dbg_walks() {
         )
     });
     rows.iter().for_each(|r| println!("{r}"));
+}
+
+// ---- Rewards, the bag and friends ----------------------------------------------------------------
+
+fn chart(grade: Grade, zone: &str, leg: u8, of: u8) -> Chart {
+    Chart {
+        id: 77,
+        grade,
+        zone: zone.into(),
+        x: 42,
+        y: 20,
+        seed: 9,
+        leg,
+        of,
+    }
+}
+
+/// A place takes about as long as a bounty, a hard one longer. So it pays about as much in coins, and never
+/// more by going somewhere too easy or too hard.
+#[test]
+fn a_place_pays_no_more_than_a_bounty_and_a_little() {
+    let b = crate::logic::balance::balance();
+    for level in 1..=50u16 {
+        let bounty = b.bounty_reward(level + 4).0;
+        for grade in Grade::ALL {
+            for zone in ["mossgate_walk", "bell_deeps", "long_plumb"] {
+                let last = loot::coins(&chart(grade, zone, 1, 1), level);
+                let way = loot::coins(&chart(grade, zone, 1, 3), level);
+                assert!(
+                    last <= bounty * 11 / 10 && way * 2 <= last,
+                    "{grade:?} {level}"
+                );
+            }
+        }
+        assert!(
+            loot::coins(&chart(Grade::Plain, "mossgate_walk", 1, 1), level) < b.bounty_reward(8).0
+        );
+    }
+}
+
+/// Kills don't farm them: a chart's worth of scraps takes hundreds, and what it is worth is less than what
+/// those foes carry.
+#[test]
+fn scraps_are_no_farm() {
+    let kills = f64::from(SCRAPS) * 1000.0 / f64::from(loot::scrap_per_mille(loot::Source::Kill));
+    assert!(kills >= 400.0);
+    // Neither piecing one together nor selling makes coins.
+    let b = crate::logic::balance::balance();
+    let whole = b.sell_price(&chart(Grade::Riddled, "mossgate_walk", 1, 1).item());
+    assert!(whole <= u32::from(SCRAPS) * b.sell_price(&Item::new(SCRAP, 1)).max(2) * 2);
+    assert!(value(CHART) <= u32::from(SCRAPS) * value(SCRAP));
+}
+
+/// Everybody's share is a whole one, whoever's chart it is and however many come: nothing in it asks.
+#[test]
+fn every_gift_comes_once_and_the_notes_in_order() {
+    let (mut book, mut rng) = (ChartBook::default(), Rng::new(4));
+    let mut got = Vec::new();
+    let mut read = Vec::new();
+    for _ in 0..60 {
+        let f = gifts::find(
+            &mut book,
+            &chart(Grade::Torn, "mossgate_walk", 1, 1),
+            &mut rng,
+        );
+        got.extend(f.gift);
+        read.extend(f.letter);
+    }
+    got.sort_unstable();
+    assert_eq!(got, (0..gifts::GIFTS.len()).collect::<Vec<_>>());
+    assert_eq!(read, (0..gifts::LETTERS.len()).collect::<Vec<_>>());
+    let mut fresh = ChartBook::default();
+    let f = gifts::find(
+        &mut fresh,
+        &chart(Grade::Riddled, "mossgate_walk", 1, 3),
+        &mut rng,
+    );
+    assert_eq!(f, gifts::Found::default(), "nothing on the way");
+}
+
+/// Each gift is in exactly one catalogue, and comes to whoever had it in a cache.
+#[test]
+fn every_gift_is_something() {
+    use crate::logic::{cosmetic_catalog as cos, lodging::catalog as rooms, music};
+    let mut c = crate::logic::character::Character::new("Ada");
+    let a = crate::logic::account::Account::default();
+    for (id, _) in gifts::GIFTS {
+        let look = (cos::catalog().items.iter()).filter(|i| i.source.gift.as_deref() == Some(id));
+        let look = look.filter(|i| i.source.kind == cos::SourceKind::Chart);
+        let looks: Vec<_> = look.map(|i| i.source.clone()).collect();
+        let room = rooms::catalog().get(id).is_some();
+        let tune = music::tunes::by_id(id).is_some();
+        let n = looks.len() + usize::from(room) + usize::from(tune);
+        assert_eq!(n, 1, "{id}");
+        assert!(looks.iter().all(|s| !cos::source_met(&a, &c, s)), "{id}");
+        c.charts.had.insert(id.to_owned());
+        assert!(looks.iter().all(|s| cos::source_met(&a, &c, s)), "{id}");
+    }
+    let got = crate::logic::lodging::claim_earned(&a, &mut c, &Default::default());
+    assert_eq!(
+        got.iter()
+            .filter(|k| gifts::GIFTS.iter().any(|g| g.0 == *k))
+            .count(),
+        3
+    );
+    assert!(
+        music::catalog::claim_earned(&mut c)
+            .iter()
+            .any(|t| t.contains("Half a Pace"))
+    );
+}
+
+#[test]
+fn nobody_is_paid_twice_for_a_chart() {
+    let mut b = ChartBook::default();
+    assert!(b.pay(5) && !b.pay(5) && b.was_paid(5));
+    for n in 100..1000 {
+        assert!(b.pay(n));
+    }
+    assert!(b.paid.len() <= 200 && b.was_paid(999) && b.shares == 901);
+}
+
+#[test]
+fn a_chart_travels_as_an_item_and_nothing_else_passes_for_one() {
+    use crate::logic::{custody::pack, plausible};
+    let it = chart(Grade::Crooked, "mossgate_walk", 2, 3).item();
+    assert_eq!(it.display_name(), "Crooked Halfpace Chart (2/3)");
+    let json = pack(&it).unwrap();
+    assert_eq!(plausible::read(&json), Some(it.clone()));
+    assert_eq!(shown(&[json]).as_ref(), it.chart.as_deref());
+    // A chart without a picture, a sword with one, a picture of nowhere.
+    assert!(!plausible::item(&Item::new(CHART, 1)));
+    let sword = Item {
+        chart: it.chart.clone(),
+        ..Item::new(101, 1)
+    };
+    assert!(!plausible::item(&sword));
+    let mut wrong = it.clone();
+    wrong.chart.as_mut().unwrap().zone = "../../etc".into();
+    assert!(!plausible::item(&wrong));
+    assert!(plausible::item(&Item::new(SCRAP, 4)));
+    assert!(shown(&[]).is_none() && shown(&["{}".into()]).is_none());
+    // Two charts never lie on one pile; scraps do.
+    let other = Item {
+        chart: Some(Box::new(Chart {
+            id: 78,
+            ..*it.chart.clone().unwrap()
+        })),
+        ..it.clone()
+    };
+    assert!(!it.stacks_with(&other) && !it.stacks_with(&it));
+    assert!(Item::new(SCRAP, 1).stacks_with(&Item::new(SCRAP, 2)));
+}
+
+/// Saves from before charts load, and those with them come back as they were.
+#[test]
+fn saves_keep_charts() {
+    let mut c = crate::logic::character::Character::new("Ada");
+    let old = serde_json::to_string(&c).unwrap();
+    assert!(
+        !old.contains("charts"),
+        "nothing of it in a save without any"
+    );
+    let item = chart(Grade::Torn, "mossgate_walk", 1, 2).item();
+    c.bag.add(item.clone()).unwrap();
+    c.charts.pay(3);
+    c.charts.had.insert("half_a_pace".into());
+    let back: crate::logic::character::Character =
+        serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+    assert_eq!(back.charts, c.charts);
+    assert_eq!(
+        in_bag(&back.bag)
+            .map(|(_, c)| c.clone())
+            .collect::<Vec<_>>(),
+        [*item.chart.unwrap()]
+    );
+}
+
+#[test]
+fn a_picture_is_the_same_every_time_and_torn_where_it_says() {
+    let w = world();
+    let atlas = Atlas::new(&w);
+    let mut rng = Rng::new(21);
+    for grade in Grade::ALL {
+        let c = make(&w, &atlas, |_| true, 20, grade, "", &mut rng).unwrap();
+        let z = &w.zones[&c.zone];
+        let look = c.look(z);
+        let p = sketch_of(z, c.frame(z), &look);
+        assert_eq!(p, sketch_of(z, c.frame(z), &look));
+        let clear = |x: i32| p.rgba[((p.h / 2 * p.w + x) * 4 + 3) as usize] == 0;
+        for col in 0..VIEW_W {
+            let x = col * sketch::S + sketch::S / 2;
+            if !(look.left.0..look.left.1).contains(&col) {
+                assert!(clear(x), "{grade:?} column {col}");
+            } else if (look.left.0 + 2..look.left.1 - 2).contains(&col) {
+                assert!(!clear(x), "{grade:?} column {col}");
+            }
+        }
+        // Ink and paper: neither a blot nor an empty sheet.
+        let dark = p.rgba.chunks(4).filter(|c| c[3] > 0 && c[0] < 110).count();
+        let all = p.rgba.chunks(4).filter(|c| c[3] > 0).count();
+        assert!(
+            (0.01..0.45).contains(&(dark as f32 / all as f32)),
+            "{grade:?}"
+        );
+    }
 }

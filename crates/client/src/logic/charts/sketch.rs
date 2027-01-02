@@ -6,6 +6,7 @@ use std::rc::Rc;
 
 use super::places::{Spot, VIEW_H, VIEW_W};
 use crate::logic::autotile::{TileCatalog, cell_hash};
+use crate::logic::prof::data::prof;
 use crate::logic::sheet::SheetManifest;
 use crate::logic::zone::{Biome, Cell, ObjKind, Side, Station, ZoneDef};
 
@@ -158,7 +159,7 @@ fn hatch(b: Biome, x: i32, y: i32) -> bool {
 }
 
 /// The sheet and animation a thing is drawn from. `None`: nothing of it can be seen.
-pub(super) fn sheet_of(k: &ObjKind) -> Option<(&str, &'static str)> {
+pub(super) fn sheet_of(k: &ObjKind) -> Option<(&str, &str)> {
     Some(match k {
         ObjKind::Shrine => ("checkpoint_shrine", "inactive"),
         ObjKind::Chest { .. } => ("chest", "closed"),
@@ -181,6 +182,10 @@ pub(super) fn sheet_of(k: &ObjKind) -> Option<(&str, &'static str)> {
             _ => ("copper_still", ""),
         },
         ObjKind::Prop(name) => (name, "idle"),
+        ObjKind::Node { kind, .. } => {
+            let (sheet, row) = &prof().node(kind)?.sprite;
+            (sheet.as_str(), row.as_str())
+        }
         // (Pots, crates and plants don't stay, foes and people walk about.)
         _ => return None,
     })

@@ -5,6 +5,7 @@
 //! without an engine; the game's side is `nodes/game/charts.rs`, the zone's `coop_sim::digs`.
 
 pub mod clue;
+pub mod gifts;
 pub mod loot;
 pub mod places;
 pub mod sketch;
@@ -12,7 +13,7 @@ pub mod sketch;
 #[cfg(test)]
 mod tests;
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 
 use coop_protocol::Rarity;
 use coop_sim::balance::zone_level;
@@ -217,7 +218,7 @@ impl Chart {
     pub fn guards(&self, z: &ZoneDef) -> u8 {
         let n = self.grade.guards();
         // (Two of three, and always at the end of a longer hunt.)
-        let asleep = self.seed % 3 == 0 && self.leg < self.of.max(2);
+        let asleep = self.seed.is_multiple_of(3) && self.leg < self.of.max(2);
         if n == 0 || asleep || places::on_planks(z, self.spot()) {
             0
         } else {
@@ -420,6 +421,10 @@ pub struct ChartBook {
     pub paid: VecDeque<u32>,
     /// Where the last chart of their own led.
     pub last: String,
+    /// Ids of the gifts they were given (`gifts::GIFTS`).
+    pub had: BTreeSet<String>,
+    /// How many of the notes they have read (`gifts::LETTERS`, in order).
+    pub letters: u8,
 }
 
 /// Charts one remembers being paid for.

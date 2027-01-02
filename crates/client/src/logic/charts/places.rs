@@ -49,8 +49,11 @@ fn rock(z: &ZoneDef, x: i32, y: i32) -> bool {
     z.cell(x, y) == Cell::Solid && !z.hidden(x, y)
 }
 
-/// Whether a cell lies in an area (x0, x1, y0, y1).
-fn within(a: &(i32, i32, i32, i32), (x, y): Spot) -> bool {
+/// A rectangle of cells: x0, x1, y0, y1.
+type Area = (i32, i32, i32, i32);
+
+/// Whether a cell lies in an area.
+fn within(a: &Area, (x, y): Spot) -> bool {
     (a.0..=a.1).contains(&x) && (a.2..=a.3).contains(&y)
 }
 
@@ -60,9 +63,9 @@ pub(super) struct Walk<'a> {
     belts: BTreeSet<Spot>,
     spikes: BTreeSet<Spot>,
     /// Hollows (x0, x1, y0, y1 in tiles), and what a jump in them is worth.
-    hollows: Vec<((i32, i32, i32, i32), (i32, i32))>,
+    hollows: Vec<(Area, (i32, i32))>,
     /// Basins one can float in.
-    water: Vec<(i32, i32, i32, i32)>,
+    water: Vec<Area>,
 }
 
 impl<'a> Walk<'a> {
@@ -363,9 +366,8 @@ const OTHER_REGION: f32 = 0.05;
 
 /// What a player would know a place by (`sketch.rs` draws it), as a number for its kind.
 fn mark_of(o: &ZoneObject) -> Option<u32> {
-    super::sketch::sheet_of(&o.kind).map(|(name, _)| {
-        name.bytes()
-            .fold(5381u32, |h, b| h.wrapping_mul(33) ^ u32::from(b))
+    super::sketch::sheet_of(&o.kind).map(|(name, row)| {
+        (name.bytes().chain(row.bytes())).fold(5381u32, |h, b| h.wrapping_mul(33) ^ u32::from(b))
     })
 }
 
@@ -578,11 +580,11 @@ pub fn pick(atlas: &Atlas, z: &ZoneDef, grade: Grade, rng: &mut Rng) -> Option<(
 
 /// The zones of `known` a chart may lead to for somebody of `level`, and how likely: what suits them
 /// best comes most often, and nothing far over their head.
-pub fn zones_for<'a>(
-    w: &'a WorldDef,
+pub fn zones_for(
+    w: &WorldDef,
     known: impl Fn(&str) -> bool,
     level: u16,
-) -> Vec<(&'a ZoneDef, u32)> {
+) -> Vec<(&ZoneDef, u32)> {
     let fits = |z: &&ZoneDef| takes_part(z) && known(&z.id) && zone_level(&z.id) <= level + 4;
     let all: Vec<&ZoneDef> = w.zones.values().filter(fits).collect();
     all.into_iter()

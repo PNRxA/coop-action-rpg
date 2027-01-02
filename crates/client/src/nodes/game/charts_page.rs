@@ -7,6 +7,7 @@ use godot::prelude::*;
 use super::Game;
 use super::coop::hint_line;
 use super::station::{Act, Entry, Icon, Key};
+use crate::logic::charts::gifts::{GIFTS, LETTERS};
 use crate::logic::charts::{self, CHART, Chart, SCRAP, SCRAPS};
 use crate::nodes::theme;
 
@@ -100,8 +101,30 @@ impl Game {
     }
 
     fn charts_buried(&self) -> Vec<Entry> {
-        let n = self.character.charts.shares;
-        vec![Entry::header(format!("Caches you had a share of: {n}"))]
+        let book = &self.character.charts;
+        let mut out = vec![Entry::header(format!(
+            "Notes {}/{}",
+            book.letters,
+            LETTERS.len()
+        ))];
+        for (i, (name, _)) in LETTERS.iter().enumerate() {
+            let read = i < usize::from(book.letters);
+            let e = Entry::new(Key::Buried(i as u8), if read { name } else { "???" }, "");
+            out.push(e.color(if read { theme::text() } else { theme::dim() }));
+        }
+        let had = GIFTS.iter().filter(|g| book.had.contains(g.0)).count();
+        out.push(Entry::header(format!("Put by {had}/{}", GIFTS.len())));
+        for (i, (id, what)) in GIFTS.iter().enumerate() {
+            let have = book.had.contains(*id);
+            let key = Key::Buried((LETTERS.len() + i) as u8);
+            let e = Entry::new(
+                key,
+                if have { what } else { "???" },
+                if have { "yours" } else { "" },
+            );
+            out.push(e.color(if have { theme::good() } else { theme::dim() }));
+        }
+        out
     }
 
     pub(super) fn charts_hint(&self, tab: usize) -> Vec<Line> {
@@ -153,6 +176,30 @@ impl Game {
                     out.push(dim("You have had your share of this one."));
                 }
                 out
+            }
+            Key::Buried(n) => {
+                let (n, book) = (usize::from(*n), &self.character.charts);
+                if let Some((name, text)) = LETTERS.get(n) {
+                    return if n < usize::from(book.letters) {
+                        vec![title(*name), norm(*text)]
+                    } else {
+                        vec![
+                            title("???"),
+                            dim(
+                                "Every cache at the end of a hunt has a note, until you have read them all.",
+                            ),
+                        ]
+                    };
+                }
+                match GIFTS.get(n - LETTERS.len()) {
+                    Some((id, what)) if book.had.contains(*id) => vec![title(*what)],
+                    _ => vec![
+                        title("???"),
+                        dim(
+                            "Now and then there is more in a cache. The harder the chart, the more often.",
+                        ),
+                    ],
+                }
             }
             _ => Vec::new(),
         }

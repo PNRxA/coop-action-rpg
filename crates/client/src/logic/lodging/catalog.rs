@@ -108,6 +108,8 @@ pub enum Source {
     Deed { deed: String },
     /// Old Fathom gives it back (the id of a `logic::giant::Gift`).
     Giant { gift: String },
+    /// In one of Halfpace's caches (its id in `logic/charts/gifts.rs`).
+    Chart { gift: String },
 }
 
 impl Source {
@@ -133,6 +135,7 @@ impl Source {
                 Instrument::from_key(instrument).map_or("instrument", |i| i.name())
             ),
             Source::Giant { .. } => "Old Fathom gives it back".into(),
+            Source::Chart { .. } => "Treasure charts, now and then in a cache".into(),
             Source::Deed { deed } => {
                 let of = crate::logic::deeds::read_marker(&format!("deed/{deed}"));
                 of.map_or_else(
@@ -363,6 +366,7 @@ mod tests {
                 Source::Instrument { .. } => "instrument",
                 Source::Deed { .. } => "deed",
                 Source::Giant { .. } => "giant",
+                Source::Chart { .. } => "chart",
             };
             *count.entry(k).or_default() += 1;
         }
@@ -405,6 +409,7 @@ mod tests {
                 Source::Sounding { depth } => {
                     assert!(crate::logic::sounding::MILESTONES.contains(depth))
                 }
+                Source::Chart { gift } => assert_eq!(gift, &f.key),
                 Source::Giant { gift } => {
                     let g = crate::logic::giant::Gift::from_id(gift);
                     assert_eq!(g.and_then(|g| g.furnishing()), Some(f.key.as_str()))

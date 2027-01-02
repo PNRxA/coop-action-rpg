@@ -19,7 +19,7 @@ use crate::logic::assist;
 use crate::logic::audio::ev;
 use crate::logic::charts::places::Atlas;
 use crate::logic::charts::sketch::{self, Art, Images, Pixels};
-use crate::logic::charts::{self, CHART, Chart, Grade, Ground, SCRAP, SCRAPS, clue, loot};
+use crate::logic::charts::{self, CHART, Chart, Grade, Ground, SCRAP, SCRAPS, clue, gifts, loot};
 use crate::logic::interact::{Candidate, Source};
 use crate::logic::items::Item;
 use crate::logic::loot::Drop;
@@ -76,6 +76,8 @@ struct Cache {
     sprite: Option<SheetSprite>,
     left: f32,
     taken: bool,
+    /// Of a chart of ours.
+    ours: bool,
 }
 
 pub(super) struct ChartSession {
@@ -91,8 +93,12 @@ pub(super) struct ChartSession {
     /// A probe that goes on: seconds left, and what it will find.
     probe: Option<(f32, Ground)>,
     waiting: Option<Waiting>,
+    /// Digs somebody else has done here: how long ago, and whether guards are up.
+    theirs: BTreeMap<u32, (f32, bool)>,
     caches: Vec<Cache>,
     lock: f32,
+    /// How often we have dug somewhere.
+    pub probes: u32,
     images: Images,
     pictures: BTreeMap<u32, Gd<Texture2D>>,
     /// Test hook `--chart-bot`: seconds until it does the next thing.
@@ -110,8 +116,10 @@ impl ChartSession {
             dig: None,
             probe: None,
             waiting: None,
+            theirs: BTreeMap::new(),
             caches: Vec::new(),
             lock: 0.0,
+            probes: 0,
             images: Images::default(),
             pictures: BTreeMap::new(),
             bot_t: 1.0,
@@ -129,6 +137,10 @@ impl ChartSession {
     /// The picture is on the screen, where the quest tracker would be.
     pub fn on_screen(&self) -> bool {
         self.hud.on_screen()
+    }
+
+    pub fn in_hand(&self) -> bool {
+        self.hand.is_some()
     }
 
     pub fn is_unfolded(&self, id: u32) -> bool {
@@ -330,12 +342,23 @@ impl Game {
         self.character.quests.flag("tamsin_rescued")
     }
 
+    /// Tips whose moment has come.
+    pub(super) fn charts_hints(&self, s: &Session) -> Vec<&'static str> {
+        match s.charts.hand {
+            Some((Whose::Ours, _)) => vec!["chart_hand"],
+            Some((Whose::Of(_), _)) => vec!["chart_friend"],
+            None if self.character.bag.count_of(SCRAP) > 0 => vec!["chart_scrap"],
+            None => Vec::new(),
+        }
+    }
+
     // ---- Zones -----------------------------------------------------------------------------------------
 
     /// We are in another zone: nothing of the last one goes on.
     pub(super) fn charts_enter_zone(&mut self, s: &mut Session) {
         self.chart_stop(s, None);
         s.charts.waiting = None;
+        s.charts.theirs.clear();
         for mut c in s.charts.caches.drain(..) {
             if c.root.is_instance_valid() {
                 c.root.queue_free();
@@ -367,6 +390,7 @@ impl Game {
     }
 
     pub(super) fn charts_tick(&mut self, s: &mut Session, dt: f32) {
+        self.charts_blank_tick(s);
         self.charts_friends_tick(s);
         s.charts.lock = (s.charts.lock - dt).max(0.0);
         if s.charts.dig.is_some() {
@@ -389,6 +413,33 @@ impl Game {
         self.chart_bot_tick(s, dt);
     }
 
+    /// A chart somebody gave us as a mere thing (Tamsin; the developer tools) gets its picture: a plain one.
+    fn charts_blank_tick(&mut self, s: &mut Session) {
+        let blank = |it: &Item| it.def == CHART && it.chart.is_none();
+        let found = self.character.bag.iter().find(|(_, it)| blank(it));
+        let Some(slot) = found.map(|(i, _)| i) else {
+            return;
+        };
+        let made = self.chart_make(s, Grade::Plain).or_else(|| {
+            // (Whoever has seen nothing yet is sent to the first place there is.)
+            let (world, atlas) = (s.zone.world.clone(), Self::chart_atlas(s));
+            let level = self.character.combat_level().max(4);
+            charts::make(
+                &world,
+                &atlas,
+                |_| true,
+                level,
+                Grade::Plain,
+                "",
+                &mut s.rng,
+            )
+        });
+        self.character.bag.take(slot);
+        if let Some(c) = made {
+            self.chart_given(s, c);
+        }
+    }
+
     /// Shows friends what we have in hand, and forgets those who have left.
     fn charts_friends_tick(&mut self, s: &mut Session) {
         let gone = |p: &PlayerId| !s.zone.party.contains_key(p);
@@ -396,6 +447,9 @@ impl Game {
         for p in left {
             s.charts.friends.remove(&p);
         }
+        // (One we have had our share of is of no use any more.)
+        let book = &self.character.charts;
+        s.charts.friends.retain(|_, (_, c)| !book.was_paid(c.id));
         if self.chart_in_hand(s).is_none() {
             s.charts.hand = None;
         }
@@ -466,6 +520,7 @@ impl Game {
         };
         let feet = s.player.bind().feet();
         let found = c.digs(&s.zone.zone_id, feet);
+        s.charts.probes += 1;
         if found != Ground::Here {
             s.charts.probe = Some((PROBE, found));
             Self::cosmetic_gather_pose(s, "delving", true);
@@ -482,6 +537,19 @@ impl Game {
             let line = format!("This is the place! But the chart is {name}'s: wait for them");
             s.rpg.hud.push(&line, theme::COL_ACCENT);
             s.charts.lock = 1.5;
+            return;
+        }
+        let busy = s.charts.theirs.get(&c.id);
+        let line = if s.charts.caches.iter().any(|k| k.chart.id == c.id) {
+            Some("It lies open: take your share")
+        } else if busy.is_some_and(|b| b.1) {
+            Some("First what came up with it")
+        } else {
+            busy.map(|_| "Somebody has dug it up already")
+        };
+        if let Some(l) = line {
+            s.rpg.hud.push(l, theme::COL_ACCENT);
+            s.charts.lock = 1.0;
             return;
         }
         if self.character.charts.was_paid(c.id) {
@@ -637,6 +705,7 @@ impl Game {
     pub(super) fn charts_said(&mut self, s: &mut Session, from: PlayerId, said: Said) {
         match said {
             Said::Dug { id, .. } => {
+                s.charts.theirs.insert(id, (0.0, false));
                 let who = s.remote_name(from);
                 if s.charts.friends.values().any(|f| f.1.id == id)
                     || self.chart_of_ours(id).is_some()
@@ -647,8 +716,11 @@ impl Game {
                 }
             }
             Said::Guarded { id } => {
-                if let Some(w) = s.charts.waiting.as_mut().filter(|w| w.chart.id == id) {
-                    w.guarded = true;
+                match s.charts.waiting.as_mut().filter(|w| w.chart.id == id) {
+                    Some(w) => w.guarded = true,
+                    None => {
+                        s.charts.theirs.insert(id, (0.0, true));
+                    }
                 }
                 if self.chart_known_here(s, id).is_some() {
                     godot_print!("[chart] {id:x} is guarded");
@@ -657,6 +729,7 @@ impl Game {
                 }
             }
             Said::Open { id } => {
+                s.charts.theirs.remove(&id);
                 if s.charts.waiting.as_ref().is_some_and(|w| w.chart.id == id) {
                     s.charts.waiting = None;
                 }
@@ -664,6 +737,15 @@ impl Game {
                     self.chart_cache(s, c);
                 }
             }
+        }
+    }
+
+    /// Somebody comes into the zone: a cache of ours that lies open is open to them, too.
+    pub(super) fn charts_on_player_joined(&mut self, s: &mut Session) {
+        for c in s.charts.caches.iter().filter(|c| c.ours) {
+            s.send(ClientMsg::Event(GameEvent::HazardTriggered {
+                id: Said::Open { id: c.chart.id }.word(),
+            }));
         }
     }
 
@@ -680,6 +762,10 @@ impl Game {
     }
 
     fn chart_waiting_tick(&mut self, s: &mut Session, dt: f32) {
+        s.charts.theirs.retain(|_, (t, guarded)| {
+            *t += dt;
+            *t < if *guarded { GIVE_UP } else { 2.0 * SILENCE }
+        });
         let Some(w) = &mut s.charts.waiting else {
             return;
         };
@@ -709,6 +795,7 @@ impl Game {
             return;
         }
         let at = c.feet();
+        let ours = self.chart_of_ours(c.id).is_some();
         let mut root = Node2D::new_alloc();
         root.set_name("ChartCache");
         root.set_position(gv(at));
@@ -729,6 +816,7 @@ impl Game {
             sprite,
             left: CACHE_SECS,
             taken: false,
+            ours,
         });
     }
 
@@ -751,7 +839,6 @@ impl Game {
             return;
         };
         cache.taken = true;
-        cache.left = 4.0;
         if let Some(sp) = &mut cache.sprite {
             sp.play("opening");
         }
@@ -759,6 +846,9 @@ impl Game {
         if !self.character.charts.pay(c.id) {
             return;
         }
+        s.quests.push(crate::logic::quests::QuestEvent::Action(
+            crate::logic::quests::data::Action::DigUp,
+        ));
         let slot = charts::in_bag(&self.character.bag)
             .find(|(_, b)| b.id == c.id)
             .map(|(i, _)| i);
@@ -767,6 +857,8 @@ impl Game {
         let materials = self.chart_materials(s);
         let drops = loot::share(&c, level, &materials, &mut s.rng);
         godot_print!("[chart] share of {:x} ours={ours}: {drops:?}", c.id);
+        let found = gifts::find(&mut self.character.charts, &c, &mut s.rng);
+        godot_print!("[chart] found {found:?}");
         self.spawn_drops(s, at, drops, 0.3);
         audio::play_at(ev::CHEST, at);
         self.skills_flat(s, "scrounging", 30.0 + 12.0 * f32::from(c.grade.tier()));
@@ -778,6 +870,16 @@ impl Game {
             self.chart_goes_on(s, &c);
         } else {
             s.toast("Your share of the cache!");
+        }
+        if let Some(i) = found.gift {
+            s.toast(format!("In the cache: {}", gifts::GIFTS[i].1));
+            audio::play(ev::RARE_ITEM);
+        }
+        if let Some(i) = found.letter {
+            s.rpg.hud.push(
+                &format!("A note: {}. (Charts, What was buried)", gifts::LETTERS[i].0),
+                theme::COL_ACCENT,
+            );
         }
         self.save_character_soon();
     }
@@ -830,7 +932,7 @@ impl Game {
                 let keys = if s.charts.waiting.as_ref().is_some_and(|w| w.guarded) {
                     "Beat what came up with it".to_owned()
                 } else {
-                    format!("[{up}] dig where you stand")
+                    format!("{up} dig where you stand")
                 };
                 (
                     c.clone(),

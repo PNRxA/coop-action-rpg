@@ -1,6 +1,8 @@
 //! What a treasure chart's dig wakes (docs/CHARTS.md#guards): foes of the zone's own kinds come up around
 //! whoever dug, and the cache lies open once they are down. Everything else about charts is the players'.
 
+use std::collections::VecDeque;
+
 use super::dev::{FIRST_ID, IDS, room_for_one};
 use super::foes::SpawnInfo;
 use super::{Out, ZoneSim};
@@ -15,6 +17,8 @@ use coop_protocol::{EntityId, GameEvent, PlayerId};
 
 /// Digs with guards that go on at once.
 const MOST: usize = 4;
+/// Open ones a zone remembers.
+const REMEMBERED: usize = 64;
 /// Guards nobody has beaten go back to sleep after this long.
 const PATIENCE: f32 = 240.0;
 
@@ -28,6 +32,8 @@ struct Dig {
 #[derive(Default)]
 pub struct Digs {
     now: Vec<Dig>,
+    /// The last ones that lie open: whoever digs there too wakes nothing more.
+    open: VecDeque<u32>,
     used: u32,
 }
 
@@ -58,6 +64,10 @@ impl ZoneSim {
         if self.digs.now.iter().any(|d| d.id == id) {
             return;
         }
+        if self.digs.open.contains(&id) {
+            self.dig_say(Said::Open { id });
+            return;
+        }
         let at = cell_feet(cell.0, cell.1);
         let up = self.dig_guards(at, guards.min(MAX_GUARDS));
         self.log(format!(
@@ -66,7 +76,7 @@ impl ZoneSim {
             up.len()
         ));
         if up.is_empty() {
-            self.dig_say(Said::Open { id });
+            self.dig_open(id);
             return;
         }
         self.digs.now.push(Dig {
@@ -76,6 +86,14 @@ impl ZoneSim {
         });
         self.urgent = true;
         self.dig_say(Said::Guarded { id });
+    }
+
+    fn dig_open(&mut self, id: u32) {
+        self.digs.open.push_back(id);
+        if self.digs.open.len() > REMEMBERED {
+            self.digs.open.pop_front();
+        }
+        self.dig_say(Said::Open { id });
     }
 
     fn dig_say(&mut self, said: Said) {
@@ -155,7 +173,7 @@ impl ZoneSim {
             let d = self.digs.now.remove(i);
             if won {
                 self.log(format!("[chart] the guards of {:x} are down", d.id));
-                self.dig_say(Said::Open { id: d.id });
+                self.dig_open(d.id);
                 continue;
             }
             self.log(format!("[chart] the guards of {:x} have gone", d.id));
@@ -219,6 +237,10 @@ mod tests {
         }
         assert_eq!(said(&plays(&mut z, 0.5)), [Said::Open { id: 5 }]);
         assert!(z.digs.now.is_empty());
+        // A friend who was digging too finds it open, and no more guards.
+        z.hears(PlayerId(1), &dug(5, AT, 2));
+        assert_eq!(said(&plays(&mut z, 0.5)), [Said::Open { id: 5 }]);
+        assert!(up(&z).is_empty());
     }
 
     #[test]

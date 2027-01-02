@@ -463,4 +463,6 @@ ICONS = [
     ("gear_named_1732", "Yesterday's Coat"),
     ("gear_named_1733", "Deep Pockets"),
     ("gear_named_1734", "Owed and Paid"),
+    ("chart_scrap", "Halfpace Scrap"),
+    ("chart", "Halfpace Chart"),
 ]

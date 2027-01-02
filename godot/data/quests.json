@@ -2637,6 +2637,47 @@
     ]
    }
   },
+  "short_legs": {
+   "name": "Short Legs",
+   "kind": "side",
+   "giver": "tamsin",
+   "available": {
+    "done": "lost_lines"
+   },
+   "summary": "Somebody called Halfpace drew charts of the Underways in brown ink, and tore most of them up. Tamsin has one that is whole.",
+   "steps": [
+    {
+     "text": "Find the place in the picture",
+     "objectives": [
+      {
+       "type": "action",
+       "text": "Stand where the cross is, and dig ({move_up})",
+       "action": "dig_up"
+      },
+      {
+       "type": "talk",
+       "text": "Tell Tamsin what was in it",
+       "npc": "tamsin"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 60,
+    "items": [
+     [
+      1801,
+      4
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "wayfaring",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
   "a_place_of_your_own": {
    "name": "A Place of Your Own",
    "kind": "side",

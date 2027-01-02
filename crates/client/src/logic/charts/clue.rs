@@ -1,14 +1,18 @@
 //! What a chart says in words (docs/CHARTS.md#grades): what its picture leaves out. Everything here is read
 //! off the level, so it is true wherever a place is, and it always leads to one place only.
 
+use std::borrow::Cow;
+
 use super::places::{Spot, VIEW_H, VIEW_W, on_planks};
 use super::{Chart, Grade};
 use crate::logic::loot::Rng;
+use crate::logic::prof::data::prof;
 use crate::logic::zone::{Cell, ObjKind, Station, ZoneDef};
 
 /// What a thing in the picture is called. `None`: nothing to go by.
-fn name(k: &ObjKind) -> Option<&'static str> {
+fn name(k: &ObjKind) -> Option<&str> {
     Some(match k {
+        ObjKind::Node { kind, .. } => prof().node(kind)?.name.as_str(),
         ObjKind::Shrine => "the shrine",
         ObjKind::Chest { .. } => "the chest",
         ObjKind::Gate(_) => "the gate",
@@ -112,14 +116,21 @@ fn standing(z: &ZoneDef, frame: Spot, left: (i32, i32)) -> Vec<Spot> {
 }
 
 /// The thing in the picture that is nearest to the place, if one is near.
-fn beside(z: &ZoneDef, c: &Chart) -> Option<(&'static str, i32, i32)> {
+fn beside<'a>(z: &'a ZoneDef, c: &Chart) -> Option<(Cow<'a, str>, i32, i32)> {
     let (frame, at) = (c.frame(z), c.spot());
     let left = super::places::left_of(z, at, c.seed, c.grade);
     let seen = |o: Spot| {
         (left.0..left.1).contains(&(o.0 - frame.0)) && (0..VIEW_H).contains(&(o.1 - frame.1))
     };
     let all = z.objects.iter().filter(|o| seen(o.cell));
-    let named = all.filter_map(|o| Some((name(&o.kind)?, at.0 - o.cell.0, at.1 - o.cell.1)));
+    let called = |k: &'a ObjKind| {
+        let n = name(k)?;
+        Some(match k {
+            ObjKind::Node { .. } => Cow::Owned(format!("the {n}")),
+            _ => Cow::Borrowed(n),
+        })
+    };
+    let named = all.filter_map(|o| Some((called(&o.kind)?, at.0 - o.cell.0, at.1 - o.cell.1)));
     named
         // (Right on top of it there is no left or right.)
         .filter(|(_, dx, dy)| *dx != 0 && dx.abs() <= 16 && dy.abs() <= 9)
@@ -164,15 +175,15 @@ pub fn wrong_cross(z: &ZoneDef, c: &Chart) -> Spot {
 }
 
 /// Something true about a place, for a riddle.
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Fact {
+#[derive(Debug, Clone, PartialEq)]
+enum Fact<'a> {
     Planks(bool),
     /// What is overhead: 0 a low roof, 1 planks, 2 a roof out of reach, 3 nothing.
     Over(u8),
     /// The nearer end of the floor, and its side.
     Nearer(End, i32),
     /// A thing in the picture, and on which side of it.
-    Beside(&'static str, i32, i32, i32),
+    Beside(Cow<'a, str>, i32, i32, i32),
     /// Exactly so many paces to an end.
     Exact(End, i32, i32),
     /// Counted among those that are left: from the left, or from the top.
@@ -200,21 +211,21 @@ fn nearer(z: &ZoneDef, at: Spot) -> Option<(End, i32)> {
     }
 }
 
-impl Fact {
+impl Fact<'_> {
     fn holds(&self, z: &ZoneDef, at: Spot) -> bool {
-        match *self {
-            Fact::Planks(p) => on_planks(z, at) == p,
-            Fact::Over(o) => over(z, at) == o,
-            Fact::Nearer(e, s) => nearer(z, at) == Some((e, s)),
-            Fact::Beside(_, x, y, s) => at.1 == y && (at.0 - x).signum() == s,
-            Fact::Exact(e, s, n) => end(z, at, s) == Some((n, e)),
+        match self {
+            Fact::Planks(p) => on_planks(z, at) == *p,
+            Fact::Over(o) => over(z, at) == *o,
+            Fact::Nearer(e, s) => nearer(z, at) == Some((*e, *s)),
+            Fact::Beside(_, x, y, s) => at.1 == *y && (at.0 - x).signum() == *s,
+            Fact::Exact(e, s, n) => end(z, at, *s) == Some((*n, *e)),
             Fact::Count(_) => true,
         }
     }
 
     fn say(&self, seed: u32) -> String {
         let pick = |a: &[&str]| a[(seed / 7) as usize % a.len()].to_owned();
-        match *self {
+        match self {
             Fact::Planks(false) => {
                 pick(&["I lie in the ground, like a turnip.", "Stone keeps me."])
             }
@@ -226,22 +237,28 @@ impl Fact {
             Fact::Over(1) => "Somebody could walk over me, on a board.".to_owned(),
             Fact::Over(2) => "There's a roof over me, out of reach.".to_owned(),
             Fact::Over(_) => "Above me there's a great deal of nothing.".to_owned(),
-            Fact::Nearer(End::Wall, s) => format!("The wall on the {} is the nearer one.", side(s)),
+            Fact::Nearer(End::Wall, s) => {
+                format!("The wall on the {} is the nearer one.", side(*s))
+            }
             Fact::Nearer(End::Drop, s) => {
-                format!("The near edge is on the {}. Don't.", side(s))
+                format!("The near edge is on the {}. Don't.", side(*s))
             }
             Fact::Beside(what, _, _, s) => {
-                format!("I share a floor with {what}, and keep to the {}.", side(s))
+                format!("I share a floor with {what}, and keep to the {}.", side(*s))
             }
             Fact::Exact(End::Wall, s, n) => {
-                format!("From me to the wall on the {}: {}.", side(s), paces(n))
+                format!("From me to the wall on the {}: {}.", side(*s), paces(*n))
             }
             Fact::Exact(End::Drop, s, n) => {
-                format!("The floor on the {} gives up after {}.", side(s), paces(n))
+                format!(
+                    "The floor on the {} gives up after {}.",
+                    side(*s),
+                    paces(*n)
+                )
             }
             Fact::Count(n) => {
                 const NTH: [&str; 5] = ["first", "second", "third", "fourth", "fifth"];
-                let nth = NTH.get(usize::from(n)).copied().unwrap_or("last");
+                let nth = NTH.get(usize::from(*n)).copied().unwrap_or("last");
                 format!("There are others like me. From the left, and from the top, I'm the {nth}.")
             }
         }
@@ -254,7 +271,7 @@ fn same(a: Spot, b: Spot) -> bool {
 }
 
 /// What a riddle needs to lead to one place of its picture: as little as will do, the vague things first.
-fn riddle(z: &ZoneDef, c: &Chart) -> Vec<Fact> {
+fn riddle<'a>(z: &'a ZoneDef, c: &Chart) -> Vec<Fact<'a>> {
     let (frame, at) = (c.frame(z), c.spot());
     let left = super::places::left_of(z, at, c.seed, c.grade);
     let mut open = standing(z, frame, left);

@@ -317,6 +317,8 @@ pub enum Action {
     EnterLodging,
     /// Placed a furnishing in your lodging.
     PlaceFurnishing,
+    /// Had a share of what a treasure chart leads to.
+    DigUp,
 }
 
 /// One objective's kind and parameters (`"type": "kill"` ...).

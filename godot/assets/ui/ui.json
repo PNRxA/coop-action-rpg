@@ -3638,6 +3638,22 @@
           5,
           56
         ]
+      },
+      {
+        "id": "chart_scrap",
+        "name": "Halfpace Scrap",
+        "atlas": [
+          6,
+          56
+        ]
+      },
+      {
+        "id": "chart",
+        "name": "Halfpace Chart",
+        "atlas": [
+          7,
+          56
+        ]
       }
     ]
   },
