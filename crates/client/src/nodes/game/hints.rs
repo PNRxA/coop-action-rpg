@@ -167,6 +167,10 @@ impl Game {
             1 => due.push("hollow_heavy"),
             _ => {}
         }
+        // (After a try that was lost: in a boss fight no card comes up.)
+        if s.enc.sheet_met && !self.character.bosses_defeated.contains("caretaker") {
+            due.push("great_sheet");
+        }
         if let Some(d) = s.zone.props.as_ref().and_then(|p| p.daylight()) {
             let feet = s.player.bind().feet();
             let near = |at: crate::logic::math::V2| (at - feet).length() < 80.0;

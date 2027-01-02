@@ -39,6 +39,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - Branches and roots in front of the picture make way for a foe's "!", too, not only for its body.
 - **A menu holds the world still**: alone, tides, turning weight and moving light wait too while the game is paused, and no ledge is gone when you go on.
 - **Up puts a sign away** again: it closed and opened it with the same press.
+- **The Caretaker's great sheet** is explained by a tip once it has beaten you.
 
 ## 0.5.2
 

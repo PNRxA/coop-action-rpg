@@ -1630,6 +1630,7 @@ fn steps() -> Vec<Step> {
         }),
         ("hud_hint_heavy", 30, |g| g.hints_show("hollow_heavy", true)),
         ("hud_hint_capped", 30, |g| g.hints_show("lamp_capped", true)),
+        ("hud_hint_sheet", 30, |g| g.hints_show("great_sheet", true)),
         ("hud_hint_skill", 30, |g| g.hints_show("skill_point", true)),
         ("hud_hint_event", 30, |g| g.hints_show("world_event", true)),
         // The tallest card with the least room: a full party, a boss, a trial's tracker.
