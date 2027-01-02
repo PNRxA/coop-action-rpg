@@ -7,6 +7,61 @@ mod tests {
     use crate::logic::bindings::ACTIONS;
     use crate::logic::quests::quests;
 
+    /// A sign that says how to fight somebody stands before the first of them, for whoever comes as the
+    /// story brings them: from the neighbour of the lowest level.
+    #[test]
+    fn advice_comes_before_the_foe() {
+        let level = |id: &str| crate::logic::balance::balance().zone_level(id);
+        let mut told = 0;
+        for z in crate::logic::barriers::world().zones.values() {
+            let Some(door) = z.exits.iter().min_by_key(|e| level(&e.target_zone)) else {
+                continue;
+            };
+            let off = |x: f32| (x - door.arrival.x).abs();
+            for o in &z.objects {
+                let crate::logic::zone::ObjKind::Sign(text) = &o.kind else {
+                    continue;
+                };
+                for kind in &crate::logic::enemy_ai::catalog().kinds {
+                    if !text.to_lowercase().contains(&kind.name.to_lowercase()) {
+                        continue;
+                    }
+                    let foes = z.enemy_spawns();
+                    let here = foes.iter().filter(|(k, _)| kind.matches(k));
+                    let first = here.map(|(_, at)| off(at.x)).min_by(f32::total_cmp);
+                    if let Some(first) = first {
+                        told += 1;
+                        let sign = off(o.feet().x);
+                        assert!(
+                            sign < first,
+                            "{}: {text:?} at {sign}, first at {first}",
+                            z.id
+                        );
+                    }
+                }
+            }
+        }
+        assert!(told >= 3, "{told}");
+    }
+
+    /// An updraft ends where the rock begins: it would come out of the floor above.
+    #[test]
+    fn no_updraft_blows_through_rock() {
+        let mut seen = 0;
+        for z in crate::logic::barriers::world().zones.values() {
+            for o in &z.objects {
+                let crate::logic::zone::ObjKind::Updraft { h, .. } = o.kind else {
+                    continue;
+                };
+                seen += 1;
+                let (x, y) = o.cell;
+                let rock = (y - h as i32 + 1..=y).find(|y| z.solid(x, *y) || z.solid(x + 1, *y));
+                assert_eq!(rock, None, "{}: updraft at {x},{y}", z.id);
+            }
+        }
+        assert!(seen > 5, "{seen}");
+    }
+
     /// (what, text) of every string the player reads.
     fn strings() -> Vec<(String, String)> {
         let mut out = Vec::new();
