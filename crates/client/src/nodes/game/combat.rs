@@ -344,6 +344,7 @@ impl Game {
                     .and_then(|d| d.weapon_class()),
             );
             let d = dir_vec(dir, facing);
+            let swing = s.player.bind().swing_shown();
             // Heavy (charged) swings are flagged in the weapon byte's top bit.
             let weapon = if out.events.heavy {
                 weapon | 0x80
@@ -359,10 +360,13 @@ impl Game {
                 audio::play(ev::DASH);
             }
             audio::play(ev::SWING);
-            s.combat
-                .fx
-                .bind_mut()
-                .slash(feet, d, weapon, Color::from_rgba8(255, 255, 255, 230));
+            s.combat.fx.bind_mut().slash(
+                feet,
+                d,
+                weapon,
+                swing,
+                Color::from_rgba8(255, 255, 255, 230),
+            );
         }
         if out.events.charged {
             audio::play(ev::UI_MOVE);
@@ -1668,15 +1672,16 @@ impl Game {
         let fb = s.combat.tuning.feedback.clone();
         match event {
             GameEvent::AttackStarted { dir, weapon } => {
-                if let Some(r) = s.remotes.get(&from) {
+                if let Some(r) = s.remotes.get_mut(&from) {
                     let feet = r.bind().feet();
+                    let swing = r.bind_mut().swung(weapon);
                     audio::play_at(ev::SWING, feet);
                     let tint = if weapon & 0x80 != 0 {
                         Color::from_rgba8(255, 215, 130, 230)
                     } else {
                         Color::from_rgba8(190, 225, 255, 200)
                     };
-                    s.combat.fx.bind_mut().slash(feet, dir, weapon, tint);
+                    s.combat.fx.bind_mut().slash(feet, dir, weapon, swing, tint);
                 }
             }
             GameEvent::AbilityCast { .. }

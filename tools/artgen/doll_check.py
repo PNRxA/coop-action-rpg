@@ -4,9 +4,9 @@ and flags what should never show. `verify.py` runs it on the shipped sheets.
     python3 tools/artgen/doll_check.py                       # everything, drawn from the code
     python3 tools/artgen/doll_check.py hats hair             # only checks of these layers
     python3 tools/artgen/doll_check.py --files               # the shipped sheets instead
+    python3 tools/artgen/doll_check.py --moves=hammer        # only the moves of these weapon classes (`moves.py`)
 
-
-Checks (pixels over all 128 frames):
+Checks (pixels over all frames: the base sheets', then every weapon class's moves):
 
 - top / bottom:   skin showing through: filled body pixels of the torso, the arms (as far as the
                   sleeves reach, third field of the TOP row) and the legs (except the parts named
@@ -20,6 +20,7 @@ Checks (pixels over all 128 frames):
 """
 from __future__ import annotations
 
+import functools
 import multiprocessing as mp
 import os
 import sys
@@ -31,6 +32,7 @@ from PIL import Image, ImageDraw
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import characters as CH  # noqa: E402
+import moves  # noqa: E402
 import parts as P  # noqa: E402
 import raster as R  # noqa: E402
 import rig  # noqa: E402
@@ -40,11 +42,52 @@ ROOT = os.path.join(HERE, "..", "..", "godot", "assets", "characters")
 C = rig.CELL
 # Known and accepted: {finding: why}. Every entry is shown in the art pass report.
 EXCEPTIONS = {}
-FRAMES = [(r, c, f"{n}:{i}", sk, P.body_slot_map(sk)) for r, c, n, i, sk in rig.all_frames()]
+FRAMES, HEIGHT, OWN = [], 0, {}              # OWN: {weapon class: its slice of the sheets' rows}
 FILES = False
-# The fishing line is a bare one-pixel thread.
-ROD_ROWS = np.s_[[r * C + k for r, (n, *_) in enumerate(rig.ANIMS) if n == 'fish' for k in range(C)], :]
 _sheets = {}
+
+
+def frames_of(classes=None):
+    """The frames to look at, as rows of one tall sheet: the base sheets (not if `classes` are named),
+    then the moves."""
+    out, own, top = [], {}, 0
+    if classes is None:
+        out = [(r, c, f"{n}:{i}", sk, P.body_slot_map(sk)) for r, c, n, i, sk in rig.all_frames()]
+        top = len(rig.ANIMS)
+    for cls in moves.table() if classes is None else classes:
+        out += [(top + r, c, f"{cls}:{n}", sk, P.body_slot_map(sk)) for r, c, n, sk in moves.frames(cls)]
+        own[cls] = slice(top * C, (top + moves.height(cls)) * C)
+        top += moves.height(cls)
+    return out, top * C, own
+
+
+@functools.cache
+def packed(cls):
+    return moves.unpack(os.path.join(ROOT, "moves", cls + ".pack"))[1]
+
+
+def shipped(layer, stem):
+    """A sheet as it ships, the moves below it (a file that isn't there is blank)."""
+    blank = lambda h: np.zeros((h, CH.SHEET_W, 4), np.uint8)
+    path = os.path.join(ROOT, layer, stem + ".png")
+    base = HEIGHT - sum(s.stop - s.start for s in OWN.values())
+    bits = [np.array(Image.open(path).convert("RGBA")) if os.path.exists(path) else blank(base)] if base else []
+    return np.vstack(bits + [packed(cls).get(stem, blank(s.stop - s.start)) for cls, s in OWN.items()])
+
+
+def no_line(m):
+    """The fishing line is a bare one-pixel thread."""
+    for r, c, n, _, _ in FRAMES:
+        if n.startswith("fish:"):
+            m[box(r, c)] = False
+
+
+def foreign(layer, num):
+    """Rows of other weapons' moves: this one is never seen there."""
+    m = np.zeros((HEIGHT, CH.SHEET_W), bool)
+    for cls, s in OWN.items():
+        m[s] = layer == "weapon" and P.weapon_class(num) != cls
+    return m
 
 
 def box(r, c):
@@ -58,20 +101,19 @@ def load(layer, num):
         return _sheets[key]
     cut = None
     if FILES:
-        stem = os.path.join(ROOT, layer, f"{layer}_{num:02d}")
-        a = np.array(Image.open(stem + ".png").convert("RGBA"))
-        m = np.array(Image.open(stem + "_dye.png").convert("RGBA")) if os.path.exists(stem + "_dye.png") else None
-        if os.path.exists(stem + "_hair.png"):
-            cut = np.array(Image.open(stem + "_hair.png").convert("RGBA"))[..., 3] > 0
+        a, m, cut = (shipped(layer, f"{layer}_{num:02d}{end}") for end in ("", "_dye", "_hair"))
+        cut = cut[..., 3] > 0 if cut.any() else None
     else:
         idx = [e[2] for e in P.VARIANTS[layer]].index(num) if layer == "hair_back" else num - 1
-        a, m = CH.render_sheet(layer, idx, [(r, c, sk, b) for r, c, _, sk, b in FRAMES])
+        a, m = CH.render_sheet(layer, idx, [(r, c, sk, b) for r, c, _, sk, b in FRAMES], HEIGHT)
+        a[foreign(layer, num)] = 0
         if layer == "headgear":
             cut = CH.hair_cut_sheet(P.VARIANTS[layer][idx], a, [(r, c, sk, b) for r, c, _, sk, b in FRAMES])
             cut = None if cut is None else cut[..., 3] > 0
     alpha = a[..., 3] > 0
     ink = alpha & (a[..., :3].max(axis=-1) <= 60)
     glow = m[..., 2] > 0 if m is not None else np.zeros_like(alpha)
+    glow &= alpha
     _sheets[key] = (alpha, ink, glow, cut)
     return _sheets[key]
 
@@ -145,7 +187,7 @@ def part_findings(job):
         for r, c, _, sk, b in FRAMES:       # an edge cut by the body is closed by the body's outline
             m[box(r, c)] &= ~R.dilate(b.drawn)
         if layer == "weapon":
-            m[ROD_ROWS] = False
+            no_line(m)
         add("raw edge", m)
     rim = np.zeros_like(alpha)
     rim[::C], rim[C - 1::C], rim[:, ::C], rim[:, C - 1::C] = True, True, True, True
@@ -212,7 +254,7 @@ def outfits(n=600):
 
 
 def outfit_findings(look):
-    alpha = np.zeros((CH.SHEET_H, CH.SHEET_W), bool)
+    alpha = np.zeros((HEIGHT, CH.SHEET_W), bool)
     ink, glow = alpha.copy(), alpha.copy()
     cut = load("headgear", look["headgear"])[3] if "headgear" in look else None
     for layer in P.LAYERS:
@@ -225,23 +267,21 @@ def outfit_findings(look):
         alpha |= a
         ink, glow = np.where(a, i, ink), np.where(a, g, glow)
     m = raw(alpha, ink, glow)
-    m[ROD_ROWS] = False
+    no_line(m)
     n, where = worst(m)
     return [("outfit " + " ".join(f"{k}={v}" for k, v in look.items()) + ": raw edge", n, where)] if n else []
 
 
-def _init(files):
-    global FILES
-    FILES = files
-
-
-def findings(layers=(), files=False):
+def findings(layers=(), files=False, classes=None):
     """[(what, pixels, worst frames)], most pixels first, without the accepted EXCEPTIONS."""
+    global FRAMES, HEIGHT, OWN, FILES
+    FRAMES, HEIGHT, OWN = frames_of(classes)
+    FILES = files
     jobs = [(l, i) for l in P.LAYERS for i in range(len(P.VARIANTS[l])) if not layers or l in layers]
     hats = range(1, len(P.VARIANTS["headgear"]) + 1) if not layers or {"headgear", "hair", "hair_back"} & set(layers) else ()
     # Fork: verify.py runs at import, a spawned worker would run it again (see generate.py).
     fork = mp.get_context("fork") if "fork" in mp.get_all_start_methods() else None
-    with ProcessPoolExecutor(os.cpu_count(), mp_context=fork, initializer=_init, initargs=(files,)) as pool:
+    with ProcessPoolExecutor(os.cpu_count(), mp_context=fork) as pool:
         got = list(pool.map(part_findings, jobs, chunksize=4)) + list(pool.map(hat_findings, hats, chunksize=2))
         if not layers:
             got += list(pool.map(outfit_findings, outfits(), chunksize=10))
@@ -250,9 +290,10 @@ def findings(layers=(), files=False):
 
 def main(args):
     files = "--files" in args
+    classes = next((a[8:].split(",") for a in args if a.startswith("--moves=")), None)
     names = {"hats": "headgear", "tops": "top", "bottoms": "bottom", "capes": "cape", "weapons": "weapon"}
     layers = [names.get(a, a) for a in args if not a.startswith("--")]
-    bad = findings(layers, files)
+    bad = findings(layers, files, classes)
     for what, n, where in bad[:40]:
         print(f"{n:5} px  {what}  ({where})")
     hats, hair = len(P.VARIANTS["headgear"]), len(P.VARIANTS["hair"])

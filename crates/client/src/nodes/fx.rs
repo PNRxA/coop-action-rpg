@@ -9,6 +9,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use crate::logic::coop::weapon_from_id;
+use crate::logic::moves::Swing;
 use crate::logic::stats::WeaponClass;
 use crate::logic::vfx::{SheetDef, parse_manifest};
 use godot::classes::cpu_particles_2d::Parameter;
@@ -18,6 +19,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
+use super::appearance_rig::from_below;
 use super::display::part;
 use super::gv;
 use crate::logic::feel::{damage_number_rise, damage_text};
@@ -523,7 +525,8 @@ impl FxLayer {
     /// Slash arc for a swing in direction `dir` (x, y in -1..=1) from a character at `feet`.
     /// `weapon` is the class byte of `AttackStarted` (top bit: a charged heavy swing): every
     /// class has its own arc, as long as its hitbox.
-    pub fn slash(&mut self, feet: V2, dir: [i8; 2], weapon: u8, tint: Color) {
+    /// `swing`: a class with moves of its own cuts upwards every other time.
+    pub fn slash(&mut self, feet: V2, dir: [i8; 2], weapon: u8, swing: Swing, tint: Color) {
         let (name, center, angle) = match dir {
             [_, -1] => (
                 "slash_up",
@@ -556,11 +559,22 @@ impl FxLayer {
             (_, true) => "side_heavy",
         };
         let chest = V2::new(feet.x, feet.y - 16.0);
-        let (sheet, row) = match weapon_from_id(weapon & 0x7f) {
+        let class = weapon_from_id(weapon & 0x7f);
+        let (sheet, row) = match class {
             Some(class) => (slash_sheet(class), row),
             None => ("slash_arc", row.trim_end_matches("_heavy")),
         };
-        if self.try_sheet(name, sheet, row, chest, flip, tint) {
+        let below = dir[1] == 0 && class.is_some_and(|c| from_below(c, swing));
+        // (Upside down about the middle of the blow, which is 2 px above the chest.)
+        let at = if below {
+            chest - V2::new(0.0, 4.0)
+        } else {
+            chest
+        };
+        if self.try_sheet(name, sheet, row, at, flip, tint) {
+            if below && let Some(t) = self.items.last_mut() {
+                t.node.set_scale(Vector2::new(flip, -1.0));
+            }
             return;
         }
         // Placeholder: a crescent.

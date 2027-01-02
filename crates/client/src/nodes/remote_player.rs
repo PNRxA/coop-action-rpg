@@ -9,8 +9,10 @@ use super::appearance_rig::AppearanceRig;
 use super::display::part;
 use super::fx::{flash_material, inherit_material, set_flash};
 use super::{gv, rect_points};
+use crate::logic::coop::weapon_from_id;
 use crate::logic::interp::InterpBuffer;
 use crate::logic::math::V2;
+use crate::logic::moves::{ComboGuess, Swing, is_attack};
 use crate::logic::nameplates::{Placed, Plate, ROW_H};
 
 #[derive(GodotClass)]
@@ -50,6 +52,10 @@ pub struct RemotePlayer {
     notches: Vec<Gd<Polygon2D>>,
     name_w: f32,
     title_w: f32,
+    /// Which swing of a combo each of their attacks is (`logic/moves.rs`).
+    combo: ComboGuess,
+    /// Time of the last `update`.
+    clock: f64,
 }
 
 /// How smoothly the puppet moved on screen since the last report.
@@ -304,6 +310,12 @@ impl RemotePlayer {
         self.freeze_t = self.freeze_t.max(secs);
     }
 
+    /// They swung (`AttackStarted`; `weapon` is its class byte): returns which swing it is.
+    pub fn swung(&mut self, weapon: u8) -> Swing {
+        let class = weapon_from_id(weapon & 0x7f);
+        (self.combo).swung(self.clock, class, weapon & 0x80 != 0)
+    }
+
     /// Placed and shown.
     pub fn is_visible_now(&self) -> bool {
         self.last.is_some() && self.base().is_visible()
@@ -435,6 +447,7 @@ impl RemotePlayer {
     }
 
     pub fn update(&mut self, now: f64, dt: f32) {
+        self.clock = now;
         let Some(s) = self.last else { return };
         self.flash_t = (self.flash_t - dt).max(0.0);
         let flash = if self.flash_t > 0.0 { 0.85 } else { 0.0 };
@@ -497,6 +510,11 @@ impl RemotePlayer {
         }
         if let Some(rig) = &mut self.rig {
             let mut r = rig.bind_mut();
+            if let Some(swing) = self.combo.due(now, is_attack(s.anim)) {
+                r.swing(swing);
+            }
+            // (Whoever stands or walks neither rises nor falls.)
+            r.set_air(s.vel[1].abs() > 12.0);
             r.set_anim(s.anim);
             r.set_aim(s.aim);
             r.set_facing(s.facing);

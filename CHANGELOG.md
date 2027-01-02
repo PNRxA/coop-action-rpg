@@ -7,6 +7,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 ## Unreleased
 
 - **A new kind of weapon always shows**: a look picked for your blade no longer covers the bow, staff or maul you take in hand next. It is back when you hold a blade again.
+- **The hammer moves like a hammer**: heaved overhead with both hands, thrown down with the whole body and slow to lift again, also upwards, downwards and in the air, and friends see it too. It strikes as fast and as far as before. The other weapons follow.
 
 ## 0.5.2
 

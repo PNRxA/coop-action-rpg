@@ -17,6 +17,8 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use coop_protocol::{AnimState, Appearance, Slot};
+use coop_sim::weapon::WeaponClass;
+use godot::classes::file_access::ModeFlags;
 use godot::classes::image::Format;
 use godot::classes::{
     FileAccess, Image, ImageTexture, Node2D, Polygon2D, ResourceLoader, Sprite2D,
@@ -25,10 +27,13 @@ use godot::prelude::*;
 
 use super::{color, rect_points};
 use crate::logic::compose::{Done, Job, JobLayer, Pixels, Pool, Src, run_job, strip_gdim};
+use crate::logic::cosmetic_catalog::weapon_variant_class;
+use crate::logic::moves::{ClassMoves, Move, PackIndex, Swing, is_attack};
 use crate::logic::paperdoll::{
     AnimSheet, LayerSpec, RenderLayer, placeholder_rects, render_layers, stance_row,
 };
 use crate::logic::photo::Pose;
+use crate::logic::skills::data::class_key;
 
 /// Placeholder weapon pivot (the hand), relative to the feet anchor.
 const WEAPON_HAND: Vector2 = Vector2::new(5.0, -26.0);
@@ -83,6 +88,8 @@ pub struct ComposedLook {
     pub glow: Option<Gd<ImageTexture>>,
     /// Layers that had art.
     pub art_layers: usize,
+    /// Rows of cells: the base sheet's, then the weapon's moves.
+    pub rows: u32,
 }
 
 /// Decoded RGBA8 pixels and the tick they were last used.
@@ -109,6 +116,8 @@ thread_local! {
     static QUEUE: RefCell<std::collections::VecDeque<(u64, Vec<LayerSpec>)>> =
         const { RefCell::new(std::collections::VecDeque::new()) };
     static NO_ART: RefCell<HashSet<u64>> = RefCell::new(HashSet::new());
+    /// What the weapon moves' packs hold, by class key (`None`: no such pack, or not ours).
+    static PACKS: RefCell<HashMap<&'static str, Option<PackIndex>>> = RefCell::new(HashMap::new());
 }
 
 /// Worker threads composing looks in the background.
@@ -213,22 +222,33 @@ fn godot_image(path: &str) -> Option<Pixels> {
     Some(px)
 }
 
+/// PNG bytes decoded by Godot.
+fn godot_png(bytes: &[u8]) -> Option<Pixels> {
+    let mut img = Image::new_gd();
+    let ok = img.load_png_from_buffer(&PackedByteArray::from(bytes));
+    (ok == godot::global::Error::OK).then(|| rgba8(img))
+}
+
 fn godot_decode(path: &str) -> Option<Pixels> {
-    let mut img = match godot::tools::try_load::<Image>(path) {
+    let img = match godot::tools::try_load::<Image>(path) {
         Ok(i) => i,
         Err(e) => {
             godot_warn!("failed to load {path} as an Image: {e}");
             return None;
         }
     };
+    Some(rgba8(img))
+}
+
+fn rgba8(mut img: Gd<Image>) -> Pixels {
     if img.get_format() != Format::RGBA8 {
         img.convert(Format::RGBA8);
     }
-    Some(Pixels {
+    Pixels {
         w: img.get_width() as u32,
         h: img.get_height() as u32,
         rgba: Arc::new(img.get_data().to_vec()),
-    })
+    }
 }
 
 /// The imported `.image` file behind `path` (Godot's `GDIM` wrapper around the PNG), from
@@ -269,6 +289,87 @@ fn job_src(path: &str) -> Option<Src> {
     godot_image(path).map(Src::Pixels)
 }
 
+/// Whether `class` strikes `swing` from below (its arc is drawn upside down then).
+pub fn from_below(class: WeaponClass, swing: Swing) -> bool {
+    anim_sheet()
+        .moves
+        .get(class_key(class))
+        .and_then(|m| m.pick(AnimState::AttackSide, false, swing))
+        .is_some_and(|m| m.back)
+}
+
+fn pack_path(class: &str) -> String {
+    format!("res://assets/characters/moves/{class}.pack")
+}
+
+/// A part's picture out of a class's pack (`stem` as the base sheet's file name).
+fn packed(class: &'static str, stem: &str) -> Option<Src> {
+    let path = pack_path(class);
+    let key = format!("{path}:{stem}");
+    if let Some(px) = cached_image(&key) {
+        return Some(Src::Pixels(px));
+    }
+    let (at, len) = PACKS.with(|m| {
+        m.borrow_mut()
+            .entry(class)
+            .or_insert_with(|| {
+                let mut f = FileAccess::open(&path, ModeFlags::READ)?;
+                let mut head = f.get_buffer(PackIndex::HEAD as i64).to_vec();
+                let n = PackIndex::length(&head)? as u64;
+                if n > f.get_length() {
+                    return None;
+                }
+                head.extend(f.get_buffer(n as i64).as_slice());
+                PackIndex::parse(&head)
+            })
+            .as_ref()
+            .and_then(|p| p.files.get(stem).copied())
+    })?;
+    let mut f = FileAccess::open(&path, ModeFlags::READ)?;
+    f.seek(at);
+    Some(Src::Png(Arc::new(f.get_buffer(len as i64).to_vec())))
+}
+
+/// The weapon class whose own moves a look carries: that of the weapon it shows (only on a body:
+/// dress forms don't fight).
+fn moves_of(specs: &[LayerSpec]) -> Option<&'static str> {
+    let has = |l| specs.iter().find(|s| s.layer == l);
+    has(RenderLayer::Body)?;
+    let class = weapon_variant_class(has(RenderLayer::Weapon)?.variant)?;
+    let key = class_key(class);
+    anim_sheet().moves.contains_key(key).then_some(key)
+}
+
+/// The moves of the same layers as `layers`; none at all if a part has no pictures there (it would
+/// vanish with every blow).
+fn move_layers(specs: &[LayerSpec], layers: &[JobLayer]) -> Vec<JobLayer> {
+    let Some(class) = moves_of(specs) else {
+        return Vec::new();
+    };
+    let stem = |path: &str| {
+        let file = path.rsplit('/').next().unwrap_or_default();
+        file.trim_end_matches(".png").to_owned()
+    };
+    let more = layers.iter().map(|l| {
+        let get = |path: &str| packed(class, &stem(path));
+        let name = |path: &str| format!("{}:{}", pack_path(class), stem(path));
+        let Some(sheet) = get(&l.sheet_path) else {
+            godot_warn!("{}: nothing of it in the {class}'s moves", l.sheet_path);
+            return None;
+        };
+        Some(JobLayer {
+            sheet,
+            mask: get(&l.mask_path),
+            cut: get(&l.cut_path),
+            sheet_path: name(&l.sheet_path),
+            mask_path: name(&l.mask_path),
+            cut_path: name(&l.cut_path),
+            ..*l
+        })
+    });
+    more.collect::<Option<Vec<_>>>().unwrap_or_default()
+}
+
 fn look_key(specs: &[LayerSpec]) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     specs.hash(&mut h);
@@ -276,7 +377,7 @@ fn look_key(specs: &[LayerSpec]) -> u64 {
 }
 
 fn job_of(key: u64, specs: &[LayerSpec]) -> Job {
-    let layers = specs
+    let layers: Vec<JobLayer> = specs
         .iter()
         .filter_map(|spec| {
             let sheet_path = spec.layer.sheet_path(spec.variant);
@@ -298,7 +399,8 @@ fn job_of(key: u64, specs: &[LayerSpec]) -> Job {
             })
         })
         .collect();
-    Job { key, layers }
+    let moves = move_layers(specs, &layers);
+    Job { key, layers, moves }
 }
 
 fn cached_look(key: u64) -> Option<ComposedLook> {
@@ -347,6 +449,7 @@ fn finish(done: Done) -> Option<ComposedLook> {
         sheet,
         glow,
         art_layers: done.used.len(),
+        rows: h / anim_sheet().cell[1].max(1),
     };
     STATS.with(|s| s.borrow_mut().0 += 1);
     let upload_ms = t0.elapsed().as_secs_f64() * 1000.0;
@@ -524,7 +627,23 @@ pub fn compose_check(specs: &[LayerSpec]) -> bool {
                 })
             })
             .collect(),
+        moves: Vec::new(),
     };
+    let mut via_godot = via_godot;
+    via_godot.moves = move_layers(specs, &via_godot.layers);
+    for l in &mut via_godot.moves {
+        for src in std::iter::once(&mut l.sheet)
+            .chain(&mut l.mask)
+            .chain(&mut l.cut)
+        {
+            // (What the cache has was decoded by the pipeline: then this is no second opinion.)
+            if let Src::Png(bytes) = src
+                && let Some(px) = godot_png(bytes)
+            {
+                *src = Src::Pixels(px);
+            }
+        }
+    }
     // The pipeline as the game runs it, from file bytes (not from the cache).
     let via_files = Job {
         key: 0,
@@ -557,7 +676,10 @@ pub fn compose_check(specs: &[LayerSpec]) -> bool {
                 })
             })
             .collect(),
+        moves: Vec::new(),
     };
+    let mut via_files = via_files;
+    via_files.moves = move_layers(specs, &via_files.layers);
     let (a, b) = (run_job(via_godot), run_job(via_files));
     match (a.out, b.out) {
         (Some((a, aw, ah)), Some((b, bw, bh))) => {
@@ -587,6 +709,16 @@ pub struct Posed {
     pub facing: Option<i8>,
 }
 
+#[derive(Debug, Clone, Copy)]
+struct Blow {
+    swing: Swing,
+    /// The direction, as an attack animation.
+    dir: AnimState,
+    t: f32,
+    /// Nobody said which swing it is (yet).
+    guessed: bool,
+}
+
 #[derive(GodotClass)]
 #[class(base = Node2D, init)]
 pub struct AppearanceRig {
@@ -601,6 +733,15 @@ pub struct AppearanceRig {
     sheet: AnimSheet,
     anim: AnimState,
     anim_t: f32,
+    /// Rows of the look's sheet (more than the base's: it has its weapon's moves).
+    rows: u32,
+    /// The swing shown, and how long it has been going; it outlasts the attack while the character
+    /// stands still (a heavy weapon takes its time).
+    blow: Option<Blow>,
+    /// The next attack animation is this swing ([`Self::swing`]).
+    next: Option<Swing>,
+    /// Off the ground.
+    air: bool,
     /// Aiming pose over the animation (`PlayerState::aim`).
     aim: u8,
     stance: u8,
@@ -782,8 +923,9 @@ impl AppearanceRig {
         match look {
             Some(look) => {
                 self.art_layers = look.art_layers;
+                self.rows = look.rows;
                 let anchor = Vector2::new(-self.sheet.anchor[0], -self.sheet.anchor[1]);
-                let (cols, rows) = (self.sheet.columns as i32, self.sheet.rows as i32);
+                let (cols, rows) = (self.sheet.columns as i32, look.rows as i32);
                 if self.sprite.is_none() {
                     let mut s = Sprite2D::new_alloc();
                     s.set_name("look");
@@ -795,6 +937,8 @@ impl AppearanceRig {
                     s.set_texture(&look.sheet);
                     s.set_offset(anchor);
                     s.set_hframes(cols);
+                    // (A frame beyond the new sheet would be an error: `apply_frame` sets the right one.)
+                    s.set_frame(0);
                     s.set_vframes(rows);
                 }
                 match (&look.glow, &mut self.glow) {
@@ -812,6 +956,8 @@ impl AppearanceRig {
                     }
                     (Some(tex), Some(g)) => {
                         g.set_texture(tex);
+                        g.set_frame(0);
+                        g.set_vframes(rows);
                         g.set_visible(true);
                     }
                     (None, Some(g)) => g.set_visible(false),
@@ -857,10 +1003,109 @@ impl AppearanceRig {
     }
 
     pub fn set_anim(&mut self, anim: AnimState) {
-        if anim != self.anim {
-            self.anim = anim;
+        let next = self.next.take();
+        if is_attack(anim) && (anim != self.anim || next.is_some()) {
+            // The same swing, told a moment after it was seen: no second beginning.
+            let known = (self.blow.as_mut()).filter(|b| b.guessed && b.dir == anim && b.t < 0.1);
+            match (known, next) {
+                (Some(b), Some(swing)) if anim == self.anim => {
+                    (b.swing, b.guessed) = (swing, false);
+                }
+                _ => {
+                    self.anim_t = 0.0;
+                    self.blow = Some(Blow {
+                        swing: next.unwrap_or_default(),
+                        dir: anim,
+                        t: 0.0,
+                        guessed: next.is_none(),
+                    });
+                }
+            }
+        } else if anim != self.anim {
             self.anim_t = 0.0;
+            if anim != AnimState::Idle {
+                self.blow = None;
+            }
         }
+        self.anim = anim;
+    }
+
+    /// The attack that [`Self::set_anim`] shows next is this swing (also when one is still being
+    /// shown: quick weapons strike again before the last swing is over).
+    pub fn swing(&mut self, swing: Swing) {
+        self.next = Some(swing);
+    }
+
+    /// Whether the character is off the ground (its blows have other legs there).
+    pub fn set_air(&mut self, air: bool) {
+        self.air = air;
+    }
+
+    /// The blow landed: shows it now, if the wind-up is still seen (the moment is held by the
+    /// hit-stop).
+    pub fn strike(&mut self) {
+        let Some(at) = self.blow_move().map(Move::strike_at) else {
+            return;
+        };
+        if let Some(b) = &mut self.blow {
+            b.t = b.t.max(at);
+        }
+    }
+
+    /// The attacks the look carries for its weapon's class.
+    fn class_moves(&self) -> Option<(WeaponClass, &ClassMoves)> {
+        if self.rows <= self.sheet.rows {
+            return None;
+        }
+        let weapon = self.specs.iter().find(|s| s.layer == RenderLayer::Weapon)?;
+        let class = weapon_variant_class(weapon.variant)?;
+        Some((class, self.sheet.moves.get(class_key(class))?))
+    }
+
+    fn blow_move(&self) -> Option<&Move> {
+        let b = self.blow?;
+        self.class_moves()?.1.pick(b.dir, self.air, b.swing)
+    }
+
+    /// The frame of the sheet that shows cell `cell` of the weapon's moves.
+    fn move_frame(&self, cell: u32) -> u32 {
+        self.sheet.rows * self.sheet.columns + cell
+    }
+
+    /// The running swing's frame; standing still, as long as it goes on after the attack.
+    fn blow_frame(&self) -> Option<u32> {
+        let b = self.blow?;
+        if self.forced_row.is_some() || !(is_attack(self.anim) || self.anim == AnimState::Idle) {
+            return None;
+        }
+        let m = self.blow_move()?;
+        // (Nobody stands there in the pose of a down-slash.)
+        if self.anim == AnimState::Idle && (b.t >= m.length() || b.dir == AnimState::AttackDown) {
+            return None;
+        }
+        Some(self.move_frame(m.cell_at(b.t)))
+    }
+
+    /// Attack rows called by name (previews, the photo mode): the weapon's own instead.
+    fn named_attack(row: &str) -> Option<AnimState> {
+        match row {
+            "slash_side" => Some(AnimState::AttackSide),
+            "slash_up" => Some(AnimState::AttackUp),
+            "slash_down" => Some(AnimState::AttackDown),
+            _ => None,
+        }
+    }
+
+    fn preview_frame(&self) -> Option<u32> {
+        let anim = Self::named_attack(self.forced_row.as_deref()?)?;
+        let (class, m) = self.class_moves()?;
+        Some(self.move_frame(m.show(class, anim, self.anim_t)?))
+    }
+
+    /// The pictures of attack row `row` in the weapon's own moves: the blow as a photo wants it.
+    fn posed_move(&self, row: &str) -> Option<&Move> {
+        let anim = Self::named_attack(row)?;
+        self.class_moves()?.1.pick(anim, false, Swing::default())
     }
 
     /// The aiming pose (`PlayerState::aim`; 0 = none).
@@ -958,20 +1203,31 @@ impl AppearanceRig {
 
     /// How many pictures `pose` has.
     pub fn moments(&self, pose: Pose, throw: bool) -> u32 {
-        self.pose_frame(pose, 0, throw)
-            .and_then(|(row, _)| self.sheet.get(row))
-            .map_or(0, |a| a.frames)
+        let Some((row, _)) = self.pose_frame(pose, 0, throw) else {
+            return 0;
+        };
+        match self.posed_move(row).filter(|_| pose != Pose::Aim) {
+            Some(m) => m.cells.len() as u32,
+            None => self.sheet.get(row).map_or(0, |a| a.frames),
+        }
     }
 
     fn posed_frame(&self) -> Option<u32> {
         let p = self.posed?;
         let (row, frame) = self.pose_frame(p.pose, p.moment, p.throw)?;
+        if let Some(m) = self.posed_move(row).filter(|_| p.pose != Pose::Aim) {
+            let i = (frame as usize).min(m.cells.len().saturating_sub(1));
+            return Some(self.move_frame(*m.cells.get(i)?));
+        }
         let a = self.sheet.get(row)?;
         Some(a.row * self.sheet.columns + frame.min(a.frames.saturating_sub(1)))
     }
 
     pub fn advance(&mut self, dt: f32) {
         self.anim_t += dt;
+        if let Some(b) = &mut self.blow {
+            b.t += dt;
+        }
         if self.pending.is_some() {
             self.poll_pending();
         }
@@ -1022,6 +1278,8 @@ impl AppearanceRig {
             .posed_frame()
             .or_else(|| self.held_frame())
             .or_else(|| self.aim_frame())
+            .or_else(|| self.preview_frame())
+            .or_else(|| self.blow_frame())
             .unwrap_or_else(|| self.sheet.frame_index_named(self.row_name(), self.anim_t))
             as i32;
         if layered() && self.art_layers > 0 {
