@@ -23,7 +23,7 @@ use crate::logic::interact::{Candidate, Source};
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
 use crate::logic::trials::clock as mm_ss;
-use crate::nodes::haul_view::{Bearer, HaulView};
+use crate::nodes::haul_view::{Bearer, HaulView, OVER_DARK};
 use crate::nodes::{audio, theme};
 
 /// A request the state doesn't show yet is made again after this long, and a hand or shoulder says that it is still there (s).
@@ -49,6 +49,8 @@ const LYING_AT: usize = 400;
 
 /// The cage hangs at least so high before anybody climbs after it (px).
 const UP_THERE: f32 = 20.0;
+/// How often one hears that the lamp is low (s).
+const WARNS_EVERY: f32 = 9.0;
 
 /// Choices in its menus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,6 +84,8 @@ pub(super) struct HaulSession {
     pub wick: f32,
     bite_t: f32,
     down_t: f32,
+    /// When the low lamp is heard again.
+    warns_at: f32,
     present: f32,
     settled: bool,
     last: Option<Vec<(String, Color)>>,
@@ -135,6 +139,7 @@ impl HaulSession {
             wick: WICK,
             bite_t: 0.0,
             down_t: 0.0,
+            warns_at: 0.0,
             present: 0.0,
             settled: false,
             last: None,
@@ -219,6 +224,7 @@ impl Game {
     pub(super) fn haul_build(&mut self, s: &mut Session, root: &mut Gd<Node2D>) {
         if let Some(road) = s.haul.road.clone() {
             s.haul.view = HaulView::new(root, &road);
+            s.enc.shots.lift(Some(OVER_DARK));
         }
     }
 
@@ -231,6 +237,8 @@ impl Game {
             audio::set_loop(key, event, None, false);
         }
         s.player.bind_mut().set_pose(None, None);
+        Self::trials_tracker_warns(s, false);
+        s.enc.shots.lift(None);
     }
 
     /// A journey nobody came back to in time: whoever comes by its name stands at Hob's again.
@@ -992,16 +1000,23 @@ impl Game {
         if new.lamp < was.lamp {
             match new.lamp {
                 Lamp::Low => {
-                    audio::play_at("fathom_lamp_low", cart);
                     s.toast("Her lamp burns low: bring oil");
                 }
                 Lamp::Out => {
-                    audio::play_at("fathom_lamp_low", cart);
                     s.enc.hud.banner("THE LAMP IS OUT", 2.5);
                     s.toast("The dark drags her back. One can lights her again");
                 }
                 _ => {}
             }
+        }
+        // (Heard wherever one is, and again while it lasts: whoever turns a winch doesn't look at numbers.)
+        if new.stage == Stage::Rolls && new.lamp <= Lamp::Low {
+            if s.time >= s.haul.warns_at || new.lamp < was.lamp {
+                s.haul.warns_at = s.time + WARNS_EVERY;
+                audio::play_at("fathom_lamp_low", s.player.bind().feet());
+            }
+        } else {
+            s.haul.warns_at = 0.0;
         }
         if new.cold && !was.cold {
             s.toast("It is getting cold round the cart. Oil, quickly");
@@ -1016,6 +1031,14 @@ impl Game {
     }
 
     fn haul_look(&mut self, s: &mut Session, r: &Road, dt: f32) {
+        // A foe that strikes comes out of the dark as it winds up, with its mark and the line of its attack.
+        for e in s.enemies.values_mut() {
+            let strikes = e.bind().brain().attacking();
+            let z = if strikes { OVER_DARK } else { 0 };
+            if e.get_z_index() != z {
+                e.set_z_index(z);
+            }
+        }
         // Who carries what: seen where they are here, not where the zone had them.
         let me = s.me();
         let mut bearers = Vec::new();
@@ -1102,6 +1125,8 @@ impl Game {
                 "Up at the cart: back to Hob".to_owned(),
             ),
         };
+        let low = h.stage() == Stage::Rolls && Lamp::of(h.s.oil) <= Lamp::Low;
+        Self::trials_tracker_warns(s, low);
         self.trials_draw_tracker(s, Some(view));
     }
 

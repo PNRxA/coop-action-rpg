@@ -23,6 +23,8 @@ const Z_BEHIND: i32 = -2;
 const Z_CART: i32 = -1;
 const Z_CARRIED: i32 = 2;
 const Z_DARK: i32 = 6;
+/// What is to be seen in the dark all the same.
+pub const OVER_DARK: i32 = Z_DARK + 1;
 /// What the shader takes.
 const LIGHTS: usize = 24;
 /// Wisps on either side of the light.

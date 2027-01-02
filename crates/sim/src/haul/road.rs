@@ -655,6 +655,23 @@ impl Road {
         V2::new(x, self.height(x))
     }
 
+    /// Where something let go of at `at` comes to lie: on what is under it, and never where nothing is.
+    pub fn lands(&self, at: V2) -> V2 {
+        let (w, h) = (self.zone.width, self.zone.height);
+        let cx = ((at.x / TILE) as i32).clamp(0, w - 1);
+        let top = ((at.y / TILE) as i32).clamp(0, h - 1);
+        let under = |cx: i32| (top..h).find(|cy| self.zone.cell(cx, *cy) != crate::zone::Cell::Air);
+        let near = (0..w).flat_map(|d| [cx - d, cx + d]);
+        let found = near
+            .filter(|x| (0..w).contains(x))
+            .find_map(|x| Some((x, under(x)?)));
+        match found {
+            Some((x, y)) if x == cx => V2::new(at.x, y as f32 * TILE),
+            Some((x, y)) => V2::new((x as f32 + 0.5) * TILE, y as f32 * TILE),
+            None => at,
+        }
+    }
+
     /// Where one stands beside the cart: who comes to her under way, gets up again, or went up the chain.
     pub fn beside(&self, s: &HaulSnap) -> V2 {
         let cart = self.cart(s.x, s.lift, s.stop);

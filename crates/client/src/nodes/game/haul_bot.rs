@@ -4,7 +4,7 @@
 //! who is on one (`--haul-join=SECS`: that long after they set out). `--haul-wait=N`: nobody pushes before N are here.
 //! `--haul-leave=SECS`: this game ends so long into the journey
 //! (`--haul-leave-can`: with a can in hand, from then on). `--haul-go=SECS`: walks out to Hob instead. `--haul-idle`: does nothing at all.
-//! `--haul-quit`: ends after the results. `--haul-shots=DIR`: a picture of every place; `--haul-film=PLACE:SECS`: twelve a second of this one
+//! `--haul-quit`: ends after the results. `--haul-shots=DIR`: a picture of every place and of each foe striking in the dark; `--haul-film=PLACE:SECS`: twelve a second of this one
 //! (`start`, `hoist`...) for so long instead.
 
 use coop_protocol::PlayerId;
@@ -30,6 +30,8 @@ pub(in crate::nodes) struct HaulBot {
     shots: Option<String>,
     shot_t: f32,
     shot: Vec<Kind>,
+    /// Foes photographed as they strike out of the dark.
+    struck: Vec<String>,
     /// A picture that is due, and how many more frames are drawn before it.
     due: Option<(String, u8)>,
     film: Option<(String, f32)>,
@@ -149,7 +151,11 @@ impl Game {
             wait: wait.max(s.haul.bot.wait),
             holds: s.haul.hold.is_some(),
         };
-        Some(order(&r, v, m))
+        let does = order(&r, v, m);
+        if let Some(text) = m.report.take() {
+            godot_print!("{text}");
+        }
+        Some(does)
     }
 
     /// A picture of every place as the cart comes through it.
@@ -212,6 +218,23 @@ impl Game {
         let Some((_, p)) = r.piece_at(x) else {
             return;
         };
+        // (And each kind of foe once as it winds up out in the dark.)
+        let strikes = s.enemies.values().find_map(|e| {
+            let e = e.bind();
+            let at = e.feet();
+            let kind = e.brain().def.name.clone();
+            let dark = !coop_sim::haul::is_lit(&s.haul.s, &r, at);
+            let new = dark && e.brain().winding_up() && !s.haul.bot.struck.contains(&kind);
+            let here = (at - s.player.bind().feet()).length() < 260.0;
+            (new && here).then_some(kind)
+        });
+        if let Some(kind) = strikes {
+            let path = format!("{dir}/strike_{}.png", kind.replace(' ', "_")).to_lowercase();
+            s.haul.bot.struck.push(kind);
+            s.haul.bot.due = Some((path, 6));
+            server.set_render_loop_enabled(true);
+            return;
+        }
         let mid = x > (p.x0 + p.x1) * 0.5 - 60.0 || v.abs() < 1.0 && x > p.x0 + 180.0;
         if mid && !s.haul.bot.shot.contains(&p.kind) && s.haul.bot.shot_t > 2.0 {
             s.haul.bot.shot.push(p.kind);

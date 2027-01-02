@@ -104,6 +104,9 @@ impl Shot {
     }
 }
 
+/// Over everybody in a zone.
+const Z: i32 = 5;
+
 pub struct ProjectileLayer {
     root: Gd<Node2D>,
     shots: BTreeMap<ShotKey, Shot>,
@@ -170,10 +173,15 @@ fn round_edge(node: &mut Gd<Node2D>, edge: &mut Option<Gd<Line2D>>, size: [f32; 
 }
 
 impl ProjectileLayer {
+    /// Over the dark of the Dead Mile (`over`), or where it usually is.
+    pub fn lift(&mut self, over: Option<i32>) {
+        self.root.set_z_index(over.unwrap_or(Z));
+    }
+
     pub fn new(parent: &mut Gd<Node2D>) -> Self {
         let mut root = Node2D::new_alloc();
         root.set_name("Projectiles");
-        root.set_z_index(5);
+        root.set_z_index(Z);
         // Projectiles and their landing marks are emissive: they read in the dark.
         root.set_material(&super::lighting::unshaded_material());
         parent.add_child(&root);

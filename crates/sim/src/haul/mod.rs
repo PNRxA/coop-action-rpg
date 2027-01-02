@@ -85,7 +85,7 @@ fn by(n: usize, at: [f32; 4]) -> f32 {
 
 /// How fast she rolls by herself, and what each shoulder adds (px/s).
 pub fn rolls(n: usize) -> f32 {
-    by(n, [11.0, 8.0, 6.0, 5.0])
+    by(n, [13.0, 8.0, 6.0, 5.0])
 }
 
 pub fn pushes(n: usize, hands: usize) -> f32 {

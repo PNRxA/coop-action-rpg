@@ -1114,6 +1114,7 @@ impl Game {
                 || ui_tour::fake(|f| f.boss.is_some())
                 || s.coop.wev.running_here()
                 || s.trials.running()
+                || s.haul.here()
                 || s.coop.window_on_screen()
                 || s.lodging.captures_input()
                 // (An instrument in hand has the keys, but leaves the screen to them.)

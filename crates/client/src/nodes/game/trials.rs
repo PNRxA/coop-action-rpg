@@ -1807,6 +1807,18 @@ impl Game {
         self.trials_draw_tracker(s, Some(view));
     }
 
+    /// The tracker's bar in the colour of a warning.
+    pub(super) fn trials_tracker_warns(s: &mut Session, on: bool) {
+        let c = if on {
+            theme::bad()
+        } else {
+            theme::COL_PROGRESS
+        };
+        if s.trials.bar.get_color() != c {
+            s.trials.bar.set_color(c);
+        }
+    }
+
     pub(super) fn trials_draw_tracker(
         &mut self,
         s: &mut Session,

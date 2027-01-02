@@ -50,7 +50,7 @@ Everything goes by who is there *now*; nothing is counted out once.
 
 | Players | 1 | 2 | 4 | 8 |
 |---|---|---|---|---|
-| She rolls by herself (px/s), each pusher adds | 11, +5 | 8, +6 | 6, +6 +5 +4 | 5, +6 +5 +4 +3 |
+| She rolls by herself (px/s), each pusher adds | 13, +5 | 8, +6 | 6, +6 +5 +4 | 5, +6 +5 +4 +3 |
 | The lamp eats (a second) | 0.45 | 0.6 | 0.85 | 1.3 |
 | Winches, planks, lamps, shutters wanted | 1 | 1 to 2 | 2 | 2 to 3 |
 | Foes at once; between two waves | 2; 30 s | 3; 27 s | 5; 25 s | 8; 24 s |
@@ -58,6 +58,12 @@ Everything goes by who is there *now*; nothing is counted out once.
 
 Foes have half of their usual health and hit at 0.8 of it (one has a cart to mind as well); since a party meets more of them, each grows only for a third of it (4 to 6 players count as two, 7 to 9 as three). From four players on the hoist wants two at its winches. Winches stay where they are when one person lets go, and slip back slowly among more. Whoever comes in stands at the cart. Whoever goes
 drops what they carried where they stood. Somebody who falls costs the lamp some oil (alone 15, among eight 5) and gets up at the cart after six seconds, if no friend is quicker.
+
+## Seen, heard, eased
+
+A foe that strikes comes forward out of the dark as it winds up, with its mark and the line of its attack; shots fly over the dark. Under 25 % the oil's bar turns to the colour of a warning and a low
+tone is heard, wherever one is, again every nine seconds. The quest tracker steps aside for the journey. Of the [assist options](GAMEPLAY.md#assist-options) *Time to react* lengthens your own wick, *Hazards*
+eases what the dark takes, and for somebody alone *Foes' wind-ups* makes her oil last as much longer, as with the foes only until a second player is there.
 
 ## How it goes wrong
 
@@ -80,9 +86,8 @@ If everybody leaves, the road waits 90 seconds (a lost connection) and is given 
 - **Wire** (new messages, in commits of their own): `GameEvent::HaulState(HaulSnap)` on every change, every second and in `ZoneWelcome::haul`; `HaulAct { act, arg, pos }` (begin, push, take, drop, turn, rest, go on); `HaulNotice` to the whole world.
   Pouring, laying a plank and lighting a lamp the zone sees by where the bearer stands. The screens roll the cart on between two states.
 - Your own wick and what the dark takes are yours, as all harm to you is.
-- **Saves**: one defaulted field in the character (`haul`: today's pay, what one has been given, how often). A released game would drop it, so a
-  character that has any of it is saved as version 6, which older games refuse and leave as it is; every other one stays at 5. The title and the dye
-  are the account's; should an older game throw them out there, the character brings them back.
+- **Saves**: one defaulted field in the character (`haul`: today's pay, what one has been given, how often); the version stays 5. An older game drops the field, and with it only today's pay (so one more
+  first journey that day) and the counts. The gifts are noted where every version keeps them, the furnishings in the lodging, title and dye in the account's milestones, and come back from there.
 - **Bots**: the pilot (`--pilot`) has a strategy for the road (`logic/pilot/haul.rs`).
 
 ## Measured

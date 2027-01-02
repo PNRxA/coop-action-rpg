@@ -170,6 +170,8 @@ pub struct Run {
     pub n: usize,
     /// Test hook: everything goes so much faster.
     pub hurry: f32,
+    /// Her oil lasts so much longer: for one alone who wants more time (docs/GAMEPLAY.md, "Assist options").
+    pub lasts: f32,
 }
 
 fn near(a: V2, b: V2, x: f32, y: f32) -> bool {
@@ -224,6 +226,7 @@ impl Run {
             next_load: next.wrapping_add(1),
             n: 1,
             hurry: 1.0,
+            lasts: 1.0,
             s,
         }
     }
@@ -380,7 +383,7 @@ impl Run {
                 did.push(Did::Say);
             }
             Act::Drop => {
-                if self.sets_down(who, feet) {
+                if self.sets_down(who, road.lands(feet)) {
                     did.push(Did::Say);
                 }
             }
@@ -737,6 +740,7 @@ impl Run {
         let was = Lamp::of(self.s.oil);
         let eaten =
             eats(self.n) * self.draught(road) + held_by(self.n) * f32::from(self.s.hang.min(8));
+        let eaten = eaten / self.lasts.clamp(1.0, 2.0);
         let least = if self.s.stop < 3 { TEACHES } else { 0.0 };
         self.s.oil = (self.s.oil - eaten * dt).max(least.min(self.s.oil));
         let lamp = Lamp::of(self.s.oil);

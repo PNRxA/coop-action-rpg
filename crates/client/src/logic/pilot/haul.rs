@@ -4,7 +4,7 @@
 use coop_protocol::{HaulSnap, PlayerId};
 use coop_sim::haul::chores::{chore, on_cage};
 use coop_sim::haul::road::What;
-use coop_sim::haul::run::{Act, Stage};
+use coop_sim::haul::run::{Act, Stage, rests};
 use coop_sim::haul::{Road, carried_by};
 
 use super::{Fight, Foe, Keys, Order, View};
@@ -36,6 +36,59 @@ pub struct Memory {
     swing: f32,
     /// How long it has been at a foe on the cage; below nothing: it winds, whatever flies about.
     brawl: f32,
+    tally: Tally,
+    /// What the journey was like for us, once it is over.
+    pub report: Option<String>,
+}
+
+/// How much there was to do: stretches with nothing at all, and with only a shoulder to her (s).
+#[derive(Debug, Clone, Default)]
+struct Tally {
+    all: f32,
+    still: f32,
+    still_now: f32,
+    still_most: f32,
+    push: f32,
+    push_now: f32,
+    push_most: f32,
+    /// Her lamp at its lowest.
+    oil: Option<f32>,
+}
+
+impl Tally {
+    fn tick(&mut self, dt: f32, oil: f32, still: bool, pushes: bool) {
+        self.all += dt;
+        self.oil = Some(self.oil.map_or(oil, |o| o.min(oil)));
+        let one = |on: bool, sum: &mut f32, now: &mut f32, most: &mut f32| {
+            *now = if on { *now + dt } else { 0.0 };
+            *sum += if on { dt } else { 0.0 };
+            *most = most.max(*now);
+        };
+        one(
+            still,
+            &mut self.still,
+            &mut self.still_now,
+            &mut self.still_most,
+        );
+        one(
+            pushes,
+            &mut self.push,
+            &mut self.push_now,
+            &mut self.push_most,
+        );
+    }
+
+    fn says(&self) -> String {
+        let share = |v: f32| 100.0 * v / self.all.max(1.0);
+        format!(
+            "[haul] to do: nothing {:.0} % of the time, {:.0} s in one go; only pushed {:.0} %, {:.0} s in one go; lowest oil {:.0}",
+            share(self.still),
+            self.still_most,
+            share(self.push),
+            self.push_most,
+            self.oil.unwrap_or(0.0)
+        )
+    }
 }
 
 /// What it does in this frame: an order for its legs, or keys of its own (on the cage, which is in no map).
@@ -64,6 +117,9 @@ pub fn order(r: &RoadView, v: &View, m: &mut Memory) -> Does {
     let dt = v.dt;
     m.taps -= dt;
     m.swing -= dt;
+    if stage.over() && m.tally.all > 0.0 {
+        m.report = Some(std::mem::take(&mut m.tally).says());
+    }
     if stage.over() || stage == Stage::Waits && r.party < r.wait {
         return Does::Order(Order {
             fight: Fight::Around(NEAR),
@@ -73,6 +129,13 @@ pub fn order(r: &RoadView, v: &View, m: &mut Memory) -> Does {
     let stop = r.road.stops.get(usize::from(r.s.stop));
     let hoist = stop.is_some_and(|st| st.what == What::Hoist && r.s.lift > 3.0);
     let carries = carried_by(r.s, r.me).is_some();
+    if stage == Stage::Rolls && !rests(r.s, r.road) {
+        let threat = v.foes.iter().any(|f| at_hand(f, v));
+        let job = chore(r.s, r.road, r.me, v.feet, r.role, r.party).act;
+        let pushes = r.holds && matches!(job, Some((Act::Push, _)));
+        let still = !r.holds && !carries && !threat && job.is_none();
+        m.tally.tick(dt, r.s.oil, still, pushes && !threat);
+    }
     if hoist && let Some(c) = r.road.cage(r.s) {
         let d = v.feet - c;
         if d.x.abs() < 70.0 && d.y > -40.0 && d.y < 14.0 {

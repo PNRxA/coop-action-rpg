@@ -112,7 +112,7 @@ impl ZoneSim {
         h.down.remove(&id);
         h.notice_t = NOTICE_EVERY;
         let mut did = Vec::new();
-        h.run.left(id, feet, &mut did);
+        h.run.left(id, h.road.lands(feet), &mut did);
         self.haul_does(did);
     }
 
@@ -129,7 +129,7 @@ impl ZoneSim {
         match *ev {
             GameEvent::PlayerDowned { .. } | GameEvent::PlayerDied => {
                 if seen && h.down.insert(from) {
-                    h.run.fell(from, feet, &mut did);
+                    h.run.fell(from, h.road.lands(feet), &mut did);
                 }
             }
             GameEvent::PlayerRevived { .. } | GameEvent::PlayerRespawned => {
@@ -207,6 +207,7 @@ impl ZoneSim {
             people: &h.people,
             foes: &h.foes,
         };
+        h.run.lasts = self.windups();
         h.run.tick(dt, &now, &h.road, &mut did);
         (h.state_t, h.notice_t, h.log_t) = (h.state_t + dt, h.notice_t + dt, h.log_t + dt);
         let s = &h.run.s;
@@ -448,6 +449,57 @@ mod tests {
         let soon = sim(back(60.0), &hooks);
         assert!(!soon.stale() && soon.haul().unwrap().stage == 1);
         assert!(sim(back(200.0), &hooks).stale());
+    }
+
+    #[test]
+    fn what_is_let_go_of_in_the_air_falls_and_can_be_had_again() {
+        let hooks = Hooks::default();
+        let mut z = sim(From::Fresh, &hooks);
+        z.enters(PlayerId(1), Visitor::default());
+        let cask = z.haul.as_ref().unwrap().road.spots[0].at;
+        stands(&mut z, 1, cask);
+        act(&mut z, 1, Act::Take, 0);
+        // (One press, and both hands are free.)
+        stands(&mut z, 1, cask + V2::new(-90.0, -60.0));
+        act(&mut z, 1, Act::Drop, 0);
+        let l = z.haul().unwrap().loads[0].clone();
+        assert!(l.by.is_none() && l.at[1] > cask.y - 50.0);
+        let road = &z.haul.as_ref().unwrap().road;
+        // From everywhere over the road, its holes too.
+        for x in (0..road.zone.width * 16).step_by(8) {
+            let at = road.lands(V2::new(x as f32, 40.0));
+            let under = road.zone.cell((at.x / 16.0) as i32, (at.y / 16.0) as i32);
+            assert!(under != crate::zone::Cell::Air, "{x}: {at:?}");
+        }
+    }
+
+    #[test]
+    fn whoever_is_alone_and_wants_more_time_has_it_for_her_oil_too() {
+        let burnt = |windups: f32, n: u32| {
+            let hooks = Hooks {
+                haul_stop: Some(3),
+                ..Default::default()
+            };
+            let mut z = sim(From::Fresh, &hooks);
+            for id in 1..=n {
+                let v = Visitor {
+                    windups,
+                    ..Default::default()
+                };
+                z.enters(PlayerId(id), v);
+                let at = cart(&z);
+                stands(&mut z, id, at);
+            }
+            let was = z.haul().unwrap().oil;
+            runs(&mut z, 5.0);
+            was - z.haul().unwrap().oil
+        };
+        let (usual, eased) = (burnt(1.0, 1), burnt(1.5, 1));
+        assert!(
+            usual > 1.0 && (usual / eased - 1.5).abs() < 0.1,
+            "{usual} {eased}"
+        );
+        assert!((burnt(1.0, 2) - burnt(1.5, 2)).abs() < 0.01);
     }
 
     #[test]
