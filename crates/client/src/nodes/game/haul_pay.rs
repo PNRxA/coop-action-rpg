@@ -44,7 +44,7 @@ impl Game {
             // (What Hob says from now on.)
             self.quests_effect(
                 s,
-                &crate::logic::quests::data::Effect::Flag("mile_lit".to_owned()),
+                &crate::logic::quests::data::Effect::Flag(haul::LIT.to_owned()),
             );
         }
         self.sync_character(s);

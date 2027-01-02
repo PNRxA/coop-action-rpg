@@ -473,6 +473,8 @@ impl Game {
         }
         if h.s.lift > UP_THERE
             && let Some(c) = r.chain().filter(|c| (c.y - feet.y).abs() < 30.0)
+            // (Not for those who stand on her deck: they want the winches.)
+            && r.cage(&h.s).is_some_and(|deck| feet.y > deck.y + 14.0)
         {
             out.push(one(CHAIN, c, 60.0));
             return;
@@ -1168,7 +1170,7 @@ impl Game {
                 "A rest. Ring her bell when you are ready".to_owned()
             }
             What::Hoist if h.x >= st.x - 4.0 => {
-                let want = if n <= 2 { 1 } else { 2 };
+                let want = hl::hoist_hands(n);
                 format!("Turn the cage's winches ({want} wanted), and keep her lit")
             }
             What::Hoist if near => "The Long Hoist: fill her lamp first".to_owned(),

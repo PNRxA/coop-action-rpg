@@ -42,7 +42,7 @@ variants, in the stone and with the foes of a region the level allows. The start
 | **The Sunk Yard** | No oil by the road at all: it lies down in the yard, together, far out |
 
 **The Rest**: a wayhouse with a fire. No dark, no foes, shrine, full lamp. The cart waits for a hand on its bell.
-**The Long Hoist**: the cart goes up a shaft in a cage, by its winches, oil on the ledges it passes, foes from every side and the dark climbing after it. All the jobs at once. At the top the lamp is given to Mile's End, and the whole road lights up behind you.
+**The Long Hoist**: the cart goes up a shaft in a cage, by its winches, oil on the ledges it passes, foes from every side and the dark climbing after it. All the jobs at once. Whoever falls off climbs after it by the ledges, or goes up the chain at its foot (Up). At the top the lamp is given to Mile's End, and the whole road lights up behind you.
 
 ## Alone, with friends, with eight
 
@@ -50,12 +50,13 @@ Everything goes by who is there *now*; nothing is counted out once.
 
 | Players | 1 | 2 | 4 | 8 |
 |---|---|---|---|---|
-| She rolls by herself (px/s), each pusher adds | 13, +5 | 8, +6 | 6, +6 +5 +4 | 5, +6 +5 +4 +3 |
+| She rolls by herself (px/s), each pusher adds | 12, +5 | 8, +6 | 6, +6 +5 +4 | 5, +6 +5 +4 +3 |
 | The lamp eats (a second) | 0.45 | 0.6 | 0.85 | 1.3 |
 | Winches, planks, lamps, shutters wanted | 1 | 1 to 2 | 2 | 2 to 3 |
 | Foes at once; between two waves | 2; 30 s | 3; 26 s | 5; 22 s | 9; 18 s |
+| The hoist (px/s) with everybody at its winches | 7 | 10 | 10 | 8 |
 
-Foes' health grows by the usual rule. Winches stay where they are when one person lets go, and slip back slowly among more. Whoever comes in stands at the cart. Whoever goes
+Foes have half of their usual health and hit at 0.8 of it (one has a cart to mind as well); health grows with the party by the usual rule. From four players on the hoist wants two at its winches. Winches stay where they are when one person lets go, and slip back slowly among more. Whoever comes in stands at the cart. Whoever goes
 drops what they carried where they stood. Somebody who falls costs the lamp some oil (alone 15, among eight 5) and gets up at the cart after six seconds, if no friend is quicker.
 
 ## How it goes wrong
@@ -63,7 +64,7 @@ drops what they carried where they stood. Somebody who falls costs the lamp some
 Low lamp: less light, a slower cart, more foes. **Out**: the cart stops, and the dark drags it back, at most to the last stop it had passed, while the **cold** climbs (70 s from nothing to full). One can relights
 it, and the cold goes down again. Only a full cold ends it: the dark has the cart. Everybody is paid for the way they came, and Hob has the cart back by morning; they never say how.
 
-If everybody leaves, the road waits 90 seconds (a lost connection) and is given up then: whoever comes by its name later is taken back to Hob.
+If everybody leaves, the road waits 90 seconds (a lost connection) and is given up then: whoever comes by its name later is taken back to Hob. Roads are never written to disk: a server that stops ends the journey.
 
 ## What it pays
 
@@ -74,11 +75,12 @@ If everybody leaves, the road waits 90 seconds (a lost connection) and is given 
 
 ## How it is built
 
-- **Rules** `crates/sim/src/haul/`: `road.rs` puts a zone together from `godot/levels/road/*.zone` by its id, `haul-<seed>-<level>` (hex; the level is the opener's Combat level, at most 50), like the Trials; `run.rs`
+- **Rules** `crates/sim/src/haul/`: `road.rs` puts a zone together from the pieces in `crates/sim/data/road.txt` by its id, `haul-<seed>-<level>` (hex; the level is the opener's Combat level, at most 50), like the Trials; `run.rs`
   is the journey, a plain state machine. `zone_sim/haul.rs` runs it in the zone: cart, oil, cold, works, cans and waves are decided there.
 - **Wire** (new messages, in commits of their own): `GameEvent::HaulState(HaulSnap)` on every change, every second and in `ZoneWelcome::haul`; `HaulAct { act, arg, pos }` (begin, push, take, drop, turn, rest, go on); `HaulNotice` to the whole world.
   Pouring, laying a plank and lighting a lamp the zone sees by where the bearer stands. The screens roll the cart on between two states.
 - Your own wick and what the dark takes are yours, as all harm to you is.
-- **Saves**: one defaulted field in the character (today's pay, what one has been given, how often). Released games ignore fields they don't know and would write the save without them, so the
-  save's version goes up with it: an older game refuses the file and leaves it as it is.
+- **Saves**: one defaulted field in the character (`haul`: today's pay, what one has been given, how often). A released game would drop it, so a
+  character that has any of it is saved as version 6, which older games refuse and leave as it is; every other one stays at 5. The title and the dye
+  are the account's; should an older game throw them out there, the character brings them back.
 - **Bots**: the pilot (`--pilot`) has a strategy for the road (`logic/pilot/haul.rs`).

@@ -38,6 +38,8 @@ pub enum Gift {
 /// The title that comes with the first of them.
 pub const TITLE: &str = "lamp_carter";
 pub const DYE: &str = "lamp_oil";
+/// The flag of whoever has been to Mile's End (Hob speaks of it).
+pub const LIT: &str = "mile_lit";
 
 impl Gift {
     pub const ALL: [Gift; 3] = [Gift::Lamp, Gift::Dye, Gift::Bell];

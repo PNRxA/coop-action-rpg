@@ -90,9 +90,9 @@ pub const DEEDS: &[Deed] = &[
         "first_names",
         Story,
         "On First-Name Terms",
-        "Talk with everybody who has a name. Fifteen people do; most of them come home to Lanternrest.",
+        "Talk with everybody who has a name. Sixteen people do; most of them come home to Lanternrest.",
         Save(m::people),
-        &[s(8, &[Coins(40)]), s(15, &[Coins(120)])],
+        &[s(8, &[Coins(40)]), s(16, &[Coins(120)])],
     ),
     d(
         4,

@@ -5377,7 +5377,7 @@
     },
     {
      "id": "road",
-     "say": "A mile of road and nobody on it. First one lamp went, and I thought: next week. Then they'd all gone, and something had moved in. It isn't angry. It just leans.",
+     "say": "A mile of road and nobody on it. One lamp went, and I thought: next week. Then they'd all gone, and something had moved in. It isn't angry. It leans.",
      "goto": "road2"
     },
     {
@@ -5399,7 +5399,7 @@
     },
     {
      "id": "how",
-     "say": "One pushes. One fetches oil, or she goes out. One keeps them off her. And one runs ahead, because it's never just a road, is it. Alone you do all four, badly. She waits for you. She's good like that.",
+     "say": "One pushes. One fetches oil. One keeps them off her. One runs ahead, for it's never just a road. Alone you do all four, badly. She waits. She's good.",
      "choices": [
       {
        "say": "Let's take her out.",

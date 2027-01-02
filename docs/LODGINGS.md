@@ -86,6 +86,7 @@ when the mouse moves (the camera follows the cursor, so a resting mouse never pu
 | The challenges' shelf (glints) | 2 | the Almanac Board (90) and the Jar of Glints (70), bought with glints |
 | [Deeds](DEEDS.md) | 1 | Five Lantern Pegs, for 25 finished deeds |
 | [Old Fathom](OLD_FATHOM.md#rewards) | 2 | the Thumbprint with the first win ever, the Lost Door with a later one |
+| [The Dead Mile](LAMP_CART.md#what-it-pays) | 2 | Patience's Lamp with the first journey brought home, Patience's Bell on a later day (Up rings it) |
 | Bosses | 5 | the first victory over the Lantern Colossus, the Kilnwraith, the Soughmother, the Falselight, the Counterpoise |
 | World events | 3 | the first Lantern Vigil, Elite Hunt and Glowfall completed |
 | The Sounding | 3 | fathoms 5, 10 and 15 |

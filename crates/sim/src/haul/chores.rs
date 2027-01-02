@@ -37,6 +37,8 @@ fn nearest(s: &HaulSnap, road: &Road, kind: Load, from: V2, skip: usize) -> Opti
     let lying = lying.map(|l| of(V2::from_arr(l.at), Act::Take, LYING + u32::from(l.id)));
     let mut all: Vec<Chore> = piles.chain(lying).collect();
     all.retain(|c| (c.at.x - cart.x).abs() < 620.0);
+    // (Up there nobody goes down the shaft again for it.)
+    all.retain(|c| s.lift < 60.0 || c.at.y < cart.y + 40.0);
     all.sort_by(|a, b| far(a.at).total_cmp(&far(b.at)));
     let n = all.len();
     all.into_iter().nth(skip.min(n.saturating_sub(1)))

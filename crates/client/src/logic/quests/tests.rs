@@ -1020,6 +1020,7 @@ fn content_references_exist() {
     };
     let title = |t: &str| crate::logic::compendium::title_name(t).is_some();
     let mut flags_set: BTreeSet<String> = BTreeSet::new();
+    flags_set.insert(crate::logic::haul::LIT.to_owned());
     let steps = cat.quests.values().flat_map(|q| &q.steps);
     for e in steps
         .flat_map(|s| &s.objectives)

@@ -85,7 +85,7 @@ fn by(n: usize, at: [f32; 4]) -> f32 {
 
 /// How fast she rolls by herself, and what each shoulder adds (px/s).
 pub fn rolls(n: usize) -> f32 {
-    by(n, [13.0, 8.0, 6.0, 5.0])
+    by(n, [12.0, 8.0, 6.0, 5.0])
 }
 
 pub fn pushes(n: usize, hands: usize) -> f32 {
@@ -169,14 +169,18 @@ pub fn fall_costs(n: usize) -> f32 {
     by(n, [15.0, 12.0, 8.0, 5.0])
 }
 
+/// How many winches of the cage have to be turned for it to go up at all.
+pub fn hoist_hands(n: usize) -> usize {
+    if n <= 3 { 1 } else { 2 }
+}
+
 /// How fast the cage goes up with so many at its winches (px/s).
 pub fn hoists(n: usize, hands: usize) -> f32 {
-    let need = if n <= 2 { 1 } else { 2 };
-    if hands < need {
+    if hands < hoist_hands(n) {
         return 0.0;
     }
     let all: f32 = [8.0, 3.0, 2.0, 1.0].iter().take(hands).sum();
-    all * by(n, [1.0, 0.9, 0.7, 0.6])
+    all * by(n, [0.9, 0.9, 0.7, 0.6])
 }
 
 // ---- The lamp, the light, the dark -----------------------------------------------------------------------------------
