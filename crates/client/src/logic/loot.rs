@@ -79,6 +79,7 @@ pub fn roll_equipment(rng: &mut Rng, level: u16, min_rarity: Rarity, bonus: u32)
         affixes,
         count: 1,
         upgrades: 0,
+        chart: None,
     }
 }
 

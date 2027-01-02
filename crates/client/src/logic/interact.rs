@@ -44,6 +44,9 @@ pub enum Source {
     Afterlight,
     /// Something in a lodging (a seat, the trophy board, the mirror, a rack...).
     Lodging,
+    /// The spade of whoever has a treasure chart in hand (index 0, always where they stand), and the
+    /// caches it finds.
+    Dig,
     /// Another player (trade).
     Player,
     /// Your own companion (a petting): it is always beside you, so it only wins when nothing and
@@ -114,10 +117,12 @@ pub fn pick(feet: V2, facing: f32, cands: &[Candidate]) -> Option<Target> {
         let behind = dx * facing.signum() < -AHEAD_SLACK;
         dx.abs() + if behind { BEHIND_PENALTY } else { 0.0 }
     };
-    // Things and people of the world first, then other players, then your companion.
+    // Things and people of the world first, then a spade, other players, and your companion.
     let rank = |c: &Candidate| match c.source {
-        Source::Companion => 2,
-        Source::Player => 1,
+        Source::Companion => 3,
+        Source::Player => 2,
+        // (A spade is always in reach: everything there is to use comes first, people and pets don't.)
+        Source::Dig if c.index == 0 => 1,
         _ => 0,
     };
     let best = cands.iter().filter(|c| c.in_reach(feet)).map(rank).min();

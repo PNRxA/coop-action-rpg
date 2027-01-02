@@ -135,6 +135,7 @@ pub fn materialise(roll: &StockRoll, level: u16) -> Item {
         affixes,
         count: 1,
         upgrades: 0,
+        chart: None,
     }
 }
 

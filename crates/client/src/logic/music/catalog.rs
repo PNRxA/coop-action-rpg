@@ -155,12 +155,15 @@ pub enum Source {
     },
     /// Lies somewhere in the world (tiles).
     Found { zone: String, x: i32, y: i32 },
+    /// In one of Halfpace's caches (`logic/charts/gifts.rs`, by the tune's id).
+    Chart,
 }
 
 /// What the save says has come to this character and it doesn't have yet: instruments and sheets
 /// of quests. Given at once; returns their names.
 pub fn claim_earned(c: &mut crate::logic::character::Character) -> Vec<String> {
-    let due = |s: &Source, c: &crate::logic::character::Character| match s {
+    let due = |k: &str, s: &Source, c: &crate::logic::character::Character| match s {
+        Source::Chart => c.charts.had.contains(k),
         Source::Quest { quest, start } => {
             c.quests.is_done(quest) || *start && c.quests.is_active(quest)
         }
@@ -170,14 +173,14 @@ pub fn claim_earned(c: &mut crate::logic::character::Character) -> Vec<String> {
     for (k, src) in &sources().instruments {
         if let Some(i) = Instrument::from_key(k)
             && !c.music.has(i)
-            && due(src, c)
+            && due(k, src, c)
             && c.music.give(i)
         {
             got.push(i.name().to_owned());
         }
     }
     for (k, src) in &sources().sheets {
-        if !c.music.sheets.contains(k) && due(src, c) && c.music.give_sheet(k) {
+        if !c.music.sheets.contains(k) && due(k, src, c) && c.music.give_sheet(k) {
             let name = super::tunes::by_id(k).map_or(k.as_str(), |t| &t.name);
             got.push(format!("the sheet of {name}"));
         }
@@ -366,6 +369,9 @@ mod tests {
                     );
                 }
                 // (That it can be reached: `logic::reach`.)
+                Source::Chart => {
+                    assert!(crate::logic::charts::gifts::GIFTS.iter().any(|g| g.0 == k))
+                }
                 Source::Found { zone, x, y } => assert!(!zone.is_empty() && *x > 0 && *y > 0),
             }
         }

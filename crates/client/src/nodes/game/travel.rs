@@ -925,6 +925,7 @@ impl Game {
         self.companions_zone_entered(s);
         // This player's copies of the zone's resource nodes, and its stations.
         self.prof_enter_zone(s);
+        self.charts_enter_zone(s);
         load_marks.push(("prof", load_t0.elapsed()));
         // Entity ids restart per zone: forget recent kills, and who hit whom.
         s.combat.rewarded.clear();

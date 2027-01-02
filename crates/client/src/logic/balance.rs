@@ -351,6 +351,7 @@ impl Balance {
             ItemKind::Potion(_) => self.consumable_price(def.id, 1),
             // Movement unlocks are priced like materials (`prices.materials`).
             ItemKind::Material | ItemKind::Unlock(_) => self.material_value(def.id),
+            ItemKind::Chart => super::charts::value(def.id),
             ItemKind::Relic(_) | ItemKind::Lorestone(_) => {
                 super::kit::kit_item_value(def.id).unwrap_or(1)
             }

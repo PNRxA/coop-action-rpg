@@ -104,6 +104,10 @@ pub struct LaunchOptions {
     pub skills_shot: Option<String>,
     /// Testing: the bot policy plays every professions check (mini-game) that's started.
     pub prof_bot: bool,
+    /// Testing: a treasure chart at session start (`plain[:zone[:x:y]]`, or `scraps`).
+    pub chart_give: Option<String>,
+    /// Testing: a bot that goes where the chart in hand leads, digs and takes its share.
+    pub chart_bot: bool,
     /// Testing: the professions self-test (`solo` or `coop`, see `nodes/game/prof_test.rs`).
     pub prof_test: Option<String>,
     /// With `--prof-test=coop`: cook a feast at the camp-fire once an ally is there.
@@ -300,6 +304,8 @@ impl LaunchOptions {
                 "--kit-bot" => o.kit_bot = true,
                 "--skill-bot" => o.skill_bot = true,
                 "--prof-bot" => o.prof_bot = true,
+                "--chart-give" => o.chart_give = val,
+                "--chart-bot" => o.chart_bot = true,
                 "--monkey" => {
                     o.monkey = Some(val.and_then(|v| v.parse().ok()).unwrap_or(120.0));
                 }

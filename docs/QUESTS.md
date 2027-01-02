@@ -113,7 +113,7 @@ Ride the Breath (Tamsin, Vaulting: the high east ledge of the Chime Spires; the 
 Saves that finished Embers Home before act 4 existed start The Draught Below on load
 (`QuestSave::continue_chains`), saves that finished First Breath start The Tide Turns, saves that finished The Last Crossing start Loose Ends, and saves that finished Even Keel start Dust on the Lamps;
 returning characters who already beat the Soughmother are placed at First Breath, those who beat
-the Falselight at The Last Crossing, the Counterpoise at Even Keel, the Caretaker at Still in Use. **Side quests before act 4** (30), at least one per non-combat skill: Proof of the Hammer, Small
+the Falselight at The Last Crossing, the Counterpoise at Even Keel, the Caretaker at Still in Use. **Side quests before act 4** (31), at least one per non-combat skill: Proof of the Hammer, Small
 Repairs (Anvilwork), Odile's Ledger (Gleaning), Candle Ends (Odile: the first companion), A Place
 of Your Own (Odile: [LODGINGS.md](LODGINGS.md)), Nobody Came Back For It and Three Tunes (Odile: the
 Reed Whistle, then the Glowbars), A Smaller Bellows (Nell: the Bellowbox; instruments:
@@ -123,7 +123,7 @@ Hot Goods (Haggling), Blank Spaces, Beacon Run (Wayfaring), Shoulder to Shoulder
 (Vaulting, reach a ledge), Practice Makes Steady (tree nodes), Bottled Sparks (Emberlore), Grub
 Cull, Horns Down, Marked Foes (combat); for the professions: Rock and Root (Delving), The
 Forager's Basket (Foraging), The One That Got Away (Angling), Treasure in the Rubbish
-(Scrounging), Kitchen Duty (Hearthcraft), Something for the Cold (Stillwork) and A Feast for
+(Scrounging), Short Legs (Tamsin: the first [treasure chart](CHARTS.md)), Kitchen Duty (Hearthcraft), Something for the Cold (Stillwork) and A Feast for
 the Kindled (a camp-fire feast for the party: Hearthcraft + Kinship). Quests use existing items
 only (no quest-only item ids are allocated). Choices that matter later: Pell's cut (Haggling 5 gets
 more), Jory paid or befriended (changes his line and the later reward: coins or a dye), Fen's

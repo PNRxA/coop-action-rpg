@@ -14,10 +14,10 @@ piece, dye, pose and companion live.
 | Brows (`brows`) | 10 | hair-dyed |
 | Body features (`body`) | 10 | ears, horns, antennae, tail, dappled and stoneborn skin; horn / antenna colour is the secondary dye |
 | Skin tones | 22 | 14 human tones, 8 non-human tints |
-| Headgear | 59 | |
-| Tops | 58 | |
+| Headgear | 60 | |
+| Tops | 59 | |
 | Bottoms | 36 | |
-| Back (`cape`) | 42 | cloaks, packs, a quiver, moth wings, a lantern on a pole, geode shards, a banner... |
+| Back (`cape`) | 43 | cloaks, packs, a quiver, moth wings, a lantern on a pole, geode shards, a banner... |
 | Face accessories (`face_acc`) | 21 | glasses, masks, scarves, face paint |
 | Hip / held (`hip`) | 21 | pouches, a belt lantern, a tome, a creel, a bottle bandolier... |
 | Weapon skins | 24 (+8 base) melee, 6 (+21 for the seven tiers) ranged, 6 (+21) magic | 14 more are the looks of [named gear](NAMED_GEAR.md), one per class; themed skins per weapon class: Mossbound, Geode, and for melee Cinderforged (ranged and magic: the look of tier III) |
@@ -28,7 +28,7 @@ piece, dye, pose and companion live.
 | Title styles | 14 (+ plain) | colours of the title under your name; outfit codes hold numbers up to 15 |
 | Emotes | 15 | wave, cheer, sit, lean, dance and the group photo move the whole body |
 
-Themed **sets** (18): one per biome (Mossbound, Geode, Cinderforged), boss (Lantern Colossus,
+Themed **sets** (19): one per biome (Mossbound, Geode, Cinderforged), boss (Lantern Colossus,
 Kilnwraith), production / gathering skill (Delver, Forager, Angler, Scrounger, Hearth Cook,
 Stillworker, Anvilwright) and NPC faction (Lamplighter, Warden, Wandering Moth, Mender,
 Cartographer, Foundry Hand). Acts 4 and 5 and the endgame added Windwarden, Soughmother, Sounding,
@@ -102,6 +102,7 @@ catalogue entry has a `source`.
 | `challenge` | the challenges' glint shelf: bought with glints, `price` 90-180 (the Tallykeeper set, the Tally Lamp badge, the Glintworked title style). Three dyes (Tallowlight, Wickblue, Lampblack Rose) are sold there too: `DyeSource::Challenge` |
 | `deed` | a step of a [deed](DEEDS.md) (`deed`: `<id>/<step>`): Paper Boat, Tin Mug, Scarf for Two, Lantern-Strung Cloak, Moonless Blindfold, two badges, the Shuttered title style, the Off Duty stance; eight dyes (`DyeSource::Deed`) |
 | `giant` | [Old Fathom](OLD_FATHOM.md#rewards) gives it back (`gift`: its id in `logic/giant.rs`): the Lost Property set, the companion Ravel |
+| `chart` | [treasure charts](CHARTS.md#rewards), now and then in a cache (`gift`: its id in `logic/charts/gifts.rs`): the Halfpace set |
 
 Rule-based unlocks are claimed with the compendium sync (every second in play) and announced in a
 toast. Code: `crates/client/src/logic/cosmetic_catalog.rs` (rules, keys such as `item/top_21`,

@@ -54,6 +54,8 @@ pub struct QuestHud {
     idle: f32,
     folded: bool,
     suppressed: bool,
+    /// Something hangs in its place.
+    covered: bool,
     mode: crate::logic::prefs::TrackerMode,
     /// Colour of finished lines (Settings -> Status colours) in the list as built.
     good: Color,
@@ -127,6 +129,7 @@ impl QuestHud {
             idle: 0.0,
             folded: false,
             suppressed: false,
+            covered: false,
             mode: crate::logic::prefs::TrackerMode::Auto,
             good: theme::good(),
         }
@@ -138,6 +141,19 @@ impl QuestHud {
             self.suppressed = v;
             self.update_panel_visibility();
         }
+    }
+
+    /// The tracker makes way for what hangs in its place (a treasure chart).
+    pub fn set_covered(&mut self, v: bool) {
+        if v != self.covered {
+            self.covered = v;
+            self.update_panel_visibility();
+        }
+    }
+
+    /// Something more important owns the screen (the tracker, or what hangs in its place, is hidden).
+    pub fn is_suppressed(&self) -> bool {
+        self.suppressed
     }
 
     /// Keeps the banner under the toasts or the zone's name (their bottom edge at `toasts`).
@@ -153,6 +169,7 @@ impl QuestHud {
     fn update_panel_visibility(&mut self) {
         let on = (self.shown.is_some() || self.deed.is_some())
             && !self.suppressed
+            && !self.covered
             && self.mode != crate::logic::prefs::TrackerMode::Off;
         if on != self.panel.is_visible() {
             godot_print!("[quest-hud] tracker visible={on} (mode {:?})", self.mode);
