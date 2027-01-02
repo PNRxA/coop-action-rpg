@@ -1,6 +1,8 @@
 //! Physics for loot lying in the world: pops out of a kill/chest, bounces on the level, then
 //! gets pulled toward the player (magnet) and collected on touch. Engine-free.
 
+use coop_protocol::Rarity;
+
 use super::balance::percent;
 use super::character::Character;
 use super::econ;
@@ -165,6 +167,13 @@ pub struct Brought {
     pub kinds: Vec<DefId>,
     /// How many materials (they teach Gleaning, as when picked up).
     pub materials: u32,
+    /// The rare finds: friends hear of each, as of one that is picked up.
+    pub finds: Vec<(Rarity, String)>,
+}
+
+/// Whether friends are told of a find.
+pub fn worth_telling(rarity: Rarity) -> bool {
+    rarity >= Rarity::Rare
 }
 
 impl Brought {
@@ -191,11 +200,13 @@ pub fn bring_along(c: &mut Character, left: Vec<Drop>, coin_pct: u32) -> Brought
             Drop::Coins(n) => b.coins = b.coins.saturating_add(percent(n, coin_pct)),
             Drop::Item(it) => {
                 let (def, n) = (it.def, u32::from(it.count));
+                let find = worth_telling(it.rarity).then(|| (it.rarity, it.display_name()));
                 let material = it.def().is_some_and(|d| d.kind == ItemKind::Material);
                 // (An error: nothing this version knows.)
                 if c.add_item(it).is_ok() {
                     b.items += n;
                     b.kinds.push(def);
+                    b.finds.extend(find);
                     b.materials += if material { n } else { 0 };
                 }
             }
@@ -209,6 +220,21 @@ pub fn bring_along(c: &mut Character, left: Vec<Drop>, coin_pct: u32) -> Brought
 mod tests {
     use super::*;
     use crate::logic::items::{CRAWLER_SHELL, Item, RED_TONIC};
+
+    #[test]
+    fn friends_hear_of_each_rare_find_that_came_along() {
+        let gear = |rarity| {
+            let mut it = Item::new(112, 1);
+            it.rarity = rarity;
+            it
+        };
+        let (rare, epic) = (gear(Rarity::Rare), gear(Rarity::Epic));
+        let names = [rare.display_name(), epic.display_name()];
+        let left = [gear(Rarity::Common), rare, gear(Rarity::Uncommon), epic];
+        let b = bring_along(&mut Character::new("Ash"), left.map(Drop::Item).into(), 100);
+        let told: Vec<_> = b.finds.iter().map(|(_, n)| n.clone()).collect();
+        assert_eq!((b.items, told), (4, names.to_vec()));
+    }
 
     #[test]
     fn what_was_left_comes_along_in_one_line() {
@@ -226,6 +252,7 @@ mod tests {
         assert_eq!(c.coins, coins + 18, "a relic's share, too");
         assert_eq!((b.items, b.materials), (3, 2));
         assert_eq!(b.kinds, [RED_TONIC, CRAWLER_SHELL]);
+        assert_eq!(b.finds, [], "nothing to tell friends about");
         let said = b.text().unwrap();
         assert!(said.starts_with("Brought along: 3 items, "), "{said}");
         let one = Brought {
