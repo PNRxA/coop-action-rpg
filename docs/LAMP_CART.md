@@ -56,7 +56,7 @@ Everything goes by who is there *now*; nothing is counted out once.
 | Foes at once; between two waves | 2; 30 s | 3; 27 s | 5; 25 s | 8; 24 s |
 | The hoist (px/s) with everybody at its winches | 7 | 10 | 10 | 8 |
 
-Foes have half of their usual health and hit at 0.8 of it (one has a cart to mind as well); since a party meets more of them, each grows only for a third of it (4 to 6 players count as two, 7 to 9 as three). From four players on the hoist wants two at its winches. Winches stay where they are when one person lets go, and slip back slowly among more. Whoever comes in stands at the cart. Whoever goes
+Foes have half of their usual health and hit at 0.8 of it (one has a cart to mind as well); since a party meets more of them, each grows only for a third of it (4 to 6 players count as two, 7 to 9 as three). From four players on the hoist wants two at its winches. Nobody's absence costs a journey: whoever has done nothing for 20 seconds (no step, no blow, no hand on anything) is no hand, and winches, planks, lamps and shutters don't count on them; and when the cage has hung for 20 seconds with one person at it, one is enough, at 4 px/s (the tracker says that one more is missing until then). Winches stay where they are when one person lets go, and slip back slowly among more. Whoever comes in stands at the cart. Whoever goes
 drops what they carried where they stood. Somebody who falls costs the lamp some oil (alone 15, among eight 5) and gets up at the cart after six seconds, if no friend is quicker.
 
 ## Seen, heard, eased

@@ -145,6 +145,7 @@ impl ZoneSim {
                     h.run.act(one, act, arg, &h.road, &mut did);
                 }
             }
+            GameEvent::Hit(_) => h.run.stirs(from),
             _ => {}
         }
         self.haul_does(did);

@@ -511,7 +511,7 @@ impl HaulView {
                 1.0
             } else {
                 // (As far as the winches that are wanted have brought it.)
-                let want = haul::wanted(s.party.into()).min(2).min(all.len().max(1));
+                let want = haul::wanted(s.hands.into()).min(2).min(all.len().max(1));
                 (all.iter().sum::<f32>() / want as f32).min(0.96)
             };
             let base = V2::new(st.over, road.height(st.x));
@@ -551,7 +551,7 @@ impl HaulView {
             let (lit, all) = road.lamps_of(st.piece).fold((0, 0), |(l, n), k| {
                 (l + usize::from(s.lamps & 1 << k != 0), n + 1)
             });
-            let want = haul::wanted(s.party.into()).min(all).max(1);
+            let want = haul::wanted(s.hands.into()).min(all).max(1);
             let k = if passed(*i) {
                 1.0
             } else {

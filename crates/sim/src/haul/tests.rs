@@ -103,7 +103,21 @@ struct Party {
     at: Vec<(V2, f32)>,
 }
 
-fn play(seed: u32, n: usize, mut party: Party, secs: f32) -> (Run, Road, f32) {
+fn play(seed: u32, n: usize, party: Party, secs: f32) -> (Run, Road, f32) {
+    play_with(seed, n, party, secs, Others::Work)
+}
+
+/// What everybody but the first does.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Others {
+    Work,
+    /// Along with her, and no hand on anything.
+    Follow,
+    /// They stand where they came in.
+    Away,
+}
+
+fn play_with(seed: u32, n: usize, mut party: Party, secs: f32, others: Others) -> (Run, Road, f32) {
     let road = Road::build(&id(seed));
     let mut run = Run::new(&road, seed);
     let mut foes: Vec<(V2, f32)> = Vec::new();
@@ -125,7 +139,8 @@ fn play(seed: u32, n: usize, mut party: Party, secs: f32) -> (Run, Road, f32) {
             let Chore { at: want, act } = chore(&run.s, &road, who, h.0, i, n);
             let far = (want - h.0).length();
             // (A hundred px a second, as the crow flies; climbing takes longer.)
-            let step = 75.0 * DT;
+            let away = i > 0 && others == Others::Away;
+            let step = if away { 0.0 } else { 75.0 * DT };
             h.0 = if far <= step {
                 want
             } else {
@@ -137,7 +152,7 @@ fn play(seed: u32, n: usize, mut party: Party, secs: f32) -> (Run, Road, f32) {
                 stands: true,
             };
             ones.push(one);
-            if let Some((a, arg)) = act
+            if let Some((a, arg)) = act.filter(|_| i == 0 || others == Others::Work)
                 && far < 20.0
                 && (t * 2.0).fract() < DT * 2.0
             {
@@ -416,4 +431,23 @@ fn oil_brought_before_she_rolls_counts() {
         run.tick(DT, &now, &road, &mut did);
     }
     assert_eq!(run.stop(&road).map(|s| s.what), Some(What::Gate));
+}
+
+/// Nobody's absence costs a journey: one who works brings her home, whether the others only follow or aren't at their keys at all.
+#[test]
+fn one_who_works_is_enough_in_any_company() {
+    for n in [2, 3, 4, 5, 8, 16] {
+        for others in [Others::Follow, Others::Away] {
+            for seed in [3, 77, 1234, 99_991] {
+                let p = Party { n, at: Vec::new() };
+                let (run, road, t) = play_with(seed, n, p, 1800.0, others);
+                let st = run.stop(&road).map(|s| s.what);
+                assert_eq!(
+                    run.stage(),
+                    Stage::There,
+                    "{n}, {others:?}, {seed}: at {st:?}"
+                );
+            }
+        }
+    }
 }

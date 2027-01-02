@@ -164,6 +164,10 @@ pub struct Run {
     hall_t: f32,
     /// The hall's foes are there.
     hall: bool,
+    /// Where each was when they last did something, and how long ago that is (s).
+    busy: Vec<(PlayerId, V2, f32)>,
+    /// How long the cage has hung with one person at it (s).
+    hung_t: f32,
     dice: u32,
     next_load: u8,
     /// Numbers of the last step, for whoever asks.
@@ -222,6 +226,8 @@ impl Run {
             out_t: 0.0,
             hall_t: 0.0,
             hall: false,
+            busy: Vec::new(),
+            hung_t: 0.0,
             dice: mix(seed ^ 0x0dd5_eed5),
             next_load: next.wrapping_add(1),
             n: 1,
@@ -304,6 +310,7 @@ impl Run {
         if !one.stands || self.stage().over() {
             return;
         }
+        self.stirs(who);
         let feet = one.feet;
         let hands_full = carried_by(&self.s, who).is_some();
         let again = |h: &mut Vec<(PlayerId, f32)>| {
@@ -418,6 +425,38 @@ impl Run {
         }
     }
 
+    /// They do something: a hand on a thing, a blow.
+    pub fn stirs(&mut self, who: PlayerId) {
+        if let Some(b) = self.busy.iter_mut().find(|b| b.0 == who) {
+            b.2 = 0.0;
+        }
+    }
+
+    /// How many have a hand in it: nothing waits for somebody who is away.
+    fn hands_on(&self) -> usize {
+        usize::from(self.s.hands).max(1)
+    }
+
+    /// Who walks about, and who has stood there for long. (Up and down one may be carried, by the cage.)
+    fn stirred(&mut self, dt: f32, now: &Now) {
+        self.busy.retain(|b| now.people.iter().any(|p| p.id == b.0));
+        for p in now.people {
+            match self.busy.iter_mut().find(|b| b.0 == p.id) {
+                Some(b) if (b.1.x - p.feet.x).abs() > 8.0 => (b.1, b.2) = (p.feet, 0.0),
+                Some(b) => b.2 += dt,
+                None => self.busy.push((p.id, p.feet, 0.0)),
+            }
+        }
+        let hands = self.busy.iter().filter(|b| b.2 < AWAY).count();
+        self.s.hands = hands.clamp(1, 255) as u8;
+        let wants = if self.hung_t >= HANGS {
+            1
+        } else {
+            hoist_hands(self.hands_on())
+        };
+        self.s.wants = wants as u8;
+    }
+
     // ---- The step -------------------------------------------------------------------------------------------------
 
     /// The next stop is done with.
@@ -442,6 +481,7 @@ impl Run {
         let early = s.what == What::Push && self.pours(road);
         self.s.count = if early { self.s.count } else { 0 };
         (self.hall, self.hall_t) = (false, 0.0);
+        self.hung_t = 0.0;
         did.extend([Did::Say, Did::Tell]);
     }
 
@@ -451,6 +491,7 @@ impl Run {
         if self.stage().over() {
             return;
         }
+        self.stirred(dt, now);
         let dt = dt * self.hurry;
         self.hands(dt, now, road, did);
         self.carried(now, road, did);
@@ -653,12 +694,12 @@ impl Run {
                 let all = road.works_of(stop.piece).count();
                 let home = road.works_of(stop.piece);
                 let home = home.filter(|i| self.works[*i] >= 100.0).count();
-                home >= wanted(self.n).min(2).min(all)
+                home >= wanted(self.hands_on()).min(2).min(all)
             }
-            What::Planks => usize::from(self.s.count) >= planks_wanted(self.n),
+            What::Planks => usize::from(self.s.count) >= planks_wanted(self.hands_on()),
             What::Lamps => {
                 let (lit, all) = self.lamps(road, stop.piece);
-                lit >= wanted(self.n).min(all)
+                lit >= wanted(self.hands_on()).min(all)
             }
             What::Hall if here => {
                 if !self.hall {
@@ -677,7 +718,11 @@ impl Run {
             What::Hoist if here => {
                 let hands = self.cage_hands(road);
                 let was = self.s.lift;
-                self.s.lift = (was + dt * hoists(self.n, hands)).min(road.rise);
+                if hands == 1 && self.s.wants > 1 {
+                    self.hung_t += dt;
+                }
+                self.s.lift =
+                    (was + dt * hoists(self.hands_on(), hands, self.s.wants.into())).min(road.rise);
                 if hands == 0 && self.n > 1 {
                     self.s.lift = (was - dt * 2.0).max(0.0);
                 }
@@ -734,7 +779,7 @@ impl Run {
             return 1.0;
         };
         let all = road.works_of(s.piece).count();
-        let want = wanted(self.n).min(all).max(1);
+        let want = wanted(self.hands_on()).min(all).max(1);
         let shut = road.works_of(s.piece).filter(|i| self.works[*i] > 0.0);
         let open = 1.0 - (shut.count().min(want)) as f32 / want as f32;
         1.0 + (DRAUGHT - 1.0) * open
@@ -923,6 +968,7 @@ impl Run {
         self.s.cold = 0.0;
         self.s.lift = 0.0;
         (self.hall, self.hall_t, self.wave_t) = (false, 0.0, 12.0);
+        self.hung_t = 0.0;
         let before = |k: usize| road.stops[k].x + 2.0;
         let piece = road.pieces[road.stops[i].piece].x0 + 24.0;
         self.s.x = if i == 0 {

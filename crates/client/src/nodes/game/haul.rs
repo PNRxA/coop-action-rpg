@@ -1060,7 +1060,6 @@ impl Game {
 
     /// Between two states: she rolls on, the clocks run.
     fn haul_runs(&mut self, s: &mut Session, r: &Road, dt: f32) {
-        let here = s.remotes.len() + 1;
         let h = &mut s.haul;
         if h.stage() != Stage::Rolls {
             return;
@@ -1079,7 +1078,9 @@ impl Game {
                     (r.works.get(usize::from(t.1))).is_some_and(|w| w.kind == WorkKind::Cage)
                 })
                 .count();
-            h.s.lift = (h.s.lift + hl::hoists(here, hands) * dt).min(r.rise);
+            h.s.lift = (h.s.lift
+                + hl::hoists(h.s.hands.max(1).into(), hands, h.s.wants.into()) * dt)
+                .min(r.rise);
         }
     }
 
@@ -1302,6 +1303,7 @@ impl Game {
     /// What the cart wants next.
     fn haul_todo(s: &Session, r: &Road, stop: Option<&hl::road::Stop>, n: usize) -> String {
         let h = &s.haul.s;
+        let hands = usize::from(h.hands.max(1));
         if Lamp::of(h.oil) <= Lamp::Low {
             return "Bring oil: the casks have a small light".to_owned();
         }
@@ -1310,7 +1312,7 @@ impl Game {
         }
         if let Some(sp) = r.span(h.x, SpanKind::Draught) {
             let works = r.works_of(sp.piece).collect::<Vec<_>>();
-            let want = hl::wanted(n).min(works.len());
+            let want = hl::wanted(hands).min(works.len());
             let shut = works.iter().filter(|w| h.works[**w] > 0).count();
             if shut < want {
                 return format!("The wind drinks her oil: shutters to, {shut}/{want}");
@@ -1330,18 +1332,18 @@ impl Game {
             What::Pour => "Take the oil from the cask up there, and bring it to her".to_owned(),
             What::Gate if near => {
                 let all = r.works_of(st.piece).count();
-                let want = hl::wanted(n).min(2).min(all);
+                let want = hl::wanted(hands).min(2).min(all);
                 let home = done(&mut r.works_of(st.piece));
                 format!("The grille is too low for the lamp: winches {home}/{want}")
             }
             What::Planks if near => format!(
                 "A hole in the road: planks {}/{}",
                 h.count,
-                hl::planks_wanted(n)
+                hl::planks_wanted(hands)
             ),
             What::Lamps if near => {
                 let lit = r.lamps_of(st.piece).filter(|i| h.lamps & 1 << i != 0);
-                let want = hl::wanted(n).min(r.lamps_of(st.piece).count());
+                let want = hl::wanted(hands).min(r.lamps_of(st.piece).count());
                 format!("A door of dark: light the lamps, {}/{want}", lit.count())
             }
             What::Hall if h.x >= st.x - 4.0 => {
@@ -1351,8 +1353,13 @@ impl Game {
                 "A rest. Ring her bell when you are ready".to_owned()
             }
             What::Hoist if h.x >= st.x - 4.0 => {
-                let want = hl::hoist_hands(n);
-                format!("Turn the cage's winches ({want} wanted), and keep her lit")
+                let want = usize::from(h.wants.max(1));
+                let on = h.turn.len();
+                if on > 0 && on < want {
+                    "One more at the other winch: the cage is too heavy for one".to_owned()
+                } else {
+                    format!("Turn the cage's winches ({want} wanted), and keep her lit")
+                }
             }
             What::Hoist if near && h.oil < 85.0 => "The Long Hoist: fill her lamp first".to_owned(),
             What::End if near => "Nearly there".to_owned(),
