@@ -298,14 +298,27 @@ an integrated GPU, at 1x and fullscreen:
 - **Texture memory** (exact here): 11-23 MB in normal scenes; every distinct look on screen
   adds 1.2 MB (sheet; 1.8 MB since the 11 ranged rows) + as much again if it glows, so 30 distinct players add ~90 MB (101 MB total);
   at most 40 looks are cached.
-- **What the foes' sheets hold**: the client keeps every sheet it has shown until it exits. Uncompressed, all of
-  them (bodies, effects, glow maps, every boss) are 342 MB (271 before the Eaves; the Caretaker alone is 44), so that is the most a long session through every region
-  can gather. It was 470 MB while the glow maps were as large as the bodies; cut to what is lit
-  (`tools/artgen/glow.py`) they are 34 MB instead of 233 (35 with the Eaves). Texture memory in a fight, before and after: Breathing
-  Hall 43.5 -> 35.8 MB, Bell Deeps 50.5 -> 39.6, the Long Plumb 50.2 -> 39.3; memory after the tour of the zones
-  (`zone-hop`) 494 -> 388 MB; draw calls, frame and loading times the same. Letting go of sheets after a zone change
-  isn't worth its trouble below about 300 MB. With the Eaves the sum is past that, though nobody sees all seven
-  regions in a row often: letting go of the sheets of a region one has left is the next thing to do here.
+- **What the foes' sheets hold**: uncompressed, all of them (bodies, effects, glow maps, every boss) are 342 MB (271
+  before the Eaves; the Caretaker alone is 44). It would be 200 more with glow maps as large as the bodies; they are cut
+  to what is lit (`tools/artgen/glow.py`). The client kept every sheet it had shown until it exited. It now lets go of
+  some (`logic/sheet_budget.rs`, `nodes/sheet_sprite.rs`): as it comes into a zone, while the screen is still dark, those
+  asked for the longest ago go until **150 MB** are left. Never one that something still shows (textures count who holds
+  them: a foe, its remains, a page of the Bestiary), and none that the zone or one next to it needs. Who stays within
+  two or three regions never gets that far. Measured on a tour of all 47 zones and back to the hub, twice, 4 s and a
+  fight in each (release build, software GL):
+
+  | limit | sheets kept, most / at the end | texture memory, most / at the end | RSS at the end | zone entry p50 / worst, second round |
+  |---|---|---|---|---|
+  | none | 229 / 229 MB | 380 / 380 MB | 836 MB | 26 / 48 ms |
+  | 150 MB | 163 / 149 MB | 292 / 277 MB | 735 MB (shorter stays, 0.5 s) | 32 / 86-98 ms (the Caretaker's hall) |
+  | 100 MB | 124 / 99 MB | 240 / 211 MB | - | - |
+
+  A sheet that comes back costs what it cost the first time, so no entry is slower than the first one was (33 / 92 ms),
+  and all of it lies in the dark of the fade. Headless, where no software GL hides it, the two are the same: frames p99
+  6.5 and 6.6 ms, longest 126 and 125-134 ms, zone entry p50 25 and 27 ms, longest 71-74 ms. Letting go itself takes 1 to 7 ms.
+  `--perf-soak=SECS` prints `sheets_mb` and `sheets_shown_mb`; `--sheet-budget=MB` sets another limit (0: nothing stays
+  that isn't shown or near).
+  Texture memory in a fight: Breathing Hall 35.8 MB, Bell Deeps 39.6, the Long Plumb 39.3.
 - **Overdraw**: ambient particles (`CpuParticles2D`, 1-2 emitters per biome), the parallax
   backdrop and light halos are additive full-screen-ish layers; worth a look on fill-rate
   limited GPUs.

@@ -156,8 +156,8 @@ is for (what it does in Nan's stairwell from then on), how far the shutter stays
   and rewards; select a quest to track it.
 - World map (M): a gold diamond on every zone an active objective points at, with a legend, the followed quest first
   (`logic/quests/places.rs`): zones to enter, the people to talk to where they stand in this character's story, and foes where
-  they live. Ordinary foes only for the followed quest, in the zones the character has been to (or the first of them); the talk
-  that ends a step only once the rest of it is done. Gathering and crafting have no mark.
+  they live. Ordinary foes, and things to gather or land (`item`), only for the followed quest, in the zones the character has been
+  to (or the first of them); the talk that ends a step only once the rest of it is done. Crafting, and gathering of any kind, have no mark.
 
 ## Onboarding
 

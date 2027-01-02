@@ -5504,7 +5504,8 @@ stage_host-online() {
   N="--bot --stay --fight --zone=rootwound --route= --hit-mul=3 --respawn=12"
   friend Ada --host-online --host-code-file="$D/code2" $N; A=$FRIEND_PID
   friend Bryn --join-code-file="$D/code2" $N; B=$FRIEND_PID
-  wait_log "$D/Bryn.log" "\[combat\] kill e=.* n=3" 400 || fail "no fight in the friend's world"
+  # (Not one foe three times: the bot may stand under one on a ledge while the other does the killing.)
+  wait_log "$D/Bryn.log" "\[combat\] hit e=.* by=#2:" 400 && wait_count "$D/Bryn.log" "\[combat\] kill e=" 4 400 || fail "no fight in the friend's world"
   wait_log "$D/Ada.log" "\[combat\] kill e=" || fail "the host did not see it"
   stop_client "$B"; stop_client "$A"
   grep -qF "world=$W" "$D/Ada.log" && grep -qF "world=$W" "$D/Bryn.log" || fail "not the same world as before"

@@ -88,9 +88,35 @@ pub(super) struct Watch {
     /// The last word of any foe, and the longest we waited for one (s).
     heard: Option<f64>,
     gap: f64,
-    /// Where the living of `zone` stood a frame ago.
+    /// Where the living of `zone` stand on the picture that is being made, and stood on the one before.
     zone: String,
     feet: BTreeMap<u32, V2>,
+    before: BTreeMap<u32, V2>,
+    /// Which picture that is, its last tick's time, and that of the one before.
+    picture: u64,
+    at: f64,
+    before_at: f64,
+    /// The ticks of this picture (s).
+    ticks: f32,
+}
+
+/// A tick of the game, for [`Watch`].
+#[derive(Clone, Copy)]
+struct Tick {
+    /// By the clock on the wall (s): foes the server tells us of are placed by it.
+    now: f64,
+    dt: f32,
+    /// The picture it is for. After a stall several ticks at once go into one.
+    picture: u64,
+}
+
+/// A foe was set down somewhere else.
+#[derive(Debug, PartialEq)]
+struct Jump {
+    id: u32,
+    /// How far (px), and in what time (s).
+    far: f32,
+    secs: f32,
 }
 
 /// Nothing alive runs or is thrown this fast (px/s): it was set down somewhere else.
@@ -102,33 +128,45 @@ impl Watch {
         self.heard = Some(now);
     }
 
-    /// A frame later the living stand at `feet` (`None`: nobody has told us yet). Who jumped, and how far
-    /// (px). What happens out of `sight` is no jump: the server doesn't tell us of foes far away, so they
-    /// stand where they last were until we come near.
-    fn frame(
+    /// A tick later the living stand at `feet` (`None`: nobody has told us yet). Who jumped from one picture
+    /// to the next, once the next is done. A tick is always as long as any other, also when we stood still for
+    /// a quarter of a second before it: what counts is how much time really went by. What happens out of
+    /// `sight` is no jump: the server doesn't tell us of foes far away, so they stand where they last were
+    /// until we come near.
+    fn tick(
         &mut self,
         zone: &str,
         feet: Option<BTreeMap<u32, V2>>,
         sight: Rect,
-        dt: f32,
-    ) -> Vec<(u32, f32)> {
+        t: Tick,
+    ) -> Vec<Jump> {
         if self.zone != zone {
             *self = Self {
                 zone: zone.to_owned(),
                 ..Self::default()
             };
         }
-        let was = std::mem::replace(&mut self.feet, feet.unwrap_or_default());
         let mut jumps = Vec::new();
-        for (id, to) in &self.feet {
-            let Some(from) = was.get(id) else {
-                continue;
-            };
-            let far = (*to - *from).length();
-            if far > JUMP * dt + 8.0 && (sight.contains(*from) || sight.contains(*to)) {
-                jumps.push((*id, far));
+        if self.picture != t.picture {
+            // (Without a screen the game may run faster than the clock.)
+            let secs = ((self.at - self.before_at) as f32).max(self.ticks);
+            for (id, to) in &self.feet {
+                let Some(from) = self.before.get(id) else {
+                    continue;
+                };
+                let (id, far) = (*id, (*to - *from).length());
+                if far > JUMP * secs + 8.0 && (sight.contains(*from) || sight.contains(*to)) {
+                    jumps.push(Jump { id, far, secs });
+                }
             }
+            self.before = std::mem::take(&mut self.feet);
+            (self.before_at, self.picture, self.ticks) = (self.at, t.picture, 0.0);
         }
+        self.feet = feet.unwrap_or_default();
+        // (One that is gone for a tick is another one when it comes again.)
+        self.before.retain(|id, _| self.feet.contains_key(id));
+        self.at = t.now;
+        self.ticks += t.dt;
         jumps
     }
 
@@ -191,7 +229,7 @@ impl Local {
     }
 }
 
-/// `--interp-log`, every frame: each jump of a foe is logged.
+/// `--interp-log`, every tick: each jump of a foe is logged.
 pub(super) fn watch_foes(s: &mut Session, dt: f32) {
     let feet = (!s.zone.awaiting_welcome).then(|| {
         let alive = s.enemies.iter().filter(|(_, e)| e.bind().stands());
@@ -199,9 +237,13 @@ pub(super) fn watch_foes(s: &mut Session, dt: f32) {
     });
     let (me, size) = (s.player.bind().feet(), s.level.pixel_size());
     let sight = view_rect(me, size, &s.combat.tuning.camera);
-    let jumps = s.local.watch.frame(&s.zone.zone_id, feet, sight, dt);
-    for (id, far) in jumps {
-        godot_print!("[foes] e={id} jumped {far:.0} px in {dt:.3} s");
+    let tick = Tick {
+        now: crate::nodes::now_secs(),
+        dt,
+        picture: godot::classes::Engine::singleton().get_process_frames(),
+    };
+    for Jump { id, far, secs } in s.local.watch.tick(&s.zone.zone_id, feet, sight, tick) {
+        godot_print!("[foes] e={id} jumped {far:.0} px in {secs:.3} s");
     }
 }
 
@@ -739,19 +781,108 @@ mod tests {
     fn a_foe_that_jumps_in_sight_is_noticed() {
         let mut w = Watch::default();
         let sight = Rect::new(0.0, 0.0, 640.0, 360.0);
-        let mut at = |zone: &str, x: Option<f32>| {
+        let mut n = 0;
+        let mut tick = |zone: &str, x: Option<f32>| {
+            n += 1;
             let feet = x.map(|x| [(3, V2::new(x, 100.0))].into());
-            w.frame(zone, feet, sight, 1.0 / 60.0)
+            let t = Tick {
+                now: f64::from(n) / 60.0,
+                dt: 1.0 / 60.0,
+                picture: n as u64,
+            };
+            w.tick(zone, feet, sight, t)
         };
-        assert!(at("a", Some(100.0)).is_empty() && at("a", Some(130.0)).is_empty());
-        assert_eq!(at("a", Some(170.0)), [(3, 40.0)]);
+        // (It is said with the next picture.)
+        let mut at = |zone: &str, x: f32| (tick(zone, Some(x)).len(), tick(zone, Some(x)));
+        assert_eq!(at("a", 100.0), (0, vec![]));
+        assert_eq!(at("a", 130.0), (0, vec![]));
+        let (_, jumps) = at("a", 170.0);
+        assert_eq!((jumps.len(), jumps[0].id, jumps[0].far), (1, 3, 40.0));
         // Into sight, and out of it; not beyond.
-        assert_eq!(at("a", Some(700.0)).len(), 1);
-        assert!(at("a", Some(900.0)).is_empty());
-        assert_eq!(at("a", Some(600.0)).len(), 1);
+        assert_eq!(at("a", 700.0).1.len(), 1);
+        assert!(at("a", 900.0).1.is_empty());
+        assert_eq!(at("a", 600.0).1.len(), 1);
         // Another zone's, or not told yet where it is.
-        assert!(at("b", Some(100.0)).is_empty() && at("b", None).is_empty());
-        assert!(at("b", Some(300.0)).is_empty());
+        assert_eq!(at("b", 100.0), (0, vec![]));
+        assert!(tick("b", None).is_empty());
+        assert!((0..3).all(|_| tick("b", Some(300.0)).is_empty()));
+    }
+
+    /// A foe that runs at 230 px/s, told of 15 times a second, on a screen that stands still for a quarter of a
+    /// second: the ticks it missed are made up for at once. `held`: a blow holds it just then. `hop`: it is set
+    /// down so far away (px) a second later. What the watch says.
+    fn stalls(held: bool, hop: f32) -> Vec<Jump> {
+        use crate::logic::interp::InterpBuffer;
+        const TICK: f64 = 1.0 / 60.0;
+        let (mut w, mut b) = (Watch::default(), InterpBuffer::steady());
+        let sight = Rect::new(0.0, 0.0, 2000.0, 360.0);
+        let at = |t: f64| V2::new((230.0 * t) as f32 + if t < 2.0 { 0.0 } else { hop }, 100.0);
+        let (mut told, mut jumps, mut shown) = (0, Vec::new(), at(0.0));
+        for n in 0..180 {
+            // (Fifteen ticks are due at the end of it: eight go into a picture at most.)
+            let due = f64::from(n) * TICK;
+            let (now, picture) = match n {
+                60..68 => (1.25 + f64::from(n - 60) * 0.001, 60),
+                68..75 => (1.26 + f64::from(n - 68) * 0.001, 61),
+                75 => (1.2665, 75),
+                _ => (due, n as u64),
+            };
+            while f64::from(told) / 15.0 <= now {
+                let t = f64::from(told) / 15.0;
+                if hop > 0.0 && (2.0..2.0 + 1.0 / 15.0).contains(&t) {
+                    b.reset(now, at(t));
+                } else {
+                    b.push(now, at(t), V2::new(230.0, 0.0));
+                }
+                told += 1;
+            }
+            if held && (60..63).contains(&n) {
+                b.pause(TICK);
+            } else {
+                shown = b.sample(now).unwrap();
+            }
+            let t = Tick {
+                now,
+                dt: TICK as f32,
+                picture,
+            };
+            jumps.extend(w.tick("a", Some([(2, shown)].into()), sight, t));
+        }
+        jumps
+    }
+
+    #[test]
+    fn a_screen_that_stood_still_makes_no_jump_of_a_run() {
+        assert_eq!(stalls(false, 0.0), []);
+        assert_eq!(stalls(true, 0.0), []);
+        // One that is set down somewhere else is still noticed, stall or not.
+        let jumps = stalls(false, 48.0);
+        assert_eq!(jumps.len(), 1, "{jumps:?}");
+        assert!(jumps[0].far > 48.0 && jumps[0].secs < 0.03, "{jumps:?}");
+    }
+
+    #[test]
+    fn a_stall_hides_no_jump_after_it() {
+        let sight = Rect::new(0.0, 0.0, 640.0, 360.0);
+        // (Eight ticks made up for in one picture, and then it goes on as ever.)
+        let times = [0.0, 0.017, 0.267, 0.284, 0.301, 0.317];
+        for (at, seen) in [(2, 0), (3, 1), (4, 1)] {
+            let mut w = Watch::default();
+            let mut jumps = 0;
+            for (i, now) in times.into_iter().enumerate() {
+                let x = if i >= at { 148.0 } else { 100.0 };
+                for k in 0..if i == 2 { 8 } else { 1 } {
+                    let t = Tick {
+                        now: now + f64::from(k) * 0.001,
+                        dt: 1.0 / 60.0,
+                        picture: i as u64,
+                    };
+                    let feet = Some([(2, V2::new(x, 100.0))].into());
+                    jumps += w.tick("a", feet, sight, t).len();
+                }
+            }
+            assert_eq!(jumps, seen, "48 px on picture {at}");
+        }
     }
 
     #[test]

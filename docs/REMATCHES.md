@@ -58,18 +58,20 @@ move going over into the next without the usual pause.
 
 ## Measured
 
-The pilot of [GAMEPLAY.md](GAMEPLAY.md#bosses-measured) as the typical character of the arena's level, alone, 10 minutes of game time:
+The pilot of [GAMEPLAY.md](GAMEPLAY.md#bosses-measured) as the typical character of the arena's level, alone, 10 minutes of game time, 8 runs:
 `LIT=1 BOSSES=<boss> RUNS=8 SECS=600 scripts/boss_measure.sh`. A run ends with the first win; aimed for is a win in about half of the tries.
 
-| Boss (level) | Runs won | Tries won | Winning fight |
-| --- | --- | --- | --- |
-| Afterlit Colossus (30) | 7 of 8 | 7 of 19 | 3:04-3:34 |
-| Afterlit Kilnwraith (42) | 7 of 8 | 7 of 14 | 3:16-3:36 |
-| Afterlit Soughmother (50) | 7 of 8 | 7 of 13 | 3:06-4:26 |
-| Afterlit Falselight (58) | 7 of 8 | 7 of 12 | 4:02-4:50 |
-| Afterlit Counterpoise (66) | 6 of 8 | 6 of 11 | 5:04-5:45 |
+| Boss (level) | Each piece an affix of its own (`GEAR=mixed`): runs won, tries won | Winning fight: median (all) | As they were tuned, the same affix on all four (`GEAR=alike`): runs won, tries won | Winning fight |
+| --- | --- | --- | --- | --- |
+| Afterlit Colossus (30) | **1 of 8, 1 of 23** | 4:24 | 7 of 8, 7 of 19 (4 x Attack) | 3:04-3:34 |
+| Afterlit Kilnwraith (42) | 8 of 8, 8 of 9 | 2:47 (2:39-3:46) | 7 of 8, 7 of 14 (4 x Move Speed) | 3:16-3:36 |
+| Afterlit Soughmother (50) | 8 of 8, 8 of 8 | 2:39 (2:01-3:42) | 7 of 8, 7 of 13 (4 x Move Speed) | 3:06-4:26 |
+| Afterlit Falselight (58) | 8 of 8, 8 of 8 | 3:39 (3:00-4:18) | 7 of 8, 7 of 12 (4 x Move Speed) | 4:02-4:50 |
+| Afterlit Counterpoise (66) | 8 of 8, 8 of 8 | 3:58 (3:22-5:59) | 6 of 8, 6 of 11 (4 x Move Speed) | 5:04-5:45 |
 
-Parties (`PARTIES=3,8 RUNS=2`, real time over a server), every one won at the first try; falls are of all players and both runs:
+So they were tuned on a character that few people have: the Colossus is much harder than meant, the others easier, as their ordinary selves are.
+
+Parties (`GEAR=alike PARTIES=3,8 RUNS=2`, real time over a server), every one won at the first try; falls are of all players and both runs:
 
 | Boss | Three players | Eight players |
 | --- | --- | --- |
