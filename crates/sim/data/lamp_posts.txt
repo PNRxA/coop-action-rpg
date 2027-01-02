@@ -20,7 +20,7 @@ long_plumb 1 95 96 nested
 long_plumb 2 39 66 shy
 long_plumb 3 38 19 dry 29,31
 long_plumb 4 31 41 crooked
-rootwound 1 18 15 choked 15,17 18,22 28,22
+rootwound 1 18 15 choked 15,17 22,22 28,22
 rootwound 2 46 19 crooked
 prism_chimney 1 5 33 crooked
 prism_chimney 2 25 49 nested

@@ -46,7 +46,7 @@ the real lamp as the picture: **Foot, Head, Light, Hung on it, Words**. What one
 | 0:45 to 1:00 h | After *The Dimming* Wick shows his page: *Nobody's Round*. He marks the post in **Mossgate Walk**, next to town (crooked: the shortest). Mend, build, come back: some five minutes |
 | From then on | Moths circle every dead post, so the eye finds it first; the world map marks the ones one has read, and one's own lamps |
 | One's level | Always some: one to four in a zone, level 3 to 74 |
-| 1, 3, 10, 25, 50 | A deed, *Somebody's Round*: two titles, a furnishing, coins |
+| 1, 3, 10, 50 | A deed, *Somebody's Round*: two titles and a furnishing |
 
 **Why one comes back.** New parts make old lamps worth a visit. The lamp keeps count of hands, and coming in one hears how many came since. Alone, the
 people of the story pass by: one to three a day, the last of them by name. In a friend's world other lamps stand.

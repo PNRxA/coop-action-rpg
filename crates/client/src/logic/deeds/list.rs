@@ -908,10 +908,9 @@ pub const DEEDS: &[Deed] = &[
         "Put dead lamps right, off the way in every zone with foes, and build your own there.",
         Save(m::own_lamps),
         &[
-            s(1, &[Coins(40)]),
+            s(1, &[Coins(10)]),
             s(3, &[Title("somebody")]),
             s(10, &[Furnishing("lamp_at_home")]),
-            s(25, &[Coins(300)]),
             big(50, &[Title("keeper_of_lamps")]),
         ],
     ),

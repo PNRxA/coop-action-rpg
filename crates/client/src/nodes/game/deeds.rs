@@ -743,7 +743,8 @@ impl Game {
             }
         }
         a.milestones.insert(rules::marker("sleeping_things", 0));
-        a.deeds.insert("sleeping_things".to_owned(), 8);
+        // (Near enough to be on the page of the closest.)
+        a.deeds.insert("sleeping_things".to_owned(), 9);
         // (The longest numbers.)
         a.milestones.remove(&rules::marker("worn_soles", 2));
         self.character.deed = Some("sleeping_things".to_owned());

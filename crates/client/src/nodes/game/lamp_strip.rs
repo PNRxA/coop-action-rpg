@@ -73,7 +73,7 @@ impl Mine {
 
 /// As much of some words as fits a cell.
 fn short(words: &str) -> String {
-    const MOST: usize = 12;
+    const MOST: usize = 10;
     match words.char_indices().nth(MOST) {
         Some((i, _)) => format!("{}..", words[..i].trim_end()),
         None => words.to_owned(),
@@ -179,7 +179,7 @@ impl Game {
             head: longest(Kind::Head),
             glass: longest(Kind::Glass),
             hung: longest(Kind::Hung),
-            words: "W".repeat(LAMP_MAX_WORDS),
+            words: "Mind the third plank. It minds you, too!".to_owned(),
             ..Default::default()
         };
         self.strip_open(s, 1, mine, true);

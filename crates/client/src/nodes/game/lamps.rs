@@ -685,6 +685,7 @@ impl Game {
     }
 
     fn lamp_light(&mut self, s: &mut Session, post: u8) {
+        s.lamps.brought.remove(&post);
         let feet = s.player.bind().feet();
         let near = (s.remotes.iter())
             .filter(|(_, r)| (r.bind().feet() - feet).length() < TOGETHER)
@@ -857,7 +858,9 @@ impl Game {
             let (x, y) = AT_POST;
             out.push(Candidate::new(Source::Lamp, n, p.feet(), x).vertical(y, 10.0));
             let state = Self::post_state(s, p);
-            if s.lamps.lamps.contains_key(&p.id) || state >= MENDED {
+            // (Nor does whoever put it right once have anything to do here.)
+            let known = self.character.lamps.is_mended(&s.zone.zone_id, p.id);
+            if s.lamps.lamps.contains_key(&p.id) || state >= MENDED || known {
                 continue;
             }
             match p.why {
