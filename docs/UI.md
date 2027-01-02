@@ -213,8 +213,9 @@ stays, the fade, waiting and stepping aside, its place and size, the keys of the
 - `skill_point` waits until the first two quests, which lead to the Skills page themselves, are done,
   and never comes to somebody who has spent a point; `world_event` waits with the news of events
   ([COOP.md](COOP.md#world-events));
-- quest banners queue ("Quest complete", then "New quest"), stand still behind a dialogue, and go under
-  a zone's name or a level-up;
+- the big banners in the middle take turns, whoever they are from: bosses, victories, named gear and a darker world, the name of
+  the area, and quests ("Quest complete", then "New quest"). One with another waiting goes after 2.2 s. A quest's waits behind a
+  dialogue or a menu and lets others pass, and goes under a level-up (`logic/banners.rs`; draw a new one with `nodes::banners`);
 - what one line says no other repeats (a reward in the "Quest complete" line is not "received" again).
 
 `scripts/first_hour_report.py LOG` lists what a run said minute by minute (`--notice-log`), and the

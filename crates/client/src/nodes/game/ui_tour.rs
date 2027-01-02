@@ -1669,6 +1669,7 @@ fn steps() -> Vec<Step> {
             fake(|f| f.boss = Some(("The Upstairs Neighbour".into(), 900, 1400, 0, 0)));
             with_session(g, |_, s| {
                 let head = "First victory over The Upstairs Neighbour";
+                crate::nodes::banners::hush();
                 s.enc.hud.banner("First victory!", 0.5);
                 s.rpg.hud.push(
                     &format!("{head}! Broom-End (relic)"),
@@ -1739,6 +1740,7 @@ fn steps() -> Vec<Step> {
                 f.boss = Some(("The Lantern Colossus".into(), 3400, 5200, 2, 3));
             });
             with_session(g, |g, s| {
+                crate::nodes::banners::hush();
                 s.quests
                     .hud
                     .banner("New quest", "A Light in Lanternrest", 6.0);
@@ -1869,6 +1871,7 @@ fn steps() -> Vec<Step> {
                         .toasts
                         .level_up("Stride", "stride", 7, "Tree point");
                 }
+                crate::nodes::banners::hush();
                 s.quests
                     .hud
                     .banner("New quest", "A Light in Lanternrest", 1.0);
