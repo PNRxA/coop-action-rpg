@@ -358,7 +358,10 @@ impl QuestSave {
     ) -> Vec<Note> {
         let mut notes = Vec::new();
         self.note_early(cat, ev, w);
-        let ids: Vec<String> = self.active.keys().cloned().collect();
+        let mut ids: Vec<String> = self.active.keys().cloned().collect();
+        if let QuestEvent::Talk { npc, dialogue } = ev {
+            ids.retain(|id| !self.has_its_own_talk(cat, id, npc, dialogue, w));
+        }
         for id in ids {
             let Some(q) = cat.quest(&id) else { continue };
             let Some(p) = self.active.get(&id) else {
@@ -415,6 +418,34 @@ impl QuestSave {
             }
         }
         notes
+    }
+
+    /// `npc` has something else than `dialogue` to say now that quest `id` is done: it waits for the next talk
+    /// (two quests handed in with one would lose what is said at the second).
+    fn has_its_own_talk(
+        &self,
+        cat: &QuestCatalog,
+        id: &str,
+        npc: &str,
+        dialogue: &str,
+        w: &dyn QuestWorld,
+    ) -> bool {
+        let Some(def) = cat.npc(npc) else {
+            return false;
+        };
+        // (Only a talk that is itself about another quest leaves this one for later.)
+        let about = |c: &Cond| {
+            let theirs = self.active.keys().any(|q| q != id && c.names(q));
+            theirs && !c.names(id)
+        };
+        let mut rules = def
+            .dialogue
+            .iter()
+            .filter_map(|r| Some((r, r.when.as_ref()?)));
+        rules.clone().any(|(r, c)| r.start == dialogue && about(c))
+            && rules.any(|(r, c)| {
+                r.start != dialogue && c.hands_in(id) && self.check_for(cat, c, w, Some(npc))
+            })
     }
 
     /// Remembers what somebody is going to ask for ([`super::data::Early`]).
