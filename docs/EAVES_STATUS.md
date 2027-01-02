@@ -7,8 +7,8 @@ Act 7 ([EAVES.md](EAVES.md)) is built and ready to be looked at. Delete this fil
 2. **Foes placed, room gates, the story from end to end**: done. The bestiary has the region's 15 pages and a title for all of them beaten.
 3. **The Caretaker**: 317 frames. Measured at its final health ([GAMEPLAY.md](GAMEPLAY.md#the-caretaker)): alone 5:08 and 5:15, one run of three not won in 15 minutes;
    3:12 and 3:18 with three, 2:43 twice with eight.
-4. **Smoke**: 35 stages after the merge pass (those of the region, and those that touch what both sides had changed), and `contrast` whole. The region passes `contrast_check.py` in clear weather,
-   draught and mist. `verify.py --reproduce` passes.
+4. **Smoke**: 35 stages passed after the merge with 7bc9c8b4; after the one with 680fbd49 24 of 25, those of the region among them. The 25th, `contrast`, fails on the
+   Kite-Abbot's warning mark behind what hangs in front on the Gale Stair, which `claude/next-main` mends in efc69627. The region passes `contrast_check.py` in clear weather, draught and mist.
 5. **The Trial** *Borrowed Light*: the pilot clears it alone in 3:52, three of them in 3:25 (Silver, a level 40 party, one run; another was cut off at 4:30 with three locks of four open).
 6. **Watched in the game**: every mini-boss and rare foe once, warnings against the background; every bestiary page.
 
