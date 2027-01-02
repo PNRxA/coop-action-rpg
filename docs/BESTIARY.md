@@ -56,6 +56,9 @@ heard of, but keeps the note that their milestone was reached, and they are back
 
 ## A new foe
 
+**In two lines**: a foe of a region that is there is an entry in `crates/client/data/bestiary.json`, and no code.
+A new region is one more `Region` (its name and biome, in `ALL` and `PAID`), its name in `Metric::name` and a milestone `book_<region>` with a title or dye in `logic/compendium.rs`, and its biome in `bestiary_stage.rs`.
+
 1. Give it an entry in `data/bestiary.json`, where its region's others are: `key`, `region`, `rumour` (rare foes and mini-bosses have theirs in `enemies.json` and
    `logic/minis.rs`), `text`, `margin`, if it has a trick `knack`, and for every attack `name`, `tell` (what one sees), `answer` (what one does).
    `every_foe_has_a_page` and `every_blow_is_told_of` fail until it is there.
