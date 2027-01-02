@@ -701,6 +701,12 @@ impl Road {
         Some(V2::new(h.x, self.floor_at(h.x) - up))
     }
 
+    /// Whether somebody at `feet` goes up with the cage: on its floor, not on the ground beside it.
+    pub fn aboard(&self, s: &HaulSnap, feet: V2) -> bool {
+        let deck = self.cage(s);
+        deck.is_some_and(|c| (feet.x - c.x).abs() <= CAGE - 6.0 && feet.y <= c.y + 2.0)
+    }
+
     /// Under the cage, where its chain comes down to the ground.
     pub fn chain(&self) -> Option<V2> {
         let (_, h) = self.hoist()?;

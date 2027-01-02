@@ -162,7 +162,7 @@ fn play(seed: u32, n: usize, mut party: Party, secs: f32) -> (Run, Road, f32) {
 
 #[test]
 fn hands_bring_her_there_alone_and_together() {
-    for n in [1, 2, 3, 4, 8, 12] {
+    for n in [1, 2, 3, 4, 8, 12, 16] {
         let mut times = Vec::new();
         for seed in [3, 77, 1234, 99_991, 5_000_011] {
             let p = Party { n, at: Vec::new() };
@@ -322,4 +322,98 @@ fn one_is_set_down_at_her_side_all_along_the_road() {
             );
         }
     }
+}
+
+#[test]
+fn a_fall_does_not_light_her_again() {
+    let road = Road::build(&id(4));
+    let mut run = Run::new(&road, 4);
+    run.jump(4, &road);
+    (run.s.oil, run.s.cold) = (0.0, 60.0);
+    let mut did = Vec::new();
+    run.fell(PlayerId(1), V2::new(run.s.x, 0.0), &mut did);
+    assert_eq!(Lamp::of(run.s.oil), Lamp::Out);
+    // (One that burns is never put out by a fall, either.)
+    run.s.oil = 3.0;
+    run.fell(PlayerId(1), V2::new(run.s.x, 0.0), &mut did);
+    assert_eq!(Lamp::of(run.s.oil), Lamp::Low);
+}
+
+/// A can that has been lying by the road since the start is still that one after hundreds of others.
+#[test]
+fn no_two_things_on_the_road_have_one_number() {
+    let road = Road::build(&id(4));
+    let mut run = Run::new(&road, 4);
+    let cask = road.spots[0].at;
+    let one = |n| One {
+        id: PlayerId(n),
+        feet: cask,
+        stands: true,
+    };
+    let mut did = Vec::new();
+    run.act(one(1), Act::Take, 0, &road, &mut did);
+    for i in 0..600 {
+        // (Somebody comes, takes one and pours it, so to speak.)
+        run.tick(
+            40.0,
+            &Now {
+                people: &[one(1), one(2)],
+                foes: &[],
+            },
+            &road,
+            &mut did,
+        );
+        run.act(one(2), Act::Take, 0, &road, &mut did);
+        let all: BTreeSet<u8> = run.s.loads.iter().map(|l| l.id).collect();
+        assert_eq!(all.len(), run.s.loads.len(), "after {i}");
+        run.s.loads.retain(|l| l.by != Some(PlayerId(2)));
+    }
+}
+
+/// Whoever takes a winch of the cage goes up with it, from whichever side they have reached for it.
+#[test]
+fn a_hand_on_the_cages_winch_stands_on_the_cage() {
+    let r = Road::build(&id(7));
+    let hoist = r.stops.iter().position(|s| s.what == What::Hoist).unwrap();
+    let mut s = Run::new(&r, 1).s.clone();
+    (s.x, s.stop) = (r.stops[hoist].x, hoist as u8);
+    for lift in [0.0, 60.0] {
+        s.lift = lift;
+        let deck = r.cage(&s).unwrap();
+        for w in (0..r.works.len()).filter(|w| r.works[*w].kind == WorkKind::Cage) {
+            let at = r.work_at(w, &s).unwrap();
+            assert!(r.aboard(&s, at), "where one is set down is on it");
+        }
+        assert!(r.aboard(&s, deck));
+        // (Beside it the winch is within reach, too.)
+        assert!(!r.aboard(&s, deck - V2::new(CAGE + 5.0, 0.0)));
+        assert!(!r.aboard(&s, deck + V2::new(0.0, 48.0)));
+    }
+}
+
+/// Oil somebody brings before anybody has pushed is the oil the start asks for: nobody waits at an empty cask for more.
+#[test]
+fn oil_brought_before_she_rolls_counts() {
+    let road = Road::build(&id(4));
+    let mut run = Run::new(&road, 4);
+    let cart = road.cart(run.s.x, 0.0, 0);
+    let one = |feet| One {
+        id: PlayerId(1),
+        feet,
+        stands: true,
+    };
+    let mut did = Vec::new();
+    run.act(one(road.spots[0].at), Act::Take, 0, &road, &mut did);
+    let people = [one(cart)];
+    let now = Now {
+        people: &people,
+        foes: &[],
+    };
+    run.tick(DT, &now, &road, &mut did);
+    assert!(run.s.loads.is_empty() && run.s.oil > 60.0);
+    run.act(one(cart), Act::Push, 0, &road, &mut did);
+    for _ in 0..3 {
+        run.tick(DT, &now, &road, &mut did);
+    }
+    assert_eq!(run.stop(&road).map(|s| s.what), Some(What::Gate));
 }

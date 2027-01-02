@@ -558,7 +558,8 @@ last rest point, in whatever zone it is, alone or online. Without one, or within
 (it may lie in the dead end itself), it takes them home to Lanternrest's spawn, which is their rest
 point from then on (or it would be a free trip to town and back). It is no rest and no
 death: no healing, no XP, nothing lost, and the fallen stay down. A trial and a Sounding dive are
-left the way their bell or line does it, because a player may be unable to get back to that. The
+left the way their bell or line does it, because a player may be unable to get back to that. On the
+Dead Mile it leads to the cart, and from beside her off the road. The
 line under the row says where it leads, or why not now: within 6 s of a blow dealt or taken, while
 down, during a boss fight, a trade, a travel or a quest's race, and in a lodging (its door leads
 out). Smoke stages `stuck` and `stuck-coop`.

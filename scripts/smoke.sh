@@ -268,6 +268,7 @@ lamp-cart-lost|240|core|nobody fetches oil: low, out, dragged back, lost; paid b
 lamp-cart-8|540||eight on the Dead Mile from the Halfway House on: nobody is thrown out, the work is shared out, all eight are paid once
 trials-abandon|180||a run everyone left mid-way, entered again by its id while the relay remembers it: no stale lobby, back to the Trial Gate
 critical-path|7200|nightly measure|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Long Plumb swept for 4 min, the five bosses fought to the end, in the gear one finds and, after 25 minutes without a win, in forged gear as a player would who went to the forge; prints downs per zone (difficulty spikes) and who needed the forge; fails on a zone that can't be played or a boss that isn't beaten in forged gear either
+forge-list|120|core|six things made in a row at the forge, far down its long list, with real keys: each is made, and the chosen row stays where it is on the screen, also with the largest text and the UI at 150 %
 lodge-solo|90|core|lodgings solo: the hub door into your own room, a sparse room bought and placed through the room rules; after a restart the room is the same (hash); Odile's quest counts it and pays its five furnishings
 lodge-visit|240||lodgings co-op: a visitor knocks at the hub door, is let in, sees the owner's room and every live edit (same layout hash as the owner)
 lodge-owner-leaves|300||lodgings co-op: the owner walks out while a visitor is inside, then disconnects: the visitor keeps the last layout, read-only, without errors; the owner comes back to the same room id: the visitor notices, stays where they are and gets the owner's live layout, also after the owner walks in
@@ -3424,6 +3425,22 @@ haul_rolls() { # log
     awk '{ t = $5; x = $7; if (NR > 1 && t > lt && (x - lx) / (t - lt) > 80) { print "she went from " lx " to " x " in " t - lt " s"; bad = 1 } lt = t; lx = x } END { exit bad }'
 }
 
+stage_forge-list() {
+  local L n v
+  # (Once as it comes, once with the largest text and the UI at 150 %.)
+  { printf 'video windowed 2\noption large_text\noption large_text\noption ui_scale\noption ui_scale\n'; cat "$ROOT/scripts/input/forge_list.txt"; } >"$D/150.txt"
+  cp "$ROOT/scripts/input/forge_list.txt" "$D/100.txt"
+  for v in 100 150; do
+    L="$D/forge$v.log"
+    gd --quit-after 6000 -- --solo --zone=hub --name=Ash --input-script="$D/$v.txt" --profile="forge$v" >"$L" 2>&1
+    grep -q "\[input\] made 6" "$L" || fail "$v %: the script did not finish"
+    [ "$(grep -oE "\[words\] [0-9]+,[0-9]+ [0-9]+ coins$" "$L" | sort -u | wc -l)" -eq 7 ] || fail "$v %: not six made"
+    n=$(grep -oE "\[words\] [0-9]+,-?[0-9]+ Rampart Stone$" "$L" | sort -u)
+    [ "$(grep -c . <<<"$n")" -eq 1 ] || fail "$v %: the row moved: $(paste -sd' ' <<<"$n")"
+    no_errors "$L" || fail "$v %: errors"
+  done
+}
+
 stage_lamp-cart-solo() {
   local L="$D/solo.log" R="$D/again.log"
   gd --quit-after 90000 -- --solo --zone=cinder_gate --haul-open=42 $(haul_pilot 32 1) --profile=haul-solo >"$L" 2>&1
@@ -3502,9 +3519,11 @@ stage_lamp-cart-left() {
   wait "$P" 2>/dev/null
   x=$(grep -oE "status Rolls t=[0-9]+ x=[0-9]+" "$D/server.log" | tail -1 | grep -oE "[0-9]+$")
   sleep 15
-  gd --quit-after 90000 -- "${C[@]}" $(haul_pilot 32 1) --haul-leave=30 --profile=haul-a >"$D/b.log" 2>&1 &
+  # (As a player would: their game starts at Hob's, and he knows the way back to her.)
+  gd --quit-after 90000 -- --connect="$URL" --world=haul --zone=cinder_gate --name=Alpha --haul-back $(haul_pilot 32 1) --haul-leave=30 --profile=haul-a >"$D/b.log" 2>&1 &
   P=$!
   wait_log "$D/b.log" "\[haul\] state Rolls" 200 || fail "the journey did not wait"
+  grep -qE "state Rolls .* present=[1-9]" "$D/b.log" || fail "the time before that is forgotten"
   y=$(grep -oE "state Rolls x=[0-9]+" "$D/b.log" | head -1 | grep -oE "[0-9]+$")
   [ "$y" -ge "$x" ] && [ $((y - x)) -lt 220 ] || fail "she stood at $x and is at $y"
   wait_log "$D/b.log" "bot: this game ends here" 300 || fail "Alpha is still there"

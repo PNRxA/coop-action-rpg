@@ -104,7 +104,7 @@ never fights and nothing can hurt it. More: [COMPANIONS.md](COMPANIONS.md).
   the game: it goes on solo, and the pause menu has *Reconnect*.
 - **Pause menu** (Esc / Start in game): resume, party and world (co-op), character, settings, **Help**,
   **I'm stuck**, return to title, quit. Menus pause the game only in solo; in co-op the world keeps
-  running. *I'm stuck* takes you back to your last rest point (beside the cart on the Dead Mile; home to Lanternrest if you have none
+  running. *I'm stuck* takes you back to your last rest point (beside the cart on the Dead Mile, and off the road if you stand there already; home to Lanternrest if you have none
   or stand at it); it costs nothing and heals nothing, and waits until a fight is over.
 - **Help**: how to play, by topic (basics, growing, world, together, style, with friends), and the controls
   for the device you are using, with your current bindings.

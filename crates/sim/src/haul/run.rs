@@ -289,7 +289,8 @@ impl Run {
         self.free(who);
         if self.stage() == Stage::Rolls {
             self.s.falls = self.s.falls.saturating_add(1);
-            self.s.oil = (self.s.oil - fall_costs(self.n)).max(1.0);
+            // (A fall doesn't put her lamp out, and doesn't light it either.)
+            self.s.oil = (self.s.oil - fall_costs(self.n)).max(self.s.oil.min(1.0));
             did.push(Did::Log(format!(
                 "[haul] {who:?} fell (falls {}, oil {:.0})",
                 self.s.falls, self.s.oil
@@ -371,8 +372,12 @@ impl Run {
                     self.s.loads.remove(old);
                 }
                 self.spots[i] = refills(self.n);
-                let id = self.next_load;
-                self.next_load = self.next_load.wrapping_add(1);
+                // (What has been lying somewhere for long keeps its number.)
+                let mut id = self.next_load;
+                while self.s.loads.iter().any(|l| l.id == id) {
+                    id = id.wrapping_add(1);
+                }
+                self.next_load = id.wrapping_add(1);
                 self.s.loads.push(HaulLoad {
                     id,
                     kind: spot.load as u8,
@@ -433,7 +438,9 @@ impl Run {
             self.wave_t = 15.0;
         }
         self.s.stop += 1;
-        self.s.count = 0;
+        // (What was poured before she rolled is the oil the start asks for next.)
+        let early = s.what == What::Push && self.pours(road);
+        self.s.count = if early { self.s.count } else { 0 };
         (self.hall, self.hall_t) = (false, 0.0);
         did.extend([Did::Say, Did::Tell]);
     }
@@ -578,7 +585,8 @@ impl Run {
                 "[haul] oil poured: {:.0} at {:.0}s",
                 self.s.oil, self.s.secs
             )));
-            if self.pours(road) {
+            let first = self.stop(road).is_some_and(|s| s.what == What::Push);
+            if first || self.pours(road) {
                 self.s.count = self.s.count.saturating_add(1);
             }
         }

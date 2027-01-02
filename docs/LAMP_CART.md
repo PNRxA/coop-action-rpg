@@ -62,7 +62,7 @@ drops what they carried where they stood. Somebody who falls costs the lamp some
 ## Seen, heard, eased
 
 A foe that strikes comes forward out of the dark as it winds up, with its mark and the line of its attack; shots fly over the dark. Under 25 % the oil's bar turns to the colour of a warning and a low
-tone is heard, wherever one is, again every nine seconds. The quest tracker steps aside for the journey. Whoever has only pushed for a while, with no foe about and the lamp not low, reads one of Hob's notes, tied to the
+tone is heard, wherever one is, again every nine seconds. The quest tracker steps aside for the journey; what its line wants done is read aloud whenever it is something else. Whoever has only pushed for a while, with no foe about and the lamp not low, reads one of Hob's notes, tied to the
 handle: at most six on a journey, none twice (`NOTES` in `logic/haul.rs`). Each player reads their own. Of the [assist options](GAMEPLAY.md#assist-options) *Time to react* lengthens your own wick, *Hazards*
 eases what the dark takes, and for somebody alone *Foes' wind-ups* makes her oil last as much longer, as with the foes only until a second player is there.
 
@@ -71,13 +71,13 @@ eases what the dark takes, and for somebody alone *Foes' wind-ups* makes her oil
 Low lamp: less light, a slower cart, more foes. **Out**: the cart stops, and the dark drags it back, at most to the last stop it had passed, while the **cold** climbs (70 s from nothing to full). One can relights
 it, and the cold goes down again. Only a full cold ends it: the dark has the cart. Everybody is paid for the way they came, and Hob has the cart back by morning; they never say how.
 
-If everybody leaves, the road waits 90 seconds (a lost connection) and is given up then: whoever comes by its name later is taken back to Hob. Roads are never written to disk: a server that stops ends the journey.
+If everybody leaves, the road waits 90 seconds (a lost connection) and is given up then: whoever comes by its name later is taken back to Hob. So long his menu has the way back to her, also after the game was started anew; to friends who are still on the road it leads anyway. Roads are never written to disk: a server that stops ends the journey (whoever goes back then stands at Hob's again, and is told). **"I'm stuck"** leads to her side, and for whoever stands there already off the road, back to where they came from.
 
 ## What it pays
 
 - **The day's first journey**: 40 coins and 340 XP for each level, 3 lots of loot, 6 seals (the Trials'); with friends half of the XP goes to Kinship. Waylamps add 5 % each, up to 25 %.
 - **More on the same day**: a sixth of it, one lot, one seal. **Lost**: up to half of that day's due by the way made; the first journey stays open.
-- Once per run, to whoever was there for a minute or a third of it, whatever they did.
+- Once per run, to whoever was there for a minute or a third of it, whatever they did. Whoever leaves or drops out and comes back has been there as long as before.
 - **Only to show**, one a day: *Patience's Lamp* (lodging), the title *Lamp-Carter* with it, the dye *Lamp Oil*, *Patience's Bell* (lodging: it rings). No power.
 
 ## How it is built
@@ -87,7 +87,7 @@ If everybody leaves, the road waits 90 seconds (a lost connection) and is given 
 - **Wire** (new messages, in commits of their own): `GameEvent::HaulState(HaulSnap)` on every change, every second and in `ZoneWelcome::haul`; `HaulAct { act, arg, pos }` (begin, push, take, drop, turn, rest, go on); `HaulNotice` to the whole world.
   Pouring, laying a plank and lighting a lamp the zone sees by where the bearer stands. The screens roll the cart on between two states.
 - Your own wick and what the dark takes are yours, as all harm to you is.
-- **Saves**: one defaulted field in the character (`haul`: today's pay, what one has been given, how often); the version stays 5. An older game drops the field, and with it only today's pay (so one more
+- **Saves**: one defaulted field in the character (`haul`: today's pay, what one has been given, how often, and the journey one is on with the time there); the version stays 5. An older game drops the field, and with it only today's pay (so one more
   first journey that day) and the counts. The gifts are noted where every version keeps them, the furnishings in the lodging, title and dye in the account's milestones, and come back from there.
 - **Bots**: the pilot (`--pilot`) has a strategy for the road (`logic/pilot/haul.rs`).
 
@@ -113,5 +113,5 @@ never stands about, so people take longer. Roads `7`, `2a`, `51` are the seeds.
   nothing lose her, in stages; whoever leaves or falls lets go of everything; one is set down on firm ground at her side all along the road; a bad state from the wire is tamed.
 - **The way** (`cargo test -p coop-client dead_mile`): every can, winch and lamp can be walked to and back from, with the plain jumps.
 - **Smoke** (`scripts/smoke.sh`): `lamp-cart-solo` (the whole journey, paid once; the second of the day little), `-coop` (two from the rest on), `-late` (somebody comes half-way), `-can` (somebody's
-  game ends with a can in hand), `-left` (everybody leaves: back within a minute, and too late), `-lost`, `-8`.
+  game ends with a can in hand), `-left` (everybody leaves: back within a minute through Hob, and too late), `-lost`, `-8`.
 - Flags: [DEVELOPMENT.md](DEVELOPMENT.md).
