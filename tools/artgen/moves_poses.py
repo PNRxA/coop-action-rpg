@@ -505,6 +505,6 @@ def _scythe():
 # In the order of `parts.WEAPON_INFO`; a class that isn't here keeps the base sheet's slashes.
 DRAWN = {"short_blade": _short_blade, "long_blade": _long_blade, "hammer": _hammer, "spear": _spear,
          "dagger": _dagger, "axe": _axe, "staff": _staff, "scythe": _scythe}
-MOVES = {c: DRAWN[c]() for c in ("hammer", "spear", "dagger", "axe", "long_blade")}
+MOVES = {c: DRAWN[c]() for c in ("hammer", "spear", "dagger", "axe", "long_blade", "short_blade")}
 # Side blows that come from below.
 BACK = {"hammer": ("side_b",), "short_blade": ("side_b",), "axe": ("side_b",)}
