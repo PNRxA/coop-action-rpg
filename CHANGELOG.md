@@ -23,6 +23,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **The Bestiary counts only what fell**: a foe standing beside you when an event or a Trial paid out could be entered as beaten.
 - **Signs, steps and people that sent you the wrong way**: how to get down the hole in Lanternrest, where Mott waits after the story's third act, where Nell's wrench lies, which street Farthing is stuck over. A camp-fire no longer asks you to experiment where you can't.
 - Every prompt says what the key does, tips about a place stay in that place, an empty ability slot and a bag that shows only some of your things say so, and a duel that finds no room says what is in the way.
+- **Every melee weapon moves its own way**: the hammer comes down from overhead with the whole body, the spear thrusts, the dagger jabs, the axe chops, the long blade sweeps with both hands, the staff whirls, the scythe is set down far out and pulled home, the short blade cuts clean. Combos have a second swing and a last blow with more weight, upwards, downwards and in the air too, and friends see them. They strike as fast and as far as before.
 
 ## 0.5.2
 

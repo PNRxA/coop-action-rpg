@@ -9,8 +9,10 @@ use super::appearance_rig::AppearanceRig;
 use super::display::part;
 use super::fx::{flash_material, inherit_material, set_flash};
 use super::{gv, rect_points};
+use crate::logic::coop::weapon_from_id;
 use crate::logic::interp::InterpBuffer;
 use crate::logic::math::V2;
+use crate::logic::moves::{ComboGuess, Trail, is_attack};
 use crate::logic::nameplates::{Placed, Plate, ROW_H};
 
 #[derive(GodotClass)]
@@ -50,6 +52,12 @@ pub struct RemotePlayer {
     notches: Vec<Gd<Polygon2D>>,
     name_w: f32,
     title_w: f32,
+    /// Which swing of a combo each of their attacks is (`logic/moves.rs`).
+    combo: ComboGuess,
+    /// Their last swing's effect, until the puppet strikes: direction, weapon byte, since when.
+    arc: Option<([i8; 2], u8, f64)>,
+    /// Time of the last `update`.
+    clock: f64,
 }
 
 /// How smoothly the puppet moved on screen since the last report.
@@ -304,6 +312,29 @@ impl RemotePlayer {
         self.freeze_t = self.freeze_t.max(secs);
     }
 
+    /// They swung (`AttackStarted`; `weapon` is its class byte). Returns whether the effect is to be
+    /// drawn now: with moves of their own it waits for the blow ([`Self::take_arc`]).
+    pub fn swung(&mut self, dir: [i8; 2], weapon: u8) -> bool {
+        let class = weapon_from_id(weapon & 0x7f);
+        (self.combo).swung(self.clock, class, weapon & 0x80 != 0);
+        let waits = self.rig.as_ref().is_some_and(|r| r.bind().has_moves());
+        self.arc = waits.then_some((dir, weapon, self.clock));
+        !waits
+    }
+
+    /// The effect of a swing whose blow the puppet shows now: direction, weapon byte.
+    pub fn take_arc(&mut self) -> Option<([i8; 2], u8, Trail)> {
+        let (dir, weapon, since) = self.arc?;
+        // (A swing that never showed: they were hurt, or its state was lost.)
+        if self.clock > since + 0.3 {
+            self.arc = None;
+            return None;
+        }
+        let trail = self.rig.as_mut()?.bind_mut().take_trail()?;
+        self.arc = None;
+        Some((dir, weapon, trail))
+    }
+
     /// Placed and shown.
     pub fn is_visible_now(&self) -> bool {
         self.last.is_some() && self.base().is_visible()
@@ -435,6 +466,7 @@ impl RemotePlayer {
     }
 
     pub fn update(&mut self, now: f64, dt: f32) {
+        self.clock = now;
         let Some(s) = self.last else { return };
         self.flash_t = (self.flash_t - dt).max(0.0);
         let flash = if self.flash_t > 0.0 { 0.85 } else { 0.0 };
@@ -497,6 +529,11 @@ impl RemotePlayer {
         }
         if let Some(rig) = &mut self.rig {
             let mut r = rig.bind_mut();
+            if let Some(swing) = self.combo.due(now, is_attack(s.anim)) {
+                r.swing(swing);
+            }
+            // (Whoever stands or walks neither rises nor falls.)
+            r.set_air(s.vel[1].abs() > 12.0);
             r.set_anim(s.anim);
             r.set_aim(s.aim);
             r.set_facing(s.facing);

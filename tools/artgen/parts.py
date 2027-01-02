@@ -158,6 +158,8 @@ def render_part(layer, vidx, sk, body_cv=None):
         trim_cell(cv)
         cv.erase(cv.thread & cv.ink & body_cv.drawn)              # a string on the body needs no outline
         cv.erase(disc(sk.hand_f, 1.45) & near)                    # the fingers wrap the grip
+        if sk.pose.both:
+            cv.fingers.append((sk.hand_b, 1))
         for at, slot in cv.fingers:                               # also the far hand's, where it holds on
             cv.erase(disc(at, 1.45) & (body_cv.slot == slot))
         return cv

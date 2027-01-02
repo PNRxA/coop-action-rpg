@@ -11,6 +11,9 @@ Per layer variant: `characters/<layer>/<layer>_NN.png` (greyscale or own-colour 
        is the pixel relative to the part's anchor (hips; the head for headgear), so a pattern
        overlay moves with the body instead of swimming over it.
 
+The attacks of the weapon classes that move their own way are in `characters/moves/<class>.pack`
+(`moves.py`), in the same format.
+
 Both are imported as Godot `Image` resources (not textures): the game composes every character
 into one texture on the CPU (`logic/compose.rs`). `hair_back_NN` uses the number of the hair
 style it belongs to.
@@ -24,6 +27,7 @@ import re
 import numpy as np
 from PIL import Image
 
+import moves
 import parts as P
 import rig
 from redraw import doll_ranged
@@ -81,11 +85,11 @@ def render_cell(layer, vi, sk, bcv=None):
     return cv.rgba, m
 
 
-def render_sheet(layer, vi, frames=None):
+def render_sheet(layer, vi, frames=None, height=SHEET_H):
     """(sheet RGBA, dye mask RGBA or None) for one variant."""
     frames = frames or _frames()
-    sheet = np.zeros((SHEET_H, SHEET_W, 4), dtype=np.uint8)
-    mask = np.zeros((SHEET_H, SHEET_W, 4), dtype=np.uint8)
+    sheet = np.zeros((height, SHEET_W, 4), dtype=np.uint8)
+    mask = np.zeros((height, SHEET_W, 4), dtype=np.uint8)
     for row, col, sk, bcv in frames:
         y, x = row * rig.CELL, col * rig.CELL
         sheet[y:y + rig.CELL, x:x + rig.CELL], mask[y:y + rig.CELL, x:x + rig.CELL] = render_cell(layer, vi, sk, bcv)
@@ -192,8 +196,29 @@ def write_sheets(out_root, only=None, frames=None):
     return written
 
 
-def build(out_root, written=None):
-    """All sheets and manifests. `written`: the sheets are already drawn (`generate.py -j`)."""
+def move_jobs():
+    """[(weapon class, layer_files() entry)] that the move packs are made of."""
+    return [(cls, f) for cls in moves.table() for f in layer_files()
+            if f[0] != "weapon" or P.weapon_class(f[2] + 1) == cls]
+
+
+def move_art(jobs):
+    """{class: {stem: PNG}} of some `move_jobs()`: art, `_dye` and `_hair` like the base sheets."""
+    out, cells = {}, {}
+    for cls, (layer, stem, vi) in jobs:
+        if cls not in cells:
+            cells[cls] = [(r, c, sk, P.body_slot_map(sk)) for r, c, _, sk in moves.frames(cls)]
+        sheet, mask = render_sheet(layer, vi, cells[cls], moves.height(cls) * rig.CELL)
+        cut = hair_cut_sheet(P.VARIANTS[layer][vi], sheet, cells[cls]) if layer == "headgear" else None
+        files = out.setdefault(cls, {})
+        for end, a in (("", sheet), ("_dye", mask), ("_hair", cut)):
+            if a is not None:
+                files[stem + end] = moves.png(a)
+    return out
+
+
+def build(out_root, written=None, packed=None):
+    """All sheets, move packs and manifests. `written`, `packed`: already drawn (`generate.py -j`)."""
     croot = os.path.join(out_root, "characters")
     if written is None:
         written = write_sheets(out_root)
@@ -209,6 +234,17 @@ def build(out_root, written=None):
                 if os.path.exists(p + ".import"):
                     os.remove(p + ".import")
 
+    packs = {cls: {} for cls in moves.table()}
+    for part in packed if packed is not None else [move_art(move_jobs())]:
+        for cls, files in part.items():
+            packs[cls].update(files)
+    d = os.path.join(croot, "moves")
+    for fn in os.listdir(d) if os.path.isdir(d) else ():
+        if fn.removesuffix(".pack") not in packs:
+            os.remove(os.path.join(d, fn))
+    for cls, files in packs.items():
+        moves.pack(os.path.join(d, cls + ".pack"), moves.height(cls), files)
+
     anim = {
         "cell": [rig.CELL, rig.CELL],
         "anchor": list(rig.ANCHOR),
@@ -221,6 +257,7 @@ def build(out_root, written=None):
             name: {"row": r, "frames": n, "fps": fps, "loop": loop}
             for r, (name, n, fps, loop) in enumerate(rig.ANIMS)
         },
+        "moves": moves.manifest(),
     }
     with open(os.path.join(croot, "anim.json"), "w") as f:
         json.dump(anim, f, indent=2)

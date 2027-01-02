@@ -7,8 +7,14 @@
 //! animations in a fixed order, feet anchor at (24, 46), facing right. Parts with dye channels,
 //! glow or pattern support have a `<stem>_dye.png` mask next to the sheet (`logic/compose.rs`).
 
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
 use coop_protocol::{AnimState, Appearance, Rgba8, Slot};
+use serde::Deserialize;
 use serde_json::Value;
+
+use super::moves::ClassMoves;
 
 pub const CELL: u32 = 48;
 pub const ANCHOR: [f32; 2] = [24.0, 46.0];
@@ -204,6 +210,9 @@ pub struct AnimSheet {
     pub columns: u32,
     pub rows: u32,
     pub anims: Vec<AnimDef>,
+    /// Attacks of the weapon classes that have their own (`logic/moves.rs`), by class key. Their cells
+    /// follow the base rows in a composed look.
+    pub moves: Arc<BTreeMap<String, ClassMoves>>,
 }
 
 const DEFAULT_ANIMS: [(&str, u32, f32, bool); 33] = [
@@ -260,6 +269,7 @@ impl Default for AnimSheet {
                     looping,
                 })
                 .collect(),
+            moves: Arc::default(),
         }
     }
 }
@@ -368,6 +378,9 @@ impl AnimSheet {
                 Some(i) => sheet.anims[i] = def,
                 None => sheet.anims.push(def),
             }
+        }
+        if let Some(m) = v.get("moves") {
+            sheet.moves = Arc::new(BTreeMap::deserialize(m)?);
         }
         Ok(sheet)
     }

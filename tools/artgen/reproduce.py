@@ -2,8 +2,8 @@
 
     python3 tools/artgen/verify.py --reproduce      # or: python3 tools/artgen/reproduce.py
 
-Generates everything into a temporary copy of godot/assets + godot/data and compares every PNG
-and JSON byte for byte. A difference means one of: the art code changed without a regenerate, a
+Generates everything into a temporary copy of godot/assets + godot/data and compares every PNG,
+JSON and move pack byte for byte. A difference means one of: the art code changed without a regenerate, a
 sheet was edited by hand, the code depends on the machine (unrounded trigonometry, set order,
 time), or Pillow / numpy are not the pinned versions of requirements.txt.
 """
@@ -39,7 +39,7 @@ def art_files(root):
         if os.path.relpath(base, os.path.join(root, "assets")).split(os.sep)[0] == "audio":
             continue
         for f in files:
-            if f.endswith((".png", ".json")):
+            if f.endswith((".png", ".json", ".pack")):
                 yield os.path.relpath(os.path.join(base, f), root)
     yield "data/cosmetics.json"
     yield "data/furnishings.json"
