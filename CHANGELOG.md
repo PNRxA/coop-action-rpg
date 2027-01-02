@@ -27,6 +27,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **The ferry and the lift over the Glimmerdeep's shard pit meet** once every round now: before, the jump from one to the other worked only for a blink about once a minute. Whoever falls in near the far side can climb out there.
 - **A shut gate says what it waits for**: stand before it and read how many foes near it are left, or that a lever opens it.
 - **Lantern Quay**: the pier's west end has no hole any more that everybody ran into. And the first sign on the Weeping Steps says that the tide comes and goes: at low water one waits in a pool for it.
+- **The Loose Stair's first leap**: a stone hung over the ledge you leap to, and you hit your head on it. It is gone.
 - **Resting in peace**: a charging elite noticed you the moment you travelled to the Geode Hollow, and a shellgrub at the Hollow Drop's shrine. Both keep their distance.
 - **Landing in peace**: in the Hollow Drop, the Prism Chimney and the Sighing Stair nobody waits under the hole you come in by any more.
 - **The glintwing you beat on the way to Edda counts** when she asks for it, and the Breathing Hall asks for the one piper it has.
