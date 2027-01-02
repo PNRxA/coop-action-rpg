@@ -792,7 +792,10 @@ impl Game {
                     .get(&slot)
                     .map(Item::display_name)
                     .unwrap_or_default();
-                self.menu_message(format!("Equipped {name}"));
+                self.menu_message(match self.character.covered(slot) {
+                    Some(why) => format!("Equipped {name}. {why}"),
+                    None => format!("Equipped {name}"),
+                });
                 self.after_change();
                 true
             }

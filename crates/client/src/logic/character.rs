@@ -604,6 +604,21 @@ impl Character {
         Some(look)
     }
 
+    /// Why what is worn in `slot` can't be seen on the character, if it can't: a look of the wardrobe
+    /// lies over it, or hides it.
+    pub fn covered(&self, slot: EquipSlot) -> Option<String> {
+        let (at, drawn) = self.equipment.get(&slot)?.def()?.visual?;
+        match self.look_on(at)? {
+            Look::Part(v) if v == drawn => None,
+            Look::Part(v) => {
+                let look = super::cosmetic_catalog::catalog().item(at, v);
+                let look = look.map_or("another look", |l| &l.name);
+                Some(format!("It doesn't show: your wardrobe has {look} there"))
+            }
+            Look::Hidden => Some("It doesn't show: your wardrobe hides it".to_owned()),
+        }
+    }
+
     /// Appearance as other players see it: base look, then equipped items, then wardrobe.
     pub fn effective_appearance(&self) -> Appearance {
         let mut a = self.appearance.clone();
@@ -1098,6 +1113,30 @@ mod tests {
         c.equipment.insert(EquipSlot::Weapon, blade);
         assert_eq!(c.look_on(Slot::Weapon), Some(Look::Part(1)));
         assert_eq!(c.effective_appearance().get(Slot::Weapon).unwrap().id, 1);
+    }
+
+    /// A hat picked in the creator lay over every helmet found later, and nothing said so.
+    #[test]
+    fn gear_under_a_look_says_why_it_is_not_seen() {
+        let mut c = Character::new("Ada");
+        c.add_item(Item::new(201, 1)).unwrap();
+        let at = c.bag.iter().find(|(_, it)| it.def == 201).unwrap().0;
+        assert_eq!(c.equip(at), Ok(EquipSlot::Head));
+        assert_eq!(c.covered(EquipSlot::Head), None);
+        assert!(c.set_look(Slot::Headgear, Some(Look::Part(13))));
+        assert!(c.covered(EquipSlot::Head).unwrap().contains("Bandana"));
+        c.set_look(Slot::Headgear, Some(Look::Hidden));
+        assert!(c.covered(EquipSlot::Head).unwrap().contains("hides"));
+        // The helmet's own look is the helmet; a trinket is never seen.
+        let own = c.equipment[&EquipSlot::Head]
+            .def()
+            .unwrap()
+            .visual
+            .unwrap()
+            .1;
+        assert!(c.set_look(Slot::Headgear, Some(Look::Part(own))));
+        assert_eq!(c.covered(EquipSlot::Head), None);
+        assert_eq!(c.covered(EquipSlot::Trinket), None);
     }
 
     #[test]
