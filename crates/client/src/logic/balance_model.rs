@@ -42,7 +42,10 @@ pub fn plain_weapon(class: WeaponClass) -> u16 {
         .id
 }
 
-/// Uncommon gear of item level `ilvl` (plain weapon of `class`, helm, coat, boots).
+/// Seeds of the typical gear: every figure of a typical character is the median over these ([`medians`]).
+pub const ROLLS: std::ops::RangeInclusive<u32> = 1..=61;
+
+/// Uncommon gear of item level `ilvl` (plain weapon of `class`, helm, coat, boots), its affixes not rolled yet.
 pub fn gear(c: &mut Character, ilvl: u16, class: WeaponClass) {
     for (slot, def) in [
         (EquipSlot::Weapon, plain_weapon(class)),
@@ -54,16 +57,43 @@ pub fn gear(c: &mut Character, ilvl: u16, class: WeaponClass) {
     }
 }
 
+/// Puts a piece on that has no affixes yet ([`rolled`] and [`medians`] roll them).
 pub fn wear(c: &mut Character, slot: EquipSlot, def: u16, rarity: Rarity, ilvl: u16) {
     let mut it = Item::new(def, 1);
     it.rarity = rarity;
     it.ilvl = ilvl;
-    let mut k = u32::from(ilvl);
-    it.affixes = roll_affixes(rarity, ilvl, |n| {
-        k = k.wrapping_mul(2_654_435_761).wrapping_add(7);
-        k % n
-    });
     c.equipment.insert(slot, it);
+}
+
+/// `c` with the affixes of its gear rolled from `seed`, every piece by itself, as it drops: for
+/// [`typical`] the gear of the pilot's `--pilot-gear=mixed` with that seed.
+pub fn rolled(c: &Character, seed: u32) -> Character {
+    let mut c = c.clone();
+    let ilvl = c.equipment.values().next().map_or(1, |it| it.ilvl);
+    super::pilot::preset::mix(&mut c, ilvl, seed);
+    c
+}
+
+/// What `figures` says of `c` in typical gear: the median of each over [`ROLLS`]. (One roll swings a lot: one
+/// piece in six has Attack, and four of them strike more than twice as hard as none.)
+pub fn medians<const N: usize>(
+    c: &Character,
+    figures: impl Fn(&Character) -> [f64; N],
+) -> [f64; N] {
+    medians_over(ROLLS, c, figures)
+}
+
+fn medians_over<const N: usize>(
+    seeds: std::ops::RangeInclusive<u32>,
+    c: &Character,
+    figures: impl Fn(&Character) -> [f64; N],
+) -> [f64; N] {
+    let all: Vec<[f64; N]> = seeds.map(|seed| figures(&rolled(c, seed))).collect();
+    std::array::from_fn(|i| {
+        let mut v: Vec<f64> = all.iter().map(|f| f[i]).collect();
+        v.sort_by(f64::total_cmp);
+        v[v.len() / 2]
+    })
 }
 
 /// A whole set of equipment: item ids (`weapon` is the short blade's; the other classes':
@@ -229,7 +259,8 @@ pub fn geared(
 
 /// A typical character for a zone of `level`: its core skills at that level (at most the
 /// cap), the others at half, every tree spent in its default order (the same shape the
-/// old-save migration produces), uncommon gear of the zone's level.
+/// old-save migration produces), uncommon gear of the zone's level. The gear has no affixes yet, so that
+/// relics and abilities are chosen without luck: take its figures from [`medians`].
 pub fn typical(level: u16) -> Character {
     typical_with(level, WeaponClass::ShortBlade)
 }
@@ -247,7 +278,7 @@ pub fn typical_with(level: u16, class: WeaponClass) -> Character {
     c
 }
 
-/// A character with these skills, gear of its Combat level and trees spent.
+/// A character with these skills, gear of its Combat level (as [`typical`]'s) and trees spent.
 pub fn with_skills(s: &SkillSave) -> Character {
     let mut c = Character::new("Sim");
     c.skills = s.clone();

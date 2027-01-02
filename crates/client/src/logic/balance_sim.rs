@@ -265,6 +265,12 @@ fn curves_are_monotonic() {
 
 use super::balance_model as model;
 
+/// DPS with the abilities, wearing relics `worn`.
+fn total(c: &super::character::Character, worn: &[u16]) -> f64 {
+    let (basic, abilities) = model::dps(c, worn);
+    basic + abilities
+}
+
 #[test]
 fn time_to_kill_by_zone_with_typical_trees() {
     let s = &balance().sim;
@@ -274,14 +280,16 @@ fn time_to_kill_by_zone_with_typical_trees() {
     for farm in &farms {
         let level = farm.level;
         let c = model::typical(level);
-        let (basic, _) = model::dps(&c, &[]);
         let worn = model::best_relics(&c);
-        let (b, a) = model::dps(&c, &worn);
-        let full = b + a;
+        let [basic, full, mult, survive] = model::medians(&c, |c| {
+            let basic = model::dps(c, &[]).0;
+            let full = total(c, &worn);
+            let survive = model::hits_to_die(c, &farm.kinds, level);
+            [basic, full, full / basic, survive]
+        });
         let hp = model::enemy_hp(&farm.kinds, level);
         let (t0, t1) = (hp / basic, hp / full);
         let elite = hp * model::elite_hp_mul() / full;
-        let survive = model::hits_to_die(&c, &farm.kinds, level);
         let names: Vec<&str> = worn
             .iter()
             .filter_map(|n| crate::logic::kit::kit().relic_by_num(*n))
@@ -290,7 +298,7 @@ fn time_to_kill_by_zone_with_typical_trees() {
         eprintln!(
             "{level:>3} {:<17} {hp:>4.0} {t0:>10.1} {t1:>8.1} {elite:>6.1} {:>5.2} {survive:>8.1} {}",
             farm.id,
-            full / basic,
+            mult,
             names.join(",")
         );
         checks.push((
@@ -306,15 +314,15 @@ fn time_to_kill_by_zone_with_typical_trees() {
             level,
         ));
         checks.push((elite, s.elite_ttk_seconds, "time to kill an elite", level));
-        checks.push((full / basic, s.kit_dps_mult, "kit DPS multiplier", level));
+        checks.push((mult, s.kit_dps_mult, "kit DPS multiplier", level));
         checks.push((survive, s.hits_to_die, "hits survived from full HP", level));
     }
     let mut bosses = Vec::new();
     for (key, boss_hp, level) in model::bosses() {
         let c = model::typical(level);
         let worn = model::best_relics(&c);
-        let (b, a) = model::dps(&c, &worn);
-        let secs = boss_hp / (b + a);
+        let [dps] = model::medians(&c, |c| [total(c, &worn)]);
+        let secs = boss_hp / dps;
         eprintln!(
             "boss {key}: {boss_hp:.0} effective HP at level {level}: {secs:.0} s solo at combat level {}",
             level.min(SIM_MAX)
@@ -358,19 +366,22 @@ fn kinds_above_the_cap_fit_their_levels() {
         ("pincushion", 67..=72),
         ("quarterjack", 67..=72),
     ] {
-        // (Averaged over the levels: a single character's gear rolls swing its defence a lot.)
+        // (Averaged over the levels.)
         let mut sum = [0.0f64; 4];
         let last = *levels.end();
         for level in levels.clone() {
             let c = model::typical(level);
-            let (basic, _) = model::dps(&c, &[]);
-            let (b, a) = model::dps(&c, &model::best_relics(&c));
+            let worn = model::best_relics(&c);
             let kinds = [key.to_owned()];
             let hp = model::enemy_hp(&kinds, level);
+            let [basic, full, survive] = model::medians(&c, |c| {
+                let survive = model::hits_to_die(c, &kinds, level);
+                [model::dps(c, &[]).0, total(c, &worn), survive]
+            });
             sum[0] += hp / basic;
-            sum[1] += hp / (b + a);
-            sum[2] += hp * model::elite_hp_mul() / (b + a);
-            sum[3] += model::hits_to_die(&c, &kinds, level);
+            sum[1] += hp / full;
+            sum[2] += hp * model::elite_hp_mul() / full;
+            sum[3] += survive;
         }
         let [basic, kit, elite, die] = sum.map(|v| v / levels.len() as f64);
         eprintln!("{key:<14} {basic:>9.1} {kit:>8.1} {elite:>6.1} {die:>8.1}");
@@ -396,8 +407,11 @@ fn skill_progression_pace() {
     let weapon = "thornblade";
     let mut save = SkillSave::default();
     let mut c = model::with_skills(&save);
-    let power = |c: &_| model::dps(c, &model::best_relics(c));
-    let (mut b, mut a) = power(&c);
+    let power = |c: &_| {
+        let worn = model::best_relics(c);
+        model::medians(c, |c| model::dps(c, &worn).into())
+    };
+    let [mut b, mut a] = power(&c);
     let mut secs = 0.0f64;
     let mut kills = 0u32;
     let mut milestones: Vec<(String, f64)> = Vec::new();
@@ -413,7 +427,7 @@ fn skill_progression_pace() {
         if (save.level(weapon), l) != last_levels {
             last_levels = (save.level(weapon), l);
             c = model::with_skills(&save);
-            (b, a) = power(&c);
+            [b, a] = power(&c);
         }
         let ttk = model::enemy_hp(&farm.kinds, farm.level) / (b + a);
         let fight = ttk + s.kill_overhead_seconds;
@@ -634,8 +648,8 @@ fn profession_pacing_and_income() {
             .unwrap_or(&farms[0]);
         let c = model::typical(level);
         let worn = model::best_relics(&c);
-        let (bd, ad) = model::dps(&c, &worn);
-        let ttk = model::enemy_hp(&farm.kinds, farm.level) / (bd + ad);
+        let [dps] = model::medians(&c, |c| [total(c, &worn)]);
+        let ttk = model::enemy_hp(&farm.kinds, farm.level) / dps;
         let per_kill = coins_per_kill(b, &mut rng, farm, level, 2_000);
         let fight = per_kill * 3600.0 / (ttk + s.kill_overhead_seconds);
         let mut per_skill = Vec::new();
@@ -722,20 +736,23 @@ fn consumables_dont_trivialise_fights() {
     for farm in farms() {
         let c = model::typical(farm.level);
         let worn = model::best_relics(&c);
-        let (base, with) = buffed(&c, &worn);
+        let [base, with, mult] = model::medians(&c, |c| {
+            let (base, with) = buffed(c, &worn);
+            [base, with, with / base]
+        });
         let hp = model::enemy_hp(&farm.kinds, farm.level);
         let (t0, t1) = (hp / base, hp / with);
         eprintln!(
             "{:>3} {:<17} {t0:>4.1} {t1:>7.1} {:>5.2}",
             farm.level,
             farm.id,
-            with / base
+            mult
         );
         assert!(
-            with / base <= s.buff_dps_mult_max,
+            mult <= s.buff_dps_mult_max,
             "{}: consumables multiply DPS by {:.2}",
             farm.id,
-            with / base
+            mult
         );
         assert!(
             t1 >= s.buffed_ttk_min_seconds,
@@ -746,7 +763,7 @@ fn consumables_dont_trivialise_fights() {
     for (key, boss_hp, level) in model::bosses() {
         let c = model::typical(level);
         let worn = model::best_relics(&c);
-        let (_, with) = buffed(&c, &worn);
+        let [with] = model::medians(&c, |c| [buffed(c, &worn).1]);
         let secs = boss_hp / with;
         eprintln!("boss {key} with consumables: {secs:.0} s");
         within(secs, s.boss_seconds, "buffed solo boss fight", level);
@@ -1013,7 +1030,11 @@ fn class_dps(level: u16, tier: usize, family: [WeaponClass; 3]) -> (f64, f64, [f
     use super::stats::WeaponClass as W;
     let dps = |class| {
         let c = armed(level, tier, class);
-        model::played(&c, &model::best_relics(&c), None, model::Stance::Ordinary)
+        let worn = model::best_relics(&c);
+        let [dps] = model::medians(&c, |c| {
+            [model::played(c, &worn, None, model::Stance::Ordinary)]
+        });
+        dps
     };
     let melee: Vec<f64> = W::ALL
         .into_iter()
@@ -1108,7 +1129,10 @@ fn work_out_shares(family: [WeaponClass; 3]) -> Vec<Share> {
         .map(|(key, _, level)| {
             let dps = |class, stance| {
                 let c = model::typical_with(level, class);
-                model::played(&c, &model::best_relics(&c), Some(&key), stance)
+                let worn = model::best_relics(&c);
+                let [dps] =
+                    model::medians(&c, |c| [model::played(c, &worn, Some(&key), stance)]);
+                dps
             };
             let blade = dps(W::ShortBlade, Stance::Boss);
             let of = |stance| family.map(|c| dps(c, stance) / blade);
@@ -1304,7 +1328,9 @@ fn the_gold_is_where_to_be() {
 fn focus_shares_on_paper() {
     for (key, _, level) in model::bosses() {
         let c = model::typical(level);
-        let blade = model::played(&c, &model::best_relics(&c), Some(&key), model::Stance::Boss);
+        let worn = model::best_relics(&c);
+        let stance = model::Stance::Boss;
+        let [blade] = model::medians(&c, |c| [model::played(c, &worn, Some(&key), stance)]);
         eprintln!("{key} blade {blade:.0}");
         for class in [WeaponClass::ShortBlade]
             .into_iter()
@@ -1316,12 +1342,13 @@ fn focus_shares_on_paper() {
                 .iter()
                 .map(|n| Item::new(super::kit::RELIC_ITEM_BASE + n, 1))
                 .collect();
-            let b = c.bonuses();
-            let o = model::basic_in(&c, &b, model::Stance::Boss);
-            let kit = model::abilities(&c, &b, &o) + o.dot;
+            let [weapon, kit] = model::medians(&c, |c| {
+                let b = c.bonuses();
+                let o = model::basic_in(c, &b, stance);
+                [o.dps - o.dot, model::abilities(c, &b, &o) + o.dot]
+            });
             eprintln!(
-                "{key} {class:?} {:.0} {kit:.0} {:?}",
-                o.dps - o.dot,
+                "{key} {class:?} {weapon:.0} {kit:.0} {:?}",
                 c.kit.relic_nums()
             );
         }
@@ -1354,8 +1381,8 @@ fn a_repeat_mini_boss_is_no_farm() {
             .or_else(|| farms.iter().rev().find(|f| f.level <= level))
             .expect("farm");
         let c = model::typical(level);
-        let (basic, ability) = model::dps(&c, &model::best_relics(&c));
-        let dps = basic + ability;
+        let worn = model::best_relics(&c);
+        let [dps] = model::medians(&c, |c| [total(c, &worn)]);
         let over = b.sim.kill_overhead_seconds;
         // A minute among the ordinary foes.
         let kill = model::enemy_hp(&farm.kinds, level) / dps + over;
@@ -1648,13 +1675,9 @@ const MINI_ZONES: [(&str, &str); 36] = [
 fn mini_boss_relics_are_no_new_tier() {
     for level in [5, 10, 16, 24, 30, 38, 46, 50, 58, 64, 72] {
         let c = model::typical(level);
-        let total = |worn: &[u16]| {
-            let (a, b) = model::dps(&c, worn);
-            a + b
-        };
-        let plain = total(&model::best_relics(&c));
+        let plain = model::best_relics(&c);
         let all = model::best_relics_of(&c, |_| true);
-        let more = total(&all) / plain;
+        let [more] = model::medians(&c, |c| [total(c, &all) / total(c, &plain)]);
         eprintln!("{level:>3} x{more:.2} {all:?}");
         assert!(more <= 1.12, "level {level}: x{more:.2} with {all:?}");
     }
