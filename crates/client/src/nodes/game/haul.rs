@@ -25,7 +25,7 @@ use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
 use crate::logic::trials::clock as mm_ss;
 use crate::nodes::haul_view::{Bearer, HaulView, OVER_DARK};
-use crate::nodes::{audio, theme};
+use crate::nodes::{audio, speech, theme};
 
 /// A request the state doesn't show yet is made again after this long, and a hand or shoulder says that it is still there (s).
 const RETRY: f32 = 1.2;
@@ -89,6 +89,8 @@ pub(super) struct HaulSession {
     pub wick: f32,
     bite_t: f32,
     down_t: f32,
+    /// What there is to do, as it was last read aloud (without its counts).
+    told: String,
     /// When the low lamp is heard again.
     warns_at: f32,
     /// Hob's notes on the handle, and the one being read.
@@ -150,6 +152,7 @@ impl HaulSession {
             bite_t: 0.0,
             down_t: 0.0,
             warns_at: 0.0,
+            told: String::new(),
             notes: Notes::default(),
             note: None,
             present: 0.0,
@@ -233,6 +236,7 @@ impl Game {
         (h.wick, h.settled, h.placed) = (WICK, false, false);
         (h.present, h.noted_t) = (self.character.haul.comes(zone), NOTED_EVERY);
         h.notes = Notes::default();
+        h.told.clear();
         (h.was, h.last, h.down_t) = (Was::default(), None, 0.0);
         let Some(id) = HaulId::parse(zone) else {
             return;
@@ -363,13 +367,13 @@ impl Game {
         }
         let first = !std::mem::replace(&mut h.heard, true);
         let shown = h.s.x;
+        if !first {
+            h.present += crate::logic::haul::passed(h.s.secs, snap.secs);
+        }
         h.s = snap;
         // (A hop of the cart is no roll: then she is where the zone has her at once.)
         h.off = shown - h.s.x;
         if first || h.off.abs() > 30.0 {
-        if !first {
-            h.present += crate::logic::haul::passed(h.s.secs, snap.secs);
-        }
             h.off = 0.0;
         }
         h.s.x += h.off;
@@ -599,12 +603,12 @@ impl Game {
         }
         if !self.haul_hoists(s) {
             out.push(one(CART, cart - V2::new(26.0, 0.0), 40.0));
+            // (Whoever takes hold of her front walks round to the handle.)
+            out.push(one(CART, cart + V2::new(20.0, 0.0), 26.0));
         }
     }
 
     /// The cage goes up now, if somebody turns.
-            // (Whoever takes hold of her front walks round to the handle.)
-            out.push(one(CART, cart + V2::new(20.0, 0.0), 26.0));
     pub(super) fn haul_hoists(&self, s: &Session) -> bool {
         let (Some(r), h) = (&s.haul.road, &s.haul) else {
             return false;
@@ -1281,6 +1285,12 @@ impl Game {
         };
         let low = h.stage() == Stage::Rolls && Lamp::of(h.s.oil) <= Lamp::Low;
         Self::trials_tracker_warns(s, low);
+        // (Read aloud when it is something else, not at every plank.)
+        let gist = view.3.replace(|c: char| c.is_ascii_digit(), "");
+        if gist != s.haul.told {
+            speech::say_as("task", &view.3, speech::Priority::Normal);
+            s.haul.told = gist;
+        }
         self.trials_draw_tracker(s, Some(view));
     }
 

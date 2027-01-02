@@ -62,7 +62,7 @@ drops what they carried where they stood. Somebody who falls costs the lamp some
 ## Seen, heard, eased
 
 A foe that strikes comes forward out of the dark as it winds up, with its mark and the line of its attack; shots fly over the dark. Under 25 % the oil's bar turns to the colour of a warning and a low
-tone is heard, wherever one is, again every nine seconds. The quest tracker steps aside for the journey. Whoever has only pushed for a while, with no foe about and the lamp not low, reads one of Hob's notes, tied to the
+tone is heard, wherever one is, again every nine seconds. The quest tracker steps aside for the journey; what its line wants done is read aloud whenever it is something else. Whoever has only pushed for a while, with no foe about and the lamp not low, reads one of Hob's notes, tied to the
 handle: at most six on a journey, none twice (`NOTES` in `logic/haul.rs`). Each player reads their own. Of the [assist options](GAMEPLAY.md#assist-options) *Time to react* lengthens your own wick, *Hazards*
 eases what the dark takes, and for somebody alone *Foes' wind-ups* makes her oil last as much longer, as with the foes only until a second player is there.
 
