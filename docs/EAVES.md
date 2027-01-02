@@ -172,7 +172,7 @@ cell's lower edge), `lift` the same being drawn away.
 
 - **Nan Tallow** (`nan`). The first lamp there ever was in the Underways, a stub of candle in a tin holder grown into a small round old woman with a
   flame that bends when she laughs. When she went out she didn't sink: she was lighter than the rest, and went *up*. Minds the landing light. Calls everybody "dear" once and by
-  their name after. In the Landing.
+  their name after. In the Landing. The carters of the Dead Mile ([LAMP_CART.md](LAMP_CART.md)) took their name from her; she hears of Hob from whoever has brought Patience home once.
 - **Whisk** (`whisk`), one of the Caretaker's own hand-brushes, knee-high, which began to wonder what was under the dust. Speaks in lists. It/its. Found in the Covered Rooms
   under a sheet of its own, then in the Landing, for one talk by the gate of the Last Shutter, at the end in Lanternrest, sweeping.
 - **The Caretaker** never says a word: what it does and wants to know, Whisk tells.
