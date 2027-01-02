@@ -215,7 +215,12 @@ Worst first, and fixed:
 5. The camp-fire listed a recipe "found by experimenting" and has no such page.
 6. 35 px from a fallen friend (30 is the reach) holding the key did nothing, without a word.
 
-Not done: walking the whole way to a boss and back; a whole region with the gamepad (only parts of the Cinderworks); side quests to their end but one (Up the
+Then region 4 was walked with a bow and nothing but keys, from the Sighing Stair's top to the Soughmother's gate and back, with one fall. It showed what no text does:
+
+7. The sign "part them, or strike from above" stood at the far end of the bridges the Cairnwardens hold, and the one about Hushpipers behind the piper. Both come first now, and a test holds it.
+8. The Sighing Stair's updraft was four tiles too tall, went through the rock and lifted whoever walked on the floor above. A test holds that none does.
+
+Not done: walking the way to a boss in regions 2, 3, 5 and 6; a whole region with the gamepad (only parts of the Cinderworks); side quests to their end but one (Up the
 Flue); crafting, and a gathering game won; a mini-boss fought by hand or by two; sound.
 
 ## Known, not fixed

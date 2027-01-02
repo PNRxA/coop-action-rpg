@@ -21,6 +21,8 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **The first light over** hangs at Lanternrest's shrine when you are asked to wave at it.
 - **Reviving a friend**: one step too far away, the game says so.
 - **The Bestiary counts only what fell**: a foe standing beside you when an event or a Trial paid out could be entered as beaten.
+- **Advice in time**: the signs about Cairnwardens and Hushpipers stand before the first of them now, not behind.
+- **The Sighing Stair's updraft** ends at the rock above it; it blew through and lifted you on the floor over it.
 - **Signs, steps and people that sent you the wrong way**: how to get down the hole in Lanternrest, where Mott waits after the story's third act, where Nell's wrench lies, which street Farthing is stuck over. A camp-fire no longer asks you to experiment where you can't.
 - Every prompt says what the key does, tips about a place stay in that place, an empty ability slot and a bag that shows only some of your things say so, and a duel that finds no room says what is in the way.
 
