@@ -440,7 +440,7 @@ fn one_who_works_is_enough_in_any_company() {
         for others in [Others::Follow, Others::Away] {
             for seed in [3, 77, 1234, 99_991] {
                 let p = Party { n, at: Vec::new() };
-                let (run, road, t) = play_with(seed, n, p, 1800.0, others);
+                let (run, road, _) = play_with(seed, n, p, 1800.0, others);
                 let st = run.stop(&road).map(|s| s.what);
                 assert_eq!(
                     run.stage(),
@@ -449,5 +449,42 @@ fn one_who_works_is_enough_in_any_company() {
                 );
             }
         }
+    }
+}
+
+/// What one person has turned stays where it is when they have to fight, whoever else is there without a hand in it.
+#[test]
+fn what_one_has_turned_does_not_slip_while_the_others_are_away() {
+    let road = Road::build(&id(4));
+    for (away, slips) in [(true, false), (false, true)] {
+        let mut run = Run::new(&road, 4);
+        let h = road.stops.iter().position(|s| s.what == What::Hoist);
+        run.jump(h.unwrap(), &road);
+        (run.s.x, run.s.lift) = (road.stops[h.unwrap()].x, 100.0);
+        let mut did = Vec::new();
+        for i in 0..900 {
+            let x = |n: u32| {
+                run.s.x
+                    + if (n == 1 || !away) && i % 60 < 30 {
+                        20.0
+                    } else {
+                        0.0
+                    }
+            };
+            let ones = [1, 2, 3, 4].map(|n| One {
+                id: PlayerId(n),
+                feet: V2::new(x(n), 0.0),
+                stands: true,
+            });
+            let now = Now {
+                people: &ones,
+                foes: &[],
+            };
+            if i == 750 {
+                run.s.lift = 100.0;
+            }
+            run.tick(DT, &now, &road, &mut did);
+        }
+        assert_eq!(run.s.lift < 99.0, slips, "away: {away}, {}", run.s.lift);
     }
 }

@@ -644,6 +644,7 @@ impl Run {
     }
 
     fn turned(&mut self, dt: f32, road: &Road, did: &mut Vec<Did>) {
+        let n = self.hands_on();
         for i in 0..self.works.len() {
             let hands = turners(&self.s, i).count();
             let more: f32 = [1.0, 0.5, 0.3].iter().take(hands).sum();
@@ -658,7 +659,7 @@ impl Run {
                     if hands > 0 {
                         *w = (*w + dt * more * 100.0 / WINCH).min(100.0);
                     } else {
-                        *w = (*w - dt * slips(self.n)).max(0.0);
+                        *w = (*w - dt * slips(n)).max(0.0);
                     }
                     if *w >= 100.0 {
                         did.push(Did::Log(format!("[haul] winch {i} is home")));
@@ -723,7 +724,7 @@ impl Run {
                 }
                 self.s.lift =
                     (was + dt * hoists(self.hands_on(), hands, self.s.wants.into())).min(road.rise);
-                if hands == 0 && self.n > 1 {
+                if hands == 0 && self.hands_on() > 1 && self.hung_t < HANGS {
                     self.s.lift = (was - dt * 2.0).max(0.0);
                 }
                 self.s.lift >= road.rise
