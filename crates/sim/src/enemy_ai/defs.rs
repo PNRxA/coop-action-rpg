@@ -953,6 +953,9 @@ pub struct EnemyDef {
     /// An afterlit boss ([`super::afterlit`]): the kind it once was.
     #[serde(default)]
     pub remembers: Option<String>,
+    /// What every further player adds to its health beyond what they add to every foe's (share of its own).
+    #[serde(default)]
+    pub party_hp: f32,
 }
 
 impl EnemyDef {

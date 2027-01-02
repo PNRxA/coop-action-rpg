@@ -187,3 +187,36 @@ fn every_blow_is_told_in_time() {
         }
     }
 }
+
+/// A spot or three for each of a few, one for each in a crowd: there is always floor left to stand on.
+#[test]
+fn a_crowd_is_not_covered_with_spots() {
+    for (def, p, name) in moves() {
+        let m = own(def, AttackId::from_name(name)).unwrap();
+        for f in m
+            .fires
+            .iter()
+            .filter(|f| f.on == super::afterlit::From::Players)
+        {
+            for n in [1, 3, 4, 8] {
+                let at: Vec<V2> = (0..n).map(|i| V2::new(i as f32 * 12.0, 0.0)).collect();
+                let mut b = at_it(def, p, name, at[0]);
+                let mut spots = 0;
+                for _ in 0..600 {
+                    b.tick(&Sense::new(DT, V2::ZERO, &at));
+                    let it = projectile_id(&f.proj);
+                    let mine =
+                        |e: &BrainEvent| matches!(e, BrainEvent::Fire { kind, .. } if *kind == it);
+                    spots += b.events.iter().filter(|e| mine(e)).count();
+                    b.events.clear();
+                    if b.mode == Mode::Recover {
+                        break;
+                    }
+                }
+                let each = if n > 3 || f.phase > p { 1 } else { f.xs.len() };
+                let want = if f.phase > p { 0 } else { n * each };
+                assert_eq!(spots, want, "{} {name} p{p}, {n} players", def.key);
+            }
+        }
+    }
+}

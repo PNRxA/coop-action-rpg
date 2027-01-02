@@ -4,7 +4,7 @@
 use super::foes::SpawnInfo;
 use super::{Foe, ZoneSim};
 use crate::balance::zone_level;
-use crate::coop::scaled_max_hp;
+use crate::coop::{kind_max_hp, scaled_max_hp};
 use crate::dusk::{DARKEST, foe_level_at, stray};
 use crate::enemy_ai::defs::{elite_roll, online_elite_seed};
 use crate::enemy_ai::{Archetype, Elite, EnemyDef, Rules, catalog, champion, enemy_def, kind_id};
@@ -82,6 +82,15 @@ impl ZoneSim {
             ..Default::default()
         };
         self.foe_add(EntityId(MINI_ID), kind, home, info, self.foe_bounds());
+    }
+
+    /// One that was built anew while people are here: its health is for as many as they are.
+    pub(super) fn foe_for_party(&mut self, id: EntityId) {
+        let n = u32::from(self.scale.max(1));
+        if let Some(f) = self.foes.get_mut(&id) {
+            let base = f.brain.base_max_hp();
+            f.rescale(kind_max_hp(f.brain.def, base, n, &self.content.tuning.coop));
+        }
     }
 
     // ---- Elites ---------------------------------------------------------------------------------
@@ -357,7 +366,8 @@ impl ZoneSim {
         let old = std::mem::replace(&mut self.scale, n);
         for f in self.foes.values_mut() {
             let base = f.brain.base_max_hp();
-            f.rescale(scaled_max_hp(base, n.into(), &self.content.tuning.coop));
+            let max = kind_max_hp(f.brain.def, base, n.into(), &self.content.tuning.coop);
+            f.rescale(max);
         }
         self.say(GameEvent::EnemyScale { players: n });
         self.log(format!(

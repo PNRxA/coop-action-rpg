@@ -1,4 +1,5 @@
 use super::stage::*;
+use crate::coop::kind_max_hp;
 use crate::enemy_ai::{Mode, catalog};
 use crate::math::V2;
 use crate::zone_sim::afterlight::PROP;
@@ -85,6 +86,30 @@ fn the_sleeping_boss_is_the_one_asked_for() {
         let on = s.goes_on();
         assert_eq!(key(&on, boss), lit, "{z}");
         assert!(on.foe(boss).brain.fight_active());
+    }
+}
+
+/// Whoever opens it with friends gets a boss for all of them, and one for fewer once some have left.
+#[test]
+fn it_is_as_tough_as_the_party_is_big() {
+    for (z, boss, _, lit) in halls() {
+        let (mut s, _) = hall(&z, boss);
+        let door = s.z.people.values().next().unwrap().feet;
+        let coop = s.z.content.tuning.coop.clone();
+        s.enters(2, door);
+        s.enters(3, door);
+        s.plays(0.1);
+        for state in [1, 0, 1] {
+            ask(&mut s, state);
+            let b = &s.foe(boss).brain;
+            let want = kind_max_hp(b.def, b.base_max_hp(), 3, &coop);
+            assert_eq!((b.hp, b.max_hp), (want, want), "{z}: {}", b.def.key);
+        }
+        assert_eq!(key(&s, boss), lit);
+        s.z.leaves(coop_protocol::PlayerId(3));
+        s.plays(0.1);
+        let b = &s.foe(boss).brain;
+        assert_eq!(b.max_hp, kind_max_hp(b.def, b.base_max_hp(), 2, &coop));
     }
 }
 

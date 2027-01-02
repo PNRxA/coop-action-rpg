@@ -99,6 +99,7 @@ impl ZoneSim {
             return;
         }
         self.foe_renewed(id);
+        self.foe_for_party(id);
         self.urgent = true;
         self.log(format!(
             "[afterlight] e={} is {} now",
