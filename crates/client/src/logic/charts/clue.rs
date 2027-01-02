@@ -235,12 +235,13 @@ impl Fact<'_> {
     fn say(&self, seed: u32) -> String {
         let pick = |a: &[&str]| a[(seed / 7) as usize % a.len()].to_owned();
         match self {
-            Fact::Planks(false) => {
-                pick(&["I lie in the ground, like a turnip.", "Stone keeps me."])
-            }
+            Fact::Planks(false) => pick(&[
+                "I lie deep in the floor, like a turnip.",
+                "A thick floor keeps me.",
+            ]),
             Fact::Planks(true) => pick(&[
-                "I hang under boards. Stand on them and knock.",
-                "Planks keep me, not the ground.",
+                "I hang under thin boards. Stand on them and knock.",
+                "Thin planks keep me. Stand on them.",
             ]),
             Fact::Over(0) => "Mind your head above me.".to_owned(),
             Fact::Over(1) => "Somebody could walk over me, on a board.".to_owned(),

@@ -1,7 +1,7 @@
 //! Treasure charts in play (docs/CHARTS.md): the chart in hand and its picture, the digging, the cache, and
 //! friends who see and dig along. Rules are in `logic/charts`; guards are the zone's (`coop_sim::digs`).
 //!
-//! What goes over the wire is made of messages every game since protocol v32 has: a chart is shown to a
+//! What goes over the wire is made of messages there are for other things: a chart is shown to a
 //! friend as a trade offer that is none ([`charts::SHOWN`]), and what happens at the dig is said as
 //! a hazard's id. Games that don't know charts pass over both.
 
@@ -38,7 +38,7 @@ use crate::nodes::{audio, gv, prefs, speech, theme};
 const PROBE: f32 = 0.75;
 /// Up doesn't dig again for this long after a dig.
 const LOCK: f32 = 0.5;
-/// A zone that knows nothing of charts says nothing: then it lies open after this long.
+/// If the zone says nothing (its answer got lost), the cache lies open after this long.
 const SILENCE: f32 = 1.5;
 /// Guards nobody has beaten are gone after this long (the zone's patience, and a little).
 const GIVE_UP: f32 = 250.0;
