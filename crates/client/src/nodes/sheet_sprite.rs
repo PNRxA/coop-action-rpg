@@ -3,8 +3,8 @@
 //! [`SheetSprite`] wraps a `Sprite2D` whose texture is the sheet, offset so the manifest's
 //! anchor sits on the node origin (feet), and picks frames from the manifest's animation table.
 
-use std::cell::RefCell;
-use std::collections::HashMap;
+use std::cell::{Cell, RefCell};
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use godot::classes::{FileAccess, Sprite2D, Texture2D};
@@ -14,14 +14,38 @@ use coop_protocol::AnimState;
 
 use crate::logic::enemy_ai::pose::Clip;
 use crate::logic::sheet::{SheetDef, SheetManifest, parse_manifest};
+use crate::logic::sheet_budget::{self, Kept};
 
 pub const PROPS_MANIFEST: &str = "res://assets/props/props.json";
 pub const ENEMIES_MANIFEST: &str = "res://assets/enemies/enemies.json";
+/// Where the sheets of the foes are: those we let go of again.
+const FOES: &str = "res://assets/enemies/";
 
 thread_local! {
     static MANIFESTS: RefCell<HashMap<&'static str, Rc<SheetManifest>>> =
         RefCell::new(HashMap::new());
-    static TEXTURES: RefCell<HashMap<String, Gd<Texture2D>>> = RefCell::new(HashMap::new());
+    static TEXTURES: RefCell<HashMap<String, Held>> = RefCell::new(HashMap::new());
+    /// How often a texture was asked for.
+    static ASKED: Cell<u64> = const { Cell::new(0) };
+}
+
+/// A texture, and when it was last asked for.
+struct Held {
+    tex: Gd<Texture2D>,
+    asked: u64,
+}
+
+impl Held {
+    fn bytes(&self) -> u64 {
+        u64::from(self.tex.get_width().unsigned_abs())
+            * u64::from(self.tex.get_height().unsigned_abs())
+            * 4
+    }
+
+    /// Somebody besides us holds it.
+    fn shown(&self) -> bool {
+        self.tex.get_reference_count() > 1
+    }
 }
 
 /// Loads (once) and returns a manifest; an empty manifest if the file is missing or invalid.
@@ -59,13 +83,20 @@ pub fn release() {
 
 /// Cached texture load.
 pub fn texture(path: &str) -> Option<Gd<Texture2D>> {
+    let asked = ASKED.get() + 1;
+    ASKED.set(asked);
     TEXTURES.with(|t| {
-        if let Some(tex) = t.borrow().get(path) {
-            return Some(tex.clone());
+        if let Some(h) = t.borrow_mut().get_mut(path) {
+            h.asked = asked;
+            return Some(h.tex.clone());
         }
         match godot::tools::try_load::<Texture2D>(path) {
             Ok(tex) => {
-                t.borrow_mut().insert(path.to_owned(), tex.clone());
+                let held = Held {
+                    tex: tex.clone(),
+                    asked,
+                };
+                t.borrow_mut().insert(path.to_owned(), held);
                 Some(tex)
             }
             Err(e) => {
@@ -73,6 +104,51 @@ pub fn texture(path: &str) -> Option<Gd<Texture2D>> {
                 None
             }
         }
+    })
+}
+
+/// Bytes of the foes' sheets we keep, and how many of those something shows.
+pub fn foes_held() -> (u64, u64) {
+    TEXTURES.with(|t| {
+        let t = t.borrow();
+        let foes = || t.iter().filter(|(p, _)| p.starts_with(FOES));
+        let all = foes().map(|(_, h)| h.bytes()).sum();
+        let shown = foes().filter(|(_, h)| h.shown());
+        (all, shown.map(|(_, h)| h.bytes()).sum())
+    })
+}
+
+/// Lets go of sheets of foes that nobody has needed for the longest (`logic/sheet_budget.rs`). `near`: the sheet
+/// keys of the foes here and next door. Returns how many went, and their bytes.
+pub fn let_go(near: &HashSet<&str>, budget: u64) -> (usize, u64) {
+    TEXTURES.with(|t| {
+        let mut t = t.borrow_mut();
+        // (Body, glow map and effects of a kind: `<key>.png`, `<key>_glow.png`, `<key>_orb.png`.)
+        let is_near = |path: &str| {
+            let name = path[FOES.len()..].trim_end_matches(".png");
+            near.contains(name)
+                || name
+                    .match_indices('_')
+                    .any(|(i, _)| near.contains(&name[..i]))
+        };
+        let (paths, kept): (Vec<String>, Vec<Kept>) = t
+            .iter()
+            .filter(|(p, _)| p.starts_with(FOES))
+            .map(|(p, h)| {
+                let kept = Kept {
+                    bytes: h.bytes(),
+                    asked: h.asked,
+                    shown: h.shown(),
+                    near: is_near(p),
+                };
+                (p.clone(), kept)
+            })
+            .unzip();
+        let gone = sheet_budget::let_go(&kept, budget);
+        for &i in &gone {
+            t.remove(&paths[i]);
+        }
+        (gone.len(), gone.iter().map(|&i| kept[i].bytes).sum())
     })
 }
 

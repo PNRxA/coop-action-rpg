@@ -323,6 +323,8 @@ pub(super) struct ZoneFlow {
     conveyor_test: Option<(u8, f32)>,
     /// `--exit-tour`: (zone, exit) pairs still to walk through, the one in progress, links ok.
     exit_tour: Option<ExitTour>,
+    /// Until sheets nobody needs any more are let go of (s), once in every zone.
+    sheets_in: Option<f32>,
 }
 
 /// Every exit of every zone, walked through for real (test hook `--exit-tour`).
@@ -583,6 +585,7 @@ impl ZoneFlow {
                 ok: 0,
                 zones: BTreeMap::new(),
             }),
+            sheets_in: None,
         }
     }
 
@@ -921,6 +924,8 @@ impl Game {
         self.quests_zone_built(s, &mut root);
         load_marks.push(("npcs", load_t0.elapsed()));
         s.zone.root = Some(root);
+        // (What the old zone showed is freed at the end of this tick; the screen is still dark after it.)
+        s.zone.sheets_in = Some(0.05);
         s.level = Level::from_zone(zone);
         self.companions_zone_entered(s);
         // This player's copies of the zone's resource nodes, and its stations.
@@ -1052,6 +1057,46 @@ impl Game {
             .signals()
             .zone_entered()
             .emit(&GString::from(id));
+    }
+
+    /// A moment after we came into a zone: sheets of foes that neither it nor one next to it needs may go.
+    fn sheets_go(s: &mut Session, dt: f32) {
+        let Some(t) = &mut s.zone.sheets_in else {
+            return;
+        };
+        *t -= dt;
+        if *t > 0.0 {
+            return;
+        }
+        s.zone.sheets_in = None;
+        let budget = crate::nodes::arg_value("--sheet-budget")
+            .and_then(|v| v.parse::<u64>().ok())
+            .map_or(crate::logic::sheet_budget::BUDGET, |mb| mb * 1024 * 1024);
+        let world = &s.zone.world;
+        let Some(here) = world.zone(&s.zone.zone_id) else {
+            return;
+        };
+        let next = here.exits.iter().filter_map(|e| world.zone(&e.target_zone));
+        let near = std::iter::once(here)
+            .chain(next)
+            .flat_map(|z| {
+                let spawned = z.enemy_spawners().into_iter().map(|(e, _)| e.kind);
+                spawned.chain(z.miniboss.iter().map(|m| m.0.clone()))
+            })
+            .filter_map(|kind| enemy_kind_id(&kind))
+            .map(|k| crate::logic::enemy_ai::enemy_def(k).sprite.as_str())
+            .collect();
+        let t0 = std::time::Instant::now();
+        let (n, bytes) = crate::nodes::sheet_sprite::let_go(&near, budget);
+        if n > 0 {
+            crate::logic::perf::trim_heap();
+            godot_print!(
+                "[zone] let go of {n} sheets ({:.0} MB) in {:.1} ms, {:.0} MB kept",
+                bytes as f64 / 1048576.0,
+                t0.elapsed().as_secs_f64() * 1000.0,
+                crate::nodes::sheet_sprite::foes_held().0 as f64 / 1048576.0
+            );
+        }
     }
 
     /// Rooms made for the occasion, and lodgings: no places on the map.
@@ -2071,6 +2116,7 @@ impl Game {
         self.zone_test_hooks(s, dt);
         self.waypoint_tour_hook(s, dt);
         self.exit_tour_hook(s, dt);
+        Self::sheets_go(s, dt);
         if s.zone
             .enter_after
             .as_ref()
