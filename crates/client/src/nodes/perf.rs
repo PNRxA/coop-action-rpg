@@ -405,8 +405,11 @@ impl PerfProbe {
 
     fn soak_line(&self) {
         let t = self.game_t;
+        let sheets = super::sheet_sprite::foes_held();
         godot_print!(
-            "[perf-soak] t={t:.0} rss_mb={:.1} static_mb={:.1} nodes={:.0} orphans={:.0} objects={:.0} resources={:.0} texture_mb={:.1} remotes={} enemies={} allocs={}",
+            "[perf-soak] t={t:.0} sheets_mb={:.1} sheets_shown_mb={:.1} rss_mb={:.1} static_mb={:.1} nodes={:.0} orphans={:.0} objects={:.0} resources={:.0} texture_mb={:.1} remotes={} enemies={} allocs={}",
+            sheets.0 as f64 / 1048576.0,
+            sheets.1 as f64 / 1048576.0,
             perf::rss_bytes() as f64 / 1048576.0,
             monitor(Monitor::MEMORY_STATIC) / 1048576.0,
             monitor(Monitor::OBJECT_NODE_COUNT),

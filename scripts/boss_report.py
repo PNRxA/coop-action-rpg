@@ -13,6 +13,7 @@ best_left_pct: the least HP the boss had left at the end of a lost attempt (0 af
 
 import collections
 import re
+import statistics
 import sys
 
 STATUS = re.compile(r"\[combat-status\] t=([\d.]+)")
@@ -80,8 +81,8 @@ def table(path):
     for line in read(path):
         f = line.split("\t")
         runs.setdefault((f[0], int(f[1])), []).append(f)
-    print("| Boss | Players | Runs | Won | Attempts to the win (per run) | Winning fight |")
-    print("|---|---|---|---|---|---|")
+    print("| Boss | Players | Runs | Won | Attempts to the win (per run) | Attempts a win | Winning fight | Median |")
+    print("|---|---|---|---|---|---|---|---|")
     for (boss, party), rs in runs.items():
         rs.sort(key=lambda f: int(f[2]))
         won = [f for f in rs if f[3] == "yes"]
@@ -90,7 +91,10 @@ def table(path):
         )
         secs = sorted(float(f[5]) for f in won)
         span = f"{clock(secs[0])}-{clock(secs[-1])}" if secs else "-"
-        print(f"| {boss} | {party} | {len(rs)} | {len(won)} | {tries} | {span} |")
+        # (All attempts of all runs over the wins: a run cut off without a win counts as well.)
+        each = f"{sum(int(f[4]) for f in rs) / len(won):.1f}" if won else "-"
+        mid = clock(statistics.median(secs)) if secs else "-"
+        print(f"| {boss} | {party} | {len(rs)} | {len(won)} | {tries} | {each} | {span} | {mid} |")
 
 
 def main():
