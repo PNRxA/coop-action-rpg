@@ -69,8 +69,19 @@ The pilot of [GAMEPLAY.md](GAMEPLAY.md#bosses-measured) as the typical character
 | Afterlit Falselight (58) | 7 of 8 | 7 of 12 | 4:02-4:50 |
 | Afterlit Counterpoise (66) | 6 of 8 | 6 of 11 | 5:04-5:45 |
 
-Three pilots together (`PARTIES=3 RUNS=3`) beat the Afterlit Colossus at their first try in each of 3 runs, in 2:13-2:17; the others were not measured in
-company.
+Parties (`PARTIES=3,8 RUNS=2`, real time over a server), every one won at the first try; falls are of all players and both runs:
+
+| Boss | Three players | Eight players |
+| --- | --- | --- |
+| Afterlit Colossus | 2:37, 2:51 (1 fall) | 2:21, 2:21 (no falls) |
+| Afterlit Kilnwraith | 2:51, 3:02 (1 fall) | 2:13, 2:15 (no falls) |
+| Afterlit Soughmother | 2:25, 3:38 (2 falls) | 2:03, 2:35 (14 falls, mostly her swoop) |
+| Afterlit Falselight | 3:44, 3:48 (no falls) | 3:12, 3:14 (no falls) |
+| Afterlit Counterpoise | 4:04, 4:04 (no falls) | 3:40, 3:40 (no falls) |
+
+For that each further player adds 20 hits to what staggers one (4 for the ordinary bosses: eight players kept it on its knees) and a little more health than
+to other foes (`party_hp`), and with more than three players a move that marks spots under everybody marks one each. Alone nothing of it counts.
+Frame time with eight players: scenes `lit-party8` and `lit5-party8` of `scripts/perf.sh`, 0.3 ms of game logic a frame, 575 and 606 nodes.
 
 ## Tests
 
@@ -79,5 +90,5 @@ company.
 - `logic/foes_dodged.rs`, `afterlit_moves_leave_a_way_out`: for every own move at every place of every pattern, with whatever
   comes right after it, somebody who reacts a quarter of a second late, decides six times a second and neither dashes nor strikes gets through unhurt (a
   search with the real controller).
-- `zone_sim/tests/afterlight.rs`: the choice, mid-fight, after a loss, a win and an empty zone.
+- `zone_sim/tests/afterlight.rs`: the choice, its health for as many as are there, mid-fight, after a loss, a win and an empty zone.
 - Smoke stages `afterlight`, `afterlight-coop` and `afterlight-halls` (the other four, one character each). `--afterlit` (game, or `--sim-flags` of a server) has it burn all the time.

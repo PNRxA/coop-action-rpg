@@ -20,6 +20,8 @@ use serde::Deserialize;
 
 /// The pause after a chained move (s): long enough for the next wind-up to be seen as one of its own.
 const CHAINED: f32 = 0.12;
+/// With more players than this each gets one spot and not all of a move's: the floor would be full of them.
+const CROWD: usize = 3;
 /// Wind-ups of own moves are never shorter, however fast the phase (s).
 const MIN_WINDUP: f32 = 0.6;
 
@@ -295,10 +297,12 @@ fn fire(b: &mut EnemyBrain, m: &'static OwnMove, s: &Sense, before: f32, now: f3
                 .map(|t| (V2::new(t.x, floor), 1.0))
                 .collect(),
         };
+        let crowd = f.on == From::Players && from.len() > CROWD;
+        let xs = &f.xs[..if crowd { f.xs.len().min(1) } else { f.xs.len() }];
         for (at, side) in from {
             let sides: &[f32] = if f.both { &[1.0, -1.0] } else { &[1.0] };
             for way in sides {
-                for (i, x) in f.xs.iter().enumerate() {
+                for (i, x) in xs.iter().enumerate() {
                     let x = at.x + x * side * way;
                     // (Nothing stands up in the rock.)
                     if half > 0.0 && (x - b.home.x).abs() > half {

@@ -6331,10 +6331,12 @@
                 }
               ]
             }
-          ]
+          ],
+          "stagger_hits_per_player": 20
         }
       },
-      "hp": 6500
+      "hp": 6500,
+      "party_hp": 0.1
     },
     {
       "id": 111,
@@ -6428,10 +6430,12 @@
                 }
               ]
             }
-          ]
+          ],
+          "stagger_hits_per_player": 20
         }
       },
-      "hp": 2950
+      "hp": 2950,
+      "party_hp": 0.3
     },
     {
       "id": 112,
@@ -6601,10 +6605,12 @@
                 }
               ]
             }
-          ]
+          ],
+          "stagger_hits_per_player": 20
         }
       },
-      "hp": 1950
+      "hp": 1950,
+      "party_hp": 0.2
     },
     {
       "id": 113,
@@ -6724,10 +6730,12 @@
                 }
               ]
             }
-          ]
+          ],
+          "stagger_hits_per_player": 20
         }
       },
-      "hp": 4600
+      "hp": 4600,
+      "party_hp": 0.1
     },
     {
       "id": 114,
@@ -6850,9 +6858,11 @@
                 }
               ]
             }
-          ]
+          ],
+          "stagger_hits_per_player": 20
         }
-      }
+      },
+      "party_hp": 0.1
     }
   ],
   "_doc_respawn": "Only bosses have `respawn`: seconds until a beaten boss waits dormant in its arena again (rematch). Regular kinds must not have it: they stay dead until a player rests at a shrine or waypoint, however long that takes. The test flag --respawn=<s> gives them a timer."

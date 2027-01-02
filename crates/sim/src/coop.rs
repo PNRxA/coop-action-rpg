@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use coop_protocol::EntityId;
 
+use super::enemy_ai::EnemyDef;
 use super::math::V2;
 use super::tuning::CoopTuning;
 use super::weapon::WeaponClass;
@@ -17,6 +18,16 @@ fn effective_players(players: u32, t: &CoopTuning) -> f32 {
 pub fn scaled_max_hp(base: i32, players: u32, t: &CoopTuning) -> i32 {
     let mul = 1.0 + t.hp_per_player * (effective_players(players, t) - 1.0);
     ((base as f32 * mul).round() as i32).max(1)
+}
+
+/// The same for a foe of the kind `d`, which may be made for parties in particular (`EnemyDef::party_hp`).
+pub fn kind_max_hp(d: &EnemyDef, base: i32, players: u32, t: &CoopTuning) -> i32 {
+    let hp_per_player = t.hp_per_player + d.party_hp;
+    let t = CoopTuning {
+        hp_per_player,
+        ..t.clone()
+    };
+    scaled_max_hp(base, players, &t)
 }
 
 /// Enemy damage for `players` players in the world.
