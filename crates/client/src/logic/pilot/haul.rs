@@ -1,0 +1,194 @@
+//! How the pilot goes along the Dead Mile (docs/LAMP_CART.md): one chore after the other, as `coop_sim::haul::chores` names them for
+//! its place among those who are there; it fights what comes near, and lets go of what it holds for that.
+
+use coop_protocol::{HaulSnap, PlayerId};
+use coop_sim::haul::chores::{chore, on_cage};
+use coop_sim::haul::road::What;
+use coop_sim::haul::run::{Act, Stage};
+use coop_sim::haul::{Road, carried_by};
+
+use super::{Fight, Foe, Keys, Order, View};
+use crate::logic::math::V2;
+
+/// The journey as the pilot sees it.
+#[derive(Debug, Clone, Copy)]
+pub struct RoadView<'a> {
+    pub s: &'a HaulSnap,
+    pub road: &'a Road,
+    pub me: PlayerId,
+    /// Our place among those here (sorted by number), and how many there are.
+    pub role: usize,
+    pub party: usize,
+    /// Nobody pushes before so many are here.
+    pub wait: usize,
+    /// We hold on to the cart or a winch.
+    pub holds: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Memory {
+    /// What we are after, and since when.
+    last: Option<(Act, u32)>,
+    since: f32,
+    /// A thing that can't be got at for now.
+    shun: Option<((Act, u32), f32)>,
+    taps: f32,
+    swing: f32,
+}
+
+/// What it does in this frame: an order for its legs, or keys of its own (on the cage, which is in no map).
+pub enum Does {
+    Order(Order),
+    Keys(Keys),
+}
+
+/// A foe this near is fought before anything else (px).
+const NEAR: f32 = 92.0;
+/// Whoever is after something for so long gives it up for a while (s).
+const PATIENCE: f32 = 26.0;
+
+fn at_hand(f: &Foe, v: &View) -> bool {
+    let d = f.center - v.feet;
+    f.alive && !f.untouchable && d.x.abs() < NEAR && d.y.abs() < 74.0
+}
+
+pub fn order(r: &RoadView, v: &View, m: &mut Memory) -> Does {
+    let stage = Stage::from_num(r.s.stage);
+    let dt = v.dt;
+    m.taps -= dt;
+    m.swing -= dt;
+    if stage.over() || stage == Stage::Waits && r.party < r.wait {
+        return Does::Order(Order {
+            fight: Fight::Around(NEAR),
+            ..Default::default()
+        });
+    }
+    let stop = r.road.stops.get(usize::from(r.s.stop));
+    let hoist = stop.is_some_and(|st| st.what == What::Hoist && r.s.lift > 3.0);
+    let carries = carried_by(r.s, r.me).is_some();
+    if hoist && let Some(c) = r.road.cage(r.s) {
+        let d = v.feet - c;
+        if d.x.abs() < 60.0 && d.y.abs() < 40.0 {
+            return Does::Keys(on_the_cage(r, v, m, c));
+        }
+    }
+    if hoist
+        && r.s.lift > 40.0
+        && let (Some(c), Some(foot)) = (r.road.cage(r.s), r.road.chain())
+        && v.feet.y > c.y + 30.0
+    {
+        // Fallen off: after her, up the chain.
+        return Does::Order(Order {
+            go: Some((foot, 20.0)),
+            tap_up: Some(9000),
+            fight: Fight::Avoid,
+            no_attack: carries,
+            ..Default::default()
+        });
+    }
+    let c = chore(r.s, r.road, r.me, v.feet, r.role, r.party);
+    if c.act != m.last {
+        (m.last, m.since) = (c.act, 0.0);
+    }
+    m.since += dt;
+    if let Some((_, t)) = &mut m.shun {
+        *t -= dt;
+    }
+    let holding = r.holds && matches!(c.act, Some((Act::Push | Act::Turn, _)));
+    if m.since > PATIENCE && !holding {
+        m.shun = c.act.map(|a| (a, 14.0));
+        m.since = 0.0;
+    }
+    let shunned = m.shun.is_some_and(|(a, t)| t > 0.0 && Some(a) == c.act);
+    let fight = if carries {
+        Fight::Avoid
+    } else {
+        Fight::Around(NEAR)
+    };
+    let threat = v.foes.iter().any(|f| at_hand(f, v));
+    if shunned {
+        let cart = r.road.cart(r.s.x, r.s.lift, r.s.stop);
+        return Does::Order(Order {
+            go: Some((cart - V2::new(30.0, 0.0), 14.0)),
+            fight,
+            no_attack: carries,
+            ..Default::default()
+        });
+    }
+    if holding && !threat {
+        // (On to the next one if it is another we are wanted at.)
+        let near = (c.at - v.feet).length() < 70.0;
+        if near {
+            return Does::Order(Order {
+                no_attack: true,
+                ..Default::default()
+            });
+        }
+    }
+    let (tap, tol) = match c.act {
+        Some((a, n)) => (Some(a as u32 * 1000 + n % 1000), 7.0),
+        None => (None, 8.0),
+    };
+    let tol = if c.act.is_some_and(|a| a.0 == Act::Push) {
+        14.0
+    } else {
+        tol
+    };
+    Does::Order(Order {
+        go: Some((c.at, tol)),
+        tap_up: tap,
+        fight,
+        no_attack: carries,
+        ..Default::default()
+    })
+}
+
+/// Up in the cage: to a winch, and back to it after every foe that comes near.
+fn on_the_cage(r: &RoadView, v: &View, m: &mut Memory, cage: V2) -> Keys {
+    let mut k = Keys::default();
+    let foe = v
+        .foes
+        .iter()
+        .filter(|f| f.alive && !f.untouchable)
+        .filter(|f| {
+            (f.center.x - cage.x).abs() < 86.0 && (f.center.y - v.feet.y + 14.0).abs() < 46.0
+        })
+        .min_by(|a, b| {
+            let far = |f: &Foe| (f.center - v.feet).length();
+            far(a).total_cmp(&far(b))
+        });
+    let walk = |k: &mut Keys, to: f32| {
+        k.left = to < v.feet.x - 3.0;
+        k.right = to > v.feet.x + 3.0;
+    };
+    if let Some(f) = foe {
+        let dx = f.center.x - v.feet.x;
+        if dx.abs() > v.reach * 0.8 {
+            // (Not off the edge for it.)
+            walk(&mut k, (v.feet.x + dx).clamp(cage.x - 40.0, cage.x + 40.0));
+        } else if f32::from(v.facing) * dx < 0.0 {
+            walk(&mut k, v.feet.x + dx.signum() * 8.0);
+        }
+        if dx.abs() < v.reach + 14.0 && m.swing <= 0.0 {
+            m.swing = 0.34;
+            k.attack = true;
+            k.up = f.center.y < v.feet.y - 34.0;
+        }
+        return k;
+    }
+    if r.holds {
+        return k;
+    }
+    let works = (0..r.road.works.len()).filter(|w| on_cage(r.road, *w));
+    let all: Vec<V2> = works.filter_map(|w| r.road.work_at(w, r.s)).collect();
+    let Some(at) = all.get(r.role % all.len().max(1)) else {
+        return k;
+    };
+    if (at.x - v.feet.x).abs() > 8.0 {
+        walk(&mut k, at.x);
+    } else if m.taps <= 0.0 && v.prompt && v.on_floor {
+        m.taps = 0.7;
+        k.up = true;
+    }
+    k
+}

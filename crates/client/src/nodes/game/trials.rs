@@ -963,7 +963,7 @@ impl Game {
 
     /// The bearer casts nothing.
     pub(super) fn trials_blocks_casts(s: &Session) -> bool {
-        s.trials.carrying(s.my_id) || Self::giant_hands_full(s)
+        s.trials.carrying(s.my_id) || Self::giant_hands_full(s) || Self::haul_hands_full(s)
     }
 
     /// Interaction candidates: the lantern (take / set down / deliver).
@@ -1003,7 +1003,7 @@ impl Game {
         }
         self.trials_hub_bot(s, dt);
         let Some(room) = s.trials.room else {
-            if !s.giant.here() {
+            if !s.giant.here() && !s.haul.here() {
                 self.trials_draw_tracker(s, None);
             }
             self.trials_results_tick(s, dt);
@@ -1593,7 +1593,7 @@ impl Game {
         col.add_theme_constant_override("separation", 2);
         let mut all: Vec<(String, Color)> = lines.to_vec();
         all.push((
-            if s.giant.here() {
+            if s.giant.here() || s.haul.here() {
                 super::coop::hint_line(&[("confirm", "close")])
             } else {
                 format!(

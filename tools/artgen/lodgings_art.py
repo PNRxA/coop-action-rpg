@@ -31,10 +31,10 @@ CELL = 8
 # (key, name, cat, w, h, mount, cost, func, light, source, price, blurb)
 #   mount: floor (stands on the floor), small (on the floor or on a surface), wall, ceiling, rug
 #   func: seat, surface, bed, mannequin, weapon_rack, relic_shelf, mirror, companion_bed,
-#         music_box, stash, or None
+#         music_box, stash, bell, or None
 #   light: (r, g, b, size) size 1 small .. 3 large; costs budget like any piece
 #   source: starter | quest:<id> | vendor | seals | glints | craft:<skill>:<station>:<level>:[[item,n],...]:coins
-#           | boss:<kind> | event:<kind> | sounding:<depth> | deed:<id>/<step> | giant:<gift>
+#           | boss:<kind> | event:<kind> | sounding:<depth> | deed:<id>/<step> | giant:<gift> | haul:<gift>
 V, S, G, Q = "vendor", "seals", "glints", "quest:a_place_of_your_own"
 
 
@@ -274,6 +274,11 @@ FURNISHINGS = [
      "One blast for fog, two for friends, three for supper. It is always foggy when somebody forgets the third."),
     ("day_and_night", "Day and Night", "Trophies", 5, 5, "floor", 2, None, (255, 236, 170, 1), "deed:paid_in_full/1", 0,
      "A small balance with a day in one pan and a night in the other. It is always a little late for the day."),
+    # The Dead Mile (docs/LAMP_CART.md).
+    ("patience_lamp", "Patience's Lamp", "Lights", 5, 8, "floor", 3, None, (255, 206, 120, 3), "haul:lamp", 0,
+     "Her spare. Hob kept it nineteen years in case the first one failed. It was never that one."),
+    ("patience_bell", "Patience's Bell", "Curios", 3, 4, "wall", 1, "bell", None, "haul:bell", 0,
+     "Pull the cord and it says: on we go. It doesn't say where."),
 ]
 
 WALL_STYLES = ["Lamplit Plaster", "Oak Panelling", "Blue Stripe Paper", "Old Stone", "Moss Damask", "Plum Velvet"]
@@ -320,7 +325,7 @@ def source_of(src):
         out["event"] = rest
     elif kind == "deed":
         out["deed"] = rest
-    elif kind == "giant":
+    elif kind in ("giant", "haul"):
         out["gift"] = rest
     elif kind == "sounding":
         out["depth"] = int(rest)

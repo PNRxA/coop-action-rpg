@@ -50,6 +50,8 @@ pub enum Func {
     CompanionBed,
     /// Plays the chosen track for everyone in the room.
     MusicBox,
+    /// Up: it rings.
+    Bell,
     /// The owner's account stash (the same storage Odile keeps).
     Stash,
     /// Up: play it (whoever owns that instrument).
@@ -108,6 +110,8 @@ pub enum Source {
     Deed { deed: String },
     /// Old Fathom gives it back (the id of a `logic::giant::Gift`).
     Giant { gift: String },
+    /// Hob Tallow gives it (the id of a `logic::haul::Gift`).
+    Haul { gift: String },
 }
 
 impl Source {
@@ -133,6 +137,7 @@ impl Source {
                 Instrument::from_key(instrument).map_or("instrument", |i| i.name())
             ),
             Source::Giant { .. } => "Old Fathom gives it back".into(),
+            Source::Haul { .. } => "Hob Tallow, for a journey along the Dead Mile".into(),
             Source::Deed { deed } => {
                 let of = crate::logic::deeds::read_marker(&format!("deed/{deed}"));
                 of.map_or_else(
@@ -323,6 +328,7 @@ mod tests {
             "Mirror",
             "CompanionBed",
             "MusicBox",
+            "Bell",
             "Stash",
             "Instrument",
         ] {
@@ -363,6 +369,7 @@ mod tests {
                 Source::Instrument { .. } => "instrument",
                 Source::Deed { .. } => "deed",
                 Source::Giant { .. } => "giant",
+                Source::Haul { .. } => "haul",
             };
             *count.entry(k).or_default() += 1;
         }
@@ -404,6 +411,10 @@ mod tests {
                 }
                 Source::Sounding { depth } => {
                     assert!(crate::logic::sounding::MILESTONES.contains(depth))
+                }
+                Source::Haul { gift } => {
+                    let g = crate::logic::haul::Gift::from_id(gift);
+                    assert_eq!(g.and_then(|g| g.furnishing()), Some(f.key.as_str()))
                 }
                 Source::Giant { gift } => {
                     let g = crate::logic::giant::Gift::from_id(gift);

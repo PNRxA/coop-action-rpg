@@ -23,6 +23,7 @@ pub mod giant_view;
 pub mod glow_hud;
 pub mod glyphs;
 pub mod hands;
+pub mod haul_view;
 pub mod hollow;
 pub mod hud;
 pub mod input_script;

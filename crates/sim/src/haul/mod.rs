@@ -6,6 +6,7 @@
 //!   `HaulState`.
 //! - here: its id, its numbers by how many are there, and where there is light.
 
+pub mod chores;
 pub mod road;
 pub mod run;
 
@@ -51,9 +52,14 @@ impl HaulId {
         format!("{PREFIX}{:x}-{:x}", self.seed, self.level)
     }
 
-    /// The road makes its foes no stronger than their level does. They never come back by themselves.
+    /// What comes out of the dark is only half there: many and quick to fall, or nobody would get anything else done. None comes
+    /// back by itself.
     pub fn scaling(&self) -> Scaling {
-        Scaling::NONE
+        Scaling {
+            hp_mul: 0.5,
+            dmg_mul: 0.8,
+            ..Scaling::NONE
+        }
     }
 }
 
@@ -167,8 +173,8 @@ pub fn hoists(n: usize, hands: usize) -> f32 {
     if hands < need {
         return 0.0;
     }
-    let all: f32 = [5.0, 2.0, 1.5, 1.0].iter().take(hands).sum();
-    if n <= 1 { all } else { all * 0.95 }
+    let all: f32 = [8.0, 3.0, 2.0, 1.0].iter().take(hands).sum();
+    all * by(n, [1.0, 0.9, 0.7, 0.6])
 }
 
 // ---- The lamp, the light, the dark -----------------------------------------------------------------------------------

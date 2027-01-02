@@ -475,8 +475,7 @@ impl Run {
 
     /// At the Halfway House, as long as nobody rings.
     pub fn rests(&self, road: &Road) -> bool {
-        let at = self.stop(road).filter(|s| s.what == What::Rest);
-        at.is_some_and(|s| self.s.x >= s.x - 1.0)
+        rests(&self.s, road)
     }
 
     fn shown(&mut self, road: &Road) {
@@ -920,6 +919,12 @@ impl Run {
             before(i - 1).max(piece)
         };
     }
+}
+
+/// She stands at the Halfway House, and nobody has rung her bell yet.
+pub fn rests(s: &HaulSnap, road: &Road) -> bool {
+    let at = road.stops.get(usize::from(s.stop));
+    at.is_some_and(|st| st.what == What::Rest && s.x >= st.x - 1.0)
 }
 
 /// What a journey was, for its pay.

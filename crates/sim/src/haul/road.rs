@@ -165,6 +165,8 @@ pub struct Road {
     /// The road's height in every column (px), and the fires' places.
     pub floor: Vec<f32>,
     pub fires: Vec<V2>,
+    /// The middles of the holes that she crosses on rails.
+    pub rails: Vec<f32>,
     /// How high the cage goes (px).
     pub rise: f32,
 }
@@ -216,7 +218,7 @@ fn read(src: &'static str) -> Result<Vec<Plan>, String> {
         let want = match key {
             "rock" => 4,
             "ledge" | "pit" | "room" | "shaft" => 3,
-            "grate" | "step" | "cask" | "planks" | "winch" | "shutter" | "lamp" | "span" => 2,
+            "rails" | "step" | "cask" | "planks" | "winch" | "shutter" | "lamp" | "span" => 2,
             "stop" | "over" | "sign" | "spawn" | "shrine" | "fire" | "cart" => 1,
             _ => return Err(bad()),
         };
@@ -379,6 +381,15 @@ impl Road {
         Self::lay(id, &all)
     }
 
+    /// A road of just these (tests).
+    pub fn of(id: &HaulId, pieces: &[(Kind, char)]) -> Self {
+        let plan = |(k, shape): &(Kind, char)| {
+            let is = |p: &&Plan| p.kind == *k && p.shape == *shape;
+            plans().iter().find(is).expect("a piece of the road")
+        };
+        Self::lay(id, &pieces.iter().map(plan).collect::<Vec<_>>())
+    }
+
     fn lay(id: &HaulId, course: &[&'static Plan]) -> Self {
         let level = levels(course);
         let w = level.len() as i32;
@@ -426,6 +437,7 @@ impl Road {
             from: 0.0,
             floor: Vec::new(),
             fires: Vec::new(),
+            rails: Vec::new(),
             rise: 0.0,
         };
         let mut signs: Vec<&str> = Vec::new();
@@ -489,9 +501,10 @@ impl Road {
         }
         for (key, n, _) in &p.lines {
             match *key {
-                "grate" => {
-                    fill(n[0], n[1], -2, -1, '.');
-                    fill(n[0], n[1], -1, 0, '=');
+                "rails" => {
+                    fill(n[0], n[1], -2, 0, '.');
+                    let mid = px(x0 + n[0]) + px(n[1]) * 0.5;
+                    self.rails.push(mid);
                 }
                 "rock" => fill(n[0], n[2], n[1], n[1] + n[3], '#'),
                 // (Its top is a tile's top edge: `y` tiles over the road one stands on it.)
@@ -595,6 +608,12 @@ impl Road {
         self.floor_at(x)
     }
 
+    /// There is a hole in the road at `x`.
+    pub fn is_open(&self, x: f32) -> bool {
+        let (cx, cy) = ((x / TILE) as i32, (self.floor_at(x) / TILE) as i32);
+        self.zone.cell(cx, cy) == crate::zone::Cell::Air
+    }
+
     /// The road under the cart: over a step there lie boards, so she goes up and down it evenly.
     pub fn height(&self, x: f32) -> f32 {
         const OUT: f32 = 24.0;
@@ -647,6 +666,12 @@ impl Road {
         Some(V2::new(h.x, self.floor_at(h.x) - up))
     }
 
+    /// Under the cage, where its chain comes down to the ground.
+    pub fn chain(&self) -> Option<V2> {
+        let (_, h) = self.hoist()?;
+        Some(V2::new(h.x - CAGE - 3.0, self.floor_at(h.x)))
+    }
+
     /// Where one stands to turn work `i`.
     pub fn work_at(&self, i: usize, s: &HaulSnap) -> Option<V2> {
         let w = self.works.get(i)?;
@@ -670,13 +695,15 @@ impl Road {
         all.find(|(_, p)| (p.x0..p.x1).contains(&x))
     }
 
-    /// At Hob's fire and in the Halfway House the dark doesn't come.
+    /// Where the dark doesn't come: at Hob's fire and in the Halfway House (x from, x to).
+    pub fn homes(&self) -> [[f32; 2]; 2] {
+        let rest = self.pieces.iter().find(|p| p.kind == Kind::Rest);
+        let rest = rest.map_or([0.0, 0.0], |p| [p.x0, p.x1]);
+        [[0.0, self.from + 40.0], rest]
+    }
+
     pub fn is_homely(&self, x: f32) -> bool {
-        self.piece_at(x).is_some_and(|(_, p)| match p.kind {
-            Kind::Start => x < self.from + 40.0,
-            Kind::Rest => true,
-            _ => false,
-        })
+        self.homes().iter().any(|h| x >= h[0] && x < h[1])
     }
 
     /// Works of a stop's piece.

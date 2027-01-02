@@ -1,5 +1,6 @@
+use super::chores::{Chore, chore};
 use super::road::{Kind, What, WorkKind};
-use super::run::{Act, Did, LYING, Load, Now, One, Run, Stage};
+use super::run::{Act, Did, LYING, Now, One, Run, Stage};
 use super::*;
 use crate::zone::{Cell, TILE};
 use std::collections::BTreeSet;
@@ -100,7 +101,6 @@ struct Party {
     n: usize,
     /// What each does, and how long until it is there.
     at: Vec<(V2, f32)>,
-    lazy: bool,
 }
 
 fn play(seed: u32, n: usize, mut party: Party, secs: f32) -> (Run, Road, f32) {
@@ -122,13 +122,8 @@ fn play(seed: u32, n: usize, mut party: Party, secs: f32) -> (Run, Road, f32) {
         let mut ones = Vec::new();
         for i in 0..n {
             let who = PlayerId(i as u32 + 1);
-            let carried = carried_by(&run.s, who).copied();
-            let (want, act) = if party.lazy {
-                (cart, None)
-            } else {
-                chores(&run, &road, i, n, carried.map(|l| l.kind))
-            };
             let h = &mut party.at[i];
+            let Chore { at: want, act } = chore(&run.s, &road, who, h.0, i, n);
             let far = (want - h.0).length();
             // (A hundred px a second, as the crow flies; climbing takes longer.)
             let step = 75.0 * DT;
@@ -166,92 +161,12 @@ fn play(seed: u32, n: usize, mut party: Party, secs: f32) -> (Run, Road, f32) {
     (run, road, t)
 }
 
-/// What player `i` of `n` would do.
-fn chores(
-    run: &Run,
-    road: &Road,
-    i: usize,
-    n: usize,
-    hands: Option<u8>,
-) -> (V2, Option<(Act, u32)>) {
-    let s = &run.s;
-    let cart = road.cart(s.x, s.lift, s.stop);
-    let stop = run.stop(road);
-    match hands.and_then(Load::from_num) {
-        Some(Load::Can) => {
-            if let Some(st) = stop.filter(|st| st.what == What::Lamps && s.oil > 30.0) {
-                let dark = road.lamps_of(st.piece).find(|l| s.lamps & 1 << l == 0);
-                if let Some(l) = dark {
-                    return (road.lamps[l], Some((Act::Light, l as u32)));
-                }
-            }
-            return (cart, None);
-        }
-        Some(Load::Plank) => return (V2::new(stop.map_or(s.x, |s| s.over), cart.y), None),
-        None => {}
-    }
-    let can = |kind: Load| {
-        let near = |p: &(usize, &road::Spot)| p.1.load == kind && s.spots[p.0] == 0;
-        let all = road.spots.iter().enumerate().filter(near);
-        let it = all.min_by(|a, b| {
-            (a.1.at - cart)
-                .length()
-                .total_cmp(&(b.1.at - cart).length())
-        });
-        it.map(|(i, p)| (p.at, Some((Act::Take, i as u32))))
-    };
-    let oil = i % 3 == 0 && (s.oil < 65.0 || n == 1 && s.oil < 55.0);
-    if oil && let Some(c) = can(Load::Can) {
-        return c;
-    }
-    if let Some(st) = stop {
-        let here = s.x > st.x - 260.0;
-        match st.what {
-            What::Rest if run.rests(road) => return (cart, Some((Act::Ring, 0))),
-            What::Gate if here && i % 3 != 2 => {
-                let left = road.works_of(st.piece).filter(|w| s.works[*w] < 100);
-                let left: Vec<usize> = left.collect();
-                let w = left.get(i / 3 % 2).or(left.first()).copied();
-                if let Some(w) = w {
-                    return (road.works[w].at, Some((Act::Turn, w as u32)));
-                }
-            }
-            What::Planks if here => {
-                if let Some(c) = can(Load::Plank) {
-                    return c;
-                }
-            }
-            What::Lamps if here && i % 2 == 0 => {
-                if let Some(c) = can(Load::Can) {
-                    return c;
-                }
-            }
-            What::Hoist if s.x >= st.x - 1.0 => {
-                let w = road.works_of(st.piece).nth(i % 2).unwrap();
-                return (road.work_at(w, s).unwrap(), Some((Act::Turn, w as u32)));
-            }
-            _ => {}
-        }
-    }
-    if let Some(sp) = road.span(s.x + 60.0, road::SpanKind::Draught)
-        && let Some(w) = road.works_of(sp.piece).find(|w| s.works[*w] < 40)
-        && i % 3 != 2
-    {
-        return (road.works[w].at, Some((Act::Turn, w as u32)));
-    }
-    (cart, Some((Act::Push, 0)))
-}
-
 #[test]
 fn hands_bring_her_there_alone_and_together() {
     for n in [1, 2, 3, 4, 8, 12] {
         let mut times = Vec::new();
         for seed in [3, 77, 1234, 99_991, 5_000_011] {
-            let p = Party {
-                n,
-                at: Vec::new(),
-                lazy: false,
-            };
+            let p = Party { n, at: Vec::new() };
             let (run, road, t) = play(seed, n, p, 1800.0);
             let st = run.stop(&road).map(|s| s.what);
             assert_eq!(

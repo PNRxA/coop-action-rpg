@@ -1822,7 +1822,13 @@ mod tests {
                 Some(OpenScreen::Forge) => Station::Forge,
                 Some(OpenScreen::Stash) => Station::Stash,
                 Some(OpenScreen::Board) => Station::Board,
-                Some(OpenScreen::Shop | OpenScreen::Instruments | OpenScreen::Rack) | None => {
+                Some(
+                    OpenScreen::Shop
+                    | OpenScreen::Instruments
+                    | OpenScreen::Rack
+                    | OpenScreen::Haul,
+                )
+                | None => {
                     continue;
                 }
             };

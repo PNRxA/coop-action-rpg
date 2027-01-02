@@ -337,6 +337,32 @@
       }
     }
   },
+  "hob": {
+    "sheet": "res://assets/npcs/hob.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      46
+    ],
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "talk": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      }
+    }
+  },
   "mott": {
     "sheet": "res://assets/npcs/mott.png",
     "cell": [
@@ -462,6 +488,12 @@
       },
       "farthing": {
         "row": 14,
+        "frames": 2,
+        "fps": 6,
+        "loop": true
+      },
+      "hob": {
+        "row": 15,
         "frames": 2,
         "fps": 6,
         "loop": true

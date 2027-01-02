@@ -1531,6 +1531,30 @@
      "start": "farthing_greet"
     }
    ]
+  },
+  {
+   "id": "hob",
+   "name": "Hob Tallow",
+   "role": "Carter of the Dead Mile",
+   "sprite": "hob",
+   "portrait": "hob",
+   "voice": "low",
+   "color": [
+    246,
+    196,
+    112
+   ],
+   "barks": [
+    "She's called Patience. She hasn't any.",
+    "Nineteen years. It was a Tuesday.",
+    "Mind the paint. What there is of it.",
+    "Oil's heavier than it looks. So is late."
+   ],
+   "dialogue": [
+    {
+     "start": "hob_greet"
+    }
+   ]
   }
  ]
 }

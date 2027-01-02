@@ -131,6 +131,8 @@ pub const DYE_CATALOG: &[Dye] = &[
     mk_dye("coral_rust", "Coral Rust", 208, 110, 88, Craft),
     // The Plumbless (act 6): the act's quest dye.
     mk_dye("first_dusk", "First Dusk", 186, 132, 206, Quest),
+    // The Dead Mile (docs/LAMP_CART.md).
+    mk_dye("lamp_oil", "Lamp Oil", 204, 142, 40, Reward),
     // The challenges' glint shelf.
     mk_dye("tallowlight", "Tallowlight", 255, 234, 158, Challenge(60)),
     mk_dye("wickblue", "Wickblue", 96, 132, 236, Challenge(60)),

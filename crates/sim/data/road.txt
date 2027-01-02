@@ -5,7 +5,7 @@
 //   rock x y w h      solid, from y tiles over the road up
 //   pit x w d         a hole in the road, d tiles deep
 //   room x w d        hollow under the road, which stays two tiles thick over it
-//   grate x w         the road there is a grate: down through it, and up again by jumping
+//   rails x w         a hole with two rails over it: she rolls across, people fall in
 //   step x d          from x on the road lies d tiles lower
 //   cask x y / planks x y            what is carried is taken from here
 //   winch x y / shutter x y / lamp x y
@@ -241,26 +241,27 @@ cask 42 0
 
 piece yard a 50
 lamp 6 0
-grate 12 4
+sign 9 No oil up here. It's all down in the yard.
+rails 12 5
 room 10 30 9
-ledge 12 -3 4
-ledge 16 -6 4
-grate 34 4
-ledge 34 -3 4
-ledge 30 -6 4
+ledge 15 -3 2
+ledge 12 -6 4
+rails 34 5
+ledge 34 -3 2
+ledge 35 -6 4
 cask 22 -9
 cask 25 -9
-cask 18 -6
+cask 14 -6
 cask 28 -9
 lamp 45 0
 
 piece yard b 50
 lamp 8 0
-grate 22 5
+sign 18 Her oil is stored below. It was dry there, once.
+rails 22 5
 room 8 36 9
-ledge 22 -3 5
-ledge 18 -6 4
-ledge 27 -6 4
+ledge 25 -3 2
+ledge 21 -6 4
 cask 11 -9
 cask 13 -9
 cask 39 -9

@@ -336,6 +336,7 @@ pub const TITLES: &[(&str, &str)] = &[
     ("friend_of_shrimps", "Friend of Shrimps"),
     // Old Fathom (`logic/giant.rs`), and the deeds round it.
     ("the_fathomed", "the Fathomed"),
+    ("lamp_carter", "Lamp-Carter"),
     ("finders_keeper", "Finder's Keeper"),
     ("low_lamp", "of the Low Lamp"),
     ("waving_terms", "on Waving Terms"),
