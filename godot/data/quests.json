@@ -3142,7 +3142,7 @@
       },
       {
        "type": "emote",
-       "text": "Wave at the light in the shrine's glow",
+       "text": "Wave at the light in the shrine's glow ({emote})",
        "emote": "wave",
        "zone": "hub",
        "near": "shrine"

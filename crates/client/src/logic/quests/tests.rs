@@ -2008,3 +2008,40 @@ fn every_step_that_leads_somewhere_is_on_the_map() {
     q.tracked = Some("the_last_warden".into());
     assert_eq!(zones(&q, &w), ["gale_stair", "windbreak_gallery"]);
 }
+
+/// Whoever is asked to wave at the light in the shrine's glow sees one there.
+#[test]
+fn there_is_a_light_to_wave_at() {
+    let def = quests().quest("the_last_crossing").unwrap();
+    for (step, d) in def.steps.iter().enumerate() {
+        let mut q = QuestSave::default();
+        let p = QuestProgress {
+            step,
+            counts: vec![0; d.objectives.len()],
+            race_left: None,
+            failed: false,
+        };
+        q.active.insert(def.id.clone(), p);
+        if d.objectives
+            .iter()
+            .any(|o| matches!(o.kind, ObjKind::Emote { .. }))
+        {
+            assert!(places::first_light_over(&q), "step {step}");
+        }
+    }
+    assert!(!places::first_light_over(&QuestSave::default()));
+}
+
+/// An emote somebody asks for has its key beside it: the wheel is easily forgotten by then.
+#[test]
+fn emotes_come_with_their_key() {
+    for (id, q) in &quests().quests {
+        for s in &q.steps {
+            let asks = |o: &&Objective| matches!(o.kind, ObjKind::Emote { .. });
+            let mut all = s.objectives.iter().filter(asks).peekable();
+            if all.peek().is_some() {
+                assert!(all.any(|o| o.text.contains("{emote}")), "{id}: {}", s.text);
+            }
+        }
+    }
+}

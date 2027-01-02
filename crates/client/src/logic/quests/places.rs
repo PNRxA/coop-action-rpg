@@ -126,3 +126,11 @@ pub fn zone_marks(
     }
     out
 }
+
+/// The first light that Marl rowed over hangs at Lanternrest's shrine for whoever is to wave at it, and
+/// until Wick has written it in. (Afterwards it is Farthing, and somewhere else.)
+pub fn first_light_over(q: &QuestSave) -> bool {
+    q.active
+        .get("the_last_crossing")
+        .is_some_and(|p| p.step >= 1)
+}

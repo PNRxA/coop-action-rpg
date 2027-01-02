@@ -2813,6 +2813,7 @@ impl Game {
         }
         // Resource nodes and stations (`game/professions.rs`).
         s.prof.push_lights(l);
+        s.quests.push_lights(l);
         if gloam && mood == Mood::Calm {
             mood = Mood::Gloam;
         }
