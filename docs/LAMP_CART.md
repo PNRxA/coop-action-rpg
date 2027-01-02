@@ -76,7 +76,7 @@ If everybody leaves, the road waits 90 seconds (a lost connection) and is given 
 ## What it pays
 
 - **The day's first journey**: 40 coins and 340 XP for each level, 3 lots of loot, 6 seals (the Trials'); with friends half of the XP goes to Kinship. Waylamps add 5 % each, up to 25 %.
-- **More on the same day**: a sixth of it, one lot, one seal. **Lost**: up to half of that day's due by the way made; the first journey stays open.
+- **More on the same day**: a sixth of it, one lot, one seal. **Lost**: up to half of that day's due by the way made, once a day; a later one that day a sixth by the way made. The first journey stays open.
 - Once per run, to whoever was there for a minute or a third of it, whatever they did. Whoever leaves or drops out and comes back has been there as long as before.
 - **Only to show**, one a day: *Patience's Lamp* (lodging), the title *Lamp-Carter* with it, the dye *Lamp Oil*, *Patience's Bell* (lodging: it rings). No power.
 

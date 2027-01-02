@@ -201,6 +201,9 @@ pub struct HaulSave {
     pub done: u32,
     /// The day of the last first journey that was paid.
     pub day: Option<u32>,
+    /// The day of the last lost one that was paid by the day's first journey.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lost_day: Option<u32>,
     /// Roads that are settled, the newest last.
     pub settled: Vec<String>,
     pub had: BTreeSet<Gift>,
@@ -260,6 +263,7 @@ impl<'de> Deserialize<'de> for HaulSave {
         Ok(Self {
             done: get(&v["done"]),
             day: get(&v["day"]),
+            lost_day: get(&v["lost_day"]),
             settled: list(&v["settled"]),
             had: list(&v["had"]).into_iter().collect(),
             lamps: get(&v["lamps"]),
@@ -327,7 +331,16 @@ impl HaulSave {
         let first = self.is_due(day);
         let way = sound(o.way).min(1.0);
         let part = if first { 1.0 } else { AGAIN };
-        let part = part * if o.won { 1.0 } else { LOST * way };
+        // (Lost: half of it once a day, then no more than another one that is won.)
+        let again = first && !o.won && self.lost_day == Some(day);
+        let part = match o.won {
+            true => part,
+            false if again => AGAIN * way,
+            false => part * LOST * way,
+        };
+        if first && !o.won {
+            self.lost_day = Some(day);
+        }
         let lamps = 1.0 + LAMP * o.lamps.min(LAMPS) as f32;
         let of = |each: f32| (each * f32::from(level) * part * lamps).round() as u32;
         let mut pay = Pay {
@@ -387,7 +400,7 @@ mod tests {
     fn a_lost_one_pays_by_the_way_and_leaves_the_day_open() {
         let mut s = HaulSave::default();
         let half = s.settle("a", &end(false, 0.5), 300.0, 5).unwrap();
-        let far = s.settle("b", &end(false, 0.9), 300.0, 5).unwrap();
+        let far = s.settle("b", &end(false, 0.9), 300.0, 4).unwrap();
         assert!(half.coins < far.coins && half.gift.is_none() && half.loot_rolls == 0);
         assert!(s.is_due(5) && s.done == 0);
         let won = s.settle("c", &end(true, 1.0), 700.0, 5).unwrap();
@@ -470,6 +483,30 @@ mod tests {
         let got: Vec<Asks> = (0..100).map(|_| a.tick(0.1)).collect();
         assert_eq!(got.iter().filter(|g| **g == Asks::Again).count(), 2);
         assert_eq!(got.last(), Some(&Asks::GivesUp));
+    }
+
+    #[test]
+    fn half_a_days_pay_for_a_lost_one_comes_once_a_day() {
+        let mut s = HaulSave::default();
+        let coins = |s: &mut HaulSave, road: &str, won, day| {
+            s.settle(road, &end(won, 0.9), 700.0, day).unwrap().coins
+        };
+        // (1320 for a whole one.)
+        assert_eq!(coins(&mut s, "a", false, 5), 594);
+        assert_eq!(coins(&mut s, "b", false, 5), 198);
+        assert_eq!(coins(&mut s, "c", false, 5), 198);
+        // The first one that is won pays in full all the same.
+        let won = s.settle("d", &end(true, 1.0), 700.0, 5).unwrap();
+        assert!(won.first_today && won.coins == 1320);
+        assert_eq!(
+            coins(&mut s, "e", false, 5),
+            99,
+            "as before, after a first one"
+        );
+        // Another day, and not forgotten by a restart.
+        assert_eq!(coins(&mut s, "f", false, 6), 594);
+        let mut s: HaulSave = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(coins(&mut s, "g", false, 6), 198);
     }
 
     #[test]
