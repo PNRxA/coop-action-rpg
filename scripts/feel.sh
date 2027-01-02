@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # How a fight feels at a distance, measured on the players' own screens (`--feel-log`, docs/SIMULATION.md).
 #
-#   scripts/feel.sh dodge|hits|downs [options]
+#   scripts/feel.sh dodge|hits|downs|dust [options]
 #
 #   dodge   a crowd of foes, a boss and shooters round two players who only stand there: from the first frame
 #           of a warning to the first on which its strike or shot can hurt
 #   hits    two players fight: from a blow to what the foe shows of it
 #   downs   PLAYERS on one foe after another: foes down by a player's own count that got up again
+#   dust    the Rafter Walk: one of each two comes and goes at a wakelamp, the other stands on its dust (once
+#           the far one this, once that): how far apart their screens are, and whether anybody falls through a
+#           ledge they see
 #
 # Options: --net="LATENCY JITTER LOSS" (ms and % each way, as the `netsim` command takes them; the second
 # player has it, in `downs` everybody), --secs=N, --players=N, --out=DIR, --port=N, --no-build, --check (fails
@@ -22,12 +25,13 @@ for a in "$@"; do
     *) echo "unknown option $a"; exit 2 ;;
   esac
 done
-case "$WHAT" in dodge | hits | downs) ;; *) sed -n '2,17p' "$0"; exit 2 ;; esac
+case "$WHAT" in dodge | hits | downs | dust) ;; *) sed -n '2,20p' "$0"; exit 2 ;; esac
 GODOT="${GODOT:-godot}"
 [ "$BUILD" = 0 ] || cargo build -p coop-client -p coop-server || exit 1
 [ -n "$OUT" ] || OUT="$(mktemp -d "${TMPDIR:-/tmp}/feel.XXXXXX")"
 mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
 rm -f "$OUT"/*.log
+ZONE=rootwound; [ "$WHAT" != dust ] || ZONE=rafter_walk
 PIDS=()
 trap 'for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null; done' EXIT
 
@@ -40,7 +44,7 @@ for _ in $(seq 50); do (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null && break
 play() { # name netsim console flags...
   local n="$1" net="$2" does="$3"; shift 3
   XDG_DATA_HOME="$OUT/x-$n" XDG_CONFIG_HOME="$OUT/x-$n" XDG_CACHE_HOME="$OUT/x-$n" "$GODOT" --headless --path godot -- \
-    --connect="ws://127.0.0.1:$PORT" --world=feel --zone=rootwound --invulnerable --name="$n" --profile="$n" --feel-log \
+    --connect="ws://127.0.0.1:$PORT" --world=feel --zone="$ZONE" --invulnerable --name="$n" --profile="$n" --feel-log \
     --no-access-step --rare=off --elite-seed=0 --world-event=vigil@hub:100000:60 \
     --console="waitfor welcome; netsim $net; $does" "$@" >"$OUT/$n.log" 2>&1 &
   PIDS+=($!)
@@ -60,6 +64,14 @@ case "$WHAT" in
     for _ in $(seq 100); do MORE+="; spawn shellgrub 2; wait 3; spawn stonehorn 1; wait 4"; done
     play Near 0 "$MORE" --bot --fight --stay --hit-mul=2
     play Far "$NET" "$AT" --bot --fight --stay --beside=Near --hit-mul=2
+    ;;
+  dust)
+    comes() { local l="kill; freeze on"; for _ in $(seq 100); do l+="; goto $1; wait 4; goto 72 480; wait 11"; done; echo "$l"; }
+    stands() { local l="wait 1"; for _ in $(seq 1500); do l+="; goto $1; wait 1"; done; echo "$l"; }
+    play NearLamp 0 "$(comes "1240 480")"
+    play FarDust "$NET" "$(stands "1304 479")"
+    play FarLamp "$NET" "$(comes "1720 480")"
+    play NearDust 0 "$(stands "1544 479")"
     ;;
   downs)
     # (All of them on a few at a time, so that most have several strike them; one kind blocks, elites have
