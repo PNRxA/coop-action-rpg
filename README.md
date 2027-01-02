@@ -21,6 +21,7 @@ any time, with no lobby and no player cap.
 - Co-op extras: party markers and a ping wheel, travel to a friend, face-to-face trading and timed world events anyone can join.
 - A dressing room with ~290 looks, dye channels, patterns, poses and shareable outfit codes, earned across the game.
 - Twenty-five [companions](docs/COMPANIONS.md) to find, name, dress and grow close to.
+- [Treasure charts](docs/CHARTS.md): pictures of real places to find, and something buried there for everybody who comes along.
 - Six [instruments](docs/INSTRUMENTS.md) you really play, alone or in time with friends, and tunes to collect.
 - Weather underground that comes and goes for a whole world at once, and a photo mode to catch it ([docs/WEATHER_AND_PHOTOS.md](docs/WEATHER_AND_PHOTOS.md)).
 - Every binding can be remapped; keyboard and gamepad are both supported. Display, graphics and accessibility options: [docs/SETTINGS.md](docs/SETTINGS.md).

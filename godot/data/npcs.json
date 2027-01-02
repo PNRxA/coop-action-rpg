@@ -625,6 +625,12 @@
     },
     {
      "when": {
+      "ready": "short_legs"
+     },
+     "start": "tamsin_short_done"
+    },
+    {
+     "when": {
       "all": [
        {
         "step": [

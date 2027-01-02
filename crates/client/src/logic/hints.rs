@@ -108,6 +108,27 @@ pub const HINTS: &[Hint] = &[
         true,
     ),
     h(
+        "chart_scrap",
+        "Growing",
+        "A scrap of a chart",
+        "Four scraps make a treasure chart. Piece them together under Charts in the character menu ({inventory}).",
+        true,
+    ),
+    h(
+        "chart_hand",
+        "Growing",
+        "A chart in hand",
+        "The picture is a real place somewhere you've been. Find it, stand where the cross belongs and press {move_up}. Fold it up under Charts ({inventory}).",
+        true,
+    ),
+    h(
+        "chart_friend",
+        "Growing",
+        "A friend's chart",
+        "You see what a friend unfolds. Look for the place together: everybody at the dig gets a whole share, and nobody can empty it for you.",
+        true,
+    ),
+    h(
         "relic_slot",
         "Growing",
         "Relics",

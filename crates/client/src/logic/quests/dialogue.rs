@@ -154,12 +154,17 @@ impl Run {
             let Some(at) = c.goto.as_deref().and_then(|t| d.index_of(t)) else {
                 continue;
             };
-            if !seen.contains(&at) {
-                seen.push(at);
-                if starts(&d.lines[at].effects) {
+            // (An offer may take several lines before it is one.)
+            let mut at = Some(at);
+            while let Some(l) = at.filter(|l| *l < d.lines.len() && !seen.contains(l)) {
+                seen.push(l);
+                let line = &d.lines[l];
+                if starts(&line.effects) {
                     return true;
                 }
-                todo.extend(&d.lines[at].choices);
+                todo.extend(&line.choices);
+                let next = line.goto.as_deref().map_or(Some(l + 1), |t| d.index_of(t));
+                at = next.filter(|_| line.choices.is_empty() && !line.end);
             }
         }
         false

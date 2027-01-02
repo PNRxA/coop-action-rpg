@@ -511,4 +511,6 @@ ICONS = [
     ("gear_mini_wingchair", "Antimacassar"),
     ("gear_mini_tallboy", "Sunday Best"),
     ("gear_mini_halfpast", "Minute Hand"),
+    ("chart_scrap", "Halfpace Scrap"),
+    ("chart", "Halfpace Chart"),
 ]

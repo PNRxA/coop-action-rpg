@@ -26,6 +26,7 @@ impl Game {
             // (Up in the trade window talked to the townsperson behind it.)
             && !s.coop.captures_input()
             && !self.prof_busy(s)
+            && !s.charts.busy()
             // (Up is a slash's direction, and nothing else.)
             && !s.coop.duel.on();
         if std::mem::take(&mut s.zone.up_spent) || !free {
@@ -36,6 +37,7 @@ impl Game {
         let mut cands: Vec<Candidate> = Vec::new();
         self.quests_candidates(s, feet, &mut cands);
         self.prof_candidates(s, feet, &mut cands);
+        self.charts_candidates(s, feet, &mut cands);
         self.trials_candidates(s, feet, &mut cands);
         self.giant_candidates(s, feet, &mut cands);
         self.afterlight_candidates(s, &mut cands);

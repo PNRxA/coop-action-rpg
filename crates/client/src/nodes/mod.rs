@@ -11,6 +11,7 @@ pub mod bestiary_stage;
 pub mod boss_hud;
 pub mod camera;
 pub mod captions;
+pub mod chart_hud;
 pub mod combat_hud;
 pub mod companion;
 pub mod daylight;

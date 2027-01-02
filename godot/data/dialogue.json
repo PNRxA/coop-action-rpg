@@ -1774,6 +1774,51 @@
        "goto": "offer_ride_the_breath"
       },
       {
+       "say": "What are all those scraps?",
+       "when": {
+        "all": [
+         {
+          "new": "short_legs"
+         },
+         {
+          "done": "lost_lines"
+         }
+        ]
+       },
+       "goto": "offer_short_legs"
+      },
+      {
+       "say": "I've lost Halfpace's chart.",
+       "when": {
+        "all": [
+         {
+          "active": "short_legs"
+         },
+         {
+          "not": {
+           "ready": "short_legs"
+          }
+         },
+         {
+          "not": {
+           "item": {
+            "item": 1802,
+            "n": 1
+           }
+          }
+         }
+        ]
+       },
+       "goto": "chart_again"
+      },
+      {
+       "say": "Who was Halfpace?",
+       "when": {
+        "done": "short_legs"
+       },
+       "goto": "halfpace"
+      },
+      {
        "say": "Goodbye."
       }
      ],
@@ -1871,6 +1916,56 @@
        "say": "Later."
       }
      ]
+    },
+    {
+     "say": "These? They turn up. Under the door, in the kindling, once in a fish. Always the same hand, always brown ink. Halfpace's.",
+     "id": "offer_short_legs"
+    },
+    {
+     "say": "Halfpace mapped the Underways before anybody, on the shortest legs in the trade. One of Halfpace's paces is one flagstone. I've counted."
+    },
+    {
+     "say": "This one's whole. It's a picture of a real place with a cross in it. I have a table now, I don't go out. Would you?",
+     "choices": [
+      {
+       "say": "I'll find it.",
+       "do": [
+        {
+         "start": "short_legs"
+        },
+        {
+         "give": {
+          "item": 1802,
+          "n": 1
+         }
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Lost? It's a chart. It's the one thing that... never mind. There was a second one stuck to the back. Hold on to it this time.",
+     "id": "chart_again",
+     "do": [
+      {
+       "give": {
+        "item": 1802,
+        "n": 1
+       }
+      }
+     ],
+     "end": true
+    },
+    {
+     "say": "Nobody knows. There's a doorway in Rootwound with a pencil line on the frame, as high as my belt. I like to think that's Halfpace, full height.",
+     "id": "halfpace"
+    },
+    {
+     "say": "People gave Halfpace things to put somewhere safe. It got drawn, and torn up, so nobody could steal it. Nobody could fetch it, either.",
+     "end": true
     },
     {
      "say": "A chart of the Galewell? I'd give my good compass. I need a sighting from the high east ledge of the Chime Spires. The updraft goes there.",
@@ -3770,6 +3865,27 @@
    "lines": [
     {
      "say": "A sighting from the high ledge! The Galewell's twice as deep as I'd drawn it. Back to the drawing board. Literally."
+    }
+   ]
+  },
+  "tamsin_short_done": {
+   "npc": "tamsin",
+   "lines": [
+    {
+     "say": "You dug. In the ground! And?"
+    },
+    {
+     "say": "Somebody had put a few things by, and wrapped them up well.",
+     "who": "player"
+    },
+    {
+     "say": "Put by with Halfpace, to be fetched later. Then the lamps went out, and there wasn't a later. I'd call it yours. Somebody ought to have it."
+    },
+    {
+     "say": "There'll be more. Scraps turn up wherever things get dropped: foes have them, chests, heaps of rubbish. Any four fit. These four do, for a start."
+    },
+    {
+     "say": "Halfpace got ruder with time, mind. Some crosses lie, some are torn off. Show a friend. There was always enough put by for everybody."
     }
    ]
   },
