@@ -12,7 +12,7 @@ words, `loot` and `gifts` what lies there, `mod` the chart itself and the save),
 
 - **Tamsin** has a whole chart for you once you have brought her home (the side quest *Short Legs*, after *Lost Lines*). They are
   all by Halfpace, who mapped the Underways before her on very short legs: **one pace is one flagstone** (a tile).
-- **Scraps** turn up from then on: foes (0.8 %, elites 6 %, bosses 15 %), chests (30 %), and heaps of rubbish (Scrounging, 5 %).
+- **Scraps** turn up from then on: foes (1.2 %, elites 6 %, bosses 15 %), chests (30 %), and heaps of rubbish (Scrounging, 5 %).
   Any four make a chart: *Use* them in the bag, or piece them together on the **Charts** page (character menu, bottom row).
 - **In hand**: a chart you unfold hangs under the player frame, in place of the quest tracker, until you fold it up (at its own size
   whatever the UI scale; where there is no room for a long riddle, with large text or a larger UI scale, its words are on the Charts page alone). Up, where
@@ -125,15 +125,15 @@ with every item it doesn't know.
 The gifts (`gifts::GIFTS`), each once, for the one who found it or helped: the **Halfpace** set (Halfpace's Hat, Measured Coat, Bundle of
 Charts), the furnishings *Nearly a Chart*, *Halfpace's Stool* and *Somebody's Box*, and the tune *Half a Pace*. No gear, no stats.
 
-Why it is no farm: a chart's worth of scraps is some 330 ordinary kills (one in twelve an elite), nothing sells for more than it is
-made of, and there are over two hundred places, so nobody knows them all by heart. (`a_place_pays_no_more_than_a_bounty_and_a_little`,
-which is about the coins alone, `scraps_are_no_farm`.)
+Why it is no farm: a chart's worth of scraps is some 250 kills (one in twelve an elite), nothing sells for more than it is made of,
+and there are over two hundred places, so nobody knows them all by heart. (`a_place_pays_no_more_than_a_bounty_and_a_little`, on
+the coins; `what_a_place_gives_is_worth_two_bounties_at_most`, with what the materials sell for; `scraps_are_no_farm`.)
 
 ### Measured
 
-- **Scraps**: the pilot had three in an hour and a half of fighting in six zones (304 kills); by the odds it is 2.2 an hour at 180
-  kills, so a chart in a little under two hours. A heap of rubbish comes back after 65 to 100 s and has one in twenty times: standing
-  by one gives as many as fighting does.
+- **Scraps**: by the odds it is 2.9 an hour at 180 kills, so a chart about every 1 h 20 min of fighting. (At the 0.8 % there were first,
+  the odds said 2.2 an hour; the pilot had three in an hour and a half, 304 kills in six zones.) A heap of rubbish comes back after 65
+  to 100 s and has one in twenty times: standing by one gives some two an hour.
 - **Time**: from a zone's entrance to a place it is 10 to 190 tiles of way, 45 on average: seconds, not minutes. Guards took the
   pilot 6 to 14 s (two or three of them, four fights) and 16 and 54 s (four of them, two fights). A dig takes three. All the rest is recognising the place.
 - **Pay** (coins, and what the materials sell for; whole hunts, by 300 rolls each):
@@ -145,7 +145,7 @@ which is about the coins alone, `scraps_are_no_farm`.)
 | 40 | 200 + 530 | 280 + 546 | 403 + 939 | 495 + 889 | 725 + 1153 | 604 | 359 |
 | 50 | 316 + 584 | 431 + 612 | 672 + 1083 | 750 + 1001 | 1176 + 1242 | 1144 | 450 |
 
-  The materials are worth more than the coins. A chart pays what one and a half (plain) to five and a half (riddled) minutes of foes do, and one comes every two hours: a little
+  The materials are worth more than the coins. A chart pays what one and a half (plain) to five and a half (riddled) minutes of foes do, and one comes every hour and a third: a little
   extra, never the quickest way to coins.
 
 ## Save

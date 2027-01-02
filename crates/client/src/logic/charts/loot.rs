@@ -96,7 +96,7 @@ pub enum Source {
 /// Chance of a scrap, per mille.
 pub fn scrap_per_mille(s: Source) -> u32 {
     match s {
-        Source::Kill => 8,
+        Source::Kill => 12,
         Source::Elite => 60,
         Source::Boss => 150,
         Source::Chest => 300,
