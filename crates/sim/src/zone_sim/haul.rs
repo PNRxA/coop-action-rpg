@@ -140,12 +140,12 @@ impl ZoneSim {
                     id: from,
                     feet,
                     stands: p.stands(),
+                    walks: p.walks(),
                 };
                 if let Some(act) = Act::from_num(act) {
                     h.run.act(one, act, arg, &h.road, &mut did);
                 }
             }
-            GameEvent::Hit(_) => h.run.stirs(from),
             _ => {}
         }
         self.haul_does(did);
@@ -171,6 +171,7 @@ impl ZoneSim {
             id: *id,
             feet: p.feet,
             stands: p.stands(),
+            walks: p.walks(),
         }));
         h.foes.clear();
         let s = &h.run.s;
@@ -208,6 +209,10 @@ impl ZoneSim {
             people: &h.people,
             foes: &h.foes,
         };
+        // (A swing, not a blow that lands: thorns strike back for somebody who isn't there, and so does a companion.)
+        for (id, _) in self.people.iter().filter(|(_, p)| p.strikes()) {
+            h.run.stirs(*id);
+        }
         h.run.lasts = self.windups();
         h.run.tick(dt, &now, &h.road, &mut did);
         (h.state_t, h.notice_t, h.log_t) = (h.state_t + dt, h.notice_t + dt, h.log_t + dt);
@@ -450,6 +455,42 @@ mod tests {
         let soon = sim(back(60.0), &hooks);
         assert!(!soon.stale() && soon.haul().unwrap().stage == 1);
         assert!(sim(back(200.0), &hooks).stale());
+    }
+
+    #[test]
+    fn thorns_make_no_hand_of_somebody_who_is_away() {
+        use coop_protocol::AnimState;
+        let hooks = Hooks {
+            haul_stop: Some(3),
+            ..Default::default()
+        };
+        let mut z = sim(From::Fresh, &hooks);
+        for id in 1..=3 {
+            z.enters(PlayerId(id), Visitor::default());
+        }
+        for i in 0..40 {
+            let at = cart(&z);
+            for id in 1..=3 {
+                // 1 swings at the air, 2 is thrown to and fro and strikes back by thorns, 3 stands there.
+                let back = if id == 2 && i % 2 == 0 { 40.0 } else { 0.0 };
+                let st = PlayerState {
+                    pos: (at - V2::new(back, 0.0)).arr(),
+                    hp: 50,
+                    max_hp: 50,
+                    anim: if id == 1 {
+                        AnimState::AttackSide
+                    } else {
+                        AnimState::Hurt
+                    },
+                    ..Default::default()
+                };
+                z.state(PlayerId(id), &st);
+            }
+            let back = super::super::tests::stage::blow(i + 1, i % 20);
+            z.hears(PlayerId(2), &GameEvent::Hit(back));
+            runs(&mut z, 1.0);
+        }
+        assert_eq!(z.haul().unwrap().hands, 1);
     }
 
     #[test]
