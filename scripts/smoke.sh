@@ -108,6 +108,7 @@ panic-kept|180|core|the code of the game panics: over a message from the network
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
 second-look|90|core|small things that left a player guessing, with real keys: an empty ability slot says so, PgUp / PgDn turn the tabs of the dressing room and of a shop with a row picked, gear under a look of the wardrobe says why it is not seen, a filter kept from last time what it hides, and the word of a fall is not under the box of a world event
+fallen-coins|90|core|what a death costs: coins fall, are still there after the way back from the rest point in another zone and after a restart of the game, and come back in full, once
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
 photo|300|core|photo mode alone with the keyboard: refused over the map; from the pause menu and by its key every row, the camera, two photos of the exact size and crisp; foes and clock stand still, and everything is as before afterwards
 photo-pad|300||photo mode with only a gamepad, then with only the mouse: rows, sticks, zoom, the page away and back, a photo each, one press leaves
@@ -5782,6 +5783,21 @@ DEV
   grep -q "\[zone\] $n fallen enemies return in mossgate_walk: $n now, 0 once out of sight" "$L" || fail "the rest did not bring all $n back"
   [ "$(standing_at "$L" RESTED)" = "$n" ] || fail "after the rest $(standing_at "$L" RESTED) of $n stand"
   no_errors "$L" || fail "errors in the log"
+}
+
+stage_fallen-coins() {
+  local L="$D/fell.log" K="$D/again.log" at
+  gd --quit-after 3600 -- --solo --zone=hub --profile=fallen-coins \
+    --console="wait 1; coins 1000; shrine hub; rest; wait 1; tp mossgate_walk; goto 1000 336; spawn shellgrub 3 elite here; waitfor noboss; wait 12; kill all; tp mossgate_walk; wait 1; quit" >"$L" 2>&1
+  grep -q "^\[combat\] died" "$L" || fail "the foes killed nobody"
+  grep -q "^\[zone\] entered hub from mossgate_walk" "$L" || fail "the rest point was not in the hub"
+  grep -q "^\[loot\] 100 coins of ours lie in mossgate_walk" "$L" || fail "the coins did not wait in the zone"
+  at=$(grep -oE "lie in mossgate_walk at [0-9]+ [0-9]+" "$L" | head -1 | grep -oE "[0-9]+ [0-9]+$")
+  gd --quit-after 2400 -- --solo --zone=mossgate_walk --profile=fallen-coins \
+    --console="wait 1; god; kill all; goto $at; wait 1.5; tp hub; tp mossgate_walk; wait 1; quit" >"$K" 2>&1
+  [ "$(grep -c "^\[loot\] 100 coins you had lost are yours again" "$K")" = 1 ] || fail "the coins were not fetched, in full and once, after a restart"
+  [ "$(grep -c "coins of ours lie in mossgate_walk" "$K")" = 1 ] || fail "fetched coins lie there again"
+  no_errors "$L" && no_errors "$K" || fail "errors in the log"
 }
 
 stage_rest-moment() {

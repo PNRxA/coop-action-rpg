@@ -93,7 +93,7 @@ conveyors, breakables and moving platforms.
 - **Kill XP** goes to the skills you used in that fight (weapon by damage dealt, Emberlore for
   ability damage, Barkhide if you were hurt, Kinship for assists); allies in the zone get a
   share in the skills they used recently.
-- **Death** drops 10% of carried coins where you fell (go back for them); you respawn at the
+- **Death** drops 10% of carried coins where you fell (go back for them: they wait, also over a restart; smoke stage `fallen-coins`); you respawn at the
   last checkpoint shrine.
 - **Looks never cost stats**: the wardrobe can show any part you own (or hide a slot) whatever
   you wear, and hair, face, skin and dyes can be changed any time. Other players see changes

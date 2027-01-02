@@ -21,6 +21,7 @@ use super::items::{
 };
 use super::kit::progress::KitSave;
 use super::kit::relic::{Bonuses, RelicError, can_wear};
+use super::math::V2;
 use super::quests::QuestSave;
 use super::skills::effects::tree_bonuses;
 use super::skills::migrate::{Legacy, OLD_DOUBLE_JUMP_LEVEL, OLD_WALL_JUMP_LEVEL, migrate};
@@ -35,6 +36,16 @@ use super::stats::{CombatProfile, StatBlock, WeaponClass, base_stats};
 pub const SAVE_VERSION: u32 = 5;
 /// Share of carried coins dropped on death, percent.
 pub const DEATH_COIN_PCT: u32 = 10;
+/// So many heaps of lost coins wait for their owner.
+const FALLEN_KEPT: usize = 20;
+
+/// Coins dropped at a death.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FallenCoins {
+    pub zone: String,
+    pub at: [f32; 2],
+    pub coins: u32,
+}
 
 /// Appearance slots that are driven by equipment (and therefore by the wardrobe).
 pub const GEAR_LOOK_SLOTS: [Slot; 5] = [
@@ -146,6 +157,9 @@ pub struct Character {
     /// Coins of ours in Old Tollbar's box: out of the purse, not lost. Saved with it, so a session that
     /// ends in the middle of the fight, however, costs nothing ([`Character::take_toll_back`]).
     pub toll_held: u32,
+    /// Coins lying where this character fell, until they are fetched. A defaulted field within save v5.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub fallen: Vec<FallenCoins>,
     /// Named gear: the luck at each source, and what this character has had. A defaulted field
     /// within save v5 (older saves load with none).
     #[serde(skip_serializing_if = "crate::logic::named::source::NamedSave::is_empty")]
@@ -224,6 +238,7 @@ impl Character {
             minis_met: BTreeSet::new(),
             minis_owed: Vec::new(),
             toll_held: 0,
+            fallen: Vec::new(),
             named: crate::logic::named::source::NamedSave::default(),
             giant: crate::logic::giant::GiantSave::default(),
             dusk: 0,
@@ -426,6 +441,27 @@ impl Character {
         let lost = lost.min(u64::from(self.coins)) as u32;
         self.coins -= lost;
         lost
+    }
+
+    /// Notes that `coins` lie at `at` in `zone`. Of very many such places the oldest is forgotten.
+    pub fn coins_fell(&mut self, zone: &str, at: V2, coins: u32) {
+        if self.fallen.len() >= FALLEN_KEPT {
+            self.fallen.remove(0);
+        }
+        self.fallen.push(FallenCoins {
+            zone: zone.to_owned(),
+            at: at.arr(),
+            coins,
+        });
+    }
+
+    /// Fetches `coins` that lay in `zone`: back in the purse, as many as were lost.
+    pub fn fetch_fallen(&mut self, zone: &str, coins: u32) {
+        let at = (self.fallen.iter()).position(|f| f.zone == zone && f.coins == coins);
+        if let Some(i) = at {
+            self.fallen.remove(i);
+            self.coins = self.coins.saturating_add(coins);
+        }
     }
 
     // -- items ----------------------------------------------------------------------------------
@@ -1137,6 +1173,28 @@ mod tests {
         assert!(c.set_look(Slot::Headgear, Some(Look::Part(own))));
         assert_eq!(c.covered(EquipSlot::Head), None);
         assert_eq!(c.covered(EquipSlot::Trinket), None);
+    }
+
+    /// "Dropped 100 coins where you fell" was true only until one left the zone.
+    #[test]
+    fn coins_lost_at_a_death_wait_to_be_fetched() {
+        let mut c = Character::new("Ada");
+        c.coins = 1000;
+        let lost = c.apply_death_penalty();
+        c.coins_fell("mossgate_walk", V2::new(40.0, 336.0), lost);
+        // Also over a saved game; older saves have none.
+        let mut c = Character::from_json(&c.to_json()).unwrap();
+        assert_eq!((c.coins, c.fallen.len()), (900, 1));
+        c.fetch_fallen("hub", lost);
+        assert_eq!(c.coins, 900, "they lie elsewhere");
+        c.fetch_fallen("mossgate_walk", lost);
+        c.fetch_fallen("mossgate_walk", lost);
+        assert_eq!((c.coins, c.fallen.len()), (1000, 0), "once");
+        for n in 0..50 {
+            c.coins_fell("rootwound", V2::ZERO, n);
+        }
+        assert_eq!(c.fallen.len(), FALLEN_KEPT);
+        assert_eq!(c.fallen.last().unwrap().coins, 49);
     }
 
     #[test]

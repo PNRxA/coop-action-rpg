@@ -23,6 +23,8 @@ pub(super) struct Pickup {
     pub(super) drop: Drop,
     /// Thrown out of the bag on purpose: a fetcher leaves it.
     pub(super) discarded: bool,
+    /// Coins lost at a death (`Character::fallen`).
+    fallen: bool,
     node: Gd<Node2D>,
     look: vis::PickupLook,
 }
@@ -121,6 +123,7 @@ impl Game {
             s.rpg.pickups.push(Pickup {
                 body: PickupBody::new(start, vel, delay),
                 discarded: false,
+                fallen: false,
                 drop,
                 node,
                 look,
@@ -133,6 +136,25 @@ impl Game {
         self.spawn_drops(s, pos, vec![Drop::Coins(n)], POP_DELAY);
         if let Some(p) = s.rpg.pickups.last_mut() {
             p.body.vel = V2::ZERO;
+        }
+    }
+
+    /// The coins this character lost in `zone` lie there again.
+    pub(super) fn lay_fallen(&mut self, s: &mut Session, zone: &str) {
+        let here: Vec<_> = (self.character.fallen.iter())
+            .filter(|f| f.zone == zone)
+            .map(|f| (V2::from_arr(f.at), f.coins))
+            .collect();
+        for (at, n) in here {
+            self.coins_at(s, at, n);
+            if let Some(p) = s.rpg.pickups.last_mut() {
+                p.fallen = true;
+            }
+            godot_print!(
+                "[loot] {n} coins of ours lie in {zone} at {:.0} {:.0}",
+                at.x,
+                at.y
+            );
         }
     }
 
@@ -212,6 +234,7 @@ impl Game {
         s.rpg.pickups.push(Pickup {
             body: PickupBody::new(start, V2::new(facing * 60.0, -120.0), DROPPED_DELAY),
             discarded: true,
+            fallen: false,
             drop: Drop::Item(item),
             node,
             look,
@@ -331,12 +354,36 @@ impl Game {
         if lost > 0 {
             let pos = s.player.bind().feet();
             self.spawn_drops(s, pos, vec![Drop::Coins(lost)], DROPPED_DELAY);
+            let zone = s.zone.zone_id.clone();
+            if !Self::is_room(&zone) {
+                self.character.coins_fell(&zone, pos, lost);
+                if let Some(p) = s.rpg.pickups.last_mut() {
+                    p.fallen = true;
+                }
+            }
             s.rpg.hud.push(
                 &format!("Dropped {} where you fell", econ::coins(lost)),
                 theme::bad(),
             );
         }
         self.save_character_soon();
+    }
+
+    /// Lost coins come back as they were lost; everything else is found.
+    fn pick_up(&mut self, s: &mut Session, p: &Pickup) -> bool {
+        let Drop::Coins(n) = &p.drop else {
+            return self.collect(s, &p.drop);
+        };
+        if !p.fallen {
+            return self.collect(s, &p.drop);
+        }
+        let zone = s.zone.zone_id.clone();
+        self.character.fetch_fallen(&zone, *n);
+        crate::nodes::audio::play(crate::logic::audio::ev::COIN);
+        let text = format!("{} you had lost are yours again", econ::coins(*n));
+        s.rpg.hud.push(&text, theme::COL_COIN);
+        godot_print!("[loot] {text}, now {}", self.character.coins);
+        true
     }
 
     pub(super) fn collect(&mut self, s: &mut Session, drop: &Drop) -> bool {
@@ -429,7 +476,7 @@ impl Game {
         for mut p in pickups.drain(..) {
             p.body.magnet = magnet;
             let hit = p.body.step(dt, &s.level.solids, &s.level.platforms, target);
-            if hit && self.collect(s, &p.drop) {
+            if hit && self.pick_up(s, &p) {
                 let mut fx = s.combat.fx.bind_mut();
                 fx.play("pickup_sparkle", "", p.body.pos - V2::new(0.0, 6.0), 1.0);
                 drop(fx);
