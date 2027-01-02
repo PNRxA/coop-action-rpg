@@ -29,6 +29,8 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **Two finished quests for the same person** are handed in one after the other, and each gets its own words. One talk used to close both: Marl never said whose chair the second bowl stood at.
 - **The way up to Farthing** in Upside Row no longer hangs on the very edge of its ledges: you weigh little in the whole width of the light well.
 - **After a side quest** in the Cinderworks, the Slackwater and the Plumbless, whoever gave it has a word about it when you speak to them again.
+- **Nobody comes between you and Jory** at the Cinderworks Gate any more, nor between you and Nell in the Bellows Shaft: their foes stay behind a step.
+- **The gate behind a boss** says who keeps it shut.
 - **The first light over** hangs at Lanternrest's shrine when you are asked to wave at it.
 - **Reviving a friend**: one step too far away, the game says so.
 - **The Bestiary counts only what fell**: a foe standing beside you when an event or a Trial paid out could be entered as beaten.
