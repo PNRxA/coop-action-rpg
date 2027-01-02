@@ -1927,3 +1927,18 @@ fn a_lowered_count_lets_old_saves_go_on() {
         assert_eq!(s.active["moss_and_teeth"].step, 1, "{counts:?}");
     }
 }
+
+/// "Bring Jory Horn Chips 0/2" stood there with five of them in the bag.
+#[test]
+fn a_thing_to_bring_says_when_one_has_it() {
+    use super::text::step_lines;
+    let cat = quests();
+    let d = cat.quest("jorys_pack").unwrap();
+    let p = QuestProgress::default();
+    let line = |bag, stash| step_lines(d, &p, &|_| (bag, stash))[0].0.clone();
+    assert!(line(0, 0).ends_with("0/2"), "{}", line(0, 0));
+    assert!(line(1, 0).ends_with("0/2 (1 in your bag)"));
+    assert!(line(0, 9).ends_with("(9 in your stash)"));
+    assert!(line(1, 9).ends_with("(1 in your bag, 9 in your stash)"));
+    assert!(line(5, 9).ends_with("(you have them)"));
+}
