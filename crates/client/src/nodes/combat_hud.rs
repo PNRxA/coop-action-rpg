@@ -302,7 +302,7 @@ impl CombatHud {
             } else if e.downed {
                 format!("DOWN {}", e.bearing)
             } else {
-                format!("C{} {}", e.level, e.bearing)
+                crate::logic::party::row_status(e.level, &e.bearing)
             };
             let status = short(status.trim_end(), 11);
             let room = BAR_W - theme::text_width(&r.status, &status) - theme::SP_M as f32;

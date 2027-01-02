@@ -1085,7 +1085,12 @@ impl Game {
             .picked
             .unwrap_or((slot, d.shown().get(slot).map_or(0, |p| p.id)));
         if v == 0 {
-            return format!("{}: none", slot_label(s));
+            return match d.draft.wardrobe.get(&s) {
+                Some(Look::Hidden) => "Hidden, whatever you wear there.",
+                _ if GEAR_LOOK_SLOTS.contains(&s) => "As your gear: nothing worn there now.",
+                _ => "None",
+            }
+            .into();
         }
         if v == u16::MAX {
             return "Show what is equipped (gear decides the stats; this only changes the look)."

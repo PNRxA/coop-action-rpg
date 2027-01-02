@@ -205,10 +205,17 @@ pub(super) fn types_at_once(edit: &Gd<LineEdit>) {
 
 /// Footer hint: `[glyph] select  [glyph] back`.
 pub(super) fn footer(root: &mut Gd<Control>) {
+    footer_keys(root, true);
+}
+
+/// The keys at the foot of a page; the title has nowhere to go back to.
+fn footer_keys(root: &mut Gd<Control>, back: bool) {
     let mut h = hbox(10);
     h.set_position(Vector2::new(8.0, 344.0));
     h.add_child(&glyphs::ui_prompt(true, "select"));
-    h.add_child(&glyphs::ui_prompt(false, "back"));
+    if back {
+        h.add_child(&glyphs::ui_prompt(false, "back"));
+    }
     root.add_child(&h);
 }
 
@@ -412,7 +419,7 @@ impl Game {
         ver.set_size(Vector2::new(160.0, 10.0));
         ver.set_horizontal_alignment(HorizontalAlignment::RIGHT);
         root.add_child(&ver);
-        footer(&mut root);
+        footer_keys(&mut root, false);
         self.fe.modal = None;
         self.fe.new = None;
         self.fe.joining = None;

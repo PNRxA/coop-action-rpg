@@ -1419,7 +1419,7 @@ impl Game {
             "HeaderLabel",
         ));
         row.add_child(&spacer());
-        let mut coins = label(&format!("{} coins", c.coins), "");
+        let mut coins = label(&crate::logic::econ::coins(c.coins), "");
         coins.add_theme_color_override("font_color", theme::COL_COIN);
         row.add_child(&coins);
         bag.add_child(&row);
@@ -1497,7 +1497,11 @@ impl Game {
         // Skills summary (the full list and trees are on the Skills tab).
         self.build_sheet_skills(m, &mut left);
         left.add_child(&label(
-            &format!("{} coins   {} tonics", c.coins, c.healing_potions()),
+            &format!(
+                "{}   {} tonics",
+                crate::logic::econ::coins(c.coins),
+                c.healing_potions()
+            ),
             "",
         ));
         left.add_child(&label("Death drops 10% of carried coins.", "DimLabel"));

@@ -21,6 +21,7 @@ use super::econ::{server_now, ui_event};
 use super::station::{Act, Entry, Icon, Key, PriceTo, Screen};
 use super::{Game, Session};
 use crate::logic::custody::unpack;
+use crate::logic::econ::coins;
 use crate::logic::inventory::{Show, View, order};
 use crate::logic::items::Item;
 use crate::logic::market::{self, Ask, Filter, Good};
@@ -205,14 +206,6 @@ impl MarketTest {
 fn waits(s: &Session) -> String {
     let target = s.online.target.as_ref();
     target.map_or_else(String::new, |t| online::goods_wait(t, &s.online.host))
-}
-
-fn coins(n: u32) -> String {
-    if n == 1 {
-        "1 coin".to_owned()
-    } else {
-        format!("{n} coins")
-    }
 }
 
 fn label_of(json: &str) -> String {
