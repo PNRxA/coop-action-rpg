@@ -136,4 +136,4 @@ at once.
 
 Unit tests: `logic/charts/tests.rs`, `digs.rs`, `zone_sim/dig.rs`. Flags: `--chart-give=plain|faded|crooked|torn|riddled[:zone[:x:y]]`
 or `--chart-give=scraps`; `--chart-bot` goes where the chart in hand leads, digs and takes its share. Smoke stages `charts`,
-`charts-quest`, `charts-input` (keys, then gamepad), `charts-coop`. Everything logs `[chart] ...`.
+`charts-quest`, `charts-input` (keys, then gamepad), `charts-coop`, `charts-left` (restarts, loot left lying, the same chart again). Everything logs `[chart] ...`.
