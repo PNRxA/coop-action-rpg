@@ -87,6 +87,7 @@ when the mouse moves (the camera follows the cursor, so a resting mouse never pu
 | [Deeds](DEEDS.md) | 6 | Five Lantern Pegs, for 25 finished deeds, and one for each afterlit boss |
 | [Old Fathom](OLD_FATHOM.md#rewards) | 2 | the Thumbprint with the first win ever, the Lost Door with a later one |
 | [Treasure charts](CHARTS.md#rewards) | 3 | Nearly a Chart, Halfpace's Stool and Somebody's Box, now and then in a cache |
+| [The Dead Mile](LAMP_CART.md#what-it-pays) | 2 | Patience's Lamp with the first journey brought home, Patience's Bell on a later day (Up rings it) |
 | Bosses | 6 | the first victory over the Lantern Colossus, the Kilnwraith, the Soughmother, the Falselight, the Counterpoise, the Caretaker |
 | World events | 3 | the first Lantern Vigil, Elite Hunt and Glowfall completed |
 | The Sounding | 3 | fathoms 5, 10 and 15 |

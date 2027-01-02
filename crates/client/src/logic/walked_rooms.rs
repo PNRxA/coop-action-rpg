@@ -2,6 +2,7 @@
 //! everything one has to get to can be got to.
 
 use super::enemy_ai::kind_id;
+use super::math::V2;
 use super::movement::MoveParams;
 use super::reach::{Reach, explore, par_map, unreachable};
 use super::sounding::{AIR, ROOM_POOL, RoomId, build_room};
@@ -28,6 +29,65 @@ fn every_trial_room_is_walkable_without_unlocks() {
         let bad = unreachable(&z);
         assert!(bad.is_empty(), "{}: unreachable: {bad:?}", z.id);
     }
+}
+
+/// Every shape of every place along the Dead Mile: whatever one has to get to there can be got to without any unlock, and from there
+/// one gets back to the road on its far side.
+#[test]
+fn everything_along_the_dead_mile_can_be_got_to_and_back() {
+    use coop_sim::haul::road::{Kind, WorkKind};
+    use coop_sim::haul::{HaulId, Road};
+    let id = HaulId::new(5, 30);
+    let all: Vec<(Kind, char)> = (Road::of_all(&id).pieces.iter())
+        .filter(|p| !matches!(p.kind, Kind::Start | Kind::End))
+        .map(|p| (p.kind, p.shape))
+        .collect();
+    let bad = par_map(&all, |p| {
+        let r = Road::of(&id, &[(Kind::Start, 'a'), *p, (Kind::End, 'a')]);
+        let z = &r.zone;
+        let cell = |at: super::math::V2| ((at.x / 16.0) as i32, (at.y / 16.0).round() as i32 - 1);
+        let goes = |from: super::math::V2| explore(z, &[from], MoveParams::default());
+        let there = goes(z.spawn);
+        let far = V2::new(r.pieces[2].x0 + 40.0, r.zone_floor(r.pieces[2].x0 + 40.0));
+        let mut bad = Vec::new();
+        let works = r.works.iter().filter(|w| w.kind != WorkKind::Cage);
+        let things = (r.spots.iter().map(|s| ("cask", s.at)))
+            .chain(works.map(|w| ("work", w.at)))
+            .chain(r.lamps.iter().map(|l| ("lamp", *l)))
+            .chain([("road", far)]);
+        for (what, at) in things {
+            if r.piece_at(at.x).is_some_and(|(i, _)| i != 1) && what != "road" {
+                continue;
+            }
+            let tile = (at.x - r.pieces[1].x0) / 16.0;
+            if !there.spots.contains(&cell(at)) {
+                bad.push(format!("{p:?}: {what} at tile {tile:.0} can't be got to"));
+            } else if !goes(at).spots.contains(&cell(far)) {
+                bad.push(format!(
+                    "{p:?}: no way back from the {what} at tile {tile:.0}"
+                ));
+            }
+        }
+        // (Nobody falls in anywhere and stays there: from the two ends of every floor below the road.)
+        let below = |s: &&(i32, i32)| s.1 as f32 * 16.0 > r.zone_floor(s.0 as f32 * 16.0) + 8.0;
+        let low = there.spots.iter().filter(below);
+        let mut floors = std::collections::BTreeMap::<i32, (i32, i32)>::new();
+        for s in low {
+            let f = floors.entry(s.1).or_insert((s.0, s.0));
+            *f = (f.0.min(s.0), f.1.max(s.0));
+        }
+        for (y, (a, b)) in floors {
+            for x in [a, b] {
+                let at = V2::new(x as f32 * 16.0 + 8.0, (y + 1) as f32 * 16.0);
+                if !goes(at).spots.contains(&cell(far)) {
+                    bad.push(format!("{p:?}: no way out at ({x}, {y})"));
+                }
+            }
+        }
+        bad
+    });
+    let bad = bad.concat();
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
 fn world() -> WorldDef {

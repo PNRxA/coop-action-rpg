@@ -23,11 +23,12 @@ pub use duel::{DUEL_MAX_ROUNDS, DuelMsg, DuelRing, DuelRules, DuelSnap};
 pub use items::{EquipSlot, ItemId, ItemInstance, Rarity, Stats};
 pub use messages::{
     AnimState, ClientMsg, DuskRefusal, EnemyAi, EntityId, EntityState, EventSnap, GameEvent,
-    GearInfo, GiantHand, GiantLantern, GiantSnap, Hit, HitStatus, LODGING_MAX_ITEMS,
-    LODGING_MAX_NOTE, LODGING_MAX_SHOWN, LODGING_MAX_TEXT, LODGING_MAX_TROPHIES, Limn, LodgingItem,
-    LodgingLayout, LodgingMsg, MUSIC_MAX_NOTES, MUSIC_MAX_TUNE, MusicMsg, MusicNote, MusicTune,
-    PartyMember, PlayerId, PlayerInfo, PlayerProfile, PlayerState, RejectReason, ServerMsg,
-    Shooter, ShotSnap, TradeStep, TrialSnap, Visitor, Welcome, ZoneWelcome, state_flags,
+    GearInfo, GiantHand, GiantLantern, GiantSnap, HaulLoad, HaulSnap, Hit, HitStatus,
+    LODGING_MAX_ITEMS, LODGING_MAX_NOTE, LODGING_MAX_SHOWN, LODGING_MAX_TEXT, LODGING_MAX_TROPHIES,
+    Limn, LodgingItem, LodgingLayout, LodgingMsg, MUSIC_MAX_NOTES, MUSIC_MAX_TUNE, MusicMsg,
+    MusicNote, MusicTune, PartyMember, PlayerId, PlayerInfo, PlayerProfile, PlayerState,
+    RejectReason, ServerMsg, Shooter, ShotSnap, TradeStep, TrialSnap, Visitor, Welcome,
+    ZoneWelcome, state_flags,
 };
 
 pub use market::{ChestAct, ChestLine, MarketListing, MarketNews, MarketSale, MarketView};
@@ -91,8 +92,9 @@ pub use store::{
 /// `ZoneWelcome::{authority, empty_secs, memos}`, `Welcome::{authority, entities}`, the sender of `EntityStates`.
 /// v32: Old Fathom (docs/OLD_FATHOM.md): `GameEvent::{GiantState, GiantAct, GiantNotice}` (the last one world-wide),
 /// `ZoneWelcome::giant`; items 1733 and 1734.
-/// v33: act 7 content (docs/EAVES.md), no message changed: a server simulates the levels compiled into it, so one of
+/// v33: act 7 content (docs/EAVES.md): a server simulates the levels compiled into it, so one of
 /// before knows neither the Eaves' zones and foes nor the Great Balance's second gate, and an older game none of their items.
+/// Also in v33, the Dead Mile (docs/LAMP_CART.md): `GameEvent::{HaulState, HaulAct, HaulNotice}` (the last one world-wide), `ZoneWelcome::haul`.
 pub const PROTOCOL_VERSION: u16 = 33;
 
 /// Default TCP port the relay server listens on.
@@ -163,10 +165,12 @@ pub fn is_level(zone: &str) -> bool {
     LEVELS.binary_search(&zone).is_ok()
 }
 
-/// Zones of one Sounding dive or Lantern Trial run (instances with their own rules: the fallen
+/// Zones of one Sounding dive, Lantern Trial run or journey along the Dead Mile (instances with their own rules: the fallen
 /// there don't answer a rest).
 pub fn is_run_zone(zone: &str) -> bool {
-    zone.starts_with("trial-") || zone.starts_with("sounding-")
+    ["trial-", "sounding-", "haul-"]
+        .iter()
+        .any(|p| zone.starts_with(p))
 }
 
 /// Normalises a zone id like a world code (`[a-z0-9_-]`, truncated), but an empty id stays

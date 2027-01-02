@@ -50,6 +50,8 @@ pub enum Func {
     CompanionBed,
     /// Plays the chosen track for everyone in the room.
     MusicBox,
+    /// Up: it rings.
+    Bell,
     /// The owner's account stash (the same storage Odile keeps).
     Stash,
     /// Up: play it (whoever owns that instrument).
@@ -110,6 +112,8 @@ pub enum Source {
     Giant { gift: String },
     /// In one of Halfpace's caches (its id in `logic/charts/gifts.rs`).
     Chart { gift: String },
+    /// Hob Tallow gives it (the id of a `logic::haul::Gift`).
+    Haul { gift: String },
 }
 
 impl Source {
@@ -136,6 +140,7 @@ impl Source {
             ),
             Source::Giant { .. } => "Old Fathom gives it back".into(),
             Source::Chart { .. } => "Treasure charts, now and then in a cache".into(),
+            Source::Haul { .. } => "Hob Tallow, for a journey along the Dead Mile".into(),
             Source::Deed { deed } => {
                 let of = crate::logic::deeds::read_marker(&format!("deed/{deed}"));
                 of.map_or_else(
@@ -327,6 +332,7 @@ mod tests {
             "Mirror",
             "CompanionBed",
             "MusicBox",
+            "Bell",
             "Stash",
             "Instrument",
         ] {
@@ -368,6 +374,7 @@ mod tests {
                 Source::Deed { .. } => "deed",
                 Source::Giant { .. } => "giant",
                 Source::Chart { .. } => "chart",
+                Source::Haul { .. } => "haul",
             };
             *count.entry(k).or_default() += 1;
         }
@@ -402,6 +409,10 @@ mod tests {
                     assert!(crate::logic::sounding::MILESTONES.contains(depth))
                 }
                 Source::Chart { gift } => assert_eq!(gift, &f.key),
+                Source::Haul { gift } => {
+                    let g = crate::logic::haul::Gift::from_id(gift);
+                    assert_eq!(g.and_then(|g| g.furnishing()), Some(f.key.as_str()))
+                }
                 Source::Giant { gift } => {
                     let g = crate::logic::giant::Gift::from_id(gift);
                     assert_eq!(g.and_then(|g| g.furnishing()), Some(f.key.as_str()))

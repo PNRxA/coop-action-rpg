@@ -342,6 +342,7 @@ fn a_senseless_snapshot_makes_a_zone_all_the_same() {
                 done: d.b() > 200,
             }),
             giant: None,
+            haul: None,
         };
         let trial = TrialSnap {
             kind: d.b() % 4,

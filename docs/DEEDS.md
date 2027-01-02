@@ -110,7 +110,7 @@ What is credited from an old save is never sent.
 | --- | --- | --- | --- | --- |
 | 1 | **The Long Way Down** `long_way_down` | Finish the acts of the story, one after the other. There are seven. | 1: 40 coins, friends hear; 2: 60 coins, friends hear; 3: 80 coins, friends hear; 4: 100 coins, friends hear; 5: 120 coins, friends hear; 6: of the Long Way Down (title), friends hear; 7: and Back Up Again (title), friends hear | from the save, also what was before |
 | 2 | **Odd Jobs** `odd_jobs` | Finish side quests. Somebody always needs something carried, cooked or put down. | 5: 40 coins; 20: 120 coins; 40: Odd-Jobber (title) | from the save, also what was before |
-| 3 | **On First-Name Terms** `first_names` | Talk with everybody who has a name. Seventeen people do; most of them come home to Lanternrest. | 8: 40 coins; 15: 120 coins; 17: 40 coins | from the save, also what was before |
+| 3 | **On First-Name Terms** `first_names` | Talk with everybody who has a name. Eighteen people do; most of them come home to Lanternrest. | 8: 40 coins; 15: 120 coins; 18: 40 coins | from the save, also what was before |
 | 4 | **The Small Print** `small_print` | Read the signs of different places. Whoever put them up went to some trouble. | 10: 40 coins; 30: 120 coins | in play, from version 0.3 (different ones) |
 | 5 | **Settled In** `settled_in` | Have ten furnishings standing or hanging in your own room in Lanternrest. | 10: 60 coins | from the save, also what was before |
 

@@ -162,11 +162,12 @@ pub fn unseal(zone: &str, props: &mut BTreeMap<String, u8>) {
 }
 
 /// Whether a zone's state is kept at all: not a lodging (what is in it is its owner's, `rooms/`)
-/// nor a trial run (over when everyone has left), nor the giant's landing (nothing stays there but a fight).
+/// nor a trial run or a journey along the Dead Mile (over when everyone has left), nor the giant's landing (nothing stays there but a fight).
 pub fn is_kept_zone(zone: &str) -> bool {
     !zone.is_empty()
         && !zone.starts_with("lodge-")
         && !zone.starts_with("trial-")
+        && !coop_sim::haul::is_road(zone)
         && !coop_sim::giant::is_landing(zone)
 }
 

@@ -11,7 +11,7 @@ any time, with no lobby and no player cap.
 - Professions: mine, forage, fish and scrounge resource nodes with quick skill checks; cook, brew and smith at stations.
 - Instanced loot, fourteen weapon classes (three shoot, three cast), abilities, relics and status effects.
 - A hub town with a merchant, forge, shared stash, daily bounties and a compendium.
-- Seventeen NPCs with dialogue, a 44-quest story in seven acts, side quests, a quest log and a skippable tutorial.
+- Eighteen NPCs with dialogue, a 44-quest story in seven acts, side quests, a quest log and a skippable tutorial.
 - Forty-seven zones across seven biomes, six bosses, 36 [mini-bosses](docs/MINIBOSSES.md) and rare foes, waypoints, secrets, gusts, updrafts, tides and places where weight comes loose or light bears you.
 - The Sounding: a weekly-seeded endgame dive through remixed rooms with voted modifiers, solo or with friends.
 - Afterlit bosses: once beaten, a boss can be fought again as its hall remembers it, with new moves ([docs/REMATCHES.md](docs/REMATCHES.md)).

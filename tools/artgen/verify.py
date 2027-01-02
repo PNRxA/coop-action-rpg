@@ -375,6 +375,17 @@ if giant_bytes > 20_000_000:
     errs.append(f"giant: {giant_bytes / 1e6:.1f} MB of textures (at most 20)")
 info.append(f"giant: {len(gm['pieces'])} pieces, {giant_bytes / 1e6:.1f} MB")
 
+# --- the lamp cart ------------------------------------------------------------
+hm = jload("haul/haul.json")
+for k, v in hm["pieces"].items():
+    n, c = v["frames"], v["cols"]
+    for f in filter(None, (v["file"], v["glow"])):
+        check_cells(f.removeprefix("res://assets/"), v["cell"], {divmod(i, c) for i in range(n)}, cols=c, rows=-(-n // c), allow_empty=f == v["glow"],
+                    allow_alpha=True, edge_ok=("left", "right", "top", "bottom"))
+    if len(set(v["names"])) != n:
+        errs.append(f"haul {k}: {len(set(v['names']))} names for {n} frames")
+info.append(f"haul: {len(hm['pieces'])} pieces")
+
 # --- fonts -------------------------------------------------------------------
 import font as FO  # noqa: E402
 import redraw  # noqa: E402

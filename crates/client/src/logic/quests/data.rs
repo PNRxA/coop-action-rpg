@@ -108,6 +108,8 @@ pub enum OpenScreen {
     Instruments,
     /// Wick's rack: one free training weapon (`logic/gift.rs`).
     Rack,
+    /// Hob Tallow's yard: a journey with the lamp cart (`game/haul.rs`).
+    Haul,
 }
 
 /// What a `music` objective asks for.

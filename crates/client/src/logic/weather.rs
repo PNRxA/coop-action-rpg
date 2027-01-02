@@ -272,12 +272,13 @@ fn kind_of(mix: &Mix, of: Hash, n: i64) -> Kind {
     }
 }
 
-/// Places that are always still and clear: where a boss is at home, trials, the lowest landing, lodgings.
+/// Places that are always still and clear: where a boss is at home, trials, the lowest landing, the Dead Mile, lodgings.
 pub fn stays_calm(z: &ZoneDef) -> bool {
     use super::enemy_ai::{enemy_def, kind_id};
     super::trials::RunId::parse(&z.id).is_some()
         || super::lodging::is_lodge(&z.id)
         || coop_sim::giant::is_landing(&z.id)
+        || coop_sim::haul::is_road(&z.id)
         || z.objects.iter().any(|o| match &o.kind {
             ObjKind::Enemy(e) if !e.summon => {
                 kind_id(&e.kind).is_some_and(|k| enemy_def(k).is_boss())
