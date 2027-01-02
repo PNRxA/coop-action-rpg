@@ -8,8 +8,10 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
+use super::banners;
 use super::hud::tex_rect;
 use super::{display, theme};
+use crate::logic::banners::Place;
 
 const W: f32 = 300.0;
 /// A mini-boss's bar.
@@ -26,7 +28,6 @@ pub struct BossHud {
     /// Phase marks: still to come, reached.
     pip_art: [Option<Gd<Texture2D>>; 2],
     banner: Gd<Label>,
-    banner_t: f32,
     shown_frac: f32,
     trail_frac: f32,
     visible: bool,
@@ -130,7 +131,6 @@ impl BossHud {
             pip_art: ["pip_off", "pip_on"]
                 .map(|n| theme::texture(&format!("res://assets/ui/kit/{n}.png"))),
             banner,
-            banner_t: 0.0,
             shown_frac: 1.0,
             trail_frac: 1.0,
             visible: false,
@@ -230,23 +230,17 @@ impl BossHud {
                 }
             }
         }
-        if self.banner_t > 0.0 {
-            self.banner_t -= dt;
-            let a = self.banner_t.clamp(0.0, 1.0);
-            self.banner.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
-            if self.banner_t <= 0.0 {
-                self.banner.set_visible(false);
-            }
+        if let Some(b) = banners::tick(Place::Title, &mut [&mut self.banner], dt, true) {
+            super::notices::log("boss", &b.title);
+            self.banner.set_text(&b.title);
+            theme::fit_banner(&mut self.banner, 640.0);
+            self.banner.set_visible(true);
         }
     }
 
-    /// A big centred line for a few seconds.
+    /// A big centred line for a few seconds, when it is its turn.
     pub fn banner(&mut self, text: &str, secs: f32) {
-        super::notices::log("boss", text);
-        self.banner.set_text(text);
-        theme::fit_banner(&mut self.banner, 640.0);
-        self.banner.set_visible(true);
-        self.banner_t = super::notices::secs(secs);
+        banners::say(Place::Title, text, "", secs);
     }
 
     /// Bottom edge of a bar at the top, as drawn, while it shows.
