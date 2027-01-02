@@ -89,6 +89,8 @@ pub(super) struct HaulSession {
     down_t: f32,
     /// What there is to do, as it was last read aloud (without its counts).
     told: String,
+    /// It was said where she is, out of the picture.
+    pointed: bool,
     /// When the low lamp is heard again.
     warns_at: f32,
     /// Hob's notes on the handle, and the one being read.
@@ -151,6 +153,7 @@ impl HaulSession {
             down_t: 0.0,
             warns_at: 0.0,
             told: String::new(),
+            pointed: false,
             notes: Notes::default(),
             note: None,
             present: 0.0,
@@ -235,6 +238,7 @@ impl Game {
         (h.present, h.noted_t) = (self.character.haul.comes(zone), NOTED_EVERY);
         h.notes = Notes::default();
         h.told.clear();
+        h.pointed = false;
         (h.was, h.last, h.down_t) = (Was::default(), None, 0.0);
         let Some(id) = HaulId::parse(zone) else {
             return;
@@ -604,6 +608,32 @@ impl Game {
             // (Whoever takes hold of her front walks round to the handle.)
             out.push(one(CART, cart + V2::new(20.0, 0.0), 26.0));
         }
+    }
+
+    /// Where she is when she is out of the picture, and how her lamp burns: for a mark at its edge.
+    pub(super) fn haul_marker(
+        s: &mut Session,
+        out: impl Fn(&Session, V2) -> bool,
+    ) -> Option<(String, Color, V2)> {
+        let h = &s.haul;
+        if h.stage() != Stage::Rolls || !h.is_heard() {
+            return None;
+        }
+        let at = h.cart()? - V2::new(0.0, 30.0);
+        if !out(s, at) {
+            return None;
+        }
+        let oil = s.haul.s.oil;
+        // (Said once on a journey.)
+        if !std::mem::replace(&mut s.haul.pointed, true) {
+            let where_to = crate::logic::haul::whereabouts(s.player.bind().feet(), at);
+            speech::say_as("marker", where_to, speech::Priority::Low);
+        }
+        let col = match Lamp::of(oil) {
+            Lamp::Out | Lamp::Low => theme::bad(),
+            _ => theme::COL_ACCENT,
+        };
+        Some((format!("Patience {oil:.0} %"), col, at))
     }
 
     /// The cage goes up now, if somebody turns.

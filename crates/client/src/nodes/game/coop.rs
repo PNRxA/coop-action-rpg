@@ -686,6 +686,17 @@ impl Game {
                 ));
             }
         }
+        // (The lamp cart, for whoever is far ahead or behind in the dark.)
+        let edge = |s: &Session, at: V2| {
+            let sp = to_screen(s, at);
+            party::edge_marker(vmin, vmax, V2::new(sp.x, sp.y), 10.0)
+        };
+        if let Some((text, col, pos)) = Self::haul_marker(s, |s, at| edge(s, at).is_some())
+            && let Some((at, dir)) = edge(s, pos)
+        {
+            let arrow = party::arrow(V2::ZERO, dir * 100.0);
+            want.push((format!("{arrow} {text}"), col, at, dir));
+        }
         while s.coop.marker_pool.len() < want.len() {
             let mut l = outlined("", theme::text());
             l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);

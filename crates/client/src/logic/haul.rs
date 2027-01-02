@@ -92,6 +92,17 @@ pub fn passed(was: f32, is: f32) -> f32 {
     (sound(is) - sound(was)).clamp(0.0, 10.0)
 }
 
+/// Where the cart is for whoever can't see her, in words. (The road leads to the right.)
+pub fn whereabouts(feet: super::math::V2, cart: super::math::V2) -> &'static str {
+    let d = cart - feet;
+    match () {
+        () if d.y.abs() > d.x.abs() && d.y < 0.0 => "She is above you",
+        () if d.y.abs() > d.x.abs() => "She is below you",
+        () if d.x < 0.0 => "She is behind you",
+        () => "She is ahead of you",
+    }
+}
+
 /// A hazard ward keeps out so much of the dark at most (percent): the light has to mean something at every level.
 const WARDED: i32 = 50;
 
@@ -516,6 +527,16 @@ mod tests {
         assert_eq!(coins(&mut s, "f", false, 6), 594);
         let mut s: HaulSave = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
         assert_eq!(coins(&mut s, "g", false, 6), 198);
+    }
+
+    #[test]
+    fn whoever_cannot_see_her_hears_where_she_is() {
+        use crate::logic::math::V2;
+        let at = |x, y| whereabouts(V2::new(1000.0, 500.0), V2::new(x, y));
+        assert_eq!(at(300.0, 470.0), "She is behind you");
+        assert_eq!(at(1900.0, 560.0), "She is ahead of you");
+        assert_eq!(at(1060.0, 200.0), "She is above you");
+        assert_eq!(at(960.0, 800.0), "She is below you");
     }
 
     #[test]
