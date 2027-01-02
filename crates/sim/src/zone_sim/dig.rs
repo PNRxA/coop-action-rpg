@@ -179,6 +179,7 @@ impl ZoneSim {
                 continue;
             }
             self.log(format!("[chart] the guards of {:x} have gone", d.id));
+            self.dig_say(Said::Gone { id: d.id });
             for id in d.guards {
                 if let Some(f) = self.foes.get_mut(&id).filter(|f| f.alive()) {
                     f.despawn();
@@ -270,7 +271,7 @@ mod tests {
         plays(&mut z, 1.0);
         z.digs.now[0].t = PATIENCE;
         let out = plays(&mut z, 0.5);
-        assert!(said(&out).iter().all(|s| !matches!(s, Said::Open { .. })));
+        assert_eq!(said(&out), [Said::Gone { id: 9 }]);
         assert!(z.digs.now.is_empty() && up(&z).is_empty());
     }
 

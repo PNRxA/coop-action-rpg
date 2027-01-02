@@ -102,7 +102,7 @@ Charts have no messages of their own; they use what is there:
 | What | Message |
 | --- | --- |
 | A chart shown to a friend | `Trade { to, Offer { rev: 65535, items: [the chart], coins: 0 } }`, never while a trade is open between the two |
-| A dig, its guards, the cache | `HazardTriggered { id: "chart:dug:..." }`, `"chart:guarded:..."`, `"chart:open:..."` |
+| A dig, its guards, the cache | `HazardTriggered { id: "chart:dug:..." }`, `"chart:guarded:..."`, `"chart:open:..."`, `"chart:gone:..."` |
 | A chart in the bag, a trade, the market, the chest | the item's JSON, with the picture in a field `chart` |
 
 A game that knows nothing of charts passes over all three. When a zone says nothing about a dig, the one who dug says after a second and a half

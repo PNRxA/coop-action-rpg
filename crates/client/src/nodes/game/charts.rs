@@ -40,7 +40,7 @@ const PROBE: f32 = 0.75;
 const LOCK: f32 = 0.5;
 /// If the zone says nothing (its answer got lost), the cache lies open after this long.
 const SILENCE: f32 = 1.5;
-/// Guards nobody has beaten are gone after this long (the zone's patience, and a little).
+/// Guards nobody has beaten are gone after this long, if the zone doesn't say so (its patience, and a little).
 const GIVE_UP: f32 = 250.0;
 /// A cache waits this long for whoever is still on the way.
 const CACHE_SECS: f32 = 300.0;
@@ -761,6 +761,12 @@ impl Game {
                     self.chart_cache(s, c);
                 }
             }
+            Said::Gone { id } => {
+                s.charts.theirs.remove(&id);
+                if s.charts.waiting.as_ref().is_some_and(|w| w.chart.id == id) {
+                    Self::chart_gave_up(s);
+                }
+            }
         }
     }
 
@@ -803,12 +809,18 @@ impl Game {
             }));
             self.charts_said(s, s.me(), Said::Open { id });
         } else if w.t > GIVE_UP {
-            s.charts.waiting = None;
-            s.rpg.hud.push(
-                "They have gone back into the ground. Dig again",
-                theme::dim(),
-            );
+            Self::chart_gave_up(s);
         }
+    }
+
+    /// Nobody has beaten the guards.
+    fn chart_gave_up(s: &mut Session) {
+        s.charts.waiting = None;
+        godot_print!("[chart] the guards have gone");
+        s.rpg.hud.push(
+            "They have gone back into the ground. Dig again",
+            theme::dim(),
+        );
     }
 
     /// The cache of `c` stands open to us.
