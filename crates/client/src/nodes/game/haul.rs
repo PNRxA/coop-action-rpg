@@ -367,6 +367,9 @@ impl Game {
         // (A hop of the cart is no roll: then she is where the zone has her at once.)
         h.off = shown - h.s.x;
         if first || h.off.abs() > 30.0 {
+        if !first {
+            h.present += crate::logic::haul::passed(h.s.secs, snap.secs);
+        }
             h.off = 0.0;
         }
         h.s.x += h.off;
@@ -989,7 +992,6 @@ impl Game {
         self.haul_work(s, dt);
         self.haul_dark(s, dt);
         if s.haul.stage() == Stage::Rolls {
-            s.haul.present += dt;
             s.haul.noted_t -= dt;
             if s.haul.noted_t <= 0.0 {
                 s.haul.noted_t = NOTED_EVERY;

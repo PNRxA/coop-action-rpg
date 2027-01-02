@@ -87,6 +87,11 @@ pub fn behind(place: usize) -> f32 {
     50.0 + 11.0 * at as f32 - 2.5 * (row % 4) as f32
 }
 
+/// How much of the journey went by with us between two states of it, by the zone's clock: ours runs slow on a slow machine. (s)
+pub fn passed(was: f32, is: f32) -> f32 {
+    (sound(is) - sound(was)).clamp(0.0, 10.0)
+}
+
 /// How often something is asked for that doesn't come about: then we have gone on, and don't want it any more.
 const ASKS: u8 = 3;
 
@@ -435,6 +440,16 @@ mod tests {
         assert_eq!(s.comes("haul-3-1e"), 0.0);
         let odd = r#"{"done": 1, "on": {"road": 4}}"#;
         assert!(serde_json::from_str::<HaulSave>(odd).unwrap().on.is_none());
+    }
+
+    #[test]
+    fn time_with_her_goes_by_the_zones_clock() {
+        // (A state a second, and some in between; one that hangs for long doesn't count it all.)
+        let states = [30.0, 31.0, 31.4, 32.4, 32.4, 600.0];
+        let all: f32 = states.windows(2).map(|w| passed(w[0], w[1])).sum();
+        assert!((all - 12.4).abs() < 1e-3, "{all}");
+        assert_eq!((passed(50.0, 3.0), passed(f32::NAN, 2.0)), (0.0, 2.0));
+        assert_eq!(passed(1.0, f32::INFINITY), 0.0);
     }
 
     #[test]
