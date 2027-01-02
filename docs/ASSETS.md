@@ -255,6 +255,9 @@ fall back to the table above. Names must match the table.
   | `strayounce` | 44x40 | `idle` 8, `idle_look` 9 (makes itself heavy), `walk` 8, `run` 8, `turn` 4, `startle` 4, `hop` 4, `spent` 8 (weighs its ounce again), `spent_hit` 2, `gone` 5 (too light), `flinch` 3, `death` 9 (rings and rolls) |
   | `keyhole` | 44x40 | `hidden` 8, `hidden_look` 9, `peek` 4, `idle` 8 (peeking), `act` 6, `bite` 4, `spent` 10 (holds on until the ringing stops), `spent_hit` 2, `shut` 3, `flinch` 3, `death` 9 (the hands let go) |
   | `threadbare` | 44x40 | `idle` 8, `idle_look` 9 (pulls a thread, sews it up), `walk` 8, `turn` 4, `notice` 4, `act` 6 (winds it round its hand), `call` 5, `settle` 3, `flinch` 3, `death` 9 (comes undone from below) |
+  | `silverfish` | 48x32 | `idle` 8, `idle_look` 9 (reads what is in its mouth), `walk` 8, `run` 8, `turn` 4, `startle` 4, `hop` 4, `spent` 8 (flat as a ribbon), `spent_hit` 2, `gone` 5 (down a crack), `flinch` 3, `death` 10 (its page covers it up) |
+  | `buttonjar` | 40x40 | `hidden` 8, `hidden_look` 9 (counts), `peek` 4, `idle` 8, `act` 6, `bite` 4, `spent` 10 (one has gone down the wrong way), `spent_hit` 2, `shut` 3, `flinch` 3, `death` 10 (they all roll out) |
+  | `dinnergong` | 40x40 | `idle` 8, `idle_look` 9 (tries how it sounds), `walk` 8, `turn` 4, `notice` 4, `act` 6, `call` 5, `settle` 3, `flinch` 3, `death` 13 (spins itself flat; the beater falls on it) |
   | `tollbar` | 80x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
   | `tangle` | 96x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
   | `clapper` | 64x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 11, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
@@ -284,6 +287,11 @@ fall back to the table above. Names must match the table.
   | `upstairs` | 64x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 3, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 12 |
   | `linewalker` | 96x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `lean` 8, `flinch` 3, `death` 12 |
   | `deadweight` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 13 |
+  | `tallboy` | 112x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `open` 8, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 13 |
+  | `bellpull` | 80x88 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `rung` 4, `flinch` 3, `death` 13 |
+  | `wingchair` | 120x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `shut` 8, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 12 |
+  | `housemartlet` | 104x88 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 12 |
+  | `halfpast` | 96x88 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 13 |
 
 - `enemies/driplurk_glow.png` (added through `tools/artgen/redraw/driplurk.py`, `driplurk_glow` under
   the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png` (and cut like all of them).

@@ -299,12 +299,13 @@ an integrated GPU, at 1x and fullscreen:
   adds 1.2 MB (sheet; 1.8 MB since the 11 ranged rows) + as much again if it glows, so 30 distinct players add ~90 MB (101 MB total);
   at most 40 looks are cached.
 - **What the foes' sheets hold**: the client keeps every sheet it has shown until it exits. Uncompressed, all of
-  them (bodies, effects, glow maps, every boss) are 271 MB, so that is the most a long session through every region
+  them (bodies, effects, glow maps, every boss) are 342 MB (271 before the Eaves; the Caretaker alone is 44), so that is the most a long session through every region
   can gather. It was 470 MB while the glow maps were as large as the bodies; cut to what is lit
-  (`tools/artgen/glow.py`) they are 34 MB instead of 233. Texture memory in a fight, before and after: Breathing
+  (`tools/artgen/glow.py`) they are 34 MB instead of 233 (35 with the Eaves). Texture memory in a fight, before and after: Breathing
   Hall 43.5 -> 35.8 MB, Bell Deeps 50.5 -> 39.6, the Long Plumb 50.2 -> 39.3; memory after the tour of the zones
   (`zone-hop`) 494 -> 388 MB; draw calls, frame and loading times the same. Letting go of sheets after a zone change
-  isn't worth its trouble below about 300 MB; look at this number again when a region of foes comes in.
+  isn't worth its trouble below about 300 MB. With the Eaves the sum is past that, though nobody sees all seven
+  regions in a row often: letting go of the sheets of a region one has left is the next thing to do here.
 - **Overdraw**: ambient particles (`CpuParticles2D`, 1-2 emitters per biome), the parallax
   backdrop and light halos are additive full-screen-ish layers; worth a look on fill-rate
   limited GPUs.

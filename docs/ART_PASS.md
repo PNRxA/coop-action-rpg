@@ -158,11 +158,11 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | lintelhob | 72 frames | **done** | plumbless |
 | lodehulk, lodehulk_ring | 72 frames + 5 fx | **done** | plumbless |
 | splicer | 72 frames | **done** | plumbless |
-| dustkin | 37 frames | **done** | eaves |
-| douser, douser_mark | 38 frames + 4 fx | **done** | eaves |
-| castor | 31 frames | **done** | eaves |
-| pincushion, pincushion_pin | 36 frames + 4 fx | **done** | eaves |
-| quarterjack, quarterjack_ring | 34 frames + 4 fx | **done** | eaves |
+| dustkin | 77 frames | **done** | eaves |
+| douser, douser_mark | 96 frames + 4 fx | **done** | eaves |
+| castor | 79 frames | **done** | eaves |
+| pincushion, pincushion_pin | 89 frames + 4 fx | **done** | eaves |
+| quarterjack, quarterjack_ring | 89 frames + 4 fx | **done** | eaves |
 | tollbar, tollbar_coin | 106 frames + 4 fx | **done** | its own session |
 | clapper, clapper_wave | 106 frames + 4 fx | **done** | its own session |
 | siphon, siphon_glob, siphon_wash | 103 frames + 8 fx | **done** | its own session |
@@ -205,10 +205,10 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | strayounce | 72 frames | **done** | its own session |
 | keyhole | 66 frames | **done** | its own session |
 | threadbare | 59 frames | **done** | its own session |
-| bellpull, bellpull_dust | 43 frames + 5 fx | **done** | its own session |
-| silverfish | 20 frames | **done** | its own session |
-| buttonjar | 24 frames | **done** | its own session |
-| dinnergong | 20 frames | **done** | its own session |
+| bellpull, bellpull_dust | 102 frames + 5 fx | **done** | its own session |
+| silverfish | 73 frames | **done** | its own session |
+| buttonjar | 67 frames | **done** | its own session |
+| dinnergong | 63 frames | **done** | its own session |
 | fathom_knot, fathom_stone, fathom_wreck, fathom_wave | 20 frames + 28 fx | **done** | its own session |
 | fathom_snag | 20 frames | **done** | its own session |
 | fathom_line | 20 frames | **done** | its own session |
@@ -223,17 +223,17 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | soughmother, soughmother_lance, soughmother_debris, soughmother_wave | 122 frames + 16 fx | **done** | galewell |
 | falselight, falselight_barnacle, falselight_flare, falselight_wave, falselight_beam_flash | 144 frames + 19 fx | **done** | slackwater |
 | counterpoise, counterpoise_weight, counterpoise_plumb, counterpoise_wave | 151 frames + 16 fx | **done** | plumbless |
-| swathe | 32 frames | **done** | eaves |
+| swathe | 75 frames | **done** | eaves |
 | caretaker, caretaker_mothball, caretaker_dust, caretaker_wave, caretaker_cap, caretaker_cone, caretaker_sheet | 317 frames + 52 fx | **done** | eaves |
 | tangle, tangle_root | 96 frames + 7 fx | **done** | its own session |
 | heldbreath, heldbreath_gust | 95 frames + 4 fx | **done** | its own session |
 | sluicejaw, sluicejaw_jet | 110 frames + 4 fx | **done** | its own session |
 | figurehead, figurehead_splinter, figurehead_anchor | 106 frames + 6 fx | **done** | its own session |
 | linewalker, linewalker_bob | 113 frames + 3 fx | **done** | its own session |
-| tallboy, tallboy_sock, tallboy_wave, tallboy_heap | 49 frames + 13 fx | **done** | its own session |
-| wingchair, wingchair_wave | 49 frames + 4 fx | **done** | its own session |
-| housemartlet, housemartlet_loot, housemartlet_nest | 39 frames + 13 fx | **done** | its own session |
-| halfpast, halfpast_hand | 39 frames + 4 fx | **done** | its own session |
+| tallboy, tallboy_sock, tallboy_wave, tallboy_heap | 114 frames + 13 fx | **done** | its own session |
+| wingchair, wingchair_wave | 113 frames + 4 fx | **done** | its own session |
+| housemartlet, housemartlet_loot, housemartlet_nest | 97 frames + 13 fx | **done** | its own session |
+| halfpast, halfpast_hand | 98 frames + 4 fx | **done** | its own session |
 | fathom_keeping | 21 frames | **done** | its own session |
 | colossus_afterlit, afterlit_lamp | 46 frames + 12 fx | **done** | its own session |
 | kilnwraith_afterlit, afterlit_bubble, afterlit_door | 65 frames + 16 fx | **done** | its own session |

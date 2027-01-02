@@ -270,9 +270,14 @@ The `death` of each is a small story of its own, 10 to 14 pictures at 9 a second
 | `upstairs` | a stretch, a yawn, it nods off; and then there is nobody in the shirt |
 | `linewalker` | over to one side, over to the other, and still on one toe; then a weight comes off |
 | `deadweight` | hangs dead plumb for once; the ring gives, and it goes into the floor and on down |
+| `tallboy` | it must be in one of them: pulls out every drawer, the bottom one first, and goes over with all three out |
+| `bellpull` | rings for itself, with both hands; far up something answers; then the rope gives |
+| `wingchair` | its springs go, it breathes out, and it shuts its wings round nobody and hangs up its cord |
+| `housemartlet` | drops all it ever took, comes down among it, and puts its head under its wing |
+| `halfpast` | swings less and less, its hands creep down to half past for good; then the rod lets go |
 
-Rows of a rare foe (44x40; the last frame of `act` is held until it happens): those that flee `idle`, `walk`, `run`, `turn`, `startle`, `hop`, `spent` (out of breath), `gone` (got away); those that hide `hidden`, `peek`, `idle` (open), `act` and `bite`, `spent`, `shut`; those that call `idle`, `walk`, `turn`, `notice`, `act`, `call`, `settle`; all of them `flinch`, `death` and a look round (`idle_look`, `hidden_look`).
+Rows of a rare foe (44x40, the Silverfish 48x32, the Button Jar and the Dinner Gong 40x40; the last frame of `act` is held until it happens): those that flee `idle`, `walk`, `run`, `turn`, `startle`, `hop`, `spent` (out of breath), `gone` (got away); those that hide `hidden`, `peek`, `idle` (open), `act` and `bite`, `spent`, `shut`; those that call `idle`, `walk`, `turn`, `notice`, `act`, `call`, `settle`; all of them `flinch`, `death` and a look round (`idle_look`, `hidden_look`).
 Rows only some have, Eaves: `open` (the Tallboy, all three drawers out), `rung` (Old Bellpull, stunned by the bell), `shut` (the Good Chair with somebody in it). `c` of the Tallboy is one frame for each drawer and one for
-emptying the top one, so its frames follow the stages of the move, not a clock; the `c` row of the Lodger is the bird in its nest. Old Bellpull hangs from (40, 14) of its sheet and Half-Past from (48, 8), in every row; the last
-four frames of the death have nothing holding them. The rope (undyed cord, `8d7f8e` on `352b44`) and the rod (tarnished brass, `b98f66` on `2e1a30`) up to the roof are the game's to draw.
+emptying the top one, so its frames follow the stages of the move, not a clock; the `c` row of the Lodger is the bird in its nest. Old Bellpull hangs from (40, 14) of its sheet and Half-Past from (48, 8), in every row; from the
+seventh picture of the death on nothing holds them (`HANGS` in `mini_fx/eaves.rs`). The rope (undyed cord, `8d7f8e` on `352b44`) and the rod (tarnished brass, `b98f66` on `2e1a30`) up to the roof are the game's to draw.
 Open drawers, from the Tallboy's feet: tops at 17, 29 and 41 px, from its front to 46 px ahead of its middle. The nest (`housemartlet_nest`): `stand`, `mend` (the Lodger in it), `hit`, `break`.
