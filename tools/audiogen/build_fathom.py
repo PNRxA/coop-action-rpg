@@ -204,11 +204,11 @@ WANT = {"fathom_slap": -12.0, "fathom_undone": -13.0, "fathom_tap": -17.0, "fath
         "ravel_hop": -16.0, "ravel_idle": -17.0, "ravel_undone": -16.0}
 
 
-def main(names):
+def main(names, build=BUILD, want=WANT, by="build_fathom.py"):
     book = json.load(open(os.path.join(ROOT, "tools", "audiogen", "prompts.json")))["sounds"]
     man = json.load(open(MANIFEST))
-    for n in names or BUILD:
-        x = BUILD[n]() if n.endswith("_loop") else finish(BUILD[n](), WANT.get(n, -14.5))
+    for n in names or build:
+        x = build[n]() if n.endswith("_loop") else finish(build[n](), want.get(n, -14.5))
         with wave.open(os.path.join(SFX, "enemies", n + ".wav"), "wb") as w:
             w.setnchannels(1)
             w.setsampwidth(2)
@@ -220,7 +220,7 @@ def main(names):
                "duration_s": round(len(x) / SR, 3), "format": "wav pcm16 mono 44.1kHz", "loop": n.endswith("_loop"),
                "event": n.removesuffix("_loop").removesuffix("_01").removesuffix("_02")}
         row |= ({"prompt": p["text"], "requested_duration_s": p["duration"], "prompt_influence": p["influence"]} if p
-                else {"made_from": "other takes, by tools/audiogen/build_fathom.py"})
+                else {"made_from": "other takes, by tools/audiogen/" + by})
         old = [i for i, s in enumerate(man["sounds"]) if s["name"] == n]
         if old:
             man["sounds"][old[0]] = row

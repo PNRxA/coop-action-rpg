@@ -675,7 +675,14 @@
      "tell": "It springs at a wall and holds on.",
      "answer": "The bolts come one by one. Walk under it and wait for it to come down."
     }
-   }
+   },
+   "forms": [
+    {
+     "key": "kilnwraith_afterlit",
+     "name": "In the afterlight",
+     "text": "Four flues and a blowpipe: it made the lamps once. Jump the low bubble, run under the high one, and leap the two doors of fire one by one."
+    }
+   ]
   },
   {
    "key": "galeshrike",
@@ -979,7 +986,14 @@
      "tell": "She beats against the ceiling.",
      "answer": "Look for the marks on the floor and stand between them."
     }
-   }
+   },
+   "forms": [
+    {
+     "key": "soughmother_afterlit",
+     "name": "In the afterlight",
+     "text": "With her bell on, and her plumes. Jump its wave, and look for the gaps when she throws her wings open."
+    }
+   ]
   },
   {
    "key": "wicklure",
@@ -1284,7 +1298,14 @@
      "tell": "The bare lamp shines straight up.",
      "answer": "Falling lights on the marked spots. Stand between."
     }
-   }
+   },
+   "forms": [
+    {
+     "key": "falselight_afterlit",
+     "name": "In the afterlight",
+     "text": "Fresh paint, a warm lamp, a brass horn. When the tower comes down it lies there for a good second. That second is yours."
+    }
+   ]
   },
   {
    "key": "thudkin",
@@ -1581,7 +1602,14 @@
      "tell": "Off its plinth, it begins to turn.",
      "answer": "It spins right across, and low. Jump."
     }
-   }
+   },
+   "forms": [
+    {
+     "key": "counterpoise_afterlit",
+     "name": "In the afterlight",
+     "text": "A day in one pan, a night in the other, and both paid for. The day comes sliding out and goes home again: jump it twice."
+    }
+   ]
   },
   {
    "key": "ravel",

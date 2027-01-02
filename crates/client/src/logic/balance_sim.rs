@@ -1706,7 +1706,7 @@ fn darker_worlds_are_hard_not_hopeless() {
     assert!(before.0 > usual.0 && before.1 < usual.1 * 0.8, "{before:?}");
     for (key, _, _) in model::bosses() {
         let hp = f64::from(super::enemy_ai::catalog().by_name(&key).unwrap().hp);
-        let zone = match key.as_str() {
+        let zone = match model::remembered(&key) {
             "colossus" => "shardcrown_arena",
             "kilnwraith" => "wraith_arena",
             "soughmother" => "sough_arena",

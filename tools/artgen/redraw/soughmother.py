@@ -37,6 +37,14 @@ OSS = K.ramp("33263f", "5c4958", "8c7674", "bca68c", "e4d5b2", "fbf3da")        
 IRON = K.ramp("1d1528", "3b2632", "694038", "a06a3c", "cf9c4e", "dbc487")
 
 
+CANVAS = lambda: K.Spr(S)  # noqa: E731
+
+
+def capsule(s, a, b, r0, r1):
+    """`raster.tapered` on a plain canvas, or on one that has its own origin."""
+    return s.tapered(a, b, r0, r1) if hasattr(s, "tapered") else R.tapered(s.w, s.h, a, b, r0, r1)
+
+
 def lerp(a, b, t):
     return a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
 
@@ -51,11 +59,14 @@ class Rig:
     `floor` poses, under the floor line."""
 
     def __init__(self, dx=0, dy=0, rot=0.0, sx=1.0, sy=1.0, floor=False, phase=1, f=0):
-        self.s = K.Spr(S)
+        self.s = CANVAS()
         self.t = (dx, dy, rot, sx, sy)
         self.phase, self.f, self.floor = phase, f, floor
         self.clip = self.s.rect(3, 3, S - 4, FLOOR - 1 if floor else S - 4)
         self.ring = self.s.rect(2, 2, S - 3, FLOOR if floor else S - 3)
+        if hasattr(self.s, "whole"):                    # a roomier canvas (redraw/afterlit_kit.py)
+            self.ring = self.s.whole() & (self.s.rect(-999, -999, 999, FLOOR) if floor else True)
+            self.clip = R.erode(self.ring)
 
     def B(self, *pts):
         """Body coordinates (her glide pose in the cell) -> cell."""
@@ -329,15 +340,15 @@ def horn(r, H, pose, near):
         pts = [(x - 8, y - 6) for x, y in pts[:-1]]
     ln = K.spline(H(pts), closed=False, steps=6)
     n = len(ln)
-    m = R.empty(S, S)
+    m = R.empty(r.s.w, r.s.h)
     for i in range(n - 1):
         a, b = i / n, (i + 1) / n
-        m |= R.tapered(S, S, ln[i], ln[i + 1], 4.2 * (1 - a) + 1.0, 4.2 * (1 - b) + 1.0)
+        m |= capsule(r.s, ln[i], ln[i + 1], 4.2 * (1 - a) + 1.0, 4.2 * (1 - b) + 1.0)
     r.part(m, HIDE, tones=(1, 2, 3, 4) if near else (0, 1, 2), radius=4, bias=0 if near else -0.15)
-    tip = R.empty(S, S)
+    tip = R.empty(r.s.w, r.s.h)
     for i in range(int(n * 0.55), n - 1):
         a, b = i / n, (i + 1) / n
-        tip |= R.tapered(S, S, ln[i], ln[i + 1], 4.2 * (1 - a) + 1.0, 4.2 * (1 - b) + 1.0)
+        tip |= capsule(r.s, ln[i], ln[i + 1], 4.2 * (1 - a) + 1.0, 4.2 * (1 - b) + 1.0)
     tip &= m & r.clip
     s.put(tip, OSS[3 if near else 2])
     s.put(tip & ~R.shift(tip, 0, -1), OSS[2 if near else 1])
@@ -399,10 +410,10 @@ def tail(r, pts, k=1.0):
     s = r.s
     ln = K.spline(r.B((40, 85), (28, 87)) + list(pts), closed=False, steps=5)
     n = len(ln)
-    m = R.empty(S, S)
+    m = R.empty(r.s.w, r.s.h)
     w = lambda i: 9.0 * (1 - i / n) ** 1.5 + 1.1
     for i in range(n - 1):
-        m |= R.tapered(S, S, ln[i], ln[i + 1], w(i), w(i + 1))
+        m |= capsule(r.s, ln[i], ln[i + 1], w(i), w(i + 1))
     r.part(m, HIDE, tones=(1, 2, 3), radius=4)
     for i in range(int(n * 0.45), n - 2, 4):                                # bone knots
         r.flat(s.ell(*ln[i], w(i) * 0.45 + 0.7, w(i) * 0.45 + 0.7) & r.clip, OSS[3], ink=False)
@@ -428,7 +439,7 @@ def lamp(r, x, y, lit=1):
     s = r.s
     x, y = round(x) - 3, round(y)
     a, b, c = {0: (0, 1, 1), 1: (2, 3, 4), 2: (3, 4, 5)}[lit]
-    m = R.empty(S, S)
+    m = R.empty(r.s.w, r.s.h)
     for j, row in enumerate(LAMP):
         m |= s.px(*[(x + i, y + j) for i, ch in enumerate(row) if ch != "."])
     r.flat(m, IRON[2])
@@ -481,8 +492,8 @@ def tidy(s):
         todo[y0, x0] = False
         cells = [(y0, x0)]
         for y, x in cells:
-            for yy in range(max(y - 1, 0), min(y + 2, S)):
-                for xx in range(max(x - 1, 0), min(x + 2, S)):
+            for yy in range(max(y - 1, 0), min(y + 2, s.h)):
+                for xx in range(max(x - 1, 0), min(x + 2, s.w)):
                     if todo[yy, xx]:
                         todo[yy, xx] = False
                         cells.append((yy, xx))
@@ -498,7 +509,7 @@ def tidy(s):
         for dy in (-1, 0, 1):
             for dx in (-1, 0, 1):
                 if dx or dy:
-                    same |= p[1 + dy:S + 1 + dy, 1 + dx:S + 1 + dx] == v
+                    same |= p[1 + dy:s.h + 1 + dy, 1 + dx:s.w + 1 + dx] == v
         for y, x in zip(*np.nonzero((a[..., 3] > 0) & ~same)):
             near = [int(p[y + 1 + dy, x + 1 + dx]) for dy, dx in ((-1, 0), (0, -1), (0, 1), (1, 0))]
             near = [n for n in near if n & 255] or [int(v[y, x])]

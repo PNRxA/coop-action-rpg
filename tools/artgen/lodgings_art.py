@@ -266,6 +266,14 @@ FURNISHINGS = [
     # The afterlit bosses (docs/REMATCHES.md).
     ("road_lamp", "Road Lamp", "Trophies", 4, 7, "floor", 2, None, (255, 206, 120, 2), "deed:road_lamps/1", 0,
      "The last lamp of a road nobody finds any more. It leans a little, as if somebody had only just let go."),
+    ("glass_float", "Glass Float", "Trophies", 3, 4, "small", 2, None, (255, 190, 110, 1), "deed:shut_that_door/1", 0,
+     "Blown in one breath by something that had only the one. There is still a little of it inside."),
+    ("quiet_bell", "Quiet Bell", "Trophies", 5, 5, "floor", 2, None, None, "deed:for_whom/1", 0,
+     "Tied up with her own ribbon. It hums when somebody in the house is about to sneeze."),
+    ("harbour_horn", "Harbour Horn", "Trophies", 6, 5, "floor", 2, None, None, "deed:fair_warning/1", 0,
+     "One blast for fog, two for friends, three for supper. It is always foggy when somebody forgets the third."),
+    ("day_and_night", "Day and Night", "Trophies", 5, 5, "floor", 2, None, (255, 236, 170, 1), "deed:paid_in_full/1", 0,
+     "A small balance with a day in one pan and a night in the other. It is always a little late for the day."),
 ]
 
 WALL_STYLES = ["Lamplit Plaster", "Oak Panelling", "Blue Stripe Paper", "Old Stone", "Moss Damask", "Plum Velvet"]
