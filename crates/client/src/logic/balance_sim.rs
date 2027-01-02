@@ -338,6 +338,42 @@ fn time_to_kill_by_zone_with_typical_trees() {
     }
 }
 
+/// The typical character hangs on no lucky seed: each piece has its own affix, the same seed gives the same gear,
+/// and as many other seeds say about the same.
+#[test]
+fn typical_figures_hang_on_no_lucky_roll() {
+    let affixes = |c: &super::character::Character| -> Vec<super::items::Affix> {
+        (c.equipment.values().flat_map(|it| it.affixes.clone())).collect()
+    };
+    for level in [5u16, 20, 30, 42, 50, 58, 66, 74] {
+        let c = model::typical(level);
+        assert!(affixes(&c).is_empty());
+        let gear: Vec<_> = model::ROLLS
+            .map(|s| affixes(&model::rolled(&c, s)))
+            .collect();
+        assert_eq!(gear[0], affixes(&model::rolled(&c, *model::ROLLS.start())));
+        let alike = (gear.iter()).filter(|g| g.iter().all(|a| a.stat == g[0].stat));
+        assert!(alike.count() <= 3, "level {level}");
+        let worn = model::best_relics(&c);
+        let of = |seeds| {
+            model::medians_over(seeds, &c, |c| {
+                let survive = model::hits_to_die(c, &["shellgrub".to_owned()], level);
+                [model::dps(c, &[]).0, total(c, &worn), survive]
+            })
+        };
+        let ours = of(model::ROLLS);
+        for from in [1001u32, 2001, 3001] {
+            let others = of(from..=from + 60);
+            let off: [f64; 3] = std::array::from_fn(|i| others[i] / ours[i]);
+            eprintln!("level {level} seeds {from}..: {off:.2?}");
+            assert!(
+                off.iter().all(|r| (0.85..=1.15).contains(r)),
+                "{level}: {off:.2?}"
+            );
+        }
+    }
+}
+
 /// Every kind above the cap on its own over the levels it is met on: time to kill and hits
 /// survived within the same bounds as whole zones (which mix them).
 #[test]
@@ -744,9 +780,7 @@ fn consumables_dont_trivialise_fights() {
         let (t0, t1) = (hp / base, hp / with);
         eprintln!(
             "{:>3} {:<17} {t0:>4.1} {t1:>7.1} {:>5.2}",
-            farm.level,
-            farm.id,
-            mult
+            farm.level, farm.id, mult
         );
         assert!(
             mult <= s.buff_dps_mult_max,
@@ -1130,8 +1164,7 @@ fn work_out_shares(family: [WeaponClass; 3]) -> Vec<Share> {
             let dps = |class, stance| {
                 let c = model::typical_with(level, class);
                 let worn = model::best_relics(&c);
-                let [dps] =
-                    model::medians(&c, |c| [model::played(c, &worn, Some(&key), stance)]);
+                let [dps] = model::medians(&c, |c| [model::played(c, &worn, Some(&key), stance)]);
                 dps
             };
             let blade = dps(W::ShortBlade, Stance::Boss);

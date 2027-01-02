@@ -83,7 +83,7 @@ pub fn medians<const N: usize>(
     medians_over(ROLLS, c, figures)
 }
 
-fn medians_over<const N: usize>(
+pub(super) fn medians_over<const N: usize>(
     seeds: std::ops::RangeInclusive<u32>,
     c: &Character,
     figures: impl Fn(&Character) -> [f64; N],
