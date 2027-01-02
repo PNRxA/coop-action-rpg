@@ -3832,11 +3832,11 @@ stage_photo-coop() {
   [ "$moved" = "on on on on on on on still " ] || fail "the clock: $moved"
   grep -q "\[photo\] Others: Hidden" "$L" || fail "Bravo was not hidden"
   at_x() { grep "\[input\] state $1:" "$L" | grep -o "pos=[-0-9]*"; }
-  # No key of the game's did anything of the game's.
+  # No key of the game's did anything of the game's. (The weather turns by the clock on the wall.)
   local during
   during=$(sed -n '/\[input\] every key$/,/\[input\] every key was pressed/p' "$L")
   [ "$(echo "$during" | grep -c "\[input\] key ")" -ge 45 ] || fail "not every key was pressed"
-  ! echo "$during" | grep -v "\[input\]\|\[photo\]\|\[status\]\|\[net\]\|\[perf\]\|\[zone\] in=\|\[combat-status\]\|\[audio\] music=\|\[fx\] \|^ *$" | grep . || fail "a key did something under photo mode"
+  ! echo "$during" | grep -v "\[input\]\|\[photo\]\|\[status\]\|\[net\]\|\[perf\]\|\[zone\] in=\|\[combat-status\]\|\[audio\] music=\|\[fx\] \|\[weather\]\|^ *$" | grep . || fail "a key did something under photo mode"
   photo_state all-keys "$L" | grep -q "at=" && ! grep -q "SOMETHING UNDER IT" "$L" || fail "something opened under it: $(photo_state all-keys "$L")"
   ! grep -q "\[social\] sent" "$L" && ! grep -q "\[social\] emote from\|ping from" "$D/b.log" || fail "something was sent"
   grep "\[input\] state let-go" "$L" | grep -q "screen=none .*blank=false" || fail "the input is not back: $(grep "\[input\] state let-go" "$L")"
