@@ -269,6 +269,24 @@
           "name": "Beard of Lines",
           "path": "res://assets/characters/cape/cape_40.png",
           "slot": "back"
+        },
+        {
+          "id": "cape_41",
+          "name": "Broom and Beater",
+          "path": "res://assets/characters/cape/cape_41.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_42",
+          "name": "The Great Dust Sheet",
+          "path": "res://assets/characters/cape/cape_42.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_43",
+          "name": "Bundle of Charts",
+          "path": "res://assets/characters/cape/cape_43.png",
+          "slot": "back"
         }
       ]
     },
@@ -705,6 +723,12 @@
           "name": "Quick Goodbyes",
           "path": "res://assets/characters/bottom/bottom_35.png",
           "slot": "legs"
+        },
+        {
+          "id": "bottom_36",
+          "name": "Scrubbing Breeches",
+          "path": "res://assets/characters/bottom/bottom_36.png",
+          "slot": "legs"
         }
       ]
     },
@@ -1098,6 +1122,24 @@
           "name": "Rope-Bound Coat",
           "path": "res://assets/characters/top/top_56.png",
           "slot": "chest"
+        },
+        {
+          "id": "top_57",
+          "name": "Ticking Smock",
+          "path": "res://assets/characters/top/top_57.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_58",
+          "name": "Coat of a Hundred Keys",
+          "path": "res://assets/characters/top/top_58.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_59",
+          "name": "Measured Coat",
+          "path": "res://assets/characters/top/top_59.png",
+          "slot": "chest"
         }
       ]
     },
@@ -1224,6 +1266,12 @@
           "id": "hip_20",
           "name": "Someone's Kettle",
           "path": "res://assets/characters/hip/hip_20.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_21",
+          "name": "Feather Duster",
+          "path": "res://assets/characters/hip/hip_21.png",
           "slot": "appearance"
         }
       ]
@@ -1678,6 +1726,12 @@
           "id": "face_acc_20",
           "name": "Moonless Blindfold",
           "path": "res://assets/characters/face_acc/face_acc_20.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_21",
+          "name": "A Fold for a Face",
+          "path": "res://assets/characters/face_acc/face_acc_21.png",
           "slot": "appearance"
         }
       ]
@@ -2322,6 +2376,24 @@
           "id": "headgear_57",
           "name": "Crooked Chimney",
           "path": "res://assets/characters/headgear/headgear_57.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_58",
+          "name": "Housekeeper's Mob Cap",
+          "path": "res://assets/characters/headgear/headgear_58.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_59",
+          "name": "Lamp-Snuffer Cap",
+          "path": "res://assets/characters/headgear/headgear_59.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_60",
+          "name": "Halfpace's Hat",
+          "path": "res://assets/characters/headgear/headgear_60.png",
           "slot": "head"
         }
       ]
@@ -3170,6 +3242,60 @@
           "id": "weapon_94",
           "name": "Guest Fire",
           "path": "res://assets/characters/weapon/weapon_94.png",
+          "slot": "main_hand",
+          "weapon_class": "censer",
+          "reach_px": 200,
+          "feel": "lobbed, smoulders"
+        },
+        {
+          "id": "weapon_95",
+          "name": "Daybright Bow",
+          "path": "res://assets/characters/weapon/weapon_95.png",
+          "slot": "main_hand",
+          "weapon_class": "bow",
+          "reach_px": 230,
+          "feel": "quick, on the move"
+        },
+        {
+          "id": "weapon_96",
+          "name": "Daybright Arbalest",
+          "path": "res://assets/characters/weapon/weapon_96.png",
+          "slot": "main_hand",
+          "weapon_class": "arbalest",
+          "reach_px": 420,
+          "feel": "slow, heavy, far"
+        },
+        {
+          "id": "weapon_97",
+          "name": "Daybright Sling",
+          "path": "res://assets/characters/weapon/weapon_97.png",
+          "slot": "main_hand",
+          "weapon_class": "sling",
+          "reach_px": 300,
+          "feel": "lobbed, bounces"
+        },
+        {
+          "id": "weapon_98",
+          "name": "Daybright Wisplamp",
+          "path": "res://assets/characters/weapon/weapon_98.png",
+          "slot": "main_hand",
+          "weapon_class": "wisplamp",
+          "reach_px": 230,
+          "feel": "steers its light"
+        },
+        {
+          "id": "weapon_99",
+          "name": "Daybright Spindle",
+          "path": "res://assets/characters/weapon/weapon_99.png",
+          "slot": "main_hand",
+          "weapon_class": "spindle",
+          "reach_px": 280,
+          "feel": "threads foes together"
+        },
+        {
+          "id": "weapon_100",
+          "name": "Daybright Censer",
+          "path": "res://assets/characters/weapon/weapon_100.png",
           "slot": "main_hand",
           "weapon_class": "censer",
           "reach_px": 200,

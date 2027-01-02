@@ -197,7 +197,7 @@ Falls alone, combat with an arbalest, a censer and a maul, an instrument with so
 
 1. Coins lost at a death "where you fell" vanished with the zone, and most deaths lead to a rest point in another one. They wait now, with the character (stage `fallen-coins`).
 2. "Bring Jory Horn Chips 0/2" stood there with five of them in the bag; and the stash, which takes all materials with one press, was never named.
-3. "Drop" looked like a way to give a friend something. Only oneself sees it, and it is gone with the zone.
+3. "Drop" looked like a way to give a friend something. Only oneself saw it, and it was gone with the zone. The button is gone now; *Destroy* asks.
 4. The emote wheel offered number keys to a gamepad.
 
 ## Regions 2 to 6
@@ -226,7 +226,49 @@ motes and four rare foes; shot from afar, 34 kinds. Waiting until they are in vi
 their ways and the one they aim at sees a sign at the edge of the picture. Three foes stood where one falls into a zone (Hollow
 Drop, Prism Chimney, Sighing Stair) and struck before one had landed; they wait elsewhere, and a test holds it.
 
-Not done: walking the way to a boss in regions 2, 3, 5 and 6; a whole region with the gamepad (only parts of the Cinderworks); side quests to their end but one (Up the
+### The way to the boss on foot, regions 2, 3, 5 and 6
+
+Keys from a script outside that steers by what the script line `state` says is in view, the game frozen between two moves to look at
+the picture; damage on. Blade in 2, sling in 3, wisplamp in 5, maul in 6. The script fights badly. Where it could not win, the
+character was set down further on by the console, so **none of the four was walked in one go**:
+
+- **2**: Hollow Drop, the Glimmerdeep, Echoing Pools, Geode Hollow (both chests), Fen's quest to its end, the Colossus's gate; the Prism Chimney
+  downwards. Set down behind the shard pit for the hall's east half; started again at a higher level twice (22, then 30).
+- **3**: the Gate, the Slag Galleries (both chests), the foot of the Bellows Shaft; the Crucible Hall to its shut gate. Set down on ledges in the
+  Galleries and the shaft. The shaft from row 46 up and the hall's gate came in the second round (below); the Great Kiln's gate and the Ember Vault only looked at. No quest played.
+- **5**: the Weeping Steps, Lantern Quay, the Tidelocks with their lever, Wreckers' Row, on foot. In the Bell Deeps set down behind both room gates; then the
+  Falselight's gate. Not seen: the Pearl Cellar. No quest step finished.
+- **6**: the Loose Stair, Riggers' Rest, Upside Row by the low road (its upper street not), the Assay, the Slack Lines (set down once, after a
+  fall into the nets), the Long Plumb; set down behind its two room gates; the Counterpoise's gate. No quest step finished.
+- **Two players** (one server, the top third of the Weeping Steps): one ahead, the other fell, bled out, came back at the entrance, fetched the lost coins and
+  caught up. Nothing to mend.
+
+Found and fixed, worst first:
+
+1. The Glimmerdeep's ferry and lift, on the only way east, never stood near enough for the jump for half a second at a time (48 px up, a
+   full jump is 51). They share a period now, and a test measures every pair of platforms. Falling in near the far side left no way out there; it has a step.
+2. A shut gate said nothing about what opens it. Stand before it and it does.
+3. An elite stonehorn noticed whoever travels to the Geode Hollow, a shellgrub whoever gets up at the Hollow Drop's shrine. A test holds every rest place.
+4. Signs about vents and crumbling ledges stood behind them (Cinderworks Gate); a test holds these as well. The one at the lift-gate did not say where one climbs to its lever.
+5. The Loose Stair's first leap went head first into a hanging stone; the quay's west end had a hole one tile wide that caught every run; the tide was first
+   explained three pools late. (No test: looked at before and after for the stair, changed by the picture for the other two.)
+
+Then a second round, with the owner's answers. The pilot takes the keys for a fight and gives them back (`--pilot-while=FILE`):
+
+- **Bellows Shaft.** That one knock costs thirty rows was true in two lanes only (beside the vault's floor, and along the right wall); three ledges
+  reach a little further now and 18 rows is the most, held by a test. Measured, standing seven seconds at each end and the middle of every ledge (level
+  36, 181 HP, two runs alike): between rows 43 and 31 there was no place without hits but behind the vault's secret wall, up to 83 HP. The
+  cinderpot of the vault's floor stands at row 16 now: that floor is safe to drink and wait on, the ledges from row 13 up nearly so, rows 37
+  to 31 stay hard (up to 88 HP), and rows 19 and 16 are harder than they were (up to 72).
+  Climbed with keys alone then, blade, level 36: from the shrine into the Crucible Hall in about nine minutes with many knocks and no fall to 0 HP. (Before the
+  change the same script never got past row 46; it has also learned since.)
+- **Room gates.** No elite is rolled for a place a room's gate waits for; one the zone's file names stays (test). Two opened by fighting, by the
+  pilot: the Crucible Hall's (about seven minutes, most of them under a sparkmite it can't reach; the line read at "5 left" before and at "1 left", then it was gone and
+  the way free), and the first in the Bell Deeps, in under a minute, where two elites had been too much before.
+- **Slag Galleries**: the sign at the entrance names the way to the lever too.
+- The nets under the Slack Lines lead into the Assay: meant, and left.
+
+Not done: a whole region with the gamepad (only parts of the Cinderworks); side quests to their end but one (Up the
 Flue); crafting, and a gathering game won; a mini-boss fought by hand or by two; sound.
 
 ## Known, not fixed

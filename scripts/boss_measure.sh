@@ -5,7 +5,7 @@
 #
 #   boss party seed won attempts win_secs best_left_pct downs end_secs
 #
-#   scripts/boss_measure.sh                              # all five bosses, solo, 5 seeds
+#   scripts/boss_measure.sh                              # all six bosses, solo, 5 seeds
 #   BOSSES=soughmother PARTIES=1 RUNS=2 scripts/boss_measure.sh
 #   BOSSES=soughmother PARTIES=2,4 RUNS=3 JOBS=1 scripts/boss_measure.sh
 #   MIX=melee,bow PARTIES=2 scripts/boss_measure.sh      # a blade and an archer
@@ -13,7 +13,7 @@
 #
 # Env: GODOT, OUT (log dir, default a temp dir), JOBS (parallel runs, default 2), SECS (game
 # seconds per run, default 900), RUNS / SEED0 (seeds SEED0..SEED0+RUNS-1), SKILL (competent |
-# good | novice), GEAR=forged (a full set of the level's best forged tier; GEAR=best: Epic and +10, WEAR too), MIX (the players' weapons in turn: melee or any
+# good | novice), GEAR=mixed (each piece of the typical gear with an affix of its own, by seed: do take it, without it the level alone decides whether all four are Attack), GEAR=forged (a full set of the level's best forged tier; GEAR=best: Epic and +10, WEAR too), MIX (the players' weapons in turn: melee or any
 # --weapon value; default all melee; one OUT per mix), WEAR=1703,1715 (named gear on top of it, made at the arena's level), DUSK=1-3 (a darker world; the character is of level 60 at least), LIT=1 (the afterlit ones, docs/REMATCHES.md), DEBUG=1 (pilot decisions in the log), SERVER (relay binary),
 # SETTINGS=<settings.json> (the first player's settings, e.g. the assist options). Solo runs use
 # --fixed-fps 60 (as fast as the CPU allows); parties run in real time against their own relay
@@ -22,7 +22,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 1
 GODOT="${GODOT:-godot}"
-BOSSES="${BOSSES:-colossus,kilnwraith,soughmother,falselight,counterpoise}"
+BOSSES="${BOSSES:-colossus,kilnwraith,soughmother,falselight,counterpoise,caretaker}"
 PARTIES="${PARTIES:-1}"
 RUNS="${RUNS:-5}"
 SEED0="${SEED0:-1}"
@@ -46,6 +46,7 @@ arena() { # boss -> "zone level" (the character's level: the skill cap above 50)
     soughmother) echo "sough_arena 50" ;;
     falselight) echo "false_harbour ${FALSELIGHT_LEVEL:-58}" ;;
     counterpoise) echo "great_balance ${COUNTERPOISE_LEVEL:-66}" ;;
+    caretaker) echo "last_shutter ${CARETAKER_LEVEL:-74}" ;;
     *) echo "unknown boss $1" >&2; exit 2 ;;
   esac
 }

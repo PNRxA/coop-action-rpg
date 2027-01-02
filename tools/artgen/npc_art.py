@@ -16,7 +16,7 @@ from redraw.people_kit import PORTRAIT_ROWS
 MARKS = ("available", "turn_in", "pending", "talking")      # rows of marks.png
 # World sprites: id -> (cell, anchor = feet). Everyone has idle and talk, 4 frames each.
 PEOPLE = {k: ((48, 48), [24, 46]) for k in ("wick", "bran", "odile", "hask", "tamsin", "fen", "jory", "nell", "corra",
-                                            "marl", "dregs", "edda", "farthing", "hob")}
+                                            "marl", "dregs", "edda", "farthing", "nan", "whisk", "hob")}
 PEOPLE["mott"] = ((48, 64), [24, 62])
 
 
@@ -41,8 +41,8 @@ def build(out_root):
           "dialogue portraits: one row per NPC, frame 0 neutral, frame 1 talking")
     entry("stalls", (32, 32), 2, [16, 31],
           {k: {"row": i, "frames": 2, "fps": 2, "loop": True}
-           for i, k in enumerate(("fen_stall", "nell_stall", "tamsin_stall"))},
-          "hub furniture of rescued NPCs, drawn beside them")
+           for i, k in enumerate(("fen_stall", "nell_stall", "tamsin_stall", "nan_stall", "whisk_stall", "whisk_sheet"))},
+          "furniture of the people, drawn beside them (whisk_sheet: what Whisk hides under)")
     entry("marks", (12, 12), 4, [6, 11],
           {k: {"row": i, "frames": 4, "fps": 4, "loop": True} for i, k in enumerate(MARKS)},
           "quest markers over NPCs; `talking` = someone is in a dialogue")

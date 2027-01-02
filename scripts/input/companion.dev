@@ -4,6 +4,9 @@ echo UP
 companion where
 goto 176 208
 wait 8
+echo CALLED
+companion call
+wait 5
 die
 waitfor alive 60
 wait 2

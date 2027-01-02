@@ -110,6 +110,7 @@ that).
 | `--cosmetics-test=coop-a\|coop-b\|codes\|migrate\|crowd=N[,pets]\|compose-check` `--layered-rig` | Cosmetics checks and the crowd benchmark ([COSMETICS.md](COSMETICS.md#tests)). |
 | `--prof-test` / `--prof-test=coop [--prof-feast]` / `--prof-test=gather` | Professions check: work every node of the zone, cook / brew / smelt, eat, coat, throw (see [PROFESSIONS.md](PROFESSIONS.md)). |
 | `--prof-bot` | The bot plays any professions skill check that's started. |
+| `--chart-give=crooked[:zone[:x:y]]` (or `scraps`) `--chart-bot` | A treasure chart of that grade at the start; a bot that goes where the chart in hand leads, digs and takes its share ([CHARTS.md](CHARTS.md#tests)). |
 | `--trial-bot` `--trial-open=l,p,k` `--trial-join` `--trial-wait=N` `--trial-bearer` `--trial-leave` `--trial-buy` `--trial-quit` `--trial-board` `--trial-shots=DIR` | Lantern Trials test hooks: open trials at the Trial Gate (`f` = the featured one), join a friend's from the board, play any trial (bell once N players are in, the lantern, plates, tethers), leave, buy from the shop, quit, screenshots ([TRIALS.md](TRIALS.md#tests)). `--zone=trial-l-1-5-0` starts inside a run. |
 | `--haul-open[=SEED]` `--haul-join[=SECS]` `--haul-wait=N` `--haul-leave=SECS` `--haul-leave-can` `--haul-go=SECS` `--haul-idle` `--haul-quit` `--haul-shots=DIR`; for the zone `--haul-stop=N` `--haul-hurry=X` | The Dead Mile with `--pilot`: opens a road or goes after a friend, goes away in the middle, pictures of every place; begins at a later stop, runs faster ([LAMP_CART.md](LAMP_CART.md#tests); all flags in `game/haul_bot.rs`). |
 | `--giant-bot[=0..1]` `--giant-go` `--giant-call` `--giant-wait=N` `--giant-level=N` `--giant-in=SECS` `--giant-hold=X` `--giant-every=SECS` `--giant-shots=DIR` ... | Old Fathom: a bot that fights it, how soon it comes and how weak it is, pictures of every part ([OLD_FATHOM.md](OLD_FATHOM.md#tests); all flags in `game/giant_bot.rs`). |
@@ -125,7 +126,7 @@ that).
 | `--challenge-glints=N` | The account's purse holds N glints at session start. |
 | `--sounding-seed=2963:1` | The Sounding dive's week and run instead of the clock's (reproducible rooms). |
 | `--sounding-bot=6` | Start a Sounding dive at the well and go deeper whenever a fathom is clear (landings: vote the first offer) until that fathom ([ENDGAME.md](ENDGAME.md)); steps next to the nearest standing foe every 4 s. |
-| `--pilot[=competent\|good\|novice]` `--pilot-level=N` `--pilot-gear=forged` `--pilot-seed=N` `--pilot-solo-minded` `--pilot-wait=N` `--pilot-limit=SECS` `--pilot-quit` `--pilot-sweep=SECS` `--pilot-debug` | The human-like player bot (`logic/pilot`): plays through real key events (input map), normal damage and vulnerability, no teleports; plans jumps with the real movement controller, reacts late, misjudges range, dodges some telegraphs, drinks potions, casts its bar, revives friends. `--pilot-level`: the typical character of that Combat level; `--pilot-gear=forged`: in a full set of that level's best forged tier instead of typical gear; in a trial it plays the trial (with or without teamwork); `--pilot-sweep`: hunt the zone's foes for SECS (or until its boss falls), then report and quit. With `--weapon=bow\|arbalest\|sling` it is the typical character who plays that weapon and fights from a distance (`logic/pilot/archer.rs`); `--pilot-afar`: from as far off as its shots carry; `--pilot-perch=X,Y`: it fights a boss from that one standing place. Logs `[pilot] ...` ([TRIALS.md](TRIALS.md#measured)). |
+| `--pilot[=competent\|good\|novice]` `--pilot-level=N` `--pilot-gear=forged` `--pilot-seed=N` `--pilot-solo-minded` `--pilot-wait=N` `--pilot-limit=SECS` `--pilot-quit` `--pilot-sweep=SECS` `--pilot-while=FILE` `--pilot-debug` | The human-like player bot (`logic/pilot`): plays through real key events (input map), normal damage and vulnerability, no teleports; plans jumps with the real movement controller, reacts late, misjudges range, dodges some telegraphs, drinks potions, casts its bar, revives friends. `--pilot-level`: the typical character of that Combat level; `--pilot-gear=forged`: in a full set of that level's best forged tier instead of typical gear; `--pilot-gear=mixed`: typical gear with an affix of its own on each piece (without it all four have the same one, which goes by the level: 4 x Attack at 62, 70 and 76, 4 x Move Speed at 66, 68 and 74); in a trial it plays the trial (with or without teamwork); `--pilot-sweep`: hunt the zone's foes for SECS (or until its boss falls), then report and quit; `--pilot-while=FILE`: it has the keys only while that file is there (an input script walks and hands over for a fight). With `--weapon=bow\|arbalest\|sling` it is the typical character who plays that weapon and fights from a distance (`logic/pilot/archer.rs`); `--pilot-afar`: from as far off as its shots carry; `--pilot-perch=X,Y`: it fights a boss from that one standing place. Logs `[pilot] ...` ([TRIALS.md](TRIALS.md#measured)). |
 | `--pilot-mini[=SECS]` | With `--pilot`: goes to the zone's mini-boss, wakes it with a blow and fights it until it falls or SECS (300) are over, then quits. It answers the marks every player sees on the ground (`logic/pilot/mini.rs`) and knows nothing else about any of them; after a fall it walks back from the shrine, and when it is stuck on the way for 40 s it uses the pause menu's *I'm stuck*. `--pilot-mini-near`: set down beside it each time instead, to measure only the fight. Logs `[mini] engaged\|reset\|beaten key= secs= falls=`. |
 | `--pilot-story[=SECS]` `--pilot-until=<quest>` `--story-side=a,b` `--story-gift=bow` `--story-shots=DIR` | The pilot plays the main quests like a new player: reads dialogue, follows the tracker on foot, fights, rests, looks into the menu; logs `[story]`, `[notice]` and `[story-ui]` (layout findings). It is helped on where it can't climb (`helped on to`). `--story-gift=` takes that kind (`bow`, `hammer`...) off Wick's rack, else it declines; `--weapon=` starts with one ([FIRST_HOUR.md](FIRST_HOUR.md)). |
 | `--seed=N` | The same dice (loot, crits, drops, elites) in every session, instead of the clock's. |
@@ -264,7 +265,7 @@ sleeps.
 Play-testing with real input: `--input-script=<file>` (`logic/input_script.rs`) feeds key,
 gamepad-button, axis, mouse (move, click, click a control by its text, wheel) and text events
 through Godot's input pipeline and can take screenshots,
-log the focused control or the game's state (`state`: player, swings, open screen and developer
+log the focused control or the game's state (`state`: player, HP, swings, foes and moving things in view, open screen and developer
 tool), wait until something is on screen (`waitfor TEXT`: better than a fixed wait where a network or another
 player is waited for) or until a file is there (`waitfile PATH`: the test outside says when to go on), switch window modes and log window sizes. `scripts/input/*.txt` are
 the scripts the smoke stages use; run one windowed under `xvfb-run -a godot
@@ -283,6 +284,9 @@ Focuses: the smoke stages `magic-wisplamp`, `magic-spindle`, `magic-censer`, `ma
 Trial measurements: `scripts/trial_measure.sh` runs the trials with the pilot (solo with
 `--fixed-fps`, parties against their own relay) and writes one line per run;
 `scripts/trial_report.py runs.tsv` makes the tables in [TRIALS.md](TRIALS.md#measured).
+
+(Known: at the second lock of Borrowed Light two pilots may not get on. One that falls into the pit tries the dust four tiles over the
+plank instead of the floor two tiles beside it. People climb out at once.)
 
 Boss measurements: `scripts/boss_measure.sh` does the same for the boss fights (attempts to the
 win, length of the winning fight; `GEAR=forged` for forged sets (`GEAR=best`: Epic and +10; `WEAR=ids`: named gear in their place), `SETTINGS=<file>` for a player with those settings), `scripts/boss_report.py --table
@@ -309,7 +313,7 @@ thing with what is behind and around it, as ordinary and as colour-blind eyes se
 docstring allows. Its table also says why: the thing itself changed (`self`), what is behind it did (`behind`), or something
 in front hides it (`covered`). All zones take about two minutes.
 
-In the five arenas the boss is woken after that and its fight pictured in its first and its last phase, once something flies
+In the six arenas the boss is woken after that and its fight pictured in its first and its last phase, once something flies
 and something is marked (at the latest after half a minute of play): the boss, whom it called, the player, its shots and
 marks, in the light of the fight. They have a table of their own (`fight`).
 

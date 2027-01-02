@@ -1,4 +1,4 @@
-"""Slagworm (48x48): a short, thick grub of molten slag under broken basalt shingles, with a drill maw.
+"""Slagworm (64x56): a short, thick grub of molten slag under broken basalt shingles, with a drill maw.
 
 The body is one tapering tube. A pose is a spine (tail -> neck) and a head angle; every pixel of the tube
 knows its place `t` along the spine and `v` across it (1 = back, -1 = belly), so crust plates, seams and
@@ -6,6 +6,12 @@ belly folds are painted in the worm's own space and bend with it. The head is a 
 plate, a far jaw, two hooked jaws and a near one around the molten throat.
 
 Under the floor (burrow, rumble) only the floor itself is drawn: slabs, ash and the light between them.
+
+How it moves: it is a swimmer, and the floor is its water. Down there it is quick and sure; up in the air it has only
+one idea, and when that is over it lies there like a fish until it finds the floor again. What glows is alive.
+
+Poses are written in the pixels of a 48x48 cell with the floor under row 47; the sheet's has 8 px more on either side
+and above.
 """
 from __future__ import annotations
 
@@ -15,9 +21,12 @@ import numpy as np
 
 import artkit as K
 import raster as R
+from redraw.afterlit_kit import canvas
 from redraw.cinder_kit import ASH, CLAY, IRON, SOOT
+from redraw.foe_kit import mix, streaks
 
-CELL = 48
+SPR = canvas(64, 56, 8, 8)
+OX, OY = SPR.at
 FLOOR = 47              # first row below the drawn feet
 E = K.EMBER[:5] + [K.hx("fff09e")]                                       # lightest tone still counts as hot
 BAS = K.ramp("1c1424", "33283a", "4e4252", "74646c", "a3938a", "cdbfa6")  # basalt crust, warm violet grey
@@ -70,7 +79,8 @@ def tube(s, pts, r, skin, t0=0.0, t1=1.0, roll=0.0, spikes=True, ring=K.INK, cli
     ts = t0 + (t1 - t0) * np.arange(n) / (n - 1)
     rad = width(ts) * r
     nx, ny = d[:, 1] * flip, -d[:, 0] * flip                                  # towards the back
-    Y, X = np.mgrid[0:CELL, 0:CELL] + 0.5
+    Y, X = np.mgrid[0:s.h, 0:s.w] + 0.5
+    X, Y = X - OX, Y - OY
     dx, dy = X[..., None] - c[:, 0], Y[..., None] - c[:, 1]
     q = np.round(np.hypot(dx, dy) / rad, 6)
     k = q.argmin(-1)
@@ -143,7 +153,7 @@ def head(s, at, deg, skin, maw=0.5, size=1.0, eye="slit", clip=None, slack=0.0, 
     """`at` = middle of the skull, deg 0 = looking right. maw 0 closed .. 1 gaping. A cup of crust seen a little
     from the front: its mouth is a wide ring around the molten pit, with four iron hooks that curl inwards."""
     p = lambda *q: T(at, deg, *q, sx=size, sy=size * flip)
-    full = R.empty(CELL, CELL) | True if clip is None else clip
+    full = R.empty(s.w, s.h) | True if clip is None else clip
 
     def part(pts, blob=False, ring=K.INK):
         m = (s.blob(pts) if blob else s.poly(pts)) & full
@@ -188,7 +198,7 @@ def head(s, at, deg, skin, maw=0.5, size=1.0, eye="slit", clip=None, slack=0.0, 
 
 def worm(pts, deg, r=8.0, maw=0.5, skin=None, roll=0.0, size=1.0, eye="slit", under=None, over=None, off=(0, 0), clip=None,
          slack=0.0, flip=1, spikes=True):
-    s = K.Spr(CELL)
+    s = SPR()
     skin = skin or Skin()
     if under:
         under(s)
@@ -196,7 +206,7 @@ def worm(pts, deg, r=8.0, maw=0.5, skin=None, roll=0.0, size=1.0, eye="slit", un
     head(s, (c[-1][0] + off[0], c[-1][1] + off[1]), deg, skin, maw, size, eye, clip, slack, flip)
     if over:
         over(s)
-    s.rgba[FLOOR:] = 0
+    s.rgba[FLOOR + OY:] = 0
     return s
 
 
@@ -205,8 +215,8 @@ def slab(s, x, y, w, h, deg, tone=2, mat=SOOT, ink=True):
     """A broken floor plate: lit top face, dark front edge. (x, y) = middle of its top."""
     p = lambda *q: T((x, y), deg, *q)
     m = s.poly(p((-w * 0.5, 0.4), (-w * 0.36, -0.6), (w * 0.44, -0.4), (w * 0.52, h * 0.5), (w * 0.3, h), (-w * 0.4, h * 0.9)))
-    m &= s.rect(1, 0, CELL - 2, FLOOR - 1)
-    rim = R.dilate(m) & ~m & s.rect(0, 0, CELL - 1, FLOOR - 1)
+    m &= s.rect(-7, -7, 54, FLOOR - 1)
+    rim = R.dilate(m) & ~m & s.rect(-8, -8, 55, FLOOR - 1)
     s.put(rim if ink else rim & ~s.alpha, K.INK)
     s.put(m, mat[tone])
     s.put(m & s.poly(p((-w, -3), (w, -3), (w, h * 0.32), (-w, h * 0.38))), mat[tone + 2])
@@ -222,10 +232,18 @@ def chunk(s, x, y, w=3, h=3, tone=2, hot=False):
     s.put(m & ~R.shift(m, 0, 1), E[4] if hot else SOOT[tone + 2])
 
 
-def burrow(i):
-    """A low ridge of lifted floor plates. The plates stay put on the ground, so they slide back under the crest."""
-    s = K.Spr(CELL)
-    env = lambda x: max(0.0, 1 - abs((x - 26.0) / (11.0 if x > 26 else 17.0)) ** 1.5)
+def puff(s, x, y, r, tone=2):
+    """Ash thrown up: a chunk of it, no outline."""
+    m = s.blob([(x - r, y + r * 0.7), (x - r * 0.8, y - r * 0.3), (x, y - r), (x + r * 0.8, y - r * 0.4), (x + r, y + r * 0.7)]) & ~s.alpha
+    s.put(m, ASH[tone])
+    s.put(m & ~R.shift(m, 0, 1), ASH[tone + 1])
+
+
+def burrow(i, blow=0.0, sink=0.0):
+    """A low ridge of lifted floor plates. The plates stay put on the ground, so they slide back under the crest.
+    blow: how hard it breathes out through the crest (0..1), sink: how far the spike is down."""
+    s = SPR()
+    env = lambda x: max(0.0, 1 - abs((x - 26.0) / (11.0 if x > 26 else 17.0)) ** 1.5) * (1.0 + 0.5 * blow)
     floor = s.rect(0, 0, 47, 46)
     m = s.poly([(8, 48)] + [(x, FLOOR - 0.6 - 3.6 * env(x)) for x in range(9, 38)] + [(38, 48)]) & floor
     s.put(R.dilate(m) & ~m & floor, K.INK)
@@ -233,16 +251,16 @@ def burrow(i):
     s.put(m & s.rect(16, 0, 32, 47), E[3])
     s.put(m & s.rect(22, 0, 29, 47), E[4])
     for k in range(6):
-        x = 41.5 - 8 * k - 2 * i
+        x = 41.5 - 8 * k - i
         if 10 < x < 37:
             e = env(x)
             slab(s, x, FLOOR - 1.6 - 2.6 * e, 6.6, 3.0, (-24 if x < 26 else 26) * (1.0 - 0.5 * e), 2, ink=False)
     # the tip of a back spike cuts through between them
     art = ("44...", "3443.", ".3443", ".2344", ".2234")
-    y = 40 + (0, 1, 0, 0)[i]
+    y = 40 + (0, 0, 1, 1, 1, 0, 0, 0)[i] + int(round(sink))
     sp = s.px(*[(22 + a, y + b) for b, row in enumerate(art) for a, ch in enumerate(row) if ch != "."])
     s.put(R.dilate(sp) & ~sp & s.rect(0, 0, 47, y + 4), K.INK)
-    s.stamp(art, 22, y, {c: BAS[int(c)] for c in "234"})
+    s.stamp(art, 22, y, {c: BAS[int(c)] for c in "234"}, s.rect(0, 0, 47, 46))
     return s
 
 
@@ -256,16 +274,16 @@ DOME = (((-1.0, 0.0), (-0.88, 0.40), (-0.38, 0.36), (-0.55, 0.0)),              
 
 def rumble(i):
     """The floor bulges, its slabs drift apart and tilt; the last frame is about to burst."""
-    s = K.Spr(CELL)
-    h = (9.0, 10.0, 11.0, 12.0)[i]
-    a = (0.4, 0.9, 1.5, 2.3)[i]
-    w = (12.4, 12.8, 13.2, 13.4)[i]
+    s = SPR()
+    h = (5.0, 7.6, 9.4, 10.4, 11.4, 12.6, 14.6)[i]
+    a = (0.2, 0.5, 0.8, 1.2, 1.7, 2.3, 3.0)[i]
+    w = (11.0, 12.0, 12.6, 12.8, 13.2, 13.4, 13.8)[i]
     floor = s.rect(0, 0, 47, 46)
     at = lambda x, y: (24 + x * w, FLOOR - y * h)
     m = s.poly([at(x, y) for x, y in ((-0.95, -0.3), (-0.86, 0.4), (-0.52, 0.8), (-0.1, 0.98), (0.3, 1), (0.62, 0.8), (0.8, 0.5), (0.96, -0.3))]) & floor
     s.put(R.dilate(m) & ~m & floor, K.INK)
-    s.put(m, E[(2, 3, 3, 4)[i]])
-    s.put(m & s.ell(25, 47 - h * 0.5, w * (0.4 + 0.08 * i), h * (0.42 + 0.06 * i)), E[(3, 4, 4, 5)[i]])
+    s.put(m, E[(1, 2, 2, 3, 3, 4, 5)[i]])
+    s.put(m & s.ell(25, 47 - h * 0.5, w * (0.32 + 0.06 * i), h * (0.36 + 0.05 * i)), E[(2, 3, 3, 4, 4, 5, 5)[i]])
     tilt = (-5, 7, -2, 3, -6, 9)
     for k, q in enumerate(DOME):
         cx, cy = sum(x for x, _ in q) / len(q), sum(y for _, y in q) / len(q)
@@ -277,10 +295,12 @@ def rumble(i):
         s.put(g, SOOT[3])
         s.put(g & ~R.shift(g, 0, -2), SOOT[2])
         s.put(g & ~R.shift(g, 0, 1 if low else 2), SOOT[4])
-    hop = ((36, 32, 36), (31, 27, 33), (28, 25, 29), (30, 21, 25))[i]
-    chunk(s, 9 - i // 2, hop[0], 3, 3)
-    chunk(s, 26 + i // 2, hop[1], 2, 2, hot=True)
-    chunk(s, 35 + i // 2, hop[2], 3, 3)
+    # small stones hop, each at its own time; in the end they hang in the air
+    for k, (x, high, size, hot) in enumerate(((9, 12, 3, False), (26, 18, 2, True), (35, 13, 3, False), (15, 9, 2, False), (39, 7, 2, False))):
+        u = (i * 0.37 + k * 0.29) % 1.0 if i < 5 else 0.5
+        y = 44 - (high * (0.5 + 0.1 * i) + (6 if i == 6 else 0)) * 4 * u * (1 - u) - (2 if i > 2 else 0)
+        if y < 41:
+            chunk(s, x + (i // 2) * (1 if x > 24 else -1), int(round(y)), size, size, hot=hot)
     return s
 
 
@@ -296,65 +316,104 @@ def piece(s, pts, t0, t1, skin, r=8.0, **kw):
 
 
 def deaths():
-    # the blow: rears back, every seam flares
+    """It comes up once more to its full height, and the heat goes out of it from the floor upwards: a column of cold
+    crust with a last glow in its throat. Then that is out as well, and a column it was."""
     a = worm([(11, 38), (12.6, 42.4), (18, 42), (22, 36.4), (24.6, 31)], -40, 7.8, 1.0, Skin(2), eye="none", size=0.88)
-    # it drops, the crust jumps open
-    b = K.Spr(CELL)
-    dim, cold, dead = Skin(1.5), Skin(0.5, cold=True), Skin(0, cold=True)
-    piece(b, [(9, 41), (11, 43), (14.6, 41.4)], 0.0, 0.36, dim, 7.6)
-    piece(b, [(17, 38), (20.6, 35), (25, 35)], 0.40, 0.76, dim, 7.6)
-    head(b, (31.4, 38), 26, dim, 0.8, 0.88, "none", slack=10)
-    chunk(b, 13, 28, 3, 3)
-    chunk(b, 35, 25, 2, 2, hot=True)
-    # cooled to grey, it breaks into three
-    c = K.Spr(CELL)
-    head(c, (33.4, 40.4), 36, Skin(0.5, cold=True), 0.5, 0.88, "none", slack=6)
+    REAR = [(15, 45), (19, 44), (23, 40), (25, 34), (23.6, 27), (21, 20)]
+
+    def column(below, throat, hot=2, **kw):
+        lit = worm(REAR, -112, 7.8, 1.0, Skin(hot), eye="none", size=0.9, **kw)
+        grey = worm(REAR, -112, 7.8, 1.0, Skin(throat, cold=True), eye="none", size=0.9, **kw)
+        m = lit.rect(-8, below, 55, 55)
+        lit.rgba[m] = grey.rgba[m]
+        edge = lit.rect(-8, below - 1, 55, below) & lit.alpha & (lit.rgba[..., :3] != K.INK[:3]).any(-1)
+        if throat and below > 12:
+            lit.put(edge, E[3])
+        return lit
+    c1, c2, c3 = column(44, 0.5), column(33, 0.5, 1.5), column(0, 0.5)
+    puff(c2, 11, 44, 2.0)
+    puff(c3, 9, 43, 2.4)
+    puff(c3, 31, 44.6, 1.8)
+    for path in (((20, 30), (23, 32), (22, 35), (26, 37)), ((17, 41), (20, 39), (23, 42))):
+        c3.put(c3.line(*path) & R.erode(c3.alpha), COLD[0])
+    dead, cold = Skin(0, cold=True), Skin(0.5, cold=True)
+    b = SPR()                                       # it breaks where it was thinnest
+    piece(b, [(9, 43), (12.6, 44), (17, 42.6)], 0.0, 0.36, dead, 7.6)
+    piece(b, [(20, 39), (22.6, 35), (22.4, 30)], 0.42, 0.76, cold, 7.4)
+    head(b, (18.6, 20.6), -140, cold, 0.9, 0.88, "none", slack=8)
+    chunk(b, 29, 27, 3, 3)
+    chunk(b, 12, 31, 2, 2)
+    puff(b, 30, 44.4, 2.6)
+    c = SPR()
+    head(c, (33.4, 38.4), 36, cold, 0.5, 0.88, "none", slack=6)
     piece(c, [(7, 44.4), (10, 44), (13, 43.4)], 0.0, 0.36, dead, 7.4)
     piece(c, [(17.6, 42), (21, 39.8), (25.4, 40.4)], 0.42, 0.76, cold, 7.4)
     slab(c, 13.4, 36.4, 9.0, 4.4, -34, 1, COLD)
-    # a heap of dull crust round one last seam
-    out = []
-    for y in (0.0, 1.0):
-        d = K.Spr(CELL)
+    puff(c, 43, 44, 2.8)
+    puff(c, 1, 44.6, 2.0)
+    out = [a, c1, c2, c3, b, c]
+    for k, y in enumerate((0.0, 1.0, 1.0)):         # a heap of dull crust round one last seam, and then not even that
+        d = SPR()
         head(d, (33.6, 41.8 + y), 46, dead, 0.3, 0.84, "none")
         piece(d, [(8, 45), (11, 44.6), (14, 44.4)], 0.0, 0.34, dead, 7.0)
-        piece(d, [(17.4, 43.6 + y), (21.4, 42 + y), (26, 43 + y)], 0.42, 0.76, cold, 6.8)
+        piece(d, [(17.4, 43.6 + y), (21.4, 42 + y), (26, 43 + y)], 0.42, 0.76, cold if k < 2 else dead, 6.8)
         slab(d, 13.6 - y, 39.0 + y, 9.0, 4.4, -24, 1, COLD)
         slab(d, 29.6, 43.4 + 0.4 * y, 7.4, 4.0, 14, 1, COLD)
+        for x, yy, q in (((22, 30, 2.0),), ((23, 25, 1.8), (21, 32, 1.2)), ((24, 19, 1.4), (22, 27, 1.0)))[k]:
+            puff(d, x, yy, q, 1)
         out.append(d)
-    d, e = out
-    chunk(d, 8, 36, 2, 2)
-    for f in (a, b, c, d, e):
-        f.rgba[FLOOR:] = 0
-    return [a, b, c, d, e]
+    for f in out:
+        f.rgba[FLOOR + OY:] = 0
+    return out
 
 
 def frames():
-    above = K.Spr(CELL).rect(0, 0, 47, FLOOR - 1)
+    above = SPR().rect(-8, -8, 55, FLOOR - 1)
     hot = Skin(1.5)
-    erupt = [
-        worm([(20, 66), (21, 55), (23, 46), (24, 37.5)], -86, 7.8, 0.7, hot, clip=above, size=0.88,
-             under=rubble((14.6, 39.0, 7.0, 4.6, -62), (33.6, 39.0, 7.0, 4.6, 60)),
-             over=rubble((16.0, 43.0, 8.0, 4.6, -30), (32.6, 43.2, 8.0, 4.6, 28), (9, 29, 3, 3), (36, 26, 3, 3), (13, 21, 2, 2))),
-        worm([(15.5, 46), (18.4, 43.4), (22.8, 39.4), (25, 34.4), (24.6, 30), (24, 26.4)], -92, 7.6, 1.0, hot, size=0.84),
-        worm([(31.6, 45), (28, 43.4), (24, 40), (22.4, 35.6), (22.8, 31), (24.6, 26.8)], -78, 7.4, 1.0, hot, size=0.84),
-        worm([(15.5, 30.5), (13.6, 35), (16, 41), (22, 41.4), (24.6, 36), (26.6, 32.4)], -36, 7.6, 0.6, Skin(1), size=0.88)]
-    exposed = []
-    for i in range(4):
-        b = (0, 1.0, 2.0, 1.0)[i]
-        exposed.append(worm([(12.6, 38 - 1.8 * b), (13, 42), (16, 41.4 - 0.4 * b), (19.6, 36 - b * 0.6), (24.6, 34.4 - b * 0.5), (28, 39 + b * 0.3)],
-                            22, 7.8, (0.6, 0.8, 1.0, 0.75)[i], Skin(0.5 if i != 2 else 1), roll=0.15, slack=(4, 8, 10, 6)[i], size=0.82,
-                            flip=-1, spikes=False))
-    dive = [worm([(12.4, 32), (13, 38), (17.6, 39), (22, 34), (27, 35), (28.6, 41)], 80, 7.6, 0.3, clip=above, size=0.88,
-                 over=rubble((36.0, 43.6, 6.0, 4.0, 22), (20.0, 44.2, 6.0, 4.0, -18))),
-            worm([(14, 24), (18, 27), (22, 32), (25, 40), (26.4, 48), (27, 60)], 90, 7.8, 0.3, clip=above,
-                 over=rubble((17.0, 43.6, 7.0, 4.0, -24), (35.0, 43.6, 7.0, 4.0, 20))),
-            worm([(18, 34), (22.6, 37), (25, 43), (26, 54), (27, 66)], 90, 7.8, 0.3, clip=above,
-                 over=rubble((18.0, 43.6, 8.0, 4.0, -24), (33.0, 43.4, 8.0, 4.0, 20)))]
-    hurt = [worm([(12.6, 34), (13, 39), (17.4, 42.6), (23, 41), (25.6, 36), (23.6, 31)], -122, 7.6, 1.0, Skin(1.5), eye="none", size=0.88)]
-    death = deaths()
-    return dict(burrow=[burrow(i) for i in range(4)], rumble=[rumble(i) for i in range(4)], erupt=erupt, exposed=exposed,
-                dive=dive, hurt=hurt, death=death)
+    ridge = [burrow(i) for i in range(8)]
+    # It comes up for air without coming up: the crest lifts, sparks and steam go out of it, the spike ducks.
+    air = [burrow(i, blow, sink) for i, (blow, sink) in enumerate(((0.0, 0), (0.2, 1), (0.5, 2), (1.0, 3), (0.9, 3), (0.5, 2), (0.2, 1), (0.0, 0)))]
+    for i, items in ((2, ((25, 38, 1.6),)), (3, ((24, 33, 2.4), (29, 36, 1.6))), (4, ((22, 29, 2.6), (28, 32, 1.8))), (5, ((20, 26, 2.0), (26, 28, 1.4))), (6, ((18, 23, 1.4),))):
+        for x, y, q in items:
+            puff(air[i], x, y, q, 3)
+    for i, x, y in ((3, 31, 31), (4, 33, 27), (5, 34, 29), (3, 20, 32), (4, 17, 30)):
+        air[i].put(air[i].px((x, y), (x + 1, y)), E[3 if i < 5 else 2])
+    UP = [(23, 52), (23.4, 46), (23.8, 39), (24, 32), (24, 25), (24, 18)]
+    TURN = [(15.5, 46), (18.4, 43.4), (22.8, 39.4), (25, 34.4), (24.6, 30), (24, 26.4)]
+    LASH = [(31.6, 45), (28, 43.4), (24, 40), (22.4, 35.6), (22.8, 31), (24.6, 26.8)]
+    FALL = [(15.5, 30.5), (13.6, 35), (15.4, 40.4), (20.6, 41.6), (24.6, 36), (26.6, 32.4)]
+    shaft = ((15, 46, 15, 34, E[2]), (33, 46, 33, 30, E[2]), (12, 46, 12, 40, ASH[2]), (36, 46, 36, 38, ASH[2]))
+    erupt = [worm(UP, -90, 7.4, 1.0, Skin(2), clip=above, size=0.92, under=rubble((13.6, 39.0, 7.0, 4.6, -66), (34.6, 39.0, 7.0, 4.6, 64)),
+                  over=lambda s: (rubble((15.0, 43.0, 8.0, 4.6, -34), (33.6, 43.2, 8.0, 4.6, 32), (6, 26, 3, 3), (39, 23, 3, 3), (10, 15, 2, 2), (35, 12, 2, 2, 2, True))(s),
+                                  streaks(s, *shaft))),
+             worm(mix(UP, TURN, 0.5), -91, 7.6, 1.0, hot, size=0.88, over=rubble((1, 30, 3, 3), (44, 28, 3, 3), (7, 11, 2, 2))),
+             worm(TURN, -92, 7.6, 1.0, hot, size=0.84), worm(mix(TURN, LASH, 0.5), -86, 7.5, 0.5, hot, size=0.84),
+             worm(LASH, -78, 7.4, 1.0, hot, size=0.84), worm(FALL, -36, 7.6, 0.6, Skin(1), size=0.88)]
+    lying = lambda b, maw, sk, slack, dy=0.0, **kw: worm(
+        [(12.6, 38 - 1.8 * b), (13, 42), (16, 41.4 - 0.4 * b), (19.6, 36 - b * 0.6 + dy), (24.6, 34.4 - b * 0.5 + dy), (28, 39 + b * 0.3)], 22, 7.8, maw, Skin(sk), roll=0.15,
+        slack=slack, size=0.82, flip=-1, spikes=False, **kw)
+    # It slaps down on its back. There it heaves and snaps at nothing, and every breath is a little dimmer.
+    splat = [worm([(8, 41), (11, 43.6), (16, 42.6), (21, 40.4), (26.4, 40), (31, 42)], 14, 7.4, 1.0, Skin(1), roll=0.15, slack=12, size=0.82, flip=-1, spikes=False,
+                  over=lambda s: [puff(s, *q) for q in ((1, 44.4, 2.6), (44, 44.4, 2.8), (48, 45.4, 1.6))]),
+             lying(2.6, 0.4, 1, 2, -1.6)]
+    heave = []
+    for i in range(6):
+        b = 1 - K.cos(2 * math.pi * i / 6)
+        heave.append(lying(b, 0.55 + 0.25 * b, 0.5 if i != 3 else 1, 4 + 3 * b))
+    struck = [worm([(10.4, 36), (12, 41), (16, 42), (20.6, 38.4), (25.4, 37.6), (30, 40.6)], 34, 7.8, 1.0, Skin(2), roll=0.15, slack=14, size=0.82, flip=-1, spikes=False),
+              lying(2.4, 0.9, 1.5, 9, -1.0)]
+    D0 = [(12.4, 32), (13, 38), (17.6, 39), (22, 34), (27, 35), (28.6, 41)]
+    D1 = [(14, 24), (18, 27), (22, 32), (25, 40), (26.4, 48), (27, 60)]
+    D2 = [(18, 34), (21, 36), (23.6, 39.4), (25, 46), (26, 56), (27, 66)]
+    D3 = [(22, 42), (23, 43.6), (24.6, 46), (25.4, 52), (26, 60), (27, 70)]
+    dive = [worm(mix([(12.6, 36), (13, 42), (16, 41), (19.6, 35), (24.6, 33.4), (28, 39)], D0, 0.5), 50, 7.7, 0.8, Skin(1), size=0.86, clip=above),
+            worm(D0, 80, 7.6, 0.3, clip=above, size=0.88, over=rubble((36.0, 43.6, 6.0, 4.0, 22), (20.0, 44.2, 6.0, 4.0, -18))),
+            worm(mix(D0, D1, 0.6), 86, 7.7, 0.3, clip=above, over=rubble((17.0, 43.6, 7.0, 4.0, -30), (36.0, 43.0, 7.0, 4.0, 28), (40, 34, 3, 3), (9, 36, 2, 2))),
+            worm(D1, 90, 7.8, 0.3, clip=above, over=rubble((17.0, 43.6, 7.0, 4.0, -24), (35.0, 43.6, 7.0, 4.0, 20), (43, 37, 3, 3), (6, 40, 2, 2))),
+            worm(D2, 90, 7.8, 0.3, clip=above, over=rubble((18.0, 43.6, 8.0, 4.0, -24), (33.0, 43.4, 8.0, 4.0, 20))),
+            worm(D3, 90, 7.4, 0.3, clip=above, over=rubble((19.0, 44.2, 8.0, 4.0, -12), (31.0, 44.0, 8.0, 4.0, 10)))]
+    return dict(burrow=ridge, burrow_look=air, rumble=[rumble(i) for i in range(7)], erupt=erupt, exposed=splat + heave, exposed_hit=struck, dive=dive,
+                death=deaths())
 
 
 ENEMIES = {"slagworm": frames}

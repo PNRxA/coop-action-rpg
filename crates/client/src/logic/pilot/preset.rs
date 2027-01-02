@@ -70,6 +70,20 @@ pub fn typical_with(c: &mut Character, level: u16, class: WeaponClass) {
     c.sync_kit();
 }
 
+/// `--pilot-gear=mixed`: the typical gear with each piece rolled by itself, as it drops. ([`typical`] begins its dice
+/// anew for every piece, so that all four have the same affix: which one goes by the level, and 4 x Attack strikes
+/// more than twice as hard as 4 x Move Speed.) The affixes it got.
+pub fn mix(c: &mut Character, level: u16, seed: u32) -> String {
+    let mut rng = Rng::new(seed.wrapping_mul(131) + u32::from(level));
+    let mut got = Vec::new();
+    for it in c.equipment.values_mut() {
+        it.affixes = roll_affixes(it.rarity, level, |n| rng.below(n));
+        got.extend((it.affixes.iter()).map(|a| format!("{:?} {}", a.stat, a.value)));
+    }
+    c.sync_kit();
+    got.join(", ")
+}
+
 /// Upgrades of the best a forge can make.
 pub const BEST: u16 = 10;
 
@@ -102,6 +116,26 @@ mod tests {
             assert!(got.abs_diff(l) <= 2, "level {l}: combat {got}");
             assert!(c.healing_potions() >= u32::from(POTIONS));
         }
+    }
+
+    #[test]
+    fn mixed_gear_is_rolled_piece_by_piece() {
+        let attack = |seed| {
+            let mut c = Character::new("P");
+            typical(&mut c, 70);
+            let got = mix(&mut c, 70, seed);
+            (got, c.combat().attack)
+        };
+        assert_eq!(attack(3), attack(3));
+        let all: Vec<_> = (1..=40).map(attack).collect();
+        let alike = |got: &str| {
+            let mut kinds: Vec<_> = got.split(", ").collect();
+            kinds.dedup();
+            kinds.len() == 1
+        };
+        assert!(all.iter().filter(|(g, _)| alike(g)).count() <= 2);
+        let mean = all.iter().map(|a| a.1).sum::<i32>() / 40;
+        assert!((49..=75).contains(&mean), "{mean}");
     }
 
     #[test]

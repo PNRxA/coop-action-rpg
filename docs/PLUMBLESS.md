@@ -111,14 +111,9 @@ Goals: solo typical gear 2 to 6 attempts and a winning fight of 4 to 5.5 minutes
 
 ## Sheets (`tools/artgen/redraw/dusk_foes*.py`)
 
-Rows by kind (frames 2 to 6; boss death 8). fx in brackets.
-- `thudkin` 40x40: `idle walk windup leap recover hurt death` [`thudkin_wave` row `roll`]
-- `glintwing` 48x48 centred: `glide windup shoot recover hurt death` [`glintwing_bolt`]
-- `lacuna` 48x48: `idle walk fade appear windup reave recover hurt death` [`lacuna_ring`]
-- `assayer` 64x64: as `lacuna` + `throw_windup throw` [`assayer_weight`]
-- `lintelhob` 48x48: `idle walk windup stoop recover hurt death`
-- `lodehulk` 64x64: `idle walk windup press recover hurt death` [`lodehulk_ring` 128 px across, transparent middle]
-- `splicer` 40x40: `idle walk windup splice recover hurt death`
+Effect sheets in brackets; cells, rows and frames of the ordinary foes: [ASSETS.md](ASSETS.md), "Life between the blows".
+- `thudkin` [`thudkin_wave` row `roll`], `glintwing` [`glintwing_bolt`], `lacuna` [`lacuna_ring`], `assayer` [`assayer_weight`],
+  `lintelhob`, `lodehulk` [`lodehulk_ring` 128 px across, transparent middle], `splicer`
 - `counterpoise` 192x160, feet (96,159), packed: per phase (`_2`, `_3`) `idle walk pan_windup pan swing_windup swing
   tip_windup tip heave lob hurt`; phases 2 and 3 `gather cast`; phase 3 `whirl_windup_3 whirl_3`; `rest roar death`
   [`counterpoise_weight` rows `fly burst`, `counterpoise_plumb`, `counterpoise_wave` row `shockwave`].

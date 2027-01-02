@@ -261,6 +261,31 @@ pub const NAMED: &[Named] = &[
         name: "Deadweight",
         zones: &["long_plumb"],
     },
+    Named {
+        id: "bellpull",
+        name: "Old Bellpull",
+        zones: &["long_rope"],
+    },
+    Named {
+        id: "wingchair",
+        name: "the Good Chair",
+        zones: &["covered_rooms"],
+    },
+    Named {
+        id: "housemartlet",
+        name: "the Lodger",
+        zones: &["rafter_walk"],
+    },
+    Named {
+        id: "tallboy",
+        name: "the Tallboy",
+        zones: &["lumber_room"],
+    },
+    Named {
+        id: "halfpast",
+        name: "Half-Past",
+        zones: &["clock_case"],
+    },
 ];
 
 // ---------------------------------------------------------------------------------------------

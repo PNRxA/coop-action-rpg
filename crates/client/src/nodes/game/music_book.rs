@@ -283,6 +283,7 @@ fn whence(s: &Session, src: Option<&Source>) -> String {
         Some(Source::Found { zone, .. }) => {
             format!("Lies somewhere in {}.", super::travel::zone_label(s, zone))
         }
+        Some(Source::Chart) => "In one of Halfpace's caches: follow a treasure chart.".to_owned(),
         None => "Nobody knows where it is.".to_owned(),
     }
 }

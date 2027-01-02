@@ -368,7 +368,7 @@ set; `0` turns a rate off.
 
 What a stranger can make it store is limited too ([WORLD_STORE.md](WORLD_STORE.md#files)): `--max-worlds`
 worlds, each with at most about 12 MB for players and goods, 4 MB for zones that aren't the game's
-own, 20 KB for each of the known players' lodgings and 350 KB for each of the game's 40 zones: some
+own, 20 KB for each of the known players' lodgings and 350 KB for each of the game's 47 zones: some
 50 MB, and up to five times as much with the backups, if somebody fills all of it on purpose. World codes become folder names of `a-z 0-9 _ -` only. On
 a server open to everybody, a patient stranger can still use up the number of worlds;
 `--expire-days`, a higher `--max-worlds` or fewer new worlds an hour help.

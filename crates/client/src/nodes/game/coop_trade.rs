@@ -470,6 +470,9 @@ impl Game {
                 s.coop.trade.close();
                 s.toast(format!("{name} doesn't want to trade now"));
             }
+            TradeStep::Offer { rev, items, .. } if rev == crate::logic::charts::SHOWN => {
+                self.chart_shown(s, from, &items);
+            }
             TradeStep::Offer { rev, items, coins } if ours => {
                 godot_print!(
                     "[trade] offer from #{} rev={rev} items={} coins={coins}",

@@ -1,0 +1,93 @@
+//! How `v0.4.1-finished.json` and `v0.4.1-finished-worth.json` were made: put into `crates/client/tests/` at
+//! the tag `v0.4.1` as `make_finished.rs` and run with `OUT=<folder>`. A character that has done all there was:
+//! every main quest and boss, every skill at its cap, all of Starhung made or worn, the act's relics on, and
+//! something named of every age in the bag. The second file is what each thing it has was worth then.
+
+use coop_client::logic::character::Character;
+use coop_client::logic::items::{Item, roll_affixes};
+use coop_client::logic::kit::RELIC_ITEM_BASE;
+use coop_client::logic::named;
+use coop_client::logic::quests::data::quests;
+use coop_client::logic::skills::skills;
+use coop_client::logic::stats::Stat;
+use coop_protocol::{EquipSlot, Rarity};
+
+fn dice(seed: u32) -> impl FnMut(u32) -> u32 {
+    let mut k = seed;
+    move |n| {
+        k = k.wrapping_mul(2_654_435_761).wrapping_add(7);
+        (k >> 8) % n
+    }
+}
+
+fn gear(def: u16, rarity: Rarity, ilvl: u16, upgrades: u8) -> Item {
+    let mut it = Item::new(def, 1);
+    it.rarity = rarity;
+    it.ilvl = ilvl + u16::from(upgrades);
+    it.upgrades = upgrades.into();
+    it.affixes = roll_affixes(rarity, ilvl, dice(u32::from(def)));
+    it
+}
+
+#[test]
+fn make() {
+    let out = std::path::PathBuf::from(std::env::var("OUT").unwrap());
+    let mut c = Character::new("Ada");
+    (c.coins, c.coop.id) = (98_765, 7);
+    let s = skills();
+    for id in s.skills.iter().map(|d| d.id.clone()) {
+        c.add_skill_xp(&id, s.xp_for_level(s.max_level));
+    }
+    c.quests.started = true;
+    for q in quests().main_chain() {
+        c.quests.mark_done(quests(), &q.id);
+    }
+    for b in ["colossus", "kilnwraith", "soughmother", "falselight", "counterpoise"] {
+        c.record_boss_defeat(b);
+    }
+    for (slot, def, up) in [
+        (EquipSlot::Weapon, 1442, 10),
+        (EquipSlot::Head, 1541, 10),
+        (EquipSlot::Body, 1542, 7),
+        (EquipSlot::Legs, 1543, 3),
+        (EquipSlot::Back, 1544, 0),
+    ] {
+        c.equipment.insert(slot, gear(def, Rarity::Epic, 58, up));
+    }
+    c.equipment.insert(EquipSlot::Trinket, gear(603, Rarity::Rare, 68, 0));
+    c.kit.relics = [38, 41, 42, 43]
+        .map(|n| Item::new(RELIC_ITEM_BASE + n, 1))
+        .into();
+    let mut bag = vec![Item::new(990, 2), Item::new(1113, 12), Item::new(1304, 6)];
+    bag.extend([1441, 1448, 1463, 1479].map(|d| gear(d, Rarity::Rare, 58, 0)));
+    bag.push(gear(104, Rarity::Epic, 68, 0));
+    for (n, (id, ilvl)) in [(1702, 12), (1713, 44), (1716, 58), (1731, 60), (1729, 66)].into_iter().enumerate() {
+        let mut it = named::made(id, ilvl, &mut coop_client::logic::loot::Rng::new(n as u32 + 3)).unwrap();
+        it.upgrades = n as _;
+        it.ilvl += n as u16;
+        bag.push(it);
+    }
+    for it in bag {
+        c.bag.add(it).unwrap();
+    }
+    c.sync_kit();
+    // As a session leaves it: loaded and saved once.
+    let c = Character::from_json(&c.to_json()).unwrap();
+    let price = |it: &Item| coop_client::logic::balance::balance().sell_price(it);
+    let stats = |it: &Item| Stat::ALL.map(|s| it.stats().get(s)).to_vec();
+    let worth: Vec<_> = c
+        .equipment
+        .values()
+        .chain(c.bag.iter().map(|(_, it)| it))
+        .chain(&c.kit.relics)
+        .map(|it| serde_json::json!([it.def, it.ilvl, stats(it), price(it)]))
+        .collect();
+    let p = c.combat();
+    let sums = serde_json::json!({
+        "items": worth,
+        "combat": [p.max_hp, p.attack, p.defence, p.crit_pct],
+        "levels": [u32::from(c.combat_level()), c.total_level()],
+    });
+    std::fs::write(out.join("v0.4.1-finished.json"), c.to_json()).unwrap();
+    std::fs::write(out.join("v0.4.1-finished-worth.json"), sums.to_string() + "\n").unwrap();
+}

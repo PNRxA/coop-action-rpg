@@ -140,13 +140,16 @@ pub fn loot_level_at(zone: &str, n: u8) -> u16 {
     }
 }
 
+/// The arena of the last act's boss: nothing in the usual world is of a higher level.
+pub const LAST_ARENA: &str = "last_shutter";
+
 /// The same for a foe of `level`.
 pub fn loot_cap(level: u16) -> u16 {
-    level.min(zone_level("great_balance"))
+    level.min(zone_level(LAST_ARENA))
 }
 
 /// Ordinary kinds that may turn up away from home: they need nothing of the place but a floor.
-const STRAYS: [&str; 14] = [
+const STRAYS: [&str; 16] = [
     "shellgrub",
     "stonehorn",
     "bloomspitter",
@@ -161,6 +164,8 @@ const STRAYS: [&str; 14] = [
     "lacuna",
     "lintelhob",
     "lodehulk",
+    "castor",
+    "pincushion",
 ];
 
 pub fn may_stray(def: &EnemyDef) -> bool {
@@ -298,6 +303,16 @@ mod tests {
     }
 
     #[test]
+    fn loot_stops_where_the_usual_world_does() {
+        let top = world().zones.keys().map(|z| zone_level(z)).max().unwrap();
+        assert_eq!(loot_cap(u16::MAX), top);
+        for z in world().zones.values() {
+            assert_eq!(loot_level_at(&z.id, 0), zone_level(&z.id));
+            assert!(loot_level_at(&z.id, DARKEST) <= top);
+        }
+    }
+
+    #[test]
     fn every_step_is_harder_everywhere_and_hard_places_stay_harder() {
         for z in world().zones.values().filter(|z| zone_level(&z.id) > 1) {
             for n in 1..=DARKEST {
@@ -309,6 +324,7 @@ mod tests {
             let at = |z: &str| foe_level_at(z, n);
             assert!(at("rootwound") < at("sough_arena"));
             assert!(at("sough_arena") < at("great_balance"));
+            assert!(at("great_balance") < at(LAST_ARENA));
         }
         // Runs and lodgings have rules of their own, and the town no foes.
         for z in ["hub", "lodge-0"] {

@@ -21,6 +21,11 @@ const ERRAND_SECS: f32 = 2.2;
 /// An errand's spot is reached within this distance.
 const REACHED: f32 = 10.0;
 
+/// Seconds after it has come to its owner that the game says it can be petted.
+const ASKS_SECS: f32 = 6.0;
+/// It has come once it is this near to its place beside them.
+const BESIDE: f32 = 12.0;
+
 /// What its owner is doing, as far as a companion cares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Mood {
@@ -94,6 +99,8 @@ pub struct Follow {
     /// Seconds of joy left.
     happy: f32,
     errand: Option<Errand>,
+    /// It was called, or is new: seconds left to say that it can be petted, from when it is there.
+    asks: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -121,6 +128,7 @@ impl Default for Follow {
             pace: V2::ZERO,
             happy: 0.0,
             errand: None,
+            asks: 0.0,
         }
     }
 }
@@ -174,6 +182,17 @@ impl Follow {
     pub fn recall(&mut self) {
         self.errand = None;
         self.still = 0.0;
+        self.asks = ASKS_SECS;
+    }
+
+    /// It was petted: no need to say that one can.
+    pub fn petted(&mut self) {
+        self.asks = 0.0;
+    }
+
+    /// It has just come to its owner (not merely caught up with them), and was not petted since.
+    pub fn just_came(&self) -> bool {
+        self.asks > 0.0 && self.asks < ASKS_SECS
     }
 
     /// Height of the floor its owner stands on (or left last).
@@ -222,6 +241,7 @@ impl Follow {
 
         if matches!(o.mood, Mood::Hide | Mood::Rest | Mood::Fight) {
             self.errand = None;
+            self.asks = 0.0;
         }
         let lying = matches!(o.mood, Mood::Hide | Mood::Rest)
             || (self.still > DOZE_SECS && self.happy <= 0.0);
@@ -293,6 +313,9 @@ impl Follow {
             self.vel = self.vel * (max / sp);
         }
         self.pos += self.vel * dt;
+        if self.errand.is_none() && (self.pos - home).length() < BESIDE {
+            self.asks = (self.asks - dt).max(0.0);
+        }
         if self.vel.x.abs() > 6.0 {
             self.facing = if self.vel.x > 0.0 { 1 } else { -1 };
         } else {
@@ -465,6 +488,41 @@ mod tests {
         assert_eq!(f.row, Row::Happy, "woken by good news");
         run(&mut f, &o, true, 1.0);
         assert_eq!(f.row, Row::Idle);
+    }
+
+    /// The prompt came up at nearly every stop. Trailing along, an errand and a jump after us are no
+    /// coming; being called is, for a few seconds.
+    #[test]
+    fn asks_to_be_petted_only_when_it_has_come() {
+        for flying in [false, true] {
+            let mut f = Follow::default();
+            for x in [0.0, 60.0, 130.0, 900.0] {
+                for _ in 0..180 {
+                    f.step(&at(x, 0.0), flying, DT, |_| true);
+                    assert!(!f.just_came(), "only stood still at {x}");
+                }
+            }
+            let o = at(900.0, 0.0);
+            assert!(f.send(V2::new(960.0, -6.0)));
+            for _ in 0..240 {
+                f.step(&o, flying, DT, |_| true);
+                assert!(!f.just_came(), "back from an errand");
+            }
+            f.recall();
+            run(&mut f, &o, flying, 2.0);
+            assert!(f.just_came(), "called");
+            run(&mut f, &o, flying, ASKS_SECS);
+            assert!(!f.just_came(), "not for ever");
+            // From where it was: first it has to get here.
+            f.recall();
+            f.step(&at(1080.0, 0.0), flying, DT, |_| true);
+            assert!(!f.just_came(), "on its way");
+            run(&mut f, &at(1080.0, 0.0), flying, 3.0);
+            assert!(f.just_came(), "there");
+            f.petted();
+            run(&mut f, &at(1080.0, 0.0), flying, 1.0);
+            assert!(!f.just_came(), "petted");
+        }
     }
 
     #[test]

@@ -35,9 +35,9 @@ GEAR = ("headgear", "top", "bottom", "cape", "weapon")
 WEAPON_SKILLS = ["thornblade", "longedge", "stonebreak", "reedlance", "fangwork", "hewing", "rootstaff",
                  "reaping"]
 RANGED_SKILLS = ["quickstring", "windlass", "skipstone"]        # bow, arbalest, sling (docs/RANGED.md)
-RANGED_GEAR = (*range(33, 48), *range(54, 57))                  # tiers I to V, then VI: looks of items
+RANGED_GEAR = (*range(33, 48), *range(54, 57), *range(95, 98))  # tiers I to V, VI, then VII: looks of items
 MAGIC_SKILLS = ["mothlight", "threadwork", "smoulder"]          # wisplamp, spindle, censer (docs/MAGIC.md)
-MAGIC_GEAR = range(57, 75)                                      # tiers I to VI
+MAGIC_GEAR = (*range(57, 75), *range(98, 101))                  # tiers I to VI, then VII
 
 
 def dye_table():
@@ -171,6 +171,14 @@ SETS = [
      [("headgear", "Balance Crown"), ("top", "Coursed Stone Coat"), ("cape", "Plumb-Line Mantle"),
       ("face_acc", "Level Mask")],
      ["slate", "starsteel", "shell_bone"]),
+    ("housekeeper", "Housekeeper", "biome:eaves",
+     [("headgear", "Housekeeper's Mob Cap"), ("top", "Ticking Smock"), ("bottom", "Scrubbing Breeches"),
+      ("cape", "Broom and Beater"), ("hip", "Feather Duster")],
+     ["lilac_slate", "shell_bone", "tanbark"]),
+    ("caretaker", "Caretaker", "boss:caretaker",
+     [("headgear", "Lamp-Snuffer Cap"), ("top", "Coat of a Hundred Keys"), ("cape", "The Great Dust Sheet"),
+      ("face_acc", "A Fold for a Face")],
+     ["pewter", "inkwash", "tallowlight"]),
     ("foundry_hand", "Foundry Hand", "faction:foundry",
      [("headgear", "Foundry Soot Cap"), ("top", "Foundry Overalls"), ("face_acc", "Neck Scarf")],
      ["cornflower", "rust", "charcoal"]),
@@ -200,6 +208,9 @@ SETS = [
     ("lost_property", "Lost Property", "boss:giant",
      [("headgear", "Crooked Chimney"), ("top", "Rope-Bound Coat"), ("cape", "Beard of Lines"), ("hip", "Someone's Kettle")],
      ["lampblack_rose", "shell_bone", "crimson"]),
+    ("halfpace", "Halfpace", "chart",
+     [("headgear", "Halfpace's Hat"), ("top", "Measured Coat"), ("cape", "Bundle of Charts")],
+     ["tanbark", "shell_bone", "straw"]),
 ]
 
 # Pieces that wear their own dyes rather than their set's.
@@ -230,6 +241,12 @@ ITEM_DYES = {
     ("cape", "Owed and Paid"): ["sand", "inkwash", "crimson"],
     ("headgear", "Crooked Chimney"): ["slate", "lampblack_rose", "lantern_gold"],
     ("cape", "Beard of Lines"): ["shell_bone", "slate", "lantern_gold"],
+    ("headgear", "Housekeeper's Mob Cap"): ["shell_bone", "lilac_slate", "tanbark"],
+    ("cape", "Broom and Beater"): ["pewter", "sand", "tanbark"],
+    ("hip", "Feather Duster"): ["lavender", "shell_bone", "tanbark"],
+    ("headgear", "Lamp-Snuffer Cap"): ["pewter", "stray_pewter", "tallowlight"],
+    ("cape", "The Great Dust Sheet"): ["pewter", "lilac_slate", "tanbark"],
+    ("face_acc", "A Fold for a Face"): ["shell_bone", "tallowlight", "tallowlight"],
     ("hip", "Someone's Kettle"): ["stray_pewter", "crimson", "shrimp_brass"],
 }
 
@@ -303,6 +320,8 @@ BOSS_REWARDS = {
                    ("badge", "beacon"), ("companion", "drowned_wisp")],
     "counterpoise": [("headgear", "Balance Crown"), ("top", "Coursed Stone Coat"), ("cape", "Plumb-Line Mantle"),
                      ("face_acc", "Level Mask"), ("companion", "pennyweight")],
+    "caretaker": [("headgear", "Lamp-Snuffer Cap"), ("top", "Coat of a Hundred Keys"), ("cape", "The Great Dust Sheet"),
+                  ("face_acc", "A Fold for a Face"), ("companion", "nightlight")],
 }
 SOUNDING_REWARDS = {   # deepest fathom of the Sounding ever cleared (character)
     5: [("cape", "Fathom Cloak")], 10: [("headgear", "Line-Walker's Lamp Hood")],
@@ -337,6 +356,10 @@ GIANT_REWARDS = {       # what else it gives back: the gift's id in logic/giant.
     ("hip", "Someone's Kettle"): "kettle", ("companion", "ravel"): "ravel", ("headgear", "Crooked Chimney"): "chimney",
     ("top", "Rope-Bound Coat"): "rope_coat", ("cape", "Beard of Lines"): "line_cape",
 }
+CHART_REWARDS = {       # Halfpace's caches (docs/CHARTS.md): the gift's id in logic/charts/gifts.rs
+    ("headgear", "Halfpace's Hat"): "halfpace_hat", ("top", "Measured Coat"): "measured_coat",
+    ("cape", "Bundle of Charts"): "bundle_of_charts",
+}
 QUEST_REWARDS = {
     "kindred_flames": [("headgear", "Lamplighter's Peaked Hat")],
     "lamplighters_dash": [("hip", "Belt Lantern")],
@@ -367,6 +390,11 @@ QUEST_REWARDS = {
     "dead_weight": [("headgear", "Rigger's Jib Cap")],
     "even_keel": [("cape", "Line-Coil Pack")],
     "loose_change": [("companion", "kiteling")],
+    # the Eaves (act 7)
+    "the_landing": [("top", "Ticking Smock")],
+    "spring_cleaning": [("headgear", "Housekeeper's Mob Cap")],
+    "still_in_use": [("cape", "Broom and Beater")],
+    "odd_buttons": [("companion", "tuffet")],
 }
 BOUNTY_REWARDS = {   # bounties completed (account compendium)
     3: [("headgear", "Warden Kettle Helm")], 8: [("top", "Warden Brigandine")],
@@ -402,6 +430,7 @@ DROP_SETS = {   # rare drops in a biome: per mille per kill
     "tide": [("headgear", "Saltworn Tricorn"), ("top", "Saltworn Oilcoat"), ("bottom", "Saltworn Breeches"),
              ("hip", "Glass Float"), ("face_acc", "Barnacle Half-Mask")],
     "dusk": [("bottom", "Ballast Breeches"), ("hip", "Plumb Bob")],
+    "eaves": [("bottom", "Scrubbing Breeches"), ("hip", "Feather Duster")],
 }
 COMPANION_DROPS = {   # companions some foes of a biome leave behind: foes (enemies.json ids), per mille per kill
     "geode_urchin": ("crystal", [4, 5], 20), "thistle_wren": ("gale", [12], 25),
@@ -473,6 +502,7 @@ COMPANION_HINTS = {   # where to find them, for the Companions tab (the rest: `h
     "geode_urchin": "Stonehorns and Driplurks of the Crystal Caverns shelter it",
     "thistle_wren": "Nests where the Galewell's Galeshrikes hunt",
     "kiteling": "Farthing's kite needs a weight. Find Farthing first, then ask what they are folding",
+    "tuffet": "Whisk is sorting buttons on the Landing and is a few short",
     "ink_bat": "It likes to be in pictures with friends",
     "ravel": "Old Fathom has something small and tangled in its beard. See it off, and again another day",
 }
@@ -542,6 +572,8 @@ def sources():
         put(ref, src("deed", deed=step))
     for ref, gift in GIANT_REWARDS.items():
         put(ref, src("giant", gift=gift))
+    for ref, gift in CHART_REWARDS.items():
+        put(ref, src("chart", gift=gift))
     for k, ref in enumerate(NAMED_GEAR):
         put(ref, src("named", item=NAMED_FIRST + k))
     for (layer, name), price in SHOP.items():
@@ -563,7 +595,8 @@ def hint(s):
                 "kilnwraith": "First victory over the Kilnwraith",
                 "soughmother": "First victory over the Soughmother",
                 "falselight": "First victory over the Falselight",
-                "counterpoise": "First victory over the Counterpoise"}[s["boss"]]
+                "counterpoise": "First victory over the Counterpoise",
+                "caretaker": "First victory over the Caretaker"}[s["boss"]]
     if k == "quest":
         return "Quest reward"
     if k == "bounty":
@@ -577,7 +610,8 @@ def hint(s):
         return {"ruins": "Rare find in the Mossy Ruins", "crystal": "Rare find in the Crystal Caverns",
                 "foundry": "Rare find in the Cinderworks", "gale": "Rare find in the Galewell",
                 "tide": "Rare find in the Slackwater",
-                "dusk": "Rare find in the Plumbless"}[s["biome"]]
+                "dusk": "Rare find in the Plumbless",
+                "eaves": "Rare find in the Eaves"}[s["biome"]]
     if k == "sounding":
         return f"The Sounding: clear fathom {s['level']}"
     if k == "trial":
@@ -589,6 +623,8 @@ def hint(s):
         return f"Deeds: {name}" if name else "Deeds: a shuttered one"
     if k == "giant":
         return "Old Fathom: it gives something back on the first win of a day"
+    if k == "chart":
+        return "Treasure charts: now and then in a cache"
     if k == "named" and s["item"] >= GIANT_NAMED:
         return "Named gear: Old Fathom gives it back"
     if k == "named" and s["item"] >= DUSK_NAMED:
@@ -629,7 +665,12 @@ def catalogue():
     items = []
     thumb, late = 0, sum(THUMB_BASE.values())
     giant = sum(len(rows) for rows in P.doll_giant.ROWS.values())
-    last = sum(len(P.VARIANTS[layer]) for layer in P.LAYERS if layer != "hair_back") - giant - (GIANT_NAMED - NAMED_FIRST)
+    mine = P.doll_halfpace.ROWS                          # Halfpace's, behind everybody's
+    eaves = {layer: len(P.VARIANTS[layer]) - len(rows) - len(mine.get(layer, ()))
+             for layer, rows in P.doll_eaves.ROWS.items()}      # numbers above these: act 7
+    charts = sum(len(P.VARIANTS[layer]) for layer in P.LAYERS if layer != "hair_back") - sum(len(rows) for rows in mine.values())
+    act7 = charts - sum(len(rows) for rows in P.doll_eaves.ROWS.values())
+    last = act7 - giant - (GIANT_NAMED - NAMED_FIRST)
     last -= sum(ref[0] in P.LAYERS for ref in DEED_REWARDS)
     fresh = last + GIANT_NAMED - NAMED_FIRST
     newest = fresh + sum(ref[0] in P.LAYERS for ref in DEED_REWARDS)
@@ -649,7 +690,13 @@ def catalogue():
                 s = src("shop", price=200)
             it = {"id": iid, "slot": SLOT[layer], "variant": num, "name": entry[0],
                   "category": CATEGORY[layer], "source": s, "hint": hint(s), "thumb": thumb if i < THUMB_BASE[layer] else late}
-            if s["kind"] == "giant" or s.get("item", 0) >= GIANT_NAMED:     # Old Fathom's last of all
+            if s["kind"] == "chart":                        # Halfpace's last of all
+                it["thumb"] = charts
+                charts += 1
+            elif num > eaves.get(layer, num):               # the Eaves' after every older cell
+                it["thumb"] = act7
+                act7 += 1
+            elif s["kind"] == "giant" or s.get("item", 0) >= GIANT_NAMED:     # Old Fathom's last of all
                 it["thumb"] = newest
                 newest += 1
             elif s["kind"] == "named":                      # after everything else, so no older cell moves
@@ -703,7 +750,7 @@ def catalogue():
         "_doc": ("Generated by tools/artgen/cos_catalog.py - edit the tables there and regenerate. "
                  "Every paper-doll part (item id <layer>_NN), dye pattern, companion, nameplate badge, "
                  "title style and idle stance, with how it is earned (source.kind: free, gear, shop, skill, "
-                 "boss, quest, bounty, compendium, craft, drop, catch, event, secret, sounding, trial, challenge, named, deed, giant). See "
+                 "boss, quest, bounty, compendium, craft, drop, catch, event, secret, sounding, trial, challenge, named, deed, giant, chart). See "
                  "docs/COSMETICS.md."),
         "version": 1,
         "thumb_cell": 32,

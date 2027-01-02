@@ -63,6 +63,8 @@ pub enum SourceKind {
     Deed,
     /// Old Fathom gives it back (`gift`: the id of a `logic::giant::Gift`).
     Giant,
+    /// In one of Halfpace's caches (`gift`: its id in `logic/charts/gifts.rs`).
+    Chart,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -369,6 +371,9 @@ pub const RANGED_LOOKS: u16 = 33;
 /// First look of a focus: from here on skins of a class share `(variant - 57) % 3`.
 pub const MAGIC_LOOKS: u16 = 57;
 
+/// First look of tier VII (docs/EAVES.md): bow, arbalest, sling, wisplamp, spindle, censer.
+pub const DAYBRIGHT_LOOKS: u16 = 95;
+
 /// Weapon class of a weapon variant (melee skins of a class share `(variant - 1) % 8`).
 pub fn weapon_variant_class(variant: u16) -> Option<WeaponClass> {
     use WeaponClass::*;
@@ -377,6 +382,10 @@ pub fn weapon_variant_class(variant: u16) -> Option<WeaponClass> {
     }
     if let Some(p) = super::named::of_look(Slot::Weapon, variant) {
         return p.def.weapon_class();
+    }
+    if let Some(n) = variant.checked_sub(DAYBRIGHT_LOOKS) {
+        let far = WeaponClass::RANGED.into_iter().chain(WeaponClass::MAGIC);
+        return far.into_iter().nth(usize::from(n));
     }
     if variant >= MAGIC_LOOKS {
         return Some(WeaponClass::MAGIC[usize::from((variant - MAGIC_LOOKS) % 3)]);
@@ -438,6 +447,7 @@ pub fn source_met(acct: &Account, c: &Character, s: &Source) -> bool {
             let gift = s.gift.as_deref().and_then(super::giant::Gift::from_id);
             gift.is_some_and(|g| c.giant.had.contains(&g))
         }
+        SourceKind::Chart => s.gift.as_ref().is_some_and(|g| c.charts.had.contains(g)),
         SourceKind::Bounty => acct.compendium.bounties >= s.count.unwrap_or(u32::MAX),
         SourceKind::Compendium => {
             let m = match s.metric.as_deref() {
@@ -971,7 +981,10 @@ mod tests {
                 assert_eq!(it.source.item, Some(p.def.id), "{}", it.id);
                 continue;
             }
-            let name = if it.variant >= MAGIC_LOOKS {
+            let name = if it.variant >= DAYBRIGHT_LOOKS {
+                ["bow", "arbalest", "sling", "wisplamp", "spindle", "censer"]
+                    [usize::from(it.variant - DAYBRIGHT_LOOKS)]
+            } else if it.variant >= MAGIC_LOOKS {
                 ["wisplamp", "spindle", "censer"][usize::from((it.variant - MAGIC_LOOKS) % 3)]
             } else if it.variant >= RANGED_LOOKS {
                 ["bow", "arbalest", "sling"][usize::from((it.variant - RANGED_LOOKS) % 3)]

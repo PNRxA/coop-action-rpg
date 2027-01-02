@@ -56,6 +56,12 @@ pub struct RelicBonuses {
     pub weight_damage_pct: i32,
     /// Percent less of the extra weight where it is heavy (capped at 80).
     pub weight_ward_pct: i32,
+    /// More damage while standing in a light (`Daylight::lights_up`).
+    pub light_damage_pct: i32,
+    /// More damage on the beat ([`on_beat`]).
+    pub beat_damage_pct: i32,
+    /// Percent off the time foes' statuses stay on us (capped at 60).
+    pub status_shed_pct: i32,
     /// Haste after a kill, tenths of a second.
     pub kill_haste: i32,
     // ---- Skill-tree effects (see `EffectKind`) ----
@@ -160,6 +166,9 @@ impl RelicBonuses {
             EffectKind::WaterDamagePct => &mut self.water_damage_pct,
             EffectKind::WeightDamagePct => &mut self.weight_damage_pct,
             EffectKind::WeightWardPct => &mut self.weight_ward_pct,
+            EffectKind::LightDamagePct => &mut self.light_damage_pct,
+            EffectKind::BeatDamagePct => &mut self.beat_damage_pct,
+            EffectKind::StatusShedPct => &mut self.status_shed_pct,
             EffectKind::KillHaste => &mut self.kill_haste,
             EffectKind::WallJump => &mut self.wall_jump,
             EffectKind::DoubleJump => &mut self.double_jump,
@@ -259,6 +268,9 @@ impl RelicBonuses {
             water_damage_pct,
             weight_damage_pct,
             weight_ward_pct,
+            light_damage_pct,
+            beat_damage_pct,
+            status_shed_pct,
             kill_haste,
             wall_jump,
             double_jump,
@@ -350,6 +362,7 @@ impl RelicBonuses {
         self.hazard_ward_pct = self.hazard_ward_pct.clamp(0, 80);
         self.wind_ward_pct = self.wind_ward_pct.clamp(0, 80);
         self.weight_ward_pct = self.weight_ward_pct.clamp(0, 80);
+        self.status_shed_pct = self.status_shed_pct.clamp(0, 60);
         self.airborne_kindle = self.airborne_kindle.clamp(0, 20);
         self.kill_haste = self.kill_haste.clamp(0, 40);
         self.swing_speed_pct = self.swing_speed_pct.clamp(0, 40);
@@ -389,21 +402,19 @@ impl RelicBonuses {
         pct
     }
 
-    /// [`Self::damage_pct`] with where the player is: relics that fight in the tide count while
-    /// the water is deep enough to carry the body, the Plumb Bob while `loose` weight works for
-    /// him (`weight::swings`).
-    pub fn damage_pct_in(
-        &self,
-        airborne: bool,
-        hp_frac: f32,
-        pogo: bool,
-        water: crate::logic::tide::Water,
-        loose: bool,
-    ) -> i32 {
+    /// [`Self::damage_pct`] with where and when the blow is struck.
+    pub fn damage_pct_in(&self, airborne: bool, hp_frac: f32, pogo: bool, at: Scene) -> i32 {
         let when = |on: bool, pct: i32| if on { pct } else { 0 };
         self.damage_pct(airborne, hp_frac, pogo)
-            + when(water.deep(), self.water_damage_pct)
-            + when(loose, self.weight_damage_pct)
+            + when(at.water.deep(), self.water_damage_pct)
+            + when(at.loose, self.weight_damage_pct)
+            + when(at.lit, self.light_damage_pct)
+            + when(at.beat, self.beat_damage_pct)
+    }
+
+    /// How long a status that a foe puts on us stays.
+    pub fn shed_secs(&self, base: f32) -> f32 {
+        base * (100 - self.status_shed_pct) as f32 / 100.0
     }
 
     /// Ability cooldown after relics (seconds).
@@ -420,6 +431,31 @@ impl RelicBonuses {
     pub fn status_secs(&self, base: f32) -> f32 {
         base * (100 + self.status_secs_pct.max(0)) as f32 / 100.0
     }
+}
+
+/// What of the place and the moment a blow is struck in the relics care for.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Scene {
+    /// Relics that fight in the tide count while the water is deep enough to carry the body.
+    pub water: crate::logic::tide::Water,
+    /// Loose weight works for us (`weight::swings`).
+    pub loose: bool,
+    /// We stand in a light (`Daylight::lights_up`).
+    pub lit: bool,
+    /// [`on_beat`].
+    pub beat: bool,
+}
+
+/// Seconds between two taps of the Bellman's Beat, on the shared clock: the quarterjacks'.
+pub const BEAT: f64 = 4.0;
+/// A blow counts from this long before the tap to this long after it.
+pub const BEAT_EARLY: f64 = 0.3;
+pub const BEAT_LATE: f64 = 0.4;
+
+/// Whether what lands at `clock` lands on the beat.
+pub fn on_beat(clock: f64) -> bool {
+    let t = clock.rem_euclid(BEAT);
+    t <= BEAT_LATE || t >= BEAT - BEAT_EARLY
 }
 
 /// How many copies of a relic count, and with which weight each (percent).
@@ -637,6 +673,28 @@ mod tests {
         assert_eq!(can_wear(&[], 999, 3, 1), Err(RelicError::NotARelic));
     }
 
+    /// The beat is the quarterjacks', open for a moment round it, whatever the clock says.
+    #[test]
+    fn the_beat_comes_round() {
+        for n in [0.0, 4.0, 1_700_000_000.0] {
+            for (off, on) in [
+                (0.0, true),
+                (0.39, true),
+                (0.41, false),
+                (2.0, false),
+                (3.69, false),
+                (3.71, true),
+            ] {
+                assert_eq!(on_beat(n + off), on, "{n} + {off}");
+            }
+        }
+        assert!(!on_beat(-1.0) && on_beat(-0.2));
+        let open = (0..4000)
+            .filter(|i| on_beat(f64::from(*i) / 1000.0))
+            .count();
+        assert!((650..=750).contains(&open), "{open} ms of 4 s");
+    }
+
     #[test]
     fn damage_cost_and_cooldown_math() {
         let mut b = RelicBonuses {
@@ -654,7 +712,11 @@ mod tests {
         // The Tide Gauge only counts in water deep enough to float in.
         use crate::logic::tide::{SWIM_DEPTH, Water};
         let g = bonuses(&[num("tide_gauge")]);
-        let at = |depth| g.damage_pct_in(false, 1.0, false, Water { depth }, false);
+        let scene = |depth| Scene {
+            water: Water { depth },
+            ..Default::default()
+        };
+        let at = |depth| g.damage_pct_in(false, 1.0, false, scene(depth));
         assert_eq!((at(0.0), at(SWIM_DEPTH - 1.0)), (100, 100));
         assert_eq!(at(SWIM_DEPTH), 135);
         let both = g.clone().merged(&bonuses(&[num("skyborn_feather")]));
@@ -662,9 +724,29 @@ mod tests {
         // The Plumb Bob only while weight has come loose.
         let p = bonuses(&[num("plumb_bob"), num("loose_thread")])
             .merged(&bonuses(&[num("skyborn_feather")]));
-        let at = |loose| p.damage_pct_in(false, 1.0, false, Water::default(), loose);
+        let at = |loose| {
+            let s = Scene {
+                loose,
+                ..Default::default()
+            };
+            p.damage_pct_in(false, 1.0, false, s)
+        };
         assert_eq!((at(false), at(true)), (100, 135));
         assert_eq!(p.weight_ward_pct, 70);
+        // The Eaves': in a light, on the beat, and what sticks to us.
+        let e = bonuses(&[num("wake_taper"), num("bellmans_beat"), num("dust_cloth")])
+            .merged(&bonuses(&[num("night_light")]));
+        let at = |lit, beat| {
+            let s = Scene {
+                lit,
+                beat,
+                ..Default::default()
+            };
+            e.damage_pct_in(false, 1.0, false, s)
+        };
+        assert_eq!((at(false, false), at(true, false)), (100, 160));
+        assert_eq!((at(false, true), at(true, true)), (160, 220));
+        assert!((e.shed_secs(4.0) - 2.0).abs() < 1e-4);
         assert!((b.cooldown(10.0) - 8.0).abs() < 1e-4);
         assert!((b.cost(40.0) - 30.0).abs() < 1e-4);
         assert!((b.status_secs(2.0) - 3.0).abs() < 1e-4);

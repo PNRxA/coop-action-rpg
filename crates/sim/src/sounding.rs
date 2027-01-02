@@ -506,6 +506,9 @@ pub fn build_room(base: &ZoneDef, id: &RoomId) -> ZoneDef {
                     super::weight::Pull::Light | super::weight::Pull::Heavy | super::weight::Pull::Turn,
                 ..
             }
+            | ObjKind::Shaft { .. }
+            | ObjKind::Wakelamp { .. }
+            | ObjKind::Dust
             | ObjKind::Hidden
             | ObjKind::Deco(_)
             | ObjKind::Prop(_)

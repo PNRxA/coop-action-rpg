@@ -93,7 +93,7 @@ struct Pop {
 }
 
 /// The mini-game panel drawn over the node (world space).
-struct GameView {
+pub(super) struct GameView {
     root: Gd<Node2D>,
     bar: Gd<ColorRect>,
     zone: Gd<ColorRect>,
@@ -121,7 +121,7 @@ fn rect(parent: &mut Gd<Node2D>, pos: Vector2, size: Vector2, c: Color) -> Gd<Co
 }
 
 impl GameView {
-    fn new(world: &mut Gd<CanvasLayer>, at: V2) -> Self {
+    pub(super) fn new(world: &mut Gd<CanvasLayer>, at: V2) -> Self {
         let mut root = Node2D::new_alloc();
         root.set_name("ProfCheck");
         root.set_z_index(40);
@@ -194,7 +194,7 @@ impl GameView {
         }
     }
 
-    fn set_prompts(&mut self, lines: &[(&'static str, &'static str)]) {
+    pub(super) fn set_prompts(&mut self, lines: &[(&'static str, &'static str)]) {
         let key: String = lines.iter().map(|(a, t)| format!("{a}{t}")).collect();
         let key = format!("{key}{}", crate::nodes::prefs::epoch());
         if key == self.prompt_key {
@@ -230,7 +230,7 @@ impl GameView {
         self.prompt_panel.reset_size();
     }
 
-    fn show(&mut self, v: View) {
+    pub(super) fn show(&mut self, v: View) {
         let x0 = -BAR_W / 2.0;
         let at = |u: f32| x0 + u.clamp(0.0, 1.0) * BAR_W;
         let hide = |r: &mut Gd<ColorRect>| r.set_size(Vector2::new(0.0, BAR_H));
@@ -344,7 +344,7 @@ impl GameView {
         let _ = &self.bar;
     }
 
-    fn free(&mut self) {
+    pub(super) fn free(&mut self) {
         self.root.queue_free();
     }
 }
@@ -421,6 +421,11 @@ impl ProfSession {
     }
 
     /// True while a check is being played (movement input is held).
+    /// The layer over the darkened world, for checks that are not at a node.
+    pub(super) fn world_ui(&self) -> Gd<CanvasLayer> {
+        self.world_ui.clone()
+    }
+
     pub fn busy(&self) -> bool {
         self.active.is_some()
     }
@@ -529,7 +534,7 @@ fn skill_by_num(num: u8) -> String {
         .map_or_else(String::new, |s| s.id.clone())
 }
 
-fn just(action: &str) -> bool {
+pub(super) fn just(action: &str) -> bool {
     Input::singleton().is_action_just_pressed(action)
 }
 
@@ -551,7 +556,7 @@ fn reel_prompts(mut p: Vec<(&'static str, &'static str)>) -> Vec<(&'static str, 
 }
 
 /// Real input for a check.
-fn read_game_input() -> GameInput {
+pub(super) fn read_game_input() -> GameInput {
     let i = Input::singleton();
     let dir = Dir::ALL
         .into_iter()
@@ -1228,11 +1233,14 @@ impl Game {
             self.skills_flat(s, crate::logic::skills::xp::ids::KINSHIP, x);
             godot_print!("[prof] gathered near an ally: kinship");
         }
-        let drops: Vec<Drop> = h
+        let mut drops: Vec<Drop> = h
             .items
             .iter()
             .map(|(d, n)| Drop::Item(Item::new(*d, *n)))
             .collect();
+        if def.skill == "scrounging" {
+            self.charts_found(s, crate::logic::charts::loot::Source::Rubbish, &mut drops);
+        }
         self.spawn_drops(
             s,
             pos - V2::new(0.0, 4.0),
@@ -1421,12 +1429,16 @@ impl Game {
         let attack = self.character.combat().attack;
         let pct = c.power * (if fine { 120 } else { 100 } + b.buff_power_pct) / 100;
         let damage = self.test_hit_mul((attack * pct / 100).max(1));
-        let targets: Vec<(coop_protocol::EntityId, V2)> = s
+        let foes: Vec<(coop_protocol::EntityId, V2)> = s
             .enemies
             .iter()
             .filter(|(_, e)| e.bind().alive())
             .map(|(id, e)| (*id, e.bind().center()))
+            .collect();
+        let targets: Vec<(coop_protocol::EntityId, V2)> = foes
+            .iter()
             .filter(|(_, ctr)| (*ctr - at).length() <= c.radius)
+            .copied()
             .collect();
         {
             let mut fx = s.combat.fx.bind_mut();
@@ -1451,6 +1463,17 @@ impl Game {
             };
             self.challenges_mark_hit(*eid);
             self.send_enemy_hit_ex(s, seq, *eid, damage, false, knock, Some(status));
+        }
+        // The Pin Bomb's pins: one blow for all that stick in the same foe.
+        let far: Vec<f32> = foes.iter().map(|(_, ctr)| (*ctr - at).length()).collect();
+        let pin = attack * (c.pin_power * pct / c.power.max(1)) / 100;
+        for (i, n) in crate::logic::prof::buffs::pins_fly(c.pins, &far) {
+            let (eid, ctr) = foes[i];
+            let seq = Self::next_hit_seq(s);
+            let damage = self.test_hit_mul((pin * n as i32).max(1));
+            s.combat.fx.bind_mut().hit_spark(ctr, ctr - at, false);
+            self.challenges_mark_hit(eid);
+            self.send_enemy_hit_ex(s, seq, eid, damage, false, V2::ZERO, None);
         }
         godot_print!(
             "[prof] threw {} at ({:.0},{:.0}): {} enemies hit for {damage}",

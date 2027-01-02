@@ -13,6 +13,7 @@ import artkit as K
 import numpy as np
 import raster as R
 
+from .foe_kit import enliven, keyed, told
 from .dusk_foes_kit import (
     CORD,
     INK,
@@ -86,9 +87,9 @@ def _step(p, q, x0, y0, x1, y1, rmp, bias=0.0):
     p.put(m & ~R.shift(m, 0, 1), rmp[6 if bias > -0.1 else 5])
 
 
-def tumble(w, h, pieces, tag, motes=(), steps=(0.35, 0.72, 1.0), floor=None, before=None):
+def tumble(w, h, pieces, tag, motes=(), steps=(0.35, 0.72, 1.0), before=None, lit=None):
     """The last frames of a death from whole parts: pieces = [(draw(p, origin, deg, k), start (x, y, deg), end (x, y, deg), hop)],
-    back first. Each flies off by `hop` px and lies still at the end; k = the frame."""
+    back first. Each flies off by `hop` px and lies still at the end; k = the frame; lit: from which one on its lights are out (None: from the second)."""
     out = []
     for k, t in enumerate(steps):
         p = D(w, h)
@@ -97,7 +98,7 @@ def tumble(w, h, pieces, tag, motes=(), steps=(0.35, 0.72, 1.0), floor=None, bef
         for draw, a, b, hop in pieces:
             u = 1 - (1 - t) ** 1.5
             draw(p, (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * t ** 1.6 - hop * K.sin(math.pi * min(1.0, t))), a[2] + (b[2] - a[2]) * u, k)
-        if k:
+        if k and lit is None or lit is not None and k >= lit:
             p.dull()
         for m in motes[k] if k < len(motes) else ():
             p.mote(*m)
@@ -214,7 +215,7 @@ def _puffs(p, x, fl, spread, r, k):
 
 
 def stairwright_frames():
-    B = stairwright
+    B = keyed(stairwright)
     s4 = BEAT
     rest = [B(x=37, seat=True, drop=-3 + (0, 0, 1, 1)[f], deg=4, feet=((6, 0), (17, 0)), near=(19, 13 + s4[f] * 0.4), trowel=-78, far=(9, 14), nod=8 + s4[f] * 2, head=(0, (0, 0, 1, 1)[f]),
               level=s4[f] * -1.5, eye="shut") for f in range(4)]
@@ -258,18 +259,22 @@ def stairwright_frames():
     def stair(x0, x1, h, rm, b=0.0):
         return lambda p, o, d, k: _step(p, local(o, d), x0, -h / 2, x1, h / 2, rm, b)
 
-    pieces = [(stair(-10, 10, 13, STONE, -0.1), (26, 64, -8), (15, 71, -4), 2), (stair(-10, 9, 12, STONE), (46, 50, 12), (52, 72, 6), 4),
-              (lambda p, o, d, k: _slab(p, local(o, d), -7, -8, 7, 8, NIGHT, 0.16), (44, 60, 10), (36, 71, -86), 1),
-              (lambda p, o, d, k: p.form(p.blob(local(o, d)((-11, -2), (0, -5), (11, -1), (13, 4), (2, 3), (-12, 5))), PLUM, 0.04, radius=3), (37, 70, 6), (37, 74, 0), 0),
-              (stair(-8, 7, 10, STONE, 0.04), (31, 56, 10), (29, 61, -14), 8),
-              (lambda p, o, d, k: _trowel(p, o, d), (46, 68, -20), (52, 76, 2), 3),
-              (lambda p, o, d, k: _mason_head(p, local(o, d), "x", 0.0, True), (49, 45, 24), (44, 66, 82), 8),
-              (lambda p, o, d, k: _level(p, o, d, False), (54, 29, 33), (62, 70, 68), 12)]
-    death = [B(x=35, drop=1, deg=-18, near=(12, -12), trowel=52, far=(13, -12), feet=((-8, 0), (11, 5)), level=26, ldx=-2, ldy=-4, eye="x", gape=True, bend=(1, -1)),
-             B(x=35, drop=5, deg=-6, near=(16, 6), trowel=0, far=(11, 8), feet=((-12, 0), (12, 0)), level=-14, ldy=-3, eye="x"), last,
-             *tumble(80, 80, pieces, "stairwright.death", (((40, 40),), ((41, 26), (52, 34))))]
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired),
-            ("hurt", hurt), ("death", death)]
+    # its last flight is itself: every block comes to lie where it belongs, and the level on top says it is true
+    def apron(p, o, d, k):
+        p.form(p.blob(local(o, d)((-11, -2), (0, -5), (11, -1), (13, 4), (2, 3), (-12, 5))), PLUM, 0.04, radius=3)
+    pieces = [(stair(-10, 10, 13, STONE, -0.1), (26, 64, -8), (18, 72.5, 0), 2), (stair(-10, 9, 12, STONE), (46, 50, 12), (39, 73, 0), 4), (stair(-8, 7, 10, STONE, 0.04), (31, 56, 10), (58, 74, 0), 8),
+              (lambda p, o, d, k: _slab(p, local(o, d), -7, -8, 7, 8, NIGHT, 0.16), (44, 60, 10), (16, 57.6, 0), 1), (apron, (37, 70, 6), (58, 68, 8), 0),
+              (lambda p, o, d, k: _mason_head(p, local(o, d), "x" if k < 2 else "shut", 0.0, k < 2), (49, 45, 24), (33, 65, 0), 8), (lambda p, o, d, k: _trowel(p, o, d), (46, 68, -20), (68, 56, -76), 3),
+              (lambda p, o, d, k: _level(p, o, d + (0, 0, 7, -4, 0, 0)[k], k > 1), (54, 29, 33), (26, 49.4, 0), 12)]
+    death = told(B, B(x=35, drop=1, deg=-18, near=(12, -12), trowel=52, far=(13, -12), feet=((-8, 0), (11, 5)), level=26, ldx=-2, ldy=-4, eye="x", gape=True, bend=(1, -1)),
+                 0.5, B(x=35, drop=2, deg=0, near=(16, 8), trowel=-16, far=(6, -11), feet=((-9, 0), (10, 0)), level=-12, ldx=-1, eye="x"), B(x=35, drop=3, deg=2, near=(16, 9), trowel=-20, far=(7, -12), feet=((-9, 0), (10, 0)), level=4, ldx=1, eye="shut"),
+                 B(x=35, drop=5, deg=4, near=(16, 12), trowel=-30, far=(8, 8), feet=((-12, 0), (12, 0)), level=-4, eye="shut"), last, *tumble(80, 80, pieces, "stairwright.death", steps=(0.3, 0.68, 1.0, 1.0, 1.0, 1.0), lit=5))
+    return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired),
+            ("hurt", hurt), ("death", death)], 36, dict(near=(9.0, 11.0), trowel=-66.0, far=(-4.0, 14.0), head=(-2.0, 0.0), feet=((-5.0, 0.0), (5.0, 1.5))),
+                   (dict(level=8.0, ldx=1.0, head=(0.0, 1.0)),
+                    dict(level=-11.0, ldx=-2.0, far=(4.0, -6.0), eye="shut"),
+                    dict(level=5.0, ldx=1.0, far=(5.0, -12.0), drop=1.0),
+                    dict(level=0.0, far=(7.0, 8.0), near=(15.0, 12.0), trowel=-40.0)), whole=())
 
 
 def _warm(p, cx, fl, half, k, n):
@@ -473,7 +478,7 @@ def _sweep(p, c, rx, ry, x0, x1):
 
 
 def upstairs_frames():
-    B = upstairs
+    B = keyed(upstairs)
     s4 = BEAT
     # asleep on its feet, chin on its hands, its hands on the broom
     rest = [B(f=f, x=29, y=(0, 0, 1, 1)[f], near=(15, 4), far=(17, 2), broom=(-90, 3, 24), eye="shut", nod=9 + s4[f], head=(1, (1, 1, 2, 2)[f]), sway=(0, 1, 2, 1)[f],
@@ -516,22 +521,29 @@ def upstairs_frames():
 
     def shirt(p, o, d, k):                                      # nobody in it any more
         q = local((o[0], 79))
+        k = min(k, 2)
         h = (17, 9, 6)[k]
         m = p.blob(q((-17 - k, 0), (-15 - k, -h * 0.5), (-7, -h * 0.75), (-1, -h), (6, -h * 0.7), (13, -h * 0.62), (18 + k, -2), (17 + k, 0)))
         p.form(m, SHIRT, 0.02, radius=5, cuts=(0.20, 0.42, 0.66, 0.97))
         for u, v in ((-9, -4), (0, 1), (8, 5)):
             p.put(p.line(q((u, -h * 0.8))[0], q((v * 1.6, 0))[0]) & R.erode(m), PLUM[5 if u > 0 else 4])
 
-    last = B(x=29, y=10, deg=14, near=(14, 12), far=(12, 13), broom=(-28, 16, 28), feet=((-9, 0, 0), (8, 0, 0)), eye="x", nod=8, flop=1.5, puff=2, gape=True)
     pieces = [(shirt, (30, 70, 0), (30, 70, 0), 0),
               (lambda p, o, d, k: _slipper(p, o[0], o[1], d), (20, 79, 0), (12, 79, 0), 3), (lambda p, o, d, k: _slipper(p, o[0], o[1], d), (38, 79, 0), (46, 79, -14), 6),
               (lambda p, o, d, k: _broom(p, o, d, 30, 14), (38, 58, -28), (24, 74, -4), 6),
-              (lambda p, o, d, k: _nightcap(p, o, d, (0, 4, 8)[k], 20), (38, 44, 20), (26, 71, -62), 9)]
-    death = [B(x=30, y=0, deg=-24, near=(14, -10), far=(12, -12), broom=(74, 18, 32), feet=((-3, 1, 0), (10, 9, -30)), eye="x", sway=9, hem=-4, gape=True, bend=(1, -1), cap=18),
-             B(x=30, y=5, deg=4, near=(14, 8), far=(13, 10), broom=(-10, 18, 32), feet=((-7, 0, 0), (7, 0, 0)), eye="x", sway=2, gape=True, puff=1), last,
-             *tumble(64, 80, pieces, "upstairs.death", (((38, 48),), ((39, 32),), ((40, 14),)))]
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired),
-            ("hurt", hurt), ("death", death)]
+              (lambda p, o, d, k: _nightcap(p, o, d, (0, 4, 8, 8)[k], 20), (38, 44, 20), (26, 71, -62), 9)]
+    # it has kept everybody up long enough: a stretch, a yawn, it sits down, it nods; and then there is nobody in the shirt
+    sits = dict(x=25, near=(-2, 18), far=(17, 13), broom=(-160, 12, 20), feet=((21, 0, -50), (26, 0, -62)), sit=5, eye="shut", puff=2)
+    death = told(B, B(x=30, y=0, deg=-24, near=(14, -10), far=(12, -12), broom=(74, 18, 32), feet=((-3, 1, 0), (10, 9, -30)), eye="x", sway=9, hem=-4, gape=True, bend=(1, -1), cap=18), 0.6,
+                 B(x=30, y=-1, deg=-8, near=(10, -12), far=(13, -14), broom=(78, 20, 32), feet=((-5, 0, 0), (5, 0, 0)), eye="shut", sway=3, gape=True, bend=(1, -1), nod=-10), B(x=30, y=-1.4, deg=-10, near=(9, -13), far=(12, -15), broom=(80, 20, 32), feet=((-5, 0, 0), (5, 0, 0)), eye="shut", sway=4, gape=True, bend=(1, -1), nod=-14),
+                 B(x=28, y=5, deg=2, near=(10, 10), far=(12, 12), broom=(-30, 16, 28), feet=((2, 0, 0), (12, 0, -10)), eye="shut", sway=1, puff=1, nod=4), B(**sits, y=9, deg=-2, head=(1, 2), nod=12, flop=1), B(**sits, y=9.6, deg=1, head=(1, 3), nod=16, flop=1.5), B(**sits, y=10, deg=4, head=(2, 5), nod=24, flop=1.8),
+                 *tumble(64, 80, pieces, "upstairs.death", (((38, 48),), ((39, 32),), ((40, 14),)), steps=(0.35, 0.72, 1.0, 1.0)))
+    return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired),
+            ("hurt", hurt), ("death", death)], 32, dict(near=(6.0, 12.0), far=(4.0, 15.0), feet=((-3.0, 0.0, 0.0), (3.0, 0.0, 0.0))),
+                   (dict(nod=18.0, y=3.0, head=(1.0, 1.0)),
+                    dict(nod=24.0, y=4.0, head=(2.0, 1.0), eye="shut"),
+                    dict(nod=-8.0, far=(15.0, -6.0), y=0.0, gape=True),
+                    dict(nod=-10.0, far=(18.0, -2.0), y=0.0, gape=True)), whole=("c", "c_windup"))
 
 
 def upstairs_plaster_fx():
@@ -749,7 +761,7 @@ def _whirl(cx, cy, rx, ry, a0, a1, w=0.34):
 
 
 def linewalker_frames():
-    B = linewalker
+    B = keyed(linewalker)
     s4 = BEAT
     sw = (0, 1, 0, -1)
     rest = [B(f=f, hip=(sw[f] * 0.7, -36), deg=sw[f] * 1.2, free=(5, 15, -80), bend=(-1, -1), pole=(1, -41, sw[f] * 1.5), swing=sw[f] * 0.6, eye="shut", head=(1, 1), tilt=10 + s4[f] * 2, sag=4) for f in range(4)]
@@ -784,9 +796,13 @@ def linewalker_frames():
                tilt=20, over=True, sag=1) for f in range(4)]
     lean = [B(f=f, x=42, hip=(12 + sw[f], -30), deg=38 + sw[f] * 3, free=(-13 - sw[f], 14 + (0, 2, 0, 2)[f], 200), bend=(1, 1), pole=(14, -44, -16 + sw[f] * 6), swing=2 + sw[f], scale=0.86, hands=12, tilt=-24, hot=0.4) for f in range(4)]
     hurt = [B(x=50, hip=(-5, -32), deg=-20, free=(12, 12, 20), pole=(-2, -43, 24), swing=5, eye="x", tilt=-12, scale=0.9), B(x=49, hip=(-3, -33), deg=-10, free=(11, 9, 0), pole=(0, -41, 12), swing=3, eye="x", tilt=-6)]
-    last = B(x=46, hip=(-2, -15), deg=16, free=(14, 2, 0), flat=True, pole=(4, -20, -12), swing=1, eye="x", tilt=18, over=True, head=(2, 1), scale=0.95)
 
-    def half(sg):
+    def dropped(p, at, turn):
+        """The weight that came off the far end, on its way to the floor."""
+        _lead_bob(p, *at, 1.0, turn)
+        return p
+
+    def half(sg, bob=True):
         def draw(p, o, d, k):
             q = local(o, d)
             m = p.taper(q((-18, 0))[0], q((18, 0))[0], 0.95, 0.95)
@@ -794,7 +810,8 @@ def linewalker_frames():
             p.put(m, POLE[4])
             p.put(m & ~R.shift(m, 0, 1), POLE[6])
             e = q((18 * sg, 0))[0]
-            _lead_bob(p, e[0], min(e[1], 68), 1.0, (0, -40 * sg, -84 * sg)[k])
+            if bob:
+                _lead_bob(p, e[0], min(e[1], 68), 1.0, (0, -40 * sg, -84 * sg, -84 * sg)[k])
         return draw
 
     def leg(p, o, d, k):
@@ -823,11 +840,20 @@ def linewalker_frames():
 
     pieces = [(half(-1), (32, 62, 14), (28, 76, 3), 3), (leg, (52, 70, 10), (54, 74, 2), 2), (half(1), (65, 56, -14), (67, 75, -5), 7), (leg, (44, 70, -10), (40, 75, 176), 3),
               (trunk, (47, 60, 20), (47, 72, 40), 2), (ruff, (51, 50, 20), (56, 70, -14), 6), (ball, (55, 44, 20), (68, 71, 130), 9)]
-    death = [B(x=52, hip=(-7, -31), deg=-32, free=(12, 22, 40), pole=(-6, -49, 34), swing=6, eye="x", tilt=-18, scale=0.8, bend=(1, -1)),
-             B(x=44, hip=(9, -26), deg=30, free=(-10, 12, 210), pole=(12, -35, -26), swing=4, eye="x", tilt=14, scale=0.86, bend=(1, 1)), last,
-             *tumble(96, 80, pieces, "linewalker.death", (((48, 40),), ((50, 24),), ()))]
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired),
-            ("lean", lean), ("hurt", hurt), ("death", death)]
+    # once over to this side, once to that, and there it is: still, on one toe. Then one of the weights comes off
+    still = dict(x=48, hip=(0, -34), toe=(0, 0), free=(9, 15, -70), swing=0, hands=12, scale=0.96)
+    gone = [pieces[0], pieces[1], (half(1, False), *pieces[2][1:]), *pieces[3:]]
+    death = told(B, B(x=52, hip=(-7, -31), deg=-32, free=(12, 22, 40), pole=(-6, -49, 34), swing=6, eye="x", tilt=-18, scale=0.8, bend=(1, -1)),
+                 B(x=46, hip=(7, -29), deg=24, free=(-9, 14, 210), pole=(9, -38, -22), swing=4, eye="x", tilt=12, scale=0.88, bend=(1, 1)), B(x=49, hip=(-3, -33), deg=-10, free=(11, 15, 10), pole=(-1, -42, 10), swing=2, eye="x", tilt=-6, scale=0.92),
+                 B(**still, deg=0, pole=(0, -41, 0), eye="shut"), B(**still, deg=1, pole=(0, -41, -1), eye="shut"), dropped(B(**still, deg=-3, pole=(0, -41, 7), eye="open", ends=(True, False)), (88, 42), 12),
+                 dropped(B(x=48, hip=(-7, -30), deg=-26, free=(15, 20, 30), pole=(-9, -42, 40), eye="x", tilt=-14, scale=0.82, hands=12, ends=(True, False), bend=(1, -1)), (89, 62), 40), B(x=46, hip=(-5, -14), deg=-34, free=(16, 4, 10), flat=True, pole=(-8, -22, 26), eye="x", tilt=-18, scale=0.84, ends=(True, False), head=(-2, 1)),
+                 *tumble(96, 80, gone, "linewalker.death", (((48, 40),), ((50, 24),), (), ()), steps=(0.5, 0.8, 1.0, 1.0), before=lambda p, k: _lead_bob(p, 86, 75, 1.0, 84)))
+    return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired),
+            ("lean", lean), ("hurt", hurt), ("death", death)], 48, dict(deg=0.0, free=(4, 3, -50), hands=8.0),
+                   (dict(free=(16, 4, -14), deg=4.0, hip=(-2.0, -34.0)),
+                    dict(free=(17, 2, -6), deg=6.0, hip=(-2.0, -33.0), pole=(3, -39, 7)),
+                    dict(free=(11, 14, -60), deg=-8.0, hip=(1.0, -35.6), pole=(3, -41, -13)),
+                    dict(free=(10, 11, -46), deg=5.0, pole=(3, -40, 9))))
 
 
 def linewalker_bob_fx():
@@ -970,7 +996,7 @@ def deadweight(deg=0.0, sx=1.0, sy=1.0, near=(-24.0, 46.0), far=(25.0, 44.0), li
 
 
 def deadweight_frames():
-    B = deadweight
+    B = keyed(deadweight)
     s4 = BEAT
     down = ((-21, 46), (22, 45))
     rest = [B(near=down[0], far=down[1], lid=1.0, look=0, drool=(0, 2, 4, 6)[f], mouth="lips", sx=(1, 1.0, 1.02, 1.02)[f]) for f in range(4)]
@@ -995,41 +1021,32 @@ def deadweight_frames():
     hurt = [B(deg=14, near=(-30, 22), far=(31, 22), x_eye=True, mouth="yawn", frown=-1, sx=0.98), B(deg=7, near=(-28, 31), far=(29, 30), x_eye=True, mouth="yawn", frown=-0.6)]
 
     # it comes down with its chain gone: the floor is the bottom of its box
-    def shell(sg):
-        def draw(p, o, d, k):
-            q = local(o, d)
-            m = p.blob(q((0, -20), (sg * 12, -20), (sg * 20, -13), (sg * 21, -4), (sg * 18, 7), (sg * 11, 16), (0, 24), (sg * 3, 14), (-sg * 2, 6), (sg * 4, -3), (-sg * 1, -11)))
-            p.form(m, LEAD, 0.0 if sg > 0 else -0.06)
-            e = p.poly(q((0, -20), (sg * 3, -18), (sg * 2, -11), (sg * 7, -3), (sg * 1, 6), (sg * 6, 14), (0, 24), (-6 * sg, 0)))
-            p.put(e & m, LEAD[2])
-            p.put(p.line(*q((sg * 2, -16.4), (sg * 18, -13.4))) & m, OXBLOOD[4])
-            p.put(p.line(*q((sg * 2, -15.4), (sg * 18, -12.4))) & m, OXBLOOD[3])
-        return draw
-
-    def face(p, o, d, k):
-        q0 = local(o, d)
-        m = p.blob(q0((-14, -13), (0, -16), (13, -13), (15, -2), (11, 9), (2, 14), (-9, 10), (-14, 0)))
-        p.form(m, LEAD, 0.10, radius=4)
-        q = lambda *pts: q0(*[(x - 4, y - 30) for x, y in pts])
-        _dw_face(p, q, 1.0, 0.0, "yawn", -0.6, 0, True)
-
-    def collar(p, o, d, k):
-        q = local(o, d)
-        co = p.poly(q((-6.4, -5), (6.4, -5), (8.4, -2), (13.6, 0), (14.8, 5), (-14.8, 5), (-13.6, 0), (-8.4, -2)))
-        p.form(co, PEWTER, 0.03, radius=4)
-        p.put(p.line(*q((-13.6, 2), (13.6, 2))) & R.erode(co), PEWTER[2])
-        _dw_ring(p, q((0, -9))[0], d, True)
-
-    def fist(p, o, d, k):
-        p.form(p.blob(local(o, d)((-6, -3), (2, -4.6), (6.4, -1), (5.6, 3), (1.4, 4.4), (-6, 3))), LEAD, 0.08)
-
-    pieces = [(shell(-1), (30, 34, -4), (25, 40, -34), 2), (shell(1), (50, 34, 4), (57, 41, 38), 2), (fist, (16, 40, 0), (9, 55, 20), 5), (collar, (41, 18, 6), (62, 48, 52), 1),
-              (face, (43, 36, 6), (39, 46, -12), 3), (fist, (66, 40, 0), (70, 56, 160), 6)]
-    death = [B(deg=-16, near=(-31, 18), far=(32, 18), x_eye=True, mouth="roar", frown=-1, cracks=0.4),
-             B(ring=(40, 7), sy=0.97, near=(-24, 10), far=(25, 10), x_eye=True, mouth="yawn", chain=False, frown=-1, cracks=0.6),
-             B(ring=(41, 14), deg=6, sy=0.80, sx=1.12, near=(-29, 44), far=(29, 44), x_eye=True, mouth="yawn", chain=False, frown=-1, cracks=1.0),
-             *tumble(80, 80, pieces, "deadweight.death", (((41, 24),), ((42, 14), (50, 20)), ((44, 4),)), steps=(0.4, 0.75, 1.0))]
-    return [("rest", rest), ("idle", idle), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired), ("hurt", hurt), ("death", death)]
+    # all its life it hung. Now it hangs dead plumb for once, the ring gives, and it goes into the floor and on down
+    def down(d, cy=0.0, **k):
+        """Through the floor (row 60) by d pixels, rubble thrown up round it."""
+        p = B(**{**dict(ring=(40, 7 + d), deg=0, near=(-25, 44 - cy), far=(26, 44 - cy), x_eye=False, lid=1.0, mouth="lips", chain=False), **k})
+        p.rgba[61:] = 0
+        xs = np.nonzero(p.rgba[60, :, 3] > 0)[0]
+        if len(xs):
+            x0, x1 = xs.min(), xs.max()
+            n = 3 + int(d > 12)
+            for i in range(n):
+                for sg, x in ((-1, x0), (1, x1)):
+                    u, h = min(74, max(5, x + sg * (1 + i * 4.2))), (7.0, 5.4, 4.0, 2.6)[i]
+                    _slab(p, local((u, 61), sg * (24 - 9 * i)), -3.2, -h, 3.0, 0, STONE, -0.05 * i, radius=2)
+            p.rgba[61:] = 0
+            m = p.rect(0, 60, 79, 60) & (p.rgba[..., 3] > 0)
+            p.put(m, INK)
+        return p
+    # (The client keeps the chain on it for the first six pictures: mini_fx/deep.rs, HANGS.)
+    plumb = dict(deg=0, near=(-21, 50), far=(22, 49), lid=1.0, mouth="lips")
+    death = told(B, B(deg=-16, near=(-31, 18), far=(32, 18), x_eye=True, mouth="roar", frown=-1, cracks=0.4), B(deg=9, near=(-26, 34), far=(28, 34), x_eye=True, mouth="yawn", frown=-0.6, cracks=0.4), B(**{**plumb, "deg": -4}, cracks=0.4), B(**plumb, cracks=0.4), B(**plumb, cracks=0.4),
+                 B(ring=(40, 3), near=(-24, 20), far=(25, 20), lid=0.0, mouth="yawn", chain=False, frown=0.6, cracks=0.4, look=0), down(7, 14, lid=0.0, mouth="yawn", look=0, frown=0.6), down(12, 8, lid=0.5), down(17, 5), down(22, 3), down(26, 2), down(27, 2), down(27, 2))
+    return enliven(B, [("rest", rest), ("idle", idle), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c), ("tired", tired), ("hurt", hurt), ("death", death)], 40, dict(sx=0.92, look=0.0, near=(-20.0, 42.0), far=(21.0, 41.0)),
+                   (dict(look=-1.0, deg=2.0),
+                    dict(look=1.4, deg=-2.0),
+                    dict(lid=1.0, near=(-24.0, 36.0), far=(25.0, 35.0)),
+                    dict(lid=0.2, frown=0.7, near=(-27.0, 43.0), far=(28.0, 41.0))))
 
 
 def deadweight_wave_fx():

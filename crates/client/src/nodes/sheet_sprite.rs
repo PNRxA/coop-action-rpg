@@ -82,6 +82,35 @@ pub struct SheetSprite {
     anim: String,
     clip: Clip,
     t: f32,
+    /// Where the cell's top left corner is drawn, from the node.
+    corner: Vector2,
+    /// The frame of the sheet that is shown.
+    frame: u32,
+}
+
+/// Shows frame `frame` of a sheet on a sprite of its own, its cell's corner at `corner`.
+///
+/// A glow map keeps only what is lit (`SheetDef::cut`). It is drawn on the whole cell nevertheless, and
+/// `glow_map.gdshader` leaves out what belongs to other frames: a smaller picture would have corners of its own,
+/// which snap to pixels of their own as soon as the foe is scaled, and its eyes would not sit in its head.
+pub fn show_frame(sprite: &mut Gd<Sprite2D>, def: &SheetDef, frame: u32, corner: Vector2) {
+    sprite.set_offset(corner);
+    if def.cut.is_empty() {
+        sprite.set_hframes(def.columns as i32);
+        sprite.set_vframes(def.rows() as i32);
+        sprite.set_frame(frame as i32);
+        return;
+    }
+    // (Past the end: the corner of the file, where nothing is.)
+    let ([x, y, w, h], [dx, dy]) = def
+        .cut
+        .get(frame as usize)
+        .map_or(([0, 0, 1, 1], [0, 0]), |p| (p.kept, p.at));
+    let [x, y, w, h, dx, dy] = [x, y, w, h, dx, dy].map(f32::from);
+    let cell = Vector2::new(def.cell[0] as f32, def.cell[1] as f32);
+    sprite.set_region_enabled(true);
+    sprite.set_region_rect(Rect2::new(Vector2::new(x - dx, y - dy), cell));
+    sprite.set_instance_shader_parameter("piece", &Vector4::new(x, y, w, h).to_variant());
 }
 
 impl SheetSprite {
@@ -93,17 +122,22 @@ impl SheetSprite {
         let mut sprite = Sprite2D::new_alloc();
         sprite.set_texture(&tex);
         sprite.set_centered(false);
-        sprite.set_offset(Vector2::new(-def.anchor[0], -def.anchor[1]));
-        sprite.set_hframes(def.columns as i32);
-        sprite.set_vframes(def.rows() as i32);
+        let corner = Vector2::new(-def.anchor[0], -def.anchor[1]);
+        show_frame(&mut sprite, &def, 0, corner);
         // Lit world art; callers with their own look (emissive, flashing) replace this.
-        sprite.set_material(&super::lighting::soft_material());
+        if def.cut.is_empty() {
+            sprite.set_material(&super::lighting::soft_material());
+        } else {
+            sprite.set_material(&super::lighting::glow_map_material());
+        }
         let mut s = Self {
             sprite,
             def,
             anim: anim.to_owned(),
             clip: Clip::Row,
             t: 0.0,
+            corner,
+            frame: 0,
         };
         s.apply();
         Some(s)
@@ -111,6 +145,16 @@ impl SheetSprite {
 
     pub fn anim(&self) -> &str {
         &self.anim
+    }
+
+    /// Which picture of its row it shows, and how many there are.
+    pub fn drawn(&self) -> (usize, usize) {
+        let Some(a) = self.def.animations.get(&self.anim) else {
+            return (0, 1);
+        };
+        let first = a.row * self.def.columns + a.col;
+        let at = self.frame.saturating_sub(first);
+        (at as usize, a.frames.max(1) as usize)
     }
 
     pub fn has_anim(&self, anim: &str) -> bool {
@@ -151,9 +195,32 @@ impl SheetSprite {
         let f = match self.def.animations.get(&self.anim) {
             Some(a) => a.row * self.def.columns + a.col + self.clip.frame(a, self.t),
             None => 0,
-        } as i32;
-        if self.sprite.get_frame() != f {
-            self.sprite.set_frame(f);
+        };
+        if self.frame != f {
+            self.frame = f;
+            self.redraw();
+        }
+    }
+
+    /// Where the cell's top left corner is drawn, from the node (else the sheet's anchor lies on it).
+    pub fn set_corner(&mut self, corner: Vector2) {
+        if self.corner != corner {
+            self.corner = corner;
+            self.redraw();
+        }
+    }
+
+    /// The frame of the sheet it shows, and where its cell's corner is.
+    pub fn placed(&self) -> (u32, Vector2) {
+        (self.frame, self.corner)
+    }
+
+    fn redraw(&mut self) {
+        if self.def.cut.is_empty() {
+            self.sprite.set_frame(self.frame as i32);
+            self.sprite.set_offset(self.corner);
+        } else {
+            show_frame(&mut self.sprite, &self.def, self.frame, self.corner);
         }
     }
 }

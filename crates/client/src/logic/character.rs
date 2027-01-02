@@ -188,6 +188,9 @@ pub struct Character {
     /// with none).
     #[serde(skip_serializing_if = "crate::logic::duel::Tally::is_empty")]
     pub duels: crate::logic::duel::Tally,
+    /// Treasure charts followed, and the caches one had a share of (docs/CHARTS.md).
+    #[serde(skip_serializing_if = "crate::logic::charts::ChartBook::is_empty")]
+    pub charts: crate::logic::charts::ChartBook,
 }
 
 /// Result of using a kit item (Lorestone, movement unlock) from the bag.
@@ -253,6 +256,7 @@ impl Character {
             deed: None,
             ledger: crate::logic::ledger::CharLog::default(),
             duels: crate::logic::duel::Tally::default(),
+            charts: Default::default(),
         };
         for def in [101, 301, 401] {
             let it = Item::new(def, 1);

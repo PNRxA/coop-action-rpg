@@ -228,6 +228,7 @@ pub fn claim_earned(
                 let gift = crate::logic::giant::Gift::from_id(gift);
                 gift.is_some_and(|g| c.giant.had.contains(&g))
             }
+            Source::Chart { gift } => c.charts.had.contains(gift),
             Source::Deed { deed } => crate::logic::deeds::step_done(a, deed),
             _ => false,
         };

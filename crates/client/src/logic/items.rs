@@ -46,6 +46,8 @@ pub enum ItemKind {
     Lorestone(u8),
     /// Using it unlocks a movement ability for this character.
     Unlock(MoveUnlock),
+    /// A treasure chart, or a scrap of one (`logic/charts`): using it unfolds it, or pieces one together.
+    Chart,
 }
 
 /// Movement abilities unlocked by items (or levels).
@@ -110,6 +112,7 @@ impl ItemDef {
             ItemKind::Potion(_) => 20,
             ItemKind::Lorestone(_) => 22,
             ItemKind::Unlock(_) => 24,
+            ItemKind::Chart => 26,
             ItemKind::Material => 30,
         }
     }
@@ -342,6 +345,14 @@ pub const LODE_HEART: DefId = 987;
 pub const OXBLOOD_LINE: DefId = 988;
 pub const ASSAY_WEIGHT: DefId = 989;
 pub const COUNTERPOISE_EYE: DefId = 990;
+pub const DUST_SKEIN: DefId = 991;
+pub const DOUSER_CONE: DefId = 992;
+pub const LINEN_HEM: DefId = 993;
+pub const CASTOR_WHEEL: DefId = 994;
+pub const BENT_PINS: DefId = 995;
+pub const JACKS_HAMMER: DefId = 996;
+pub const TALLBOY_HANDLE: DefId = 997;
+pub const CARETAKERS_KEY: DefId = 998;
 pub const MOSSGRIP_CLAWS: DefId = 851;
 pub const UPDRAFT_PLUME: DefId = 852;
 
@@ -657,6 +668,47 @@ pub const ITEM_DB: &[ItemDef] = &[
         "Counterpoise Eye",
         "It looks at you, and then a little to one side, for comparison.",
     ),
+    // The Eaves (act 7): one material per new enemy kind, the Tallboy's handle and the Caretaker's key.
+    material(
+        41,
+        "Dust Skein",
+        "Fluff, spun by nobody. It weighs what a week weighs.",
+    ),
+    material(
+        42,
+        "Douser's Cone",
+        "Dented tin. Hold it to your ear and it says: that will do.",
+    ),
+    material(
+        43,
+        "Linen Hem",
+        "Cut from a swathe. Something is still folded into it, politely.",
+    ),
+    material(
+        44,
+        "Castor Wheel",
+        "It turns up wherever you put it down, a little further left.",
+    ),
+    material(
+        45,
+        "Bent Pins",
+        "A pincushion's. It has thought of a use for every one of them.",
+    ),
+    material(
+        46,
+        "Jack's Hammer",
+        "Every four seconds it wants to be somewhere.",
+    ),
+    material(
+        47,
+        "Tallboy Handle",
+        "Brass, and worn on one side. Somebody was left-handed.",
+    ),
+    material(
+        48,
+        "Caretaker's Key",
+        "One of a hundred. The label says: spare.",
+    ),
     // Movement unlocks (850 + n): used from the bag, saved per character.
     unlock(
         1,
@@ -797,6 +849,7 @@ pub fn item_def(id: DefId) -> Option<&'static ItemDef> {
         .or_else(|| super::kit::kit_item_def(id))
         .or_else(|| super::prof::prof_item_def(id))
         .or_else(|| super::mini_gear::of(id).map(|g| &g.def))
+        .or_else(|| super::charts::DEFS.iter().find(|d| d.id == id))
         .or_else(|| super::named::of(id).map(|p| &p.def))
 }
 
@@ -843,8 +896,18 @@ pub fn icon_hint(id: DefId) -> Option<&'static str> {
         OXBLOOD_LINE => "mat_oxblood_line",
         ASSAY_WEIGHT => "mat_assay_weight",
         COUNTERPOISE_EYE => "mat_counterpoise_eye",
+        DUST_SKEIN => "mat_dust_skein",
+        DOUSER_CONE => "mat_dousers_cone",
+        LINEN_HEM => "mat_linen_hem",
+        CASTOR_WHEEL => "mat_castor_wheel",
+        BENT_PINS => "mat_bent_pins",
+        JACKS_HAMMER => "mat_jacks_hammer",
+        TALLBOY_HANDLE => "mat_tallboy_handle",
+        CARETAKERS_KEY => "mat_caretakers_key",
         MOSSGRIP_CLAWS => "unlock_wall_jump",
         UPDRAFT_PLUME => "unlock_double_jump",
+        super::charts::SCRAP => "chart_scrap",
+        super::charts::CHART => "chart",
         601 => "trinket_01",
         602 => "trinket_02",
         603 => "trinket_03",
@@ -866,16 +929,16 @@ pub fn def_for_part(slot: Slot, variant: u16) -> Option<&'static ItemDef> {
         .find(|d| d.visual == Some((slot, variant)))
 }
 
-/// Weapon looks that ranged gear shows (33-47: three families, tiers I to V; 54-56: tier VI, the
-/// skins came between). Unlike melee's (every tier shows the look of its family), each tier has
+/// Weapon looks that ranged gear shows (33-47: three families, tiers I to V; 54-56: tier VI, 95-97:
+/// tier VII; other looks came between). Unlike melee's (every tier shows the look of its family), each tier has
 /// its own.
 pub fn ranged_gear_looks() -> impl Iterator<Item = u16> {
-    (33..=47).chain(54..=56)
+    (33..=47).chain(54..=56).chain(95..=97)
 }
 
-/// Weapon looks that focuses show (57-74: three families, tiers I to VI).
+/// Weapon looks that focuses show (57-74: three families, tiers I to VI; 98-100: tier VII).
 pub fn magic_gear_looks() -> impl Iterator<Item = u16> {
-    57..=74
+    (57..=74).chain(98..=100)
 }
 
 /// Whether some gear shows this look (so it can be owned as a gear look).
@@ -973,6 +1036,9 @@ pub struct Item {
     /// Forge upgrades applied (+1..+N); each one also raised `ilvl` by one.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub upgrades: u8,
+    /// What a treasure chart shows (docs/CHARTS.md).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chart: Option<Box<super::charts::Chart>>,
 }
 
 fn is_zero(v: &u8) -> bool {
@@ -990,6 +1056,7 @@ impl Item {
             affixes: Vec::new(),
             count: count.max(1),
             upgrades: 0,
+            chart: None,
         }
     }
 
@@ -1008,6 +1075,7 @@ impl Item {
             && self.rarity == other.rarity
             && self.affixes == other.affixes
             && self.upgrades == other.upgrades
+            && self.chart == other.chart
     }
 
     pub fn level_req(&self) -> u16 {
@@ -1047,6 +1115,9 @@ impl Item {
     }
 
     pub fn display_name(&self) -> String {
+        if let Some(c) = &self.chart {
+            return c.name();
+        }
         let name = self.def().map_or("Unknown Item", |d| d.name);
         // Crafted consumables made with a perfect focus hit (or a lucky tree) are "Fine".
         if self.rarity > Rarity::Common
@@ -1122,6 +1193,7 @@ impl Item {
             ItemKind::Relic(_) => "REL",
             ItemKind::Lorestone(_) => "LORE",
             ItemKind::Unlock(_) => "MOV",
+            ItemKind::Chart => "MAP",
         }
     }
 }
@@ -1331,6 +1403,17 @@ pub fn tooltip_with(
         }
         ItemKind::Unlock(_) => {
             out.push(("Movement unlock - use to learn".to_owned(), Tone::Dim));
+            out.push((def.blurb.to_owned(), Tone::Normal));
+        }
+        ItemKind::Chart => {
+            let what = match &item.chart {
+                Some(_) => "Treasure chart - use to unfold it".to_owned(),
+                None => format!(
+                    "{} of these make a whole chart - use to piece one together",
+                    super::charts::SCRAPS
+                ),
+            };
+            out.push((what, Tone::Dim));
             out.push((def.blurb.to_owned(), Tone::Normal));
         }
     }

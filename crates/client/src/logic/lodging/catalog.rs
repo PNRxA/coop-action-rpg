@@ -110,6 +110,8 @@ pub enum Source {
     Deed { deed: String },
     /// Old Fathom gives it back (the id of a `logic::giant::Gift`).
     Giant { gift: String },
+    /// In one of Halfpace's caches (its id in `logic/charts/gifts.rs`).
+    Chart { gift: String },
     /// Hob Tallow gives it (the id of a `logic::haul::Gift`).
     Haul { gift: String },
 }
@@ -137,6 +139,7 @@ impl Source {
                 Instrument::from_key(instrument).map_or("instrument", |i| i.name())
             ),
             Source::Giant { .. } => "Old Fathom gives it back".into(),
+            Source::Chart { .. } => "Treasure charts, now and then in a cache".into(),
             Source::Haul { .. } => "Hob Tallow, for a journey along the Dead Mile".into(),
             Source::Deed { deed } => {
                 let of = crate::logic::deeds::read_marker(&format!("deed/{deed}"));
@@ -156,6 +159,7 @@ pub fn boss_name(key: &str) -> &str {
         "soughmother" => "Soughmother",
         "falselight" => "Falselight",
         "counterpoise" => "Counterpoise",
+        "caretaker" => "Caretaker",
         other => other,
     }
 }
@@ -369,6 +373,7 @@ mod tests {
                 Source::Instrument { .. } => "instrument",
                 Source::Deed { .. } => "deed",
                 Source::Giant { .. } => "giant",
+                Source::Chart { .. } => "chart",
                 Source::Haul { .. } => "haul",
             };
             *count.entry(k).or_default() += 1;
@@ -395,16 +400,7 @@ mod tests {
                     f.key
                 ),
                 Source::Boss { boss } => {
-                    assert!(
-                        [
-                            "colossus",
-                            "kilnwraith",
-                            "soughmother",
-                            "falselight",
-                            "counterpoise"
-                        ]
-                        .contains(&boss.as_str())
-                    )
+                    assert!(crate::logic::balance::ARENAS.iter().any(|(k, _)| k == boss))
                 }
                 Source::Event { event } => {
                     assert!(["vigil", "hunt", "glowfall"].contains(&event.as_str()))
@@ -412,6 +408,7 @@ mod tests {
                 Source::Sounding { depth } => {
                     assert!(crate::logic::sounding::MILESTONES.contains(depth))
                 }
+                Source::Chart { gift } => assert_eq!(gift, &f.key),
                 Source::Haul { gift } => {
                     let g = crate::logic::haul::Gift::from_id(gift);
                     assert_eq!(g.and_then(|g| g.furnishing()), Some(f.key.as_str()))

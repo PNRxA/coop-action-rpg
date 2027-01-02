@@ -1,9 +1,9 @@
-//! What the Plumbless kinds are tried out on. (The game's `logic/foes_dodged.rs` has a player on it too,
+//! What the Plumbless kinds and those of the Eaves are tried out on. (The game's `logic/foes_dodged.rs` has a player on it too,
 //! moved by the real controller: this file is a module of both, so it takes its names from its parent.)
 
 use super::{
-    AttackId, BrainEvent, EnemyBrain, Footing, Mode, Projectile, Rect, Sense, Step, V2, catalog,
-    projectile_def, projectile_id,
+    AttackId, BrainEvent, Daylight, EnemyBrain, Footing, Mode, Projectile, Rect, Sense, Step, V2,
+    catalog, projectile_def, projectile_id,
 };
 
 pub const DT: f32 = 1.0 / 60.0;
@@ -30,6 +30,9 @@ pub struct World {
     pub partner: Option<V2>,
     pub players: u32,
     pub shots: Vec<Projectile>,
+    /// The shared clock, and the zone's lamps (none unless a test puts some there).
+    pub clock: f64,
+    pub day: Option<Daylight>,
 }
 
 impl World {
@@ -48,6 +51,9 @@ impl World {
             partner: None,
             players: 1,
             shots: Vec::new(),
+            // (`testing::TODAY`: this file is also part of the game's tests.)
+            clock: 1_800_000_000.5,
+            day: None,
         }
     }
 
@@ -73,6 +79,7 @@ impl World {
     }
 
     pub fn step(&mut self, b: &mut EnemyBrain, targets: &[V2]) -> Vec<BrainEvent> {
+        self.clock += f64::from(DT);
         let half = b.size().x / 2.0;
         let ahead = self.pos + V2::new(f32::from(b.facing) * (half + 3.0), 0.0);
         let d = {
@@ -85,6 +92,8 @@ impl World {
             s.players = self.players;
             s.allies = &self.allies;
             s.partner = self.partner;
+            s.light = self.day.as_ref();
+            (s.clock, s.time) = (self.clock, self.clock);
             s.footing = b.def.needs_footing().then_some(f);
             b.tick(&s)
         };
@@ -116,6 +125,23 @@ impl World {
             self.wall = 1;
         }
         let ev = std::mem::take(&mut b.events);
+        if let Some(d) = &mut self.day {
+            d.tick(DT, self.clock, |l| targets.iter().any(|t| l.wakes(*t)));
+            for e in &ev {
+                let on = |i: &u8| usize::from(*i);
+                match e {
+                    BrainEvent::CapLamp { lamp, secs, blows } => {
+                        d.lamps_mut()[on(lamp)].put_cap(*secs, *blows);
+                    }
+                    BrainEvent::UncapLamp { lamp } => {
+                        if let Some(l) = d.lamps_mut().get_mut(on(lamp)) {
+                            l.take_cap();
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
         for e in &ev {
             if let BrainEvent::Fire {
                 kind,

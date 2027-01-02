@@ -243,10 +243,11 @@ Bow and arbalest use them (front hand holds the weapon, back hand draws). The sl
 Weapon looks: variants 33-56 of the `weapon` layer, class = `[bow, arbalest, sling][(v - 33) % 3]`;
 33-35 plain (tier I), 36-38 Tempered (II), 39-41 Cinderforged (III), 42-44 Galeborn (IV), 45-47
 Tidewrought (V), 48-50 Mossbound, 51-53 Geode (cosmetic skins),
-54-56 Starhung (VI).
+54-56 Starhung (VI). 95-97 are Daybright (VII): from 95 on six looks go by a list
+(`cosmetic_catalog::DAYBRIGHT_LOOKS`: bow, arbalest, sling, wisplamp, spindle, censer).
 
 Items: 131-133 tier I (Withy Bow, Millwright's Arbalest, Drover's Sling), 134-136 training weapons (one of them free from Wick),
-1451-1453 Tempered, 1454-1456 Cinderforged, 1457-1459 Galeborn, 1460-1462 Tidewrought, 1463-1465 Starhung (order bow,
+1451-1453 Tempered, 1454-1456 Cinderforged, 1457-1459 Galeborn, 1460-1462 Tidewrought, 1463-1465 Starhung, 1489-1491 Daybright (order bow,
 arbalest, sling).
 
 ## Effect sheets

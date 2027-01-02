@@ -552,7 +552,7 @@ impl Game {
                 v.lantern = sprite_at("trial_lantern", "lit", item, 3);
                 v.altar = sprite_at("trial_altar", "idle", s.trials.altar, 0);
             }
-            TrialKind::Plates => {
+            TrialKind::Plates | TrialKind::Light => {
                 for p in &s.trials.plates {
                     let mut node = Node2D::new_alloc();
                     node.set_position(gv(p.pos));
@@ -1077,7 +1077,7 @@ impl Game {
                 _ => {}
             }
             let mut feet = Vec::new();
-            if run.kind == TrialKind::Plates {
+            if run.kind.has_locks() {
                 let me = s.player.bind();
                 feet.extend(me.alive().then(|| me.feet()));
                 feet.extend(s.remotes.values().filter_map(|r| {
@@ -1358,7 +1358,7 @@ impl Game {
         let feet = s.player.bind().feet();
         let kin = crate::logic::skills::xp::ids::KINSHIP;
         match run.kind {
-            TrialKind::Plates => {
+            TrialKind::Plates | TrialKind::Light => {
                 for v in s.trials.my_plates.values_mut() {
                     *v += dt;
                 }
@@ -1754,7 +1754,7 @@ impl Game {
                             format!("{who}. Flame {}%", run.flame),
                         )
                     }
-                    TrialKind::Plates => {
+                    TrialKind::Plates | TrialKind::Light => {
                         let locks = s.trials.plates.iter().map(|p| p.lock).max().unwrap_or(1);
                         let open = (1..=locks).filter(|l| run.open & (1 << l) != 0).count();
                         let next = (1..=locks)
@@ -2116,7 +2116,7 @@ impl Game {
                     }
                 }
             }
-            TrialKind::Plates => {
+            TrialKind::Plates | TrialKind::Light => {
                 let locks = s.trials.plates.iter().map(|p| p.lock).max().unwrap_or(1);
                 let Some(next) = (1..=locks).find(|l| run.open & (1 << l) == 0) else {
                     return;

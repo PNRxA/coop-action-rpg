@@ -178,6 +178,12 @@ pub struct ConsumableDef {
     pub power: i32,
     #[serde(default)]
     pub radius: f32,
+    /// Bombs: pins that fly out of the burst (`buffs::pins_fly`), and what each does (percent of
+    /// Attack).
+    #[serde(default)]
+    pub pins: u32,
+    #[serde(default)]
+    pub pin_power: i32,
     /// Notes: the recipe id they teach.
     #[serde(default)]
     pub recipe: String,
@@ -384,8 +390,8 @@ pub struct ProfCatalog {
     defs: Vec<ItemDef>,
 }
 
-/// Highest node tier (9: the Plumbless).
-pub const MAX_TIER: u8 = 9;
+/// Highest node tier (10: the Eaves).
+pub const MAX_TIER: u8 = 10;
 
 fn leak(s: &str) -> &'static str {
     Box::leak(s.to_owned().into_boxed_str())
@@ -733,6 +739,12 @@ pub fn consumable_tooltip(id: DefId, fine: bool) -> Vec<(String, crate::logic::i
                 format!("{}% Attack + {} in an area", c.power, c.status),
                 Tone::Good,
             ));
+            if c.pins > 0 {
+                out.push((
+                    format!("{} pins, {}% Attack each", c.pins, c.pin_power),
+                    Tone::Good,
+                ));
+            }
         }
         _ => {}
     }
@@ -754,14 +766,14 @@ mod tests {
             assert_eq!(c.nodes_of(skill)[0].level, 1, "{skill}: a level-1 node");
         }
         assert!(c.station("campfire").is_some() && c.station("kitchen").is_some());
-        // Every crafted weapon class has tiers II to VI (tempered .. starhung).
+        // Every crafted weapon class has tiers II to VII (tempered .. daybright).
         for cls in WeaponClass::ALL {
             let n = c
                 .gear
                 .iter()
                 .filter(|g| g.class.as_deref() == Some(class_key(cls)))
                 .count();
-            assert_eq!(n, 5, "{cls:?}");
+            assert_eq!(n, 6, "{cls:?}");
         }
         assert!(prof_item_def(1001).is_some() && prof_item_def(955).is_none());
     }

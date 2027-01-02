@@ -50,8 +50,8 @@ impl Clip {
     }
 }
 
-/// An ambusher starts folding back up (its last `recover` frame) this long before it is done.
-const NECK_FOLD: f32 = 0.33;
+/// An ambusher starts folding back up (`fold`) this long before it is done.
+pub(super) const NECK_FOLD: f32 = 0.45;
 
 /// Row and clip of a wind-up. `None`: this kind has none.
 pub fn windup(def: &'static EnemyDef, attack: AttackId, phase: u8) -> Option<(&'static str, Clip)> {
@@ -68,8 +68,8 @@ pub fn windup(def: &'static EnemyDef, attack: AttackId, phase: u8) -> Option<(&'
         Archetype::Burrower => ("rumble", Clip::Row),
         Archetype::Grappler if attack == A::Hook => ("windup", Clip::Row),
         Archetype::Grappler => ("snap_windup", Clip::Row),
-        Archetype::Summoner if attack == A::Hush => ("hush", Clip::Hold(0)),
-        Archetype::Summoner => ("play", Clip::Row),
+        Archetype::Summoner if attack == A::Hush => ("hush_windup", Clip::Row),
+        Archetype::Summoner => ("play_windup", Clip::Row),
         Archetype::Champion => (super::champion::windup_row(def, attack), Clip::Row),
         Archetype::Rare => ("act", Clip::Row),
         Archetype::Boss => match def.ai.boss.style.as_str() {
@@ -81,6 +81,7 @@ pub fn windup(def: &'static EnemyDef, attack: AttackId, phase: u8) -> Option<(&'
             "sough" => (super::sough::windup_row(attack, phase), Clip::Row),
             "beacon" => (super::beacon::windup_row(attack, phase), Clip::Row),
             "scales" => (super::scales::windup_row(attack, phase), Clip::Row),
+            "keeper" => (super::keeper::windup_row(attack, phase), Clip::Row),
             // Fists overhead.
             _ if attack == A::Slam => ("slam", Clip::UpTo(1)),
             // The core blazes, no orb yet (summons and shards are cast from it too).
@@ -89,18 +90,28 @@ pub fn windup(def: &'static EnemyDef, attack: AttackId, phase: u8) -> Option<(&'
         // Shell drawn in, bell swollen: rows named after what the body does.
         Archetype::Roller => ("tuck", Clip::Row),
         Archetype::Pulser => ("charge", Clip::Row),
-        Archetype::Jetter if attack == A::Jet => ("jet", Clip::Row),
+        Archetype::Jetter if attack == A::Jet => ("jet_windup", Clip::Row),
         Archetype::Jetter => ("aim", Clip::Row),
         Archetype::Duelist => match attack {
             A::Overhead => ("over_windup", Clip::Row),
             A::Throw => ("throw_windup", Clip::Row),
             _ => ("sweep_windup", Clip::Row),
         },
-        Archetype::Mender if attack == A::Puff => ("puff", Clip::Hold(0)),
+        Archetype::Mender if attack == A::Puff => ("puff_windup", Clip::Row),
         Archetype::Mender => ("chant", Clip::Row),
         // Folds shut into a slit of light.
         Archetype::Blinker if attack == A::Step => ("fade", Clip::Row),
         Archetype::Blinker if attack == A::Throw => ("throw_windup", Clip::Row),
+        Archetype::Douser if attack == A::Cap => ("cap_windup", Clip::Row),
+        Archetype::Bristler if attack == A::Pins => ("swell", Clip::Row),
+        // Arms up: held until the beat.
+        Archetype::Chimer if attack == A::Strike => ("raise", Clip::Row),
+        Archetype::Chimer => ("shove_windup", Clip::Row),
+        Archetype::Drifter
+        | Archetype::Douser
+        | Archetype::Shroud
+        | Archetype::Rebounder
+        | Archetype::Bristler => ("windup", Clip::Row),
         Archetype::Blinker
         | Archetype::Leaper
         | Archetype::Sniper
@@ -129,12 +140,28 @@ pub fn pre_impact(b: &EnemyBrain) -> bool {
         (Archetype::Turret, _) | (Archetype::Blinker, AttackId::Throw) => {
             b.t > ai.attack_time - ai.fire_at
         }
+        // The sheet is falling; the cone is in the air.
+        (Archetype::Shroud, _) => !super::shroud::strikes(b),
+        (Archetype::Douser, AttackId::Snuff) => b.k == 0,
         (Archetype::Boss, AttackId::Slam) => b.t > ai.boss.slam_time - ai.boss.slam_impact_at,
         (Archetype::Boss, AttackId::Perch) => b.cd > 0.0,
-        (Archetype::Boss, AttackId::Swing) => b.t > ai.boss.swing_time - ai.boss.swing_from,
-        (Archetype::Boss, AttackId::Pan) => b.t > ai.boss.pan_time - ai.boss.pan_impact,
+        (Archetype::Boss, AttackId::Swing | AttackId::Broom) => {
+            b.t > ai.boss.swing_time - ai.boss.swing_from
+        }
+        (Archetype::Boss, AttackId::Pan | AttackId::Beat) => {
+            b.t > ai.boss.pan_time - ai.boss.pan_impact
+        }
+        (Archetype::Boss, AttackId::Cover) => b.t > ai.boss.cover_time - ai.boss.cover_fall,
         _ => afterlit::before_blow(b),
     }
+}
+
+/// Those that take their time to turn: on their way to somebody, their clock says how far they have got.
+pub(super) fn braces(def: &EnemyDef) -> bool {
+    matches!(
+        def.archetype,
+        Archetype::Guard | Archetype::Warden | Archetype::Bearer
+    )
 }
 
 /// The clip of the row [`EnemyBrain::sprite_anim`] names, for the current state.
@@ -149,19 +176,18 @@ pub fn clip(b: &EnemyBrain) -> Clip {
         Mode::Windup => windup(b.def, b.n, b.phase).map_or(Clip::Row, |(_, c)| c),
         Mode::Attack => match (b.def.archetype, b.n) {
             // (Off like a shot, and then it only trembles.)
-            (Archetype::Flyer | Archetype::Swarm, _) => Clip::Into(1),
+            (Archetype::Flyer | Archetype::Swarm | Archetype::Skimmer, _) => Clip::Into(1),
             // (Two frames to be off in, then the gallop.)
-            (Archetype::Brute, _) => Clip::Into(2),
+            (Archetype::Brute | Archetype::Roller, _) => Clip::Into(2),
+            (Archetype::Jetter, AttackId::Jet) => Clip::Into(1),
             (Archetype::Champion, _) => super::champion::clip(b),
-            // (Its call goes on from the pose its wind-up ended in.)
-            (Archetype::Rare, _) => Clip::Hold(2),
-            (Archetype::Summoner, AttackId::Hush) | (Archetype::Mender, AttackId::Puff) => {
-                Clip::From(1)
-            }
+            // Up, then down until it lands.
+            (Archetype::Douser, AttackId::Snuff) if b.k == 0 => Clip::UpTo(1),
+            (Archetype::Douser, AttackId::Snuff) => Clip::Hold(2),
             (Archetype::Boss, n)
                 if !matches!(
                     b.def.ai.boss.style.as_str(),
-                    "wraith" | "sough" | "beacon" | "scales"
+                    "wraith" | "sough" | "beacon" | "scales" | "keeper"
                 ) =>
             {
                 match n {
@@ -176,11 +202,25 @@ pub fn clip(b: &EnemyBrain) -> Clip {
             }
             _ => Clip::Row,
         },
+        // It slaps down, and then it heaves.
+        Mode::Recover if matches!(b.def.archetype, Archetype::Burrower | Archetype::Sniper) => {
+            Clip::Into(2)
+        }
+        // As far round as it is, and not a moment further.
+        Mode::Chase if braces(b.def) && b.t > 0.0 => {
+            Clip::Hold((b.t / b.def.ai.turn_time.max(0.01) * 5.0) as u32)
+        }
         // Into the wall, and then it stands there seeing stars.
-        Mode::Stunned if b.def.archetype == Archetype::Brute => Clip::Into(3),
-        // Stretched out over the floor: the neck stays down through the whole opening.
-        Mode::Recover if b.def.archetype == Archetype::Ambusher && b.t > NECK_FOLD => Clip::UpTo(1),
-        Mode::Recover if b.def.archetype == Archetype::Ambusher => Clip::Hold(2),
+        Mode::Stunned if matches!(b.def.archetype, Archetype::Brute | Archetype::Roller) => {
+            Clip::Into(3)
+        }
+        // One pull of the bell for every stroke it swims.
+        Mode::Chase if b.def.archetype == Archetype::Pulser => {
+            let far = 1.0 - b.t / b.def.ai.stroke_time.max(0.01);
+            Clip::Hold((far.clamp(0.0, 1.0) * 8.0).min(7.0) as u32)
+        }
+        // Stretched out over the floor: the neck stays down through the whole opening, and heaves.
+        Mode::Recover if b.def.archetype == Archetype::Ambusher && b.t > NECK_FOLD => Clip::Into(3),
         _ => Clip::Row,
     }
 }
@@ -237,9 +277,27 @@ mod tests {
         }
     }
 
-    const RESTING: [&str; 17] = [
-        "drift", "swim", "disguise", "idle_2", "idle_3", "walk_2", "walk_3", "idle", "walk", "run",
-        "hover", "glide", "glide_2", "glide_3", "fly", "cling", "crawl",
+    const RESTING: [&str; 20] = [
+        "hidden",
+        "idle_thick",
+        "walk_thick",
+        "drift",
+        "swim",
+        "disguise",
+        "idle_2",
+        "idle_3",
+        "walk_2",
+        "walk_3",
+        "idle",
+        "walk",
+        "run",
+        "hover",
+        "glide",
+        "glide_2",
+        "glide_3",
+        "fly",
+        "cling",
+        "crawl",
     ];
 
     /// Every kind and attack: the wind-up shows a drawn anticipation row that exists, holds its
@@ -249,7 +307,7 @@ mod tests {
     fn every_windup_holds_a_drawn_pose() {
         let sheets = sheets();
         let kinds = &catalog().kinds;
-        assert_eq!(kinds.len(), 90);
+        assert_eq!(kinds.len(), 105);
         for k in kinds {
             let def = enemy_def(k.id);
             let sheet = &sheets[&def.sprite];
@@ -263,7 +321,7 @@ mod tests {
                 for phase in phases {
                     // (An attack only the later phases know has no row for the earlier ones.)
                     let known = def.ai.boss.patterns.get(usize::from(phase).wrapping_sub(1));
-                    if matches!(def.ai.boss.style.as_str(), "beacon" | "scales")
+                    if matches!(def.ai.boss.style.as_str(), "beacon" | "scales" | "keeper")
                         && !known
                             .is_some_and(|p| p.iter().any(|a| a.trim_end_matches('+') == n.name()))
                     {

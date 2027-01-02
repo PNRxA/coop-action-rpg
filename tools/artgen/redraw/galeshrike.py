@@ -1,9 +1,14 @@
-"""Galeshrike (48x48): a stocky wind raptor with a bone mask, storm-blue plumage, heavy talons and
+"""Galeshrike (64x56): a stocky wind raptor with a bone mask, storm-blue plumage, heavy talons and
 two rose prayer ribbons tied to its tail.
 
 A pose is a body centre and tilt, a head (offset, angle, eye, beak), a wing phase, two feet and the
 ribbons' course. A wing phase is an arm (elbow, wrist) and hand-placed feather tips, leading
 primary first; the far wing is the same phase mirrored, smaller and dark.
+
+How it moves: with the least it can. It hangs on the wind and lets that do the work, and only the head is busy; then
+it does everything at once, and pays for it. The ribbons tell where it has been.
+
+Poses are written in the pixels of a 48x48 cell with the feet on row 27; the sheet's has 8 px more on either side, 6 above.
 """
 from __future__ import annotations
 
@@ -12,8 +17,10 @@ import math
 import artkit as K
 import raster as R
 from redraw import gale_kit as G
+from redraw.foe_kit import mirrored, mix, streaks
 
-CELL = 48
+WIDE, TALL = 64, 56
+OX, OY = 8, 6
 FLOOR = 27          # first row below the feet
 Z, PIVOT = 0.86, (23.5, 21.0)
 P, B, C = G.PLUME, K.BONE, G.ROSE
@@ -42,10 +49,10 @@ class Canvas(K.Spr):
     stay in cell pixels (eyes keep their size)."""
 
     def __init__(self):
-        super().__init__(CELL)
+        super().__init__(WIDE, TALL)
 
     def at(self, x, y):
-        return PIVOT[0] + (x - PIVOT[0]) * Z, PIVOT[1] + (y - PIVOT[1]) * Z
+        return OX + PIVOT[0] + (x - PIVOT[0]) * Z, OY + PIVOT[1] + (y - PIVOT[1]) * Z
 
     def blob(self, pts, closed=True):
         return super().blob([self.at(*q) for q in pts], closed)
@@ -119,7 +126,7 @@ def foot(s, hip, at, deg=0.0, near=True, open_=1.0, size=0.8):
     p = At(*at, deg, size, size)
     k = open_
     shank = s.limb([lerp(hip, at, 0.55), at], 1.0)
-    claws = R.empty(CELL, CELL)
+    claws = R.empty(WIDE, TALL)
     for a, b, c in (((2.6, -2.8 * k), (5.2, -2.6 * k), (6.6, -0.4 * k)), ((3.4, 0.2), (5.6, 1.4), (6.0, 3.8)),
                     ((1.0, 2.4 * k), (2.6, 4.4 * k), (1.6, 6.4 * k))):
         shank |= s.limb(p((0, 0), a), 1.0, 0.8)
@@ -157,8 +164,8 @@ def band(s, p, stretch=1.0):
     s.put(m & s.poly(p((-20, 0.8), (0, 0.8), (0, 9), (-20, 9))), C[2])
 
 
-def head(s, at, deg, eye="open", beak=0.0):
-    """Dark hood with a swept crest and the bone mask: brow, one eye, hooked beak."""
+def head(s, at, deg, eye="open", beak=0.0, bare=False):
+    """Dark hood with a swept crest and the bone mask: brow, one eye, hooked beak. bare: the mask is off."""
     p = At(*at, deg)
     crest = (s.poly(p((-1, -4.6), (-6.0, -7.4), (-10.0, -7.2), (-6.4, -4.2), (-3, -1)))
              | s.poly(p((-2, -3.0), (-7.0, -3.8), (-10.4, -2.4), (-6.4, -0.8), (-2, 1))))
@@ -168,6 +175,13 @@ def head(s, at, deg, eye="open", beak=0.0):
     G.add(s, hood, P[0])
     s.put(hood, P[2])
     s.put(hood & s.poly(p((-7, -8), (2, -8), (-1, -2.6), (-7, -1.6))), P[3])
+    if bare:                # a small plain bird under it
+        q = s.poly(p((3.0, -1.6), (7.4, 0.8), (3.4, 2.4)))
+        G.add(s, q, K.INK)
+        s.put(q, G.ROPE[3])
+        x, y = (int(math.floor(v + 0.5)) for v in s.at(*p.one(1.6, -1.0)))
+        s.put(s.px((x - 1, y), (x, y + 1), (x + 1, y)), K.INK)
+        return
     if beak:
         q = At(*p.one(2.6, 2.4), deg + beak)
         low = s.poly(q((-1.0, -0.6), (4.6, -0.6), (6.2, 0.6), (3.0, 2.2), (-1.0, 2.2)))
@@ -175,6 +189,10 @@ def head(s, at, deg, eye="open", beak=0.0):
         s.put(low, B[1])
         gape = s.poly([p.one(2.0, 1.6), p.one(7.4, 1.6), q.one(5.0, -0.6), q.one(0.0, -0.4)])
         s.put(gape, K.CRIMSON[1])
+    mask(s, p, eye)
+
+
+def mask(s, p, eye):
     m = s.poly(p((-2.2, -4.0), (0.6, -5.8), (4.2, -5.0), (6.0, -2.6), (8.8, -1.8), (10.6, 0.4), (10.8, 4.2), (9.2, 4.4),
                  (8.2, 2.4), (4.6, 2.6), (2.2, 4.6), (-0.8, 3.6), (-2.6, 0.0)))
     G.add(s, m, K.INK)
@@ -208,7 +226,7 @@ def tail_ribbons(s, p, pose, stretch=1.0):
 
 
 def shrike(phase, at=(23.0, 20.0), deg=0.0, hd=(7.6, -3.2), hdeg=0.0, eye="open", beak=0.0, feet=None, ribbons=None,
-           wdeg=0.0, fdeg=0.0, stretch=1.0, far=None, root=(1.4, -3.6)):
+           wdeg=0.0, fdeg=0.0, stretch=1.0, far=None, root=(1.4, -3.6), lines=()):
     s = Canvas()
     p = At(*at, deg)
     tail_ribbons(s, p, ribbons or TRAIL[0], stretch)
@@ -221,6 +239,8 @@ def shrike(phase, at=(23.0, 20.0), deg=0.0, hd=(7.6, -3.2), hdeg=0.0, eye="open"
     foot(s, p.one(1.0, 3.6), p.one(*near[0]), deg + near[1], True, near[2])
     head(s, p.one(*hd), hdeg, eye, beak)
     wing(s, At(*p.one(*root), wdeg, 0.94, 0.94), phase, True)
+    if lines:
+        streaks(s, *[(*s.at(x0, y0), *s.at(x1, y1), c) for x0, y0, x1, y1, c in lines])
     return s
 
 
@@ -252,70 +272,119 @@ def feather(s, at, deg, near=True):
 
 def clip(s):
     """Nothing below the feet row: the wreck lies on the floor. Row FLOOR carries the outline."""
-    s.rgba[FLOOR + 1:] = 0
-    s.put(s.alpha & s.rect(0, FLOOR, CELL, FLOOR), K.INK)
+    s.rgba[FLOOR + OY + 1:] = 0
+    s.put(s.alpha & s.rect(0, FLOOR + OY, WIDE, FLOOR + OY), K.INK)
     return s
 
 
 def glide():
+    """One beat, and then it lies on the air for as long as the air will have it."""
     row = []
-    for i, (ph, dy, tilt) in enumerate(((FLAT, 0.0, 0), (RISE, 0.6, 2), (UP, 0.8, 3), (FALL, 0.4, 0), (DOWN, -0.8, -3),
-                                        (FOLD, -0.6, -1))):
-        row.append(shrike(ph, at=(23.0, 20.0 + dy), deg=tilt, hd=(7.6, -3.2 - dy * 0.6), ribbons=TRAIL[i]))
+    beat = ((FLAT, 0.0, 0), (mix(FLAT, RISE, 0.2), 0.3, 1), (mix(FLAT, RISE, 0.5), 0.6, 2), (RISE, 0.8, 3), (UP, 0.9, 4), (mix(UP, FALL, 0.6), 0.6, 1), (FALL, 0.0, -1),
+            (mix(FALL, DOWN, 0.6), -0.6, -3), (DOWN, -1.0, -4), (mix(DOWN, FOLD, 0.6), -0.9, -2), (FOLD, -0.6, -1), (mix(FOLD, FLAT, 0.6), -0.3, 0))
+    for i, (ph, dy, tilt) in enumerate(beat):
+        row.append(shrike(ph, at=(23.0, 20.0 + dy), deg=tilt, hd=(7.6, -3.2 - dy * 0.6), hdeg=-tilt * 0.6, ribbons=course(i, 12)))
     return row
 
 
+def glide_look():
+    """The wind has it; it looks down for something small, one side of its head and then the other, and says so."""
+    row = []
+    looks = ((0, 0, 0, "open"), (14, 0.6, 0, "open"), (30, 1.4, 0, "open"), (34, 1.8, 0, "open"), (30, 1.6, 0, "tired"), (8, 0.2, 0, "open"), (-12, -0.8, 0, "open"), (-20, -1.4, 22, "hot"),
+             (-22, -1.6, 30, "hot"), (-10, -0.6, 10, "open"), (0, 0, 0, "open"))
+    for i, (hd, dy, beak, e) in enumerate(looks):
+        sway = K.wave(i, 11, 0.0, 1.0)
+        row.append(shrike(mix(FLAT, RISE if sway > 0 else FALL, abs(sway) * 0.3), at=(23.0, 20.0 + 0.5 * sway), deg=2 * sway, hd=(7.6 - 0.02 * abs(hd), -3.2 + dy), hdeg=hd, eye=e,
+                          beak=beak, wdeg=-2 * sway, ribbons=course(i, 11)))
+    return row
+
+
+def turns():
+    """It stands on one wing and is round."""
+    return [mirrored(shrike(mix(FLAT, UP, 0.5), at=(23.6, 20.4), deg=-10, hd=(6.8, -4.0), hdeg=-12, fdeg=10, ribbons=course(1, drop=(5.0, 9.4), reach=(7.0, 5.0))), 32),
+            mirrored(shrike(UP, at=(23.6, 20.8), deg=-16, hd=(4.4, -5.0), hdeg=-8, stretch=0.62, far=FLAT, fdeg=-14, root=(0.2, -3.4),
+                            ribbons=course(2, drop=(8.0, 11.0), reach=(3.0, 1.4))), 32),
+            shrike(mix(UP, FALL, 0.4), at=(23.4, 20.4), deg=-12, hd=(5.0, -4.6), hdeg=6, stretch=0.66, far=FLAT, fdeg=-10, root=(0.4, -3.4), ribbons=course(3, drop=(8.0, 11.0), reach=(-2.0, -3.4))),
+            shrike(DOWN, at=(22.8, 19.0), deg=-5, hd=(7.8, -2.6), hdeg=4, ribbons=course(4, drop=(4.0, 9.0), reach=(6.0, 6.4)))]
+
+
+def notices():
+    return [shrike(mix(FLAT, DOWN, 0.4), at=(23.0, 20.6), deg=4, hd=(7.0, -1.6), hdeg=16, ribbons=course(0)),
+            shrike(mix(UP, BACK, 0.5), at=(22.4, 18.4), deg=-14, hd=(7.0, -5.6), hdeg=-12, eye="hot", beak=30, far=UP, ribbons=course(1, drop=(6.0, 10.0), reach=(7.0, 4.6)),
+                   feet=(((1.0, 7.4), 90, 0.9), ((5.0, 7.4), 90, 0.9))),
+            shrike(UP, at=(22.6, 18.8), deg=-10, hd=(7.2, -5.0), hdeg=-6, eye="hot", beak=24, ribbons=course(2, drop=(6.0, 10.0), reach=(7.0, 4.6)),
+                   feet=(((0.0, 7.0), 110, 0.7), ((4.0, 7.0), 110, 0.7))),
+            shrike(FALL, at=(23.0, 19.6), deg=-2, hd=(7.8, -3.0), hdeg=8, ribbons=course(3))]
+
+
+REAR = dict(at=(24.4, 24.4), deg=-26, hd=(8.4, -4.0), hdeg=6, eye="hot", far=UP, fdeg=-14, feet=(((5.0, 9.6), 34, 1.1), ((9.4, 8.6), 28, 1.1)))
+
+
 def windups():
-    a = shrike(DOWN, at=(23.4, 19.6), deg=-6, ribbons=TRAIL[4], feet=(((3.0, 8.0), 60, 0.6), ((7.0, 7.6), 60, 0.6)))
-    b = shrike(UP, at=(24.0, 21.0), deg=-16, hdeg=4, ribbons=course(1, drop=(6.0, 9.4), reach=(8.0, 4.4)),
-               feet=(((5.6, 7.4), 30, 0.8), ((9.4, 5.6), 30, 0.8)))
-    c = shrike(BACK, at=(24.4, 24.4), deg=-26, hd=(8.4, -4.0), hdeg=6, eye="hot", far=UP, fdeg=-14,
-               ribbons=course(2, drop=(6.0, 9.0), reach=(7.4, 4.0), amp=2.0),
-               feet=(((5.0, 9.6), 34, 1.1), ((9.4, 8.6), 28, 1.1)))
-    return [a, b, c]
+    """It stands on its tail in the air, all wing and claw; the last thing to open is the claws."""
+    low = lambda i, a=2.0: course(i, 6, drop=(6.0, 9.0), reach=(7.4, 4.0), amp=a)  # noqa: E731
+    a = shrike(mix(FLAT, DOWN, 0.5), at=(23.2, 20.0), deg=-3, ribbons=course(0), feet=(((0.0, 6.8), 110, 0.4), ((4.6, 6.6), 110, 0.4)))
+    b = shrike(DOWN, at=(23.4, 19.6), deg=-6, ribbons=low(0), feet=(((3.0, 8.0), 60, 0.6), ((7.0, 7.6), 60, 0.6)))
+    c = shrike(RISE, at=(23.8, 20.4), deg=-11, hdeg=2, ribbons=low(1), feet=(((4.6, 7.8), 44, 0.7), ((8.4, 6.6), 44, 0.7)))
+    d = shrike(UP, at=(24.0, 21.0), deg=-16, hdeg=4, eye="hot", ribbons=low(2), feet=(((5.6, 7.4), 30, 0.8), ((9.4, 5.6), 30, 0.8)))
+    e = shrike(BACK, ribbons=low(3), **REAR)
+    f = shrike(BACK, ribbons=low(4, 2.4), **dict(REAR, at=(23.6, 25.0), deg=-30, wdeg=-6, hdeg=10, beak=16, feet=(((6.0, 9.8), 30, 1.4), ((10.4, 8.6), 24, 1.4))))
+    return [a, b, c, d, e, f]
 
 
 def rakes():
-    out = []
-    for i in (0, 1):
-        out.append(shrike(DART, at=(22.0, 20.0), deg=3, hd=(9.4, -3.8), hdeg=8, eye="hot", stretch=1.08,
-                          wdeg=-3 + 5 * i,
-                          fdeg=4, ribbons=course(i, 2, drop=(1.8, 5.6), reach=(7.0, 6.4), amp=1.6),
-                          feet=(((12.0, 4.6), -8 + 6 * i, 0.9), ((13.6, 1.6), -14 + 6 * i, 0.9))))
+    """Gone; and after that it only trembles."""
+    wake = ((-2, 15, 10, 15, P[3]), (-6, 21, 6, 21, P[2]), (-4, 25, 9, 25, C[2]), (0, 11, 12, 12, P[2]))
+    out = [shrike(DART, at=(23.4, 20.0), deg=4, hd=(10.6, -3.6), hdeg=10, eye="hot", stretch=1.24, wdeg=-4, fdeg=2, ribbons=course(0, 4, drop=(0.6, 2.6), reach=(11.0, 9.4), amp=1.0),
+                  feet=(((14.6, 4.6), -4, 1.2), ((16.0, 1.4), -10, 1.2)), lines=wake)]
+    for i in range(4):
+        w = K.wave(i, 4)
+        out.append(shrike(DART, at=(22.0, 20.0), deg=3, hd=(9.4, -3.8), hdeg=8, eye="hot", stretch=1.08, wdeg=-1 + 3 * w, fdeg=4 - 2 * w, ribbons=course(i, 4, drop=(1.8, 5.6), reach=(7.6, 7.0), amp=1.6),
+                          feet=(((12.0, 4.6 + 0.3 * w), -5 + 5 * w, 0.9), ((13.6, 1.6 - 0.3 * w), -11 + 5 * w, 0.9)), lines=(wake[i % 2], wake[2 + i % 2]) if i % 2 == 0 else ()))
     return out
 
 
 def recovers():
+    """It stalls with everything spread, drops a little, and rows itself up again with its beak open."""
+    beat = ((BACK, -4, 2.0, -24), (mix(BACK, LIMP, 0.5), 4, 2.4, -18), (LIMP, 0, 2.2, -14), (mix(LIMP, RISE, 0.5), 2, 1.8, -12), (RISE, 6, 1.4, -14), (UP, 2, 1.0, -16), (FALL, -4, 0.6, -18),
+            (mix(FALL, DOWN, 0.6), 6, 0.0, -21), (DOWN, 10, -0.6, -22), (RISE, 6, 0.4, -14), (UP, 2, 0.2, -12), (mix(UP, FALL, 0.7), -2, 0.0, -8))
     row = []
-    for i, (ph, wd, dy, tilt) in enumerate(((RISE, 6, 1.4, -14), (FALL, -4, 0.6, -18), (DOWN, 10, -0.6, -22),
-                                            (LIMP, 0, 0.4, -18))):
+    for i, (ph, wd, dy, tilt) in enumerate(beat):
         lag = K.wave(i, 4, 0.25)
-        row.append(shrike(ph, at=(22.6, 20.4 + dy), deg=tilt, wdeg=wd, fdeg=wd, hd=(9.4, -1.6 + lag * 0.6),
-                          hdeg=16 + lag * 5,
-                          eye="tired", beak=20 + 6 * lag, ribbons=course(i, 4, drop=(8.0, 11.0), reach=(5.4, 1.6),
-                                                                         amp=1.6),
-                          feet=(((-1.6 + lag, 9.0), 60 - tilt, 0.7), ((4.4 + lag, 9.4), 60 - tilt, 0.7))))
+        k = max(0.0, (i - 8) / 4)               # towards the end it pulls itself together
+        row.append(shrike(ph, at=(22.6, 20.4 + dy), deg=tilt, wdeg=wd, fdeg=wd, hd=(9.4 - 1.4 * k, -1.6 + lag * 0.6 - k), hdeg=(16 + lag * 5) * (1 - k), eye="tired" if i < 10 else "open",
+                          beak=(20 + 6 * lag) * (1 - k) if i < 11 else 0.0, ribbons=course(i, 6, drop=(8.0, 11.0), reach=(5.4, 1.6), amp=1.6),
+                          feet=(((-1.6 + lag, 9.0 - 2 * k), 60 - tilt + 60 * k, 0.7 - 0.3 * k), ((4.4 + lag, 9.4 - 2 * k), 60 - tilt + 60 * k, 0.7 - 0.3 * k))))
     return row
 
 
 def deaths():
-    a = shrike(UP, at=(22.6, 21.6), deg=-30, hd=(6.6, -6.0), hdeg=-44, eye="x", beak=26, wdeg=24, fdeg=20,
-               ribbons=course(0, drop=(2.0, 12.0), reach=(9.0, 6.0)),
+    """Its mask comes off. What falls is a bird; the mask comes down after it, and keeps looking."""
+    off = lambda f, at, deg, eye="open": mask(f, At(*at, deg), eye)  # noqa: E731
+    a = shrike(UP, at=(22.6, 21.6), deg=-30, hd=(6.6, -6.0), hdeg=-44, eye="x", beak=26, wdeg=24, fdeg=20, ribbons=course(0, drop=(2.0, 12.0), reach=(9.0, 6.0)),
                feet=(((8.0, 8.0), 0, 1.2), ((11.0, 4.0), -10, 1.2)))
     feather(a, (6.0, 8.0), 40)
-    # it tumbles over backwards, legs in the air
-    b = Canvas()
-    p = At(24.0, 20.0, 168)
-    ribbon(b, [p.one(-9, 0), (36, 11), (40, 15), (42, 11)], False)
-    ribbon(b, [p.one(-9, 0), (38, 18), (42, 21), (44, 26)])
-    wing(b, At(24, 20, 60, -0.6, 0.8), LIMP, False)
-    foot(b, p.one(3, 3), (19, 9), -110, False, 1.2)
-    body(b, p)
-    band(b, p)
-    foot(b, p.one(-1, 3.6), (27, 9), -80, True, 1.2)
-    head(b, p.one(9.4, -3.0), 130, "x", 20)
-    wing(b, At(22, 21, 84, 0.8, 0.8), FALL)
-    feather(b, (7.0, 9.0), -30)
+
+    def tumble(turn, lift):
+        b = Canvas()
+        p = At(24.0, 20.0 - lift, turn)
+        ribbon(b, [p.one(-9, 0), p.one(-13, -6), p.one(-18, -6), p.one(-20, -1)], False)
+        ribbon(b, [p.one(-9, 0), p.one(-15, 2), p.one(-19, 4), p.one(-23, 1)])
+        wing(b, At(24, 20 - lift, turn - 108, -0.6, 0.8), LIMP, False)
+        foot(b, p.one(3, 3), p.one(7, 9.6), turn + 82, False, 1.2)
+        body(b, p)
+        band(b, p)
+        foot(b, p.one(-1, 3.6), p.one(-1, 11.4), turn + 112, True, 1.2)
+        head(b, p.one(9.4, -3.0), turn - 38, bare=True)
+        wing(b, At(22, 21 - lift, turn - 84, 0.8, 0.8), FALL)
+        return b
+    b0 = tumble(110, 1.0)
+    off(b0, (40.0, 8.0), -60)
+    feather(b0, (7.0, 9.0), -30)
+    b = tumble(168, 0.0)
+    off(b, (42.0, 3.0), -140)
+    feather(b, (5.0, 12.0), 10)
+    feather(b, (12.0, 2.0), -50, False)
     # it hits the floor on its breast, the wings follow
     c = Canvas()
     p = At(23.0, 20.4, 10, 1.0, 0.9)
@@ -324,18 +393,19 @@ def deaths():
     wing(c, At(27, 17, 30, -0.7, 0.8), FALL, False)
     body(c, p)
     band(c, p)
-    head(c, (34.0, 20.0), 24, "x", 14)
+    head(c, (33.0, 20.6), 24, bare=True)
     wing(c, At(22.0, 17.6, 16, 0.86, 0.86), FALL)
-    feather(c, (40.0, 7.0), 30)
+    off(c, (42.0, 4.0), -230)
     feather(c, (12.0, 5.0), -40, False)
-    # the wreck flattens: wing over body, mask on its side
-    d = heap(3.0)
-    feather(d, (41.4, 14.0), 10)
-    feather(d, (6.0, 11.0), -24, False)
-    e = heap(0.0)
-    feather(e, (41.6, 24.6), 8)
-    feather(e, (6.6, 24.0), -12, False)
-    return [a, b, clip(c), clip(d), clip(e)]
+    out = [a, b0, b, clip(c)]
+    for up, at, deg, fs in ((3.0, (43.0, 13.0), -320, ((6.0, 11.0, -24),)), (1.0, (42.6, 21.4), -372, ((5.0, 17.0, 10),)), (0.0, (42.0, 18.6), -340, ((8.0, 21.0, -20),)),
+                            (0.0, (42.0, 21.4), -366, ((6.6, 24.0, -12),)), (0.0, (42.0, 21.8), -356, ((6.6, 24.6, -6),))):
+        d = heap(up)
+        off(d, at, deg, "open" if len(out) < 8 else "x")
+        for x, y, g in fs:
+            feather(d, (x, y), g, False)
+        out.append(clip(d))
+    return out
 
 
 def heap(up):
@@ -347,7 +417,7 @@ def heap(up):
     wing(s, At(24.0, 21.0 - up, 6, 0.86, 0.62), FALL)
     ribbon(s, [(17, 19 - up), (12, 23 - up), (9, 25.4), (4, 25.4 - up * 0.6)])
     ribbon(s, [(18, 20 - up), (20, 24), (25, 25.6), (29, 25.2)], False)
-    head(s, (33.0, 22.0 - up * 0.4), 18, "x")
+    head(s, (31.6, 22.6 - up * 0.4), 18, bare=True)
     return s
 
 
@@ -356,8 +426,8 @@ def tidy(s):
     glowing eye stay."""
     keep = {tuple(K.INK)} | {tuple(c) for c in E}
     src = s.rgba.copy()
-    for y in range(1, CELL - 1):
-        for x in range(1, CELL - 1):
+    for y in range(1, TALL - 1):
+        for x in range(1, WIDE - 1):
             c = tuple(src[y, x])
             if not c[3] or c in keep:
                 continue
@@ -370,11 +440,17 @@ def tidy(s):
 
 
 def frames():
-    hurt = shrike(FALL, at=(22.0, 21.4), deg=-22, hd=(7.0, -5.6), hdeg=-26, eye="x", beak=24, wdeg=20, fdeg=16,
-                  ribbons=course(3, drop=(9.0, 14.0), reach=(8.0, 3.0)),
-                  feet=(((5.0, 9.6), 20, 1.1), ((9.0, 7.6), 10, 1.1)))
-    return {"glide": glide(), "windup": windups(), "rake": rakes(), "recover": recovers(),
-            "hurt": [hurt], "death": deaths()}
+    hurt = [shrike(mix(FALL, BACK, 0.4), at=(20.0, 21.4), deg=-30, hd=(6.4, -6.0), hdeg=-36, eye="x", beak=30, wdeg=24, fdeg=18, ribbons=course(3, drop=(9.0, 14.0), reach=(3.0, -2.0)),
+                   feet=(((6.0, 9.6), 14, 1.3), ((10.0, 7.2), 4, 1.3))),
+            shrike(FALL, at=(21.4, 21.2), deg=-20, hd=(7.0, -5.2), hdeg=-22, eye="x", beak=18, wdeg=16, fdeg=12, ribbons=course(4, drop=(9.0, 13.0), reach=(6.0, 2.0)),
+                   feet=(((4.0, 9.2), 40, 1.0), ((8.0, 7.6), 30, 1.0))),
+            shrike(mix(FALL, FLAT, 0.5), at=(22.6, 20.4), deg=-8, hd=(7.6, -3.8), hdeg=-4, eye="tired", ribbons=course(5, drop=(6.0, 11.0), reach=(8.0, 5.0)))]
+    hurt_back = [shrike(mix(UP, DART, 0.4), at=(25.4, 20.0), deg=22, hd=(8.6, -1.6), hdeg=34, eye="x", beak=30, wdeg=-14, fdeg=-8, ribbons=course(1, drop=(-3.0, 1.0), reach=(11.0, 10.0)),
+                        feet=(((-5.0, 7.0), 190, 1.2), ((-1.0, 8.0), 180, 1.2))),
+                 shrike(FALL, at=(24.6, 20.2), deg=13, hd=(8.2, -2.2), hdeg=20, eye="x", beak=16, ribbons=course(2, drop=(0.0, 5.0), reach=(10.0, 9.0))),
+                 shrike(mix(FALL, FLAT, 0.5), at=(23.4, 20.2), deg=4, hdeg=4, eye="tired", ribbons=course(3))]
+    return {"glide": glide(), "glide_look": glide_look(), "turn": turns(), "notice": notices(), "windup": windups(), "rake": rakes(), "recover": recovers(),
+            "hurt": hurt, "hurt_back": hurt_back, "death": deaths()}
 
 
 ENEMIES = {"galeshrike": lambda: {row: [tidy(f) for f in fs] for row, fs in frames().items()}}

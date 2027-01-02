@@ -21,6 +21,7 @@ pub mod own;
 
 pub mod own_deep;
 pub mod own_early;
+pub mod own_eaves;
 pub mod own_middle;
 mod reach;
 
@@ -950,6 +951,7 @@ pub(super) fn sprite_anim(b: &EnemyBrain, moving: bool) -> &'static str {
         return row;
     }
     match b.mode {
+        Mode::Intro => "wake",
         Mode::Attack => current(b).map_or("a", |m| rows(&m.anim).1),
         Mode::Recover => "tired",
         Mode::Stunned => "tired",
@@ -963,6 +965,9 @@ mod tests;
 
 #[cfg(test)]
 mod tests_early;
+
+#[cfg(test)]
+mod tests_eaves;
 
 #[cfg(test)]
 mod tests_ground;

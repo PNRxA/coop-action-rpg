@@ -11,6 +11,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.join(HERE, "..", "..", "godot", "assets")
+import glow  # noqa: E402
 import rig  # noqa: E402
 import parts as P  # noqa: E402
 
@@ -26,8 +27,8 @@ def jload(p):
     return json.load(open(os.path.join(ROOT, p)))
 
 
-def check_cells(path, cell, used, allow_alpha=False, edge_ok=(), cols=None, rows=None, allow_empty=False):
-    a = load(path)
+def check_cells(path, cell, used, allow_alpha=False, edge_ok=(), cols=None, rows=None, allow_empty=False, image=None):
+    a = load(path) if image is None else image
     cw, ch = cell
     al = a[..., 3]
     if a.shape[0] % ch or a.shape[1] % cw:
@@ -214,11 +215,18 @@ for k, v in en.items():
             edge = ("top", "bottom", "left", "right")
         else:
             edge = ("bottom",) if fv["anchor"][1] == fv["cell"][1] - 1 else ()
+        if fk == "caretaker_sheet":               # cloth in pieces that continue each other
+            edge = ("top", "bottom", "left", "right")
+        whole = None
+        if fk.endswith("_glow"):
+            whole = glow.put_back(load(f"enemies/{fk}.png"), fv)
+            if len(fv["cut"].split(";")) != glow.frames(fv):
+                errs.append(f"enemies/{fk}: `cut` has not a piece for every frame")
         # Generated emissive overlays may have frames with nothing hot in them (e.g. dying).
         fpacked = any("col" in a for a in fv["animations"].values())
         check_cells(f"enemies/{fk}.png", fv["cell"],
                     used_from(fv["animations"], fv["columns"] if fpacked else None), allow_alpha=True,
-                    edge_ok=edge, allow_empty=fk.endswith("_glow") and fk != "driplurk_glow")
+                    edge_ok=edge, allow_empty=fk.endswith("_glow") and fk != "driplurk_glow", image=whole)
 info.append(f"enemies: {len(en)}")
 
 # --- vfx ---------------------------------------------------------------------
@@ -319,7 +327,7 @@ info.append(f"background layers: {len(bgm['layers'])}")
 
 # --- props -------------------------------------------------------------------
 pm = jload("props/props.json")
-edge_ok_props = {**dict.fromkeys(("gate", "gate_crystal", "gate_foundry", "gate_gale", "gate_tide", "gate_dusk"), ("top", "bottom", "left", "right")),
+edge_ok_props = {**dict.fromkeys(("gate", "gate_crystal", "gate_foundry", "gate_gale", "gate_tide", "gate_dusk", "gate_eaves"), ("top", "bottom", "left", "right")),
                  "moving_platform": ("left", "right"),
                  "checkpoint_shrine": ("bottom",), "spikes": ("bottom", "left", "right"),
                  "merchant": ("bottom",), "chest": ("bottom",), "breakables": ("bottom",), "signpost": ("bottom",),
@@ -335,6 +343,8 @@ from redraw import tide_props as TI  # noqa: E402
 edge_ok_props.update(TI.EDGE_OK)
 from redraw import dusk_props as DU  # noqa: E402
 edge_ok_props.update(DU.EDGE_OK)
+from redraw import eaves_props as EA  # noqa: E402
+edge_ok_props.update(EA.EDGE_OK)
 from redraw import fathom_props as FT  # noqa: E402
 edge_ok_props.update(FT.EDGE_OK)
 for k, v in pm.items():
@@ -603,7 +613,7 @@ info.append(f"lodgings: {len(fd['furnishings'])} furnishings, {len(fd['walls'])}
 # --- the air in front of the play (redraw/atmosphere*.py) ----------------------
 from redraw import atmosphere as AT, atmosphere_frame as AR, atmosphere_front as AF, atmosphere_lamps as AL, atmosphere_weather as AW  # noqa: E402
 sizes = {"mist": AT.MIST, "shafts": (AT.SHAFTS, 2), "insects": (32, 8), "lamps": (32, 32 * len(AL.ORDER)), "mist_banks": AT.BANKS_SIZE,
-         "ash": (24, 8), "weather": (AW.CELL * AW.FRAMES, AW.CELL * len(AW.ROWS)), "weather_far": (AW.FAR, AW.FAR), **{f"frame_{b}": (2 * AR.WIDTH, AR.HEIGHT) for b in TL.BIOMES},
+         "ash": (24, 8), "dust": (24, 8), "weather": (AW.CELL * AW.FRAMES, AW.CELL * len(AW.ROWS)), "weather_far": (AW.FAR, AW.FAR), **{f"frame_{b}": (2 * AR.WIDTH, AR.HEIGHT) for b in TL.BIOMES},
          **{f"front_{b}_{part}": (AF.W, h) for b in TL.BIOMES for part, h in (("top", AF.TOP), ("bottom", AF.BOTTOM))}}
 for name, size in sizes.items():
     a = load(f"atmosphere/{name}.png")

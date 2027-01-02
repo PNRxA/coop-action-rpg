@@ -874,11 +874,13 @@ fn slackwater_sheets_have_every_row() {
         ),
         (
             "ballastback",
-            &["idle", "walk", "tuck", "roll", "dizzy", "hurt", "death"],
+            &["idle", "walk", "tuck", "roll", "dizzy", "flinch", "death"],
         ),
         (
             "knelljelly",
-            &["drift", "charge", "toll", "recover", "hurt", "death"],
+            &[
+                "drift", "stroke", "charge", "toll", "recover", "flinch", "death",
+            ],
         ),
         (
             "inkcuttle",
@@ -894,14 +896,22 @@ fn slackwater_sheets_have_every_row() {
                 "over_windup",
                 "overhead",
                 "recover",
-                "hurt",
+                "flinch",
                 "death",
             ],
         ),
         (
             "brinechoir",
             &[
-                "idle", "walk", "chant", "sing", "puff", "recover", "hurt", "death",
+                "idle",
+                "walk",
+                "chant",
+                "sing",
+                "puff_windup",
+                "puff",
+                "recover",
+                "hurt",
+                "death",
             ],
         ),
         (

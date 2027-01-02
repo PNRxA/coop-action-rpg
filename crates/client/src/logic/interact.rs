@@ -46,6 +46,9 @@ pub enum Source {
     Afterlight,
     /// Something in a lodging (a seat, the trophy board, the mirror, a rack...).
     Lodging,
+    /// The spade of whoever has a treasure chart in hand (index 0, always where they stand), and the
+    /// caches it finds.
+    Dig,
     /// Another player (trade).
     Player,
     /// Your own companion (a petting): it is always beside you, so it only wins when nothing and
@@ -116,10 +119,12 @@ pub fn pick(feet: V2, facing: f32, cands: &[Candidate]) -> Option<Target> {
         let behind = dx * facing.signum() < -AHEAD_SLACK;
         dx.abs() + if behind { BEHIND_PENALTY } else { 0.0 }
     };
-    // Things and people of the world first, then other players, then your companion.
+    // Things and people of the world first, then a spade, other players, and your companion.
     let rank = |c: &Candidate| match c.source {
-        Source::Companion => 2,
-        Source::Player => 1,
+        Source::Companion => 3,
+        Source::Player => 2,
+        // (A spade is always in reach: everything there is to use comes first, people and pets don't.)
+        Source::Dig if c.index == 0 => 1,
         _ => 0,
     };
     let best = cands.iter().filter(|c| c.in_reach(feet)).map(rank).min();
@@ -235,6 +240,19 @@ impl UpPress {
     pub fn drop_press(&mut self) {
         self.waiting = None;
     }
+}
+
+/// What a shut gate waits for, for whoever stands before it. `left`: the foes that keep it shut. A boss's
+/// and a trial's speak for themselves.
+pub fn gate_words(trigger: &super::zone::GateTrigger, left: usize) -> Option<String> {
+    use super::zone::GateTrigger::{Boss, Clear, Lever, Room, RoomLatch, Trial};
+    match trigger {
+        Lever(_) => Some("Shut: a lever opens this gate".to_owned()),
+        Room(_) | RoomLatch(_) => Some(format!("Shut while foes are near: {left} left")),
+        Clear => Some(format!("Shut while foes are here: {left} left")),
+        Boss | Trial(_) => None,
+    }
+    .filter(|_| left > 0 || matches!(trigger, Lever(_)))
 }
 
 #[cfg(test)]
@@ -512,5 +530,29 @@ mod tests {
         };
         assert_eq!(u.step(2.0, shot, pet), None);
         assert_eq!(u.step(2.05, up, pet), None, "right after a shot");
+    }
+
+    /// The Crucible Hall's gate waits for everybody within 40 tiles, and its only sign stood behind it.
+    #[test]
+    fn a_shut_gate_says_what_it_waits_for() {
+        use crate::logic::zone::{GateTrigger, ObjKind};
+        let mut shut = 0;
+        for z in crate::logic::barriers::world().zones.values() {
+            for o in &z.objects {
+                let ObjKind::Gate(t) = &o.kind else {
+                    continue;
+                };
+                if matches!(t, GateTrigger::Boss | GateTrigger::Trial(_)) {
+                    continue;
+                }
+                shut += 1;
+                let words = gate_words(t, 3).unwrap();
+                let says = words.contains("lever") || words.contains("3 left");
+                assert!(says, "{}: {words}", z.id);
+            }
+        }
+        assert!(shut > 10, "{shut}");
+        assert_eq!(gate_words(&GateTrigger::Room(9), 0), None, "about to open");
+        assert_eq!(gate_words(&GateTrigger::Boss, 1), None);
     }
 }

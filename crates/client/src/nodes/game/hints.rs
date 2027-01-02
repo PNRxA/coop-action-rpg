@@ -147,6 +147,7 @@ impl Game {
         {
             due.push("player_near");
         }
+        due.extend(self.charts_hints(s));
         // A relic in the bag and a slot to wear it in.
         if self.character.relic_slots() > 0
             && self.character.bag.iter().any(|(_, it)| {
@@ -166,6 +167,22 @@ impl Game {
             -1 => due.push("hollow_light"),
             1 => due.push("hollow_heavy"),
             _ => {}
+        }
+        // (After a try that was lost: in a boss fight no card comes up.)
+        if s.enc.sheet_met && !self.character.bosses_defeated.contains("caretaker") {
+            due.push("great_sheet");
+        }
+        if let Some(d) = s.zone.props.as_ref().and_then(|p| p.daylight()) {
+            let feet = s.player.bind().feet();
+            let near = |at: crate::logic::math::V2| (at - feet).length() < 80.0;
+            if d.day.lamps().iter().any(|l| l.capped() && near(l.at)) {
+                due.push("lamp_capped");
+            }
+            if d.day.lamps().iter().any(|l| l.wakes(feet)) {
+                due.push("wakelamp");
+            } else if d.dust_near(feet) {
+                due.push("dust_light");
+            }
         }
         if Self::mini_sleeps_near(s) {
             due.push("mini_asleep");
@@ -238,7 +255,7 @@ impl Game {
     }
 
     /// Counts what the player did of the things hint `id` tells about: when it rises, the
-    /// card has done its job. (0 for hints without such a thing: deep water, the tide bell, hollows.)
+    /// card has done its job. (0 for hints without such a thing: deep water, the tide bell, hollows, light.)
     fn hint_deeds(&self, s: &Session, id: &str) -> u32 {
         let any = |on: &[bool]| u32::from(on.iter().any(|b| *b));
         let pressed = crate::nodes::hands::pressed;
@@ -246,6 +263,8 @@ impl Game {
             // Falls with every point earned, rises with every point spent.
             "skill_point" => u32::MAX - self.character.skills.unspent_total(),
             "companion_met" => s.companions.pets,
+            "chart_scrap" => self.character.charts.done + u32::from(s.charts.in_hand()),
+            "chart_hand" | "chart_friend" => s.charts.probes,
             "relic_slot" => self.character.kit.relics.len() as u32,
             "profession_node" => any(&[s.prof.busy()]),
             // A quiver or so: long enough to read the card between shots.
@@ -376,7 +395,12 @@ impl Game {
         let mut due = self.hints_due(s);
         // In a fight nobody reads (but for what the water is about to do).
         if s.time - s.combat.last_fight_t < CALM_SECS {
-            due.retain(|h| matches!(*h, "tide" | "tide_bell" | "hollow_light" | "hollow_heavy"));
+            due.retain(|h| {
+                matches!(
+                    *h,
+                    "tide" | "tide_bell" | "hollow_light" | "hollow_heavy" | "wakelamp"
+                )
+            });
         }
         let Some(h) = hints::next_card(&self.character.hints, due.iter().copied()) else {
             return;

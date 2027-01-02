@@ -248,6 +248,24 @@ impl Cost {
     }
 }
 
+/// The acts' bosses and where each is fought.
+pub const ARENAS: [(&str, &str); 6] = [
+    ("colossus", "shardcrown_arena"),
+    ("kilnwraith", "wraith_arena"),
+    ("soughmother", "sough_arena"),
+    ("falselight", "false_harbour"),
+    ("counterpoise", "great_balance"),
+    ("caretaker", "last_shutter"),
+];
+
+/// Where the boss of kind `key` is fought (one that a hall remembers: in that hall).
+pub fn arena(key: &str) -> &'static str {
+    let def = super::enemy_ai::catalog().by_name(key);
+    let key = def.map_or(key, |d| d.counts_as());
+    let at = ARENAS.iter().find(|(k, _)| *k == key);
+    at.unwrap_or_else(|| panic!("{key} has no arena")).1
+}
+
 /// The compiled-in balance data (parsed once).
 pub fn balance() -> &'static Balance {
     static B: OnceLock<Balance> = OnceLock::new();
@@ -333,6 +351,7 @@ impl Balance {
             ItemKind::Potion(_) => self.consumable_price(def.id, 1),
             // Movement unlocks are priced like materials (`prices.materials`).
             ItemKind::Material | ItemKind::Unlock(_) => self.material_value(def.id),
+            ItemKind::Chart => super::charts::value(def.id),
             ItemKind::Relic(_) | ItemKind::Lorestone(_) => {
                 super::kit::kit_item_value(def.id).unwrap_or(1)
             }

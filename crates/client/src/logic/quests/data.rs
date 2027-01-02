@@ -201,6 +201,12 @@ pub struct NpcDef {
     /// Sheet key of furniture drawn beside the NPC in the hub (a rescued NPC's corner).
     #[serde(default)]
     pub stall: Option<String>,
+    /// The same, by zone, for those whose corner isn't (only) in the hub.
+    #[serde(default)]
+    pub stalls: BTreeMap<String, String>,
+    /// By zone: what they hide under there. It is drawn in their place.
+    #[serde(default)]
+    pub under: BTreeMap<String, String>,
 }
 
 fn mid() -> String {
@@ -290,6 +296,8 @@ pub enum DiscoverWhat {
     Secret,
     Waypoint,
     Lever,
+    /// A wakelamp come alight near the player, whoever woke it (each once a visit).
+    Lamp,
 }
 
 /// Player actions for the tutorial and challenges.
@@ -319,6 +327,8 @@ pub enum Action {
     EnterLodging,
     /// Placed a furnishing in your lodging.
     PlaceFurnishing,
+    /// Had a share of what a treasure chart leads to.
+    DigUp,
 }
 
 /// One objective's kind and parameters (`"type": "kill"` ...).
@@ -344,7 +354,7 @@ pub enum ObjKind {
     Enter {
         zone: String,
     },
-    /// Discover zones / secrets / waypoints / levers (`id` = a zone id to narrow it down).
+    /// Discover zones / secrets / waypoints / levers / lamps (`id` = a zone id to narrow it down).
     Discover {
         what: DiscoverWhat,
         #[serde(default)]
@@ -546,7 +556,7 @@ impl Objective {
                 Some(zone)
             }
             ObjKind::Discover {
-                what: DiscoverWhat::Waypoint | DiscoverWhat::Zone,
+                what: DiscoverWhat::Waypoint | DiscoverWhat::Zone | DiscoverWhat::Lamp,
                 id,
             } => id.as_deref(),
             _ => None,

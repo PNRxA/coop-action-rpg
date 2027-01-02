@@ -24,6 +24,7 @@ use godot::classes::{
 use godot::prelude::*;
 
 use super::{Game, Session};
+use crate::logic::banners::Place;
 use crate::logic::inbound;
 use crate::logic::level::Level;
 use crate::logic::math::V2;
@@ -31,6 +32,7 @@ use crate::logic::movement::MoveInput;
 use crate::logic::party::{Join, JoinAlly, JoinCheck};
 use crate::logic::world::{WorldDef, WorldProgress, ZONE_EXT, wire_zone};
 use crate::logic::zone::{ObjKind, Side, ZoneDef};
+use crate::nodes::banners;
 use crate::nodes::enemy::{EnemyNode, SpawnInfo};
 use crate::nodes::lighting::{self, Lighting, Mood};
 use crate::nodes::props::{PropCtx, PropEvent, ZoneProps};
@@ -210,7 +212,7 @@ pub(super) struct Felt {
     logged: u8,
 }
 
-/// The route bot's plan for a zone with water or hollows.
+/// The route bot's plan for a zone with water, hollows or daylight.
 struct PlannedRoute {
     zone: String,
     closed: Vec<(i32, i32)>,
@@ -281,7 +283,6 @@ pub(super) struct ZoneFlow {
     /// When a rest last filled the kindle (session time).
     kindled_t: f32,
     pub(super) banner: Gd<Label>,
-    banner_t: f32,
     fade: Option<Fade>,
     /// "I'm stuck" brought us here, to this place: arriving earns and heals nothing.
     returned_to: Option<V2>,
@@ -299,6 +300,14 @@ pub(super) struct ZoneFlow {
     /// Water around our player last tick, and who among the others was wet (splashes).
     pub(super) wet: Wet,
     pub(super) felt: Felt,
+    /// Sounds of the daylight already logged in this zone visit.
+    lit: HashSet<&'static str>,
+    /// Wakelamps that came alight near us in this zone visit (where their flames are).
+    woken: HashSet<(i32, i32)>,
+    /// The Up of this frame put a sign away: it uses nothing more.
+    pub(super) up_spent: bool,
+    /// Lanternrest's stripe of morning.
+    morning: Option<crate::nodes::morning::Morning>,
     pub(super) weather: super::weather::Watch,
     /// The shared clock of the last tick (tides, hollows, platforms).
     pub(super) clock: f64,
@@ -543,7 +552,6 @@ impl ZoneFlow {
             resting: None,
             kindled_t: f32::NEG_INFINITY,
             banner,
-            banner_t: 0.0,
             fade: None,
             returned_to: None,
             warned: HashSet::new(),
@@ -555,6 +563,10 @@ impl ZoneFlow {
             wind_logged: 0,
             wet: Wet::default(),
             felt: Felt::default(),
+            lit: HashSet::new(),
+            woken: HashSet::new(),
+            up_spent: false,
+            morning: None,
             weather: Default::default(),
             clock: 0.0,
             route: args.route.map(|exits| RouteBot {
@@ -795,6 +807,11 @@ impl Game {
             "(start)".to_owned()
         };
         self.duel_leaves_zone(s);
+        // Every way from one area to another comes by here.
+        if let Some(text) = self.bring_along(s) {
+            s.rpg.hud.push(&text, theme::COL_ACCENT);
+            self.save_character_soon();
+        }
         s.zone.close_overlay();
         // (Moved within the zone, the places of its last sounds still hold.)
         if from != id {
@@ -818,12 +835,14 @@ impl Game {
         for (_, mut r) in std::mem::take(&mut s.remotes) {
             r.queue_free();
         }
-        s.rpg.clear_pickups();
         s.zone.shared.clear();
         s.zone.told.clear();
         s.zone.wind_logged = 0;
         s.zone.wet = Wet::default();
         s.zone.felt = Felt::default();
+        s.zone.lit.clear();
+        s.zone.woken.clear();
+        s.zone.morning = None;
         // Hits, kill numbers, scaling, revive state belong to the zone we left.
         self.combat_zone_reset(s);
 
@@ -832,6 +851,9 @@ impl Game {
         s.world_root.add_child(&root);
         s.world_root.move_child(&root, 0);
         s.zone.secrets = build_zone_tiles(zone, &mut root);
+        if zone.start {
+            s.zone.morning = Some(crate::nodes::morning::Morning::new(zone, &mut root));
+        }
         load_marks.push(("tiles", load_t0.elapsed()));
         // Secrets this character found before start translucent (and give no XP again).
         let prefix = format!("{}#", zone.id);
@@ -840,7 +862,7 @@ impl Game {
                 s.zone.secrets.mark_found(i);
             }
         }
-        let mut backdrop = Backdrop::new(zone.biome, &mut root);
+        let mut backdrop = Backdrop::new(zone.biome, &zone.id, &mut root);
         if s.lodging.here.is_some() {
             backdrop.drop_near();
         }
@@ -918,6 +940,7 @@ impl Game {
         self.companions_zone_entered(s);
         // This player's copies of the zone's resource nodes, and its stations.
         self.prof_enter_zone(s);
+        self.charts_enter_zone(s);
         load_marks.push(("prof", load_t0.elapsed()));
         // Entity ids restart per zone: forget recent kills, and who hit whom.
         s.combat.rewarded.clear();
@@ -996,9 +1019,7 @@ impl Game {
         // Stride trees: haste for a few seconds after entering a zone.
         s.skills.on_zone_entered();
         s.zone.save_progress();
-        s.zone.banner.set_text(&zone.name);
-        theme::fit_banner(&mut s.zone.banner, 300.0);
-        crate::nodes::notices::log("zone", &zone.name);
+        banners::say(Place::Area, &zone.name, "", 2.5);
         // Nothing else tells how strong the foes of a place are; the story leads into places far
         // above a new character. (Said once a session for each.)
         let (foes, mine) = (
@@ -1015,8 +1036,6 @@ impl Game {
             godot_print!("[game] {text}");
             s.rpg.hud.push(&text, theme::bad());
         }
-        s.zone.banner.set_visible(true);
-        s.zone.banner_t = crate::nodes::notices::secs(2.5);
         let load_ms = load_t0.elapsed().as_secs_f64() * 1000.0;
         crate::logic::perf::event(crate::logic::perf::Sys::ZoneLoad, load_ms);
         if crate::logic::perf::enabled() {
@@ -1187,6 +1206,12 @@ impl Game {
     pub(super) fn apply_shared_prop(&mut self, s: &mut Session, id: &str, state: u8) {
         if s.zone.told.len() < inbound::MAX_ENTRIES || s.zone.told.contains_key(id) {
             s.zone.told.insert(id.to_owned(), state);
+        }
+        if crate::logic::daylight::is_lamp(id) {
+            if let Some(p) = &mut s.zone.props {
+                p.lamp_hears(id, state);
+            }
+            return;
         }
         if self.sounding_prop(s, id, state) || self.afterlight_told(s, id, state) {
             return;
@@ -1366,6 +1391,8 @@ impl Game {
                 let feet = s.player.bind().feet();
                 if back || just("jump") || just("move_up") || (feet.x - pos.x).abs() > 24.0 {
                     s.zone.close_overlay();
+                    // (That press isn't another look at it.)
+                    s.zone.up_spent = true;
                 }
             }
             Some(Overlay::Shrine {
@@ -2136,17 +2163,13 @@ impl Game {
         // Banner.
         if s.quests.dialogue_open() {
             // (The box covers it.)
-            s.zone.banner_t = s.zone.banner_t.min(dt);
+            banners::forget(Place::Area);
         }
-        if s.zone.banner_t > 0.0 {
-            s.zone.banner_t -= dt;
-            let a = s.zone.banner_t.clamp(0.0, 1.0);
-            s.zone
-                .banner
-                .set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
-            if s.zone.banner_t <= 0.0 {
-                s.zone.banner.set_visible(false);
-            }
+        if let Some(b) = banners::tick(Place::Area, &mut [&mut s.zone.banner], dt, true) {
+            s.zone.banner.set_text(&b.title);
+            theme::fit_banner(&mut s.zone.banner, 300.0);
+            crate::nodes::notices::log("zone", &b.title);
+            s.zone.banner.set_visible(true);
         }
 
         // Camera-following backdrop, lights and ambient particles.
@@ -2209,6 +2232,12 @@ impl Game {
         // The shared clock everything that cycles runs on.
         let clock = self.cycle_of(s);
         s.zone.clock = clock;
+        if let Some(m) = &mut s.zone.morning {
+            let seen = crate::nodes::morning::seen_by(&self.character.quests);
+            if m.tick(dt, clock, seen) {
+                godot_print!("[light] morning in {}", s.zone.zone_id);
+            }
+        }
         let tilt = self.enc_boss_tilt(s);
         let (events, prompt) = match &mut s.zone.props {
             Some(props) => props.tick(&mut PropCtx {
@@ -2231,6 +2260,16 @@ impl Game {
         };
         s.ranged.swept = shots;
         s.ranged.swept.clear();
+        // Which foes stand in a light: a blow on some of them is worth more there.
+        if let Some(d) = s.zone.props.as_ref().and_then(ZoneProps::daylight) {
+            for e in s.enemies.values_mut() {
+                let (at, was) = (e.bind().feet(), e.bind().brain().in_light);
+                let on = d.day.lights_up(at);
+                if on != was {
+                    e.bind_mut().set_in_light(on);
+                }
+            }
+        }
         s.zone.used = used;
         s.zone.prompt = prompt;
         // Galewell air currents (and a boss's inhale) move the player next tick.
@@ -2478,6 +2517,34 @@ impl Game {
                     godot_print!("[hollow] turned ({word}) in {}", s.zone.zone_id);
                 }
             }
+            PropEvent::Daylight { turn, pos } => {
+                use crate::logic::audio::ev;
+                use crate::nodes::daylight::Turn;
+                let sound = match turn {
+                    Turn::On => ev::LIGHT_ON,
+                    Turn::Going => ev::LIGHT_GOING,
+                    Turn::Woke => ev::LAMP_WAKE,
+                    Turn::Out => ev::LAMP_OUT,
+                    Turn::Capped => ev::LAMP_CAP,
+                    Turn::Struck(_) => return,
+                };
+                crate::nodes::audio::play_at(sound, pos);
+                if turn == Turn::Woke && s.zone.woken.insert((pos.x as i32, pos.y as i32)) {
+                    s.quests.push(crate::logic::quests::QuestEvent::Discover {
+                        what: crate::logic::quests::data::DiscoverWhat::Lamp,
+                        zone: s.zone.zone_id.clone(),
+                    });
+                }
+                // (Once per zone visit and kind: smoke tests watch for them.)
+                if s.zone.lit.insert(sound) {
+                    godot_print!("[light] {sound} in {}", s.zone.zone_id);
+                }
+            }
+            PropEvent::LampStruck { id, pos } => {
+                crate::nodes::audio::play_at(crate::logic::audio::ev::LAMP_CAP, pos);
+                self.deeds_cone(&id);
+                s.send(ClientMsg::Event(GameEvent::HazardTriggered { id }));
+            }
             PropEvent::SoundingUsed { pos } => {
                 self.sounding_open(s, pos);
             }
@@ -2673,6 +2740,12 @@ impl Game {
         {
             l.push(t);
         }
+        if let Some(d) = props.and_then(ZoneProps::daylight) {
+            d.sources().for_each(|t| l.push(t));
+        }
+        if let Some(m) = &s.zone.morning {
+            m.sources().for_each(|t| l.push(t));
+        }
         {
             let p = s.player.bind();
             let mut lamp = lighting::lantern(gv(p.feet()), 0.0);
@@ -2766,12 +2839,13 @@ impl Game {
                 });
             }
             if e.is_boss() {
-                use crate::logic::enemy_ai::{beacon, scales};
+                use crate::logic::enemy_ai::{beacon, keeper, scales};
                 use lighting::BossLight;
                 let light = match b.def.ai.boss.style.as_str() {
                     "wraith" => BossLight::Kiln,
                     "beacon" => BossLight::Beacon,
                     "scales" => BossLight::Scales,
+                    "keeper" => BossLight::NightLight,
                     _ => BossLight::Lantern,
                 };
                 if b.fight_active() {
@@ -2788,6 +2862,16 @@ impl Game {
                     BossLight::Beacon if beacon::lamp_open(b) => (lime, 1.15),
                     BossLight::Beacon => (lime, 0.7 + 0.08 * f32::from(b.phase)),
                     // Its eye: shut asleep, wide open while the arena is tipped.
+                    // A night-light in its ribs: a glimmer through the sheet until that is off, or parted.
+                    BossLight::NightLight => {
+                        let k = match b.phase {
+                            0 => 0.2,
+                            _ if keeper::tangled(b) => 1.15,
+                            3 => 0.95,
+                            p => 0.3 + 0.1 * f32::from(p),
+                        };
+                        (Color::from_rgba(1.0, 0.9, 0.62, 1.0), k)
+                    }
                     BossLight::Scales => {
                         let k = match b.phase {
                             0 => 0.25,
@@ -2801,6 +2885,7 @@ impl Game {
                 let at = match light {
                     BossLight::Beacon => beacon::lamp(b, e.feet()),
                     BossLight::Scales => scales::eye(b, e.feet()),
+                    BossLight::NightLight => keeper::light(b, e.feet()),
                     _ => e.center(),
                 };
                 l.push(
@@ -2903,6 +2988,7 @@ impl Game {
                     }
                     self.enter_zone(s, &id, Arrival::Spawn, false);
                     s.zone.banner.set_visible(false);
+                    banners::hush();
                     t.wait = 0.8;
                 }
                 1 => {
@@ -2969,6 +3055,7 @@ impl Game {
             let start = s.zone.world.start.clone();
             self.enter_zone(s, &start, Arrival::Spawn, false);
             s.zone.banner.set_visible(false);
+            banners::hush();
             self.open_map(s);
             t.step = 1;
             t.wait = 0.5;
@@ -3062,7 +3149,7 @@ fn ally_targets(s: &Session) -> Vec<(String, String, PlayerId)> {
     out
 }
 
-/// The route bot in a zone with water or hollows (`--route-planned`: in any): to the exit's arrival
+/// The route bot in a zone with water, hollows or daylight (`--route-planned`: in any): to the exit's arrival
 /// point (over a lever, if a gate it opens bars the way) as the pilot would go, riding the tides and
 /// waiting for a hollow's turn. `None`: not such a zone, or
 /// already at the exit (the simple walk does the last steps).
@@ -3075,7 +3162,7 @@ fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
         .zone
         .props
         .as_ref()
-        .filter(|p| plan || p.has_water() || p.has_hollows())?;
+        .filter(|p| plan || p.has_water() || p.has_hollows() || p.daylight().is_some())?;
     let closed = props.closed_gate_cells();
     let (feet, vel, on_floor, swimming, facing, params) = {
         let p = s.player.bind();
@@ -3151,7 +3238,14 @@ fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
         go: Some((p.lever.unwrap_or(goal), 8.0)),
         ..Default::default()
     };
+    if let Some(d) = props.daylight() {
+        p.nav.see_lamps(&d.day);
+    }
+    p.pilot.debug = plan;
     let k = p.pilot.tick(&view, &mut p.nav, &order);
+    for n in std::mem::take(&mut p.pilot.notes) {
+        godot_print!("[zone] route bot: {n}");
+    }
     let was = std::mem::replace(&mut p.held, k);
     r.t += dt;
     Some(MoveInput {
@@ -3253,14 +3347,18 @@ mod tests {
     use super::*;
     use crate::logic::enemy_ai::{EnemyBrain, enemy_def};
 
-    /// The Falselight's helpers strike at less than half their usual strength; everybody else's foes,
-    /// its kinds out in their own zones too, at all of it.
+    /// The Falselight's helpers strike at less than half their usual strength, the Caretaker's at three
+    /// fifths; everybody else's foes, those kinds out in their own zones too, at all of it.
     #[test]
-    fn only_the_falselights_helpers_are_lighter() {
+    fn only_some_bosses_helpers_are_lighter() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
         let w = crate::logic::world::WorldDef::load_dir(&dir).unwrap();
         for z in w.zones.values() {
-            let want = if z.id == "false_harbour" { 45 } else { 100 };
+            let want = match z.id.as_str() {
+                "false_harbour" => 45,
+                "last_shutter" => 60,
+                _ => 100,
+            };
             let spawn = crate::logic::zone::EnemySpawn {
                 summon: true,
                 ..crate::logic::zone::EnemySpawn::new("inkcuttle")

@@ -783,6 +783,19 @@ impl Game {
         true
     }
 
+    /// "I'm stuck": to her side, with empty hands (or it would be a way to carry oil).
+    pub(super) fn haul_to_cart(&mut self, s: &mut Session) {
+        if s.haul.load_of(s.me()).is_some() {
+            self.haul_request(s, Act::Drop, 0);
+        }
+        self.haul_holds(s, None);
+        let at = Self::haul_beside(s);
+        s.player.bind_mut().teleport(at);
+        s.combat.camera.bind_mut().snap(at);
+        s.combat.fx.bind_mut().sparkle(at);
+        godot_print!("[haul] stuck: back to the cart");
+    }
+
     /// Where one stands at the cart.
     fn haul_beside(s: &Session) -> V2 {
         match &s.haul.road {

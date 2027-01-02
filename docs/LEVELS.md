@@ -20,7 +20,7 @@ edge), the world-map rectangles don't overlap and every zone is reachable from t
 // Comments start with // (only in the header; `#` is solid rock in the grid).
 zone mossgate_walk           id: [a-z0-9_], must match the file name
 name Mossgate Walk           shown on the zone banner and world map
-biome ruins                  tileset + backdrop: ruins | crystal | foundry | gale | tide | dusk
+biome ruins                  tileset + backdrop: ruins | crystal | foundry | gale | tide | dusk | eaves
 map -250 -164                top-left of the zone in world tiles (world map layout)
 start                        exactly one zone: where new players arrive (the hub)
 seed 7                       optional: decoration randomness (defaults to a hash of the id)
@@ -78,6 +78,10 @@ through it). The validator fails if no floor is found.
 | — | flood (boss arenas): a dry basin the zone's boss fills to `high` (`enc_boss_flood`) | `flood <w> <high>` |
 | — | hollow (the Plumbless): `w` x `h` tiles from this cell (its bottom-left) in which players weigh 0.42 times (`light`: a full jump is 7.9 tiles) or 1.6 times (`heavy`: 2 tiles) the usual; `turn` is light for half of `period` and heavy for the other half on the wall clock, with a chime and trembling lines 1.6 s before each change. Foes, shots and loot don't care. Where two overlap, the stronger pull counts | `hollow <w> <h> light\|heavy\|turn [period] [phase]` (default period 16, at least 10) |
 | — | scale (boss arenas): a hollow the zone's boss tips, one side heavy, the other light (`enc_boss_tilt`) | `hollow <w> <h> scale` |
+| — | shaft of light (the Eaves): `w` x `h` tiles from this cell (its bottom-left) in which `dust` bears. Without `period` always there; with one open for `on` s of every `period` s (default half of it), at least 5 s, and shut for 2 at least | `shaft <w> <h> [period] [phase] [on]` |
+| — | sweeping shaft: the same, but it walks `dx` tiles (negative: left) and back in one `period`, resting 2 s at each end | `shaft <w> <h> sweep <dx> <period> [phase]` |
+| — | wakelamp (the Eaves), on a floor: burns while a player is beside it (26 px) and `burn` s after. Its light is `w` x `h` tiles; `dx` `dy` is the light's bottom-left cell from the lamp's, as in `platform` (`dy` negative = up, 1 = the row of the floor it stands on) | `wakelamp <dx> <dy> <w> <h> [burn]` (default 8, 4 to 15) |
+| — | dust: a cell of one-way ledge, surface on the cell's top, there while any light covers the cell's middle; dotted otherwise. Players only: foes, shots and loot go through it | `dust` |
 | — | the Sounding well (the endgame's entrance; Up = start or join a dive, [ENDGAME.md](ENDGAME.md)) | `sounding` |
 | — | Lantern Trials ([TRIALS.md](TRIALS.md)): the Trial Gate (hub; `place` allowed), a trial room's bell, its lantern's start and altar, a pressure plate of lock n | `trials` / `trial_bell` / `trial_lantern` / `trial_altar` / `plate <n>` |
 | `?` | secret wall: drawn as rock (autotiled with it), but you can walk through it; turns see-through while you're inside | `hidden` |
@@ -129,9 +133,35 @@ allowed. For routes, plan with less than the limit:
 - `plumb_line`, `hung_lamp`, `slab_chain`, `scale_pan` and `inverted_door` hang: their cell is the air
   cell right under the rock.
 
+**Designing with daylight.** `cargo test -p coop-client --lib lamp_spans -- --nocapture` runs each lamp's span
+(`LAMP_ZONE=<id>` one zone, no rebuild) and prints how much of the burn it takes; the same planner tells `reach`, `way_out`
+and the rest what light is worth. A player is always taken to be alone. What a level must keep:
+
+| | Limit | Who checks |
+| --- | --- | --- |
+| dust | some light falls on it at some time | parser |
+| wakelamp | rock or a plank under it; from beside it every ledge that only it lights, and firm ground beyond, within 65 % of its burn at an ordinary run | parser; `lamp_spans` |
+| its span | at the usual 8 s: 32 tiles of ledge without gaps, 24 with gaps; about 3 tiles more for each second of burn | `lamp_spans` |
+| shaft with a period | open 5 s or more, shut 2 s or more | parser |
+| sweeping shaft | at most 44 px/s: `period` >= 4 + 0.73 x tiles of way; wide enough that 3 tiles stay firm beside what crumbles behind it (8 tiles do at any speed) | parser |
+| an edge of rock one jumps to out of timed light | nobody's home within 5 tiles of it: they come to the edge, and one bump costs the climb and the wait for the light | `cargo test -p coop-sim daylight` |
+| where a sweeping shaft lets one off | nobody's home within 5 tiles of the edge, and no castor's anywhere on the far shore: they would push one back into the gap as the light goes | `cargo test -p coop-sim daylight` |
+| between ledges | 3 tiles up, 4 across (a full jump is 3 and 5) | `reach` |
+
+- **Under every span a floor** with a way back up to both sides: planks 3 tiles apart, two tiles of the pit left open. Nobody
+  waits longer for the way back than for one round of a light.
+- Lights may overlap: dust goes only when the last of them does, and doesn't warn while another one takes over.
+- The end of a lamp's span is firm ground, with the next lamp there if the way goes on: nothing counts that needs two lamps at once,
+  or a friend. A lamp at *both* ends of a span lets one go back.
+- Put a lamp where the run begins: the burn runs from the moment one leaves its side. Line the first ledge up with the floor.
+- A shaft lies over anything, so set it with `place <x> <y> shaft ...` (any cell, rock too) where its corner is taken.
+- Beams lean to the right by up to 7 px at top and bottom; where they fall is exactly the rectangle. Let there be ten tiles of air over a
+  shaft or a ceiling near by: it is seen to come from there.
+- A light one only stands in (a boss's arena, a landing) needs no dust.
+
 **Placing without the grid.** `place <x> <y> <legend spec>` (header line) puts a `node`,
-`station` or `npc` at cell (x, y) without editing the grid (it must be a free air cell with something to
-stand on below). Their ids are `<zone>/node<n>` / `<zone>/station<n>` (own counters, so other
+`station`, `npc` or `wakelamp` at cell (x, y) without editing the grid (it must be a free air cell with something to
+stand on below; a `shaft` goes anywhere). Their ids are `<zone>/node<n>` / `<zone>/station<n>` (own counters, so other
 object ids never move). Keep nodes 3+ cells and stations 4+ cells from other interactables
 (signs, chests, shrines, waypoints, levers): `cargo test` checks it, along with known kinds,
 camp-fires only at rest waypoints, and every gathering skill having nodes in every biome. Put a
@@ -243,6 +273,16 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   its foot, two room-gated halls (a lodehulk under a hung tower in a heavy strip; a turning hollow in
   the second); the Great Balance (66) the Counterpoise, the whole arena a `scale` hollow, six dormant
   minions, a shrine by the light shaft outside.
+  Round 6, the Eaves (it lies over everything): the Long Rope (67) five floors one over the other with the rope
+  through all of them; a still shaft, one by the clock, a wakelamp over a pit five deep, two shafts that take turns, a
+  relay of lamps; dustkins from the start, dousers from the third floor on, a shrine there; the Landing (68, the rest stop:
+  waypoint, shrine, camp-fire, Nan) no fights; the Covered Rooms (69) an armchair, a dining table and a bed, each as big as a house with a
+  lamp in its hollow: swathes among the sheeted things, dustkins, a pincushion on the table and one on the bed; the Rafter Walk (70) a shrine at
+  its near end, then a sweeping shaft, three lamps on pegs (over them an old high road by the clock, with a chest) and two shafts that meet in the middle, castors on the beams, dousers by
+  the last lamp, nets under every gap, and at the foot of the third beam's post a secret wall to the Lumber Room (71, two
+  chests on its shelves); the Clock Case (72) up the inside of a clock: by the clock, by lamp, up along with a shaft that swings, a
+  shrine behind the dial, then two room-gated halls of works with quarterjacks in pairs, and a cupboard behind a false board; the Last Shutter
+  (74) the Caretaker, three wakelamps in the arena, a shrine outside.
 
 ### Rest points
 
@@ -288,6 +328,13 @@ Wreckers' Row (130,31). Stretches under 100 tiles are left out:
 | Riggers' Rest, Upside Row, Slack Lines | - | 186 / 7 |
 | Slack Lines, Long Plumb | - | 227 / 11 |
 | Long Plumb, Great Balance | - | 176 / 13 |
+| Great Balance, the far door, half-way up the Long Rope | - | 294 / 6 |
+| Long Rope to the Landing | - | 190 / 4 |
+| The Landing, Whisk in the Covered Rooms and back | - | 267 / 2 |
+| The Landing, Covered Rooms, Rafter Walk | - | 245 / 6 |
+| The Rafter Walk's lamps and back | - | 213 / 4 |
+| Rafter Walk, Clock Case (up to the dial) | - | 304 / 8 |
+| Clock Case, Last Shutter | - | 182 / 9 |
 
 Side zones, which no main quest needs:
 
@@ -297,8 +344,9 @@ Side zones, which no main quest needs:
 | Prism Chimney, Echoing Pools, Geode Hollow | 137 / 9 | same |
 | Lantern Quay, Tidelocks, Wreckers' Row, Pearl Cellar, back up, Bell Deeps | 558 / 18 | 162 / 5 + 396 / 13 |
 | Slack Lines, the Assay and back | - | 366 / 4 |
+| Rafter Walk, the Lumber Room and back | - | 434 / 6 |
 
-(The Pearl Cellar and Assay trips are optional and stay long. The Ember
+(The Pearl Cellar, Assay and Lumber Room trips are optional and stay long. The Ember
 Vault and the Hushed Reliquary are on the main quests, so they are in the first table. The Ivy
 Cistern has its own waypoint.)
 
@@ -361,6 +409,11 @@ ways and says how far each level floor is from them.
 | The Slack Lines (62) | The Linewalker | (9,51) | the practice cellar, west | 26 | 351 |
 | The Assay (63) | The Assayer | (45,33) | the hall itself | 51 | its own room |
 | The Long Plumb (64) | Deadweight | (56,14) | the winding room off the first shaft | 21 | 325 |
+| The Long Rope (67) | Old Bellpull | (26,19) | the top floor, at the end of its own rope | 59 | 174 |
+| The Covered Rooms (69) | The Good Chair | (77,65) | the parlour under the rooms | 37 | 113 |
+| The Rafter Walk (70) | The Lodger | (134,12) | a nest over the east beams | 23 | 246 |
+| The Lumber Room (71) | The Tallboy | (50,33) | the room itself, at the far end | 68 | 471 |
+| The Clock Case (72) | Half-Past | (76,109) | under the works, where the pendulum hangs | 37 | 456 |
 
 (The Ferrymaster and the Assayer are the ordinary foes of rooms made for them.)
 
@@ -409,6 +462,9 @@ level's header with `// barrier-ok: <gate id> <reason>`. There are none today.
 | False Harbour | `D` (4,29) | the Falselight down | the Plumbless (act 6) |
 | Long Plumb | `gate0` (88,84), `gate1` (32,108) | room clear, or from their far side | the second hall; the Great Balance |
 | Great Balance | `gate0` (27,35) boss | open but for the fight | seals the Counterpoise's arena |
+| Great Balance | `gate1` (73,35) | the Counterpoise down | the Long Rope (act 7) |
+| Clock Case | `gate0` (83,34), `gate1` (57,60) | room clear, or from their far side | the second hall; the Last Shutter |
+| Last Shutter | `gate0` (27,35) boss | open but for the fight | seals the Caretaker's arena |
 | Trial rooms | `gate trial=<n>` | 0: the run starts; n: lock n | the run's next stretch |
 
 Gates, levers included, shut again in a new session. So each one also opens from its far side (a
@@ -446,6 +502,7 @@ same all the way, also for a new character who travels to a friend in the last a
 | 4: Galewell | the same; updrafts are part of the place | the same, Stormcrest Quill (another second air dash) |
 | 5: Slackwater | the same; everyone floats and rides the tide | the same |
 | 6: the Plumbless | the same; a light hollow carries everyone 7 tiles up, a turning one does so by turns, a heavy one makes it 2 | the same |
+| 7: the Eaves | the same; dust holds everyone while a light is on it, and a lamp burns long enough for one alone | the same |
 | Co-op travel, any zone | the same | nothing: it may be a character minutes old |
 | Trials, lodgings, the Sounding | the same | nothing |
 
@@ -459,7 +516,7 @@ trial its bell, altar or last plates, in a lodging the door, in a Sounding room 
 
 - `every_entrance_leads_home`: following the exits, every arrival, shrine and `P` comes to a waypoint.
 - `every_way_can_be_walked_back`: from every entrance to every other exit of the zone. The only ones
-  that can't are the boss doors of the Shardcrown Arena, the Great Kiln, the Soughing Throat and the False Harbour, and
+  that can't are the boss doors of the Shardcrown Arena, the Great Kiln, the Soughing Throat, the False Harbour and the Great Balance, and
   the Cinder Lift's gate from the hub's side.
 
 A failure names the zone, a cell of the pocket, how far one gets and the gates that stay shut.
@@ -637,7 +694,7 @@ members in other zones — you arrive at that zone's waypoint (or shrine) and, o
 `ZoneWelcome` tells where they stand, right next to them. Shrines offer Rest and the ally
 travel. A zone has one shrine at most: arriving at an ally, quests and the rest itself look for
 *the* shrine of the zone. Current waypoints: Lanternrest, Glimmerdeep Hall, Ivy Cistern, Geode Hollow,
-Cinderworks Gate, Cinder Lift, Windbreak Gallery, Lantern Quay, Riggers' Rest.
+Cinderworks Gate, Cinder Lift, Windbreak Gallery, Lantern Quay, Riggers' Rest, the Landing.
 
 Exploration moments — first visit to a zone, a secret wall found, a waypoint lit, a lever
 pulled — each go through one call site, `Game::on_discovery(Discovery::…, id)` in

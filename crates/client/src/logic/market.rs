@@ -273,7 +273,7 @@ impl Kind {
             },
             ItemKind::Relic(_) => Kind::Relic,
             ItemKind::Potion(_) => Kind::Consumable,
-            ItemKind::Lorestone(_) | ItemKind::Unlock(_) => Kind::Lore,
+            ItemKind::Lorestone(_) | ItemKind::Unlock(_) | ItemKind::Chart => Kind::Lore,
             ItemKind::Material => Kind::Material,
         })
     }

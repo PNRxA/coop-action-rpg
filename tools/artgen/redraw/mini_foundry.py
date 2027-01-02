@@ -9,6 +9,7 @@ import numpy as np
 import artkit as K
 import raster as R
 
+from .foe_kit import enliven, keyed, told
 from . import pixels
 from .mini_foundry_kit import (ASH, BEAT, BONE, BRASS, CLAY, CLOTH, COAL, E, HIDE, INK, IRON, SOOT, F, dim, fall_apart, ik, local,
                                pol, rows)
@@ -188,7 +189,7 @@ def grist(x=34, drop=0.0, lean=0.0, feet=((-7.5, 0), (8.5, 0)), sh=(20, 46), sde
 
 
 def grist_frames():
-    G = grist
+    G = keyed(grist)
     rest = [G(sit=True, drop=-3, lean=3, feet=((-3, 0), (15, 0)), sh=(27, 28), sdeg=88, fist=(4, 21 + BEAT[f] * 0.5), head=(1.5, -2.5 - BEAT[f] * 0.6, 14),
               needle=-128, dial=0, heat=0.25, f=f, puff=((46 + f, 13 - f * 2, 1.6 + f * 0.3),) if f else (), tag="grist.rest") for f in range(4)]
     idle = [G(drop=BEAT[f] * 1.0, sh=(24, 20.5), sdeg=88, fist=(-18.5, 15 - BEAT[f]), head=(0, -BEAT[(f + 3) % 4] * 0.6, 0),
@@ -225,13 +226,22 @@ def grist_frames():
                heat=0.0, hat=(1, 0, 10), f=f, puff=((51 + f, 24 - f * 3, 1.4 + 0.5 * f),), tag="grist.tired") for f in range(4)]
     hurt = [G(drop=1, lean=-14, feet=((-9, 0), (8, 0)), sh=(20, 33), sdeg=20, fist=(-24, 31), head=(-1, 0, -14), needle=80, hat=(-1, 2, -10), heat=0.7, tag="grist.hurt"),
             G(drop=1.5, lean=-8, feet=((-9, 0), (8, 0)), sh=(22, 29), sdeg=52, fist=(-21, 25), head=(0, 0, -6), needle=20, heat=0.8, tag="grist.hurt")]
-    last = G(drop=8, lean=10, feet=((-10, 0), (12, 0)), sh=(24, 14), sdeg=30, fist=(-18, 12), head=(2, -1, 14), needle=-120, dial=1, hat=(2, 2, 16), heat=1.3, tag="grist.death")
-    low = last.poly([(0, 47), (22, 49), (30, 53), (38, 50), (46, 55), (60, 53), (60, 64), (0, 64)])
-    parts = ((None, 0, 6, 0), (low, 0, 0, 0), ((23, 41, 8.5), -6, -70, 0), ((17, 52, 6), -9, -90, 0), ((49, 41, 6.5), 3, 60, 9), ((42, 34.5, 9), 7, 94, 0),
-             ((68, 54, 12.5), 0, 0, 0), ((53, 22, 9.5), 14, 62, 13))
-    death = [G(drop=-1, lean=-17, feet=((-10, 0), (9, 2)), sh=(23, 38), sdeg=-20, fist=(-25, 38), head=(-1, 1, -16), needle=95, dial=2, hat=(-2, 4, -14), heat=1.8, tag="grist.death"),
-             last, *fall_apart(last, parts, FL, tag="grist")]
-    return dict(rest=rest, idle=idle, walk=walk, a_windup=aw, a=a, b_windup=bw, b=b, c_windup=cw, c=c, tired=tired, hurt=hurt, death=death)
+    # the pressure goes: one last whistle with all there is, then the needle sinks to nothing and he sits down
+    sits = dict(feet=((-11, 0), (17, 0)), sh=(24, 13), sdeg=30)
+    blow = dict(drop=1.6, lean=-5, feet=((-10, 0), (10, 0)), sh=(21, 40), sdeg=62, fist=(-23, 30), head=(0, 0.5, -3), dial=2, hot_whistle=True)
+    death = told(G, G(drop=-1, lean=-17, feet=((-10, 0), (9, 2)), sh=(23, 38), sdeg=-20, fist=(-25, 38), head=(-1, 1, -16), needle=95, dial=2, hat=(-2, 4, -14), heat=1.8),
+                 G(**blow, needle=100, heat=2.0, fat=1.6, hat=(0, 2, 0), puff=((45, 8, 3.0), (51, 6, 2.2))), G(**blow, needle=108, heat=2.0, fat=2.2, hat=(0, 3, 2), puff=((46, 8, 3.6), (53, 6, 3.0), (60, 9, 2.2))),
+                 G(**blow, needle=70, heat=1.6, fat=0.8, puff=((49, 8, 3.2), (57, 6, 3.2), (65, 9, 2.4))),
+                 G(drop=3, lean=2, feet=((-10, 0), (11, 0)), sh=(23, 24), sdeg=44, fist=(-20, 20), head=(0, 0, 4), needle=20, heat=1.1, puff=((54, 9, 2.6), (63, 7, 2.4))),
+                 G(drop=7, lean=6, feet=((-10, 0), (14, 0)), sh=(24, 16), sdeg=34, fist=(-18, 12), head=(1, 0, 9), needle=-40, heat=0.7, hat=(0, 0, 4), puff=((56, 12, 1.8),)),
+                 G(**sits, drop=11, lean=4, fist=(-18, 5), head=(1, -0.5, 12), needle=-90, heat=0.4, hat=(0, 0, 8)), G(**sits, drop=10.4, lean=5, fist=(-18, 5), head=(1, -1, 16), needle=-118, heat=0.2, hat=(1, 0, 10)),
+                 G(**sits, drop=11, lean=7, fist=(-18, 4), head=(2, -2, 24), needle=-134, heat=0.0, dial=0, hat=(1, -1, 16), puff=((62, 16, 1.6),)), G(**sits, drop=11, lean=8, fist=(-18, 4), head=(2, -2.5, 28), needle=-134, heat=0.0, dial=0, hat=(1, -1, 20), puff=((64, 10, 1.2),)),
+                 G(**sits, drop=11, lean=8, fist=(-18, 4), head=(2, -2.5, 28), needle=-134, heat=0.0, dial=0, hat=(1, -1, 20)))
+    return dict(enliven(G, dict(rest=rest, idle=idle, walk=walk, a_windup=aw, a=a, b_windup=bw, b=b, c_windup=cw, c=c, tired=tired, hurt=hurt, death=death), 34, dict(sh=(11, 21), sdeg=88, fist=(-11, 15), head=(-2, 0, 0), feet=((-5, 0), (5, 1.5))),
+                   (dict(fist=(-8, 32), head=(1, 1, 6), needle=-30),
+                    dict(fist=(-4, 36), head=(1, 1, 8), needle=-10),
+                    dict(fist=(-6, 34), head=(1, 2, 8), needle=-80),
+                    dict(head=(0, -1, -6), hat=(0, 2.4, 0), puff=((36, 4, 2.2),), needle=-60)), whole=()))
 
 
 # --- the Slagwife (80x64, box 32x44 at x 36) -----------------------------------------------------
@@ -375,7 +385,7 @@ def slagwife(x=36, squash=1.0, wide=1.0, lean=0.0, sway=0.0, head=(0, 0, 0), gri
 
 
 def slagwife_frames():
-    S = slagwife
+    S = keyed(slagwife)
     H = (0, 0.5, 1, 0.5)
     stir = ((0, 0), (1.5, -0.6), (3, 0), (1.5, 0.6))
     rest = [S(squash=0.84, wide=1.08, lean=4, head=(1.5, -0.5 + H[f], 8), grip=(17 + stir[f][0] * 0.7, 26), deg=74 + (0, 4, 8, 4)[f], fwd=17, back=12, hands=(0, -6), load=0.4, eye=0, heat=1, drips=0,
@@ -408,13 +418,31 @@ def slagwife_frames():
                drips=2, f=f, tag="slagwife.tired") for f in range(4)]
     hurt = [S(lean=-14, sway=-3, head=(-2, 0, -16), grip=(14, 27), deg=-60, fwd=26, back=9, hands=(-3, 5), tilt=-24, load=0.4, heat=2, mouth=2, eye=0, tag="slagwife.hurt"),
             S(lean=-7, sway=-1, squash=0.97, head=(-1, 0, -8), grip=(15, 26), deg=-52, fwd=26, back=9, hands=(-3, 5), tilt=-8, load=0.4, mouth=1, tag="slagwife.hurt")]
-    last = S(squash=0.72, wide=1.14, lean=16, head=(3, 4, 18), grip=(19, 16), deg=30, fwd=15, back=18, hands=(-7, 0), tilt=30, load=0, heat=2, eye=0, mouth=2, tag="slagwife.death")
-    skirt = last.poly([(0, 51), (14, 47), (21, 52), (29, 47), (37, 53), (46, 48), (54, 53), (60, 64), (0, 64)])
-    parts = ((None, 3, 10, 1), (last.poly([(0, 20), (33, 20), (29, 36), (34, 50), (0, 50)]), -7, -24, 0), (skirt, 0, 0, 0), (skirt & last.poly([(0, 40), (20, 47), (17, 64), (0, 64)]), -4, -12, 0),
-             (last.poly([(54, 48), (62, 45), (80, 50), (80, 64), (56, 64)]), 1, 0, 0), ((49, 31, 9.4) , 6, 74, 6), ((45, 24, 5.5), -13, -160, 14))
-    death = [S(lean=-18, sway=-4, head=(-2, 1, -20), grip=(13, 28), deg=-70, fwd=26, back=9, hands=(-3, 5), tilt=-34, load=0.3, heat=2, eye=2, mouth=3, tag="slagwife.death"),
-             last, *fall_apart(last, parts, FL, tag="slagwife")]
-    return dict(rest=rest, idle=idle, walk=walk, a_windup=aw, a=a, b_windup=bw, b=b, c_windup=cw, c=c, tired=tired, hurt=hurt, death=death)
+    # she sets: from the hem up the slag goes grey and stands; the arm with the ladle is all that still breaks off
+    def set_(p, y, band=3):
+        """What lies below row y is cold stone; the row above it still smokes dark red."""
+        X, Y = R.grid(80, 64)
+        v = p.rgba[..., :3].astype(float) @ (0.30, 0.59, 0.11)
+        grey = (Y > y + 2 * K.nsin(X * 0.8)) & (p.rgba[..., 3] > 0) & ~np.all(p.rgba == np.array(INK, np.uint8), axis=-1)
+        k = np.digitize(v, (34, 62, 92, 126, 176))
+        for i in range(6):
+            p.put(grey & (k == i), ASH[(1, 2, 3, 4, 4, 5)[i]])
+        return p
+    up = dict(squash=1.0, lean=-3, sway=0, head=(0, 0, -6), grip=(16, 26), deg=-8, fwd=21, back=9, hands=(-3, 5), tilt=0)
+    full = lambda **k: S(**{**dict(load=1.0, lheat=2, heat=2, eye=2, mouth=1), **k}, **up)   # noqa: E731
+    stone = set_(full(load=0.0, heat=0, eye=0, mouth=0), 0)
+    split = ((40, 26), (43, 31), (39, 36), (43, 42), (40, 49), (44, 56))
+    cracked = stone.copy_()
+    for u, v in zip(split, split[1:]):
+        cracked.put(cracked.line(u, v) & (cracked.rgba[..., 3] > 0), INK)
+    parts = ((None, 0, 0, 0), (stone.poly([(56, 20), (80, 20), (80, 50), (56, 50)]), 3, 24, 0))
+    death = told(S, S(lean=-18, sway=-4, head=(-2, 1, -20), grip=(13, 28), deg=-70, fwd=26, back=9, hands=(-3, 5), tilt=-34, load=0.3, heat=2, eye=2, mouth=3),
+                 0.55, full(), set_(full(heat=1, eye=1), 50), set_(full(heat=1, eye=1, lheat=1, mouth=0), 38), set_(full(heat=0, eye=1, lheat=1, mouth=0), 24), stone, stone, cracked, *fall_apart(cracked, parts, FL, steps=(0.45, 1.0), tag="slagwife"))
+    return dict(enliven(S, dict(rest=rest, idle=idle, walk=walk, a_windup=aw, a=a, b_windup=bw, b=b, c_windup=cw, c=c, tired=tired, hurt=hurt, death=death), 36, dict(grip=(8, 27), fwd=32, back=7, head=(-3, 0, 0)),
+                   (dict(sway=2.0, tilt=12, head=(2, 1, 8)),
+                    dict(sway=-2.0, tilt=-10, head=(1, 0, -8)),
+                    dict(head=(3, 2, 14), mouth=1, squash=0.96),
+                    dict(head=(0, -1, -10), mouth=2, eye=0)), whole=()))
 
 
 # --- Wheeze (80x64, box 40x36 at x 38) -----------------------------------------------------------
@@ -548,7 +576,7 @@ def wheeze(x=38, lift=0.0, deg=0.0, gape=20.0, folds=5, head=(0, 0, 0), jaw=0.0,
 
 
 def wheeze_frames():
-    W = wheeze
+    W = keyed(wheeze)
     H = (0, 1, 2, 1)
     flat = ((-20, 0), (-10, 0), (16, 0), (22, 0))
     rest = [W(lift=-5, gape=9 + H[f] * 3.5, folds=3, head=(1, 4.6, 6), feet=((-17, 0), (-8, 0), (12, 0), (19, 0)), eye=0, ear=3 - H[f] * 0.5, f=f, tag="wheeze.rest") for f in range(4)]
@@ -564,7 +592,6 @@ def wheeze_frames():
     a = [W(x=41, lift=1, deg=-2, gape=11, folds=3, head=(1, 0, 0), jaw=1.2, eye=2, heat=1.4, feet=((-25, 1), (-20, 2), (11, 3), (16, 4)), toes=(24, 24, -14, -14), ear=6, f=0, tag="wheeze.a"),
          W(x=40, lift=-1, deg=3, gape=7, folds=2, head=(1, 1, 0), jaw=0.0, eye=2, heat=1.0, feet=((-23, 0), (-17, 0), (12, 0), (17, 0)), ear=4, f=1, tag="wheeze.a"),
          W(x=40, lift=0, deg=1, gape=20, folds=3, head=(0, 0, 2), jaw=0.2, eye=1, heat=0.5, feet=((-18, 0), (-12, 0), (10, 0), (15, 0)), ear=1, f=2, tag="wheeze.a")]
-    sit = ((-10, 0), (-4, 0), (16, 0), (21, 0))
     bw = [W(x=37, lift=0, deg=-10, gape=33, folds=4, head=(0, -1, -8), eye=1, heat=0.7, feet=((-13, 0), (-7, 0), (11, 0), (16, 0)), f=0, tag="wheeze.bw"),
           W(x=36, lift=1, deg=-22, gape=36, folds=4, head=(-1, -1, -8), eye=2, heat=1.3, feet=((-11, 0), (-6, 0), (14, 2), (18, 3)), toes=(0, 0, -10, -10), ear=2, f=1, tag="wheeze.bw"),
           W(x=36, lift=3, deg=-32, gape=38, folds=4, head=(-1, -1, -6), eye=2, heat=2.0, feet=((-9, 0), (-4, 0), (16, 6), (20, 8)), toes=(0, 0, -20, -20), ear=3, f=2, tag="wheeze.bw")]
@@ -579,13 +606,18 @@ def wheeze_frames():
     tired = [W(x=37, lift=-7, deg=0, gape=1 + H[f] * 0.7, folds=2, head=(3, 6.5, 8), jaw=0.25, eye=0, feet=flat, toes=(0, 0, 0, 0), ear=5, heat=0, f=f, tag="wheeze.tired") for f in range(4)]
     hurt = [W(x=35, lift=1, deg=-8, gape=14, folds=3, head=(-3, -3, -24), jaw=0.8, eye=0, ear=-2, feet=((-15, 0), (-9, 0), (10, 2), (15, 3)), torn=0, tag="wheeze.hurt"),
             W(x=36, lift=0, deg=-4, gape=23, folds=3, head=(-1, -1, -10), jaw=0.3, eye=0, ear=0, tag="wheeze.hurt")]
-    last = W(x=37, lift=-5, deg=3, gape=26, folds=4, head=(2, 4, 12), jaw=0.6, eye=0, feet=flat, ear=5, torn=3, heat=1, tag="wheeze.death")
-    flop = W(x=37, lift=-7, deg=1, gape=9, folds=3, head=(3, 6, 12), jaw=0.5, eye=0, feet=flat, ear=5, torn=2, heat=0.5, tag="wheeze.death")
-    top = flop.poly([(0, 20), (20, 30), (50, 47), (48, 55), (15, 50.5), (0, 44)])
-    parts = ((None, 0, 0, 0), (top, -3, -9, 7), ((57, 58, 9.4), 2, -60, 0), (flop.poly([(66, 48), (80, 48), (80, 64), (64, 64)]), 2, 0, 0))
-    death = [W(x=35, lift=2, deg=-14, gape=52, folds=4, head=(-3, -3, -26), jaw=1.0, eye=2, heat=1.5, bulge=2, torn=2, ear=-3, feet=((-15, 0), (-9, 0), (12, 4), (17, 5)), tag="wheeze.death"),
-             last, flop, *fall_apart(flop, parts, FL, steps=(0.4, 0.8, 1.0), cold_from=1, tag="wheeze")]
-    return dict(rest=rest, idle=idle, walk=walk, a_windup=aw, a=a, b_windup=bw, b=b, c_windup=cw, c=c, tired=tired, hurt=hurt, death=death)
+    # one long breath out, to the end; a little one after it
+    out = lambda g, lift, head, **k: W(**{**dict(x=36, lift=lift, deg=0, gape=g, folds=4, head=head, jaw=0.9, eye=0, feet=flat), **k})   # noqa: E731
+    death = told(W, W(x=35, lift=2, deg=-14, gape=52, folds=4, head=(-3, -3, -26), jaw=1.0, eye=2, heat=1.5, bulge=2, torn=2, ear=-3, feet=((-15, 0), (-9, 0), (12, 4), (17, 5))),
+                 W(x=32, lift=2, deg=-6, gape=58, folds=4, head=(-2, -2, -10), jaw=0.2, eye=2, heat=1.5, bulge=3, ear=-3), W(x=32, lift=2, deg=-5, gape=60, folds=4, head=(-2, -2, -8), jaw=0.2, eye=1, heat=1.2, bulge=3, ear=-2),
+                 W(x=31, lift=1, deg=-2, gape=44, folds=4, head=(0, 0, -2), jaw=1.0, eye=1, heat=1.0, bulge=1, wind=0), W(x=31, lift=-1, deg=0, gape=30, folds=4, head=(0, 1, 2), jaw=0.9, eye=0, heat=0.7, wind=1, ear=2),
+                 out(17, -4, (1, 3, 4), x=32, wind=2, heat=0.4, ear=3, folds=3), out(6, -7, (2, 6, 8), x=33, heat=0.3, ear=4, folds=2, jaw=0.5), out(0.5, -7, (3, 7, 9), x=34, ear=5, folds=2, jaw=0.2),
+                 out(9, -7, (2, 6, 5), x=34, heat=0.5, ear=4, folds=2, jaw=0.3), out(3, -7, (3, 7, 9), x=34, ear=5, folds=2, jaw=0.4), out(0.5, -7, (3, 7.5, 10), x=34, ear=6, folds=2, jaw=0.12))
+    return dict(enliven(W, dict(rest=rest, idle=idle, walk=walk, a_windup=aw, a=a, b_windup=bw, b=b, c_windup=cw, c=c, tired=tired, hurt=hurt, death=death), 38, dict(gape=14, deg=-4.0, head=(-6, -1, 0), feet=((-9, 0), (-5, 0), (6, 0), (10, 0))),
+                   (dict(gape=38, head=(0, -2, -6), ear=2.0),
+                    dict(gape=41, head=(-1, -3, -10), ear=3.0, eye=0),
+                    dict(gape=16, head=(3, 1, 8), jaw=0.5, heat=0.6, eye=0),
+                    dict(gape=22, head=(1, 0, 2), ear=1.0))))
 
 
 # --- the Strongbox (64x64, box 36x42 at x 32) ----------------------------------------------------
@@ -759,7 +791,7 @@ def strongbox(x=32, lift=0.0, lean=0.0, sx=1.0, sy=1.0, ajar=0.0, dial=0.0, eye=
 
 
 def strongbox_frames():
-    S = strongbox
+    S = keyed(strongbox)
     H = (0, 1, 1, 0)
     rest = [S(lift=-3, feet=((-12, 0), (-6, 0), (7, 0), (13, 0)), eye=0, dial=90, lidded=1.0, puff=((25 - f, 14 - f * 2, 1.4 + f * 0.3),) if f in (1, 2) else (), f=f, tag="strongbox.rest") for f in range(4)]
     idle = [S(lift=-H[f], dial=(0, 20, 20, 0)[f], spin=(0, 0, 15, 15)[f], leak=(0, 0, 1, 0)[f], f=f, tag="strongbox.idle") for f in range(4)]
@@ -790,19 +822,32 @@ def strongbox_frames():
                coins=((58, 59, 1),), f=f, tag="strongbox.tired") for f in range(4)]
     hurt = [S(x=32, lift=1, lean=-12, dial=-90, eye=2, ajar=60, heat=1.2, feet=((-14, 0), (-7, 0), (9, 1), (17, 3)), toes=(0, 0, -10, -10), coins=((56, 18, 0), (50, 8, 1)), tag="strongbox.hurt"),
             S(x=31, lift=0, lean=-6, dial=-40, ajar=36, heat=1.0, tag="strongbox.hurt")]
-    last = S(x=30, lift=-6, lean=9, sy=0.96, dial=90, eye=0, lidded=0.4, ajar=104, heat=1.4, feet=((-20, 0), (-11, 0), (10, 0), (18, 0)), tag="strongbox.death")
-    parts = ((None, 0, 0, 0), (last.poly([(12, 25), (27, 25), (24, 58), (8, 58)]), -7, -82, 0), (last.poly([(26, 24), (56, 30), (52, 41), (40, 35), (24, 39)]), 7, 84, 4),
-             (last.poly([(0, 0), (64, 0), (64, 28), (54, 29), (12, 22), (0, 24)]), -4, -14, 14), (last.poly([(29, 57), (64, 56), (64, 64), (27, 64)]), 0, 0, 0))
-
-    def spill(p, k):
-        for n, (u, v) in enumerate(((54, 61), (59, 61), (57, 58), (8, 61), (61, 58), (50, 61))[:2 * k]):
-            g = p.ell(u, v, 2.4, 1.6)
+    # it gives it all back; then there is nothing in it, and it shuts
+    def heap(p, n, air=()):
+        """n coins in front of it, and what is still in the air."""
+        for i, (u, v) in enumerate(((52, 61), (57, 61), (47, 61.4), (60, 61.4), (54.5, 58.6), (50, 59), (42, 61.4), (58.5, 58.8), (53, 56.4), (46, 59.4), (56, 56.4), (54.4, 54.2))[:n]):
+            g = p.ell(u, v, 2.5, 1.6)
             p.ring(g)
-            p.put(g, BRASS[4])
+            p.put(g, BRASS[4 + i % 2])
             p.put(g & ~R.shift(g, 0, 1), BRASS[6])
-    death = [S(x=34, lift=1, lean=-15, dial=-120, eye=2, ajar=80, heat=2, feet=((-13, 0), (-6, 0), (11, 3), (19, 6)), toes=(0, 0, -20, -20), coins=((56, 14, 0), (48, 5, 1), (59, 26, 2)), tag="strongbox.death"),
-             last, *fall_apart(last, parts, FL, tag="strongbox", extra=spill)]
-    return dict(rest=rest, idle=idle, walk=walk, a_windup=aw, a=a, b_windup=bw, b=b, c_windup=cw, c=c, tired=tired, hurt=hurt, death=death)
+        for u, v, t in air:
+            g = p.ell(u, v, 2.4, (2.4, 1.6, 0.9)[t])
+            p.ring(g)
+            p.put(g, BRASS[5])
+            p.put(g & ~R.shift(g, 0, 1), E[5])
+        return p
+    wide = dict(x=28, feet=((-16, 0), (-9, 0), (9, 0), (16, 0)))
+    sunk = dict(x=27, lift=-6, lean=-7, sy=0.96, eye=0, feet=((-19, 0), (-11, 0), (10, 0), (18, 0)))
+    death = told(S, S(x=34, lift=1, lean=-15, dial=-120, eye=2, ajar=80, heat=2, feet=((-13, 0), (-6, 0), (11, 3), (19, 6)), toes=(0, 0, -20, -20), coins=((56, 14, 0), (48, 5, 1), (59, 26, 2))),
+                 S(**wide, lift=-3, lean=7, dial=90, eye=2, ajar=96, heat=2.0, bulge=1), heap(S(**wide, lift=0, lean=3, dial=60, eye=2, ajar=98, heat=1.8), 2, ((40, 34, 0), (48, 28, 1), (56, 33, 0), (60, 44, 2), (50, 42, 1))),
+                 heap(S(**wide, lift=-1, lean=5, dial=70, eye=1, ajar=98, heat=1.3), 6, ((44, 40, 1), (53, 36, 0), (60, 46, 1))), heap(S(**wide, lift=-3, lean=7, dial=80, eye=1, ajar=98, heat=0.7, lidded=0.3), 10, ((52, 46, 0),)),
+                 heap(S(**wide, lift=-4, lean=8, dial=100, eye=1, ajar=98, heat=0.0, lidded=0.3), 12), heap(S(**wide, lift=-4, lean=8, dial=-80, eye=1, ajar=98, heat=0.0, lidded=0.5), 12),
+                 heap(S(**{**sunk, "lean": 0, "eye": 1}, ajar=52, heat=0.0, dial=-60, lidded=0.7), 12), heap(S(**sunk, ajar=0.0, heat=0.0, lidded=1.0), 12, ((60, 50, 1),)), heap(S(**{**sunk, "lean": -5}, ajar=0.0, heat=0.0, spin=30, lidded=1.0), 12), heap(S(**{**sunk, "lean": -6}, ajar=0.0, heat=0.0, spin=45, lidded=1.0), 12))
+    return dict(enliven(S, dict(rest=rest, idle=idle, walk=walk, a_windup=aw, a=a, b_windup=bw, b=b, c_windup=cw, c=c, tired=tired, hurt=hurt, death=death), 32, dict(sx=0.88, feet=((-10, 0), (-5, 0), (6, 0), (11, 0))),
+                   (dict(dial=130.0, spin=60.0),
+                    dict(dial=-70.0, spin=-50.0, leak=1),
+                    dict(ajar=24.0, dial=0.0, spin=90.0, lean=3.0, eye=2),
+                    dict(ajar=0.0, sy=0.95, eye=0))))
 
 
 # --- Old Gantry (80x80, box 34x28 at x 40, its floor at y 60) -------------------------------------
@@ -944,7 +989,7 @@ def gantry(x=40, y=60, lean=0.0, sway=(0, 14), spread=0.35, eye=1, heat=1.0, loo
 
 
 def gantry_frames():
-    G = gantry
+    G = keyed(gantry)
     H = (0, 1, 2, 1)
     rest = [G(y=54 + (H[f] > 1), sway=(0, 4), tuck=True, spread=0.0, eye=0, lid=0.0, f=f, tag="gantry.rest") for f in range(4)]
     idle = [G(y=53 + (H[f] > 0), sway=((-3, -1, 3, 1)[f], 6 - (H[f] > 0)), cdeg=(6, 2, -6, -2)[f], spread=0.3 + 0.06 * H[f], look=((0, 0), (1, 0), (2, 0), (1, 0))[f], f=f, tag="gantry.idle") for f in range(4)]
@@ -969,12 +1014,25 @@ def gantry_frames():
                puff=((60 + f, 14 - f * 2, 1.6 + 0.4 * f),), tag="gantry.tired") for f in range(4)]
     hurt = [G(y=52, lean=-15, sway=(8, 6), cdeg=-24, spread=1.0, heat=0.7, lid=0.4, look=(-2, -1), trolley=(0, 0, 12), sparks=((60, 30), (64, 24)), tag="gantry.hurt"),
             G(y=54, lean=-7, sway=(4, 5), cdeg=-12, spread=0.7, heat=0.9, lid=0.2, look=(-1, 0), trolley=(0, 0, 5), tag="gantry.hurt")]
-    last = G(y=43, lean=14, sway=(-3, 1), tuck=True, spread=1.1, heat=0.9, lid=0.3, trolley=(3, 0, -18), tag="gantry.death")
-    parts = ((None, 5, 16, 0), (last.poly([(0, 44), (31, 44), (31, 80), (0, 80)]), -9, -58, 0), (last.poly([(31, 45), (42, 43), (42, 80), (31, 80)]), -13, 88, 0),
-             (last.poly([(42, 43), (80, 40), (80, 80), (42, 80)]), 12, 64, 0), (last.poly([(0, 0), (80, 0), (80, 9), (50, 17), (16, 23), (0, 23)]), -10, 26, 0))
-    death = [G(y=48, lean=-19, sway=(9, 6), cdeg=-20, spread=1.2, eye=2, heat=2.0, trolley=(-2, -2, 16), sparks=((60, 20), (66, 26), (57, 14)), tag="gantry.death"),
-             last, *fall_apart(last, parts, 60, tag="gantry", ground=False)]
-    return dict(rest=rest, idle=idle, a_windup=aw, a=a, b_windup=bw, b=b, c_windup=cw, c=c, tired=tired, hurt=hurt, death=death)
+    # it lets go: the cab drops, and its whole chain comes down after it
+    def chained(p, top, low, pile):
+        """Chain still falling between rows top and low, and what of it lies beside the cab."""
+        for i in range(pile):
+            u, v = ((58, 57), (64, 57), (70, 57), (61, 53.6), (67, 53.4), (64, 50))[i]
+            links(p, (u - 3, v + 0.4 * (i % 2)), (u + 3, v - 0.6 * (i % 2)))
+        if top is not None:
+            links(p, (64, top), (64, low))
+        return p
+    down = dict(x=36, tuck=True, sway=(-17, -9), cdeg=86, spread=0.12, lean=9, trolley=(-1, 1, -14))
+    death = told(G, G(y=48, lean=-19, sway=(9, 6), cdeg=-20, spread=1.2, eye=2, heat=2.0, trolley=(-2, -2, 16), sparks=((60, 20), (66, 26), (57, 14))), 0.55,
+                 G(y=43, lean=14, sway=(-3, 1), tuck=True, spread=1.1, heat=1.2, eye=2, trolley=(3, 0, -18)), chained(G(**{**down, "lean": 12, "cdeg": 20, "sway": (-6, 2)}, y=48, heat=1.0, eye=2), 6, 19, 0),
+                 chained(G(**{**down, "trolley": (0, -6, -20)}, y=59, heat=1.6, eye=2, sparks=((60, 44), (66, 50), (10, 46), (5, 52))), 5, 34, 0), chained(G(**down, y=57.4, heat=1.0), 5, 50, 2), chained(G(**down, y=58, heat=0.9, lid=0.3), 16, 48, 4),
+                 chained(G(**down, y=58, heat=0.7, lid=0.45, look=(1, 1)), 34, 46, 5), chained(G(**down, y=58, heat=0.5, lid=0.6, look=(1, 2)), None, 0, 6), chained(G(**down, y=58, heat=0.3, lid=0.8, look=(1, 2)), None, 0, 6), chained(G(**down, y=58, eye=0), None, 0, 6))
+    return dict(enliven(G, dict(rest=rest, idle=idle, a_windup=aw, a=a, b_windup=bw, b=b, c_windup=cw, c=c, tired=tired, hurt=hurt, death=death), 40, dict(spread=0.2, lean=0.0, sway=(0, 6), arms=(6, 6)),
+                   (dict(look=(-3, 0), sway=(-6, 7), cdeg=12.0),
+                    dict(look=(3, 1), sway=(8, 7), cdeg=-14.0, spread=0.9),
+                    dict(look=(3, 1), sway=(9, 7), cdeg=-16.0, spread=0.1),
+                    dict(look=(0, 0), sway=(0, 7), lid=0.8))))
 
 
 # --- what they throw, drop and leave -------------------------------------------------------------

@@ -698,6 +698,10 @@ impl Game {
         };
         music.band.settle(now, &music.clock, by);
         s.music.asked += 1;
+        // (Moving light, tides and the rest go by it, too.)
+        if s.music.clock.trusted() {
+            super::econ::cycle_measured(s.music.clock.at(now));
+        }
     }
 
     /// The server let us in: from now on its clock counts, not our own.

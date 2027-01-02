@@ -46,6 +46,8 @@ boss3|headless|2400|420|--solo --bot --fight --zone=sough_arena --hit-mul=10 --i
 boss4|headless budget|2400|420|--solo --bot --fight --zone=false_harbour --hit-mul=10 --invulnerable
 combat-tide|headless budget|2400|300|--solo --bot --fight --zone=bell_deeps --respawn=6 --hit-mul=3 --invulnerable
 boss5|headless budget|2400|420|--solo --bot --fight --zone=great_balance --hit-mul=10 --invulnerable
+combat-eaves|headless budget|2400|300|--solo --bot --fight --zone=clock_case --respawn=6 --hit-mul=3 --invulnerable
+boss6|headless budget|2400|420|--solo --bot --fight --zone=last_shutter --hit-mul=10 --invulnerable
 giant|headless budget|6000|900|--solo --zone=lowest_landing --giant-bot --giant-call --giant-coins=1000 --giant-beaten --giant-in=1 --giant-level=66 --invulnerable
 combat-dusk|headless budget|2400|300|--solo --bot --fight --zone=long_plumb --respawn=6 --hit-mul=3 --invulnerable
 ranged-storm|headless budget|2400|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --weapon=sling --shot-storm=96
@@ -73,6 +75,8 @@ w-combat-tide|windowed|900|300|--solo --bot --fight --zone=bell_deeps --respawn=
 w-boss4|windowed|900|420|--solo --bot --fight --zone=false_harbour --hit-mul=10 --invulnerable
 w-combat-dusk|windowed|900|300|--solo --bot --fight --zone=long_plumb --respawn=6 --hit-mul=3 --invulnerable
 w-boss5|windowed|900|420|--solo --bot --fight --zone=great_balance --hit-mul=10 --invulnerable
+w-combat-eaves|windowed|900|300|--solo --bot --fight --zone=clock_case --respawn=6 --hit-mul=3 --invulnerable
+w-boss6|windowed|900|420|--solo --bot --fight --zone=last_shutter --hit-mul=10 --invulnerable
 w-giant|windowed|900|900|--solo --zone=lowest_landing --giant-bot --giant-call --giant-coins=1000 --giant-beaten --giant-in=1 --giant-level=66 --invulnerable
 w-sounding|windowed|900|3000|--solo --bot --fight --zone=windbreak_gallery --sounding-bot=9 --hit-mul=8 --invulnerable
 net-crowd30|net|1200|300|@crowd 30

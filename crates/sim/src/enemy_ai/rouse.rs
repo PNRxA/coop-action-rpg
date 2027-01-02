@@ -22,14 +22,15 @@
 use super::super::math::{V2, approach};
 use super::{
     Archetype, AttackId, Drive, EnemyBrain, HitResult, Mode, Sense, ambusher, blinker, champion,
-    rare, roller, splicer, warden,
+    rare, roller, shroud, splicer, warden,
 };
 
 /// A hit from further than this (px from the shooter's chest to the body) is a far one. The
 /// longest charged slash there can be reaches 83 px from the feet.
 pub const FAR: f32 = 90.0;
-/// Weapon looks (`Slot::Weapon` variants) of the ranged families (docs/RANGED.md).
-pub const RANGED_LOOKS: std::ops::RangeInclusive<u16> = 33..=56;
+/// Weapon looks (`Slot::Weapon` variants) of the ranged families (docs/RANGED.md): the tiers up to VI,
+/// then Daybright's.
+pub const RANGED_LOOKS: [std::ops::RangeInclusive<u16>; 2] = [33..=56, 95..=97];
 
 /// Stages (`EnemyBrain::phase` of an ordinary foe; 0 = calm).
 pub const HUNT: u8 = 1;
@@ -77,6 +78,7 @@ impl EnemyBrain {
             && !self.untouchable()
             && !self.hanging()
             && !(self.def.archetype == Archetype::Ambusher && ambusher::disguised(self))
+            && !shroud::hidden(self)
             && !rare::hidden(self)
     }
 
@@ -229,7 +231,7 @@ pub(super) fn restore(b: &mut EnemyBrain) {
 
 /// Not in the middle of an attack, a fall, a climb...
 fn free(b: &EnemyBrain) -> bool {
-    matches!(b.mode, Mode::Idle | Mode::Chase | Mode::Prowl) && !b.hanging()
+    matches!(b.mode, Mode::Idle | Mode::Chase | Mode::Prowl) && !b.hanging() && !shroud::hidden(b)
 }
 
 fn calm(b: &mut EnemyBrain) {

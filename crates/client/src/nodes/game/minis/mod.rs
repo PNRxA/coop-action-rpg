@@ -4,6 +4,7 @@
 
 mod deep;
 mod early;
+mod eaves;
 mod middle;
 
 use std::collections::BTreeMap;
@@ -20,6 +21,7 @@ use crate::logic::wind::AirCurrent;
 pub(super) struct Minis {
     pub early: early::State,
     pub deep: deep::State,
+    pub eaves: eaves::State,
     /// Where each living mini-boss was a tick ago.
     stood: BTreeMap<EntityId, V2>,
 }
@@ -34,6 +36,7 @@ impl Game {
         self.minis_early_tick(s, dt);
         self.minis_middle_tick(s, dt);
         self.minis_deep_tick(s, dt);
+        self.minis_eaves_tick(s, dt);
     }
 
     /// One that couldn't get home from where it was is there all at once: a puff where it was, and one

@@ -98,9 +98,11 @@ impl ZoneSim {
 
     /// The zone, to be put down and taken up again.
     pub fn kept(&self) -> Kept {
+        let mut props = self.props.clone();
+        props.extend(self.lamp_props());
         Kept {
             entities: self.states(true),
-            props: self.props.clone(),
+            props,
             seed: self.seed_from_here(),
             event: self.event(),
             giant: self.giant(),

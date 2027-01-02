@@ -18,7 +18,7 @@ A player is only a player: whoever leaves, lags, freezes or crashes takes nothin
 
 | Where | What |
 | --- | --- |
-| `crates/sim` (`coop-sim`) | Engine-free, no network, no clock of its own (`client/src/logic` re-exports it): `math`, `level`, `zone`, `world`, `enemy_ai`, `projectile`, `trials`, `sounding`, `world_events`, `tide`, `weight`, `rest`, `tuning`, statuses, the parts of `dusk`, `minis`, `balance`, `coop` that a zone needs, `body` (what `move_and_slide` did), `terrain` (rock, ledges, gates, lifts, crumbling ledges as they stand now), `zone_sim` (one zone), `content` (levels and data, compiled in) |
+| `crates/sim` (`coop-sim`) | Engine-free, no network, no clock of its own (`client/src/logic` re-exports it): `math`, `level`, `zone`, `world`, `enemy_ai`, `projectile`, `trials`, `sounding`, `world_events`, `tide`, `weight`, `daylight`, `rest`, `tuning`, statuses, the parts of `dusk`, `minis`, `balance`, `coop` that a zone needs, `body` (what `move_and_slide` did), `terrain` (rock, ledges, gates, lifts, crumbling ledges as they stand now), `zone_sim` (one zone), `content` (levels and data, compiled in) |
 | `crates/server/src/zones.rs` | Runs one `ZoneSim` per occupied zone on worker threads; hands what players say in, what happened out |
 | `client/src/nodes/game/local.rs` | The same `ZoneSim` when there is no server: ticked by the game, no delay |
 | `client/src/nodes/enemy.rs` | Shows a foe. It decides nothing |
@@ -33,6 +33,10 @@ sim.states(full) -> Vec<EntityState> ; sim.kept() -> Kept   // snapshot; what th
 ```
 
 - Fixed step of 1/60 s on the server; alone it is the game's own tick (pause and time scale work).
+- What goes by the clock (platforms, vents, gusts and updrafts, tides, hollows, shafts of daylight, the quarterjacks' beat and Half-Past) goes by the server's, measured
+  to hundredths of a second (`ServerMsg::Clock`; until it is, by the whole seconds of the welcome). Alone it stands still while a menu is open and goes
+  on from there, not from where the wall clock is; in company nothing ever waits. Never keep a clock in an `f32`: Unix time has steps of 128 s there,
+  and a test on a small clock doesn't show it (`crates/sim/src/testing.rs` holds both).
 - **Everything in it is data of that zone**: room rules, darkness and test hooks too (`Rules`), for a server has many zones.
 - Randomness is seeded (zone seed, spawner, life), so a run can be repeated from its inputs. That is what the unit tests do.
 - What it says comes from `PlayerId::ZONE`. Everybody hears it, whoever caused it.
@@ -40,6 +44,12 @@ sim.states(full) -> Vec<EntityState> ; sim.kept() -> Kept   // snapshot; what th
   shooter stood, status, limning. Applied once for each (attacker, seq), as soon as it is heard, answered by `HitResolved` to all.
 - **Its view of players**: `PlayerState` at 20 Hz with flags (in the air, spared by a duel, wisp that lures), `GameEvent::Lure`
   when a decoy stands, downed and revived events. Alone: every tick.
+- **Wakelamps** (`daylight.rs`, the Eaves): shafts of light are functions of the clock, but whether a lamp still burns is memory, and the zone's:
+  it knows who is beside one, counts down after they left (or were cut off), and takes and loses caps (`BrainEvent::CapLamp`, blows as
+  `HazardTriggered`). Every change is told as the lamp's prop state (cold, tenths of a second left, held, capped with so many blows to go), and
+  `Kept` has how it stands *now*, so newcomers and a zone that is made again go on from there. No message of its own. A game lights the
+  lamp its own player is beside at once and counts down by itself; a word of the zone's never takes a ledge from under anybody in less than
+  0.8 s, crumbling. Foes don't stand on dust; `ZoneSim::daylight` answers what is lit, and which lamp may be capped.
 - **Terrain**: tiles are looked up by cell, so a foe costs the same in a large zone. `body::slide` has to give what the
   engine gives: `scripts/smoke.sh foe-physics` drives a real `CharacterBody2D` and ours side by side for every kind.
 

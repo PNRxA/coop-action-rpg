@@ -16,8 +16,8 @@ use godot::prelude::*;
 use super::{Game, Session};
 use crate::logic::enemy_ai::champion::{self, danger};
 use crate::logic::enemy_ai::{
-    Archetype, AttackId, EnemyBrain, Mode, SNIPER_LOCK, beacon, leaper, projectile_def, roller,
-    scales, splicer,
+    Archetype, AttackId, EnemyBrain, Mode, SNIPER_LOCK, beacon, douser, keeper, leaper,
+    projectile_def, rebounder, roller, scales, splicer,
 };
 use crate::logic::math::V2;
 use crate::logic::pilot::mini::marks;
@@ -40,6 +40,12 @@ fn threat(b: &EnemyBrain, feet: V2) -> Threat {
         // Where a thudkin comes down, a pan drops, a star-bolt goes (once its line stands still).
         AttackId::Bound => leaper::marked(b).map_or(Threat::Wait, |p| Threat::Mark(p, 17.0)),
         AttackId::Pan => scales::marked(b).map_or(Threat::Wait, |p| Threat::Mark(p, 24.0)),
+        AttackId::Beat => keeper::marked(b).map_or(Threat::Wait, |p| Threat::Mark(p, 24.0)),
+        AttackId::SpringClean if b.attacking() => {
+            Threat::Roll(f32::from(b.facing) * keeper::clean_speed(b))
+        }
+        // (To a lamp: `boss_move`.)
+        AttackId::Cover | AttackId::Reach | AttackId::TurnOut => Threat::Wait,
         AttackId::Glint if b.winding_up() && b.t <= SNIPER_LOCK => Threat::Mark(b.aim, 16.0),
         // (A hole folding shut is no blow yet; tying a thread neither.)
         AttackId::Glint | AttackId::Step | AttackId::Splice | AttackId::Tip => Threat::Wait,
@@ -50,6 +56,19 @@ fn threat(b: &EnemyBrain, feet: V2) -> Threat {
         AttackId::Whirl if b.attacking() => {
             Threat::Roll(f32::from(b.facing) * scales::whirl_speed(b))
         }
+        AttackId::Tumble if b.attacking() => {
+            Threat::Roll(f32::from(b.facing) * b.def.ai.charge_speed)
+        }
+        AttackId::Run if b.attacking() => Threat::Roll(f32::from(b.facing) * rebounder::speed(b)),
+        // Where a cone comes down, a sheet, a hammer on the beat (its ring is a shot like any other).
+        AttackId::Snuff => douser::marked(b).map_or(Threat::Wait, |p| Threat::Mark(p, 21.0)),
+        AttackId::Billow if b.attacking() => Threat::Mark(feet, b.def.ai.strike[2] / 2.0),
+        AttackId::Strike if b.attacking() => {
+            Threat::Mark(feet + V2::new(27.0 * f32::from(b.facing), 0.0), 16.0)
+        }
+        AttackId::Pins if b.winding_up() => Threat::Ring(62.0),
+        AttackId::Jab | AttackId::Shoulder if b.winding_up() => Threat::High,
+        AttackId::Cap => Threat::Wait,
         AttackId::Roll if roller::rolling(b) || b.mode == Mode::Windup => {
             Threat::Roll(f32::from(b.facing) * b.def.ai.charge_speed)
         }
@@ -93,6 +112,8 @@ pub(super) struct PilotOpts {
     pub forged: bool,
     /// `--pilot-gear=best`: that set Epic and fully upgraded (named gear of `--wear` upgraded as well).
     pub best: bool,
+    /// `--pilot-gear=mixed`: typical gear, each piece with an affix of its own.
+    pub mixed: bool,
     pub coordinated: bool,
     pub wait: usize,
     pub limit: Option<f32>,
@@ -108,6 +129,9 @@ pub(super) struct PilotOpts {
     /// `--pilot-perch=X,Y`: fight bosses with a ranged weapon from this standing place.
     pub perch: Option<V2>,
     pub reversed: bool,
+    /// `--pilot-while=FILE`: it has the keys only while that file is there. An input script walks, and hands
+    /// over for a fight.
+    pub while_file: Option<String>,
 }
 
 impl PilotOpts {
@@ -131,6 +155,7 @@ impl PilotOpts {
             level: arg("--pilot-level=").and_then(|v| v.parse().ok()),
             forged: a.iter().any(|x| x == "--pilot-gear=forged"),
             best: a.iter().any(|x| x == "--pilot-gear=best"),
+            mixed: a.iter().any(|x| x == "--pilot-gear=mixed"),
             coordinated: !a.iter().any(|x| x == "--pilot-solo-minded"),
             wait: arg("--pilot-wait=")
                 .and_then(|v| v.parse().ok())
@@ -145,6 +170,7 @@ impl PilotOpts {
             mini: a.iter().any(|x| x.starts_with("--pilot-mini")),
             perch: super::pilot_ranged::perch(arg("--pilot-perch=")),
             reversed: a.iter().any(|x| x == "--pilot-roles-reversed"),
+            while_file: arg("--pilot-while="),
         })
     }
 }
@@ -258,6 +284,14 @@ impl Game {
             return;
         };
         self.pilot_typical(l);
+        let mixed = self.pilot.as_ref().filter(|p| p.opts.mixed);
+        if let Some(seed) = mixed.map(|p| p.opts.seed as u32) {
+            let got = crate::logic::pilot::preset::mix(&mut self.character, l, seed);
+            godot_print!(
+                "[pilot] mixed gear: {got} (Attack {})",
+                self.character.combat().attack
+            );
+        }
         let forged = self.pilot.as_ref().filter(|p| p.opts.forged || p.opts.best);
         if let Some((seed, best)) = forged.map(|p| (p.opts.seed as u32, p.opts.best)) {
             let set = crate::logic::pilot::preset::forge(&mut self.character, l, seed, best);
@@ -300,6 +334,13 @@ impl Game {
     }
 
     fn pilot_step(&mut self, s: &mut Session, run: &mut PilotRun, dt: f32) {
+        let file = run.opts.while_file.as_ref();
+        if file.is_some_and(|f| !std::path::Path::new(f).exists()) {
+            run.apply(Keys::default());
+            run.pilot.reset_route();
+            run.sweep_zone = None;
+            return;
+        }
         if s.zone.fade_active() || s.zone.awaiting_welcome {
             run.apply(Keys::default());
             run.pilot.reset_route();
@@ -466,6 +507,9 @@ impl Game {
         let Some((_, _, nav)) = run.nav.as_mut() else {
             return;
         };
+        if let Some(d) = s.zone.props.as_ref().and_then(|p| p.daylight()) {
+            nav.see_lamps(&d.day);
+        }
         let mut keys = run.pilot.tick(&view, nav, &order);
         for n in std::mem::take(&mut run.pilot.notes) {
             godot_print!("[pilot] {n}");
@@ -510,6 +554,8 @@ impl Game {
     fn pilot_view(&self, s: &Session, dt: f32, alive: bool, sleepers: bool) -> View {
         let p = s.player.bind();
         let me = p.feet();
+        let day = s.zone.props.as_ref().and_then(|p| p.daylight());
+        let lamp = day.and_then(|d| d.day.nearest_free(me));
         let foes = s
             .enemies
             .iter()
@@ -544,7 +590,8 @@ impl Game {
                     danger: marks(&danger(b, e.feet())),
                     attack: b.n,
                     mode_left: b.t,
-                    aim: b.aim,
+                    // (The great sheet: the lamp it leaves us.)
+                    aim: keeper::sheet(b).and(lamp).unwrap_or(b.aim),
                     gunner: b.summon_only
                         && matches!(
                             b.def.archetype,
@@ -555,7 +602,7 @@ impl Game {
                         Archetype::Turret | Archetype::Lobber | Archetype::Jetter
                     ) || matches!(
                         b.n,
-                        AttackId::Throw | AttackId::Barnacles | AttackId::Weights
+                        AttackId::Throw | AttackId::Barnacles | AttackId::Weights | AttackId::Shake
                     ),
                     threat: threat(b, e.feet()),
                     wind_left: if b.winding_up() { b.t } else { 0.0 },
@@ -564,7 +611,7 @@ impl Game {
                         || splicer::link(b)
                             .or(splicer::tying(b).map(|t| t.0))
                             .is_some(),
-                    eye: scales::eye_box(b, e.feet()).map(|r| r.center()),
+                    eye: b.weak_spot(e.feet()).map(|(r, _)| r.center()),
                     hidden: self.pilot_hidden(b, e.feet(), me),
                 }
             })

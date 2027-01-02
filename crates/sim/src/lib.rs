@@ -9,6 +9,8 @@ pub mod balance;
 pub mod body;
 pub mod content;
 pub mod coop;
+pub mod daylight;
+pub mod digs;
 pub mod dusk;
 pub mod enemy_ai;
 pub mod foe;
@@ -29,6 +31,8 @@ pub mod sheet;
 pub mod sounding;
 pub mod status;
 pub mod terrain;
+#[cfg(test)]
+pub(crate) mod testing;
 pub mod tide;
 pub mod trials;
 pub mod tuning;

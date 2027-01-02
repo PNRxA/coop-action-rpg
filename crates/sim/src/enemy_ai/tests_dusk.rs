@@ -5,11 +5,12 @@
 use super::defs::projectile_def;
 use super::scales::{eye_open, tilt, tipped};
 use super::*;
+use crate::daylight::Daylight;
 use crate::math::V2;
 use crate::projectile::{Projectile, Step};
 use crate::weight::{HEAVY, LIGHT};
 
-mod stage;
+pub(super) mod stage;
 use stage::*;
 
 /// Knockbacks as the player's swings give them (`tuning.json`).
@@ -1210,6 +1211,7 @@ fn plumbless_sheets_have_every_row() {
             &[
                 "fade",
                 "appear",
+                "flinch",
                 "throw_windup",
                 "throw",
                 "recover",
@@ -1219,13 +1221,13 @@ fn plumbless_sheets_have_every_row() {
         (
             "lintelhob",
             &[
-                "idle", "walk", "windup", "stoop", "recover", "hurt", "death",
+                "idle", "walk", "windup", "stoop", "recover", "flinch", "death",
             ],
         ),
         (
             "lodehulk",
             &[
-                "idle", "walk", "windup", "press", "recover", "hurt", "death",
+                "idle", "walk", "windup", "press", "recover", "flinch", "death",
             ],
         ),
         (

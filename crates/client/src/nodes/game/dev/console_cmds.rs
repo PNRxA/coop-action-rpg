@@ -78,11 +78,11 @@ pub(super) const COMMANDS: &[Command] = &[
     Command::session(
         Spec::new("waitfor", Section::Console, "In a script: waits until something is so")
             .args(&[
-                req("what", Kind::Word(&["clear", "boss", "noboss", "mini", "nomini", "event", "noevent", "alive", "welcome", "friend", "bots", "reach", "go"])),
+                req("what", Kind::Word(&["clear", "boss", "noboss", "mini", "nomini", "event", "noevent", "alive", "welcome", "friend", "bots", "reach", "go", "cache", "share"])),
                 opt("seconds", Kind::Num(0.0, 600.0)),
             ])
             .harmless()
-            .more("clear: no enemy stands; boss / noboss: a boss fight runs / doesn't; mini / nomini: the same of a mini-boss near you; event / noevent: a world event runs here / doesn't; alive: you do; welcome: the server answered; friend: another player is in your zone; bots: every local bot is in your zone; reach: the reach check is done; go: the file named by `--go=FILE` is there. Gives up after 30 s unless told otherwise."),
+            .more("clear: no enemy stands; boss / noboss: a boss fight runs / doesn't; mini / nomini: the same of a mini-boss near you; event / noevent: a world event runs here / doesn't; alive: you do; welcome: the server answered; friend: another player is in your zone; bots: every local bot is in your zone; reach: the reach check is done; go: the file named by `--go=FILE` is there; cache: a treasure chart's cache lies open here; share: you have taken one here. Gives up after 30 s unless told otherwise."),
         waitfor,
     ),
 ];
@@ -188,6 +188,8 @@ fn waitfor(g: &mut Game, _: &mut Session, a: &Args) -> Out {
             let file = g.opts.go.as_deref();
             file.is_some_and(|f| std::path::Path::new(f).exists())
         },
+        "cache" => |_, s| s.charts.lies_open(),
+        "share" => |_, s| s.charts.is_shared(),
         "reach" => |g, _| !g.dev.debug.view.checking_reach(),
         "event" => |_, s| s.coop.wev.zone_runs_it(),
         "noevent" => |_, s| !s.coop.wev.running_here(),
