@@ -60,6 +60,7 @@ prof|240|core|professions solo: mine, forage, fish, scrounge; cook, brew, smelt;
 charts|120|core|treasure charts solo: a plain one, a torn one and a hunt over three places are dug up, guards come and fall, every cache pays once
 charts-quest|120|core|Tamsin's quest played through: the first chart from her, the dig, back to her, four scraps, a second chart
 charts-input|120|core|a chart with real keys: a spade in the wrong place, the right one, the cache, the page in the character menu; and with the gamepad alone: scraps pieced together, folded, taken in hand
+charts-left|120|core|a cache and a restart: dug up but not opened, it is there to dig again and pays once; the loot of a share left lying comes along once, by travel or when the game is closed; the same chart dug again pays nothing
 charts-coop|150||a friend sees the chart one unfolds, digs along and has a whole share
 prof-coop|150||professions co-op: two players work the same node; a camp-fire feast feeds both
 zones|120||route bot walks hub -> rootwound -> hub
@@ -1162,6 +1163,43 @@ stage_charts-input() {
   grep -q "Pieced together: Plain Halfpace Chart" "$P" || fail "pad: the scraps were not pieced together"
   grep -q "Folded it up" "$P" || fail "pad: the chart was not folded up"
   grep -q "\[chart\] \(probed\|digging\)" "$P" || fail "pad: D-pad up did not dig"
+}
+
+stage_charts-left() {
+  local P n before after want G=(--solo --chart-give=plain:mossgate_walk:61:20 --zone=mossgate_walk --invulnerable --seed=5)
+  brought() { grep -cE "^\[loot\] Brought along: " "$1"; }
+  # What a share is worth, as the log tells it: coins and things.
+  share_of() { grep -oE "^\[chart\] share of .*" "$1" | python3 -c '
+import re, sys
+t = sys.stdin.read()
+print(sum(map(int, re.findall(r"Coins\((\d+)\)", t))), sum(map(int, re.findall(r"count: (\d+)", t))))'; }
+  for P in travel closed; do
+    # Dug up, and the game is closed before the cache is opened: nothing is paid, the chart is still there.
+    gd --quit-after 3600 -- "${G[@]}" --quest-at=61,20 --prof-bot --profile="ch-l-$P" --input-script="$ROOT/scripts/input/charts_dig.txt" \
+      --console="waitfor cache 30; quit" >"$D/$P-dug.log" 2>&1
+    grep -q "^\[chart\] .* lies open" "$D/$P-dug.log" || fail "$P: nothing was dug up"
+    ! grep -q "^\[chart\] share of" "$D/$P-dug.log" || fail "$P: paid before it was opened"
+    before=$(goods_in_bag "ch-l-$P")
+    # The same place again (and a second chart of the same number): a share, and we are off at once.
+    gd --quit-after 3600 -- "${G[@]}" --chart-bot --profile="ch-l-$P" \
+      --console="waitfor share 30; $([ "$P" = travel ] && echo "tp hub; wait 2; ")quit" >"$D/$P-share.log" 2>&1
+    [ "$(grep -c "^\[chart\] share of" "$D/$P-share.log")" = 1 ] || fail "$P: not one share"
+    [ "$(brought "$D/$P-share.log")" = 1 ] || fail "$P: came along $(brought "$D/$P-share.log") times"
+    # (One chart was given and one went for the share.)
+    want=$(echo "$before $(share_of "$D/$P-share.log")" | awk '{print $1+$4, $2+$5, 0}')
+    after=$(goods_in_bag "ch-l-$P")
+    [ "$after" = "$want" ] || fail "$P: coins and things $after, expected $want (before: $before)"
+    # Back after a restart, where it lay, and away: no second time.
+    gd --quit-after 2400 -- --solo --zone=mossgate_walk --seed=5 --profile="ch-l-$P" --console="wait 2; tp hub; wait 1; quit" >"$D/$P-back.log" 2>&1
+    [ "$(brought "$D/$P-back.log")" = 0 ] || fail "$P: came along again"
+    [ "$(goods_in_bag "ch-l-$P")" = "$want" ] || fail "$P: after a restart $(goods_in_bag "ch-l-$P"), expected $want"
+    # The same chart dug again, with real keys.
+    gd --quit-after 2400 -- "${G[@]}" --quest-at=61,20 --prof-bot --profile="ch-l-$P" --input-script="$ROOT/scripts/input/charts_again.txt" >"$D/$P-again.log" 2>&1
+    grep -q "^\[chart\] paid already" "$D/$P-again.log" || fail "$P: Up did not dig in the place"
+    ! grep -qE "^\[chart\] (share of|.* lies open|digging)" "$D/$P-again.log" || fail "$P: the same chart paid again"
+    [ "$(goods_in_bag "ch-l-$P" | cut -d' ' -f1)" = "${want%% *}" ] || fail "$P: coins for the same chart"
+    for n in dug share back again; do no_errors "$D/$P-$n.log" || fail "errors in $P-$n.log"; done
+  done
 }
 
 stage_charts-coop() {
@@ -6099,7 +6137,8 @@ stage_loot-along() {
   [ "$(brought "$L" | wc -l)" = 1 ] || fail "not one line: $(brought "$L")"
   n=$(items_of "$L"); [ "${n:-0}" -ge 1 ] || fail "nothing came along"
   got=$(goods_in_bag loot-along)
-  n=$((n + $(echo "$had" | cut -d' ' -f2) + $(grep -c "^\[loot\] picked up" "$L")))
+  # (Now and then the boss leaves named gear, which goes straight into the bag.)
+  n=$((n + $(echo "$had" | cut -d' ' -f2) + $(grep -cE "^\[loot\] picked up|^\[named\] found" "$L")))
   [ "$(echo "$got" | cut -d' ' -f2)" = "$n" ] || fail "in the bag: $got, expected $n things (had $had)"
   # Once: after a restart, back where it lay, and away again.
   gd --quit-after 2400 -- --solo --zone=hub --profile=loot-along --console="wait 1; god; tp shardcrown_approach; wait 1; tp hub; wait 1; quit" >"$D/again.log" 2>&1
