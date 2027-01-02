@@ -49,14 +49,15 @@ pub fn pin(pins: Pins, row: &str, i: usize, n: usize) -> Option<Point> {
                 _ => mix(b, c, 1.14),
             }
         }
-        _ => {
-            let k = keys(row).map_or(1, <[Point]>::len);
-            if n <= k || k < 2 {
-                return Some(of(row, i));
-            }
-            let u = (i * (k - 1)) as f32 / (n - 1) as f32;
-            mix(of(row, u as usize), of(row, u as usize + 1), u.fract())
-        }
+        // (A blow: the hit stays, and then it runs out.)
+        "a" | "b" | "c" if n == keys(row).map_or(0, <[Point]>::len) + 2 => match i {
+            0 => of(row, 0),
+            1 => mix(of(row, 0), of(row, 1), 0.2),
+            _ if i + 2 == n => mix(of(row, n - 4), of(row, n - 3), 0.5),
+            _ if i + 1 == n => of(row, n - 3),
+            _ => of(row, i - 1),
+        },
+        _ => of(row, i),
     })
 }
 
@@ -85,7 +86,7 @@ mod tests {
         assert_eq!((windup[1], windup[3], windup[5]), (12.0, 16.0, 20.0));
         assert!(windup.is_sorted(), "{windup:?}");
         let blow: Vec<f32> = (0..5).filter_map(|i| x("a", i, 5)).collect();
-        assert_eq!(blow, [0.0, 2.0, 4.0, 6.0, 8.0]);
+        assert_eq!(blow, [0.0, 0.8, 4.0, 6.0, 8.0]);
         // A row that kept its pictures keeps its points.
         let own: Vec<f32> = (0..4).filter_map(|i| x("c", i, 4)).collect();
         assert_eq!(own, [1.0, 2.0, 3.0, 4.0]);

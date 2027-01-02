@@ -116,13 +116,10 @@ def _round(draw, frames, n):
     return out
 
 
-def _once(draw, frames, n):
-    """The same from the first to the last."""
-    out = []
-    for i in range(n):
-        u = i * (len(frames) - 1) / (n - 1)
-        k = min(int(u), len(frames) - 2)
-        out.append(frames[round(u)] if abs(u - round(u)) < 1e-9 else between(draw, frames[k], frames[k + 1], u - k))
+def _blow(draw, frames):
+    """A blow: its first picture is the hit, and stays; what lies between comes after, as it runs out."""
+    a, *rest = frames
+    out = [a, between(draw, a, rest[0], 0.2), *rest[:-1], between(draw, rest[-2], rest[-1], 0.5), rest[-1]]
     return out
 
 
@@ -148,7 +145,7 @@ def enliven(draw, rows, ax, front, look, whole=("c",), past=1.14, wake=({},) * 5
             a, b, c = frames
             frames = [between(draw, stand, a, 0.55), a, between(draw, a, b, 0.55), b, between(draw, b, c, 0.5), c, between(draw, b, c, past)]
         else:
-            frames = _once(draw, frames, 5 if len(frames) == 3 else 6)
+            frames = _blow(draw, frames)
         if n == "death" and hasattr(frames[0], "pose") and hasattr(frames[1], "pose"):
             frames = [frames[0], between(draw, frames[0], frames[1], 0.55), *frames[1:]]
         if n != "hurt":

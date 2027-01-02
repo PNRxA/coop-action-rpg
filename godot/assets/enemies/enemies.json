@@ -8841,7 +8841,7 @@
         "row": 7,
         "col": 0,
         "frames": 7,
-        "fps": 12.0,
+        "fps": 13.9,
         "loop": false,
         "last": 0.1
       },
@@ -8856,7 +8856,7 @@
         "row": 9,
         "col": 0,
         "frames": 7,
-        "fps": 10.9,
+        "fps": 12.8,
         "loop": false,
         "last": 0.1
       },
@@ -8871,7 +8871,7 @@
         "row": 11,
         "col": 0,
         "frames": 7,
-        "fps": 8.6,
+        "fps": 10.4,
         "loop": false,
         "last": 0.1
       },
@@ -9006,7 +9006,7 @@
             "row": 7,
             "col": 0,
             "frames": 7,
-            "fps": 12.0,
+            "fps": 13.9,
             "loop": false,
             "last": 0.1
           },
@@ -9021,7 +9021,7 @@
             "row": 9,
             "col": 0,
             "frames": 7,
-            "fps": 10.9,
+            "fps": 12.8,
             "loop": false,
             "last": 0.1
           },
@@ -9036,7 +9036,7 @@
             "row": 11,
             "col": 0,
             "frames": 7,
-            "fps": 8.6,
+            "fps": 10.4,
             "loop": false,
             "last": 0.1
           },
@@ -9141,7 +9141,7 @@
         "row": 4,
         "col": 2,
         "frames": 7,
-        "fps": 10.9,
+        "fps": 12.8,
         "loop": false,
         "last": 0.1
       },
@@ -9156,7 +9156,7 @@
         "row": 5,
         "col": 6,
         "frames": 7,
-        "fps": 8.6,
+        "fps": 10.4,
         "loop": false,
         "last": 0.1
       },
@@ -9171,7 +9171,7 @@
         "row": 7,
         "col": 2,
         "frames": 7,
-        "fps": 10.0,
+        "fps": 11.9,
         "loop": false,
         "last": 0.1
       },
@@ -9305,7 +9305,7 @@
             "row": 4,
             "col": 2,
             "frames": 7,
-            "fps": 10.9,
+            "fps": 12.8,
             "loop": false,
             "last": 0.1
           },
@@ -9320,7 +9320,7 @@
             "row": 5,
             "col": 6,
             "frames": 7,
-            "fps": 8.6,
+            "fps": 10.4,
             "loop": false,
             "last": 0.1
           },
@@ -9335,7 +9335,7 @@
             "row": 7,
             "col": 2,
             "frames": 7,
-            "fps": 10.0,
+            "fps": 11.9,
             "loop": false,
             "last": 0.1
           },
@@ -9447,7 +9447,7 @@
         "row": 7,
         "col": 2,
         "frames": 7,
-        "fps": 12.0,
+        "fps": 13.9,
         "loop": false,
         "last": 0.1
       },
@@ -9462,7 +9462,7 @@
         "row": 9,
         "col": 2,
         "frames": 7,
-        "fps": 8.6,
+        "fps": 10.4,
         "loop": false,
         "last": 0.1
       },
@@ -9477,7 +9477,7 @@
         "row": 11,
         "col": 2,
         "frames": 7,
-        "fps": 12.0,
+        "fps": 13.9,
         "loop": false,
         "last": 0.1
       },
@@ -9612,7 +9612,7 @@
             "row": 7,
             "col": 2,
             "frames": 7,
-            "fps": 12.0,
+            "fps": 13.9,
             "loop": false,
             "last": 0.1
           },
@@ -9627,7 +9627,7 @@
             "row": 9,
             "col": 2,
             "frames": 7,
-            "fps": 8.6,
+            "fps": 10.4,
             "loop": false,
             "last": 0.1
           },
@@ -9642,7 +9642,7 @@
             "row": 11,
             "col": 2,
             "frames": 7,
-            "fps": 12.0,
+            "fps": 13.9,
             "loop": false,
             "last": 0.1
           },
@@ -9754,7 +9754,7 @@
         "row": 4,
         "col": 2,
         "frames": 7,
-        "fps": 12.0,
+        "fps": 13.9,
         "loop": false,
         "last": 0.1
       },
@@ -9769,7 +9769,7 @@
         "row": 5,
         "col": 4,
         "frames": 7,
-        "fps": 10.0,
+        "fps": 11.9,
         "loop": false,
         "last": 0.1
       },
@@ -9784,7 +9784,7 @@
         "row": 6,
         "col": 6,
         "frames": 7,
-        "fps": 8.6,
+        "fps": 10.4,
         "loop": false,
         "last": 0.1
       },
@@ -9939,7 +9939,7 @@
             "row": 4,
             "col": 2,
             "frames": 7,
-            "fps": 12.0,
+            "fps": 13.9,
             "loop": false,
             "last": 0.1
           },
@@ -9954,7 +9954,7 @@
             "row": 5,
             "col": 4,
             "frames": 7,
-            "fps": 10.0,
+            "fps": 11.9,
             "loop": false,
             "last": 0.1
           },
@@ -9969,7 +9969,7 @@
             "row": 6,
             "col": 6,
             "frames": 7,
-            "fps": 8.6,
+            "fps": 10.4,
             "loop": false,
             "last": 0.1
           },
@@ -10081,7 +10081,7 @@
         "row": 4,
         "col": 2,
         "frames": 7,
-        "fps": 12.0,
+        "fps": 13.9,
         "loop": false,
         "last": 0.1
       },
@@ -10096,7 +10096,7 @@
         "row": 5,
         "col": 4,
         "frames": 7,
-        "fps": 10.9,
+        "fps": 12.8,
         "loop": false,
         "last": 0.1
       },
@@ -10111,7 +10111,7 @@
         "row": 6,
         "col": 6,
         "frames": 7,
-        "fps": 10.0,
+        "fps": 11.9,
         "loop": false,
         "last": 0.1
       },
@@ -10246,7 +10246,7 @@
             "row": 4,
             "col": 2,
             "frames": 7,
-            "fps": 12.0,
+            "fps": 13.9,
             "loop": false,
             "last": 0.1
           },
@@ -10261,7 +10261,7 @@
             "row": 5,
             "col": 4,
             "frames": 7,
-            "fps": 10.9,
+            "fps": 12.8,
             "loop": false,
             "last": 0.1
           },
@@ -10276,7 +10276,7 @@
             "row": 6,
             "col": 6,
             "frames": 7,
-            "fps": 10.0,
+            "fps": 11.9,
             "loop": false,
             "last": 0.1
           },
@@ -10381,7 +10381,7 @@
         "row": 4,
         "col": 6,
         "frames": 7,
-        "fps": 10.0,
+        "fps": 11.9,
         "loop": false,
         "last": 0.1
       },
@@ -10396,7 +10396,7 @@
         "row": 6,
         "col": 4,
         "frames": 7,
-        "fps": 12.0,
+        "fps": 13.9,
         "loop": false,
         "last": 0.1
       },
@@ -10411,7 +10411,7 @@
         "row": 8,
         "col": 2,
         "frames": 7,
-        "fps": 8.6,
+        "fps": 10.4,
         "loop": false,
         "last": 0.1
       },
@@ -10525,7 +10525,7 @@
             "row": 4,
             "col": 6,
             "frames": 7,
-            "fps": 10.0,
+            "fps": 11.9,
             "loop": false,
             "last": 0.1
           },
@@ -10540,7 +10540,7 @@
             "row": 6,
             "col": 4,
             "frames": 7,
-            "fps": 12.0,
+            "fps": 13.9,
             "loop": false,
             "last": 0.1
           },
@@ -10555,7 +10555,7 @@
             "row": 8,
             "col": 2,
             "frames": 7,
-            "fps": 8.6,
+            "fps": 10.4,
             "loop": false,
             "last": 0.1
           },
@@ -10646,7 +10646,7 @@
         "row": 4,
         "col": 1,
         "frames": 7,
-        "fps": 13.3,
+        "fps": 15.2,
         "loop": false,
         "last": 0.1
       },
@@ -10661,7 +10661,7 @@
         "row": 5,
         "col": 5,
         "frames": 7,
-        "fps": 12.0,
+        "fps": 13.9,
         "loop": false,
         "last": 0.1
       },
@@ -10803,7 +10803,7 @@
             "row": 4,
             "col": 1,
             "frames": 7,
-            "fps": 13.3,
+            "fps": 15.2,
             "loop": false,
             "last": 0.1
           },
@@ -10818,7 +10818,7 @@
             "row": 5,
             "col": 5,
             "frames": 7,
-            "fps": 12.0,
+            "fps": 13.9,
             "loop": false,
             "last": 0.1
           },
@@ -10944,7 +10944,7 @@
         "row": 4,
         "col": 2,
         "frames": 7,
-        "fps": 12.0,
+        "fps": 13.9,
         "loop": false,
         "last": 0.1
       },
@@ -10959,7 +10959,7 @@
         "row": 5,
         "col": 4,
         "frames": 7,
-        "fps": 10.0,
+        "fps": 11.9,
         "loop": false,
         "last": 0.1
       },
@@ -10974,7 +10974,7 @@
         "row": 6,
         "col": 6,
         "frames": 7,
-        "fps": 9.2,
+        "fps": 11.1,
         "loop": false,
         "last": 0.1
       },
@@ -11135,7 +11135,7 @@
             "row": 4,
             "col": 2,
             "frames": 7,
-            "fps": 12.0,
+            "fps": 13.9,
             "loop": false,
             "last": 0.1
           },
@@ -11150,7 +11150,7 @@
             "row": 5,
             "col": 4,
             "frames": 7,
-            "fps": 10.0,
+            "fps": 11.9,
             "loop": false,
             "last": 0.1
           },
@@ -11165,7 +11165,7 @@
             "row": 6,
             "col": 6,
             "frames": 7,
-            "fps": 9.2,
+            "fps": 11.1,
             "loop": false,
             "last": 0.1
           },
@@ -11277,7 +11277,7 @@
         "row": 4,
         "col": 2,
         "frames": 7,
-        "fps": 10.0,
+        "fps": 11.9,
         "loop": false,
         "last": 0.1
       },
@@ -11292,7 +11292,7 @@
         "row": 5,
         "col": 4,
         "frames": 7,
-        "fps": 10.9,
+        "fps": 12.8,
         "loop": false,
         "last": 0.1
       },
@@ -11307,7 +11307,7 @@
         "row": 6,
         "col": 6,
         "frames": 7,
-        "fps": 8.6,
+        "fps": 10.4,
         "loop": false,
         "last": 0.1
       },
@@ -11449,7 +11449,7 @@
             "row": 4,
             "col": 2,
             "frames": 7,
-            "fps": 10.0,
+            "fps": 11.9,
             "loop": false,
             "last": 0.1
           },
@@ -11464,7 +11464,7 @@
             "row": 5,
             "col": 4,
             "frames": 7,
-            "fps": 10.9,
+            "fps": 12.8,
             "loop": false,
             "last": 0.1
           },
@@ -11479,7 +11479,7 @@
             "row": 6,
             "col": 6,
             "frames": 7,
-            "fps": 8.6,
+            "fps": 10.4,
             "loop": false,
             "last": 0.1
           },
@@ -11598,7 +11598,7 @@
         "row": 7,
         "col": 0,
         "frames": 7,
-        "fps": 12.0,
+        "fps": 13.9,
         "loop": false,
         "last": 0.1
       },
@@ -11613,7 +11613,7 @@
         "row": 9,
         "col": 0,
         "frames": 7,
-        "fps": 9.2,
+        "fps": 11.1,
         "loop": false,
         "last": 0.1
       },
@@ -11628,7 +11628,7 @@
         "row": 11,
         "col": 0,
         "frames": 7,
-        "fps": 7.5,
+        "fps": 9.3,
         "loop": false,
         "last": 0.1
       },
@@ -11763,7 +11763,7 @@
             "row": 7,
             "col": 0,
             "frames": 7,
-            "fps": 12.0,
+            "fps": 13.9,
             "loop": false,
             "last": 0.1
           },
@@ -11778,7 +11778,7 @@
             "row": 9,
             "col": 0,
             "frames": 7,
-            "fps": 9.2,
+            "fps": 11.1,
             "loop": false,
             "last": 0.1
           },
@@ -11793,7 +11793,7 @@
             "row": 11,
             "col": 0,
             "frames": 7,
-            "fps": 7.5,
+            "fps": 9.3,
             "loop": false,
             "last": 0.1
           },
@@ -11905,7 +11905,7 @@
         "row": 7,
         "col": 0,
         "frames": 7,
-        "fps": 10.0,
+        "fps": 11.9,
         "loop": false,
         "last": 0.1
       },
@@ -11920,7 +11920,7 @@
         "row": 9,
         "col": 0,
         "frames": 7,
-        "fps": 10.0,
+        "fps": 11.9,
         "loop": false,
         "last": 0.1
       },
@@ -11935,7 +11935,7 @@
         "row": 11,
         "col": 0,
         "frames": 7,
-        "fps": 6.7,
+        "fps": 8.3,
         "loop": false,
         "last": 0.1
       },
@@ -12070,7 +12070,7 @@
             "row": 7,
             "col": 0,
             "frames": 7,
-            "fps": 10.0,
+            "fps": 11.9,
             "loop": false,
             "last": 0.1
           },
@@ -12085,7 +12085,7 @@
             "row": 9,
             "col": 0,
             "frames": 7,
-            "fps": 10.0,
+            "fps": 11.9,
             "loop": false,
             "last": 0.1
           },
@@ -12100,7 +12100,7 @@
             "row": 11,
             "col": 0,
             "frames": 7,
-            "fps": 6.7,
+            "fps": 8.3,
             "loop": false,
             "last": 0.1
           },
@@ -12212,7 +12212,7 @@
         "row": 7,
         "col": 0,
         "frames": 7,
-        "fps": 10.9,
+        "fps": 12.8,
         "loop": false,
         "last": 0.1
       },
@@ -12227,7 +12227,7 @@
         "row": 9,
         "col": 0,
         "frames": 7,
-        "fps": 10.0,
+        "fps": 11.9,
         "loop": false,
         "last": 0.1
       },
@@ -12242,7 +12242,7 @@
         "row": 11,
         "col": 0,
         "frames": 7,
-        "fps": 8.6,
+        "fps": 10.4,
         "loop": false,
         "last": 0.1
       },
@@ -12403,7 +12403,7 @@
             "row": 7,
             "col": 0,
             "frames": 7,
-            "fps": 10.9,
+            "fps": 12.8,
             "loop": false,
             "last": 0.1
           },
@@ -12418,7 +12418,7 @@
             "row": 9,
             "col": 0,
             "frames": 7,
-            "fps": 10.0,
+            "fps": 11.9,
             "loop": false,
             "last": 0.1
           },
@@ -12433,7 +12433,7 @@
             "row": 11,
             "col": 0,
             "frames": 7,
-            "fps": 8.6,
+            "fps": 10.4,
             "loop": false,
             "last": 0.1
           },
@@ -12545,7 +12545,7 @@
         "row": 4,
         "col": 2,
         "frames": 7,
-        "fps": 12.0,
+        "fps": 13.9,
         "loop": false,
         "last": 0.1
       },
@@ -12560,7 +12560,7 @@
         "row": 5,
         "col": 4,
         "frames": 7,
-        "fps": 10.9,
+        "fps": 12.8,
         "loop": false,
         "last": 0.1
       },
@@ -12575,7 +12575,7 @@
         "row": 6,
         "col": 6,
         "frames": 7,
-        "fps": 8.6,
+        "fps": 10.4,
         "loop": false,
         "last": 0.1
       },
@@ -12710,7 +12710,7 @@
             "row": 4,
             "col": 2,
             "frames": 7,
-            "fps": 12.0,
+            "fps": 13.9,
             "loop": false,
             "last": 0.1
           },
@@ -12725,7 +12725,7 @@
             "row": 5,
             "col": 4,
             "frames": 7,
-            "fps": 10.9,
+            "fps": 12.8,
             "loop": false,
             "last": 0.1
           },
@@ -12740,7 +12740,7 @@
             "row": 6,
             "col": 6,
             "frames": 7,
-            "fps": 8.6,
+            "fps": 10.4,
             "loop": false,
             "last": 0.1
           },
@@ -12852,7 +12852,7 @@
         "row": 4,
         "col": 2,
         "frames": 7,
-        "fps": 12.0,
+        "fps": 13.9,
         "loop": false,
         "last": 0.1
       },
@@ -12867,7 +12867,7 @@
         "row": 5,
         "col": 4,
         "frames": 7,
-        "fps": 10.9,
+        "fps": 12.8,
         "loop": false,
         "last": 0.1
       },
@@ -12882,7 +12882,7 @@
         "row": 6,
         "col": 6,
         "frames": 7,
-        "fps": 10.0,
+        "fps": 11.9,
         "loop": false,
         "last": 0.1
       },
@@ -13037,7 +13037,7 @@
             "row": 4,
             "col": 2,
             "frames": 7,
-            "fps": 12.0,
+            "fps": 13.9,
             "loop": false,
             "last": 0.1
           },
@@ -13052,7 +13052,7 @@
             "row": 5,
             "col": 4,
             "frames": 7,
-            "fps": 10.9,
+            "fps": 12.8,
             "loop": false,
             "last": 0.1
           },
@@ -13067,7 +13067,7 @@
             "row": 6,
             "col": 6,
             "frames": 7,
-            "fps": 10.0,
+            "fps": 11.9,
             "loop": false,
             "last": 0.1
           },
@@ -13172,7 +13172,7 @@
         "row": 4,
         "col": 2,
         "frames": 7,
-        "fps": 9.2,
+        "fps": 11.1,
         "loop": false,
         "last": 0.1
       },
@@ -13187,7 +13187,7 @@
         "row": 5,
         "col": 6,
         "frames": 7,
-        "fps": 10.0,
+        "fps": 11.9,
         "loop": false,
         "last": 0.1
       },
@@ -13202,7 +13202,7 @@
         "row": 7,
         "col": 2,
         "frames": 7,
-        "fps": 8.6,
+        "fps": 10.4,
         "loop": false,
         "last": 0.1
       },
@@ -13356,7 +13356,7 @@
             "row": 4,
             "col": 2,
             "frames": 7,
-            "fps": 9.2,
+            "fps": 11.1,
             "loop": false,
             "last": 0.1
           },
@@ -13371,7 +13371,7 @@
             "row": 5,
             "col": 6,
             "frames": 7,
-            "fps": 10.0,
+            "fps": 11.9,
             "loop": false,
             "last": 0.1
           },
@@ -13386,7 +13386,7 @@
             "row": 7,
             "col": 2,
             "frames": 7,
-            "fps": 8.6,
+            "fps": 10.4,
             "loop": false,
             "last": 0.1
           },
@@ -13484,7 +13484,7 @@
         "row": 3,
         "col": 4,
         "frames": 7,
-        "fps": 10.0,
+        "fps": 11.9,
         "loop": false,
         "last": 0.1
       },
@@ -13499,7 +13499,7 @@
         "row": 5,
         "col": 2,
         "frames": 7,
-        "fps": 12.0,
+        "fps": 13.9,
         "loop": false,
         "last": 0.1
       },
@@ -13514,7 +13514,7 @@
         "row": 7,
         "col": 0,
         "frames": 7,
-        "fps": 10.0,
+        "fps": 11.9,
         "loop": false,
         "last": 0.1
       },
@@ -13635,7 +13635,7 @@
             "row": 3,
             "col": 4,
             "frames": 7,
-            "fps": 10.0,
+            "fps": 11.9,
             "loop": false,
             "last": 0.1
           },
@@ -13650,7 +13650,7 @@
             "row": 5,
             "col": 2,
             "frames": 7,
-            "fps": 12.0,
+            "fps": 13.9,
             "loop": false,
             "last": 0.1
           },
@@ -13665,7 +13665,7 @@
             "row": 7,
             "col": 0,
             "frames": 7,
-            "fps": 10.0,
+            "fps": 11.9,
             "loop": false,
             "last": 0.1
           },
@@ -13777,7 +13777,7 @@
         "row": 4,
         "col": 2,
         "frames": 7,
-        "fps": 13.3,
+        "fps": 15.2,
         "loop": false,
         "last": 0.1
       },
@@ -13792,7 +13792,7 @@
         "row": 5,
         "col": 4,
         "frames": 7,
-        "fps": 10.9,
+        "fps": 12.8,
         "loop": false,
         "last": 0.1
       },
@@ -13807,7 +13807,7 @@
         "row": 6,
         "col": 6,
         "frames": 7,
-        "fps": 8.6,
+        "fps": 10.4,
         "loop": false,
         "last": 0.1
       },
@@ -13942,7 +13942,7 @@
             "row": 4,
             "col": 2,
             "frames": 7,
-            "fps": 13.3,
+            "fps": 15.2,
             "loop": false,
             "last": 0.1
           },
@@ -13957,7 +13957,7 @@
             "row": 5,
             "col": 4,
             "frames": 7,
-            "fps": 10.9,
+            "fps": 12.8,
             "loop": false,
             "last": 0.1
           },
@@ -13972,7 +13972,7 @@
             "row": 6,
             "col": 6,
             "frames": 7,
-            "fps": 8.6,
+            "fps": 10.4,
             "loop": false,
             "last": 0.1
           },
@@ -14084,7 +14084,7 @@
         "row": 4,
         "col": 2,
         "frames": 7,
-        "fps": 12.0,
+        "fps": 13.9,
         "loop": false,
         "last": 0.1
       },
@@ -14099,7 +14099,7 @@
         "row": 5,
         "col": 4,
         "frames": 7,
-        "fps": 9.2,
+        "fps": 11.1,
         "loop": false,
         "last": 0.1
       },
@@ -14114,7 +14114,7 @@
         "row": 6,
         "col": 6,
         "frames": 7,
-        "fps": 15.0,
+        "fps": 16.7,
         "loop": false,
         "last": 0.1
       },
@@ -14255,7 +14255,7 @@
             "row": 4,
             "col": 2,
             "frames": 7,
-            "fps": 12.0,
+            "fps": 13.9,
             "loop": false,
             "last": 0.1
           },
@@ -14270,7 +14270,7 @@
             "row": 5,
             "col": 4,
             "frames": 7,
-            "fps": 9.2,
+            "fps": 11.1,
             "loop": false,
             "last": 0.1
           },
@@ -14285,7 +14285,7 @@
             "row": 6,
             "col": 6,
             "frames": 7,
-            "fps": 15.0,
+            "fps": 16.7,
             "loop": false,
             "last": 0.1
           },
@@ -14397,7 +14397,7 @@
         "row": 7,
         "col": 0,
         "frames": 7,
-        "fps": 12.0,
+        "fps": 13.9,
         "loop": false,
         "last": 0.1
       },
@@ -14412,7 +14412,7 @@
         "row": 9,
         "col": 0,
         "frames": 7,
-        "fps": 10.9,
+        "fps": 12.8,
         "loop": false,
         "last": 0.1
       },
@@ -14427,7 +14427,7 @@
         "row": 11,
         "col": 0,
         "frames": 7,
-        "fps": 10.0,
+        "fps": 11.9,
         "loop": false,
         "last": 0.1
       },
@@ -14582,7 +14582,7 @@
             "row": 7,
             "col": 0,
             "frames": 7,
-            "fps": 12.0,
+            "fps": 13.9,
             "loop": false,
             "last": 0.1
           },
@@ -14597,7 +14597,7 @@
             "row": 9,
             "col": 0,
             "frames": 7,
-            "fps": 10.9,
+            "fps": 12.8,
             "loop": false,
             "last": 0.1
           },
@@ -14612,7 +14612,7 @@
             "row": 11,
             "col": 0,
             "frames": 7,
-            "fps": 10.0,
+            "fps": 11.9,
             "loop": false,
             "last": 0.1
           },
@@ -14724,7 +14724,7 @@
         "row": 6,
         "col": 0,
         "frames": 7,
-        "fps": 10.9,
+        "fps": 12.8,
         "loop": false,
         "last": 0.1
       },
@@ -14739,7 +14739,7 @@
         "row": 7,
         "col": 5,
         "frames": 7,
-        "fps": 10.0,
+        "fps": 11.9,
         "loop": false,
         "last": 0.1
       },
@@ -14754,7 +14754,7 @@
         "row": 9,
         "col": 3,
         "frames": 7,
-        "fps": 6.7,
+        "fps": 8.3,
         "loop": false,
         "last": 0.1
       },
@@ -14875,7 +14875,7 @@
             "row": 6,
             "col": 0,
             "frames": 7,
-            "fps": 10.9,
+            "fps": 12.8,
             "loop": false,
             "last": 0.1
           },
@@ -14890,7 +14890,7 @@
             "row": 7,
             "col": 5,
             "frames": 7,
-            "fps": 10.0,
+            "fps": 11.9,
             "loop": false,
             "last": 0.1
           },
@@ -14905,7 +14905,7 @@
             "row": 9,
             "col": 3,
             "frames": 7,
-            "fps": 6.7,
+            "fps": 8.3,
             "loop": false,
             "last": 0.1
           },
@@ -15003,7 +15003,7 @@
         "row": 4,
         "col": 2,
         "frames": 7,
-        "fps": 12.0,
+        "fps": 13.9,
         "loop": false,
         "last": 0.1
       },
@@ -15018,7 +15018,7 @@
         "row": 5,
         "col": 4,
         "frames": 7,
-        "fps": 12.0,
+        "fps": 13.9,
         "loop": false,
         "last": 0.1
       },
@@ -15033,7 +15033,7 @@
         "row": 6,
         "col": 6,
         "frames": 7,
-        "fps": 8.6,
+        "fps": 10.4,
         "loop": false,
         "last": 0.1
       },
@@ -15174,7 +15174,7 @@
             "row": 4,
             "col": 2,
             "frames": 7,
-            "fps": 12.0,
+            "fps": 13.9,
             "loop": false,
             "last": 0.1
           },
@@ -15189,7 +15189,7 @@
             "row": 5,
             "col": 4,
             "frames": 7,
-            "fps": 12.0,
+            "fps": 13.9,
             "loop": false,
             "last": 0.1
           },
@@ -15204,7 +15204,7 @@
             "row": 6,
             "col": 6,
             "frames": 7,
-            "fps": 8.6,
+            "fps": 10.4,
             "loop": false,
             "last": 0.1
           },
@@ -15316,7 +15316,7 @@
         "row": 3,
         "col": 3,
         "frames": 7,
-        "fps": 12.0,
+        "fps": 13.9,
         "loop": false,
         "last": 0.1
       },
@@ -15331,7 +15331,7 @@
         "row": 4,
         "col": 2,
         "frames": 7,
-        "fps": 10.9,
+        "fps": 12.8,
         "loop": false,
         "last": 0.1
       },
@@ -15346,7 +15346,7 @@
         "row": 5,
         "col": 1,
         "frames": 7,
-        "fps": 8.6,
+        "fps": 10.4,
         "loop": false,
         "last": 0.1
       },
@@ -15513,7 +15513,7 @@
             "row": 3,
             "col": 3,
             "frames": 7,
-            "fps": 12.0,
+            "fps": 13.9,
             "loop": false,
             "last": 0.1
           },
@@ -15528,7 +15528,7 @@
             "row": 4,
             "col": 2,
             "frames": 7,
-            "fps": 10.9,
+            "fps": 12.8,
             "loop": false,
             "last": 0.1
           },
@@ -15543,7 +15543,7 @@
             "row": 5,
             "col": 1,
             "frames": 7,
-            "fps": 8.6,
+            "fps": 10.4,
             "loop": false,
             "last": 0.1
           },
@@ -15648,7 +15648,7 @@
         "row": 3,
         "col": 6,
         "frames": 7,
-        "fps": 10.9,
+        "fps": 12.8,
         "loop": false,
         "last": 0.1
       },
@@ -15663,7 +15663,7 @@
         "row": 5,
         "col": 0,
         "frames": 7,
-        "fps": 10.9,
+        "fps": 12.8,
         "loop": false,
         "last": 0.1
       },
@@ -15678,7 +15678,7 @@
         "row": 6,
         "col": 3,
         "frames": 7,
-        "fps": 8.6,
+        "fps": 10.4,
         "loop": false,
         "last": 0.1
       },
@@ -15813,7 +15813,7 @@
             "row": 3,
             "col": 6,
             "frames": 7,
-            "fps": 10.9,
+            "fps": 12.8,
             "loop": false,
             "last": 0.1
           },
@@ -15828,7 +15828,7 @@
             "row": 5,
             "col": 0,
             "frames": 7,
-            "fps": 10.9,
+            "fps": 12.8,
             "loop": false,
             "last": 0.1
           },
@@ -15843,7 +15843,7 @@
             "row": 6,
             "col": 3,
             "frames": 7,
-            "fps": 8.6,
+            "fps": 10.4,
             "loop": false,
             "last": 0.1
           },
@@ -15962,7 +15962,7 @@
         "row": 7,
         "col": 0,
         "frames": 7,
-        "fps": 10.9,
+        "fps": 12.8,
         "loop": false,
         "last": 0.1
       },
@@ -15977,7 +15977,7 @@
         "row": 9,
         "col": 0,
         "frames": 7,
-        "fps": 9.2,
+        "fps": 11.1,
         "loop": false,
         "last": 0.1
       },
@@ -15992,7 +15992,7 @@
         "row": 11,
         "col": 0,
         "frames": 7,
-        "fps": 8.6,
+        "fps": 10.4,
         "loop": false,
         "last": 0.1
       },
@@ -16153,7 +16153,7 @@
             "row": 7,
             "col": 0,
             "frames": 7,
-            "fps": 10.9,
+            "fps": 12.8,
             "loop": false,
             "last": 0.1
           },
@@ -16168,7 +16168,7 @@
             "row": 9,
             "col": 0,
             "frames": 7,
-            "fps": 9.2,
+            "fps": 11.1,
             "loop": false,
             "last": 0.1
           },
@@ -16183,7 +16183,7 @@
             "row": 11,
             "col": 0,
             "frames": 7,
-            "fps": 8.6,
+            "fps": 10.4,
             "loop": false,
             "last": 0.1
           },
@@ -16295,7 +16295,7 @@
         "row": 4,
         "col": 2,
         "frames": 7,
-        "fps": 10.0,
+        "fps": 11.9,
         "loop": false,
         "last": 0.1
       },
@@ -16310,7 +16310,7 @@
         "row": 5,
         "col": 4,
         "frames": 7,
-        "fps": 9.2,
+        "fps": 11.1,
         "loop": false,
         "last": 0.1
       },
@@ -16325,7 +16325,7 @@
         "row": 6,
         "col": 6,
         "frames": 7,
-        "fps": 10.0,
+        "fps": 11.9,
         "loop": false,
         "last": 0.1
       },
@@ -16480,7 +16480,7 @@
             "row": 4,
             "col": 2,
             "frames": 7,
-            "fps": 10.0,
+            "fps": 11.9,
             "loop": false,
             "last": 0.1
           },
@@ -16495,7 +16495,7 @@
             "row": 5,
             "col": 4,
             "frames": 7,
-            "fps": 9.2,
+            "fps": 11.1,
             "loop": false,
             "last": 0.1
           },
@@ -16510,7 +16510,7 @@
             "row": 6,
             "col": 6,
             "frames": 7,
-            "fps": 10.0,
+            "fps": 11.9,
             "loop": false,
             "last": 0.1
           },
@@ -16622,7 +16622,7 @@
         "row": 7,
         "col": 0,
         "frames": 7,
-        "fps": 10.9,
+        "fps": 12.8,
         "loop": false,
         "last": 0.1
       },
@@ -16637,7 +16637,7 @@
         "row": 9,
         "col": 0,
         "frames": 7,
-        "fps": 8.6,
+        "fps": 10.4,
         "loop": false,
         "last": 0.1
       },
@@ -16652,7 +16652,7 @@
         "row": 11,
         "col": 0,
         "frames": 7,
-        "fps": 8.6,
+        "fps": 10.4,
         "loop": false,
         "last": 0.1
       },
@@ -16793,7 +16793,7 @@
             "row": 7,
             "col": 0,
             "frames": 7,
-            "fps": 10.9,
+            "fps": 12.8,
             "loop": false,
             "last": 0.1
           },
@@ -16808,7 +16808,7 @@
             "row": 9,
             "col": 0,
             "frames": 7,
-            "fps": 8.6,
+            "fps": 10.4,
             "loop": false,
             "last": 0.1
           },
@@ -16823,7 +16823,7 @@
             "row": 11,
             "col": 0,
             "frames": 7,
-            "fps": 8.6,
+            "fps": 10.4,
             "loop": false,
             "last": 0.1
           },
@@ -16935,7 +16935,7 @@
         "row": 3,
         "col": 6,
         "frames": 7,
-        "fps": 12.0,
+        "fps": 13.9,
         "loop": false,
         "last": 0.1
       },
@@ -16950,7 +16950,7 @@
         "row": 4,
         "col": 6,
         "frames": 7,
-        "fps": 10.0,
+        "fps": 11.9,
         "loop": false,
         "last": 0.1
       },
@@ -17105,7 +17105,7 @@
             "row": 3,
             "col": 6,
             "frames": 7,
-            "fps": 12.0,
+            "fps": 13.9,
             "loop": false,
             "last": 0.1
           },
@@ -17120,7 +17120,7 @@
             "row": 4,
             "col": 6,
             "frames": 7,
-            "fps": 10.0,
+            "fps": 11.9,
             "loop": false,
             "last": 0.1
           },
@@ -17246,7 +17246,7 @@
         "row": 4,
         "col": 6,
         "frames": 7,
-        "fps": 13.3,
+        "fps": 15.2,
         "loop": false,
         "last": 0.1
       },
@@ -17261,7 +17261,7 @@
         "row": 6,
         "col": 0,
         "frames": 7,
-        "fps": 12.0,
+        "fps": 13.9,
         "loop": false,
         "last": 0.1
       },
@@ -17276,7 +17276,7 @@
         "row": 7,
         "col": 3,
         "frames": 7,
-        "fps": 10.0,
+        "fps": 11.9,
         "loop": false,
         "last": 0.1
       },
@@ -17418,7 +17418,7 @@
             "row": 4,
             "col": 6,
             "frames": 7,
-            "fps": 13.3,
+            "fps": 15.2,
             "loop": false,
             "last": 0.1
           },
@@ -17433,7 +17433,7 @@
             "row": 6,
             "col": 0,
             "frames": 7,
-            "fps": 12.0,
+            "fps": 13.9,
             "loop": false,
             "last": 0.1
           },
@@ -17448,7 +17448,7 @@
             "row": 7,
             "col": 3,
             "frames": 7,
-            "fps": 10.0,
+            "fps": 11.9,
             "loop": false,
             "last": 0.1
           },
@@ -17560,7 +17560,7 @@
         "row": 4,
         "col": 2,
         "frames": 7,
-        "fps": 8.6,
+        "fps": 10.4,
         "loop": false,
         "last": 0.1
       },
@@ -17575,7 +17575,7 @@
         "row": 5,
         "col": 6,
         "frames": 7,
-        "fps": 8.6,
+        "fps": 10.4,
         "loop": false,
         "last": 0.1
       },
@@ -17590,7 +17590,7 @@
         "row": 7,
         "col": 2,
         "frames": 7,
-        "fps": 7.5,
+        "fps": 9.3,
         "loop": false,
         "last": 0.1
       },
@@ -17718,7 +17718,7 @@
             "row": 4,
             "col": 2,
             "frames": 7,
-            "fps": 8.6,
+            "fps": 10.4,
             "loop": false,
             "last": 0.1
           },
@@ -17733,7 +17733,7 @@
             "row": 5,
             "col": 6,
             "frames": 7,
-            "fps": 8.6,
+            "fps": 10.4,
             "loop": false,
             "last": 0.1
           },
@@ -17748,7 +17748,7 @@
             "row": 7,
             "col": 2,
             "frames": 7,
-            "fps": 7.5,
+            "fps": 9.3,
             "loop": false,
             "last": 0.1
           },
