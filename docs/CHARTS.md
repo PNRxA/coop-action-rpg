@@ -161,4 +161,5 @@ at once.
 
 Unit tests: `logic/charts/tests.rs`, `digs.rs`, `zone_sim/dig.rs`. Flags: `--chart-give=plain|faded|crooked|torn|riddled[:zone[:x:y[:places]]]`
 or `--chart-give=scraps`; `--chart-bot` goes where the chart in hand leads, digs and takes its share. Smoke stages `charts`,
-`charts-quest`, `charts-input` (keys, then gamepad), `charts-coop`, `charts-late` (a friend comes when the hunt has gone on), `charts-left` (restarts, loot left lying, the same chart again). Everything logs `[chart] ...`.
+`charts-quest`, `charts-input` (keys, then gamepad), `charts-coop`, `charts-late` (a friend comes when the hunt has gone on), `charts-hands` (traded, and through the
+friends' chest), `charts-lost` (the server dies during a dig), `charts-left` (restarts, loot left lying, the same chart again). Everything logs `[chart] ...`.

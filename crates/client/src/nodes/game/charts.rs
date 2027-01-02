@@ -745,6 +745,24 @@ impl Game {
         }));
     }
 
+    /// The server is gone and the zone goes on here. It knows nothing of a dig that was under way, and nobody would ever
+    /// say that it lies open. What came up with it is still about, so nothing more does.
+    pub(super) fn charts_zone_goes_on(&mut self, s: &mut Session) {
+        s.charts.theirs.clear();
+        let Some(w) = &mut s.charts.waiting else {
+            return;
+        };
+        (w.t, w.guarded) = (0.0, false);
+        let word = Said::Dug {
+            id: w.chart.id,
+            cell: w.chart.spot(),
+            guards: 0,
+        };
+        s.send(ClientMsg::Event(GameEvent::HazardTriggered {
+            id: word.word(),
+        }));
+    }
+
     /// Somebody, or the zone, says something about a dig.
     pub(super) fn charts_said(&mut self, s: &mut Session, from: PlayerId, said: Said) {
         match said {
