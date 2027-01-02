@@ -147,6 +147,77 @@ fn beside<'a>(z: &'a ZoneDef, c: &Chart) -> Option<(Cow<'a, str>, i32, i32)> {
         .min_by_key(|(_, dx, dy)| dx.abs() + 3 * dy.abs())
 }
 
+/// The picture in a sentence or two, for who has it read to them: how it ends on either side, what stands in it from
+/// left to right, and where a cross or a tear is. Only what anybody sees who looks at it.
+pub fn picture(z: &ZoneDef, c: &Chart) -> String {
+    let (frame, at) = (c.frame(z), c.spot());
+    let left = super::places::left_of(z, at, c.seed, c.grade);
+    let cols = (frame.0 + left.0, frame.0 + left.1 - 1);
+    let rows = frame.1..frame.1 + VIEW_H;
+    let mut things: Vec<(Spot, Cow<str>)> = (z.objects.iter())
+        .filter(|o| (cols.0..=cols.1).contains(&o.cell.0) && rows.contains(&o.cell.1))
+        .filter_map(|o| Some((o.cell, called(&o.kind)?)))
+        .collect();
+    things.sort_by_key(|t| t.0);
+    let solid = |x: i32| rows.clone().filter(|y| z.looks_solid(x, *y)).count() * 3;
+    let walled = |x: i32| solid(x) >= 2 * rows.len();
+    let mut out = match (walled(cols.0), walled(cols.1)) {
+        (true, true) => "The picture: walls on both sides".to_owned(),
+        (true, false) => "The picture: a wall on the left, open on the right".to_owned(),
+        (false, true) => "The picture: open on the left, a wall on the right".to_owned(),
+        (false, false) => "The picture: open on both sides".to_owned(),
+    };
+    if things.is_empty() {
+        out += ", and nothing in it to go by.";
+    } else {
+        out += ". In it, from left to right: ";
+        let mut last: Option<Spot> = None;
+        let said: Vec<String> = (things.iter())
+            .map(|(cell, what)| {
+                // (How far on from the one before, and whether up or down.)
+                let on = last.map_or_else(String::new, |l| {
+                    let (dx, dy) = (cell.0 - l.0, cell.1 - l.1);
+                    match dx {
+                        0 => format!(" {}", and_height(dy).trim_start_matches(", and ")),
+                        _ => format!(" {} on{}", number(dx), and_height(dy).replace(", and", ",")),
+                    }
+                });
+                last = Some(*cell);
+                format!("{what}{on}")
+            })
+            .collect();
+        out += &said.join("; ");
+        out.push('.');
+    }
+    let from = |s: Spot| {
+        let near = (things.iter().filter(|(o, _)| o.0 != s.0))
+            .min_by_key(|(o, _)| (s.0 - o.0).abs() + 3 * (s.1 - o.1).abs());
+        near.map(|(o, what)| {
+            let (dx, dy) = (s.0 - o.0, s.1 - o.1);
+            format!("{} {} of {what}{}", paces(dx), side(dx), and_height(dy))
+        })
+    };
+    let middle = |x: i32| format!("{} from the left edge", paces(x - frame.0 + 1));
+    match c.look(z).cross {
+        Some(x) => {
+            out += &format!(" The cross is {}.", from(x).unwrap_or_else(|| middle(x.0)));
+        }
+        None if left.0 > 0 && c.grade == Grade::Torn => {
+            // (Nothing says how high a tear is.)
+            if let Some((o, what)) = things.first() {
+                out += &format!(" The tear is {} left of {what}.", paces(o.0 - cols.0));
+            }
+        }
+        None if c.grade == Grade::Torn => {
+            if let Some((o, what)) = things.last() {
+                out += &format!(" The tear is {} right of {what}.", paces(cols.1 - o.0));
+            }
+        }
+        None => {}
+    }
+    out
+}
+
 /// How a floor ends: at a wall, or at a drop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum End {

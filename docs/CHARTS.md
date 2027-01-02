@@ -79,6 +79,9 @@ build, once for each chart.
 
 The same zone, tile and seed give the same pixels. Without a renderer (headless) the sprites are missing, the rest is there.
 
+With *Read aloud* on, the picture is said in words, too, when a chart is unfolded and on its page (`clue::picture`): how it ends on either
+side, what stands in it from left to right with the paces between, and where the cross or the tear is. Nothing that isn't to be seen.
+
 ## Together
 
 - Whoever unfolds a chart holds it up for everybody in the world, wherever they are; who comes later is shown it too. For them it

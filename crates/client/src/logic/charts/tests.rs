@@ -195,6 +195,37 @@ fn a_chart_leads_to_a_place_its_words_and_picture_agree_on() {
     });
 }
 
+/// Read aloud: nothing that is torn off or rubbed out, and no more than one can listen to.
+#[test]
+fn the_picture_in_words_says_what_is_to_be_seen() {
+    let crosses = std::sync::atomic::AtomicUsize::new(0);
+    many(|z, c| {
+        let said = clue::picture(z, c);
+        assert!(said.len() <= 900 && !said.contains('_'), "{said}");
+        let cross = said.contains("The cross is");
+        assert_eq!(cross, matches!(c.grade, Grade::Plain | Grade::Crooked));
+        assert!(c.grade == Grade::Torn || !said.contains("The tear is"));
+        if cross {
+            crosses.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+    });
+    assert!(crosses.into_inner() > 50);
+}
+
+#[test]
+#[ignore = "prints"]
+fn dbg_words() {
+    many(|z, c| {
+        println!(
+            "{:?} {} {:?}: {}",
+            c.grade,
+            c.zone,
+            c.spot(),
+            clue::picture(z, c)
+        )
+    });
+}
+
 /// What stands on a faded chart fits one place of its picture, not two.
 #[test]
 fn the_words_of_a_faded_chart_lead_to_one_place() {
@@ -483,7 +514,6 @@ fn what_a_place_gives_is_worth_two_bounties_at_most() {
                             crate::logic::loot::Drop::Item(i) => {
                                 b.sell_price(&i) * u32::from(i.count)
                             }
-                            _ => 0,
                         };
                     }
                     next = next_leg(&w, &atlas, |_| true, level, &c, &mut rng);

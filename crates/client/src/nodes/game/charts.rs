@@ -248,6 +248,12 @@ impl Game {
         clue::lines(zone, c, &region)
     }
 
+    /// Its picture in words, if the game is read aloud.
+    pub(super) fn chart_in_words(s: &Session, c: &Chart) -> Option<String> {
+        let zone = s.zone.world.zone(&c.zone)?;
+        (speech::on() && c.leads_somewhere(zone)).then(|| clue::picture(zone, c))
+    }
+
     /// A new chart for this character. `None`: they don't know a place to send them to.
     fn chart_make(&self, s: &mut Session, grade: Grade) -> Option<Chart> {
         let (world, atlas) = (s.zone.world.clone(), Self::chart_atlas(s));
@@ -1008,11 +1014,18 @@ impl Game {
         let new = view
             .as_ref()
             .is_some_and(|v| s.charts.hud.picture_of() != Some(v.id));
+        let seen = chart
+            .as_ref()
+            .filter(|_| new)
+            .and_then(|c| Self::chart_in_words(s, c));
         let picture = chart
             .filter(|_| new)
             .and_then(|c| Self::chart_picture(s, &c));
         if let Some(v) = view.as_ref().filter(|_| new) {
-            let words = format!("{}. {}", v.title, v.lines.join(" "));
+            let mut words = format!("{}. {}", v.title, v.lines.join(" "));
+            if let Some(p) = seen {
+                words = format!("{words} {p}");
+            }
             speech::say(&words, Priority::Normal);
         }
         s.charts.hud.show(view, picture);
@@ -1078,9 +1091,12 @@ impl Game {
             return;
         }
         let Some((_, c)) = self.chart_in_hand(s) else {
-            // (A friend's has to be taken out first.)
-            let theirs = s.charts.friends.all().next().map(|f| f.1.id);
-            if let Some(id) = theirs {
+            // (One that has come some other way, or a friend's, has to be taken out first.)
+            let ours = charts::in_bag(&self.character.bag).map(|(_, c)| c.id);
+            let theirs = s.charts.friends.all().map(|f| f.1.id);
+            let book = &self.character.charts;
+            let next = ours.chain(theirs).find(|id| !book.was_paid(*id));
+            if let Some(id) = next {
                 self.chart_toggle(s, id);
             }
             return;
