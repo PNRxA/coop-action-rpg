@@ -22,10 +22,9 @@ use crate::logic::zone::TILE;
 use crate::nodes::companion::Companion;
 use crate::nodes::{audio, theme};
 
-/// Stand still this long and the companion can be petted (Up)...
+/// Stand still this long and the companion can be petted (Up). Its prompt says so only when it has
+/// just come to us (`Follow::just_came`): it is always there, and we stand still all the time.
 const PET_AFTER: f32 = 0.8;
-/// ...and its prompt shows until then (it is always there: it need not say so for ever).
-const PROMPT_UNTIL: f32 = 6.0;
 /// How often drops, chests and the way on are looked at.
 const LOOK_EVERY: f32 = 0.25;
 
@@ -39,6 +38,8 @@ const TRAIL_END: (i32, i32) = (47, 18);
 pub(super) struct CompanionSession {
     /// "Up: pet Pip", while that is what Up does.
     pub prompt: Option<String>,
+    /// It showed last tick (logged when it comes up).
+    asked: bool,
     /// The wax trail of the first quest, while it is there: all of it, and the one who waits.
     trail: Option<(Gd<Node2D>, Option<Gd<godot::classes::Sprite2D>>)>,
     /// Who the account had met when last looked (a new one is announced once).
@@ -335,7 +336,15 @@ impl Game {
         audio::play(ev::COMPANION_FOUND);
         self.save_character_soon();
         self.sync_character(s);
+        self.companion_joins(s);
+    }
+
+    /// A new companion is out, and glad.
+    fn companion_joins(&mut self, s: &mut Session) {
         self.companion_act(s, Act::Cheer);
+        if let Some(mut c) = s.player.bind().companion() {
+            c.bind_mut().joins();
+        }
     }
 
     /// Its owner pets it.
@@ -410,9 +419,14 @@ impl Game {
         {
             self.companion_pet(s);
         }
-        if mine && c.bind().owner_still() < PROMPT_UNTIL && c.bind().row() != Row::Happy {
+        if mine && c.bind().just_came() && c.bind().row() != Row::Happy {
             let who = self.companion_called(self.character.appearance.style.companion);
             s.companions.prompt = Some(format!("Up: pet {who}"));
+            if !std::mem::replace(&mut s.companions.asked, true) {
+                godot_print!("[companion] prompt: pet {who}");
+            }
+        } else if !mine || !c.bind().just_came() {
+            s.companions.asked = false;
         }
         let asleep = c.bind().row() == Row::Sleep;
         if std::mem::replace(&mut s.companions.asleep, asleep) != asleep {
@@ -583,7 +597,7 @@ impl Game {
         if bond::owned(self.acct(), out).is_none() && self.companion_put_out(last) {
             self.save_character_soon();
             self.sync_character(s);
-            self.companion_act(s, Act::Cheer);
+            self.companion_joins(s);
         }
     }
 

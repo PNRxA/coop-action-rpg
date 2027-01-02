@@ -70,6 +70,9 @@ don't add up, for neither knows of the other.
 
 ## Bonding
 
+Up pets it whenever you stand still and nothing else is in reach. The prompt for it shows only for six seconds after it has come
+to you: you called it, it greets you after a journey (bond 5), or it is new (`Follow::just_came`).
+
 A companion grows fond of you while it is out: kills 2, harvests 3, petting 3 (once in 3 minutes), a
 rest 6 (if at least three kills or harvests lie between it and the last), a new zone 10, a finished
 quest 12, a boss 25. Playing it 16 notes on an instrument counts like a petting (and shares its three

@@ -38,6 +38,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **The foes have come alive**: they turn, start when they see you, settle after a blow, reel away from the side you strike from, and look about them when nothing happens. The Shellgrub coils under its stone and rocks to a halt, the Gloam Moth wipes its eye and sees stars after a dive, the Bloomspitter pumps its throat full, the Stonehorn shakes the rubble out of its back, the Driplurk pulls itself home on its thread. Each dies in a way of its own. Warnings are as long as ever, only easier to read.
 - Branches and roots in front of the picture make way for a foe's "!", too, not only for its body.
 - **Hide weapon and the training rack**: if you chose not to show your weapon, Wick's rack says that you won't see the new one either, and how to show it again.
+- **"Up: pet" shows only when your companion has just come to you**: called, greeting you after a journey, or new. It came up nearly every time you stood still. Petting works whenever it did.
 
 ## 0.5.2
 

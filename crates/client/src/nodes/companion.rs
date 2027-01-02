@@ -422,6 +422,7 @@ impl Companion {
     pub fn act(&mut self, a: Act) {
         match a {
             Act::Petted => {
+                self.follow.petted();
                 self.follow.cheer(1.4);
                 self.show_heart();
                 crate::nodes::audio::play_at(
@@ -481,6 +482,16 @@ impl Companion {
     /// Whether it reached its errand's spot since last asked.
     pub fn take_reached(&mut self) -> bool {
         std::mem::take(&mut self.reached)
+    }
+
+    /// A new one joins its owner: it can be petted, and that is said once.
+    pub fn joins(&mut self) {
+        self.follow.recall();
+    }
+
+    /// See [`Follow::just_came`].
+    pub fn just_came(&self) -> bool {
+        self.follow.just_came()
     }
 
     /// Seconds its owner has stood still.

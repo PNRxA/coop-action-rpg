@@ -309,7 +309,7 @@ magic-censer|120||solo bot with a censer: coals smoulder where they land and bit
 magic-gate|180||real keys: wisp, needle and coal pull no lever, stop at a closed gate and pass once it is open; a needle stops at a sealed boss gate; a wisp kept out too long gutters the lamp
 magic-coop|300|core|a censer and a blade in one zone: both screens agree on every hit and kill, the caster's coals are seen and ended on the other one, the blade strikes out lights the caster limned
 companion-quest|150|core|companions: a character that did the first quest hears of the candle ends from Odile (real dialogue), follows the wax along the Mossgate Walk, the wickling comes along at once and home to Odile; account and character are saved with it, after a restart it is out
-companion-travel|150|core|a companion is beside its owner after walking through a zone's exit, after waypoint travel both ways and after a respawn; asleep while its owner rests at the shrine; Up pets it when nothing else is in reach
+companion-travel|150|core|a companion is beside its owner after walking through a zone's exit, after waypoint travel both ways and after a respawn; asleep while its owner rests at the shrine; Up pets it when nothing else is in reach, the prompt for it shows only after it was called
 companion-coop|180||two clients see each other's companion with name, colour, accessory and bond; a new name and colour arrive live; a late joiner sees both as they are now; petting and calling reach the others
 companion-fetch|150||two clients with a fetcher each and drops of their own lying among the other's, out of the magnet's reach: each gets exactly its own coins, once, and what lies too far for one stays there
 companion-pilot|180||the human-like pilot sweeps Rootwound with a fetcher out as without one: foes fall, it never gets stuck, its companion never takes an Up press or a prompt from the zone, no errors
@@ -8534,6 +8534,8 @@ END
   W=$(sed -n '/\[rest\] sits down/,/\[rest\] done/p' "$L" | grep "^\[companion\] lies down: " | head -1)
   beside "$W" && echo "$W" | grep -q "does=Sleep" || fail "not asleep during the rest: ${W:-it never lay down}"
   grep -q "\[interact\] Companion #0" "$L" && grep -q "^\[companion\] petted" "$L" || fail "Up did not pet it"
+  ! sed '/^\[dev\] CALLED$/q' "$L" | grep -q "^\[companion\] prompt: pet" || fail "asked to be petted though it only stood beside us"
+  sed -n '/^\[dev\] CALLED$/,/respawned/p' "$L" | grep -q "^\[companion\] prompt: pet Pip" || fail "called, and no prompt to pet it"
   W=$(at UP)
   ! echo "$W" | grep -q "does=Sleep" || fail "still asleep once its owner was up: $W"
   grep -q "\[combat\] respawned" "$L" || fail "no respawn"
