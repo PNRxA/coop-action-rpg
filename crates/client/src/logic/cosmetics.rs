@@ -150,10 +150,6 @@ pub const DYE_CATALOG: &[Dye] = &[
     mk_dye("shrimp_brass", "Shrimp Brass", 196, 150, 74, Reward),
     mk_dye("stray_pewter", "Stray Pewter", 150, 154, 166, Reward),
     mk_dye("old_bell", "Old Bell", 126, 112, 58, Reward),
-    // A region of the bestiary, every foe of it beaten.
-    mk_dye("heart_of_geode", "Heart of Geode", 232, 126, 206, Reward),
-    mk_dye("ray_wing", "Ray-Wing", 88, 84, 132, Reward),
-    mk_dye("splicers_red", "Splicer's Red", 158, 26, 48, Reward),
     // Deeds: every place of a country, a full larder, a moonless night.
     mk_dye("cistern_green", "Cistern Green", 46, 116, 98, Deed),
     mk_dye("facet_violet", "Facet Violet", 126, 104, 222, Deed),
@@ -163,10 +159,15 @@ pub const DYE_CATALOG: &[Dye] = &[
     mk_dye("lilac_slate", "Lilac Slate", 134, 126, 172, Deed),
     mk_dye("paprika", "Paprika", 212, 84, 30, Deed),
     mk_dye("moonless_blue", "Moonless Blue", 20, 30, 66, Deed),
+    // (From here on: what 0.5.2 didn't have.)
+    // A region of the bestiary, every foe of it beaten.
+    mk_dye("heart_of_geode", "Heart of Geode", 232, 126, 206, Reward),
+    mk_dye("ray_wing", "Ray-Wing", 88, 84, 132, Reward),
+    mk_dye("splicers_red", "Splicer's Red", 158, 26, 48, Reward),
     // The Eaves (act 7): the act's quest dye, and a deed's.
     mk_dye("first_morning", "First Morning", 255, 206, 150, Quest),
     mk_dye("ticking_blue", "Ticking Blue", 112, 122, 206, Deed),
-    // Its rare foe's. (Behind all that 0.5.2 had, like everything new.)
+    // Its rare foe's.
     mk_dye(
         "silverfish_sheen",
         "Silverfish Sheen",
