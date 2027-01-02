@@ -195,10 +195,28 @@ fall back to the table above. Names must match the table.
   `assets/enemies/enemies.json` and the sheet pixel that sits on the hurtbox's bottom-centre
   (`sprite_feet`; droppers also `sprite_feet_hanging` for the upside-down ceiling rows), so a
   sprite always lines up with its hitbox whatever the sheet's anchor. Animation names per
-  archetype: crawler `idle`/`walk`/`hurt`/`death`; flyer `hover`/`dive`; turret `idle`/`attack`;
+  archetype: crawler `idle`/`walk`/`windup`/`lunge`/`hurt`/`death`; flyer `hover`/`dive`; turret `idle`/`attack`;
   brute `idle`/`walk`/`windup`/`charge`/`stun`; dropper `cling`/`crawl`/`drop`/`pounce`; boss
   `idle`/`slam`/`volley`/`hurt`/`death`. Effect sheets nested under an entry's `fx` (globs, orbs,
   the slam telegraph/shockwave) are addressable by their own key.
+- **Life between the blows** (`crates/sim/src/enemy_ai/life.rs`): rows any foe's sheet may have besides those, shown from
+  the replicated state on every screen and never in the way of a wind-up, a blow, an opening or a death: `turn` (drawn
+  facing the new way: its first frames look back), `notice`, `settle` (after a blow that leads straight back to walking),
+  `<row>_look` (now and then instead of one round of `idle`, `walk`, `hover`..., not in the calm picture), `hurt_back`
+  (struck from behind), `flinch` (struck, for those no blow interrupts). A wind-up row with `"last": 0.09` keeps its last
+  frame for its last 0.09 s, however long the wind-up is. Sheets redrawn for it are packed (`col`), and keep body, feet
+  and box; where a cell grew, `anchor` and `sprite_feet` moved with it:
+
+  | Kind | Cell | Rows (frames) |
+  | --- | --- | --- |
+  | `shellgrub` | 48x40 | `idle` 6, `walk` 8, `idle_look` 10 (into its shell, out again), `walk_look` 8, `turn` 4, `notice` 4, `windup` 5 (coiled, stone cocked), `lunge` 4, `settle` 4, `hurt` 3, `hurt_back` 3, `death` 8 |
+  | `gloam_moth` | 40x40 | `hover` 8, `hover_look` 10 (wipes its eye), `turn` 4, `notice` 4, `windup` 6 (reared, eye on fire), `dive` 4 (by where it goes), `dive_steep` 4, `dive_flat` 4, `recover` 9 (dizzy), `hurt` 3, `hurt_back` 3, `death` 8 |
+  | `bloomspitter` | 48x40 | `idle` 8, `idle_look` 11 (a gnat), `turn` 4, `notice` 4, `windup` 6 (throat full), `attack` 9 (the mouth opens on frame 3), `flinch` 3, `death` 9 |
+  | `stonehorn` | 64x56 | `idle` 6, `idle_look` 8, `walk` 8, `walk_look` 8 (sniffs), `turn` 5, `notice` 4, `windup` 8 (rears, comes down, scrapes), `charge` 8 (2 to be off in, then a loop of 6), `recover` 6 (skids), `stun` 9 (3 into the wall, then a loop of 6), `shake` 5 (comes to itself), `flinch` 3, `death` 10 |
+  | `driplurk` | 48x40 | `cling` 8, `cling_look` 8, `drop_windup` 5 (hanging), `drop` 3 (falling), `settle` 4 (also after a fall), `idle` 5, `walk` 8, `turn` 4, `notice` 4, `windup` 5, `pounce` 4, `climb` 6 (on its thread), `hurt` 3, `hurt_back` 3, `death` 8 |
+  | `sparkmite` | 24x24 | `fly` 8, `fly_look` 8 (blows on its coal), `turn` 3, `notice` 4, `windup` 5, `dart` 4 (by where it goes, 1 to be off in, then a loop of 3), `dart_down` 4, `dart_up` 4, `recover` 5 (burnt out), `hurt` 3, `hurt_back` 3, `death` 8 |
+  | `hushmote` | 24x24 | `fly` 8, `fly_look` 8 (goes out, all but), `turn` 3, `notice` 4, `windup` 5, `dart` 4 (as the Sparkmite), `dart_down` 4, `dart_up` 4, `recover` 5 (out of breath), `hurt` 3, `hurt_back` 3, `death` 7 |
+
 - `enemies/driplurk_glow.png` (added through `tools/artgen/redraw/driplurk.py`, `driplurk_glow` under
   the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png`.
   Any kind gets such an overlay drawn on top automatically if a `<sprite>_glow` sheet exists.

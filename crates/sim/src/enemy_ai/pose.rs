@@ -24,6 +24,8 @@ pub enum Clip {
     /// Once on the row's own clock, but never a frame before this one (strikes whose hit is
     /// timed to a frame of the row).
     NotBefore(u32),
+    /// From the start, and then over and over from this frame on.
+    Into(u32),
     /// Loops these frames (first, last).
     Loop(u32, u32),
 }
@@ -40,6 +42,8 @@ impl Clip {
             Clip::UpTo(h) => f.min(h),
             Clip::From(s) => s + f,
             Clip::NotBefore(s) => f.max(s),
+            Clip::Into(s) if f > last => s + (f - s) % (last.saturating_sub(s) + 1),
+            Clip::Into(_) => f,
             Clip::Loop(lo, hi) => lo + f % (hi.saturating_sub(lo) + 1),
         }
         .min(last)
@@ -49,21 +53,18 @@ impl Clip {
 /// An ambusher starts folding back up (its last `recover` frame) this long before it is done.
 const NECK_FOLD: f32 = 0.33;
 
-/// Row and clip of a wind-up. `None`: this kind has no drawn anticipation for it (the
-/// Shellgrub: it squashes, see `nodes/enemy.rs`).
+/// Row and clip of a wind-up. `None`: this kind has none.
 pub fn windup(def: &'static EnemyDef, attack: AttackId, phase: u8) -> Option<(&'static str, Clip)> {
     use AttackId as A;
     if let Some(row) = afterlit::windup_row(def, attack) {
         return Some((row, Clip::Row));
     }
     Some(match def.archetype {
-        Archetype::Crawler | Archetype::Part => return None,
-        // Wings up, eye lit.
-        Archetype::Flyer => ("dive", Clip::Hold(0)),
-        // The bloom swells shut.
-        Archetype::Turret => ("attack", Clip::UpTo(1)),
-        Archetype::Dropper if attack == A::Drop => ("drop", Clip::Hold(0)),
-        Archetype::Dropper => ("pounce", Clip::Hold(0)),
+        Archetype::Part => return None,
+        // (Coiled under its stone; reared up, its eye on fire; its throat full.)
+        Archetype::Crawler | Archetype::Flyer | Archetype::Turret => ("windup", Clip::Row),
+        Archetype::Dropper if attack == A::Drop => ("drop_windup", Clip::Row),
+        Archetype::Dropper => ("windup", Clip::Row),
         Archetype::Burrower => ("rumble", Clip::Row),
         Archetype::Grappler if attack == A::Hook => ("windup", Clip::Row),
         Archetype::Grappler => ("snap_windup", Clip::Row),
@@ -147,14 +148,13 @@ pub fn clip(b: &EnemyBrain) -> Clip {
     match b.mode {
         Mode::Windup => windup(b.def, b.n, b.phase).map_or(Clip::Row, |(_, c)| c),
         Mode::Attack => match (b.def.archetype, b.n) {
-            (Archetype::Flyer, _) => Clip::From(1),
+            // (Off like a shot, and then it only trembles.)
+            (Archetype::Flyer | Archetype::Swarm, _) => Clip::Into(1),
+            // (Two frames to be off in, then the gallop.)
+            (Archetype::Brute, _) => Clip::Into(2),
             (Archetype::Champion, _) => super::champion::clip(b),
             // (Its call goes on from the pose its wind-up ended in.)
             (Archetype::Rare, _) => Clip::Hold(2),
-            // The mouth opens on frame 2, when the glob leaves (`ai.fire_at`).
-            (Archetype::Turret, _) => Clip::NotBefore(1),
-            // In the air until it lands.
-            (Archetype::Dropper, _) => Clip::Hold(1),
             (Archetype::Summoner, AttackId::Hush) | (Archetype::Mender, AttackId::Puff) => {
                 Clip::From(1)
             }
@@ -176,10 +176,8 @@ pub fn clip(b: &EnemyBrain) -> Clip {
             }
             _ => Clip::Row,
         },
-        // Crouched between pounces and on the way back to its ceiling (`k` = 1: rising).
-        Mode::Prowl => Clip::Hold(2),
-        Mode::Climb if b.k == 0 => Clip::Hold(2),
-        Mode::Fall => Clip::Hold(1),
+        // Into the wall, and then it stands there seeing stars.
+        Mode::Stunned if b.def.archetype == Archetype::Brute => Clip::Into(3),
         // Stretched out over the floor: the neck stays down through the whole opening.
         Mode::Recover if b.def.archetype == Archetype::Ambusher && b.t > NECK_FOLD => Clip::UpTo(1),
         Mode::Recover if b.def.archetype == Archetype::Ambusher => Clip::Hold(2),
@@ -190,6 +188,7 @@ pub fn clip(b: &EnemyBrain) -> Clip {
 #[cfg(test)]
 mod tests {
     use super::super::boss::phase_for;
+    use super::super::life;
     use super::super::show::attacks;
     use super::super::{catalog, enemy_def};
     use super::*;
@@ -275,16 +274,7 @@ mod tests {
                     for vel in [V2::ZERO, V2::new(60.0, 0.0)] {
                         let w = brain(def, Mode::Windup, n, phase);
                         let row = w.sprite_anim(vel);
-                        let Some((named, c)) = windup(def, n, phase) else {
-                            // No drawn wind-up: only right while the sheet really has none.
-                            assert_eq!(def.archetype, Archetype::Crawler, "{who}");
-                            assert_eq!(row, "windup", "{who}");
-                            assert!(
-                                !sheet.animations.contains_key("attack"),
-                                "{who}: attack row unused"
-                            );
-                            continue;
-                        };
+                        let (named, c) = windup(def, n, phase).expect(&who);
                         assert_eq!(row, named, "{who}");
                         assert_eq!(clip(&w), c, "{who}");
                         assert!(!RESTING.contains(&row), "{who}: rests in `{row}`");
@@ -296,7 +286,8 @@ mod tests {
                         assert!(a.looping || held == c.frame(a, 60.0), "{who}");
 
                         let s = brain(def, Mode::Attack, n, phase);
-                        let strike = s.sprite_anim(vel);
+                        let strike =
+                            life::row_for(|r| sheet.animations.contains_key(r), s.sprite_anim(vel));
                         let sa = sheet
                             .animations
                             .get(strike)
@@ -351,7 +342,8 @@ mod tests {
         let def = enemy_def(def.id);
         let a = &sheets()["bloomspitter"].animations["attack"];
         let c = clip(&brain(def, Mode::Attack, AttackId::Spit, 0));
-        assert_eq!(c.frame(a, def.ai.fire_at + 0.01), 2);
+        assert_eq!(c.frame(a, def.ai.fire_at - 0.01), 2);
+        assert_eq!(c.frame(a, def.ai.fire_at + 0.01), 3);
     }
 
     /// The rim lasts exactly until the hit: the frame the brain fires is the first without it.
@@ -411,6 +403,7 @@ mod tests {
             frames: 3,
             fps: 10.0,
             looping: false,
+            last: 0.0,
         };
         for c in [
             Clip::Row,

@@ -138,7 +138,9 @@ cloth), but the **solid mass must match it**, and an attack must not hurt where 
 
 ## 9. Animation
 
-The frame counts are fixed (`layout.json`), so every frame has to do work.
+The frame counts are fixed (`layout.json`), so every frame has to do work. Ordinary foes also have rows for what lies
+between the blows: a turn, a start, a settling, a look round ([ASSETS.md](ASSETS.md#enemies-suggested)). Each kind in its own way:
+what is soft goes first, what is heavy comes late, and what frightens one makes another bold.
 
 - **Anticipate, strike, follow through, settle.** Wind-up: mass moves away from the target
   (squash). Strike: fastest, stretched, the longest silhouette of the row. After it: overshoot,

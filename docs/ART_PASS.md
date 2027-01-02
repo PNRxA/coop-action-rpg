@@ -113,20 +113,20 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| shellgrub | 15 frames | **done** | foundation |
-| gloam_moth | 13 frames | **done** | foundation |
-| bloomspitter, bloomspitter_glob | 15 frames + 8 fx | **done** | foundation |
-| stonehorn | 27 frames | **done** | foundation |
-| driplurk | 18 frames | **done** | foundation |
+| shellgrub | 67 frames | **done** | foundation |
+| gloam_moth | 67 frames | **done** | foundation |
+| bloomspitter, bloomspitter_glob | 54 frames + 8 fx | **done** | foundation |
+| stonehorn | 88 frames | **done** | foundation |
+| driplurk | 78 frames | **done** | foundation |
 | anvilback | 24 frames | **done** | cinderworks |
 | slagworm | 25 frames | **done** | cinderworks |
 | cinderpot, cinderpot_bomb | 22 frames + 8 fx | **done** | cinderworks |
-| sparkmite | 13 frames | **done** | cinderworks |
+| sparkmite | 59 frames | **done** | cinderworks |
 | galeshrike | 21 frames | **done** | galewell |
 | reelhook, reelhook_hook | 29 frames + 4 fx | **done** | galewell |
 | cairnwarden, cairnwarden_gust | 24 frames + 4 fx | **done** | galewell |
 | hushpiper | 25 frames | **done** | galewell |
-| hushmote | 13 frames | **done** | galewell |
+| hushmote | 58 frames | **done** | galewell |
 | wicklure | 19 frames | **done** | slackwater |
 | ballastback | 27 frames | **done** | slackwater |
 | knelljelly, knelljelly_ring | 22 frames + 5 fx | **done** | slackwater |

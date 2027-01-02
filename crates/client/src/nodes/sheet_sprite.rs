@@ -132,6 +132,11 @@ impl SheetSprite {
         }
     }
 
+    /// One frame of a row, for whoever keeps the time itself (`enemy_ai/life.rs`).
+    pub fn show(&mut self, anim: &str, frame: u32) {
+        self.play_clip(anim, Clip::Hold(frame));
+    }
+
     pub fn advance(&mut self, dt: f32) {
         self.t += dt;
         self.apply();

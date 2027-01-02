@@ -14,6 +14,17 @@ fn phase(b: &EnemyBrain) -> f32 {
     (h % 1000) as f32 / 1000.0
 }
 
+/// The row of a dart this way: it is drawn pointing where it goes.
+pub(super) fn dart_row(way: V2) -> &'static str {
+    if way.y.abs() < way.x.abs() * 0.5 {
+        "dart"
+    } else if way.y > 0.0 {
+        "dart_down"
+    } else {
+        "dart_up"
+    }
+}
+
 fn steer(from: V2, to: V2, max: f32) -> V2 {
     let v = (to - from) * 3.0;
     let l = v.length();
