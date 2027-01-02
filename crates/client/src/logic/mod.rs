@@ -106,6 +106,7 @@ pub mod reach;
 mod rest_walk;
 pub mod rules;
 pub mod savefile;
+pub mod sheet_budget;
 pub mod shop;
 pub mod skills;
 pub mod social;
