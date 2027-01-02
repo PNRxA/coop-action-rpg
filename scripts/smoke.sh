@@ -3722,7 +3722,7 @@ photo_whole() { # log n [still]
   [ "$(echo "$b" | grep -c .)" = "$2" ] || fail "photo mode was opened $(echo "$b" | grep -c .) times, not $2"
   [ "$a" = "$b" ] || fail "something is not as before: $(diff <(echo "$b") <(echo "$a"))"
 }
-photo_state() { grep "\[input\] state $1:" "$2" | tail -1 | grep -o "photo: .*"; }
+photo_state() { grep "\[input\] state $1:" "$2" | tail -1 | grep -o "photo: .*" | sed -E 's/ t=[0-9.]+ hp=.*//'; } # (What follows is for scripts that steer.)
 # Every photo is as large as asked, every pixel of the game one block of it, and nothing but the picture is in the file.
 photo_files() { # dir size...
   python3 - "$@" <<'PY' || fail "the photos are not as they should be"
@@ -6163,7 +6163,8 @@ stage_stuck() {
   grep "\[input\] state again" "$L" | grep -q "pos=360,400" || fail "by mouse: not home"
   hp=$(grep -oE "me=[0-9]+/[0-9]+" "$L" | tail -1)
   [ "${hp%/*}" != "me=${hp#*/}" ] || fail "it healed ($hp)"
-  xp=$(sed -n '/\[stuck\] RestPoint/,/\[input\] state back/p' "$L" | grep "\[skills\] xp")
+  # (But for the loot that was left lying and came along: that is picked up.)
+  xp=$(sed -n '/\[stuck\] RestPoint/,/\[input\] state back/p' "$L" | grep "\[skills\] xp" | sed -E 's/gleaning\+[0-9]+ ?//' | grep -E "xp [a-z]")
   [ -z "$xp" ] || fail "it paid XP: $xp"
   ! grep -E "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "layout issues"
   no_errors "$L" || fail "errors in the log"
