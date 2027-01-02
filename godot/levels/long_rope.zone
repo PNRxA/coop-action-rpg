@@ -6,7 +6,7 @@
 zone long_rope
 name The Long Rope
 biome eaves
-map -640 -400
+map -1255 -240
 seed 67
 exit 1 great_balance 2
 exit 2 the_landing 1

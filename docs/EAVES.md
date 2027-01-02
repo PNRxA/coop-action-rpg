@@ -69,7 +69,7 @@ firm as a plank (one-way: jump up through it). Where no light falls it is only d
 | `last_shutter` | The Last Shutter | 74 | the boss's arena: the Caretaker. |
 
 Biome key **`eaves`** (`Biome::Eaves`, tileset `eaves_tiles`, backdrops `eaves_bg_far|mid|near`, `fog_eaves`, `gate_eaves`, `signpost_eaves`,
-`waypoint_eaves`, map plate, door surround). On the world map it lies over everything, y -480 to -270.
+`waypoint_eaves`, map plate, door surround). On the world map it lies over the west, above the Cinderworks (y -250 to -120).
 
 ## Foes
 

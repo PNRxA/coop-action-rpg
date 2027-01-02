@@ -284,9 +284,11 @@ fn every_move_of_the_eaves_is_answered() {
             assert!(met("castor", AttackId::Run, x, others, off(0.0)), "{x}");
             assert!(
                 !met("castor", AttackId::Run, x, others, |_, b, w, me| {
-                    // (Close to the wall it comes back from, one is up before it is off again.)
-                    let back = rebounder::bouncing(b) && b.cd < 0.15;
-                    (0.0, hops(b, w, me) || back && (me.x - w.pos.x).abs() < 70.0)
+                    // (While it sits against the wall one comes down and lets go of the key; close by, one is up
+                    // again before it is off.)
+                    let sits = rebounder::bouncing(b);
+                    let back = b.cd < 0.3 && (me.x - w.pos.x).abs() < 70.0;
+                    (0.0, if sits { back } else { hops(b, w, me) })
                 }),
                 "{x}"
             );

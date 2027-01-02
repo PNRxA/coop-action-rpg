@@ -6,7 +6,7 @@
 zone covered_rooms
 name The Covered Rooms
 biome eaves
-map -430 -420
+map -1018 -190
 seed 69
 exit 1 the_landing 2
 exit 2 rafter_walk 1

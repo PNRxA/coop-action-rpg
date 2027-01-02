@@ -149,7 +149,7 @@ pub fn loot_cap(level: u16) -> u16 {
 }
 
 /// Ordinary kinds that may turn up away from home: they need nothing of the place but a floor.
-const STRAYS: [&str; 14] = [
+const STRAYS: [&str; 16] = [
     "shellgrub",
     "stonehorn",
     "bloomspitter",
@@ -164,6 +164,8 @@ const STRAYS: [&str; 14] = [
     "lacuna",
     "lintelhob",
     "lodehulk",
+    "castor",
+    "pincushion",
 ];
 
 pub fn may_stray(def: &EnemyDef) -> bool {

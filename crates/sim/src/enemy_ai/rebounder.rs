@@ -10,8 +10,9 @@ use super::super::math::{V2, approach};
 use super::{Archetype, AttackId, Drive, EnemyBrain, Mode, Sense, roller::from_above};
 
 /// A bounce: against the wall, then thrown back (s).
-pub const BOUNCE: f32 = 0.3;
-const SQUASHED: f32 = 0.11;
+pub const BOUNCE: f32 = 0.6;
+/// (Long enough to come down from the hop over it and hop again: `every_move_of_the_eaves_is_answered`.)
+const SQUASHED: f32 = 0.4;
 /// Each time it is this much slower.
 const SLOWER: f32 = 0.84;
 

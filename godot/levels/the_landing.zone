@@ -5,7 +5,7 @@
 zone the_landing
 name The Landing
 biome eaves
-map -530 -400
+map -1130 -250
 seed 68
 exit 1 long_rope 2
 exit 2 covered_rooms 1

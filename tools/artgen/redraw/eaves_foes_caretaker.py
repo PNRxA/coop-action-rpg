@@ -9,6 +9,7 @@ it is gone: a bare frame with a light in it.
 """
 from __future__ import annotations
 
+import inspect
 import math
 
 import numpy as np
@@ -29,6 +30,86 @@ GREY = ramp("1a142a", "2e263f", "483d56", "685b70", "8d7f89", "c2b5af")        #
 STRAW = ramp("261a2a", "49363a", "755b4e", "a18465", "caaf82", "ecd9ac")
 WOOD = ramp("170f1f", "2c1d2a", "443038", "62484a", "886861", "b8988a")        # older and darker than the house
 FAR = {**WOOD, 6: WOOD[4], 5: WOOD[4], 4: WOOD[3], 3: WOOD[2]}
+
+
+class Drawn:
+    """Something drawn behind or before it, with the numbers it was asked for: they can be tweened."""
+
+    def __init__(self, make, args):
+        self.make, self.args = make, args
+
+    def __call__(self, p, q):
+        self.make(*self.args)(p, q)
+
+
+def _drawn(make):
+    names = inspect.signature(make)
+
+    def ask(*a, **k):
+        b = names.bind(*a, **k)
+        b.apply_defaults()
+        return Drawn(make, tuple(b.arguments.values()))
+    return ask
+
+
+def _mix(a, b, t, soft=True):
+    """`a` to `b`. What can't be mixed (a thing put away, an elbow's side) changes half-way."""
+    if isinstance(a, bool) or isinstance(b, bool) or isinstance(a, str) or a is None or b is None:
+        return a if t < 0.5 else b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return a + (b - a) * t
+    if isinstance(a, tuple) and isinstance(b, tuple) and len(a) == len(b) and not (a and isinstance(a[0], str)):
+        return tuple(_mix(x, y, t) for x, y in zip(a, b))
+    if isinstance(a, Drawn) and isinstance(b, Drawn) and a.make is b.make:
+        return Drawn(a.make, _mix(a.args, b.args, t))
+    return a if t < 0.5 else b
+
+
+WHOLE = ("phase", "pose", "bend", "stow", "grip", "order", "tag", "light_at")      # never half one, half the other
+LATE = ("sway", "twigs", "jangle", "hem", "hang")                 # cloth, twigs and keys come after the body
+
+
+def _at(keys, when, t, ease, loop):
+    """The pose at `t` between the keys standing at the times `when`."""
+    i = max(k for k in range(len(when)) if when[k] <= t + 1e-9) if t >= when[0] else 0
+    j = (i + 1) % len(keys) if loop else min(i + 1, len(keys) - 1)
+    end = when[i + 1] if i + 1 < len(when) else 1.0
+    u = 0.0 if j == i or end <= when[i] else min(1.0, (t - when[i]) / (end - when[i]))
+    u = ease[min(i, len(ease) - 1)](u)
+    a, b = keys[i].said, keys[j].said
+    return {k: (a[k] if u < 0.5 else b[k]) if k in WHOLE else _mix(a[k], b[k], u) for k in a}
+
+
+SOFT = lambda u: u * u * (3 - 2 * u)  # noqa: E731
+FAST = lambda u: 1 - (1 - u) ** 2     # noqa: E731   starts at once, comes to rest
+PULL = lambda u: u * u                # noqa: E731   starts slowly
+EVEN = lambda u: u                    # noqa: E731
+
+
+class Key:
+    """A pose by its numbers, not drawn yet."""
+
+    def __init__(self, phase, pose, f=0, **k):
+        b = inspect.signature(caretaker).bind(phase, pose, f, **k)
+        b.apply_defaults()
+        self.said = dict(b.arguments)
+
+
+def tween(keys, when, n, ease=(SOFT,), lag=0.12, loop=False, mark=None, skip=(0, 0)):
+    """`n` drawn frames through the keys (at the shares `when` of the row). `lag`: how late cloth and keys are;
+    `mark`: the frame whose points are kept (the last); `skip`: (1, 0) leaves out the first key itself, (0, 1) the last."""
+    out, kept = [], {}
+    for f in range(n):
+        t = f / n if loop else (f + skip[0]) / (n - 1 + sum(skip))
+        say = _at(keys, when, t, ease, loop)
+        late = _at(keys, when, (t - lag) % 1.0 if loop else max(0.0, t - lag), ease, loop)
+        say.update({k: late[k] for k in LATE})
+        say["f"] = f
+        out.append(caretaker(**say))
+        if f == mark:
+            kept = dict(POINTS)
+    POINTS.update(kept)
+    return out
 
 
 def _slat(p, a, b, w=2.6, rmp=WOOD, peg=None):
@@ -393,6 +474,7 @@ def _rags(p, q, f, tails=True):
 WIDE = ((0.05, 0.05, 0, 0.32), (0.17, 0.05, 0, 0.34), (0.30, 0.06, 0, 0.32), (0.44, 0.05, 0, 0.30), (0.57, 0.06, 0, 0.34), (0.70, 0.05, 0, 0.30), (0.83, 0.06, 0, 0.34), (0.94, 0.04, 0, 0.3))
 
 
+@_drawn
 def _held_up(x, l, r, low, f=0, sag=10.0):
     """The great sheet hung between its two hands, down to height `low`, corners drooping outside them."""
     def draw(p, q):
@@ -405,6 +487,7 @@ def _held_up(x, l, r, low, f=0, sag=10.0):
     return draw
 
 
+@_drawn
 def _flap(x, hand, to, w, f=0):
     """A small cloth shaken out from the hand towards `to`, snapping like a whip."""
     def draw(p, q):
@@ -432,6 +515,7 @@ def _flap(x, hand, to, w, f=0):
     return draw
 
 
+@_drawn
 def _over(x, w, h, f=0, lump=0.0):
     """Its own great sheet come down over it: a skirt of cloth all round, the ribs left free in the middle."""
     def draw(p, q):
@@ -493,13 +577,45 @@ def _smear(p, c, rx, ry, a0, a1, w):
     p.put(o & np.all(p.rgba == np.array(DUST[4], np.uint8), axis=-1), DUST[6])
 
 
-ROWS = {"idle": (4, 5, True), "walk": (6, 8, True), "sweep_windup": (3, 5, False), "sweep": (4, 12, False), "beat_windup": (3, 5, False), "beat": (3, 12, False), "cap_windup": (3, 5, False), "cap": (3, 10, False),
-        "cover_windup": (3, 4, False), "cover": (3, 10, False), "tangled": (4, 5, True), "hurt": (2, 6, False),
-        "shake_windup": (3, 5, False), "shake": (3, 10, False), "turnout_windup": (3, 5, False), "turnout": (3, 10, False), "clean_windup": (3, 5, False), "clean": (4, 14, True)}
+# (each of these as something that can be tweened)
+_swept = _drawn(lambda c, rx, ry, a0, a1, w: lambda p, q: _smear(p, c, rx, ry, a0, a1, w) if w > 1.5 else None)
+_rapped = _drawn(lambda x, k: lambda p, q: _knock(p, x, k) if k < 1.6 else None)
+_hooded = _drawn(lambda w, k: lambda p, q: _hood_cloth(p, q, w, k))
+_flung = _drawn(lambda k: lambda p, q: _thrown(p, k))
+_driven = _drawn(lambda f: lambda p, q: _bow_wave(p, int(round(f))))
+
+
+# Each row: frames, speed, loops?, when its keys stand (shares of the row), how it goes from each to the next, and the
+# frame its points are of. "+": the row begins with the way from idle, "-": it ends on the way back to it. A blow lands 0.083 s
+# into its row (`swing_from`, `pan_impact` in enemies.json); a wind-up's last frame is held.
+MOVES = {
+    "idle": (6, 6, True, None, (EVEN,), None), "walk": (8, 11, True, None, (EVEN,), None),
+    "sweep_windup": (7, 12, False, (0, 0.2, 0.55, 1), (SOFT, SOFT, FAST), "+"), "sweep": (6, 14, False, (0, 0.2, 0.42, 0.75, 1), (PULL, FAST, SOFT), "-"),
+    "beat_windup": (7, 9, False, (0, 0.25, 0.6, 1), (SOFT, SOFT, FAST), "+"), "beat": (6, 13, False, (0, 0.2, 0.6, 1), (PULL, EVEN, SOFT), "-"),
+    "cap_windup": (7, 8, False, (0, 0.2, 0.55, 1), (SOFT, SOFT, FAST), "+"), "cap": (5, 10, False, (0, 0.25, 0.6, 1), (PULL, EVEN, SOFT), "-"),
+    "cover_windup": (8, 6, False, (0, 0.2, 0.5, 1), (SOFT, SOFT, FAST), "+"), "cover": (7, 9, False, (0, 0.34, 0.67, 1), (PULL, FAST, SOFT), "tangled"),
+    "tangled": (6, 6, True, None, (EVEN,), None), "hurt": (3, 9, False, (0, 0.5, 1), (FAST, SOFT), "-"),
+    "shake_windup": (5, 11, False, (0, 0.2, 0.55, 1), (SOFT, SOFT, FAST), "+"), "shake": (5, 11, False, (0, 0.3, 1), (FAST, SOFT), None),
+    "turnout_windup": (6, 8, False, (0, 0.25, 0.6, 1), (SOFT, SOFT, FAST), "+"), "turnout": (5, 9, False, (0, 0.25, 0.6, 1), (FAST, EVEN, SOFT), "-"),
+    "clean_windup": (5, 10, False, (0, 0.25, 0.6, 1), (SOFT, SOFT, FAST), "+"), "clean": (6, 18, True, None, (EVEN,), None)}
+
+
+def _row(name, ph, keys):
+    """The drawn frames of a row of phase `ph`, from all keys of that phase."""
+    n, _, loop, when, ease, ends = MOVES[name]
+    k = list(keys[name])
+    if loop:
+        return tween(k, [i / len(k) for i in range(len(k))], n, ease, 0.1, True)
+    rest = Key(ph, name, **{a: v for a, v in keys["idle"][0].said.items() if a not in ("phase", "pose", "f")})
+    if ends == "+":
+        k.insert(0, rest)
+    elif ends:
+        k.append(rest if ends == "-" else keys[ends][0])
+    return tween(k, when, n, ease, mark=1 if ends and ends != "+" else None, skip=(int(ends == "+"), int(ends == "-")))
 
 
 def _phase(ph):
-    B = lambda pose, f, **k: caretaker(ph, pose, f, **k)  # noqa: E731
+    B = lambda pose, f, **k: Key(ph, pose, f, **k)  # noqa: E731
     p3 = ph == 3
     sw = lambda f, n, a=1.0, d=0.0: K.wave(f, n, d, a)  # noqa: E731
     out = {}
@@ -520,9 +636,9 @@ def _phase(ph):
         B("sweep_windup", 1, hip=HIP - 7, lean=-9, near=(-16, 46), broom=(132, 58, 34), pole=(-66, 60, 60), far=(-30, 92), sway=-5, order="broom_back", twigs=(1, -10), bend=(1, 1), feet=((-19, 0), (17, 0), (-15, 0), (22, 0))),
         B("sweep_windup", 2, x=2, hip=HIP - 13, lean=-16, near=(-34, 30), broom=(156, 58, 40), pole=(-48, 56, 60), far=(-24, 96), sway=-8, order="broom_back", twigs=(2, -14), bend=(1, 1), feet=((-24, 0), (20, 0), (-20, 0), (26, 0)), spread=1.1, face=2)]
     out["sweep"] = [
-        B("sweep", 0, x=1, hip=HIP - 13, lean=4, near=(16, 30), broom=(82, 34, 48), far=(-34, 80), pole=(-96, 58, 60), sway=2, twigs=(3, 24), feet=((-24, 0), (20, 0), (-20, 0), (26, 0)), spread=1.1, after=lambda p, q: _smear(p, (CX - 4, FL - 16), 74, 13, 176, 80, 10)),
-        B("sweep", 1, x=0, hip=HIP - 14, lean=22, near=(46, 28), broom=(26, 46, 52), far=(-36, 70), pole=(-112, 58, 58), sway=6, twigs=(3, -14), feet=((-28, 0), (22, 0), (-24, 0), (28, 0)), spread=1.16, dust=0.2, after=lambda p, q: _smear(p, (CX + 6, FL - 18), 84, 16, 168, 30, 14)),
-        B("sweep", 2, x=0, hip=HIP - 13, lean=20, near=(47, 30), broom=(24, 46, 52), far=(-35, 72), pole=(-110, 58, 58), sway=7, twigs=(2, -8), feet=((-28, 0), (22, 0), (-24, 0), (28, 0)), spread=1.14, dust=0.6, after=lambda p, q: _smear(p, (CX + 6, FL - 18), 84, 16, 90, 30, 7)),
+        B("sweep", 0, x=1, hip=HIP - 13, lean=4, near=(16, 30), broom=(82, 34, 48), far=(-34, 80), pole=(-96, 58, 60), sway=2, twigs=(3, 24), feet=((-24, 0), (20, 0), (-20, 0), (26, 0)), spread=1.1, after=_swept((CX - 4, FL - 16), 74, 13, 176, 80, 10)),
+        B("sweep", 1, x=0, hip=HIP - 14, lean=22, near=(46, 28), broom=(26, 46, 52), far=(-36, 70), pole=(-112, 58, 58), sway=6, twigs=(3, -14), feet=((-28, 0), (22, 0), (-24, 0), (28, 0)), spread=1.16, dust=0.2, after=_swept((CX + 6, FL - 18), 84, 16, 168, 30, 14)),
+        B("sweep", 2, x=0, hip=HIP - 13, lean=20, near=(47, 30), broom=(24, 46, 52), far=(-35, 72), pole=(-110, 58, 58), sway=7, twigs=(2, -8), feet=((-28, 0), (22, 0), (-24, 0), (28, 0)), spread=1.14, dust=0.6, after=_swept((CX + 6, FL - 18), 84, 16, 90, 30, 7)),
         B("sweep", 3, hip=HIP - 6, lean=9, near=(40, 46), broom=(50, 54, 42), far=(-33, 76), pole=(-96, 60, 60), sway=3)]
     # both hands on the broom, straight up over its head
     st = ("pole",)
@@ -531,7 +647,7 @@ def _phase(ph):
         B("beat_windup", 1, hip=HIP + 2, lean=-7, near=(30, 116), far=(20, 100), broom=(-74, 46, 30), pole=None, stow=st, bend=(-1, 1), hem=19),
         B("beat_windup", 2, hip=HIP + 5, lean=-12, near=(10, 125), far=(0, 115), broom=(-114, 44, 26), pole=None, stow=st, bend=(-1, 1), hem=22, feet=((-13, 0), (11, 0), (-9, 0), (15, 0)), twigs=(2, -8), face=2)]
     out["beat"] = [
-        B("beat", 0, x=2, hip=HIP - 8, lean=16, near=(48, 66), far=(38, 78), broom=(28, 44, 30), pole=None, stow=st, bend=(-1, -1), sway=-5, twigs=(3, -16), after=lambda p, q: _smear(p, (CX + 14, FL - 74), 72, 92, -92, 10, 15)),
+        B("beat", 0, x=2, hip=HIP - 8, lean=16, near=(48, 66), far=(38, 78), broom=(28, 44, 30), pole=None, stow=st, bend=(-1, -1), sway=-5, twigs=(3, -16), after=_swept((CX + 14, FL - 74), 72, 92, -92, 10, 15)),
         B("beat", 1, x=2, hip=HIP - 13, lean=26, near=(46, 34), far=(35, 45), broom=(46, 44, 30), pole=None, stow=st, bend=(-1, -1), sway=-3, twigs=(6, -10), feet=((-26, 0), (18, 0), (-22, 0), (24, 0)), dust=0.3, spread=1.1),
         B("beat", 2, x=2, hip=HIP - 11, lean=22, near=(45, 35), far=(34, 46), broom=(46, 44, 30), pole=None, stow=st, bend=(-1, -1), twigs=(4, -6), feet=((-26, 0), (18, 0), (-22, 0), (24, 0)), dust=0.8, spread=1.08)]
     # the pole comes over: the cone hangs out in front of it, high, its mouth dark
@@ -553,8 +669,8 @@ def _phase(ph):
         B("cover_windup", 2, hip=HIP + 4, lean=-4, far=c2[0], near=c2[1], broom=None, pole=None, stow=both, back=_held_up(0, *c2, 40, 2, 12), bend=(1, -1), hem=20, face=1, feet=((-13, 0), (11, 0), (-9, 0), (15, 0)))]
     out["cover"] = [
         B("cover", 0, hip=HIP + 5, lean=0, far=(-58, 148), near=(62, 150), broom=None, pole=None, stow=both, bend=(1, -1), hem=22, back=_held_up(0, (-58, 158), (62, 160), 122, 1, 3), grip=(False, False)),
-        B("cover", 1, hip=HIP - 4, lean=8, far=(-60, 86), near=(66, 84), broom=None, pole=None, stow=both, bend=(1, -1), grip=(False, False), sway=-2, after=lambda p, q: _hood_cloth(p, q, 40, 0)),
-        B("cover", 2, hip=HIP - 10, lean=12, far=(-40, 44), near=(46, 40), broom=None, pole=None, stow=both, bend=(1, -1), grip=(False, False), spread=1.1, dust=0.4, after=lambda p, q: _hood_cloth(p, q, 48, 1))]
+        B("cover", 1, hip=HIP - 4, lean=8, far=(-60, 86), near=(66, 84), broom=None, pole=None, stow=both, bend=(1, -1), grip=(False, False), sway=-2, after=_hooded(40, 0)),
+        B("cover", 2, hip=HIP - 10, lean=12, far=(-40, 44), near=(46, 40), broom=None, pole=None, stow=both, bend=(1, -1), grip=(False, False), spread=1.1, dust=0.4, after=_hooded(48, 1))]
     out["tangled"] = [B("tangled", f, x=sw(f, 4, 1.0), hip=HIP - 12, lean=8 + sw(f, 4, 4.0), far=(-36, 62 + 5 * sw(f, 4)), near=(42, 66 - 5 * sw(f, 4)), broom=None, pole=None, open_=1.0, hot=1.0, bend=(1, -1), grip=(False, False),
                         feet=((-22, 0), (18, 0), (-18, 0), (24, 0)), after=_over(0, 58 + (f % 2), 60, f, 2 * sw(f, 4)), shut=f % 2 == 1, face=sw(f, 4)) for f in range(4)]
     out["hurt"] = [B("hurt", 0, x=-3, hip=HIP - 3, lean=-13, near=(34, 84), far=(-24, 92), broom=(56, 54, 38), pole=(-72, 58, 60), sway=7, feet=((-14, 0), (15, 5), (-10, 0), (20, 7)), shut=True, jangle=2.0),
@@ -575,8 +691,8 @@ def _phase(ph):
             B("turnout_windup", 1, hip=HIP + 2, lean=-3, far=(27, 92), near=(30, 112), pole=(-90, 50, 56), broom=None, stow=sb, bend=(1, -1), hem=18),
             B("turnout_windup", 2, hip=HIP + 5, lean=-6, far=(30, 106), near=(32, 126), pole=(-90, 44, 60), broom=None, stow=sb, bend=(1, -1), hem=21, face=1, feet=((-13, 0), (11, 0), (-9, 0), (15, 0)))]
         out["turnout"] = [
-            B("turnout", 0, hip=HIP - 5, lean=6, far=(29, 55), near=(33, 74), pole=(-90, 72, 52), broom=None, stow=sb, bend=(1, -1), dust=0.2, jangle=2.4, after=lambda p, q: _knock(p, 125, 0)),
-            B("turnout", 1, hip=HIP - 4, lean=5, far=(29, 57), near=(33, 76), pole=(-90, 72, 54), broom=None, stow=sb, bend=(1, -1), dust=0.6, jangle=-2.4, after=lambda p, q: _knock(p, 125, 1)),
+            B("turnout", 0, hip=HIP - 5, lean=6, far=(29, 55), near=(33, 74), pole=(-90, 72, 52), broom=None, stow=sb, bend=(1, -1), dust=0.2, jangle=2.4, after=_rapped(125, 0)),
+            B("turnout", 1, hip=HIP - 4, lean=5, far=(29, 57), near=(33, 76), pole=(-90, 72, 54), broom=None, stow=sb, bend=(1, -1), dust=0.6, jangle=-2.4, after=_rapped(125, 1)),
             B("turnout", 2, hip=HIP - 2, lean=2, far=(28, 62), near=(32, 80), pole=(-90, 68, 56), broom=None, stow=sb, bend=(1, -1), jangle=1.2)]
     if p3:
         # folded together over its broom: under half its height
@@ -589,7 +705,7 @@ def _phase(ph):
             a = 2 * math.pi * f / 4
             s, c = K.sin(a + 0.6), K.cos(a + 0.6)
             clean.append(B("clean", f, x=-30, hip=17 + abs(s), lean=74 + 2 * s, near=(60, 15 + s), far=(50, 18 + s), broom=(10, 40, 26), pole=None, bend=(1, -1), twigs=(4, -10),
-                           feet=((-26 * c, max(0.0, s) * 6), (26 * c, max(0.0, -s) * 6), (26 * c - 4, max(0.0, -s) * 6), (-26 * c + 4, max(0.0, s) * 6)), after=lambda p, q, f=f: _bow_wave(p, f)))
+                           feet=((-26 * c, max(0.0, s) * 6), (26 * c, max(0.0, -s) * 6), (26 * c - 4, max(0.0, -s) * 6), (-26 * c + 4, max(0.0, s) * 6)), after=_driven(f)))
         out["clean"] = clean
     return out
 
@@ -597,7 +713,7 @@ def _phase(ph):
 def _hood_cloth(p, q, w, k):
     """The great sheet landing on its own head."""
     c = q((0, -CROWN - 3))[0]
-    n = q((0, -SHOULDER + (16 if k else 2)))[0]
+    n = q((0, -SHOULDER + 2 + 14 * k))[0]
     _big_cloth(p, [(c[0] - w, n[1] + 10 + 8 * k), (c[0] - w * 0.7, n[1] - 8), (c[0] - 17, c[1] + 7), (c[0] - 6, c[1] - 1), (c[0] + 5, c[1] - 2), (c[0] + 17, c[1] + 7), (c[0] + w * 0.72, n[1] - 8), (c[0] + w, n[1] + 10 + 8 * k),
                    (c[0] + w * 0.66, n[1] + 5 + 10 * k), (c[0] + w * 0.36, n[1] + 12 + 8 * k), (c[0], n[1] + 5 + 9 * k), (c[0] - w * 0.36, n[1] + 12 + 8 * k), (c[0] - w * 0.66, n[1] + 5 + 10 * k)], WIDE[::2], base=0.60, side=0.16, top=0.12)
 
@@ -630,19 +746,21 @@ def caretaker_frames():
     out = []
     for ph in (1, 2, 3):
         got = _phase(ph)
-        out += [(n if ph == 1 else f"{n}_{ph}", got[n]) for n in ROWS if n in got]
-    C = caretaker
+        out += [(n if ph == 1 else f"{n}_{ph}", _row(n, ph, got)) for n in MOVES if n in got]
+    C = Key
     # at rest: a clothes-horse somebody left standing under a sheet, tools leant against it
-    out.append(("rest", [C(1, "rest", f, hip=HIP - 9, lean=0, near=(20, 54), far=(-22, 56), broom=(84, 50, 60), pole=(-96, 74, 54), hem=5 + (0, 0, 1, 0)[f], spread=1.06, shut=True, jangle=0.2, feet=((-12, 0), (10, 0), (-9, 0), (14, 0)), face=-1) for f in range(4)]))
-    out.append(("roar", [C(1, "roar", 0, hip=HIP - 9, lean=8, near=(28, 50), far=(-28, 54), broom=(80, 48, 50), pole=(-94, 70, 52), hem=6, spread=1.1, shut=True, dust=0.6),
-                         C(1, "roar", 1, hip=HIP - 2, lean=2, near=(36, 74), far=(-38, 82), broom=(74, 56, 40), pole=(-92, 62, 60), hem=13, jangle=2, dust=0.4),
-                         C(1, "roar", 2, hip=HIP + 5, lean=-6, near=(54, 104), far=(-54, 108), broom=(-64, 48, 40), pole=(-104, 42, 60), hem=22, sway=3, jangle=-2, bend=(1, -1)),
-                         C(1, "roar", 3, hip=HIP + 6, lean=-7, near=(56, 108), far=(-56, 112), broom=(-62, 48, 40), pole=(-106, 40, 60), hem=23, sway=-2, jangle=2.4, bend=(1, -1), twigs=(3, 0))]))
+    out.append(("rest", [caretaker(1, "rest", f, hip=HIP - 9, lean=0, near=(20, 54), far=(-22, 56), broom=(84, 50, 60), pole=(-96, 74, 54), hem=5 + (0, 0, 1, 0)[f], spread=1.06, shut=True, jangle=0.2, feet=((-12, 0), (10, 0), (-9, 0), (14, 0)), face=-1) for f in range(4)]))
+    out.append(("roar", tween([C(1, "roar", 0, hip=HIP - 9, lean=8, near=(28, 50), far=(-28, 54), broom=(80, 48, 50), pole=(-94, 70, 52), hem=6, spread=1.1, shut=True, dust=0.6),
+                               C(1, "roar", 1, hip=HIP - 2, lean=2, near=(36, 74), far=(-38, 82), broom=(74, 56, 40), pole=(-92, 62, 60), hem=13, jangle=2, dust=0.4),
+                               C(1, "roar", 2, hip=HIP + 2, lean=-2, near=(32, 92), far=(-48, 98), broom=(2, 42, 42), pole=(-98, 52, 60), hem=17, sway=2, dust=0.2, bend=(1, -1)),
+                               C(1, "roar", 2, hip=HIP + 7, lean=-9, near=(56, 108), far=(-56, 112), broom=(-66, 48, 40), pole=(-106, 42, 60), hem=23, sway=3, jangle=-2.4, bend=(1, -1)),
+                               C(1, "roar", 3, hip=HIP + 5, lean=-6, near=(54, 104), far=(-54, 108), broom=(-62, 48, 40), pole=(-104, 40, 60), hem=22, sway=-2, jangle=2.4, bend=(1, -1), twigs=(3, 0))], (0, 0.35, 0.55, 0.8, 1), 9, (SOFT, PULL, FAST, SOFT))))
     # the sheet comes off for good: it takes hold of it behind its own neck, and pulls
-    out.append(("unveil", [C(2, "unveil", 0, hip=HIP - 8, lean=14, near=(18, 108), far=(-18, 104), broom=None, pole=None, stow=("pole", "broom"), bend=(1, -1), shut=True, face=2),
-                           C(2, "unveil", 1, hip=HIP + 1, lean=-6, near=(20, 132), far=(-26, 130), broom=None, pole=None, stow=("pole", "broom"), bend=(1, -1), hem=44, open_=0.8, feet=STAND, sway=-6),
-                           C(3, "unveil", 2, tag="unveil_", hip=HIP + 5, lean=-8, near=(34, 130), far=(-40, 134), broom=None, pole=None, stow=("pole",), bend=(1, -1), hot=1.2, back=lambda p, q: _thrown(p, 0)),
-                           C(3, "unveil", 3, tag="unveil_", hip=HIP + 6, lean=-4, near=(58, 104), far=(-58, 108), broom=(-60, 48, 40), pole=(-106, 40, 60), hot=1.2, back=lambda p, q: _thrown(p, 1), jangle=2.4)]))
+    out.append(("unveil", tween([C(2, "unveil", 0, hip=HIP - 8, lean=14, near=(18, 108), far=(-18, 104), broom=None, pole=None, stow=("pole", "broom"), bend=(1, -1), shut=True, face=2),
+                                 C(2, "unveil", 1, hip=HIP - 10, lean=17, near=(15, 110), far=(-16, 106), broom=None, pole=None, stow=("pole", "broom"), bend=(1, -1), shut=True, face=2, sway=2),
+                                 C(2, "unveil", 2, hip=HIP + 1, lean=-6, near=(20, 132), far=(-26, 130), broom=None, pole=None, stow=("pole", "broom"), bend=(1, -1), hem=44, open_=0.8, feet=STAND, sway=-6),
+                                 C(3, "unveil", 3, tag="unveil_", hip=HIP + 5, lean=-8, near=(34, 130), far=(-40, 134), broom=None, pole=None, stow=("pole",), bend=(1, -1), hot=1.2, back=_flung(0)),
+                                 C(3, "unveil", 4, tag="unveil_", hip=HIP + 6, lean=-4, near=(58, 104), far=(-58, 108), broom=(-60, 48, 40), pole=(-106, 40, 60), hot=1.2, back=_flung(1), jangle=2.4)], (0, 0.25, 0.5, 0.62, 1), 9, (SOFT, PULL, EVEN, SOFT))))
     out.append(("death", _death()))
     for k in [k for k in POINTS if k.startswith(("light_death", "light_unveil"))]:
         del POINTS[k]
@@ -651,23 +769,24 @@ def caretaker_frames():
 
 def _thrown(p, k):
     """The sheet flying off behind it."""
-    if k == 0:
-        pts = [(52, 34), (34, 16), (18, 22), (8, 44), (4, 74), (14, 66), (20, 84), (32, 68), (44, 78), (54, 56), (62, 46)]
-    else:
-        pts = [(40, 122), (24, 114), (10, 124), (3, 146), (4, 162), (12, 156), (20, 170), (30, 160), (42, 170), (50, 150), (50, 134)]
+    up = [(52, 34), (34, 16), (18, 22), (8, 44), (4, 74), (14, 66), (20, 84), (32, 68), (44, 78), (54, 56), (62, 46)]
+    down = [(40, 122), (24, 114), (10, 124), (3, 146), (4, 162), (12, 156), (20, 170), (30, 160), (42, 170), (50, 150), (50, 134)]
+    pts = [(u[0] + (d[0] - u[0]) * k, u[1] + (d[1] - u[1]) * k) for u, d in zip(up, down)]
     _big_cloth(p, pts, WIDE[::2], base=0.54, side=0.18, top=0.12)
 
 
 def _death():
-    C = caretaker
-    out = [C(3, "death", 0, x=-2, hip=HIP + 2, lean=-14, near=(46, 112), far=(-44, 118), broom=(-40, 48, 40), pole=(-120, 40, 58), feet=((-14, 0), (16, 8), (-10, 0), (21, 10)), jangle=2.4, dust=0.2),
+    C = Key
+    down = [C(3, "death", 0, x=-2, hip=HIP + 2, lean=-14, near=(46, 112), far=(-44, 118), broom=(-40, 48, 40), pole=(-120, 40, 58), feet=((-14, 0), (16, 8), (-10, 0), (21, 10)), jangle=2.4, dust=0.2),
            C(3, "death", 1, hip=HIP - 8, lean=10, near=(44, 60), far=(-42, 66), broom=(66, 50, 40), pole=(-70, 60, 58), feet=((-24, 0), (20, 0), (-20, 0), (26, 0)), hot=0.6),
            # it goes down on its knees and takes the light out of its ribs
            C(3, "death", 2, hip=26, lean=18, near=(22, 52), far=(10, 50), broom=None, pole=None, bend=(-1, -1), feet=((-34, 0), (28, 0), (-30, 0), (34, 0)), hot=0.6, dust=0.4)]
+    out = tween(down, (0, 0.45, 1), 7, (SOFT, SOFT))
+    n = 7                                                          # frames of the falling heap
     # folded, lath on lath, and beside it the light it put down first
-    for k in range(5):
+    for k in range(n):
         p = E(W, H)
-        t = (0.0, 0.45, 0.8, 1.0, 1.0)[k]
+        t = (0.0, 0.14, 0.36, 0.64, 0.9, 1.0, 1.0)[k]
         laths = ((-30, 62, -34, 58, 0), (32, 58, 40, 56, 0), (-12, 78, 12, 64, 1), (16, 84, -20, 60, 1), (2, 58, 0, 66, 0), (-22, 96, 28, 50, 1), (26, 102, -36, 46, 1))
         for i, (u, h, d, l, near) in enumerate(laths):
             hh = h * (1 - t) ** 1.4 + (4.5 + (i // 2) * 5.6) * min(1.0, t * 1.2)
@@ -689,8 +808,8 @@ def _death():
         if t < 1:
             p.puffs(CX, FL, 0.3 + 0.7 * t, k, 12, 30)
         lx, ly = CX + 40 - 6 * (1 - t), FL - 11.4 - 30 * (1 - t) ** 1.6
-        night_light(p, (lx, ly), 8.0, 1.2 if k in (0, 4) else 0.6, k)
-        out.append(p.done(True, f"death.{k + 3}"))
+        night_light(p, (lx, ly), 8.0, 1.2 if k in (0, n - 1) else 0.6, k)
+        out.append(p.done(True, f"death.{k + 7}"))
     return out
 
 

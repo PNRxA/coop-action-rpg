@@ -6126,7 +6126,7 @@
     192,
     176
    ],
-   "columns": 8,
+   "columns": 16,
    "anchor": [
     96,
     175
@@ -6136,351 +6136,351 @@
     "idle": {
      "row": 0,
      "col": 0,
-     "frames": 4,
-     "fps": 5,
+     "frames": 6,
+     "fps": 6,
      "loop": true
     },
     "walk": {
      "row": 0,
-     "col": 4,
-     "frames": 6,
-     "fps": 8,
+     "col": 6,
+     "frames": 8,
+     "fps": 11,
      "loop": true
     },
     "sweep_windup": {
-     "row": 1,
-     "col": 2,
-     "frames": 3,
-     "fps": 5,
+     "row": 0,
+     "col": 14,
+     "frames": 7,
+     "fps": 12,
      "loop": false
     },
     "sweep": {
      "row": 1,
      "col": 5,
-     "frames": 4,
-     "fps": 12,
+     "frames": 6,
+     "fps": 14,
      "loop": false
     },
     "beat_windup": {
-     "row": 2,
-     "col": 1,
-     "frames": 3,
-     "fps": 5,
+     "row": 1,
+     "col": 11,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     },
     "beat": {
      "row": 2,
-     "col": 4,
-     "frames": 3,
-     "fps": 12,
+     "col": 2,
+     "frames": 6,
+     "fps": 13,
      "loop": false
     },
     "cap_windup": {
      "row": 2,
-     "col": 7,
-     "frames": 3,
-     "fps": 5,
+     "col": 8,
+     "frames": 7,
+     "fps": 8,
      "loop": false
     },
     "cap": {
-     "row": 3,
-     "col": 2,
-     "frames": 3,
+     "row": 2,
+     "col": 15,
+     "frames": 5,
      "fps": 10,
      "loop": false
     },
     "cover_windup": {
      "row": 3,
-     "col": 5,
-     "frames": 3,
-     "fps": 4,
+     "col": 4,
+     "frames": 8,
+     "fps": 6,
      "loop": false
     },
     "cover": {
-     "row": 4,
-     "col": 0,
-     "frames": 3,
-     "fps": 10,
+     "row": 3,
+     "col": 12,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     },
     "tangled": {
      "row": 4,
      "col": 3,
-     "frames": 4,
-     "fps": 5,
+     "frames": 6,
+     "fps": 6,
      "loop": true
     },
     "hurt": {
      "row": 4,
-     "col": 7,
-     "frames": 2,
-     "fps": 6,
+     "col": 9,
+     "frames": 3,
+     "fps": 9,
      "loop": false
     },
     "idle_2": {
-     "row": 5,
-     "col": 1,
-     "frames": 4,
-     "fps": 5,
+     "row": 4,
+     "col": 12,
+     "frames": 6,
+     "fps": 6,
      "loop": true
     },
     "walk_2": {
      "row": 5,
-     "col": 5,
-     "frames": 6,
-     "fps": 8,
+     "col": 2,
+     "frames": 8,
+     "fps": 11,
      "loop": true
     },
     "sweep_windup_2": {
-     "row": 6,
-     "col": 3,
-     "frames": 3,
-     "fps": 5,
+     "row": 5,
+     "col": 10,
+     "frames": 7,
+     "fps": 12,
      "loop": false
     },
     "sweep_2": {
      "row": 6,
-     "col": 6,
-     "frames": 4,
-     "fps": 12,
+     "col": 1,
+     "frames": 6,
+     "fps": 14,
      "loop": false
     },
     "beat_windup_2": {
-     "row": 7,
-     "col": 2,
-     "frames": 3,
-     "fps": 5,
+     "row": 6,
+     "col": 7,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     },
     "beat_2": {
-     "row": 7,
-     "col": 5,
-     "frames": 3,
-     "fps": 12,
+     "row": 6,
+     "col": 14,
+     "frames": 6,
+     "fps": 13,
      "loop": false
     },
     "cap_windup_2": {
-     "row": 8,
-     "col": 0,
-     "frames": 3,
-     "fps": 5,
+     "row": 7,
+     "col": 4,
+     "frames": 7,
+     "fps": 8,
      "loop": false
     },
     "cap_2": {
-     "row": 8,
-     "col": 3,
-     "frames": 3,
+     "row": 7,
+     "col": 11,
+     "frames": 5,
      "fps": 10,
      "loop": false
     },
     "cover_windup_2": {
      "row": 8,
-     "col": 6,
-     "frames": 3,
-     "fps": 4,
-     "loop": false
-    },
-    "cover_2": {
-     "row": 9,
-     "col": 1,
-     "frames": 3,
-     "fps": 10,
-     "loop": false
-    },
-    "tangled_2": {
-     "row": 9,
-     "col": 4,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "hurt_2": {
-     "row": 10,
      "col": 0,
-     "frames": 2,
+     "frames": 8,
      "fps": 6,
      "loop": false
     },
-    "shake_windup_2": {
-     "row": 10,
-     "col": 2,
+    "cover_2": {
+     "row": 8,
+     "col": 8,
+     "frames": 7,
+     "fps": 9,
+     "loop": false
+    },
+    "tangled_2": {
+     "row": 8,
+     "col": 15,
+     "frames": 6,
+     "fps": 6,
+     "loop": true
+    },
+    "hurt_2": {
+     "row": 9,
+     "col": 5,
      "frames": 3,
-     "fps": 5,
+     "fps": 9,
+     "loop": false
+    },
+    "shake_windup_2": {
+     "row": 9,
+     "col": 8,
+     "frames": 5,
+     "fps": 11,
      "loop": false
     },
     "shake_2": {
-     "row": 10,
-     "col": 5,
-     "frames": 3,
-     "fps": 10,
+     "row": 9,
+     "col": 13,
+     "frames": 5,
+     "fps": 11,
      "loop": false
     },
     "turnout_windup_2": {
-     "row": 11,
-     "col": 0,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
-    },
-    "turnout_2": {
-     "row": 11,
-     "col": 3,
-     "frames": 3,
-     "fps": 10,
-     "loop": false
-    },
-    "idle_3": {
-     "row": 11,
-     "col": 6,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "walk_3": {
-     "row": 12,
+     "row": 10,
      "col": 2,
      "frames": 6,
      "fps": 8,
+     "loop": false
+    },
+    "turnout_2": {
+     "row": 10,
+     "col": 8,
+     "frames": 5,
+     "fps": 9,
+     "loop": false
+    },
+    "idle_3": {
+     "row": 10,
+     "col": 13,
+     "frames": 6,
+     "fps": 6,
+     "loop": true
+    },
+    "walk_3": {
+     "row": 11,
+     "col": 3,
+     "frames": 8,
+     "fps": 11,
      "loop": true
     },
     "sweep_windup_3": {
-     "row": 13,
-     "col": 0,
-     "frames": 3,
-     "fps": 5,
+     "row": 11,
+     "col": 11,
+     "frames": 7,
+     "fps": 12,
      "loop": false
     },
     "sweep_3": {
-     "row": 13,
-     "col": 3,
-     "frames": 4,
-     "fps": 12,
+     "row": 12,
+     "col": 2,
+     "frames": 6,
+     "fps": 14,
      "loop": false
     },
     "beat_windup_3": {
-     "row": 13,
-     "col": 7,
-     "frames": 3,
-     "fps": 5,
+     "row": 12,
+     "col": 8,
+     "frames": 7,
+     "fps": 9,
      "loop": false
     },
     "beat_3": {
-     "row": 14,
-     "col": 2,
-     "frames": 3,
-     "fps": 12,
+     "row": 12,
+     "col": 15,
+     "frames": 6,
+     "fps": 13,
      "loop": false
     },
     "cap_windup_3": {
-     "row": 14,
+     "row": 13,
      "col": 5,
-     "frames": 3,
-     "fps": 5,
+     "frames": 7,
+     "fps": 8,
      "loop": false
     },
     "cap_3": {
-     "row": 15,
-     "col": 0,
-     "frames": 3,
+     "row": 13,
+     "col": 12,
+     "frames": 5,
      "fps": 10,
      "loop": false
     },
     "cover_windup_3": {
-     "row": 15,
-     "col": 3,
-     "frames": 3,
-     "fps": 4,
-     "loop": false
-    },
-    "cover_3": {
-     "row": 15,
-     "col": 6,
-     "frames": 3,
-     "fps": 10,
-     "loop": false
-    },
-    "tangled_3": {
-     "row": 16,
+     "row": 14,
      "col": 1,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "hurt_3": {
-     "row": 16,
-     "col": 5,
-     "frames": 2,
+     "frames": 8,
      "fps": 6,
      "loop": false
     },
-    "shake_windup_3": {
-     "row": 16,
-     "col": 7,
+    "cover_3": {
+     "row": 14,
+     "col": 9,
+     "frames": 7,
+     "fps": 9,
+     "loop": false
+    },
+    "tangled_3": {
+     "row": 15,
+     "col": 0,
+     "frames": 6,
+     "fps": 6,
+     "loop": true
+    },
+    "hurt_3": {
+     "row": 15,
+     "col": 6,
      "frames": 3,
-     "fps": 5,
+     "fps": 9,
+     "loop": false
+    },
+    "shake_windup_3": {
+     "row": 15,
+     "col": 9,
+     "frames": 5,
+     "fps": 11,
      "loop": false
     },
     "shake_3": {
-     "row": 17,
-     "col": 2,
-     "frames": 3,
-     "fps": 10,
+     "row": 15,
+     "col": 14,
+     "frames": 5,
+     "fps": 11,
      "loop": false
     },
     "turnout_windup_3": {
-     "row": 17,
-     "col": 5,
-     "frames": 3,
-     "fps": 5,
+     "row": 16,
+     "col": 3,
+     "frames": 6,
+     "fps": 8,
      "loop": false
     },
     "turnout_3": {
-     "row": 18,
-     "col": 0,
-     "frames": 3,
-     "fps": 10,
+     "row": 16,
+     "col": 9,
+     "frames": 5,
+     "fps": 9,
      "loop": false
     },
     "clean_windup_3": {
-     "row": 18,
-     "col": 3,
-     "frames": 3,
-     "fps": 5,
+     "row": 16,
+     "col": 14,
+     "frames": 5,
+     "fps": 10,
      "loop": false
     },
     "clean_3": {
-     "row": 18,
-     "col": 6,
-     "frames": 4,
-     "fps": 14,
+     "row": 17,
+     "col": 3,
+     "frames": 6,
+     "fps": 18,
      "loop": true
     },
     "rest": {
-     "row": 19,
-     "col": 2,
+     "row": 17,
+     "col": 9,
      "frames": 4,
      "fps": 2,
      "loop": true
     },
     "roar": {
-     "row": 19,
-     "col": 6,
-     "frames": 4,
-     "fps": 4,
-     "loop": false
-    },
-    "unveil": {
-     "row": 20,
-     "col": 2,
-     "frames": 4,
+     "row": 17,
+     "col": 13,
+     "frames": 9,
      "fps": 5,
      "loop": false
     },
-    "death": {
-     "row": 20,
+    "unveil": {
+     "row": 18,
      "col": 6,
-     "frames": 8,
+     "frames": 9,
      "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 18,
+     "col": 15,
+     "frames": 14,
+     "fps": 9,
      "loop": false
     }
    },
@@ -6499,109 +6499,117 @@
       96,
       175
      ],
+     "cone_cap": [
+      176,
+      137
+     ],
+     "cone_cap_2": [
+      176,
+      137
+     ],
+     "cone_cap_3": [
+      176,
+      137
+     ],
      "cone_cap_windup": [
       133,
       69
-     ],
-     "cone_cap": [
-      171,
-      142
-     ],
-     "light_tangled": [
-      98,
-      107
      ],
      "cone_cap_windup_2": [
       133,
       69
      ],
-     "cone_cap_2": [
-      171,
-      142
+     "cone_cap_windup_3": [
+      133,
+      69
      ],
-     "light_tangled_2": [
-      98,
-      107
-     ],
-     "light_idle_3": [
-      98,
-      93
-     ],
-     "light_walk_3": [
-      99,
-      90
-     ],
-     "light_sweep_windup_3": [
-      89,
+     "light_beat_3": [
+      112,
       109
-     ],
-     "light_sweep_3": [
-      102,
-      101
      ],
      "light_beat_windup_3": [
       89,
       90
      ],
-     "light_beat_3": [
-      111,
+     "light_cap_3": [
+      108,
       108
      ],
      "light_cap_windup_3": [
       82,
       102
      ],
-     "cone_cap_windup_3": [
-      133,
-      69
-     ],
-     "light_cap_3": [
-      107,
-      105
-     ],
-     "cone_cap_3": [
-      171,
-      142
-     ],
-     "light_cover_windup_3": [
-      94,
-      91
-     ],
-     "light_cover_3": [
-      104,
-      105
-     ],
-     "light_tangled_3": [
+     "light_clean_3": [
       98,
-      107
-     ],
-     "light_hurt_3": [
-      91,
-      96
-     ],
-     "light_shake_windup_3": [
-      89,
-      101
-     ],
-     "light_shake_3": [
-      102,
-      100
-     ],
-     "light_turnout_windup_3": [
-      93,
-      90
-     ],
-     "light_turnout_3": [
-      98,
-      97
+      148
      ],
      "light_clean_windup_3": [
       101,
       146
      ],
-     "light_clean_3": [
+     "light_cover": [
+      102,
+      106
+     ],
+     "light_cover_2": [
+      102,
+      106
+     ],
+     "light_cover_3": [
       98,
-      147
+      92
+     ],
+     "light_cover_windup_3": [
+      94,
+      91
+     ],
+     "light_hurt_3": [
+      91,
+      96
+     ],
+     "light_idle_3": [
+      98,
+      92
+     ],
+     "light_shake_3": [
+      102,
+      100
+     ],
+     "light_shake_windup_3": [
+      89,
+      101
+     ],
+     "light_sweep_3": [
+      106,
+      110
+     ],
+     "light_sweep_windup_3": [
+      89,
+      109
+     ],
+     "light_tangled": [
+      99,
+      107
+     ],
+     "light_tangled_2": [
+      99,
+      107
+     ],
+     "light_tangled_3": [
+      99,
+      107
+     ],
+     "light_turnout_3": [
+      99,
+      99
+     ],
+     "light_turnout_windup_3": [
+      93,
+      90
+     ],
+     "light_walk_3": [
+      99,
+      90
      ]
     }
    },
