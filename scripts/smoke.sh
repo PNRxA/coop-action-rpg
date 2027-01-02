@@ -870,7 +870,7 @@ stage_bag-keys() {
   in_order "$L" "Show: Weapons, shows" "Show: Armour, shows" "Show: Weapons, shows" "Show: All, shows 300 of 300" \
     "[ui] Bag: highest level first" "[ui] Bag: lowest level first" "focus | Empty slot" "[ui] Dropped " "[loot] picked up " \
     "[ui] station opened: Stash" "Newest, newest first" "[ui] Stash: Took " "[ui] station closed: Stash"
-  name="$(grep -o "\[ui\] Dropped .*" "$L" | cut -d' ' -f3-)"
+  name="$(grep -o "\[ui\] Dropped .*" "$L" | cut -d' ' -f3- | sed 's/\. .*//')"
   grep -qF "[loot] picked up $name" "$L" || fail "$name did not come back into the bag"
   sed -n '/the wheel leaves the row in focus/,$p' "$L" | grep "\[input\] focus: " | grep -qv "focus: none" || fail "after the wheel nothing had the focus"
   # What was put there at the start, and what the character had.
