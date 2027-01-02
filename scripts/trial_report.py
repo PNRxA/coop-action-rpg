@@ -14,8 +14,8 @@ import statistics
 import sys
 from collections import defaultdict
 
-NAMES = {"l": "Gloam Crossing", "p": "Twinlock Vault", "k": "Tethered Hall"}
-PAR = {"l": 330.0, "p": 300.0, "k": 330.0}
+NAMES = {"l": "Gloam Crossing", "p": "Twinlock Vault", "k": "Tethered Hall", "b": "Borrowed Light"}
+PAR = {"l": 330.0, "p": 300.0, "k": 330.0, "b": 240.0}
 
 
 def rescore(kind, party, secs, falls, bonus):
@@ -49,7 +49,7 @@ def main(paths):
             rows[(kind, party, level, coord)].append(f)
     print("| Trial | Players | Level | Teamwork | Runs | Cleared | Clear time median (range) | Falls (mean) | Bonus (mean) | Ranks G/S/B | Score (mean) |")
     print("|---|---|---|---|---|---|---|---|---|---|---|")
-    order = {"l": 0, "p": 1, "k": 2}
+    order = {"l": 0, "p": 1, "k": 2, "b": 3}
     for key in sorted(rows, key=lambda k: (order.get(k[0], 9), k[1], k[2], k[3])):
         kind, party, level, coord = key
         runs = rows[key]

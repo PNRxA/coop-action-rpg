@@ -181,42 +181,71 @@ The rules are in `crates/sim/src/minis.rs` (where and when they stand) and `logi
 
 ## Measured
 
-`scripts/mini_measure.sh` (the human-like bot, competent, usual gear of the zone's level but 50 at most; seconds of the fight that was won, two runs
-each; *lost*: not beaten within 300 s, falls off the shelf and fresh starts included):
+`NEAR=1 RUNS=8 scripts/mini_measure.sh`: the human-like bot, competent, alone, in the usual gear of the zone's level but 50 at most, each piece with an
+affix of its own (`GEAR=mixed`), set down beside it. Eight runs each; seconds of the fights that were won: the median (shortest-longest). Not won: not within 300 s,
+falls and fresh starts included.
 
 | Level | Mini-boss | Alone, short blade | Alone, bow |
 | --- | --- | --- | --- |
-| 3 | Old Tollbar | 47, 94 | 51, 159 |
-| 5 | Mother Tangle | 40, 50 | 60, 82 |
-| 8 | The Cracked Bell | 78, 110 (1 fall) | 108 (1 fall), 102 (1 fall) |
-| 10 | Old Siphon | 72, 62 | 109, 106 |
-| 11 | The Eavesdropper | 53, 82 | 91, 92 |
-| 14 | Wickweaver | 40, 34 | 93, 92 |
-| 18 | Sevenfold | 84, 87 | 146, 132 |
-| 22 | The Twice-Heard | 66, 77 | 50, 62 |
-| 24 | Clutchstone | 76, 77 | 112, 113 |
-| 26 | The Snuffer | 86, 93 | 94, 88 |
-| 32 | Foreman Grist | 82, 84 | 74, 96 |
-| 34 | The Slagwife | 85, 89 | 74, 103 (1 fall) |
-| 36 | Wheeze | 74, 70 | 83, lost |
-| 38 | The Strongbox | 70, 61 | 80, 100 |
-| 38 | Old Gantry | 58, 97 | 69, 93 |
-| 44 | The Kite-Abbot | 48, 66 | 54, 88 |
-| 45 | The Weathercock | 64, 51 | 67, 92 |
-| 46 | Cantor Nine | 53, 58 | 58, 50 |
-| 47 | The Last Standard | 51, 90 | 78, 99 |
-| 48 | The Held Breath | 90, 108 | 74, 71 |
-| 49 | Saint Nobody | 77, 84 | 71, 67 |
-| 50 | The Salt Widow | 73, 76 | 102, 72 |
-| 50 | The Figurehead | 66, 77 | 63, 61 |
-| 50 | The Ferrymaster | 72 (1 fall), 51 (1 fall) | 45, 65 (1 fall) |
-| 50 | Sluicejaw | 110, 123, 85 (1 fall) | 68, 79 (2 falls), 62 (2 falls) |
-| 50 | Diver Nought | 84, 72 (1 fall) | 85, 90 |
-| 50 | The Stairwright | 88, 88 | 123, lost |
-| 50 | The Upstairs Neighbour | 47, 76 | 93, 98 |
-| 50 | The Assayer | 49, 54 (1 fall) | 70, 65 |
-| 50 | The Linewalker | 69, 83 | 80, 81 |
-| 50 | Deadweight | 62, 56 | 69, 77 (1 fall) |
+| 3 | Old Tollbar | 46 (41-88), 1 fall | 56 (45-92) |
+| 5 | Mother Tangle | 42 (37-55) | 66 (57-81) |
+| 8 | The Cracked Bell | 76 (64-91), 1 fall | 94 (86-122), 3 falls |
+| 10 | Old Siphon | 62 (53-71) | 93 (79-109) |
+| 11 | The Eavesdropper | 52 (37-71) | 74 (63-99) |
+| 14 | Wickweaver | 84 (60-97), 7 of 8 won | 170 (130-176), 3 of 8 won, 5 falls |
+| 18 | Sevenfold | 67 (50-84) | 117 (95-138), 7 of 8 won |
+| 22 | The Twice-Heard | 124 (71-201), 4 falls | 100 (64-169), 2 falls |
+| 24 | Clutchstone | 70 (60-82) | 102 (78-122), 7 of 8 won, 1 fall |
+| 26 | The Snuffer | 78 (62-89), 6 of 8 won, 4 falls | 94 (83-108) |
+| 32 | Foreman Grist | 72 (57-81) | 80 (57-99) |
+| 34 | The Slagwife | 51 (44-76) | 60 (57-66) |
+| 36 | Wheeze | 62 (40-77) | 95 (77-210), 3 of 8 won |
+| 38 | Old Gantry | 71 (50-76), 4 of 8 won, 2 falls | 116 (92-127), 7 of 8 won |
+| 38 | The Strongbox | 94 (74-118) | 122 (82-173) |
+| 44 | The Kite-Abbot | 48 (39-65) | 76 (64-99) |
+| 45 | The Weathercock | 100 (73-135), 1 fall | 90 (36-134), 7 of 8 won, 1 fall |
+| 46 | Cantor Nine | 71 (64-93) | 73 (61-101) |
+| 47 | The Last Standard | 72 (57-152) | 90 (76-122) |
+| 48 | The Held Breath | 70 (43-96) | 64 (45-86) |
+| 49 | Saint Nobody | 58 (40-78) | 54 (33-78) |
+| 50 | The Salt Widow | 55 (39-82) | 58 (36-79), 7 of 8 won, 1 fall |
+| 50 | Sluicejaw | 76 (64-125), 1 fall | 60 (34-83), 1 fall |
+| 50 | The Figurehead | 55 (36-80) | 49 (36-64) |
+| 50 | The Ferrymaster | 37 (29-52), 3 falls | 46 (24-74), 2 falls |
+| 50 | Diver Nought | 58 (43-84), 1 fall | 61 (44-82) |
+| 50 | The Stairwright | 68 (46-88) | 76 (55-93) |
+| 50 | The Upstairs Neighbour | 56 (40-75) | 66 (56-105) |
+| 50 | The Linewalker | 52 (38-74) | 54 (42-72) |
+| 50 | The Assayer | 36 (24-46) | 53 (31-71) |
+| 50 | Deadweight | 41 (37-61), 6 of 8 won | 52 (29-84) |
+| 50 | Old Bellpull | 54 (33-81) | 78 (42-112) |
+| 50 | The Good Chair | 88 (58-126) | 82 (47-109) |
+| 50 | The Lodger | 74 (48-100) | 113 (93-133), 2 of 8 won |
+| 50 | The Tallboy | 158 (108-196), 7 of 8 won, 12 falls | 160 (111-239), 4 of 8 won, 6 falls |
+| 50 | Half-Past | 82 (63-116) | 78 (46-107) |
+
+About a minute is meant. The median of all 36 is 67 s with the blade and 77 s with the bow (the old ones, two runs each, in gear with the same affix on all
+four pieces, lay between 34 and 123 s for the blade). Longer than a minute and a half with the blade: the Tallboy by far (and it kills the most), the Twice-Heard, the
+Weathercock, the Strongbox. The shortest are the Assayer, the
+Ferrymaster and Deadweight, each about forty seconds.
+
+**What would bring them to a minute and a quarter**, measured in a scratch copy, same gear and seeds, 8 runs each, *not* in the game (`hp` in `godot/data/enemies.json`):
+
+| Mini-boss | Health now | Blade, bow now (s) | Tried: blade, bow (s) | Proposed first |
+| --- | --- | --- | --- | --- |
+| The Tallboy | 1150 | 158 (7 of 8 won, 12 falls), 160 (4 of 8, 6 falls) | 600: 94 (4 falls), 102 (1 fall). 450: 71 (2 falls), 75 | **450** |
+| The Twice-Heard | 890 | 124 (4 falls), 100 (2 falls) | 600: 74 (2 falls), 66 | **600** |
+| The Strongbox | 1000 | 94, 122 | 750: 73, 90 | **750** |
+| The Weathercock | 950 | 100 (1 fall), 90 (7 of 8, 1 fall) | 750: 84, 80 | **750** |
+
+The balance and mini-boss tests pass with the proposed health.
+
+A fight not won was seldom a fight lost: the bot had backed off to where the mini-boss could not get at it, which warded itself and went back to
+sleep, whole (the bow at Wickweaver, Wheeze and the Lodger, two to eleven fresh starts a run), or it couldn't get up to it or kept turning back on the way (the
+blade at Old Gantry on his rail and at two of Deadweight's). That is the bot's footwork. Half-Past and Sluicejaw go by the
+wall clock and are measured in real time; at the CPU's pace Half-Past hangs all but still, and was never beaten.
+
+What follows was measured in the old gear (`GEAR=alike`), before the Eaves' five were there, and not again:
 
 Two players: Old Tollbar 39, Old Siphon 60, The Snuffer 108, Foreman Grist 62, Cantor Nine 44, The Salt Widow 58, Deadweight 40 s. Four: Old Tollbar 28, Foreman Grist 54, Cantor Nine 40, Deadweight 35 s.
 Eight with mixed weapons (one run each): Old Tollbar 34, Foreman Grist 136 s (6 falls); at Deadweight the bots fell off the narrow hall 71 times and

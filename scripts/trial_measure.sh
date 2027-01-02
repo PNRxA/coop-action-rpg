@@ -10,8 +10,11 @@
 #   COORD=0 PARTIES=2,4 scripts/trial_measure.sh      # parties that don't coordinate
 #
 # Env: GODOT, OUT (log dir, default a temp dir), JOBS (parallel runs, default 2), SKILL
-# (competent | good | novice), LIMIT (seconds a run may last, default 1200), SERVER (relay
-# binary). Solo runs use --fixed-fps 60 (as fast as the CPU allows); parties run in real time
+# (competent | good | novice), GEAR (default mixed: typical gear, each piece with an affix of
+# its own, by seed; GEAR=alike: all four with the same one, which the level decides: only to compare with tables
+# measured so; forged | best: a full set of the level's best forged tier), LIMIT (seconds a run may last, default 1200), SERVER (relay
+# binary). Solo runs use --fixed-fps 60 (as fast as the CPU allows; Borrowed Light's in real time, for its foes'
+# beat is the wall clock's); parties run in real time
 # against their own relay server. scripts/trial_report.py turns runs.tsv into tables.
 set -uo pipefail
 ROOT="${TRIALS_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
@@ -23,6 +26,8 @@ LEVELS="${LEVELS:-5,20,40}"
 RUNS="${RUNS:-5}"
 COORD="${COORD:-1}"
 SKILL="${SKILL:-competent}"
+GEAR="${GEAR:-mixed}"
+case "$GEAR" in mixed | alike | forged | best) ;; *) echo "unknown gear $GEAR" >&2; exit 2 ;; esac
 LIMIT="${LIMIT:-1200}"
 JOBS="${JOBS:-2}"
 OUT="${OUT:-$(mktemp -d "${TMPDIR:-/tmp}/trials.XXXXXX")}"
@@ -45,10 +50,14 @@ one() {
   local RUN
   RUN="trial-$K-$(printf '%x' $(( (SEED * 7919 + LV * 31 + N) % 65000 + 16 )))-$(printf '%x' "$LV")-0"
   local P=(--pilot="$SKILL" --pilot-level="$LV" --pilot-quit --pilot-limit="$LIMIT" --pilot-wait="$N")
+  [ "$GEAR" = alike ] || P+=(--pilot-gear="$GEAR")
   [ "$COORD" = 0 ] && P+=(--pilot-solo-minded)
   if [ "$N" = 1 ]; then
-    timeout $((LIMIT / 3 + 300)) "$GODOT" --headless --fixed-fps 60 --path godot --quit-after 400000 -- \
-      --solo --zone="$RUN" "${P[@]}" --pilot-seed="$SEED" --profile=m >"$D/c0.log" 2>&1
+    # (The quarterjacks of Borrowed Light strike on the wall clock's beat: at the CPU's pace they hardly ever would.)
+    local PACE=(--fixed-fps 60) MOST=$((LIMIT / 3 + 300))
+    [ "$K" = b ] && PACE=() MOST=$((LIMIT + 120))
+    timeout "$MOST" "$GODOT" --headless "${PACE[@]}" --path godot --quit-after 400000 -- \
+      --solo --zone="$RUN" "${P[@]}" --pilot-seed="$SEED" --seed="$SEED" --profile=m >"$D/c0.log" 2>&1
   else
     local PORT=$((PORT_BASE + SEED * 10 + N + LV))
     "$SERVER" --bind 127.0.0.1 --port "$PORT" --no-store >"$D/server.log" 2>&1 &
@@ -104,4 +113,4 @@ for N in "${NS[@]}"; do
   done
 done
 wait
-echo "runs: $OUT/runs.tsv"
+echo "runs: $OUT/runs.tsv (gear: $GEAR, pilot: $SKILL)"

@@ -160,4 +160,6 @@ other screens.
 elites; Anvilbacks and Slagworms count with their hittable uptime), hits survived from full
 HP, every boss solo, every forged tier against typical gear, the progression pace (Combat-level milestones and a weapon skill to 50) and the idle
 caps, and what every class does to a fight (`ranged_keeps_pace_with_melee`, see
-[RANGED.md](RANGED.md#balance)), with bounds in `crates/client/data/balance.json` `sim`.
+[RANGED.md](RANGED.md#balance)), with bounds in `crates/client/data/balance.json` `sim`. The typical
+character wears Uncommon gear whose four pieces each roll an affix of their own; every figure is the median over the same 201 rolls
+(`balance_model::ROLLS`), so that none hangs on a lucky one (`typical_figures_hang_on_no_lucky_roll`).

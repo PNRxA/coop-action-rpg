@@ -181,6 +181,32 @@ level 10 up may differ a little: 9 solo runs at level 20 before and after were a
 to tell more. Sweeps of zones with platforms do change (Glimmer Hall, 4 minutes, 4 seeds: 3 foes
 left instead of 7, but 2-3 downs instead of 1, as it now reaches the fights).
 
+### With gear of every kind (`GEAR=mixed`)
+
+Solo, 10 runs a row, today's rules and pilot, typical gear with an affix of its own on each piece. Borrowed Light in real time (its
+quarterjacks strike on the wall clock's beat), run limit 10 minutes there, 20 for the rest.
+
+| Trial | Players | Level | Teamwork | Runs | Cleared | Clear time median (range) | Falls (mean) | Bonus (mean) | Ranks G/S/B | Score (mean) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Gloam Crossing | 1 | 5 | yes | 10 | 10 | 6:19 (2:52-10:07) | 1.7 | 98 | 6/4/0 | 815 |
+| Gloam Crossing | 1 | 20 | yes | 10 | 6 | 5:50 (4:18-7:44) | 1.7 | 99 | 4/2/0 | 910 |
+| Gloam Crossing | 1 | 40 | yes | 10 | 9 | 3:33 (3:00-5:03) | 1.2 | 98 | 9/0/0 | 984 |
+| Twinlock Vault | 1 | 5 | yes | 10 | 10 | 4:55 (4:19-7:44) | 0.1 | 59 | 0/8/2 | 660 |
+| Twinlock Vault | 1 | 20 | yes | 10 | 10 | 6:08 (5:06-8:41) | 0.1 | 47 | 0/6/4 | 549 |
+| Twinlock Vault | 1 | 40 | yes | 10 | 10 | 4:47 (3:50-9:36) | 0.0 | 53 | 0/8/2 | 609 |
+| Tethered Hall | 1 | 5 | yes | 10 | 10 | 3:27 (2:27-4:56) | 1.7 | 91 | 5/5/0 | 826 |
+| Tethered Hall | 1 | 20 | yes | 10 | 10 | 4:47 (2:58-7:13) | 1.7 | 84 | 5/3/2 | 764 |
+| Tethered Hall | 1 | 40 | yes | 10 | 10 | 3:32 (2:29-4:56) | 0.9 | 88 | 5/5/0 | 850 |
+| Borrowed Light | 1 | 5 | yes | 10 | 10 | 1:20 (0:44-2:22) | 0.1 | 83 | 5/5/0 | 857 |
+| Borrowed Light | 1 | 20 | yes | 10 | 10 | 2:29 (1:02-9:08) | 0.0 | 78 | 4/5/1 | 792 |
+| Borrowed Light | 1 | 40 | yes | 10 | 6 | 4:02 (2:22-7:38) | 0.0 | 69 | 0/4/2 | 626 |
+
+Not cleared means stuck, not beaten: in the Crossing at level 20 the pilot stood still three times without a fall until the limit, twice (levels 20 and 40) at one spot past
+the middle among foes after ten falls or more; for Borrowed Light see below. Every trial takes the few minutes it is meant to.
+
+**All tables below** were measured with the same affix on all four pieces, which the level alone decided (`GEAR=alike`; at level 5, 20 and 40 another
+one each, so that their levels compare badly), and parties were not measured again.
+
 ### Before: the trials as they were (c34a630), pilot round 2
 
 | Trial | Players | Level | Teamwork | Runs | Cleared | Clear time median (range) | Falls (mean) | Bonus (mean) | Ranks G/S/B | Score (mean) |
@@ -295,7 +321,15 @@ re-measured.
 
 ### What this says (measured vs inferred)
 
-Measured:
+Measured with gear of every kind:
+- The **Gloam Crossing** takes a competent player alone about 6 minutes at levels 5 and 20 with 1 to 2 falls, Gold or Silver, and 3:30 at 40, all Gold.
+- The **Twinlock Vault** takes 5 to 6 minutes at every level without a fall; the bonus stays near 50, so it is Silver or Bronze and never Gold: the
+  one trial whose best rank this player doesn't reach.
+- The **Tethered Hall** is done in 3:30 to 4:50 by all 30 runs, half of them Gold.
+- **Borrowed Light** takes 1:20 at level 5 to 4:00 at 40. Four of ten at 40 never ended: the pilot falls into the pit under a lock, tries the same way up
+  again and again and doesn't find another (people climb out, `way_out` holds it to that). The same four in real time and at the CPU's pace.
+
+Measured before, in the old gear:
 - Alone, the **Gloam Crossing** takes a competent player 8-12 minutes at levels 5-20 with 3-4
   falls and ends Bronze or Silver; at level 40 about 5 minutes, mostly Gold (over-levelled). In
   the target range.

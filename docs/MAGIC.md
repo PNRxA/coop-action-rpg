@@ -225,34 +225,37 @@ Judged by the pilot (`logic/pilot/mage.rs`, `scripts/ranged_measure.sh` with `WE
 weapons have ([RANGED.md](RANGED.md#balance)): bosses at 85-100 % of the short blade's DPS on average over the three
 families, zones about as quick, the families within 12 % of each other.
 
-**Bosses** (15 minutes a run; the blade: means of 3 seeds; a focus: 2, from afar 1; Soughmother: 9 and 4; DPS = the boss's lost HP per second over
-every attempt):
+**Bosses** (typical gear with an affix of its own on each piece, `GEAR=mixed`; competent pilot, 15 minutes a run; means of 16 seeds for the blade, of 6
+(Colossus, Kilnwraith) or 10 for a focus; DPS = the boss's lost HP per second over every attempt):
 
-| Boss (level) | Melee | Wisplamp | Spindle | Censer | Magic / melee | From afar | A cast does (`cast_pct`) |
+| Boss (level) | Melee | Wisplamp | Spindle | Censer | Magic / melee | From afar (model) | A cast does (`cast_pct`) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Lantern Colossus (30) | 277 | 236 | 280 | 276 | 0.95 | 0.91 | 72 % |
-| Kilnwraith (42) | 163 | 143 | 156 | 164 | 0.95 | 0.90 | 98 % |
-| Soughmother (50) | 128 | 138 | 116 | 81 | 0.87 | 0.85 | 57 % |
-| Falselight (58) | 279 | 254 | 234 | 263 | 0.90 | 0.87 | 75 % |
-| Counterpoise (66) | 267 | 248 | 232 | 261 | 0.93 | 0.93 | 85 % |
-| Won (of 12) | 16 of 21 | 6 | 5 | 4 | | | |
+| Lantern Colossus (30) | 190 | 169 | 179 | 200 | 0.96 | 0.90 | 72 % |
+| Kilnwraith (42) | 194 | 190 | 207 | 233 | **1.08** | 1.03 | 98 % |
+| Soughmother (50) | 159 | 190 | 176 | 108 | 0.99 | 0.95 | 57 % |
+| Falselight (58) | 346 | 318 | 267 | 284 | **0.84** | 0.83 | 75 % |
+| Counterpoise (66) | 395 | 368 | 342 | 408 | 0.94 | 0.92 | 85 % |
+| Caretaker (74) | 338 | 374 | 342 | 412 | **1.11** | 1.08 | 85 % |
+| Won | 83 of 96 | 47 of 52 | 47 of 52 | 48 of 52 | | | |
 
-Families over the five bosses: 0.93, 0.92, 0.91 of melee. The censer is poor against the Soughmother: she flies, and
-coals burn on the ground.
+Families over the six bosses: 1.00, 0.96, 1.00 of melee. The censer is poor against the Soughmother: she flies, and
+coals burn on the ground. What misses the goal: Kilnwraith and Caretaker let a little too much through, the Falselight a hair too little. Each ratio
+is worth about +-0.1 (bootstrap, 90 %), the Caretaker's +-0.2. Nothing was changed for it.
 
-(Measured before bosses threw casters clear: since then the three win 18 of 45 instead of 11, with the same DPS, see
+(Bosses throw casters clear. Measured when that came, `GEAR=alike`: the three won 18 of 45 instead of 11, with the same DPS, see
 [RANGED.md](RANGED.md#balance), "Thrown clear".)
 
-**Zones** (5 minutes a run, foes come back after 20 s; means of 2-3 seeds; harm per second swings by +-30 % from run to run):
+**Zones** (`GEAR=mixed`, 5 minutes a run, foes come back after 20 s; means of 8 seeds; kills a minute / median seconds to kill / harm to a foe
+per second):
 
-| Zone (level) | | Melee | Wisplamp | Spindle | Censer |
+| Zone (level) | Melee | Wisplamp | Spindle | Censer | Magic / melee |
 | --- | --- | --- | --- | --- | --- |
-| Rootwound (5) | kills a minute | 2.9 | 4.0 | 5.4 | 4.7 |
-| | median seconds to kill | 10.5 | 9.2 | 7.5 | 14.1 |
-| | harm to a foe per second | 9 | 11 | 17 | 11 |
-| Glimmer Hall (26) | | 5.5 / 15.5 / 32 | 3.1 / 15.3 / 41 | 4.3 / 16.1 / 34 | 4.9 / 13.3 / 30 |
-| Chime Spires (46) | | 1.1 / 7.4 / 143 | 3.1 / 9.1 / 110 | 4.1 / 4.1 / 156 | 2.4 / 7.7 / 66 |
-| Slack Lines (62) | | 2.2 / 5.6 / 370 | 2.5 / 5.8 / 244 | 2.7 / 4.1 / 198 | 2.2 / 5.0 / 334 |
+| Rootwound (5) | 3.3 / 6.8 / 9 | 4.6 / 8.7 / 12 | 5.9 / 6.5 / 16 | 4.9 / 7.3 / 12 | 1.57 / 1.10 / 1.48 |
+| Glimmer Hall (26) | 5.7 / 13.2 / 44 | 4.8 / 14.5 / 41 | 4.5 / 12.5 / 37 | 4.9 / 11.7 / 44 | 0.83 / 0.97 / 0.94 |
+| Chime Spires (46) | 1.6 / 12.5 / 56 | 2.6 / 10.4 / 92 | 3.1 / 5.8 / 122 | 2.4 / 12.3 / 44 | 1.64 / 0.76 / 1.53 |
+| Slack Lines (62) | 2.0 / 9.3 / 198 | 2.2 / 8.4 / 209 | 2.1 / 6.3 / 297 | 2.1 / 6.2 / 340 | 1.06 / 0.75 / 1.42 |
+
+As with the ranged weapons ([there](RANGED.md#balance), also on the pace these runs go at) the way from foe to foe decides the kills a minute.
 
 **The glow** (`balance_sim::the_gold_is_where_to_be`): sustained damage on one target, in plain hits a second, level 30, with a person's
 rhythm:
@@ -273,7 +276,7 @@ tree nodes a censer's three coals burn about as well as they flare.)
 
 ### Two players
 
-Two pilots against a boss, one run each (`MIX=melee,<focus> PARTIES=2 scripts/boss_measure.sh`), seconds to the win.
+Two pilots against a boss, one run each, `GEAR=alike` (`MIX=melee,<focus> PARTIES=2 scripts/boss_measure.sh`), seconds to the win.
 Every pair won at the first attempt with nobody down. The blade struck out a light every two to three seconds.
 
 | Boss (level) | Two blades | Blade and wisplamp | Blade and spindle | Blade and censer | Blade and bow |

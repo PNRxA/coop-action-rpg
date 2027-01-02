@@ -15,9 +15,11 @@
 # Env: GODOT, OUT (log dir, default a temp dir), JOBS (parallel runs, default 2), SECS (game seconds
 # per run, the walk there included, default 300), RUNS / SEED0 (seeds SEED0..SEED0+RUNS-1), WEAPON (the
 # players' weapons in turn: `melee`, the simplest of a class (bow, hammer...) or an item name as the
-# game writes it, "short blade" too; default melee), GEAR=forged, SKILL (competent | good | novice), LEVEL (instead of the
+# game writes it, "short blade" too; default melee), GEAR (default mixed: typical gear, each piece with an affix of
+# its own, by seed; GEAR=alike: all four with the same one, which the level decides: only to compare with tables
+# measured so; forged | best: a full set of the level's best forged tier), SKILL (competent | good | novice), LEVEL (instead of the
 # zone's, 50 at most), NEAR=1 (set down beside it instead of walking there: only the fight), DEBUG=1, SERVER (relay binary). Solo runs use --fixed-fps 60 (as fast as the CPU
-# allows; Sluicejaw's in real time, for the tide's sake); parties run in real time against their own relay.
+# allows; Sluicejaw's and Half-Past's in real time, for the wall clock's sake); parties run in real time against their own relay.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 1
@@ -27,6 +29,8 @@ RUNS="${RUNS:-3}"
 SEED0="${SEED0:-1}"
 SECS="${SECS:-300}"
 SKILL="${SKILL:-competent}"
+GEAR="${GEAR:-mixed}"
+case "$GEAR" in mixed | alike | forged | best) ;; *) echo "unknown gear $GEAR" >&2; exit 2 ;; esac
 WEAPON="${WEAPON:-melee}"
 JOBS="${JOBS:-2}"
 OUT="${OUT:-$(mktemp -d "${TMPDIR:-/tmp}/minis.XXXXXX")}"
@@ -65,11 +69,12 @@ one() {
   LV="${LEVEL:-$LV}"
   local D="$OUT/$K-${WEAPON//[, ]/_}-$N-s$SEED"
   rm -rf "$D"; mkdir -p "$D"
-  # (The tide goes by the wall clock: a fight in it at the CPU's pace would be mostly high water.)
+  # (The tide and Half-Past's swing go by the wall clock: at the CPU's pace it would be mostly high water, and
+  # Half-Past would hang all but still.)
   local PACE=(--fixed-fps 60)
-  [ "$K" = sluicejaw ] && PACE=()
+  case "$K" in sluicejaw | halfpast) PACE=() ;; esac
   local P=(--pilot="$SKILL" --pilot-level="$LV" --pilot-mini="$SECS")
-  [ -n "${GEAR:-}" ] && P+=(--pilot-gear="$GEAR")
+  [ "$GEAR" = alike ] || P+=(--pilot-gear="$GEAR")
   [ -n "${NEAR:-}" ] && P+=(--pilot-mini-near)
   [ -n "${DEBUG:-}" ] && P+=(--pilot-debug)
   local WS i W; local -a M
@@ -79,7 +84,7 @@ one() {
     [ -n "$W" ] && P+=("$W")
     XDG_DATA_HOME="$D/xdg/data" XDG_CONFIG_HOME="$D/xdg/config" XDG_CACHE_HOME="$D/xdg/cache" \
       timeout $((SECS * 2 + 300)) "$GODOT" --headless "${PACE[@]}" --path godot -- \
-      --solo --zone="$ZONE" "${P[@]}" --pilot-seed="$SEED" --profile=m >"$D/c0.log" 2>&1
+      --solo --zone="$ZONE" "${P[@]}" --pilot-seed="$SEED" --seed="$SEED" --profile=m >"$D/c0.log" 2>&1
   else
     "$SERVER" --bind 127.0.0.1 --port "$PORT" >"$D/server.log" 2>&1 &
     local SPID=$!
@@ -118,4 +123,4 @@ for N in "${NS[@]}"; do
   done
 done
 wait
-echo "runs: $OUT/runs.tsv"
+echo "runs: $OUT/runs.tsv (gear: $GEAR, pilot: $SKILL)"
