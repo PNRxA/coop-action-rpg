@@ -110,10 +110,11 @@ pub const TELLS: &[Tell] = &[
     wind_up("choir_chant"), wind_up("ferrymaster_throw"), wind_up("false_pincer"),
     wind_up("false_beam"), wind_up("false_barnacles"), wind_up("false_surge"),
     wind_up("false_scuttle"), wind_up("false_flares"),
+    wind_up("false_landfall"), wind_up("false_foghorn"),
     wind_up("thudkin_windup"), wind_up("glintwing_aim"), wind_up("lacuna_fade"),
     wind_up("lodehulk_lift"), wind_up("splicer_tie"), wind_up("assayer_throw"),
     wind_up("poise_pan"), wind_up("poise_swing"), wind_up("poise_tip"), wind_up("poise_heave"),
-    wind_up("poise_whirl"),
+    wind_up("poise_whirl"), wind_up("poise_lend"), wind_up("poise_settle"),
     // -- foes otherwise
     tell("enemy_spawned", "more foes are here", "a burst of light where they appear", All("foes appear", Near)),
     tell("crawler_idle", "a foe is near", "the foe; out of sight, a sign at the edge once it strikes", Unseen("something scuttles")),

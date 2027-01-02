@@ -553,6 +553,11 @@ pub const BOSS_FIGHTS: [BossFight; 5] = [
     },
 ];
 
+/// An afterlit boss counts as the one it remembers: the same creature, the same habits against it.
+pub fn remembered(key: &str) -> &str {
+    catalog().by_name(key).map_or(key, |d| d.counts_as())
+}
+
 /// What a person with a focus does, measured with the pilot as [`Play`] is (the columns of the
 /// report are named). One target: what else a wisp flies through, the echoes of a stitch, the
 /// pull's gain for several tied foes and others standing in the fire are not counted. (In zones
@@ -908,7 +913,7 @@ pub fn played(c: &Character, worn: &[u16], key: Option<&str>, stance: Stance) ->
     };
     let f = BOSS_FIGHTS
         .iter()
-        .find(|f| f.key == key)
+        .find(|f| f.key == remembered(key))
         .unwrap_or(&BOSS_FIGHTS[0]);
     if ranged {
         let hide = kind_id_for_key(key).map_or(100, |id| enemy_def(id).shot_pct);
@@ -1281,7 +1286,7 @@ pub fn uptime(key: &str) -> f64 {
         // up-slash, or ride an updraft); the Kilnwraith never stands still (dashes, perches,
         // keeps its distance). Measured with the pilot (docs/GAMEPLAY.md, "Bosses, measured"):
         // both take hits a good deal less of the time than the Colossus.
-        return match key {
+        return match def.counts_as() {
             "soughmother" => 0.5,
             "kilnwraith" => 0.65,
             // It walks the floor, but its surges lift everyone off it.
@@ -1388,7 +1393,7 @@ pub fn bosses() -> Vec<(String, f64, u16)> {
         .map(|d| {
             let zone = arenas
                 .iter()
-                .find(|(k, _)| *k == d.key)
+                .find(|(k, _)| *k == d.counts_as())
                 .map_or("shardcrown_arena", |(_, z)| *z);
             let level = b.zone_level(zone);
             let hp = f64::from(catalog().level_scaling.hp(d.hp, level)) / uptime(&d.key);

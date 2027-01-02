@@ -2747,6 +2747,112 @@
     32,
     56
    ]
+  },
+  {
+   "id": 99,
+   "key": "glass_float",
+   "name": "Glass Float",
+   "cat": "Trophies",
+   "w": 3,
+   "h": 4,
+   "mount": "small",
+   "cost": 2,
+   "func": null,
+   "light": [
+    255,
+    190,
+    110,
+    1
+   ],
+   "source": {
+    "kind": "deed",
+    "deed": "shut_that_door/1"
+   },
+   "price": 0,
+   "blurb": "Blown in one breath by something that had only the one. There is still a little of it inside.",
+   "atlas": [
+    275,
+    230,
+    24,
+    32
+   ]
+  },
+  {
+   "id": 100,
+   "key": "quiet_bell",
+   "name": "Quiet Bell",
+   "cat": "Trophies",
+   "w": 5,
+   "h": 5,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": null,
+   "source": {
+    "kind": "deed",
+    "deed": "for_whom/1"
+   },
+   "price": 0,
+   "blurb": "Tied up with her own ribbon. It hums when somebody in the house is about to sneeze.",
+   "atlas": [
+    300,
+    230,
+    40,
+    40
+   ]
+  },
+  {
+   "id": 101,
+   "key": "harbour_horn",
+   "name": "Harbour Horn",
+   "cat": "Trophies",
+   "w": 6,
+   "h": 5,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": null,
+   "source": {
+    "kind": "deed",
+    "deed": "fair_warning/1"
+   },
+   "price": 0,
+   "blurb": "One blast for fog, two for friends, three for supper. It is always foggy when somebody forgets the third.",
+   "atlas": [
+    341,
+    230,
+    48,
+    40
+   ]
+  },
+  {
+   "id": 102,
+   "key": "day_and_night",
+   "name": "Day and Night",
+   "cat": "Trophies",
+   "w": 5,
+   "h": 5,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": [
+    255,
+    236,
+    170,
+    1
+   ],
+   "source": {
+    "kind": "deed",
+    "deed": "paid_in_full/1"
+   },
+   "price": 0,
+   "blurb": "A small balance with a day in one pan and a night in the other. It is always a little late for the day.",
+   "atlas": [
+    390,
+    230,
+    40,
+    40
+   ]
   }
  ]
 }

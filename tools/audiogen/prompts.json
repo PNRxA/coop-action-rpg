@@ -1349,6 +1349,18 @@
    "influence": 0.55,
    "text": "Colossal crab leviathan roaring through a stone lighthouse, deep foghorn-like bellow with grinding stone, boss game sfx"
   },
+  "enemies/false_landfall": {
+   "event": "false_landfall",
+   "duration": 1.6,
+   "influence": 0.6,
+   "text": "Stone lighthouse tower toppling and smashing onto a wet harbour floor, short rising creak then one huge masonry crash with glass and rubble, boss game sfx, dry"
+  },
+  "enemies/false_foghorn": {
+   "event": "false_foghorn",
+   "duration": 1.0,
+   "influence": 0.65,
+   "text": "One short loud blast of an old brass ship foghorn, deep steady honk, close, dry, game sfx"
+  },
   "enemies/false_pincer": {
    "event": "false_pincer",
    "duration": 0.7,

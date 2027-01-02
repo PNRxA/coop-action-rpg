@@ -86,6 +86,35 @@ cells on the doll's anchor, a row per instrument, shown over an existing row of 
 In rows 22-30 the frame is the phase of the shot: 0 raising, 1 full draw (held), 2 loose,
 3 follow-through. The far hand holds the bow out along the aim, the near one draws.
 
+Rows 5-7 are the plain slashes: for bare hands, slings and censers, and for any weapon class without moves of its own.
+
+### Weapon moves
+
+A melee class has attack animations of its own in `characters/moves/<class>.pack` (`tools/artgen/moves.py`): one file with
+the cells of every layer's variants for that class (the weapons': only its own), each a PNG of 6 columns of 48x48 cells
+with the same anchor, `_dye` and `_hair` masks as the base sheets. `anim.json` → `moves` says what is played:
+
+| Row | When |
+| --- | --- |
+| `side`, `side_b` | the swings of a combo in turn (`side_b` with `back`: from below, the arc is drawn upside down) |
+| `finish` | the last swing of a combo and the charged one (without it: the two above go on) |
+| `up`, `down` | up- and down-slash |
+| `air_side`, `air_side_b`, `air_finish`, `air_up` | the same off the ground (without them: the ground's) |
+
+Each frame has its own time (`secs`); `strike` is the frame of the blow. The simulation hits from the press for 0.12 s, so
+the striking frame must show within 0.056 s, as the plain slash's does; frames after the 0.26 s of a swing are only seen
+by whoever stands still (a hammer is slow to lift again). When a blow lands earlier, the game jumps to that frame and the
+hit-stop holds it. The swing's effect starts with that frame, never before, and goes along with the character
+while the blow is live; `lead` is how much of it has happened by then, `off` puts a thrust's in line with the hand. `moves.py` refuses rows that break this and a unit test checks it (`logic/moves.rs`).
+
+A look is composed with the moves of the one class it shows, below the base rows: 4 rows of cells more. Nothing of it
+is sent: the receiving game knows the animation state, the weapon shown and each `AttackStarted`, and counts the combo.
+
+To add or change moves: poses in `moves_poses.py`, `moves_preview.py sheet|gif` to look at them, `doll_check.py
+--moves=<class>` until nothing shows through, `moves.py <class>` to write the pack. **New outfit parts** are drawn into the
+packs by `generate.py characters` like the base sheets; `verify.py` names a part that is missing from one (the game then
+shows the plain slashes for that look).
+
 The slash rows draw only the character's pose (arm/weapon); the slash arc itself is a separate
 VFX sprite. The attack is active for ~0.12 s of a 0.26 s swing, so the impact pose should be
 frames 1–2.
@@ -548,6 +577,9 @@ Old Fathom ([OLD_FATHOM.md](OLD_FATHOM.md); 34 files in `enemies/`, 33 events; 4
 and spectrograms, not auditioned; layered by `tools/audiogen/build_fathom.py`): `fathom_*` for the giant, its winches and the
 Low Lamp, `ravel_hop` / `ravel_undone` / `ravel_idle`. `fathom_winch` is a loop of 1.2 s (`edit/loop_mode=2`), `fathom_drum` has two takes.
 Its theme `boss_fathom` (`Track::Fathom`) is an ElevenLabs track like the others (2,500 credits), a loop of 56 bars cut from one take, chosen by ear from three.
+The afterlit bosses ([REMATCHES.md](REMATCHES.md); 4 files in `enemies/`, 31 ElevenLabs credits; measured with `measure.py`, not
+auditioned; layered by `tools/audiogen/build_afterlit.py`): `false_foghorn`, `false_landfall`, `poise_lend`,
+`poise_settle` (these two from sounds the game had), their blows timed to the moves'.
 The weather ([WEATHER_AND_PHOTOS.md](WEATHER_AND_PHOTOS.md); 6 loops in `world/`; 1,869 ElevenLabs credits; layered by
 `tools/audiogen/build_weather.py`, measured with `measure.py`, not auditioned): `weather_rain`, `weather_ash`, `weather_glass`,
 `weather_draught`, `weather_mist`, `weather_spores`, over the bed of the region and as loud as the weather is strong (`loop=true`).

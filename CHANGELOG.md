@@ -6,7 +6,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 
 ## Unreleased
 
-- **Afterlit bosses**: once you have beaten the Lantern Colossus, a light without a lamp hangs before its gate. Open it, and behind the gate waits the Colossus from before it was a ruin: whole, a beacon on its head, and with the lamp-post it once lit the road with. New moves, a new rhythm, the same health. Alone or with friends, with your best times, and something for your lodging for the first win. Friends with 0.5.0 to 0.5.2 can be there, but see the old Colossus.
+- **Afterlit bosses**: once you have beaten a region's boss, a light without a lamp hangs before its gate. Open it, and behind the gate waits the boss from before it broke: the Colossus with the lamp-post it once lit the road with, the Kilnwraith blowing glass, the Soughmother with her great bell, the Falselight with its tower whole and its foghorn loud, the Counterpoise with the day in one pan and the night in the other. New moves and a new rhythm, but no more health. Alone or with friends, with your best times, and something for your lodging for the first win over each and a title for all five. Friends with 0.5.0 to 0.5.2 can be there, but see the old boss.
 - **The Bestiary**: a page for every foe, rare foe, mini-boss and boss, in the Compendium. Each stands on a small stage in the light of its own region and shows its moves, warnings as long as in the fight. The more often you beat it, the more the page tells: how its blows give themselves away and what to do about them, what it drops and how often, its habits. What you have beaten so far counts, for all your characters.
 - **A region's foes all beaten once** bring a title or a dye, one for each of the six regions.
 - **A new kind of weapon always shows**: a look picked for your blade no longer covers the bow, staff or maul you take in hand next. It is back when you hold a blade again.
@@ -25,6 +25,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **The Sighing Stair's updraft** ends at the rock above it; it blew through and lifted you on the floor over it.
 - **Signs, steps and people that sent you the wrong way**: how to get down the hole in Lanternrest, where Mott waits after the story's third act, where Nell's wrench lies, which street Farthing is stuck over. A camp-fire no longer asks you to experiment where you can't.
 - Every prompt says what the key does, tips about a place stay in that place, an empty ability slot and a bag that shows only some of your things say so, and a duel that finds no room says what is in the way.
+- **Every melee weapon moves its own way**: the hammer comes down from overhead with the whole body, the spear thrusts, the dagger jabs, the axe chops, the long blade sweeps with both hands, the staff whirls, the scythe is set down far out and pulled home, the short blade cuts clean. Combos have a second swing and a last blow with more weight, upwards, downwards and in the air too, and friends see them. They strike as fast and as far as before.
 
 ## 0.5.2
 

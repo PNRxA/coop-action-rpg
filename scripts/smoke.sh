@@ -207,6 +207,7 @@ boss5|360||the Counterpoise solo: intro, three phases, the arena tips and levels
 boss5-coop|420||the Counterpoise co-op: a late joiner, whoever came first quits mid-fight, phases agree
 afterlight|240|core|one who has beaten the Lantern Colossus opens the afterlight with real keys, fights the afterlit one and wins: time, deed and trophy once
 afterlight-coop|300||one of two opens the afterlight, both see the other boss, a third comes late into the fight; everybody has the win, whoever had never beaten it too; one who joins later finds it closed
+afterlight-halls|420||the other four afterlit bosses, each in its hall: both moves of its own, all phases, the win, deed and trophy; the title for all five only with the fifth
 mini-solo|180|core|a mini-boss solo: asleep until struck, its bar, the first win's reward; after a rest it is back and the second win is worth an elite's loot only
 mini-coop|300||a mini-boss with three clients: a late joiner sees its bar and state, whoever came first leaves mid-fight, the others finish it and are both rewarded
 rare-coop|240||a rare foe with three clients: everyone has the same one in the same place, late joiners too and whoever has left; caught, both are paid; a rest makes an ordinary foe of it again
@@ -2221,9 +2222,14 @@ stage_afterlight() {
   [ "$(grep -c "\[afterlight\] lit" "$L")" = 2 ] && [ "$(grep -c "e=3 is colossus now" "$L")" = 1 ] || fail "it did not open, close and open"
   grep -q "\[ui-check\] afterlight: 0 issue" "$L" || fail "the menu's layout"
   no_errors "$L" || fail "errors before the fight"
+  # The same menu with a gamepad.
+  gd --quit-after 1500 -- --solo --zone=shardcrown_arena --input-script="$ROOT/scripts/input/afterlight_pad.txt" --profile=lit-pad \
+    --console="quest shardcrown done; god; goto 728 367" >"$P" 2>&1
+  [ "$(grep -c "\[afterlight\] lit" "$P")" = 1 ] && [ "$(grep -c "e=3 is colossus now" "$P")" = 1 ] || fail "the gamepad did not open and close it"
+  no_errors "$P" || fail "errors with the gamepad"
   # The fight itself by the bot, to its end and beyond.
   L="$D/fight.log"
-  gd --quit-after 12000 -- --solo --bot --fight --afterlit --zone=shardcrown_arena --hit-mul=30 --invulnerable --profile=lit >"$L" 2>&1
+  gd --quit-after 16000 -- --solo --bot --fight --afterlit --zone=shardcrown_arena --hit-mul=12 --invulnerable --profile=lit >"$L" 2>&1
   for want in "(The Afterlit Colossus)\|(Afterlit Colossus)" "\[boss\] phase 2" "\[boss\] phase 3" "k=colossus_afterlit now reap: row reap_windup" \
       "k=colossus_afterlit now plant: row plant_windup" "\[boss\] victory over colossus e=[0-9]* first=" \
       "\[afterlight\] colossus fell: n=1 time=[0-9:.]* players=1 first=true" "\[deed\] done road_lamps/1" "New furnishing for your lodging: Road Lamp"; do
@@ -2262,6 +2268,30 @@ stage_afterlight-coop() {
   as_the_zone_says "$D/a.log" "$D/b.log" "$D/c.log" || fail "a player saw another fight than the zone's"
   stop_client "$A"; stop_client "$B"
   for l in a b c d; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+# The other four (docs/REMATCHES.md), two at a time; one character each, so nobody has all five.
+afterlit_hall() {  # <zone> <boss> <move> <move> <deed> <trophy>
+  local L="$D/$2.log" want
+  gd --quit-after 24000 -- --solo --bot --fight --afterlit --zone="$1" --hit-mul=40 --invulnerable --profile="lit-$2" >"$L" 2>&1
+  for want in "\[boss\] phase 2" "\[boss\] phase 3" "k=$2_afterlit now $3: row $3_windup" "k=$2_afterlit now $4: row $4_windup" \
+      "\[boss\] victory over $2 e=[0-9]* first=" "\[afterlight\] $2 fell: n=1 time=[0-9:.]* players=1 first=true" "\[deed\] done $5/1" "New furnishing for your lodging: $6"; do
+    grep -q -- "$want" "$L" || fail "$2: missing '$want'"
+  done
+  ! grep -q "\[deed\] done as_it_was" "$L" || fail "$2: the title for all five after one"
+  poses_held "$L" || fail "$2 rests while winding up"
+  no_errors "$L" || fail "errors in the fight with $2"
+}
+
+stage_afterlight-halls() {
+  local p=() x
+  (afterlit_hall wraith_arena kilnwraith blow shut shut_that_door "Glass Float") & p+=($!)
+  (afterlit_hall sough_arena soughmother knell furl for_whom "Quiet Bell") & p+=($!)
+  for x in "${p[@]}"; do wait "$x" || exit 1; done
+  p=()
+  (afterlit_hall false_harbour falselight landfall foghorn fair_warning "Harbour Horn") & p+=($!)
+  (afterlit_hall great_balance counterpoise lend settle paid_in_full "Day and Night") & p+=($!)
+  for x in "${p[@]}"; do wait "$x" || exit 1; done
 }
 
 stage_boss3() {
