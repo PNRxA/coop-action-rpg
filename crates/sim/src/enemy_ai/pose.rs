@@ -139,7 +139,10 @@ pub fn pre_impact(b: &EnemyBrain) -> bool {
 
 /// Those that take their time to turn: on their way to somebody, their clock says how far they have got.
 pub(super) fn braces(def: &EnemyDef) -> bool {
-    matches!(def.archetype, Archetype::Guard | Archetype::Warden)
+    matches!(
+        def.archetype,
+        Archetype::Guard | Archetype::Warden | Archetype::Bearer
+    )
 }
 
 /// The clip of the row [`EnemyBrain::sprite_anim`] names, for the current state.

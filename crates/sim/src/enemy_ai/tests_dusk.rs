@@ -1210,6 +1210,7 @@ fn plumbless_sheets_have_every_row() {
             &[
                 "fade",
                 "appear",
+                "flinch",
                 "throw_windup",
                 "throw",
                 "recover",
@@ -1219,13 +1220,13 @@ fn plumbless_sheets_have_every_row() {
         (
             "lintelhob",
             &[
-                "idle", "walk", "windup", "stoop", "recover", "hurt", "death",
+                "idle", "walk", "windup", "stoop", "recover", "flinch", "death",
             ],
         ),
         (
             "lodehulk",
             &[
-                "idle", "walk", "windup", "press", "recover", "hurt", "death",
+                "idle", "walk", "windup", "press", "recover", "flinch", "death",
             ],
         ),
         (

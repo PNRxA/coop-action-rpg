@@ -6459,7 +6459,7 @@
     56,
     48
    ],
-   "columns": 5,
+   "columns": 8,
    "anchor": [
     28,
     47
@@ -6474,79 +6474,72 @@
      "loop": true
     },
     "idle_look": {
-     "row": 1,
-     "col": 1,
+     "row": 0,
+     "col": 6,
      "frames": 10,
      "fps": 7,
      "loop": false
     },
     "walk": {
-     "row": 3,
-     "col": 1,
+     "row": 2,
+     "col": 0,
      "frames": 8,
      "fps": 10.7,
      "loop": true
     },
     "turn": {
-     "row": 4,
-     "col": 4,
+     "row": 3,
+     "col": 0,
      "frames": 4,
      "fps": 15,
      "loop": false
     },
     "notice": {
-     "row": 5,
-     "col": 3,
+     "row": 3,
+     "col": 4,
      "frames": 4,
      "fps": 11,
      "loop": false
     },
     "windup": {
-     "row": 6,
-     "col": 2,
+     "row": 4,
+     "col": 0,
      "frames": 6,
      "fps": 12,
      "loop": false,
      "last": 0.09
     },
     "leap": {
-     "row": 7,
-     "col": 3,
+     "row": 4,
+     "col": 6,
      "frames": 7,
      "fps": 12,
      "loop": false
     },
     "recover": {
-     "row": 9,
-     "col": 0,
+     "row": 5,
+     "col": 5,
      "frames": 11,
      "fps": 8.2,
      "loop": false
     },
-    "recover_hit": {
-     "row": 11,
-     "col": 1,
-     "frames": 2,
-     "fps": 12,
-     "loop": false
-    },
     "hurt": {
-     "row": 11,
-     "col": 3,
+     "row": 7,
+     "col": 0,
      "frames": 3,
      "fps": 12,
      "loop": false
     },
     "hurt_back": {
-     "row": 12,
-     "col": 1,
+     "row": 7,
+     "col": 3,
      "frames": 3,
      "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 12,
-     "col": 4,
+     "row": 7,
+     "col": 6,
      "frames": 9,
      "fps": 9,
      "loop": false
@@ -6708,74 +6701,112 @@
    "kind": "person-shaped hole (blinker)",
    "sheet": "res://assets/enemies/lacuna.png",
    "cell": [
-    48,
-    48
+    64,
+    56
    ],
-   "columns": 6,
+   "columns": 9,
    "anchor": [
-    18,
-    47
+    28,
+    55
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
+    },
+    "idle_look": {
+     "row": 0,
+     "col": 8,
+     "frames": 10,
+     "fps": 6.5,
+     "loop": false
     },
     "walk": {
-     "row": 1,
-     "frames": 6,
-     "fps": 8,
+     "row": 2,
+     "col": 0,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
-    "fade": {
+    "turn": {
      "row": 2,
+     "col": 8,
      "frames": 4,
+     "fps": 15,
+     "loop": false
+    },
+    "notice": {
+     "row": 3,
+     "col": 3,
+     "frames": 4,
+     "fps": 11,
+     "loop": false
+    },
+    "fade": {
+     "row": 3,
+     "col": 7,
+     "frames": 7,
      "fps": 12,
      "loop": false
     },
     "appear": {
-     "row": 3,
-     "frames": 4,
-     "fps": 12,
+     "row": 4,
+     "col": 5,
+     "frames": 6,
+     "fps": 18,
      "loop": false
     },
     "windup": {
-     "row": 4,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 5,
+     "col": 2,
+     "frames": 6,
+     "fps": 12.5,
+     "loop": false,
+     "last": 0.09
     },
     "reave": {
      "row": 5,
-     "frames": 3,
-     "fps": 12,
+     "col": 8,
+     "frames": 4,
+     "fps": 20,
      "loop": false
     },
     "recover": {
      "row": 6,
-     "frames": 4,
-     "fps": 4,
-     "loop": true
+     "col": 3,
+     "frames": 9,
+     "fps": 6.5,
+     "loop": false
     },
     "hurt": {
      "row": 7,
-     "frames": 2,
-     "fps": 6,
+     "col": 3,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "hurt_back": {
+     "row": 7,
+     "col": 6,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
      "row": 8,
-     "frames": 5,
-     "fps": 8,
+     "col": 0,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    11,
-    13,
+    21,
+    21,
     14,
     34
    ],
@@ -6810,86 +6841,127 @@
    "kind": "elite hole (blinker, sling)",
    "sheet": "res://assets/enemies/assayer.png",
    "cell": [
-    64,
-    64
+    84,
+    76
    ],
-   "columns": 6,
+   "columns": 8,
    "anchor": [
-    29,
-    63
+    39,
+    75
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
+    },
+    "idle_look": {
+     "row": 1,
+     "col": 0,
+     "frames": 11,
+     "fps": 6.5,
+     "loop": false
     },
     "walk": {
-     "row": 1,
-     "frames": 6,
-     "fps": 8,
+     "row": 2,
+     "col": 3,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
-    "fade": {
-     "row": 2,
+    "turn": {
+     "row": 3,
+     "col": 3,
      "frames": 4,
+     "fps": 15,
+     "loop": false
+    },
+    "notice": {
+     "row": 3,
+     "col": 7,
+     "frames": 4,
+     "fps": 11,
+     "loop": false
+    },
+    "fade": {
+     "row": 4,
+     "col": 3,
+     "frames": 7,
      "fps": 12,
      "loop": false
     },
     "appear": {
-     "row": 3,
-     "frames": 4,
-     "fps": 12,
+     "row": 5,
+     "col": 2,
+     "frames": 6,
+     "fps": 18,
      "loop": false
     },
     "windup": {
-     "row": 4,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 6,
+     "col": 0,
+     "frames": 6,
+     "fps": 12.5,
+     "loop": false,
+     "last": 0.09
     },
     "reave": {
-     "row": 5,
-     "frames": 3,
-     "fps": 12,
+     "row": 6,
+     "col": 6,
+     "frames": 4,
+     "fps": 20,
      "loop": false
     },
     "throw_windup": {
-     "row": 6,
-     "frames": 3,
-     "fps": 5,
-     "loop": false
+     "row": 7,
+     "col": 2,
+     "frames": 8,
+     "fps": 13.5,
+     "loop": false,
+     "last": 0.08
     },
     "throw": {
-     "row": 7,
-     "frames": 3,
-     "fps": 12,
+     "row": 8,
+     "col": 2,
+     "frames": 5,
+     "fps": 24,
      "loop": false
     },
     "recover": {
      "row": 8,
-     "frames": 4,
-     "fps": 4,
-     "loop": true
+     "col": 7,
+     "frames": 9,
+     "fps": 6.5,
+     "loop": false
     },
-    "hurt": {
-     "row": 9,
+    "recover_hit": {
+     "row": 10,
+     "col": 0,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 10,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
      "row": 10,
-     "frames": 5,
-     "fps": 8,
+     "col": 5,
+     "frames": 10,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    20,
-    23,
+    30,
+    35,
     18,
     40
    ],
@@ -6924,62 +6996,105 @@
    "kind": "keystone bearer",
    "sheet": "res://assets/enemies/lintelhob.png",
    "cell": [
-    48,
-    48
+    64,
+    60
    ],
-   "columns": 6,
+   "columns": 8,
    "anchor": [
-    24,
-    47
+    32,
+    59
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
+     "col": 0,
+     "frames": 6,
+     "fps": 6,
      "loop": true
+    },
+    "idle_look": {
+     "row": 0,
+     "col": 6,
+     "frames": 9,
+     "fps": 8,
+     "loop": false
     },
     "walk": {
      "row": 1,
-     "frames": 6,
-     "fps": 8,
+     "col": 7,
+     "frames": 8,
+     "fps": 9.3,
      "loop": true
     },
-    "windup": {
+    "brace": {
      "row": 2,
-     "frames": 3,
-     "fps": 5,
+     "col": 7,
+     "frames": 5,
+     "fps": 12.5,
      "loop": false
     },
-    "stoop": {
+    "turn": {
      "row": 3,
+     "col": 4,
+     "frames": 4,
+     "fps": 15,
+     "loop": false
+    },
+    "notice": {
+     "row": 4,
+     "col": 0,
+     "frames": 4,
+     "fps": 11,
+     "loop": false
+    },
+    "windup": {
+     "row": 4,
+     "col": 4,
+     "frames": 7,
+     "fps": 12.5,
+     "loop": false,
+     "last": 0.09
+    },
+    "stoop": {
+     "row": 5,
+     "col": 3,
+     "frames": 4,
+     "fps": 18.5,
+     "loop": false
+    },
+    "recover": {
+     "row": 5,
+     "col": 7,
+     "frames": 11,
+     "fps": 7.9,
+     "loop": false
+    },
+    "recover_hit": {
+     "row": 7,
+     "col": 2,
+     "frames": 2,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 7,
+     "col": 4,
      "frames": 3,
      "fps": 12,
      "loop": false
     },
-    "recover": {
-     "row": 4,
-     "frames": 4,
-     "fps": 4,
-     "loop": true
-    },
-    "hurt": {
-     "row": 5,
-     "frames": 2,
-     "fps": 6,
-     "loop": false
-    },
     "death": {
-     "row": 6,
-     "frames": 5,
-     "fps": 8,
+     "row": 7,
+     "col": 7,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    10,
-    21,
+    18,
+    33,
     28,
     26
    ],
@@ -6993,62 +7108,98 @@
    "kind": "giant of slumped lead (crusher)",
    "sheet": "res://assets/enemies/lodehulk.png",
    "cell": [
-    64,
-    64
+    84,
+    76
    ],
-   "columns": 6,
+   "columns": 8,
    "anchor": [
-    32,
-    63
+    42,
+    75
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
+     "col": 0,
+     "frames": 8,
+     "fps": 6.5,
      "loop": true
     },
-    "walk": {
+    "idle_look": {
      "row": 1,
-     "frames": 6,
+     "col": 0,
+     "frames": 10,
+     "fps": 7,
+     "loop": false
+    },
+    "walk": {
+     "row": 2,
+     "col": 2,
+     "frames": 8,
      "fps": 8,
      "loop": true
     },
-    "windup": {
-     "row": 2,
-     "frames": 3,
-     "fps": 5,
+    "turn": {
+     "row": 3,
+     "col": 2,
+     "frames": 4,
+     "fps": 13,
      "loop": false
     },
-    "press": {
+    "notice": {
      "row": 3,
+     "col": 6,
+     "frames": 4,
+     "fps": 10,
+     "loop": false
+    },
+    "windup": {
+     "row": 4,
+     "col": 2,
+     "frames": 9,
+     "fps": 11.5,
+     "loop": false,
+     "last": 0.1
+    },
+    "press": {
+     "row": 5,
+     "col": 3,
+     "frames": 5,
+     "fps": 15,
+     "loop": false
+    },
+    "recover": {
+     "row": 6,
+     "col": 0,
+     "frames": 10,
+     "fps": 6.25,
+     "loop": false
+    },
+    "recover_hit": {
+     "row": 7,
+     "col": 2,
+     "frames": 2,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 7,
+     "col": 4,
      "frames": 3,
      "fps": 12,
      "loop": false
     },
-    "recover": {
-     "row": 4,
-     "frames": 4,
-     "fps": 4,
-     "loop": true
-    },
-    "hurt": {
-     "row": 5,
-     "frames": 2,
-     "fps": 6,
-     "loop": false
-    },
     "death": {
-     "row": 6,
-     "frames": 5,
-     "fps": 8,
+     "row": 7,
+     "col": 7,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    16,
-    21,
+    26,
+    33,
     32,
     42
    ],
@@ -7083,62 +7234,105 @@
    "kind": "walking bobbin of red thread (support)",
    "sheet": "res://assets/enemies/splicer.png",
    "cell": [
-    40,
-    40
+    56,
+    52
    ],
-   "columns": 6,
+   "columns": 8,
    "anchor": [
-    17,
-    39
+    25,
+    51
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
+     "col": 0,
+     "frames": 6,
+     "fps": 6,
      "loop": true
+    },
+    "idle_look": {
+     "row": 0,
+     "col": 6,
+     "frames": 9,
+     "fps": 7,
+     "loop": false
     },
     "walk": {
      "row": 1,
-     "frames": 6,
-     "fps": 8,
+     "col": 7,
+     "frames": 8,
+     "fps": 11.5,
      "loop": true
     },
-    "windup": {
+    "turn": {
      "row": 2,
-     "frames": 3,
-     "fps": 5,
+     "col": 7,
+     "frames": 4,
+     "fps": 16,
      "loop": false
     },
-    "splice": {
+    "notice": {
      "row": 3,
+     "col": 3,
+     "frames": 4,
+     "fps": 11,
+     "loop": false
+    },
+    "windup": {
+     "row": 3,
+     "col": 7,
+     "frames": 8,
+     "fps": 12.5,
+     "loop": false,
+     "last": 0.09
+    },
+    "splice": {
+     "row": 4,
+     "col": 7,
+     "frames": 5,
+     "fps": 17,
+     "loop": false
+    },
+    "settle": {
+     "row": 5,
+     "col": 4,
      "frames": 3,
      "fps": 10,
      "loop": false
     },
     "recover": {
-     "row": 4,
-     "frames": 4,
-     "fps": 4,
-     "loop": true
+     "row": 5,
+     "col": 7,
+     "frames": 10,
+     "fps": 7.2,
+     "loop": false
     },
     "hurt": {
-     "row": 5,
-     "frames": 2,
-     "fps": 6,
+     "row": 7,
+     "col": 1,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "hurt_back": {
+     "row": 7,
+     "col": 4,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 6,
-     "frames": 5,
-     "fps": 8,
+     "row": 7,
+     "col": 7,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    9,
     17,
+    29,
     16,
     22
    ],

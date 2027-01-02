@@ -134,13 +134,13 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | oarsman, oarsman_wave | 80 frames + 4 fx | **done** | slackwater |
 | brinechoir, brinechoir_note, brinechoir_puff | 84 frames + 8 fx | **done** | slackwater |
 | ferrymaster, ferrymaster_lamp | 90 frames + 4 fx | **done** | slackwater |
-| thudkin, thudkin_wave | 27 frames + 4 fx | **done** | plumbless |
-| glintwing, glintwing_bolt | 21 frames + 4 fx | **done** | plumbless |
-| lacuna, lacuna_ring | 35 frames + 4 fx | **done** | plumbless |
-| assayer, assayer_weight | 41 frames + 4 fx | **done** | plumbless |
-| lintelhob | 27 frames | **done** | plumbless |
-| lodehulk, lodehulk_ring | 27 frames + 5 fx | **done** | plumbless |
-| splicer | 27 frames | **done** | plumbless |
+| thudkin, thudkin_wave | 71 frames + 4 fx | **done** | plumbless |
+| glintwing, glintwing_bolt | 63 frames + 4 fx | **done** | plumbless |
+| lacuna, lacuna_ring | 81 frames + 4 fx | **done** | plumbless |
+| assayer, assayer_weight | 95 frames + 4 fx | **done** | plumbless |
+| lintelhob | 72 frames | **done** | plumbless |
+| lodehulk, lodehulk_ring | 72 frames + 5 fx | **done** | plumbless |
+| splicer | 72 frames | **done** | plumbless |
 | tollbar, tollbar_coin | 45 frames + 4 fx | **done** | its own session |
 | clapper, clapper_wave | 45 frames + 4 fx | **done** | its own session |
 | siphon, siphon_glob, siphon_wash | 45 frames + 8 fx | **done** | its own session |

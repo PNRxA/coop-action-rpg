@@ -230,6 +230,13 @@ fall back to the table above. Names must match the table.
   | `oarsman` | 76x68 | `idle` 6, `idle_look` 9 (water runs out of him), `walk` 8, `turn` 4, `notice` 4, `sweep_windup` 6, `sweep` 5, `over_windup` 7, `overhead` 5, `settle` 3, `recover` 9 (leans on the oar), `recover_hit` 2, `flinch` 3, `death` 9 (the coat empties) |
   | `ferrymaster` | 76x68 | `idle` 6, `idle_look` 9 (lifts his lamp to look at it), `walk` 8, `turn` 4, `notice` 4, `sweep_windup` 6, `sweep` 5, `over_windup` 7, `overhead` 5, `settle` 3, `recover` 9, `recover_hit` 2, `flinch` 3, `death` 9, `throw_windup` 6, `throw` 4 |
   | `brinechoir` | 64x56 | `idle` 8, `idle_look` 10 (the small one has a tune of its own), `walk` 8, `turn` 4, `notice` 4, `chant` 13 (one after the other comes in), `sing` 6, `puff_windup` 5, `puff` 5, `recover` 6, `hurt` 3, `hurt_back` 3, `death` 9 (they stop one after the other) |
+  | `thudkin` | 56x48 | `idle` 6, `idle_look` 10 (tries whether it hangs true), `walk` 8, `turn` 4, `notice` 4, `windup` 6, `leap` 7 (the last frame is the dive), `recover` 11 (stuck by its point, kicks, and is out), `hurt` 3, `hurt_back` 3, `death` 9 (spins like a top) |
+  | `glintwing` | 60x56 | `glide` 8, `glide_look` 9 (draws itself out and looks), `turn` 4, `notice` 4, `windup` 9 (click by click), `shoot` 4, `recover` 10 (2 to sink in, then it pants), `hurt` 3, `hurt_back` 3, `death` 9 (falls out of itself, the feathers last) |
+  | `lacuna` | 64x56 | `idle` 8, `idle_look` 10 (looks at one of its lights), `walk` 8, `turn` 4 (folds shut and opens the other way), `notice` 4, `fade` 7, `appear` 6, `windup` 6, `reave` 4, `recover` 9, `hurt` 3, `hurt_back` 3, `death` 9 (the hole closes, the lights go up) |
+  | `assayer` | 84x76 | `idle` 8, `idle_look` 11 (weighs), `walk` 8, `turn` 4, `notice` 4, `fade` 7, `appear` 6, `windup` 6, `reave` 4, `throw_windup` 8 (the weight once round over its hat), `throw` 5 (the weight leaves on the 3rd), `recover` 9, `recover_hit` 2, `flinch` 3, `death` 10 (what it carried is left) |
+  | `lintelhob` | 64x60 | `idle` 6, `idle_look` 9 (heaves the stone higher), `walk` 8, `brace` 5 (by how far it has turned), `turn` 4, `notice` 4, `windup` 7, `stoop` 4, `recover` 11 (the stone slides off and is put back), `recover_hit` 2, `flinch` 3, `death` 9 (the stone stands behind it) |
+  | `lodehulk` | 84x76 | `idle` 8, `idle_look` 10 (a fist on its heart), `walk` 8, `turn` 4, `notice` 4, `windup` 9, `press` 5, `recover` 10 (until the heart glows again), `recover_hit` 2, `flinch` 3, `death` 9 (runs down and sets) |
+  | `splicer` | 56x52 | `idle` 6, `idle_look` 9 (threads its needle), `walk` 8, `turn` 4, `notice` 4, `windup` 8 (the loop grows), `splice` 5, `settle` 3 (a tug at the line), `recover` 10 (tangled in its own thread), `hurt` 3, `hurt_back` 3, `death` 9 (unwinds) |
 
 - `enemies/driplurk_glow.png` (added through `tools/artgen/redraw/driplurk.py`, `driplurk_glow` under
   the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png`.
@@ -276,14 +283,10 @@ fall back to the table above. Names must match the table.
   exactly the three `tide_foes.LIGHT` tones.
 - Act 6 (`tools/artgen/redraw/dusk_foes.py`, the boss in `dusk_foes_counterpoise.py`, what they share in
   `dusk_foes_kit.py` on the ramps of `dusk_kit.py`; names, sizes and rules in [PLUMBLESS.md](PLUMBLESS.md); the last
-  frame of every windup row is meant to be held): `thudkin` (40x40: `idle`, `walk`, `windup`, `leap`, `recover` stuck in the
-  floor, `hurt`, `death`; fx `thudkin_wave` (ground: `roll`)), `glintwing` (48x48, centred: `glide`, `windup`, `shoot`,
-  `recover`, `hurt`, `death`; fx `glintwing_bolt` (`fly`)), `lacuna` (48x48, standing at x = 18: `idle`, `walk`, `fade`,
-  `appear`, `windup`, `reave`, `recover`, `hurt`, `death`; fx `lacuna_ring` (`ring`, on the floor)), `assayer` (64x64,
-  standing at x = 29: as the Lacuna, and `throw_windup`, `throw`; fx `assayer_weight` (`fly`)), `lintelhob` (48x48: `idle`,
-  `walk`, `windup`, `stoop`, `recover` with the stone slid off, `hurt`, `death`), `lodehulk` (64x64: `idle`, `walk`, `windup`,
-  `press`, `recover`, `hurt`, `death`; fx `lodehulk_ring` (`press`, 128 px across, its rim is the reach)), `splicer`
-  (40x40, standing at x = 17: `idle`, `walk`, `windup`, `splice`, `recover`, `hurt`, `death`), `counterpoise` (192x160 boss,
+  frame of every windup row is meant to be held): `thudkin` (fx `thudkin_wave`
+  (ground: `roll`)), `glintwing` (centred; fx `glintwing_bolt` (`fly`)), `lacuna` (fx `lacuna_ring` (`ring`, on the floor)),
+  `assayer` (fx `assayer_weight` (`fly`)), `lintelhob`, `lodehulk` (fx `lodehulk_ring` (`press`, 128 px across, its rim is the
+  reach)), `splicer`: cells and rows in the table "Life between the blows" above; `counterpoise` (192x160 boss,
   feet (96, 159), packed in 8 columns: per phase `idle`, `walk`, `pan_windup` / `pan`, `swing_windup` / `swing`,
   `tip_windup` / `tip` (low pan on the facing side), `heave` / `lob`, `hurt`; phases 2 and 3 `gather` / `cast`; phase 3
   `whirl_windup` / `whirl`, folded to under half its height; plus `rest`, `roar`, 8-frame `death`; fx `counterpoise_weight`
