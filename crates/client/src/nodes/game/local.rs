@@ -769,7 +769,7 @@ mod tests {
             };
             while f64::from(told) / 15.0 <= now {
                 let t = f64::from(told) / 15.0;
-                if t >= 2.0 && t < 2.0 + 1.0 / 15.0 && hop > 0.0 {
+                if hop > 0.0 && (2.0..2.0 + 1.0 / 15.0).contains(&t) {
                     b.reset(now, at(t));
                 } else {
                     b.push(now, at(t), V2::new(230.0, 0.0));
@@ -805,7 +805,7 @@ mod tests {
     fn a_stall_hides_no_jump_after_it() {
         let sight = Rect::new(0.0, 0.0, 640.0, 360.0);
         // (Eight ticks made up for in one picture, and then it goes on as ever.)
-        let times = [0.0, 0.017, 0.267, 0.284, 0.301, 0.318];
+        let times = [0.0, 0.017, 0.267, 0.284, 0.301, 0.317];
         for (at, seen) in [(2, 0), (3, 1), (4, 1)] {
             let mut w = Watch::default();
             let mut jumps = 0;
