@@ -13,6 +13,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **Helmets, coats and trousers look like their names**: the Riveted Helm is a helm now and no green hood, the Bastion Plate a breastplate and no ragged shirt. Where no picture fitted, the name changed: Feathered Cap, Toadstool Cap, Duskwool Headband, Leafweave Wreath, Ironleaf Wrap, Roamer's Skirt, Banded Kilt, Swiftwind Scarf. What they do stays as it was, and so do looks you have unlocked.
 - **Armour you put on but can't see says why**: a look from the wardrobe lies over it. And a locked look names the gear it comes with.
 - **"You are down" is never covered**: the box of a world event makes room for the seconds you have left.
+- **Coins you lose when you fall wait for you**: they were gone as soon as you left the zone, and most falls take you to another one. Now they lie where you fell until you fetch them, also tomorrow, and you get back what you lost.
 - **Tabs in the dressing room** turn with PgUp / PgDn and LB / RB like everywhere else, and in shops also with a thing picked.
 - **Signs, steps and people that sent you the wrong way**: how to get down the hole in Lanternrest, where Mott waits after the story's third act, where Nell's wrench lies.
 - Every prompt says what the key does, tips about a place stay in that place, an empty ability slot and a bag that shows only some of your things say so, and a duel that finds no room says what is in the way.
