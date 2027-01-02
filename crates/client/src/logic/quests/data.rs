@@ -498,6 +498,17 @@ pub struct Objective {
     /// Doesn't block the step.
     #[serde(default)]
     pub optional: bool,
+    /// Done beforehand counts too ([`Early`]).
+    #[serde(default)]
+    pub early: Option<Early>,
+}
+
+/// What this objective asks for may have been done on the way to whoever asks: during the quest named
+/// here, or in an earlier step of its own. That sets a flag, which a dialogue can speak of.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Early {
+    pub quest: String,
+    pub flag: String,
 }
 
 fn one_u32() -> u32 {

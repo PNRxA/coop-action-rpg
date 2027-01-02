@@ -108,6 +108,7 @@ panic-kept|180|core|the code of the game panics: over a message from the network
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
 second-look|90|core|small things that left a player guessing, with real keys: an empty ability slot says so, PgUp / PgDn turn the tabs of the dressing room and of a shop with a row picked, gear under a look of the wardrobe says why it is not seen, a filter kept from last time what it hides, and the word of a fall is not under the box of a world event
+reward-no-kill|60|core|an event pays while a foe stands unhurt beside the player: nothing is entered as beaten, in the feed or in the account
 fallen-coins|90|core|what a death costs: coins fall, are still there after the way back from the rest point in another zone and after a restart of the game, and come back in full, once
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
 photo|300|core|photo mode alone with the keyboard: refused over the map; from the pause menu and by its key every row, the camera, two photos of the exact size and crisp; foes and clock stand still, and everything is as before afterwards
@@ -216,6 +217,7 @@ boss6-coop|420||the Caretaker co-op: a late joiner, whoever came first quits mid
 boss5-coop|420||the Counterpoise co-op: a late joiner, whoever came first quits mid-fight, phases agree
 afterlight|240|core|one who has beaten the Lantern Colossus opens the afterlight with real keys, fights the afterlit one and wins: time, deed and trophy once
 afterlight-coop|300||one of two opens the afterlight, both see the other boss, a third comes late into the fight; everybody has the win, whoever had never beaten it too; one who joins later finds it closed
+afterlight-halls|420||the other four afterlit bosses, each in its hall: both moves of its own, all phases, the win, deed and trophy; the title for all five only with the fifth
 mini-solo|180|core|a mini-boss solo: asleep until struck, its bar, the first win's reward; after a rest it is back and the second win is worth an elite's loot only
 mini-coop|300||a mini-boss with three clients: a late joiner sees its bar and state, whoever came first leaves mid-fight, the others finish it and are both rewarded
 rare-coop|240||a rare foe with three clients: everyone has the same one in the same place, late joiners too and whoever has left; caught, both are paid; a rest makes an ordinary foe of it again
@@ -269,7 +271,7 @@ dev-zones|300|core|developer tools travel, and every area loads: tp into every z
 dev-world|300|core|developer tools solo: spawn and kill (elites too), a boss fight started, skipped through its phases and won, each world event started, advanced and ended, freeze, time scale, pause and step
 dev-coop|300||developer tools with friends: what one spawns is seen by all, late joiners too and whoever has left, an event started by one is joined by the others, time scale only while alone, hostile lines are ignored
 speech|120|core|Read aloud with real keys (its log, no voice needed): title, settings, character select, creator, character menu, a dialogue and the pause menu say something sensible at every focus change; no control without a name
-sound-cues|120|core|captions and signs for sounds: an ordinary foe's wind-up beside the player and a boss's out of sight are told by name with their direction, the boss gets a sign at the edge; nothing with the options off
+sound-cues|120|core|captions and signs for sounds: an ordinary foe's wind-up beside the player and a boss's out of sight are told by name with their direction, the boss gets a sign at the edge; with the options off no caption, and signs only for what strikes at the player from out of view
 pad-remap|120|core|gamepad only, with Attack, Jump, the tonic, Interact, Dash and Ping on other buttons: LT + X / Y / B / A cast the three abilities and Hearthmend and do nothing else; an ability on a button of its own; without LT each button does what it is bound to; the tap-to-toggle modifier casts once and gives up after 3 s
 one-hand|240|core|the layouts for one hand on the keyboard and both halves of a gamepad, each from the title through the first character into play, and out of a connection that waits or fails, with that hand's inputs only: runs on after a tap, jumps, repeats attacks while held, charges with one press, casts, opens the menu, changes its tab, closes it, pauses and resumes
 taps|120|core|taps in place of holds with real keys and a bow: the ping wheel (pick, "here" on the second tap, cancel), aiming, shots while Attack is held, the charged attack with one press, running on and stopping for a menu
@@ -1768,9 +1770,8 @@ stage_gate() {
 }
 
 # No wind-up may rest: every one shows its drawn anticipation row ([pose] lines, nodes/enemy.rs).
-# (The Shellgrub has none in its sheet: it squashes.)
 poses_held() { # log
-  ! grep "\[pose\]" "$1" | grep -v "k=shellgrub" | grep -qE ": row (idle|walk|run|hover|glide|fly|cling|crawl|drift|swim|disguise)(_[23])? "
+  ! grep "\[pose\]" "$1" | grep -qE ": row (idle|walk|run|hover|glide|fly|cling|crawl|drift|swim|disguise)(_[23])? "
 }
 
 kind_stage() {
@@ -2231,9 +2232,15 @@ stage_afterlight() {
   [ "$(grep -c "\[afterlight\] lit" "$L")" = 2 ] && [ "$(grep -c "e=3 is colossus now" "$L")" = 1 ] || fail "it did not open, close and open"
   grep -q "\[ui-check\] afterlight: 0 issue" "$L" || fail "the menu's layout"
   no_errors "$L" || fail "errors before the fight"
-  # The fight itself by the bot, to its end and beyond.
+  # The same menu with a gamepad.
+  gd --quit-after 1500 -- --solo --zone=shardcrown_arena --input-script="$ROOT/scripts/input/afterlight_pad.txt" --profile=lit-pad \
+    --console="quest shardcrown done; god; goto 728 367" >"$P" 2>&1
+  [ "$(grep -c "\[afterlight\] lit" "$P")" = 1 ] && [ "$(grep -c "e=3 is colossus now" "$P")" = 1 ] || fail "the gamepad did not open and close it"
+  no_errors "$P" || fail "errors with the gamepad"
+  # The fight itself by the bot, to its end and beyond. (At --hit-mul=12 it fell now and then before its
+  # first plant.)
   L="$D/fight.log"
-  gd --quit-after 12000 -- --solo --bot --fight --afterlit --zone=shardcrown_arena --hit-mul=30 --invulnerable --profile=lit >"$L" 2>&1
+  gd --quit-after 24000 -- --solo --bot --fight --afterlit --zone=shardcrown_arena --hit-mul=6 --invulnerable --profile=lit >"$L" 2>&1
   for want in "(The Afterlit Colossus)\|(Afterlit Colossus)" "\[boss\] phase 2" "\[boss\] phase 3" "k=colossus_afterlit now reap: row reap_windup" \
       "k=colossus_afterlit now plant: row plant_windup" "\[boss\] victory over colossus e=[0-9]* first=" \
       "\[afterlight\] colossus fell: n=1 time=[0-9:.]* players=1 first=true" "\[deed\] done road_lamps/1" "New furnishing for your lodging: Road Lamp"; do
@@ -2272,6 +2279,30 @@ stage_afterlight-coop() {
   as_the_zone_says "$D/a.log" "$D/b.log" "$D/c.log" || fail "a player saw another fight than the zone's"
   stop_client "$A"; stop_client "$B"
   for l in a b c d; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+# The other four (docs/REMATCHES.md), two at a time; one character each, so nobody has all five.
+afterlit_hall() {  # <zone> <boss> <move> <move> <deed> <trophy>
+  local L="$D/$2.log" want
+  gd --quit-after 24000 -- --solo --bot --fight --afterlit --zone="$1" --hit-mul=40 --invulnerable --profile="lit-$2" >"$L" 2>&1
+  for want in "\[boss\] phase 2" "\[boss\] phase 3" "k=$2_afterlit now $3: row $3_windup" "k=$2_afterlit now $4: row $4_windup" \
+      "\[boss\] victory over $2 e=[0-9]* first=" "\[afterlight\] $2 fell: n=1 time=[0-9:.]* players=1 first=true" "\[deed\] done $5/1" "New furnishing for your lodging: $6"; do
+    grep -q -- "$want" "$L" || fail "$2: missing '$want'"
+  done
+  ! grep -q "\[deed\] done as_it_was" "$L" || fail "$2: the title for all five after one"
+  poses_held "$L" || fail "$2 rests while winding up"
+  no_errors "$L" || fail "errors in the fight with $2"
+}
+
+stage_afterlight-halls() {
+  local p=() x
+  (afterlit_hall wraith_arena kilnwraith blow shut shut_that_door "Glass Float") & p+=($!)
+  (afterlit_hall sough_arena soughmother knell furl for_whom "Quiet Bell") & p+=($!)
+  for x in "${p[@]}"; do wait "$x" || exit 1; done
+  p=()
+  (afterlit_hall false_harbour falselight landfall foghorn fair_warning "Harbour Horn") & p+=($!)
+  (afterlit_hall great_balance counterpoise lend settle paid_in_full "Day and Night") & p+=($!)
+  for x in "${p[@]}"; do wait "$x" || exit 1; done
 }
 
 stage_boss3() {
@@ -3331,6 +3362,16 @@ stage_deeds-input() {
   no_errors "$R" || fail "errors after the restart"
 }
 
+stage_reward-no-kill() {
+  local L="$D/reward.log" F="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_rnk.account.json"
+  gd --quit-after 9000 -- --solo --rare=off --elite-seed=0 --exec="$ROOT/scripts/input/reward_no_kill.txt" --profile=rnk >"$L" 2>&1
+  grep -q "\[event\] reward coins=.* loot=[1-9]" "$L" || fail "the vigil paid no loot"
+  grep "\[combat-status\]" "$L" | tail -1 | grep -qE "e5000:([0-9]+)/\1:" || fail "the foe beside us does not stand there unhurt"
+  ! grep -q "blows and spoils" "$L" || fail "the feed enters a foe as beaten"
+  [ "$(jq '.account.compendium.kills // {} | length' "$F")" = 0 ] || fail "counted as beaten: $(jq -c .account.compendium.kills "$F")"
+  no_errors "$L" || fail "errors in the run"
+}
+
 stage_bestiary() {
   local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" L="$D/first.log" R="$D/again.log" A="$D/older.log" F
   local RUN=(--solo --bot --fight --zone=rootwound --enemies=shellgrub --rare=off --elite-seed=0 --seed=7 --respawn=6 --hit-mul=9 --invulnerable --profile=bst)
@@ -4178,7 +4219,10 @@ stage_sound-cues() {
   grep -qE "\[caption\] \[the Lantern Colossus roars, (left|right)" "$A" || fail "no caption of the boss's roar by name"
   grep -qE "\[caption\] \[Lantern Colossus winds up: [a-z ]+, right, far\]" "$D/boss.log" || fail "no caption of the boss's wind-up out of sight"
   grep -q "\[sign\] boss right" "$D/boss.log" || fail "no sign for a boss winding up out of sight"
-  grep -E "\[caption\]|\[sign\]" "$B" && fail "captions or signs with the options off"
+  grep "\[caption\]" "$B" && fail "captions with the option off"
+  # With the options off too: what strikes at us from out of view has its sign, and nothing else has.
+  sed -n '/^\[dev\] boss$/,$p' "$B" | grep -q "\[sign\] boss right" || fail "no sign for a blow from out of view with the option off"
+  grep "\[sign\]" "$B" | grep -vE "\[sign\] (boss|foe|shot) " && fail "other signs with the option off"
   return 0
 }
 

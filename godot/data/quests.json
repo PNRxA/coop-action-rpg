@@ -1223,7 +1223,7 @@
    "available": {
     "flag": "nell_rescued"
    },
-   "summary": "Nell left her lucky wrench on the high shelf in the Bellows Shaft. Halfway up. On the right.",
+   "summary": "Nell left her lucky wrench on the high shelf in the Bellows Shaft. Near the top. On the right.",
    "steps": [
     {
      "text": "Climb",
@@ -1943,7 +1943,7 @@
       },
       {
        "type": "kill",
-       "text": "Drive off galeshrikes",
+       "text": "Drive off galeshrikes (the gallery, the Sighing Stair)",
        "kind": "galeshrike",
        "count": 3
       }
@@ -2104,7 +2104,7 @@
    "act": 4,
    "order": 19,
    "giver": "corra",
-   "summary": "Beyond the Banner Bridges the chasm narrows and breathes. Cross it, silence the pipers, and find the Soughing Throat. Rest at a shrine if you need fallen foes back.",
+   "summary": "Beyond the Banner Bridges the chasm narrows and breathes. Cross it, silence its piper, and find the Soughing Throat. Rest at a shrine if you need fallen foes back.",
    "steps": [
     {
      "text": "Cross the Banner Bridges",
@@ -2132,9 +2132,8 @@
       },
       {
        "type": "kill",
-       "text": "Silence the hushpipers",
-       "kind": "hushpiper",
-       "count": 2
+       "text": "Silence the hushpiper",
+       "kind": "hushpiper"
       }
      ]
     },
@@ -3142,7 +3141,7 @@
       },
       {
        "type": "emote",
-       "text": "Wave at the light in the shrine's glow",
+       "text": "Wave at the light in the shrine's glow ({emote})",
        "emote": "wave",
        "zone": "hub",
        "near": "shrine"
@@ -3584,7 +3583,11 @@
       {
        "type": "kill",
        "text": "Discourage a glintwing (it shoots whoever is furthest away)",
-       "kind": "glintwing"
+       "kind": "glintwing",
+       "early": {
+        "quest": "loose_ends",
+        "flag": "glintwing_early"
+       }
       }
      ]
     },
@@ -3631,7 +3634,7 @@
      "objectives": [
       {
        "type": "enter",
-       "text": "Go down into Upside Row",
+       "text": "Go east into Upside Row",
        "zone": "upside_row"
       },
       {
@@ -3642,7 +3645,7 @@
       },
       {
        "type": "talk",
-       "text": "Find Farthing",
+       "text": "Find Farthing (on a sill over the upper street)",
        "npc": "farthing",
        "dialogue": "farthing_meet"
       }

@@ -146,7 +146,9 @@ cloth), but the **solid mass must match it**, and an attack must not hurt where 
 
 ## 9. Animation
 
-The frame counts are fixed (`layout.json`), so every frame has to do work.
+The frame counts are fixed (`layout.json`), so every frame has to do work. Ordinary foes also have rows for what lies
+between the blows: a turn, a start, a settling, a look round ([ASSETS.md](ASSETS.md#enemies-suggested)). Each kind in its own way:
+what is soft goes first, what is heavy comes late, and what frightens one makes another bold.
 
 - **Anticipate, strike, follow through, settle.** Wind-up: mass moves away from the target
   (squash). Strike: fastest, stretched, the longest silhouette of the row. After it: overshoot,
@@ -158,6 +160,10 @@ The frame counts are fixed (`layout.json`), so every frame has to do work.
   parts out of step.
 - Feet stay on the anchor row and don't slide while they carry weight.
 - Move by whole pixels and redraw; don't rotate or rescale finished pixels.
+- **Every weapon class moves its own way** (`tools/artgen/moves_poses.py`): what the body does says how heavy the thing in
+  its hands is. The spear drives straight lines, the dagger barely winds up, the hammer takes the whole body down with it
+  and is slow to lift, the scythe is set down far out and pulled home. Poses are given by the hands (`hold`): both stay on
+  the shaft, the elbows follow. A raised arm goes past the face, not across it. Same blow, other legs in the air.
 - **Death** is a staged event: hit, buckle, break into readable chunks, settle as a heap. Never a
   dissolve into noise.
 

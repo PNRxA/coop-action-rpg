@@ -10,6 +10,7 @@
   their manifest entries. Don't run `process.sh` on these either.
 - `build_fathom.py [names...]` — the same for Old Fathom and the ravels (`fathom_*`, `ravel_*`), and writes their manifest entries.
   Don't run `process.sh` on these either.
+- `build_afterlit.py [names...]` — the same for the afterlit bosses' own moves (`false_foghorn`, `false_landfall`, and from the game's own sounds `poise_lend`, `poise_settle`).
 - `build_eaves.py [names...]` — the same for everything of the Eaves (act 7: lights, foes, the Caretaker, mini-bosses, rare foes,
   wooden footsteps, `ambience_eaves_loop`), and writes their manifest entries. Don't run `process.sh` on these either.
 - `eaves_players.py` — the toy piano, saw and clock that play in `build_eaves.py`, synthesised.

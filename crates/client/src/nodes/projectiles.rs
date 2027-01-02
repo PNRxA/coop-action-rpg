@@ -115,11 +115,11 @@ pub struct ProjectileLayer {
 fn ground_look(def: &ProjectileDef) -> Option<(&'static str, [f32; 2])> {
     def.ground.then_some(match def.key.as_str() {
         "gust_shove" => ("roll", [1.0, 1.0]),
+        "squall_wave" | "bell_wave" => ("shockwave", [0.8, 0.85]),
         // (Mini-bosses: drawn as wide as they hit; marked areas show their `warn` row first.)
         k if mini_shot(k) => ("roll", [1.0, 1.0]),
         "thud_wave" => ("roll", [0.75, 0.8]),
         "pan_wave" => ("shockwave", [0.7, 0.7]),
-        "squall_wave" => ("shockwave", [0.8, 0.85]),
         _ => ("shockwave", [0.6, 0.85]),
     })
 }

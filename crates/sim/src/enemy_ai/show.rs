@@ -327,6 +327,12 @@ impl Show {
                     b.meter = 0;
                 }
                 b.n = n;
+                // (It has seen somebody, or it would do nothing of the kind.)
+                b.aggro = true;
+                // (Down at somebody a little way off.)
+                if b.def.archetype == Archetype::Flyer {
+                    b.aim = V2::new(0.75 * f32::from(b.facing), 0.66);
+                }
             }
             Act::Fall => {
                 b.mode = Mode::Chase;
@@ -354,12 +360,16 @@ impl Show {
 
     /// Row of its sheet and how it is played, now.
     pub fn pose(&self) -> (&'static str, Clip) {
-        let vel = if self.moving() {
+        (self.b.sprite_anim(self.vel()), pose::clip(&self.b))
+    }
+
+    /// How fast it would go if it went anywhere.
+    pub fn vel(&self) -> V2 {
+        if self.moving() {
             V2::new(60.0 * f32::from(self.b.facing), 0.0)
         } else {
             V2::ZERO
-        };
-        (self.b.sprite_anim(vel), pose::clip(&self.b))
+        }
     }
 
     /// Whether it covers ground (the floor goes by under it).
@@ -456,7 +466,7 @@ fn walks(def: &EnemyDef) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::super::catalog;
+    use super::super::{catalog, life};
     use super::*;
     use crate::sheet::parse_manifest;
 
@@ -489,9 +499,9 @@ mod tests {
                     let rows = at(act);
                     println!("{} p{phase} {act:?}: {}", def.key, rows.join(" > "));
                     for r in &rows {
-                        let squashes = def.archetype == Archetype::Crawler && *r == "windup";
+                        let drawn = life::row_for(|a| sheet.animations.contains_key(a), r);
                         assert!(
-                            sheet.animations.contains_key(*r) || squashes,
+                            drawn == *r || *r == "lunge" && drawn == "walk",
                             "{} {act:?}: no row {r}",
                             def.key
                         );

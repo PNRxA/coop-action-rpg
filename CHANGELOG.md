@@ -12,7 +12,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **Borrowed Light**, a fourth Lantern Trial: one stays with the lamp while its light bears the others across.
 - **Daybright**, a new tier of arms and armour, eight relics, two sets of looks, two companions, two furnishings, new things to gather, cook, brew and throw.
 - **Five more deeds**, and new last steps for those that count acts, bosses, places, mini-bosses and fish. What you had finished stays finished.
-- **Afterlit bosses**: once you have beaten the Lantern Colossus, a light without a lamp hangs before its gate. Open it, and behind the gate waits the Colossus from before it was a ruin: whole, a beacon on its head, and with the lamp-post it once lit the road with. New moves, a new rhythm, the same health. Alone or with friends, with your best times, and something for your lodging for the first win.
+- **Afterlit bosses**: once you have beaten a region's boss, a light without a lamp hangs before its gate. Open it, and behind the gate waits the boss from before it broke: the Colossus with the lamp-post it once lit the road with, the Kilnwraith blowing glass, the Soughmother with her great bell, the Falselight with its tower whole and its foghorn loud, the Counterpoise with the day in one pan and the night in the other. New moves and a new rhythm, but no more health. Alone or with friends, with your best times, and something for your lodging for the first win over each and a title for all five.
 - **The Bestiary**: a page for every foe, rare foe, mini-boss and boss, in the Compendium. Each stands on a small stage in the light of its own region and shows its moves, warnings as long as in the fight. The more often you beat it, the more the page tells: how its blows give themselves away and what to do about them, what it drops and how often, its habits. What you have beaten so far counts, for all your characters.
 - **A region's foes all beaten once** bring a title or a dye, one for each of the seven regions.
 - **A new kind of weapon always shows**: a look picked for your blade no longer covers the bow, staff or maul you take in hand next. It is back when you hold a blade again.
@@ -23,8 +23,19 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **"Bring me" tasks count what you carry**: the line says so when the things are in your bag already, or in your stash. Recipes name what lies in the stash, too.
 - **Dropping a thing** says what becomes of it: your friends can't see it, and it is gone once you leave. Trade to give something away.
 - **Tabs in the dressing room** turn with PgUp / PgDn and LB / RB like everywhere else, and in shops also with a thing picked.
-- **Signs, steps and people that sent you the wrong way**: how to get down the hole in Lanternrest, where Mott waits after the story's third act, where Nell's wrench lies.
+- **The map marks where a quest wants you**: whom you are to talk to, whom you are to beat and where the boss waits have a diamond now, not only the zones to walk into. For ordinary foes it shows the places you know, for the quest you follow.
+- **The first light over** hangs at Lanternrest's shrine when you are asked to wave at it.
+- **Reviving a friend**: one step too far away, the game says so.
+- **The Bestiary counts only what fell**: a foe standing beside you when an event or a Trial paid out could be entered as beaten.
+- **Advice in time**: the signs about Cairnwardens and Hushpipers stand before the first of them now, not behind.
+- **The Sighing Stair's updraft** ends at the rock above it; it blew through and lifted you on the floor over it.
+- **No blow out of nowhere**: when a boss or a foe beyond the edge of the screen strikes or shoots at you, a sign at the edge shows from where.
+- **Landing in peace**: in the Hollow Drop, the Prism Chimney and the Sighing Stair nobody waits under the hole you come in by any more.
+- **The glintwing you beat on the way to Edda counts** when she asks for it, and the Breathing Hall asks for the one piper it has.
+- **Signs, steps and people that sent you the wrong way**: how to get down the hole in Lanternrest, where Mott waits after the story's third act, where Nell's wrench lies, which street Farthing is stuck over. A camp-fire no longer asks you to experiment where you can't.
 - Every prompt says what the key does, tips about a place stay in that place, an empty ability slot and a bag that shows only some of your things say so, and a duel that finds no room says what is in the way.
+- **Every melee weapon moves its own way**: the hammer comes down from overhead with the whole body, the spear thrusts, the dagger jabs, the axe chops, the long blade sweeps with both hands, the staff whirls, the scythe is set down far out and pulled home, the short blade cuts clean. Combos have a second swing and a last blow with more weight, upwards, downwards and in the air too, and friends see them. They strike as fast and as far as before.
+- **The foes have come alive**: they turn, start when they see you, settle after a blow, reel away from the side you strike from, and look about them when nothing happens. The Shellgrub coils under its stone and rocks to a halt, the Gloam Moth wipes its eye and sees stars after a dive, the Bloomspitter pumps its throat full, the Stonehorn shakes the rubble out of its back, the Driplurk pulls itself home on its thread. Each dies in a way of its own. Warnings are as long as ever, only easier to read.
 
 ## 0.5.2
 

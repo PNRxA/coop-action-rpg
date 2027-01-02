@@ -49,7 +49,12 @@ fn run(mut b: EnemyBrain, name: &str, at: V2) -> Run {
         secs: 0.0,
         strip: None,
     };
-    let (mut pos, mut vel) = (V2::ZERO, V2::ZERO);
+    let up = if b.def.ai.boss.style == "sough" {
+        b.def.ai.boss.hover
+    } else {
+        0.0
+    };
+    let (mut pos, mut vel) = (V2::new(0.0, -up), V2::ZERO);
     for _ in 0..900 {
         let targets = [at];
         let mut s = Sense::new(DT, pos, &targets);

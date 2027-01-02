@@ -675,7 +675,14 @@
      "tell": "It springs at a wall and holds on.",
      "answer": "The bolts come one by one. Walk under it and wait for it to come down."
     }
-   }
+   },
+   "forms": [
+    {
+     "key": "kilnwraith_afterlit",
+     "name": "In the afterlight",
+     "text": "As it was while the kiln still drew. Cheeks full, pipe up: one bubble to jump, one to run under. Claws flung wide: fire comes in from both ends of the hall."
+    }
+   ]
   },
   {
    "key": "galeshrike",
@@ -979,7 +986,14 @@
      "tell": "She beats against the ceiling.",
      "answer": "Look for the marks on the floor and stand between them."
     }
-   }
+   },
+   "forms": [
+    {
+     "key": "soughmother_afterlit",
+     "name": "In the afterlight",
+     "text": "With the great bell still on her tail. When it swings up, leave the spot before her and hop the waves. When she folds herself up, find a gap in the plumes."
+    }
+   ]
   },
   {
    "key": "wicklure",
@@ -1284,7 +1298,14 @@
      "tell": "The bare lamp shines straight up.",
      "answer": "Falling lights on the marked spots. Stand between."
     }
-   }
+   },
+   "forms": [
+    {
+     "key": "falselight_afterlit",
+     "name": "In the afterlight",
+     "text": "The tower whole, the light still true. It leans back, and all of it comes down in front: your turn. It covers its ears, and three blasts follow."
+    }
+   ]
   },
   {
    "key": "thudkin",
@@ -1581,7 +1602,14 @@
      "tell": "Off its plinth, it begins to turn.",
      "answer": "It spins right across, and low. Jump."
     }
-   }
+   },
+   "forms": [
+    {
+     "key": "counterpoise_afterlit",
+     "name": "In the afterlight",
+     "text": "When it weighed the day against the night. The day slides out on its chain and comes back: jump it twice. When it looks up its line, don't stand under it."
+    }
+   ]
   },
   {
    "key": "dustkin",

@@ -64,7 +64,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | Tilesets | 7 | 7 |
 | Parallax | 33 | 33 |
 | Enemies | 83 | 83 |
-| Bosses | 18 | 18 |
+| Bosses | 22 | 22 |
 | Props | 126 | 126 |
 | NPC sprites | 16 | 16 |
 | Portraits | 17 | 17 |
@@ -130,20 +130,20 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| shellgrub | 15 frames | **done** | foundation |
-| gloam_moth | 13 frames | **done** | foundation |
-| bloomspitter, bloomspitter_glob | 15 frames + 8 fx | **done** | foundation |
-| stonehorn | 27 frames | **done** | foundation |
-| driplurk | 18 frames | **done** | foundation |
+| shellgrub | 67 frames | **done** | foundation |
+| gloam_moth | 67 frames | **done** | foundation |
+| bloomspitter, bloomspitter_glob | 54 frames + 8 fx | **done** | foundation |
+| stonehorn | 88 frames | **done** | foundation |
+| driplurk | 78 frames | **done** | foundation |
 | anvilback | 24 frames | **done** | cinderworks |
 | slagworm | 25 frames | **done** | cinderworks |
 | cinderpot, cinderpot_bomb | 22 frames + 8 fx | **done** | cinderworks |
-| sparkmite | 13 frames | **done** | cinderworks |
+| sparkmite | 59 frames | **done** | cinderworks |
 | galeshrike | 21 frames | **done** | galewell |
 | reelhook, reelhook_hook | 29 frames + 4 fx | **done** | galewell |
 | cairnwarden, cairnwarden_gust | 24 frames + 4 fx | **done** | galewell |
 | hushpiper | 25 frames | **done** | galewell |
-| hushmote | 13 frames | **done** | galewell |
+| hushmote | 58 frames | **done** | galewell |
 | wicklure | 19 frames | **done** | slackwater |
 | ballastback | 27 frames | **done** | slackwater |
 | knelljelly, knelljelly_ring | 22 frames + 5 fx | **done** | slackwater |
@@ -236,6 +236,10 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | halfpast, halfpast_hand | 39 frames + 4 fx | **done** | its own session |
 | fathom_keeping | 21 frames | **done** | its own session |
 | colossus_afterlit, afterlit_lamp | 46 frames + 12 fx | **done** | its own session |
+| kilnwraith_afterlit, afterlit_bubble, afterlit_door | 65 frames + 16 fx | **done** | its own session |
+| soughmother_afterlit, afterlit_plume | 144 frames + 10 fx | **done** | its own session |
+| falselight_afterlit, afterlit_blast | 166 frames + 4 fx | **done** | its own session |
+| counterpoise_afterlit | 173 frames | **done** | its own session |
 
 ### Props
 
@@ -660,7 +664,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| furnishings | 100 drawings | **done** | effects |
+| furnishings | 104 drawings | **done** | effects |
 | walls | 6 drawings | **done** | effects |
 | floors | 6 drawings | **done** | effects |
 | trophies | 8 drawings | **done** | effects |

@@ -17,6 +17,8 @@ legend e flood 38 6.5
 legend J enemy knelljelly summon
 legend I enemy inkcuttle summon
 legend M prop mooring_post
+// What the hall remembers (docs/REMATCHES.md).
+place 50 29 prop afterlight
 grid
 ######################################################################
 ######################################################################

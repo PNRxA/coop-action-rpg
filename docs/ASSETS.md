@@ -86,6 +86,35 @@ cells on the doll's anchor, a row per instrument, shown over an existing row of 
 In rows 22-30 the frame is the phase of the shot: 0 raising, 1 full draw (held), 2 loose,
 3 follow-through. The far hand holds the bow out along the aim, the near one draws.
 
+Rows 5-7 are the plain slashes: for bare hands, slings and censers, and for any weapon class without moves of its own.
+
+### Weapon moves
+
+A melee class has attack animations of its own in `characters/moves/<class>.pack` (`tools/artgen/moves.py`): one file with
+the cells of every layer's variants for that class (the weapons': only its own), each a PNG of 6 columns of 48x48 cells
+with the same anchor, `_dye` and `_hair` masks as the base sheets. `anim.json` → `moves` says what is played:
+
+| Row | When |
+| --- | --- |
+| `side`, `side_b` | the swings of a combo in turn (`side_b` with `back`: from below, the arc is drawn upside down) |
+| `finish` | the last swing of a combo and the charged one (without it: the two above go on) |
+| `up`, `down` | up- and down-slash |
+| `air_side`, `air_side_b`, `air_finish`, `air_up` | the same off the ground (without them: the ground's) |
+
+Each frame has its own time (`secs`); `strike` is the frame of the blow. The simulation hits from the press for 0.12 s, so
+the striking frame must show within 0.056 s, as the plain slash's does; frames after the 0.26 s of a swing are only seen
+by whoever stands still (a hammer is slow to lift again). When a blow lands earlier, the game jumps to that frame and the
+hit-stop holds it. The swing's effect starts with that frame, never before, and goes along with the character
+while the blow is live; `lead` is how much of it has happened by then, `off` puts a thrust's in line with the hand. `moves.py` refuses rows that break this and a unit test checks it (`logic/moves.rs`).
+
+A look is composed with the moves of the one class it shows, below the base rows: 4 rows of cells more. Nothing of it
+is sent: the receiving game knows the animation state, the weapon shown and each `AttackStarted`, and counts the combo.
+
+To add or change moves: poses in `moves_poses.py`, `moves_preview.py sheet|gif` to look at them, `doll_check.py
+--moves=<class>` until nothing shows through, `moves.py <class>` to write the pack. **New outfit parts** are drawn into the
+packs by `generate.py characters` like the base sheets; `verify.py` names a part that is missing from one (the game then
+shows the plain slashes for that look).
+
 The slash rows draw only the character's pose (arm/weapon); the slash arc itself is a separate
 VFX sprite. The attack is active for ~0.12 s of a 0.26 s swing, so the impact pose should be
 frames 1–2.
@@ -166,10 +195,28 @@ fall back to the table above. Names must match the table.
   `assets/enemies/enemies.json` and the sheet pixel that sits on the hurtbox's bottom-centre
   (`sprite_feet`; droppers also `sprite_feet_hanging` for the upside-down ceiling rows), so a
   sprite always lines up with its hitbox whatever the sheet's anchor. Animation names per
-  archetype: crawler `idle`/`walk`/`hurt`/`death`; flyer `hover`/`dive`; turret `idle`/`attack`;
+  archetype: crawler `idle`/`walk`/`windup`/`lunge`/`hurt`/`death`; flyer `hover`/`dive`; turret `idle`/`attack`;
   brute `idle`/`walk`/`windup`/`charge`/`stun`; dropper `cling`/`crawl`/`drop`/`pounce`; boss
   `idle`/`slam`/`volley`/`hurt`/`death`. Effect sheets nested under an entry's `fx` (globs, orbs,
   the slam telegraph/shockwave) are addressable by their own key.
+- **Life between the blows** (`crates/sim/src/enemy_ai/life.rs`): rows any foe's sheet may have besides those, shown from
+  the replicated state on every screen and never in the way of a wind-up, a blow, an opening or a death: `turn` (drawn
+  facing the new way: its first frames look back), `notice`, `settle` (after a blow that leads straight back to walking),
+  `<row>_look` (now and then instead of one round of `idle`, `walk`, `hover`..., not in the calm picture), `hurt_back`
+  (struck from behind), `flinch` (struck, for those no blow interrupts). A wind-up row with `"last": 0.09` keeps its last
+  frame for its last 0.09 s, however long the wind-up is. Sheets redrawn for it are packed (`col`), and keep body, feet
+  and box; where a cell grew, `anchor` and `sprite_feet` moved with it:
+
+  | Kind | Cell | Rows (frames) |
+  | --- | --- | --- |
+  | `shellgrub` | 48x40 | `idle` 6, `walk` 8, `idle_look` 10 (into its shell, out again), `walk_look` 8, `turn` 4, `notice` 4, `windup` 5 (coiled, stone cocked), `lunge` 4, `settle` 4, `hurt` 3, `hurt_back` 3, `death` 8 |
+  | `gloam_moth` | 40x40 | `hover` 8, `hover_look` 10 (wipes its eye), `turn` 4, `notice` 4, `windup` 6 (reared, eye on fire), `dive` 4 (by where it goes), `dive_steep` 4, `dive_flat` 4, `recover` 9 (dizzy), `hurt` 3, `hurt_back` 3, `death` 8 |
+  | `bloomspitter` | 48x40 | `idle` 8, `idle_look` 11 (a gnat), `turn` 4, `notice` 4, `windup` 6 (throat full), `attack` 9 (the mouth opens on frame 3), `flinch` 3, `death` 9 |
+  | `stonehorn` | 64x56 | `idle` 6, `idle_look` 8, `walk` 8, `walk_look` 8 (sniffs), `turn` 5, `notice` 4, `windup` 8 (rears, comes down, scrapes), `charge` 8 (2 to be off in, then a loop of 6), `recover` 6 (skids), `stun` 9 (3 into the wall, then a loop of 6), `shake` 5 (comes to itself), `flinch` 3, `death` 10 |
+  | `driplurk` | 48x40 | `cling` 8, `cling_look` 8, `drop_windup` 5 (hanging), `drop` 3 (falling), `settle` 4 (also after a fall), `idle` 5, `walk` 8, `turn` 4, `notice` 4, `windup` 5, `pounce` 4, `climb` 6 (on its thread), `hurt` 3, `hurt_back` 3, `death` 8 |
+  | `sparkmite` | 24x24 | `fly` 8, `fly_look` 8 (blows on its coal), `turn` 3, `notice` 4, `windup` 5, `dart` 4 (by where it goes, 1 to be off in, then a loop of 3), `dart_down` 4, `dart_up` 4, `recover` 5 (burnt out), `hurt` 3, `hurt_back` 3, `death` 8 |
+  | `hushmote` | 24x24 | `fly` 8, `fly_look` 8 (goes out, all but), `turn` 3, `notice` 4, `windup` 5, `dart` 4 (as the Sparkmite), `dart_down` 4, `dart_up` 4, `recover` 5 (out of breath), `hurt` 3, `hurt_back` 3, `death` 7 |
+
 - `enemies/driplurk_glow.png` (added through `tools/artgen/redraw/driplurk.py`, `driplurk_glow` under
   the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png`.
   Any kind gets such an overlay drawn on top automatically if a `<sprite>_glow` sheet exists.
@@ -574,6 +621,9 @@ Old Fathom ([OLD_FATHOM.md](OLD_FATHOM.md); 34 files in `enemies/`, 33 events; 4
 and spectrograms, not auditioned; layered by `tools/audiogen/build_fathom.py`): `fathom_*` for the giant, its winches and the
 Low Lamp, `ravel_hop` / `ravel_undone` / `ravel_idle`. `fathom_winch` is a loop of 1.2 s (`edit/loop_mode=2`), `fathom_drum` has two takes.
 Its theme `boss_fathom` (`Track::Fathom`) is an ElevenLabs track like the others (2,500 credits), a loop of 56 bars cut from one take, chosen by ear from three.
+The afterlit bosses ([REMATCHES.md](REMATCHES.md); 4 files in `enemies/`, 31 ElevenLabs credits; measured with `measure.py`, not
+auditioned; layered by `tools/audiogen/build_afterlit.py`): `false_foghorn`, `false_landfall`, `poise_lend`,
+`poise_settle` (these two from sounds the game had), their blows timed to the moves'.
 The Eaves ([EAVES.md](EAVES.md); 60 files, 58 events, and two pieces of music; 4,558 ElevenLabs credits, 4,212 of them the music; measured with `measure.py` and
 spectrograms, not auditioned; built by `tools/audiogen/build_eaves.py`): `world/` `light_on`, `light_going`, `lamp_*`, `ambience_eaves_loop`; `player/`
 `footstep_wood` (3); `enemies/` the six foes, `keeper_*` (the Caretaker), the mini-bosses and rare foes as above, and

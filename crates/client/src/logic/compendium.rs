@@ -337,6 +337,7 @@ pub const TITLES: &[(&str, &str)] = &[
     ("back_up_again", "and Back Up Again"),
     ("odd_jobber", "Odd-Jobber"),
     ("wall_walker", "Wall-Walker"),
+    ("remembrancer", "the Remembrancer"),
     ("twice_shy", "Twice for Luck"),
     ("return_to_sender", "Return to Sender"),
     ("elsewhere", "Usually Elsewhere"),

@@ -47,6 +47,8 @@ The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is lef
 | `giant_art.py`, `redraw/fathom_*.py` | Old Fathom, the giant: packs its pieces and writes `giant/giant.json`; the drawings: `_kit` the painter (parts modelled as a relief, lit once, cut into flat tones), `_head`, `_crown`, `_beard`, `_hands` (one rig, a pose is a table of joints), `_arms`, `_props`, `_foes` |
 | `tiles.py` | biome tilesets (`BIOMES`): one atlas layout + JSON schema; the tiles are in `redraw/<biome>_tiles.py` |
 | `backgrounds.py` | builds the 3 parallax layers per biome, 640-periodic (drawn in `redraw/<biome>_bg.py`) |
+| `moves.py`, `moves_poses.py` | the weapon classes' own attacks: poses and times, and the packs `characters/moves/<class>.pack` (docs/ASSETS.md, Weapon moves); `moves.py hammer` writes one class again |
+| `moves_preview.py` | a class's rows as a sheet, or a GIF at real speed beside the plain slashes, without writing anything |
 | `props.py` | builds the prop sheets and `props.json`; the drawings are in `redraw/` |
 | `vfx.py` | lays out the effect sheets and `vfx.json`; drawings: `redraw/fx_*.py` (tables `VFX`) |
 | `font.py`, `redraw/ui_font.py` | ASCII pixel fonts (5x7 regular / bold / outline, 7x10 large): the letters as text, and their spacing and kerning, written into the sheets' `.import` files |

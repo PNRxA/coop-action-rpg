@@ -135,7 +135,7 @@ What is credited from an old save is never sent.
 | 34 | **Upstairs, Mind Your Head** `all_eaves` | Find all seven places of the Eaves. One of them has been boarded up, a little too neatly. | 7: Ticking Blue (dye) | from the save, also what was before |
 | 35 | **The Last of the Light** `last_of_light` | Jump off a ledge of dust in the Eaves in the last half-second before its light goes. | 1: 50 coins | in play, from version 0.3 |
 
-### Big ones (13)
+### Big ones (18)
 
 | No. | Deed | What to do | Steps and what they bring | Counted |
 | --- | --- | --- | --- | --- |
@@ -151,7 +151,12 @@ What is credited from an old save is never sent.
 | 59 | **Arms Wide** `arms_wide` | See Old Fathom off, so that it lets go. | 1: 150 coins, friends hear | from the save, also what was before |
 | 60 | **All of Its Pockets** `its_pockets` | Get everything back that Old Fathom kept for you. | 10: Finder's Keeper (title) | from the save, also what was before |
 | 61 | **Mind the Lamps** `road_lamps` | Defeat the Afterlit Colossus. The afterlight before its gate opens for who has beaten it once. | 1: Road Lamp (furnishing), friends hear | from the save, also what was before |
-| 62 | **In Writing** `caretaker` | Defeat the Caretaker, who is only putting things away. | 1: 200 coins, friends hear | from the save, also what was before |
+| 62 | **Shut That Door** `shut_that_door` | Defeat the Afterlit Kilnwraith. There is a draught. | 1: Glass Float (furnishing), friends hear | from the save, also what was before |
+| 63 | **For Whom** `for_whom` | Defeat the Afterlit Soughmother, and let somebody else get the door. | 1: Quiet Bell (furnishing), friends hear | from the save, also what was before |
+| 64 | **Fair Warning** `fair_warning` | Defeat the Afterlit Falselight. It did sound the horn first. | 1: Harbour Horn (furnishing), friends hear | from the save, also what was before |
+| 65 | **Paid in Full** `paid_in_full` | Defeat the Afterlit Counterpoise. You come out even. | 1: Day and Night (furnishing), friends hear | from the save, also what was before |
+| 66 | **As It Was** `as_it_was` | Defeat all five afterlit bosses. Somebody ought to remember them in one piece. | 5: the Remembrancer (title), friends hear | from the save, also what was before |
+| 67 | **In Writing** `caretaker` | Defeat the Caretaker, who is only putting things away. | 1: 200 coins, friends hear | from the save, also what was before |
 
 ### Fighting (7)
 

@@ -17,6 +17,18 @@ fn hover_point(b: &EnemyBrain, anchor: V2) -> V2 {
     )
 }
 
+/// The row of a dive this way: it is drawn pointing where it goes.
+pub(super) fn dive_row(way: V2) -> &'static str {
+    let (along, down) = (way.x.abs(), way.y);
+    if down < along * 0.4 {
+        "dive_flat"
+    } else if down > along * 1.15 {
+        "dive_steep"
+    } else {
+        "dive"
+    }
+}
+
 fn steer(from: V2, to: V2, max: f32) -> V2 {
     let d = to - from;
     let v = d * 2.5;

@@ -209,8 +209,7 @@ impl Game {
             // Less loot than the first time, but a kill like any other: what one wears for kills and
             // finds works.
             Self::kill_quickens(s);
-            let mut ctx = Self::kill_ctx(s, pos);
-            ctx.kind = Some(key);
+            let ctx = Self::kill_ctx(s, Some(key), false);
             let player = self.character.combat_level();
             let mut drops = minis::repeat_loot(&mut s.rng, def, level, player, &ctx);
             let worn = &s.kit.relics;

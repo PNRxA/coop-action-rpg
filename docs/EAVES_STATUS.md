@@ -2,8 +2,8 @@
 
 Act 7 ([EAVES.md](EAVES.md)) is built and ready to be looked at. Delete this file when it lands.
 
-1. **Merged with main** (7bc9c8b4: bestiary, afterlit Colossus, armour pictures). Protocol 33 (why: `crates/protocol/src/lib.rs`).
-   Renumbered for it: the Caretaker is kind 106 and deed 62, its Cap and Cover attacks 85 and 86, two furnishings 99 and 100.
+1. **Merged with main** (up to 680fbd49: bestiary, afterlit bosses, armour pictures, weapon swings). Protocol 33 (why: `crates/protocol/src/lib.rs`).
+   Renumbered for it: the Caretaker is kind 106 and deed 67, five of its attacks 90 to 94, two furnishings 103 and 104.
 2. **Foes placed, room gates, the story from end to end**: done. The bestiary has the region's 15 pages and a title for all of them beaten.
 3. **The Caretaker**: 317 frames. Measured at its final health ([GAMEPLAY.md](GAMEPLAY.md#the-caretaker)): alone 5:08 and 5:15, one run of three not won in 15 minutes;
    3:12 and 3:18 with three, 2:43 twice with eight.

@@ -762,7 +762,12 @@ type Moment = (EnemyBrain, V2, Vec<Projectile>);
 
 /// `b` at what its pattern has at `turn` and right after it, someone standing at `x` all the while.
 fn two_moves(mut b: EnemyBrain, phase: u8, turn: usize, x: f32) -> Vec<Moment> {
-    let mut w = World::at(V2::ZERO);
+    let up = if b.def.ai.boss.style == "sough" {
+        b.def.ai.boss.hover
+    } else {
+        0.0
+    };
+    let mut w = World::at(V2::new(0.0, -up));
     let half = b.def.ai.boss.arena_half;
     w.span = (-half, half);
     (b.phase, b.r) = (phase, turn as u8);
@@ -785,11 +790,16 @@ fn two_moves(mut b: EnemyBrain, phase: u8, turn: usize, x: f32) -> Vec<Moment> {
 /// strikes, gets through it unhurt from `x`.
 fn a_way_through(turn: &[Moment], x: f32) -> Result<(), usize> {
     const THINK: usize = 10;
+    // (A body that throws itself at one in an old move, like the Kilnwraith's dash, has always been for a dash of
+    // one's own: only its shots count.)
+    let old = |b: &EnemyBrain| {
+        b.mode == Mode::Attack && !b.def.ai.boss.own.iter().any(|m| m.name == b.n.name())
+    };
     let hurt = |i: usize, h: &Hero| {
         let (b, pos, shots) = &turn[i];
         let me = player(h.feet);
         shots.iter().any(|p| p.live() && p.touches(&me))
-            || (b.contact_damage().is_some() && b.contact_rect(*pos).intersects(&me))
+            || (!old(b) && b.contact_damage().is_some() && b.contact_rect(*pos).intersects(&me))
             || b.strike(*pos).is_some_and(|s| s.0.intersects(&me))
     };
     let half = turn[0].0.def.ai.boss.arena_half;
@@ -848,35 +858,42 @@ fn a_way_through(turn: &[Moment], x: f32) -> Result<(), usize> {
 #[test]
 fn afterlit_moves_leave_a_way_out() {
     let all = || catalog().kinds.iter().filter(|k| k.remembers.is_some());
-    for def in all() {
-        for (p, pattern) in def.ai.boss.patterns.iter().enumerate() {
-            for (turn, name) in pattern.iter().enumerate() {
-                let own = name.trim_end_matches('+');
-                if !def.ai.boss.own.iter().any(|m| m.name == own) {
-                    continue;
-                }
-                let mut hit = 0;
-                for x in [40.0, -56.0, 72.0, -100.0, 140.0, -180.0] {
-                    let b = EnemyBrain::new(def, V2::ZERO, 1);
-                    let t = two_moves(b, p as u8 + 1, turn, x);
-                    let who = format!("{} p{} {name} from {x}", def.key, p + 1);
-                    if let Err(i) = a_way_through(&t, x) {
-                        let (b, ..) = &t[i.min(t.len() - 1)];
-                        panic!(
-                            "{who}: caught {:.2} s into it, in its {:?}",
-                            i as f32 * DT,
-                            b.n
-                        );
-                    }
-                    // Who stays where they are is hit from somewhere.
-                    let me = player(V2::new(x, 0.0));
-                    hit += u32::from(t.iter().any(|(b, pos, shots)| {
-                        shots.iter().any(|p| p.live() && p.touches(&me))
-                            || b.strike(*pos).is_some_and(|s| s.0.intersects(&me))
-                    }));
-                }
-                assert!(hit >= 2, "{} {name}: no need to move", def.key);
+    let one = |def: &'static defs::EnemyDef, p: usize, turn: usize, name: &str| {
+        let mut hit = 0;
+        for x in [40.0, -56.0, 72.0, -100.0, 140.0, -180.0] {
+            let b = EnemyBrain::new(def, V2::ZERO, 1);
+            let t = two_moves(b, p as u8 + 1, turn, x);
+            let who = format!("{} p{} {name} from {x}", def.key, p + 1);
+            if let Err(i) = a_way_through(&t, x) {
+                let (b, ..) = &t[i.min(t.len() - 1)];
+                panic!(
+                    "{who}: caught {:.2} s into it, in its {:?}",
+                    i as f32 * DT,
+                    b.n
+                );
             }
+            // Who stays where they are is hit from somewhere.
+            let me = player(V2::new(x, 0.0));
+            hit += u32::from(t.iter().any(|(b, pos, shots)| {
+                shots.iter().any(|p| p.live() && p.touches(&me))
+                    || b.strike(*pos).is_some_and(|s| s.0.intersects(&me))
+            }));
         }
-    }
+        assert!(hit >= 2, "{} {name}: no need to move", def.key);
+    };
+    // (A thread for each boss: together they take a while.)
+    std::thread::scope(|threads| {
+        for def in all() {
+            threads.spawn(move || {
+                for (p, pattern) in def.ai.boss.patterns.iter().enumerate() {
+                    for (turn, name) in pattern.iter().enumerate() {
+                        let own = name.trim_end_matches('+');
+                        if def.ai.boss.own.iter().any(|m| m.name == own) {
+                            one(def, p, turn, name);
+                        }
+                    }
+                }
+            });
+        }
+    });
 }

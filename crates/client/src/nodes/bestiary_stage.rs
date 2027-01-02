@@ -17,6 +17,7 @@ use super::sheet_sprite::{self, ENEMIES_MANIFEST, SheetSprite};
 use super::theme;
 use crate::logic::bestiary::Region;
 use crate::logic::enemy_ai::defs::Own;
+use crate::logic::enemy_ai::life::Life;
 use crate::logic::enemy_ai::show::{Act, Show};
 use crate::logic::enemy_ai::{Archetype, EnemyDef};
 use crate::logic::telegraph_look::{self, Options, Tell};
@@ -65,6 +66,7 @@ pub struct BestiaryStage {
     nobody: Option<Gd<Label>>,
     zoom: f32,
     show: Option<Show>,
+    life: Life,
     body: Option<Gd<Node2D>>,
     sprite: Option<SheetSprite>,
     glow: Option<SheetSprite>,
@@ -438,6 +440,7 @@ impl BestiaryStage {
         self.body = Some(body);
         self.sprite = Some(s);
         self.show = Some(Show::new(def, phase, act));
+        self.life = Life::new(u32::from(def.id));
     }
 
     fn advance(&mut self, dt: f32) {
@@ -452,12 +455,9 @@ impl BestiaryStage {
         };
         let def = show.b.def;
         show.tick(dt);
-        let (row, clip) = show.pose();
-        // (A sheet without the row: the squash below is its wind-up, as in play.)
-        let drawn = s.has_anim(row);
-        let row = if drawn { row } else { "idle" };
-        s.play_clip(row, clip);
-        s.advance(dt);
+        let calm = super::prefs::calm();
+        let shown = self.life.show(&show.b, show.vel(), false, calm, &s.def, dt);
+        s.show(shown.row, shown.frame);
         let hanging = show.b.hanging();
         let feet = if hanging {
             def.sprite_feet_hanging.unwrap_or(def.sprite_feet)
@@ -467,11 +467,11 @@ impl BestiaryStage {
         let offset = Vector2::new(-feet[0], -feet[1]);
         s.sprite.set_offset(offset);
         if let Some(g) = &mut self.glow {
-            g.play_clip(row, clip);
-            g.advance(dt);
+            g.show(shown.row, shown.frame);
             g.sprite.set_offset(offset);
         }
         let telling = show.winding();
+        let squashes = def.archetype == Archetype::Crawler && !s.has_anim("lunge");
         let tell = match telling {
             Some(u) => Some(Tell::Windup(u)),
             None if show.open() => Some(Tell::Vulnerable),
@@ -523,7 +523,6 @@ impl BestiaryStage {
             // (From under the ceiling, its back against it.)
             up = (room - ROOF - def.size[1]) * (1.0 - d);
         }
-        let squashes = matches!(def.archetype, Archetype::Crawler | Archetype::Dropper);
         let (sx, sy) = match telling {
             Some(_) if squashes => (1.15, 0.85),
             _ => (1.0, 1.0),

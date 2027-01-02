@@ -22,6 +22,9 @@ pub struct SheetAnim {
     pub fps: f32,
     #[serde(rename = "loop", default)]
     pub looping: bool,
+    /// A wind-up's last frame belongs to the last so many seconds of it (0: it is simply the one that is held).
+    #[serde(default)]
+    pub last: f32,
 }
 
 fn default_fps() -> f32 {
@@ -162,7 +165,10 @@ mod tests {
         let (m, _) = parse_manifest(ENEMIES).unwrap();
         let grub = &m["shellgrub"];
         assert!(grub.animations.contains_key("walk"));
-        assert_eq!(grub.rect("hitbox"), Some([6.0, 13.0, 21.0, 18.0]));
+        // (Measured from its feet: the cell around it may grow, the body may not.)
+        let [x, y, w, h] = grub.rect("hitbox").unwrap();
+        let [fx, fy] = grub.anchor;
+        assert_eq!([x - fx, y - fy, w, h], [-10.0, -18.0, 21.0, 18.0]);
         // Nested effect sheets are reachable by their own key.
         for fx in ["bloomspitter_glob", "colossus_orb", "colossus_slam_fx"] {
             assert!(m.contains_key(fx), "{fx}");

@@ -1,15 +1,23 @@
-"""Bloomspitter (32x32, rooted turret) and its venom glob (16x16).
+"""Bloomspitter (48x40, rooted turret) and its venom glob (16x16).
 
 A heavy bud on a bent stalk: two fleshy petals are the lips, a crest of petals sits at the nape,
 a venom sac hangs under the jaw. The head is drawn in its own frame (position, tilt, squash); the
-crest and the leaves follow one frame later. The muzzle of the spit (attack frame 2) is (26, 14).
+crest and the leaves follow one frame later. The muzzle of the spit (attack frame 3) is (26, 14).
+
+How it moves: it has no feet, so everything starts at the root and runs up the stalk like a swallow the wrong way
+round; the heavy head swings at the end of it and the crest whips after. Its temper is a glutton's.
+
+Poses are written in the pixels of a 32x32 cell with the floor under row 30; the sheet's has 8 px more on
+either side and above.
 """
 from __future__ import annotations
 
 import artkit as K
 import raster as R
+from redraw.afterlit_kit import canvas
+from redraw.foe_kit import mirrored
 
-CELL = 32
+SPR = canvas(48, 40, 8, 8)
 FLOOR = 30                      # last row that may hold a pixel: the floor starts below it
 M, E = K.MOSS, K.EMBER
 P = K.ramp("2a1238", "541f4e", "8a3462", "c2557a", "e58c98", "f6ccb4")      # petal flesh
@@ -72,11 +80,12 @@ def leaf(s, root, tip, rise, width, front, ramp=M, clip=None):
 
 
 def spit(hx=14.0, hy=12.0, deg=0.0, sx=1.0, sy=1.0, opn=0.0, sac=0.35, hot=1, eye="open", crest=0.0, fold=0.0,
-         leaves=(0.0, 0.0), stem=-1.0, root=14.0, dead=0, drool=0):
+         leaves=(0.0, 0.0), stem=-1.0, root=14.0, dead=0, drool=0, gulp=None, spray=0):
     """One frame. opn: mouth 0..1, sac: throat 0..1 (hot: its brightest tone goes up), crest: sway
     of the nape petals in degrees, fold: they lie flat, leaves: rise of the left / right leaves,
-    stem: how far the stalk bows back."""
-    s = K.Spr(CELL)
+    stem: how far the stalk bows back, gulp: where along it a swallow is (0 root, 1 throat), spray: drops before
+    its mouth."""
+    s = SPR()
     petal, green = (W, DRY) if dead else (P, M)
 
     def T(*pts, turn=0.0, pivot=(0, 0)):
@@ -91,6 +100,9 @@ def spit(hx=14.0, hy=12.0, deg=0.0, sx=1.0, sy=1.0, opn=0.0, sac=0.35, hot=1, ey
     mid = ((root + neck[0]) / 2 + stem, (28 + neck[1]) / 2)
     pts = K.spline([(root, 29), mid, neck], closed=False, steps=4)
     st = s.limb(pts, 2.6, 1.9) & s.rect(0, 0, 31, FLOOR - 1)
+    if gulp is not None:
+        x, y = pts[min(len(pts) - 1, int(round(gulp * (len(pts) - 1))))]
+        st |= s.ell(x, y, 3.9, 3.2) & s.rect(0, 0, 31, FLOOR - 1)
     shape(s, st, green, (1, 2, 3), cuts=(0.36, 0.74))
     # the sepal behind the head
     f = 1 - 0.4 * fold
@@ -133,6 +145,9 @@ def spit(hx=14.0, hy=12.0, deg=0.0, sx=1.0, sy=1.0, opn=0.0, sac=0.35, hot=1, ey
         x, y = T((8.0, 4.6))[0]
         for j in range(drool):
             s.put(s.px((x, y + 1 + j)), V[3 if j else 4])
+    for j, (x, y, c) in enumerate(((11.6, -4.6, 4), (13.6, -0.6, 5), (12.4, 3.4, 4), (16.0, 1.6, 3))[:spray]):
+        x, y = T((x, y))[0]
+        s.put((s.px((x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)) if j < 2 else s.px((x, y), (x + 1, y))) & ~s.alpha, V[c])
     # near leaves, over the foot of the stalk
     leaf(s, (root + 0.5, 29.6), (root - 11.6, 29.4), 2.0 + ll, 3.6, True, green)
     leaf(s, (root, 29.6), (root + 13.0, 29.4), 1.6 + rl, 3.6, True, green)
@@ -141,26 +156,89 @@ def spit(hx=14.0, hy=12.0, deg=0.0, sx=1.0, sy=1.0, opn=0.0, sac=0.35, hot=1, ey
     return s
 
 
+def gnat(s, x, y):
+    """Somebody small who came too near."""
+    s.put(s.px((x, y), (x + 1, y)) & ~s.alpha, K.INK)
+    s.put(s.px((x, y - 1)) & ~s.alpha, K.STONE[4])
+
+
+def deaths():
+    """It chokes on its own venom: one swallow too many goes down, comes up again and bursts the throat; then the
+    sap goes out of it from the head down, and the bud folds shut on the floor."""
+    a = spit(11.4, 13.6, -24, opn=0.9, sac=0.3, eye="wide", crest=34, fold=0.3, leaves=(1.4, -0.6), stem=-2.0)
+    b = spit(13.0, 13.4, -12, opn=-0.4, sac=0.8, hot=2, eye="wide", crest=10, fold=0.6, leaves=(2.0, 1.4), stem=-2.4, gulp=0.55)
+    c = spit(13.4, 11.4, -4, 1.06, 1.06, opn=-0.5, sac=1.35, hot=3, eye="shut", crest=-16, fold=0.2, leaves=(2.6, 2.4), stem=-1.0)
+    d = spit(15.6, 12.4, 14, opn=0.9, sac=0.0, hot=2, eye="shut", crest=-30, leaves=(-0.8, -0.8), stem=0.4, drool=2)
+    x, y = 21, 20
+    for dx, dy, n, t in ((-6, 1, 2, 4), (-3, -4, 2, 5), (4, -5, 2, 4), (8, 0, 2, 4), (6, 5, 1, 3), (-5, 6, 1, 3), (1, 7, 2, 4)):
+        d.put(d.rect(x + dx, y + dy, x + dx + n - 1, y + dy + n - 1), V[t])
+    e = spit(17.6, 16.6, 36, opn=0.3, sac=0.0, eye="shut", crest=-44, leaves=(-0.6, -1), stem=-0.4, drool=3)
+    f = spit(17.4, 20.4, 48, 0.96, 0.96, opn=0.25, sac=0.0, eye="shut", crest=-64, leaves=(-1, -1), stem=-3.4, dead=1, drool=2)
+    g = spit(17.0, 22.4, 42, 0.94, 0.92, opn=0.1, sac=0.0, eye="shut", crest=-30, leaves=(-0.4, -0.6), stem=-4.0, dead=1)
+    h = spit(16.0, 24.4, 26, 0.96, 0.78, opn=0.0, sac=0.0, eye="shut", crest=-52, leaves=(-1.4, -1.0), stem=-4.0, dead=1)
+    k = spit(15.6, 25.0, 20, 0.96, 0.70, opn=-0.1, sac=0.0, eye="shut", crest=-40, leaves=(-1.4, -1.4), stem=-4.0, dead=1)
+    return [a, b, c, d, e, f, g, h, k]
+
+
 def frames():
     idle = [spit(),
-            spit(hy=12.4, deg=1.5, crest=-4, sac=0.42, leaves=(0.3, 0)),
-            spit(hx=14.6, hy=13.0, deg=3, crest=4, sac=0.5, leaves=(0.6, 0.4)),
-            spit(hx=14.6, hy=12.6, deg=1.5, crest=7, sac=0.42, leaves=(0.3, 0.6))]
-    attack = [spit(12.0, 13.4, -10, 0.98, 1.0, opn=-0.35, sac=0.75, hot=2, eye="narrow", crest=-10, fold=0.5, leaves=(1, 1), stem=-3.0),
-              spit(10.8, 14.4, -18, 1.0, 1.04, opn=-0.5, sac=1.0, hot=3, eye="hot", crest=-20, fold=1.0, leaves=(2, 2), stem=-4.0),
-              spit(17.6, 14.0, 4, 1.06, 0.94, opn=1.1, sac=0.0, hot=2, eye="wide", crest=14, leaves=(-1, -1), stem=1.6),
-              spit(12.6, 13.4, -6, opn=0.55, sac=0.12, eye="narrow", crest=22, leaves=(1.4, 0), stem=-2.4, drool=2),
-              spit(15.2, 13.4, 7, opn=0.2, sac=0.22, eye="narrow", crest=-10, leaves=(0, 1), stem=-0.4, drool=1),
-              spit(14.2, 12.2, 1, sac=0.3, crest=3, leaves=(0.4, 0.2))]
-    hurt = [spit(11.8, 14.0, -20, 0.96, 1.0, opn=0.5, sac=0.2, eye="shut", crest=24, fold=0.4, leaves=(0.6, -0.8), stem=-1.6)]
-    death = [spit(12.4, 15.0, -18, opn=0.8, sac=0.3, eye="shut", crest=30, fold=0.4, leaves=(1.0, 0.6), stem=-1.6),
-             spit(17.0, 17.4, 36, opn=0.3, sac=0.5, eye="shut", crest=-30, leaves=(0, -1), stem=-1.0, drool=2),
-             spit(17.0, 22.0, 44, 0.94, 0.94, opn=0.2, sac=0.0, eye="shut", crest=-66, leaves=(-1, -1), stem=-4.0, dead=1),
-             spit(15.6, 25.0, 20, 0.96, 0.70, opn=-0.1, sac=0.0, eye="shut", crest=-40, leaves=(-1.4, -1.4), stem=-4.0, dead=1)]
-    for f in (*idle, *attack, *hurt, *death):
-        f.rgba[FLOOR + 1:] = 0
-        tidy(f, (*E, *V[3:]))
-    return {"idle": idle, "attack": attack, "hurt": hurt, "death": death}
+            spit(hx=14.2, hy=12.2, deg=0.5, crest=-3, sac=0.38, leaves=(0.2, 0)),
+            spit(hx=14.4, hy=12.6, deg=1.5, crest=-4, sac=0.45, leaves=(0.5, 0.2)),
+            spit(hx=14.8, hy=13.0, deg=3, crest=0, sac=0.52, leaves=(0.6, 0.4)),
+            spit(hx=14.8, hy=13.0, deg=3, crest=4, sac=0.52, leaves=(0.6, 0.6)),
+            spit(hx=14.6, hy=12.6, deg=2, crest=7, sac=0.45, leaves=(0.3, 0.6)),
+            spit(hx=14.2, hy=12.0, deg=0.5, crest=5, sac=0.38, leaves=(0.1, 0.3)),
+            spit(hx=13.8, hy=11.8, deg=-1, crest=2, sac=0.33)]
+    # A gnat. It squints, it waits, it has it; and down it goes, all the way to the root.
+    idle_look = [spit(hx=13.6, hy=11.6, deg=-6, eye="wide", crest=6, sac=0.3),
+                 spit(hx=13.0, hy=12.0, deg=-10, eye="narrow", crest=10, sac=0.3, leaves=(0.4, 0)),
+                 spit(hx=12.0, hy=13.0, deg=-14, eye="narrow", opn=0.25, crest=4, sac=0.2, leaves=(0.9, 0.6), stem=-2.4, drool=1),
+                 spit(hx=11.6, hy=13.2, deg=-14, eye="narrow", opn=0.5, crest=0, sac=0.15, leaves=(1.1, 0.8), stem=-2.8, drool=2),
+                 spit(hx=17.4, hy=11.0, deg=-12, sx=1.06, eye="wide", opn=0.9, crest=24, sac=0.0, leaves=(-0.6, -0.6), stem=1.0),
+                 spit(hx=17.0, hy=11.6, deg=-6, eye="shut", opn=-0.4, crest=30, sac=0.1, leaves=(-0.4, -0.2), stem=0.6),
+                 spit(hx=14.4, hy=10.6, deg=-20, eye="shut", opn=-0.4, crest=8, sac=0.8, leaves=(0.4, 0.2)),
+                 spit(hx=14.0, hy=11.0, deg=-10, eye="shut", opn=-0.2, crest=-6, sac=0.3, leaves=(0.2, 0.2), gulp=0.8),
+                 spit(hx=14.0, hy=12.0, deg=-2, eye="shut", opn=-0.1, crest=-6, sac=0.3, leaves=(0.4, 0.4), gulp=0.45),
+                 spit(hx=14.4, hy=13.0, deg=4, eye="open", opn=0.2, crest=4, sac=0.35, leaves=(1.6, 1.4), gulp=0.12),
+                 spit(hx=14.4, hy=12.6, deg=2, crest=6, sac=0.35, leaves=(0.2, 0.2))]
+    for i, (x, y) in enumerate(((28, 8), (29, 5), (27, 7), (28, 9))):
+        gnat(idle_look[i], x, y)
+    # The stalk twists and the head follows, low, over its own leaves.
+    turn = [mirrored(spit(15.6, 14.4, 10, 0.92, 1.0, opn=-0.1, crest=-14, leaves=(0.4, 1.0), stem=0.4), 24),
+            mirrored(spit(15.0, 15.4, 14, 0.62, 1.0, opn=-0.3, eye="shut", crest=-20, leaves=(0.8, 0.8), stem=0.0), 24),
+            spit(14.6, 14.6, 4, 0.7, 1.0, opn=-0.2, eye="narrow", crest=22, leaves=(1.0, 0.4), stem=-0.4),
+            spit(15.6, 12.4, 2, 1.04, 1.0, crest=18, leaves=(0.2, 0.6), stem=0.0)]
+    notice = [spit(hx=14.4, hy=13.8, deg=6, opn=-0.3, eye="shut", crest=-14, fold=0.6, sac=0.3, leaves=(0.6, 0.6)),
+              spit(hx=13.4, hy=9.6, deg=-12, opn=0.3, eye="wide", crest=-34, sac=0.2, leaves=(2.0, 1.8), stem=-0.4),
+              spit(hx=13.6, hy=10.2, deg=-8, opn=0.4, eye="wide", crest=-26, sac=0.25, leaves=(1.6, 1.4), stem=-0.6, drool=1),
+              spit(hx=15.0, hy=12.2, deg=4, opn=0.2, eye="narrow", crest=8, sac=0.4, leaves=(0.4, 0.4), drool=2)]
+    # Venom comes up the stalk in gulps; the head goes back until it nearly lies in its own leaves.
+    windup = [spit(14.0, 13.4, -2, opn=-0.2, sac=0.45, hot=1, eye="narrow", crest=6, leaves=(0.6, 0.6), stem=-1.6, gulp=0.1),
+              spit(12.4, 13.8, -10, opn=-0.35, sac=0.62, hot=2, eye="narrow", crest=-6, fold=0.3, leaves=(1.2, 1.2), stem=-2.8, gulp=0.4),
+              spit(11.0, 14.4, -18, opn=-0.45, sac=0.8, hot=2, eye="narrow", crest=-16, fold=0.6, leaves=(1.8, 1.8), stem=-4.0, gulp=0.7),
+              spit(9.6, 15.0, -26, 1.0, 1.02, opn=-0.5, sac=1.0, hot=2, eye="narrow", crest=-22, fold=0.8, leaves=(2.6, 2.4), stem=-5.0, gulp=0.3),
+              spit(8.8, 15.4, -31, 1.0, 1.04, opn=-0.5, sac=1.2, hot=3, eye="hot", crest=-26, fold=1.0, leaves=(3.0, 2.8), stem=-5.6, gulp=0.7),
+              spit(8.4, 15.6, -34, 1.02, 1.06, opn=-0.5, sac=1.35, hot=3, eye="hot", crest=-28, fold=1.0, leaves=(3.4, 3.2), stem=-6.0)]
+    attack = [spit(13.0, 10.8, -20, 1.06, 1.0, opn=-0.4, sac=0.9, hot=3, eye="hot", crest=18, fold=0.6, leaves=(1.0, 1.0), stem=-2.0),
+              spit(18.0, 10.4, -6, 1.10, 0.96, opn=-0.1, sac=0.5, hot=3, eye="hot", crest=34, fold=0.2, leaves=(-0.4, -0.4), stem=1.0),
+              spit(19.0, 12.8, 8, 1.12, 0.92, opn=0.5, sac=0.15, hot=3, eye="hot", crest=34, leaves=(-1, -1), stem=2.0),
+              spit(17.8, 14.0, 4, 1.06, 0.94, opn=1.2, sac=0.0, hot=3, eye="wide", crest=18, leaves=(-1, -1), stem=1.6, spray=4),
+              spit(14.2, 12.0, -14, opn=0.9, sac=0.0, hot=2, eye="wide", crest=-16, leaves=(1.6, 0.6), stem=-1.4, drool=1),
+              spit(12.0, 13.2, -14, opn=0.55, sac=0.08, eye="narrow", crest=-24, leaves=(1.6, 0.8), stem=-2.6, drool=2),
+              spit(14.8, 13.8, 6, opn=0.3, sac=0.15, eye="narrow", crest=16, leaves=(0.2, 1.2), stem=-0.4, drool=3),
+              spit(15.0, 13.0, 5, opn=0.15, sac=0.22, eye="narrow", crest=14, leaves=(0, 0.6), stem=-0.4, drool=1),
+              spit(14.2, 12.2, 1, sac=0.3, crest=-5, leaves=(0.4, 0.2))]
+    # Nothing uproots it: it bends, and comes back further than it was.
+    flinch = [spit(10.6, 14.2, -28, 0.96, 1.0, opn=0.6, sac=0.2, eye="shut", crest=36, fold=0.4, leaves=(0.6, -0.8), stem=-2.4),
+              spit(12.6, 13.0, -14, opn=0.2, sac=0.25, eye="shut", crest=6, fold=0.4, leaves=(0.8, 0.4), stem=-1.8),
+              spit(15.8, 13.2, 8, opn=-0.1, sac=0.35, eye="narrow", crest=-16, leaves=(0.0, 0.8), stem=-0.2)]
+    rows = {"idle": idle, "idle_look": idle_look, "turn": turn, "notice": notice, "windup": windup, "attack": attack,
+            "flinch": flinch, "death": deaths()}
+    for fs in rows.values():
+        for f in fs:
+            f.rgba[FLOOR + 1 + SPR.at[1]:] = 0
+            tidy(f, (*E, *V[3:], K.INK, K.STONE[4]))
+    return rows
 
 
 def glob():

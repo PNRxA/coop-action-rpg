@@ -6,8 +6,10 @@ use std::path::Path;
 
 use super::data::*;
 use super::dialogue::{self, Run};
+use super::places;
 use super::state::*;
 use crate::logic::character::Character;
+use crate::logic::dev::quest_setup;
 use crate::logic::world::WorldDef;
 use crate::logic::zone::ObjKind as ZObj;
 
@@ -1060,6 +1062,14 @@ fn content_references_exist() {
     };
     let title = |t: &str| crate::logic::compendium::title_name(t).is_some();
     let mut flags_set: BTreeSet<String> = BTreeSet::new();
+    let steps = cat.quests.values().flat_map(|q| &q.steps);
+    for e in steps
+        .flat_map(|s| &s.objectives)
+        .filter_map(|o| o.early.as_ref())
+    {
+        assert!(cat.quest(&e.quest).is_some(), "{e:?}");
+        flags_set.insert(e.flag.clone());
+    }
     let mut effects: Vec<(String, &Effect)> = Vec::new();
 
     for q in cat.quests.values() {
@@ -2104,4 +2114,211 @@ fn a_thing_to_bring_says_when_one_has_it() {
     assert!(line(0, 9).ends_with("(9 in your stash)"));
     assert!(line(1, 9).ends_with("(1 in your bag, 9 in your stash)"));
     assert!(line(5, 9).ends_with("(you have them)"));
+}
+
+/// Wick says that the places of a quest are marked on the map: every step that sends the player to
+/// somebody, to a foe or into a zone has a mark, whatever else it asks for.
+#[test]
+fn every_step_that_leads_somewhere_is_on_the_map() {
+    let (cat, world) = (quests(), world());
+    let marks = |q: &QuestSave, w: &Mock| places::zone_marks(cat, q, w, &world);
+    for def in cat.quests.values() {
+        for step in 0..def.steps.len() {
+            // (With the story before it: who stands where depends on that.)
+            let mut q = QuestSave::default();
+            quest_setup::set(&mut q, cat, &def.id, quest_setup::Want::Active(step)).unwrap();
+            q.active.retain(|id, _| *id == def.id);
+            let leads = def.steps[step]
+                .objectives
+                .iter()
+                .filter(|o| !o.optional)
+                .all(|o| {
+                    let foe = matches!(&o.kind, ObjKind::Kill { kind: Some(_), .. });
+                    foe || o.npc().is_some() || o.zone().is_some()
+                });
+            assert!(
+                !leads || !marks(&q, &Mock::new()).is_empty(),
+                "{} step {step}",
+                def.id
+            );
+        }
+    }
+
+    // Corra's shrikes: where one has been, then Corra, once they are gone.
+    let (mut q, mut w) = (QuestSave::default(), Mock::new());
+    q.active.insert(
+        "the_last_warden".into(),
+        QuestProgress {
+            step: 0,
+            counts: vec![1, 0],
+            race_left: None,
+            failed: false,
+        },
+    );
+    let zones = |q: &QuestSave, w: &Mock| -> Vec<String> {
+        marks(q, w).into_iter().map(|(z, _)| z).collect()
+    };
+    assert_eq!(
+        zones(&q, &w),
+        ["gale_stair"],
+        "somebody who has seen none yet"
+    );
+    w.zones
+        .extend(["gale_stair", "windbreak_gallery", "hub"].map(str::to_owned));
+    assert_eq!(zones(&q, &w), ["gale_stair", "windbreak_gallery"]);
+    // Foes of a quest one does not follow stay off the map, its people and places do not.
+    q.active.insert(
+        "grub_cull".into(),
+        QuestProgress {
+            step: 0,
+            counts: vec![0; 3],
+            race_left: None,
+            failed: false,
+        },
+    );
+    q.tracked = Some("the_last_warden".into());
+    assert_eq!(zones(&q, &w), ["gale_stair", "windbreak_gallery"]);
+}
+
+/// Whoever is asked to wave at the light in the shrine's glow sees one there.
+#[test]
+fn there_is_a_light_to_wave_at() {
+    let def = quests().quest("the_last_crossing").unwrap();
+    for (step, d) in def.steps.iter().enumerate() {
+        let mut q = QuestSave::default();
+        let p = QuestProgress {
+            step,
+            counts: vec![0; d.objectives.len()],
+            race_left: None,
+            failed: false,
+        };
+        q.active.insert(def.id.clone(), p);
+        if d.objectives
+            .iter()
+            .any(|o| matches!(o.kind, ObjKind::Emote { .. }))
+        {
+            assert!(places::first_light_over(&q), "step {step}");
+        }
+    }
+    assert!(!places::first_light_over(&QuestSave::default()));
+}
+
+/// An emote somebody asks for has its key beside it: the wheel is easily forgotten by then.
+#[test]
+fn emotes_come_with_their_key() {
+    for (id, q) in &quests().quests {
+        for s in &q.steps {
+            let asks = |o: &&Objective| matches!(o.kind, ObjKind::Emote { .. });
+            let mut all = s.objectives.iter().filter(asks).peekable();
+            if all.peek().is_some() {
+                assert!(all.any(|o| o.text.contains("{emote}")), "{id}: {}", s.text);
+            }
+        }
+    }
+}
+
+/// "Go west into the Tidelocks": some way into that zone does leave on that side. And what is "near the
+/// top" of a zone is.
+#[test]
+fn directions_in_quests_hold_on_the_map() {
+    use crate::logic::zone::Side;
+    let world = world();
+    let mut told = 0;
+    for (id, q) in &quests().quests {
+        for o in q.steps.iter().flat_map(|s| &s.objectives) {
+            match &o.kind {
+                ObjKind::Enter { zone } => {
+                    let words: Vec<&str> = o.text.split(|c: char| !c.is_alphabetic()).collect();
+                    for (word, side) in [("west", Side::Left), ("east", Side::Right)] {
+                        if !words.contains(&word) {
+                            continue;
+                        }
+                        told += 1;
+                        let holds = world.zones.values().flat_map(|z| &z.exits);
+                        let mut holds = holds.filter(|e| e.target_zone == *zone);
+                        assert!(holds.any(|e| e.side == side), "{id}: {}", o.text);
+                    }
+                }
+                ObjKind::Reach { zone, y, .. } => {
+                    let height = world.zone(zone).unwrap().height as f32;
+                    let text = format!("{} {}", q.summary, o.text).to_lowercase();
+                    let at = *y as f32 / height;
+                    for (word, holds) in [
+                        ("near the top", at < 0.25),
+                        ("halfway", (0.35..0.65).contains(&at)),
+                    ] {
+                        told += usize::from(text.contains(word));
+                        assert!(!text.contains(word) || holds, "{id}: {word}, at {at:.2}");
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    assert!(told >= 6, "{told}");
+}
+
+fn felled(kind: &str) -> QuestEvent {
+    QuestEvent::Kill {
+        kind: kind.into(),
+        elite: false,
+        boss: false,
+    }
+}
+
+/// Edda asks for the one glintwing of the Loose Stair, which whoever comes down it has met already.
+#[test]
+fn a_glintwing_beaten_on_the_way_to_edda_counts() {
+    let cat = quests();
+    for early in [false, true] {
+        let (mut q, mut w) = (QuestSave::default(), Mock::new());
+        quest_setup::set(&mut q, cat, "loose_ends", quest_setup::Want::Active(2)).unwrap();
+        if early {
+            q.on_event(cat, &felled("glintwing"), &mut w);
+            // (It lasts through a save.)
+            q = serde_json::from_str(&serde_json::to_string(&q).unwrap()).unwrap();
+        }
+        q.active.clear();
+        q.start(cat, "riggers_rest", &mut w);
+        let talk = QuestEvent::Talk {
+            npc: "edda".into(),
+            dialogue: "edda_meet".into(),
+        };
+        q.on_event(cat, &talk, &mut w);
+        let p = &q.active["riggers_rest"];
+        assert_eq!((p.step, p.counts[1]), (1, u32::from(early)));
+        w.waypoints.insert("riggers_rest".into());
+        q.tick(cat, 0.1, &mut w);
+        assert_eq!(q.active["riggers_rest"].step, if early { 2 } else { 1 });
+    }
+    // Long before, nobody had asked.
+    let (mut q, mut w) = (QuestSave::default(), Mock::new());
+    q.on_event(cat, &felled("glintwing"), &mut w);
+    assert!(q.flags.is_empty());
+}
+
+/// The Breathing Hall has one piper, and the step asks for one. A save that had beaten one of two goes on.
+#[test]
+fn one_piper_is_enough_for_the_breathing_hall() {
+    let cat = quests();
+    let (mut q, mut w) = (QuestSave::default(), Mock::new());
+    quest_setup::set(
+        &mut q,
+        cat,
+        "the_breathing_hall",
+        quest_setup::Want::Active(1),
+    )
+    .unwrap();
+    let hall = &world().zones["breathing_hall"];
+    let pipers = hall
+        .enemy_spawns()
+        .iter()
+        .filter(|(k, _)| k == "hushpiper")
+        .count();
+    let step = &cat.quest("the_breathing_hall").unwrap().steps[1];
+    assert!(pipers as u32 >= step.objectives[1].count, "{pipers}");
+    q.active.get_mut("the_breathing_hall").unwrap().counts = vec![1, 1];
+    w.zone = "breathing_hall".into();
+    q.tick(cat, 0.1, &mut w);
+    assert_eq!(q.active["the_breathing_hall"].step, 2);
 }

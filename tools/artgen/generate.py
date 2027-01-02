@@ -34,9 +34,14 @@ def character_sheets(out, part, parts):
     return characters.write_sheets(out, range(part, len(characters.layer_files()), parts))
 
 
-def finish_characters(out, written):
+def character_moves(part, parts):
     import characters
-    characters.build(out, written)
+    return characters.move_art(characters.move_jobs()[part::parts])
+
+
+def finish_characters(out, written, packed):
+    import characters
+    characters.build(out, written, packed)
     return "characters"
 
 
@@ -57,19 +62,21 @@ def generate(out=OUT, only=(), jobs=None):
             parts = 4 * jobs
             sheets = [pool.submit(character_sheets, out, i, parts) for i in range(parts)] \
                 if "characters" in steps else []
+            packs = [pool.submit(character_moves, i, parts) for i in range(parts)] if sheets else []
             waiting = {s: pool.submit(run_step, s, out) for s in steps if s not in NEEDS and s != "characters"}
             later = [s for s in steps if s in NEEDS]
             # Quick dependencies first.
             for s in sorted(later, key=lambda s: "characters" in NEEDS[s]):
                 if "characters" in NEEDS[s] and sheets:
-                    finish_characters(out, set().union(*(f.result() for f in sheets)))
+                    finish_characters(out, set().union(*(f.result() for f in sheets)),
+                                      [f.result() for f in packs])
                     sheets = []
                 for n in NEEDS[s]:
                     if n in waiting:
                         waiting[n].result()
                 waiting[s] = pool.submit(run_step, s, out)
             if sheets:
-                finish_characters(out, set().union(*(f.result() for f in sheets)))
+                finish_characters(out, set().union(*(f.result() for f in sheets)), [f.result() for f in packs])
             for f in waiting.values():
                 f.result()
     import redraw

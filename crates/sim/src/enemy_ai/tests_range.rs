@@ -5,28 +5,28 @@ use super::rouse::{COVER, LEAP};
 use super::*;
 use crate::projectile::{Projectile, Step};
 
-const DT: f32 = 1.0 / 60.0;
+pub(super) const DT: f32 = 1.0 / 60.0;
 
-fn brain(key: &str) -> EnemyBrain {
+pub(super) fn brain(key: &str) -> EnemyBrain {
     EnemyBrain::new(catalog().by_name(key).unwrap(), V2::ZERO, 1)
 }
 
 /// Flat floor at y = 0 between two walls, one-way ledges over it and pits in it.
-struct World {
-    pos: V2,
+pub(super) struct World {
+    pub pos: V2,
     vel: V2,
     on_floor: bool,
     wall: i8,
-    walls: (f32, f32),
+    pub walls: (f32, f32),
     /// (left, right, height)
-    ledges: Vec<(f32, f32, f32)>,
+    pub ledges: Vec<(f32, f32, f32)>,
     pit: Option<(f32, f32)>,
     shots: Vec<Projectile>,
     clock: f64,
 }
 
 impl World {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             pos: V2::ZERO,
             vel: V2::ZERO,
@@ -50,7 +50,7 @@ impl World {
             .chain((!hole).then_some(0.0))
     }
 
-    fn step(&mut self, b: &mut EnemyBrain, targets: &[V2]) -> Vec<BrainEvent> {
+    pub fn step(&mut self, b: &mut EnemyBrain, targets: &[V2]) -> Vec<BrainEvent> {
         let ahead = self.pos.x + f32::from(b.facing) * (b.size().x / 2.0 + 3.0);
         // What the kinds that look around are told of it.
         let ground: Vec<Rect> = match self.pit {
@@ -143,7 +143,7 @@ impl World {
 }
 
 /// A shot by someone at `from`: it flies straight at the body.
-fn shoot(b: &mut EnemyBrain, w: &World, from: V2, damage: i32) -> HitResult {
+pub(super) fn shoot(b: &mut EnemyBrain, w: &World, from: V2, damage: i32) -> HitResult {
     let chest = from - V2::new(0.0, 12.0);
     let to = w.pos - V2::new(0.0, b.size().y / 2.0);
     b.take_shot(damage, (to - chest).normalized() * 140.0, w.pos, from)
@@ -549,7 +549,7 @@ fn boss_minute(key: &str, phase: u8, from: V2, walls: (f32, f32), shot: bool) ->
 
 /// The safest ranged spots of the real arenas (zone files), relative to the boss's home:
 /// far corners, side ledges, top ledges.
-const ARENAS: [(&str, (f32, f32), [V2; 4]); 6] = [
+pub(super) const ARENAS: [(&str, (f32, f32), [V2; 4]); 6] = [
     (
         "colossus",
         (-248.0, 344.0),

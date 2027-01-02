@@ -116,6 +116,28 @@ for layer in P.LAYERS:
         if layer == "weapon" and (i < 8 or i + 1 >= P.doll_ranged.FIRST) and ("weapon_class" not in v or "reach_px" not in v):
             errs.append(f"parts.json {v['id']}: missing weapon_class/reach_px")
 info.append(f"character variants: " + ", ".join(f"{l}={len(P.VARIANTS[l])}" for l in P.LAYERS))
+# the weapon classes' own attacks: every variant in every pack, sized like its index says
+import moves  # noqa: E402
+if anim.get("moves") != json.loads(json.dumps(moves.manifest())):
+    errs.append("anim.json: moves differ from moves_poses.py")
+want = {}
+for cls, (layer, stem, _) in CH.move_jobs():
+    want.setdefault(cls, {})[stem] = layer
+for cls in moves.table():
+    rows, files = moves.unpack(os.path.join(ROOT, "characters", "moves", cls + ".pack"))
+    missing = sorted(set(want[cls]) - set(files))
+    extra = sorted({f.removesuffix("_dye").removesuffix("_hair") for f in files} - set(want[cls]))
+    if missing or extra:
+        errs.append(f"moves/{cls}.pack: missing {missing[:5]}, unknown {extra[:5]}")
+    used = {divmod(i, 6) for i in range(len(moves.table()[cls][0]))}
+    for stem, a in files.items():
+        if a.shape != (rows * 48, 288, 4) or rows != moves.height(cls):
+            errs.append(f"moves/{cls}.pack {stem}: size {a.shape[1]}x{a.shape[0]}")
+        elif want[cls].get(stem) in ("body", "top", "bottom", "hair", "headgear", "cape", "weapon"):
+            empty = [f for f in sorted(used) if not a[f[0] * 48:f[0] * 48 + 48, f[1] * 48:f[1] * 48 + 48, 3].any()]
+            if empty:
+                errs.append(f"moves/{cls}.pack {stem}: empty cells {empty}")
+info.append("weapon moves: " + ", ".join(f"{c} {len(t[0])} cells" for c, t in moves.table().items()))
 # registration: garments cover the skin, hats fit every hair style, nothing has a raw edge
 import doll_check  # noqa: E402
 errs += [f"doll: {what}: {n} px ({where})" for what, n, where in doll_check.findings(files=True)]

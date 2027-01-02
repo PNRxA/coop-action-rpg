@@ -53,8 +53,8 @@ fn ids_names_and_shots_are_the_contracts() {
         "beat",
     ];
     let more = ["shake", "turnout", "clean", "reach", "cover"];
-    // (80 and 81 are the afterlit Colossus's.)
-    for (id, n) in (69..).zip(names).chain((82..).zip(more)) {
+    // (80 to 89 are the afterlit bosses'.)
+    for (id, n) in (69..).zip(names).chain((90..).zip(more)) {
         assert_eq!(AttackId::from_u8(id) as u8, id);
         assert_eq!(AttackId::from_u8(id).name(), n);
     }

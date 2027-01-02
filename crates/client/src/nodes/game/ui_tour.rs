@@ -2341,7 +2341,7 @@ impl Game {
             ("hub", "Wick's Errand"),
             ("ivy_cistern", "Moss for the Still"),
         ];
-        let marks = quests
+        let marks: Vec<(String, Vec<String>)> = quests
             .iter()
             .map(|(z, q)| {
                 let mut names = vec![(*q).to_owned()];

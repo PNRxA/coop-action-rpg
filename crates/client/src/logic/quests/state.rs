@@ -306,7 +306,8 @@ impl QuestSave {
         if self.is_active(id) || self.is_done(id) {
             return notes;
         }
-        self.active.insert(id.to_owned(), new_progress(q, 0));
+        self.active
+            .insert(id.to_owned(), new_progress(q, 0, &self.flags));
         notes.push(Note::Started(id.to_owned()));
         // Track the newest main quest, or anything if nothing is tracked.
         if self.tracked.is_none() || q.is_main() {
@@ -344,7 +345,7 @@ impl QuestSave {
     /// Restarts the current step of `id` (re-arms a failed race).
     pub fn retry(&mut self, cat: &QuestCatalog, id: &str) {
         if let (Some(p), Some(q)) = (self.active.get_mut(id), cat.quest(id)) {
-            *p = new_progress(q, p.step);
+            *p = new_progress(q, p.step, &self.flags);
         }
     }
 
@@ -356,6 +357,7 @@ impl QuestSave {
         w: &mut dyn QuestWorld,
     ) -> Vec<Note> {
         let mut notes = Vec::new();
+        self.note_early(cat, ev, w);
         let ids: Vec<String> = self.active.keys().cloned().collect();
         for id in ids {
             let Some(q) = cat.quest(&id) else { continue };
@@ -415,6 +417,23 @@ impl QuestSave {
         notes
     }
 
+    /// Remembers what somebody is going to ask for ([`super::data::Early`]).
+    fn note_early(&mut self, cat: &QuestCatalog, ev: &QuestEvent, w: &dyn QuestWorld) {
+        for (id, q) in &cat.quests {
+            let at = self.active.get(id).map(|p| p.step);
+            for (n, step) in q.steps.iter().enumerate() {
+                for o in &step.objectives {
+                    let Some(e) = &o.early else { continue };
+                    let on_the_way =
+                        self.active.contains_key(&e.quest) || at.is_some_and(|at| at < n);
+                    if on_the_way && match_event(o, ev, w) > 0 {
+                        self.flags.insert(e.flag.clone());
+                    }
+                }
+            }
+        }
+    }
+
     /// Whether another kill like `ev` would still count for an active quest that names its kind
     /// ("any foe" and "any elite" are found elsewhere too).
     pub fn wants_kill(&self, cat: &QuestCatalog, ev: &QuestEvent, w: &dyn QuestWorld) -> bool {
@@ -455,6 +474,9 @@ impl QuestSave {
                         failed = true;
                     }
                 }
+                // (A save from when the step asked for more.)
+                let all = step.objectives.iter().zip(&p.counts);
+                changed |= all.into_iter().all(|(o, c)| o.optional || *c >= o.count);
                 for (i, o) in step.objectives.iter().enumerate() {
                     let now = match &o.kind {
                         ObjKind::Race { zone, .. } => {
@@ -538,7 +560,7 @@ impl QuestSave {
             let finished = p.step;
             let effects = step.effects.clone();
             if finished + 1 < q.steps.len() {
-                *p = new_progress(q, finished + 1);
+                *p = new_progress(q, finished + 1, &self.flags);
                 notes.push(Note::StepDone {
                     quest: id.to_owned(),
                     step: finished,
@@ -766,29 +788,6 @@ impl QuestSave {
             })
             .collect()
     }
-
-    /// Zones the active quests point at (world map markers): zone -> quest names.
-    pub fn zone_marks(&self, cat: &QuestCatalog) -> BTreeMap<String, Vec<String>> {
-        let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        for (id, p) in &self.active {
-            let Some(q) = cat.quest(id) else { continue };
-            let Some(step) = q.steps.get(p.step) else {
-                continue;
-            };
-            for (o, c) in step.objectives.iter().zip(&p.counts) {
-                if *c >= o.count {
-                    continue;
-                }
-                if let Some(z) = o.zone() {
-                    let v = out.entry(z.to_owned()).or_default();
-                    if !v.contains(&q.name) {
-                        v.push(q.name.clone());
-                    }
-                }
-            }
-        }
-        out
-    }
 }
 
 /// One place an objective sends the player to ([`QuestSave::goal_places`]).
@@ -813,10 +812,15 @@ fn race_secs(q: &QuestDef, step: usize) -> Option<f32> {
         })
 }
 
-fn new_progress(q: &QuestDef, step: usize) -> QuestProgress {
+fn new_progress(q: &QuestDef, step: usize, flags: &BTreeSet<String>) -> QuestProgress {
+    let done = |o: &Objective| match &o.early {
+        Some(e) if flags.contains(&e.flag) => o.count,
+        _ => 0,
+    };
+    let objectives = q.steps.get(step).map_or(&[][..], |s| &s.objectives);
     QuestProgress {
         step,
-        counts: vec![0; q.steps.get(step).map_or(0, |s| s.objectives.len())],
+        counts: objectives.iter().map(done).collect(),
         race_left: race_secs(q, step),
         failed: false,
     }

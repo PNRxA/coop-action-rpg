@@ -1,12 +1,12 @@
 //! What a player who cannot hear needs to know about the world around them, read from the session
-//! each tick: foes winding up, shots on their way and friends who are down, for the signs at the
+//! each tick, and what nobody can see coming: foes winding up, shots on their way and friends who are down, for the signs at the
 //! edge of the view (`nodes/sound_signs.rs`) and the captions of shots (`nodes/captions.rs`).
 
 use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::math::{Rect, V2};
-use crate::logic::sound_signs::{Kind, comes_near, on_screen};
+use crate::logic::sound_signs::{Kind, comes_near, meant_for_me, nearest_to_view, on_screen};
 use crate::logic::sounds::Rank;
 use crate::nodes::projectiles::ShotKey;
 use crate::nodes::{captions, display, prefs, sound_signs};
@@ -30,32 +30,45 @@ fn in_view(xf: &Transform2D, p: V2) -> V2 {
 }
 
 impl Game {
-    /// Gathers this tick's cues (nothing while both options are off).
+    /// Gathers this tick's cues: blows and shots from out of view that are meant for us, always; the
+    /// rest with *Sounds as signs*.
     pub(super) fn signs_gather(s: &Session, out: &mut Signs) {
         out.cues.clear();
         out.taken.clear();
         let (signs, all) = (prefs::sound_cues(), prefs::captions_all());
-        if !signs && !all {
-            out.told.clear();
-            return;
-        }
         let Some(xf) = display::world_viewport().map(|v| v.get_canvas_transform()) else {
             return;
         };
         let me = s.player.bind().feet() - V2::new(0.0, 16.0);
-        if signs {
-            for e in s.enemies.values() {
-                let e = e.bind();
-                let near = e.is_boss() || (e.center() - me).length() < FOE_NEAR;
-                if near && e.winding_up() {
-                    let kind = if e.is_boss() || e.brain().def.is_mini() {
-                        Kind::Boss
-                    } else {
-                        Kind::Foe
-                    };
-                    out.cues.push((kind, in_view(&xf, e.center())));
-                }
+        // (Nobody strikes at who is down, and they could do nothing about it.)
+        let up = s.combat.vitals.is_alive();
+        for e in s.enemies.values() {
+            let e = e.bind();
+            if !e.winding_up() {
+                continue;
             }
+            let b = e.brain();
+            let others = s.remotes.values().filter_map(|r| {
+                let r = r.bind();
+                (!r.is_downed()).then(|| r.feet() - V2::new(0.0, 16.0))
+            });
+            let mine = up && meant_for_me(b.n, b.aim, me, others, e.is_boss());
+            let near = e.is_boss() || (e.center() - me).length() < FOE_NEAR;
+            if mine || (signs && near) {
+                let kind = if e.is_boss() || b.def.is_mini() {
+                    Kind::Boss
+                } else {
+                    Kind::Foe
+                };
+                let body = b.hurt_rect(e.feet());
+                let at = in_view(&xf, body.pos);
+                let to = in_view(&xf, body.pos + body.size);
+                let seen = Rect::new(at.x, at.y, to.x - at.x, to.y - at.y);
+                out.cues.push((kind, nearest_to_view(seen)));
+            }
+        }
+        out.taken.extend(s.coop.marker_rects());
+        if signs {
             for r in s.remotes.values() {
                 let r = r.bind();
                 if r.is_downed() {
@@ -64,7 +77,6 @@ impl Game {
                 }
             }
             sound_signs::recent(|k, p| out.cues.push((k, in_view(&xf, p))));
-            out.taken.extend(s.coop.marker_rects());
         }
         out.told.retain(|k| s.enc.shots.get(k).is_some());
         for k in s.enc.shots.iter_keys() {
@@ -76,7 +88,7 @@ impl Game {
                 continue;
             }
             let at = in_view(&xf, p.pos);
-            if signs {
+            if signs || up {
                 out.cues.push((Kind::Shot, at));
             }
             // On screen the shot is its own message.

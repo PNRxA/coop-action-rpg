@@ -37,6 +37,7 @@ mod jetter;
 pub mod keep;
 pub mod keeper;
 pub mod leaper;
+pub mod life;
 mod lobber;
 pub mod mender;
 pub mod pose;
@@ -268,20 +269,36 @@ pub enum AttackId {
     /// Keeper boss: the broom brought down on a marked spot, waves both ways.
     Beat = 79,
     /// Keeper boss: reaches out with its pole and caps a lamp.
-    Reach = 85,
+    Reach = 93,
     /// Keeper boss: the great sheet falls over the whole room; a burning lamp's light spares.
-    Cover = 86,
+    Cover = 94,
     /// Keeper boss: shakes mothballs out of a cloth, one player after another.
-    Shake = 82,
+    Shake = 90,
     /// Keeper boss: turns out what sleeps in the wainscot.
-    TurnOut = 83,
+    TurnOut = 91,
     /// Keeper boss: runs the whole room behind its broom and back, low enough to jump.
-    SpringClean = 84,
+    SpringClean = 92,
     // Afterlit bosses ([`afterlit`]).
     /// The Colossus: its lamp-post swept low through everything in front.
     Reap = 80,
     /// The Colossus: the post driven into the floor; lamps of light stand up out of it.
     Plant = 81,
+    /// The Kilnwraith: glass blown into the room, one bubble low and one high.
+    Blow = 82,
+    /// The Kilnwraith: both claws shut before it, and doors of fire run in from both ends of the hall.
+    Shut = 83,
+    /// The Soughmother: the great bell at her tail's end comes down before her.
+    Knell = 84,
+    /// The Soughmother: shut in her own wings, and out of them in a ring of plumes.
+    Furl = 85,
+    /// The Falselight: its whole tower comes over and down before it, lamp first.
+    Landfall = 86,
+    /// The Falselight: three blasts of its horn, not evenly apart, each along the floor.
+    Foghorn = 87,
+    /// The Counterpoise: the pan with the day in it goes out along the floor on its chain, and comes back.
+    Lend = 88,
+    /// The Counterpoise: hauled up by its own line, and let go.
+    Settle = 89,
 }
 
 impl AttackId {
@@ -366,13 +383,21 @@ impl AttackId {
             77 => AttackId::Shoulder,
             78 => AttackId::Broom,
             79 => AttackId::Beat,
-            85 => AttackId::Reach,
-            86 => AttackId::Cover,
-            82 => AttackId::Shake,
-            83 => AttackId::TurnOut,
-            84 => AttackId::SpringClean,
+            93 => AttackId::Reach,
+            94 => AttackId::Cover,
+            90 => AttackId::Shake,
+            91 => AttackId::TurnOut,
+            92 => AttackId::SpringClean,
             80 => AttackId::Reap,
             81 => AttackId::Plant,
+            82 => AttackId::Blow,
+            83 => AttackId::Shut,
+            84 => AttackId::Knell,
+            85 => AttackId::Furl,
+            86 => AttackId::Landfall,
+            87 => AttackId::Foghorn,
+            88 => AttackId::Lend,
+            89 => AttackId::Settle,
             _ => AttackId::None,
         }
     }
@@ -413,6 +438,14 @@ impl AttackId {
             "clean" => AttackId::SpringClean,
             "reap" => AttackId::Reap,
             "plant" => AttackId::Plant,
+            "blow" => AttackId::Blow,
+            "shut" => AttackId::Shut,
+            "knell" => AttackId::Knell,
+            "furl" => AttackId::Furl,
+            "landfall" => AttackId::Landfall,
+            "foghorn" => AttackId::Foghorn,
+            "lend" => AttackId::Lend,
+            "settle" => AttackId::Settle,
             _ => AttackId::None,
         }
     }
@@ -507,6 +540,14 @@ impl AttackId {
             AttackId::SpringClean => "clean",
             AttackId::Reap => "reap",
             AttackId::Plant => "plant",
+            AttackId::Blow => "blow",
+            AttackId::Shut => "shut",
+            AttackId::Knell => "knell",
+            AttackId::Furl => "furl",
+            AttackId::Landfall => "landfall",
+            AttackId::Foghorn => "foghorn",
+            AttackId::Lend => "lend",
+            AttackId::Settle => "settle",
         }
     }
 }
@@ -2033,14 +2074,17 @@ impl EnemyBrain {
         }
         match self.def.archetype {
             Archetype::Crawler => {
-                if moving || self.mode == Mode::Attack {
+                if self.mode == Mode::Attack {
+                    "lunge"
+                } else if moving {
                     "walk"
                 } else {
                     "idle"
                 }
             }
             Archetype::Flyer => match self.mode {
-                Mode::Attack => "dive",
+                Mode::Attack => flyer::dive_row(self.aim),
+                Mode::Recover => "recover",
                 _ => "hover",
             },
             Archetype::Turret => match self.mode {
@@ -2049,16 +2093,19 @@ impl EnemyBrain {
             },
             Archetype::Brute => match self.mode {
                 Mode::Attack => "charge",
+                Mode::Recover => "recover",
                 Mode::Stunned => "stun",
                 _ if moving => "walk",
                 _ => "idle",
             },
             Archetype::Dropper => match self.mode {
                 Mode::Idle if self.has_ceiling => "cling",
-                Mode::Climb if self.k == 1 => "cling",
-                // Walking back below its spot: on the floor (the `crawl` row hangs).
+                // On its thread.
+                Mode::Climb if self.k == 1 => "climb",
                 Mode::Fall => "drop",
-                _ => "pounce",
+                Mode::Attack => "pounce",
+                _ if moving => "walk",
+                _ => "idle",
             },
             Archetype::Boss if self.def.ai.boss.style == "wraith" => {
                 wraith::sprite_anim(self, moving)
@@ -2093,7 +2140,8 @@ impl EnemyBrain {
                 _ => "idle",
             },
             Archetype::Swarm => match self.mode {
-                Mode::Attack => "dart",
+                Mode::Attack => swarm::dart_row(self.aim),
+                Mode::Recover => "recover",
                 _ => "fly",
             },
             Archetype::Skimmer => match self.mode {
@@ -2284,6 +2332,8 @@ mod tests;
 mod tests_afterlit;
 #[cfg(test)]
 mod tests_range;
+#[cfg(test)]
+mod tests_view;
 
 #[cfg(test)]
 mod tests_gale;

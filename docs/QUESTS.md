@@ -152,7 +152,10 @@ is for (what it does in Nan's stairwell from then on), how far the shutter stays
   prompts follow rebinding and the device.
 - Character menu → **Quests**: active, offered around town, finished; details with objectives
   and rewards; select a quest to track it.
-- World map (M): a gold diamond on every zone an active objective points at, with a legend.
+- World map (M): a gold diamond on every zone an active objective points at, with a legend, the followed quest first
+  (`logic/quests/places.rs`): zones to enter, the people to talk to where they stand in this character's story, and foes where
+  they live. Ordinary foes only for the followed quest, in the zones the character has been to (or the first of them); the talk
+  that ends a step only once the rest of it is done. Gathering and crafting have no mark.
 
 ## Onboarding
 
@@ -326,6 +329,9 @@ key tokens):
 | `trade` | | a finished face-to-face trade |
 | `music` | `what` (`notes`/`tune`/`together`), `tune` (a tune id), `near` (as for `emote`) | playing an instrument: notes (they count in eights), a written tune played through well, playing together with another player |
 | `world_event` | `kind` (`vigil`/`hunt`/`rush`), `with_ally` | world events completed (goal reached; with another player there) |
+
+Any objective may have `"early": {"quest": "loose_ends", "flag": "glintwing_early"}`: done while that quest is active, or in
+an earlier step of its own, it counts from the start, and the flag stays for a dialogue to speak of (Edda's glintwing).
 
 ### Skill XP (`skills.json` `quest_xp`)
 
