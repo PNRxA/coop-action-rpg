@@ -263,7 +263,7 @@ sleeps.
 Play-testing with real input: `--input-script=<file>` (`logic/input_script.rs`) feeds key,
 gamepad-button, axis, mouse (move, click, click a control by its text, wheel) and text events
 through Godot's input pipeline and can take screenshots,
-log the focused control or the game's state (`state`: player, swings, open screen and developer
+log the focused control or the game's state (`state`: player, HP, swings, foes and moving things in view, open screen and developer
 tool), wait until something is on screen (`waitfor TEXT`: better than a fixed wait where a network or another
 player is waited for) or until a file is there (`waitfile PATH`: the test outside says when to go on), switch window modes and log window sizes. `scripts/input/*.txt` are
 the scripts the smoke stages use; run one windowed under `xvfb-run -a godot
