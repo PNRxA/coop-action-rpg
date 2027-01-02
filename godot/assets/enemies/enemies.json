@@ -1682,50 +1682,105 @@
     "kind": "swarm flyer (anchor = body centre)",
     "sheet": "res://assets/enemies/sparkmite.png",
     "cell": [
-      16,
-      16
+      24,
+      24
     ],
-    "columns": 4,
+    "columns": 6,
     "anchor": [
-      8,
-      8
+      12,
+      12
     ],
     "facing": "right",
     "animations": {
       "fly": {
         "row": 0,
-        "frames": 4,
-        "fps": 14,
+        "col": 0,
+        "frames": 8,
+        "fps": 16,
         "loop": true
+      },
+      "fly_look": {
+        "row": 1,
+        "col": 2,
+        "frames": 8,
+        "fps": 9,
+        "loop": false
+      },
+      "turn": {
+        "row": 2,
+        "col": 4,
+        "frames": 3,
+        "fps": 16,
+        "loop": false
+      },
+      "notice": {
+        "row": 3,
+        "col": 1,
+        "frames": 4,
+        "fps": 12,
+        "loop": false
       },
       "windup": {
-        "row": 1,
-        "frames": 2,
-        "fps": 12,
-        "loop": true
+        "row": 3,
+        "col": 5,
+        "frames": 5,
+        "fps": 13,
+        "loop": false,
+        "last": 0.09
       },
       "dart": {
-        "row": 2,
-        "frames": 2,
-        "fps": 14,
-        "loop": true
+        "row": 4,
+        "col": 4,
+        "frames": 4,
+        "fps": 18,
+        "loop": false
+      },
+      "dart_down": {
+        "row": 5,
+        "col": 2,
+        "frames": 4,
+        "fps": 18,
+        "loop": false
+      },
+      "dart_up": {
+        "row": 6,
+        "col": 0,
+        "frames": 4,
+        "fps": 18,
+        "loop": false
+      },
+      "recover": {
+        "row": 6,
+        "col": 4,
+        "frames": 5,
+        "fps": 10,
+        "loop": false
       },
       "hurt": {
-        "row": 3,
-        "frames": 1,
-        "fps": 1,
+        "row": 7,
+        "col": 3,
+        "frames": 3,
+        "fps": 14,
+        "loop": false
+      },
+      "hurt_back": {
+        "row": 8,
+        "col": 0,
+        "frames": 3,
+        "fps": 14,
         "loop": false
       },
       "death": {
-        "row": 4,
-        "frames": 4,
+        "row": 8,
+        "col": 3,
+        "frames": 8,
         "fps": 10,
         "loop": false
       }
     },
     "hitbox": [
-      4,
-      4,
+      8,
+      8,
       8,
       8
     ],
@@ -1736,42 +1791,97 @@
       "sparkmite_glow": {
         "sheet": "res://assets/enemies/sparkmite_glow.png",
         "cell": [
-          16,
-          16
+          24,
+          24
         ],
         "anchor": [
-          8,
-          8
+          12,
+          12
         ],
-        "columns": 4,
+        "columns": 6,
         "animations": {
           "fly": {
             "row": 0,
-            "frames": 4,
-            "fps": 14,
+            "col": 0,
+            "frames": 8,
+            "fps": 16,
             "loop": true
+          },
+          "fly_look": {
+            "row": 1,
+            "col": 2,
+            "frames": 8,
+            "fps": 9,
+            "loop": false
+          },
+          "turn": {
+            "row": 2,
+            "col": 4,
+            "frames": 3,
+            "fps": 16,
+            "loop": false
+          },
+          "notice": {
+            "row": 3,
+            "col": 1,
+            "frames": 4,
+            "fps": 12,
+            "loop": false
           },
           "windup": {
-            "row": 1,
-            "frames": 2,
-            "fps": 12,
-            "loop": true
+            "row": 3,
+            "col": 5,
+            "frames": 5,
+            "fps": 13,
+            "loop": false,
+            "last": 0.09
           },
           "dart": {
-            "row": 2,
-            "frames": 2,
-            "fps": 14,
-            "loop": true
+            "row": 4,
+            "col": 4,
+            "frames": 4,
+            "fps": 18,
+            "loop": false
+          },
+          "dart_down": {
+            "row": 5,
+            "col": 2,
+            "frames": 4,
+            "fps": 18,
+            "loop": false
+          },
+          "dart_up": {
+            "row": 6,
+            "col": 0,
+            "frames": 4,
+            "fps": 18,
+            "loop": false
+          },
+          "recover": {
+            "row": 6,
+            "col": 4,
+            "frames": 5,
+            "fps": 10,
+            "loop": false
           },
           "hurt": {
-            "row": 3,
-            "frames": 1,
-            "fps": 1,
+            "row": 7,
+            "col": 3,
+            "frames": 3,
+            "fps": 14,
+            "loop": false
+          },
+          "hurt_back": {
+            "row": 8,
+            "col": 0,
+            "frames": 3,
+            "fps": 14,
             "loop": false
           },
           "death": {
-            "row": 4,
-            "frames": 4,
+            "row": 8,
+            "col": 3,
+            "frames": 8,
             "fps": 10,
             "loop": false
           }
@@ -2577,50 +2687,105 @@
     "kind": "summoned wisp (swarm)",
     "sheet": "res://assets/enemies/hushmote.png",
     "cell": [
-      16,
-      16
+      24,
+      24
     ],
-    "columns": 4,
+    "columns": 6,
     "anchor": [
-      8,
-      13
+      12,
+      17
     ],
     "facing": "right",
     "animations": {
       "fly": {
         "row": 0,
+        "col": 0,
+        "frames": 8,
+        "fps": 10,
+        "loop": true
+      },
+      "fly_look": {
+        "row": 1,
+        "col": 2,
+        "frames": 8,
+        "fps": 8,
+        "loop": false
+      },
+      "turn": {
+        "row": 2,
+        "col": 4,
+        "frames": 3,
+        "fps": 16,
+        "loop": false
+      },
+      "notice": {
+        "row": 3,
+        "col": 1,
         "frames": 4,
         "fps": 12,
-        "loop": true
+        "loop": false
       },
       "windup": {
-        "row": 1,
-        "frames": 2,
+        "row": 3,
+        "col": 5,
+        "frames": 5,
         "fps": 12,
-        "loop": true
+        "loop": false,
+        "last": 0.09
       },
       "dart": {
-        "row": 2,
-        "frames": 2,
-        "fps": 14,
-        "loop": true
+        "row": 4,
+        "col": 4,
+        "frames": 4,
+        "fps": 18,
+        "loop": false
+      },
+      "dart_down": {
+        "row": 5,
+        "col": 2,
+        "frames": 4,
+        "fps": 18,
+        "loop": false
+      },
+      "dart_up": {
+        "row": 6,
+        "col": 0,
+        "frames": 4,
+        "fps": 18,
+        "loop": false
+      },
+      "recover": {
+        "row": 6,
+        "col": 4,
+        "frames": 5,
+        "fps": 10,
+        "loop": false
       },
       "hurt": {
-        "row": 3,
-        "frames": 1,
-        "fps": 1,
+        "row": 7,
+        "col": 3,
+        "frames": 3,
+        "fps": 14,
+        "loop": false
+      },
+      "hurt_back": {
+        "row": 8,
+        "col": 0,
+        "frames": 3,
+        "fps": 14,
         "loop": false
       },
       "death": {
-        "row": 4,
-        "frames": 4,
+        "row": 8,
+        "col": 3,
+        "frames": 7,
         "fps": 10,
         "loop": false
       }
     },
     "hitbox": [
-      3,
-      3,
+      7,
+      7,
       10,
       10
     ],
@@ -2631,42 +2796,97 @@
       "hushmote_glow": {
         "sheet": "res://assets/enemies/hushmote_glow.png",
         "cell": [
-          16,
-          16
+          24,
+          24
         ],
         "anchor": [
-          8,
-          13
+          12,
+          17
         ],
-        "columns": 4,
+        "columns": 6,
         "animations": {
           "fly": {
             "row": 0,
+            "col": 0,
+            "frames": 8,
+            "fps": 10,
+            "loop": true
+          },
+          "fly_look": {
+            "row": 1,
+            "col": 2,
+            "frames": 8,
+            "fps": 8,
+            "loop": false
+          },
+          "turn": {
+            "row": 2,
+            "col": 4,
+            "frames": 3,
+            "fps": 16,
+            "loop": false
+          },
+          "notice": {
+            "row": 3,
+            "col": 1,
             "frames": 4,
             "fps": 12,
-            "loop": true
+            "loop": false
           },
           "windup": {
-            "row": 1,
-            "frames": 2,
+            "row": 3,
+            "col": 5,
+            "frames": 5,
             "fps": 12,
-            "loop": true
+            "loop": false,
+            "last": 0.09
           },
           "dart": {
-            "row": 2,
-            "frames": 2,
-            "fps": 14,
-            "loop": true
+            "row": 4,
+            "col": 4,
+            "frames": 4,
+            "fps": 18,
+            "loop": false
+          },
+          "dart_down": {
+            "row": 5,
+            "col": 2,
+            "frames": 4,
+            "fps": 18,
+            "loop": false
+          },
+          "dart_up": {
+            "row": 6,
+            "col": 0,
+            "frames": 4,
+            "fps": 18,
+            "loop": false
+          },
+          "recover": {
+            "row": 6,
+            "col": 4,
+            "frames": 5,
+            "fps": 10,
+            "loop": false
           },
           "hurt": {
-            "row": 3,
-            "frames": 1,
-            "fps": 1,
+            "row": 7,
+            "col": 3,
+            "frames": 3,
+            "fps": 14,
+            "loop": false
+          },
+          "hurt_back": {
+            "row": 8,
+            "col": 0,
+            "frames": 3,
+            "fps": 14,
             "loop": false
           },
           "death": {
-            "row": 4,
-            "frames": 4,
+            "row": 8,
+            "col": 3,
+            "frames": 7,
             "fps": 10,
             "loop": false
           }

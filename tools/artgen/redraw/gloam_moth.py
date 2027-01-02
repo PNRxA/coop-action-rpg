@@ -237,7 +237,7 @@ def deaths():
     membrane(e, At(18.0, 8.0, 16, 0.8, 0.7), FALL[0], True, FALL[2])
     dust(e, (23, 15, 4), (10, 15, 3))
     f = heap(SPR(), 17.6, 18.4)
-    membrane(f, At(27.0, 14.0, 110, 0.55, 0.5), UP[0], False)
+    membrane(f, At(25.4, 14.0, 110, 0.55, 0.5), UP[0], False)
     membrane(f, At(15.6, 13.0, -10, 0.8, 0.7), FALL[0], True, FALL[2])
     dust(f, (22, 12, 3))
     g = heap(SPR(), 17.6, 18.4, (17.0, 20.0, 4, 0.85, 0.65))
@@ -269,7 +269,7 @@ def frames():
     for i, d in ((7, ((8, 24, 4), (14, 27, 3))), (8, ((6, 27, 3), (15, 29, 4), (25, 27, 3))), (9, ((7, 30, 3),))):
         dust(hover_look[i], *d)
     # The eye is round first, the rest is pulled after it.
-    turn = [mirrored(moth(mix(UP, FALL, 0.5), (18.0, 16.6), art=EYE_BACK, ants=0.8), 22),
+    turn = [mirrored(moth(mix(UP, FALL, 0.5), (20.0, 16.6), art=EYE_BACK, ants=0.8), 22),
             mirrored(front(FALL, (18.0, 16.2), EYE_BACK, 1.0), 22),
             front(mix(FALL, DOWN, 0.5), (18.0, 15.4), EYE, 1.4),
             moth(DOWN, (17.8, 14.8), deg=-8, ants=1.4, curl=1.4, lag=2.0)]

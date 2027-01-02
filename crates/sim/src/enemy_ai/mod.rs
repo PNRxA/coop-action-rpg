@@ -1967,7 +1967,8 @@ impl EnemyBrain {
                 _ => "idle",
             },
             Archetype::Swarm => match self.mode {
-                Mode::Attack => "dart",
+                Mode::Attack => swarm::dart_row(self.aim),
+                Mode::Recover => "recover",
                 _ => "fly",
             },
             Archetype::Skimmer => match self.mode {

@@ -149,7 +149,7 @@ pub fn clip(b: &EnemyBrain) -> Clip {
         Mode::Windup => windup(b.def, b.n, b.phase).map_or(Clip::Row, |(_, c)| c),
         Mode::Attack => match (b.def.archetype, b.n) {
             // (Off like a shot, and then it only trembles.)
-            (Archetype::Flyer, _) => Clip::Into(1),
+            (Archetype::Flyer | Archetype::Swarm, _) => Clip::Into(1),
             // (Two frames to be off in, then the gallop.)
             (Archetype::Brute, _) => Clip::Into(2),
             (Archetype::Champion, _) => super::champion::clip(b),
