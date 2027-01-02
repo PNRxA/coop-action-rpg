@@ -775,7 +775,12 @@ impl Game {
                 let z = s.zone.zone_id.clone();
                 self.start_return(s, &z, super::travel::Arrival::Spawn);
             }
-            if (run.sweep_t >= secs || boss_down || mini_down || (left == 0 && run.sweep_t > 5.0))
+            // (Whoever hands over the keys by a file also says when it is over.)
+            if run.opts.while_file.is_none()
+                && (run.sweep_t >= secs
+                    || boss_down
+                    || mini_down
+                    || (left == 0 && run.sweep_t > 5.0))
                 && !run.reported
             {
                 run.reported = true;
