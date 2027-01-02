@@ -17,7 +17,11 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **"Bring me" tasks count what you carry**: the line says so when the things are in your bag already, or in your stash. Recipes name what lies in the stash, too.
 - **Dropping a thing** says what becomes of it: your friends can't see it, and it is gone once you leave. Trade to give something away.
 - **Tabs in the dressing room** turn with PgUp / PgDn and LB / RB like everywhere else, and in shops also with a thing picked.
-- **Signs, steps and people that sent you the wrong way**: how to get down the hole in Lanternrest, where Mott waits after the story's third act, where Nell's wrench lies.
+- **The map marks where a quest wants you**: whom you are to talk to, whom you are to beat and where the boss waits have a diamond now, not only the zones to walk into. For ordinary foes it shows the places you know, for the quest you follow.
+- **The first light over** hangs at Lanternrest's shrine when you are asked to wave at it.
+- **Reviving a friend**: one step too far away, the game says so.
+- **The Bestiary counts only what fell**: a foe standing beside you when an event or a Trial paid out could be entered as beaten.
+- **Signs, steps and people that sent you the wrong way**: how to get down the hole in Lanternrest, where Mott waits after the story's third act, where Nell's wrench lies, which street Farthing is stuck over. A camp-fire no longer asks you to experiment where you can't.
 - Every prompt says what the key does, tips about a place stay in that place, an empty ability slot and a bag that shows only some of your things say so, and a duel that finds no room says what is in the way.
 
 ## 0.5.2

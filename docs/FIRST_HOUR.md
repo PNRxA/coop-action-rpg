@@ -200,6 +200,24 @@ Falls alone, combat with an arbalest, a censer and a maul, an instrument with so
 3. "Drop" looked like a way to give a friend something. Only oneself sees it, and it is gone with the zone.
 4. The emote wheel offered number keys to a gamepad.
 
+## Regions 2 to 6
+
+Gone through with `--input-follow`, at the level, gear and story state of each place, most of it set by the console. By hand: the main quests of all five
+regions, talked through with real keys, foes mostly felled by the console; every `west of`, `behind` and `above` in quests, signs and talk held against the
+zone files. By the pilot, one run each: twenty-two zones (three minutes) and five arenas with a blade, a bow, a wisplamp or a maul, real blows. By two
+players on one server, in the Slackwater: a shared kill, a fall with and without help, a chest, the Falselight (felled by the console), a whistle, a lodging.
+Worst first, and fixed:
+
+1. Wick says that quest places are on the map. People, bosses and foes were not.
+2. "Wave at the light in the shrine's glow", the end of act 5: there was no light, and no word on how to wave.
+3. What an event or a Trial pays could enter a foe standing near in the bestiary as beaten (seen in the code, not in play).
+4. Farthing "under Upside Row" is over its upper street; "down" into it is east; Nell's wrench "halfway up" is near the top.
+5. The camp-fire listed a recipe "found by experimenting" and has no such page.
+6. 35 px from a fallen friend (30 is the reach) holding the key did nothing, without a word.
+
+Not done: walking the whole way to a boss and back; a whole region with the gamepad (only parts of the Cinderworks); side quests to their end but one (Up the
+Flue); crafting, and a gathering game won; a mini-boss fought by hand or by two; sound.
+
 ## Known, not fixed
 
 - A Shellgrub knocked into the Mossgate thorn pit stays alive down there: one has to go in after it.

@@ -762,29 +762,6 @@ impl QuestSave {
             })
             .collect()
     }
-
-    /// Zones the active quests point at (world map markers): zone -> quest names.
-    pub fn zone_marks(&self, cat: &QuestCatalog) -> BTreeMap<String, Vec<String>> {
-        let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        for (id, p) in &self.active {
-            let Some(q) = cat.quest(id) else { continue };
-            let Some(step) = q.steps.get(p.step) else {
-                continue;
-            };
-            for (o, c) in step.objectives.iter().zip(&p.counts) {
-                if *c >= o.count {
-                    continue;
-                }
-                if let Some(z) = o.zone() {
-                    let v = out.entry(z.to_owned()).or_default();
-                    if !v.contains(&q.name) {
-                        v.push(q.name.clone());
-                    }
-                }
-            }
-        }
-        out
-    }
 }
 
 /// One place an objective sends the player to ([`QuestSave::goal_places`]).

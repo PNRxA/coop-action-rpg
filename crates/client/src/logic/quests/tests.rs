@@ -6,8 +6,10 @@ use std::path::Path;
 
 use super::data::*;
 use super::dialogue::{self, Run};
+use super::places;
 use super::state::*;
 use crate::logic::character::Character;
+use crate::logic::dev::quest_setup;
 use crate::logic::world::WorldDef;
 use crate::logic::zone::ObjKind as ZObj;
 
@@ -1941,4 +1943,146 @@ fn a_thing_to_bring_says_when_one_has_it() {
     assert!(line(0, 9).ends_with("(9 in your stash)"));
     assert!(line(1, 9).ends_with("(1 in your bag, 9 in your stash)"));
     assert!(line(5, 9).ends_with("(you have them)"));
+}
+
+/// Wick says that the places of a quest are marked on the map: every step that sends the player to
+/// somebody, to a foe or into a zone has a mark, whatever else it asks for.
+#[test]
+fn every_step_that_leads_somewhere_is_on_the_map() {
+    let (cat, world) = (quests(), world());
+    let marks = |q: &QuestSave, w: &Mock| places::zone_marks(cat, q, w, &world);
+    for def in cat.quests.values() {
+        for step in 0..def.steps.len() {
+            // (With the story before it: who stands where depends on that.)
+            let mut q = QuestSave::default();
+            quest_setup::set(&mut q, cat, &def.id, quest_setup::Want::Active(step)).unwrap();
+            q.active.retain(|id, _| *id == def.id);
+            let leads = def.steps[step]
+                .objectives
+                .iter()
+                .filter(|o| !o.optional)
+                .all(|o| {
+                    let foe = matches!(&o.kind, ObjKind::Kill { kind: Some(_), .. });
+                    foe || o.npc().is_some() || o.zone().is_some()
+                });
+            assert!(
+                !leads || !marks(&q, &Mock::new()).is_empty(),
+                "{} step {step}",
+                def.id
+            );
+        }
+    }
+
+    // Corra's shrikes: where one has been, then Corra, once they are gone.
+    let (mut q, mut w) = (QuestSave::default(), Mock::new());
+    q.active.insert(
+        "the_last_warden".into(),
+        QuestProgress {
+            step: 0,
+            counts: vec![1, 0],
+            race_left: None,
+            failed: false,
+        },
+    );
+    let zones = |q: &QuestSave, w: &Mock| -> Vec<String> {
+        marks(q, w).into_iter().map(|(z, _)| z).collect()
+    };
+    assert_eq!(
+        zones(&q, &w),
+        ["gale_stair"],
+        "somebody who has seen none yet"
+    );
+    w.zones
+        .extend(["gale_stair", "windbreak_gallery", "hub"].map(str::to_owned));
+    assert_eq!(zones(&q, &w), ["gale_stair", "windbreak_gallery"]);
+    // Foes of a quest one does not follow stay off the map, its people and places do not.
+    q.active.insert(
+        "grub_cull".into(),
+        QuestProgress {
+            step: 0,
+            counts: vec![0; 3],
+            race_left: None,
+            failed: false,
+        },
+    );
+    q.tracked = Some("the_last_warden".into());
+    assert_eq!(zones(&q, &w), ["gale_stair", "windbreak_gallery"]);
+}
+
+/// Whoever is asked to wave at the light in the shrine's glow sees one there.
+#[test]
+fn there_is_a_light_to_wave_at() {
+    let def = quests().quest("the_last_crossing").unwrap();
+    for (step, d) in def.steps.iter().enumerate() {
+        let mut q = QuestSave::default();
+        let p = QuestProgress {
+            step,
+            counts: vec![0; d.objectives.len()],
+            race_left: None,
+            failed: false,
+        };
+        q.active.insert(def.id.clone(), p);
+        if d.objectives
+            .iter()
+            .any(|o| matches!(o.kind, ObjKind::Emote { .. }))
+        {
+            assert!(places::first_light_over(&q), "step {step}");
+        }
+    }
+    assert!(!places::first_light_over(&QuestSave::default()));
+}
+
+/// An emote somebody asks for has its key beside it: the wheel is easily forgotten by then.
+#[test]
+fn emotes_come_with_their_key() {
+    for (id, q) in &quests().quests {
+        for s in &q.steps {
+            let asks = |o: &&Objective| matches!(o.kind, ObjKind::Emote { .. });
+            let mut all = s.objectives.iter().filter(asks).peekable();
+            if all.peek().is_some() {
+                assert!(all.any(|o| o.text.contains("{emote}")), "{id}: {}", s.text);
+            }
+        }
+    }
+}
+
+/// "Go west into the Tidelocks": some way into that zone does leave on that side. And what is "near the
+/// top" of a zone is.
+#[test]
+fn directions_in_quests_hold_on_the_map() {
+    use crate::logic::zone::Side;
+    let world = world();
+    let mut told = 0;
+    for (id, q) in &quests().quests {
+        for o in q.steps.iter().flat_map(|s| &s.objectives) {
+            match &o.kind {
+                ObjKind::Enter { zone } => {
+                    let words: Vec<&str> = o.text.split(|c: char| !c.is_alphabetic()).collect();
+                    for (word, side) in [("west", Side::Left), ("east", Side::Right)] {
+                        if !words.contains(&word) {
+                            continue;
+                        }
+                        told += 1;
+                        let holds = world.zones.values().flat_map(|z| &z.exits);
+                        let mut holds = holds.filter(|e| e.target_zone == *zone);
+                        assert!(holds.any(|e| e.side == side), "{id}: {}", o.text);
+                    }
+                }
+                ObjKind::Reach { zone, y, .. } => {
+                    let height = world.zone(zone).unwrap().height as f32;
+                    let text = format!("{} {}", q.summary, o.text).to_lowercase();
+                    let at = *y as f32 / height;
+                    for (word, holds) in [
+                        ("near the top", at < 0.25),
+                        ("halfway", (0.35..0.65).contains(&at)),
+                    ] {
+                        told += usize::from(text.contains(word));
+                        assert!(!text.contains(word) || holds, "{id}: {word}, at {at:.2}");
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    assert!(told >= 6, "{told}");
 }
