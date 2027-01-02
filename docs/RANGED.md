@@ -104,22 +104,29 @@ Judged by the pilot (`scripts/ranged_measure.sh`), solo, as the typical characte
 - zones: kills per minute and time to kill within about 15% of melee;
 - the families within about 12% of each other.
 
-Bosses, runs of 15 minutes, means of 3 seeds (Soughmother: melee 9, ranged 6; single runs lie within about 20 % of
-each other). DPS is the boss's lost HP per second over every attempt:
+Bosses, typical gear with an affix of its own on each piece (`GEAR=mixed`), competent pilot, runs of 15 minutes; means of 16 seeds
+for the blade, of 6 (Colossus, Kilnwraith) or 10 for the rest. DPS is the boss's lost HP per second over every attempt:
 
 | Boss (level) | Melee | Bow | Arbalest | Sling | Ranged / melee | From afar (model) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Lantern Colossus (30) | 277 | 297 | 223 | 250 | 0.93 | 0.89 |
-| Kilnwraith (42) | 163 | 143 | 156 | 151 | 0.92 | 0.87 |
-| Soughmother (50) | 128 | 113 | 130 | 115 | 0.93 | 0.88 |
-| Falselight (58) | 279 | 261 | 246 | 239 | 0.89 | 0.84 |
-| Counterpoise (66) | 267 | 235 | 254 | 201 | 0.86 | 0.81 |
-| Runs won | 16 of 21 | 2 of 18 | 10 of 18 | 5 of 18 | | |
+| Lantern Colossus (30) | 190 | 203 | 172 | 175 | 0.96 | 0.90 |
+| Kilnwraith (42) | 194 | 196 | 190 | 182 | 0.98 | 0.95 |
+| Soughmother (50) | 159 | 170 | 173 | 144 | 1.02 | 0.94 |
+| Falselight (58) | 346 | 313 | 300 | 259 | **0.84** | 0.79 |
+| Counterpoise (66) | 395 | 328 | 329 | 269 | **0.78** | 0.75 |
+| Caretaker (74) | 338 | 324 | 354 | 282 | 0.95 | 0.89 |
+| Runs won | 83 of 96 | 49 of 52 | 46 of 52 | 46 of 52 | | |
 
-(The Falselight's hide let 45 % through before: 0.69 of melee. Older tables here missed the end of an attempt when the
-boss was hurt again by the next status line, and read too low, the blade's most of all.)
+What misses the goal: the Falselight by a hair, the Counterpoise by 0.07 (both hides let through too little: `shot_pct` 68 and 62), and the sling,
+0.84 of the blade over the six where bow and arbalest have 0.97 and 0.95. Nothing was changed for it. A ratio of two such means is worth
+about +-0.1 (bootstrap, 90 %), at the Caretaker +-0.2. At the Colossus nobody wins often: the blade 5 of 16 runs, the three together 5 of 18.
 
-**Why bow and sling win so seldom.** Not corners: they take 11 and 16 % of their hits at the arena's wall, a blade 13 %.
+(These tables used to be measured with the same affix on all four pieces, which the level alone decided: 277 DPS for the blade at the
+Colossus, 128 to 279 at the others. Older ones yet missed the end of an attempt when the boss was hurt again by the next status line.)
+
+What follows, down to the zones, was measured in that gear (`GEAR=alike`) and not again:
+
+**Why bow and sling won so seldom then.** Not corners: they take 11 and 16 % of their hits at the arena's wall, a blade 13 %.
 Not healing either: every weapon loses 0.53-0.58 of a health bar a minute and gets 0.31-0.36 back. It is the length of
 the fight: a pilot lasts about 220-250 s whatever it holds, and a win takes 230-350 s, so a little less damage decides:
 the best attempt of a 15-minute run (a win = 0) leaves the boss 2 % on average with a blade, 7 % with the arbalest, 8 % with
@@ -129,7 +136,7 @@ its bolts and orbs.
 **Thrown clear.** The body of a boss or mini-boss (walking into you, or in a rush, a leap, a swoop) does 25 % less harm to
 somebody with a ranged weapon or a focus in hand, and throws them 30 % further: back to where their weapon works. Its blows, claws,
 bolts, waves and the floor's dangers do what they always did, and a blade gets nothing of it (`CombatTuning::body_blow`,
-`tuning.json` `clear_harm_pct`, `clear_knock_pct`; 100 and 100 turn it off). Fifteen-minute runs, three seeds each (blade: 16 runs), won
+`tuning.json` `clear_harm_pct`, `clear_knock_pct`; 100 and 100 turn it off). Fifteen-minute runs, three seeds each (blade: 16 runs), `GEAR=alike`, won
 / least the boss had left on average (0 = won):
 
 | | Blade | Bow | Arbalest | Sling | Wisplamp | Spindle | Censer | All six |
@@ -141,15 +148,22 @@ By boss (all six, before / now): Colossus 8 / 12 of 18, Kilnwraith 3 / 4, Soughm
 the same (0.9 of the blade's). (The Falselight's helpers have been made lighter since: [GAMEPLAY.md](GAMEPLAY.md#the-falselights-helpers).) A thinner hide
 for it (73 / 80 % let through) was tried first: DPS then passed the blade's and still only 2 of 24 won, so the hide stayed as it was.
 
-| Zone (level) | | Melee (4 seeds) | Bow | Arbalest | Sling (2 seeds each) |
-| --- | --- | --- | --- | --- | --- |
-| Rootwound (5) | kills per minute | 3.4 | 3.6 | 3.7 | 4.7 |
-| | harm to a foe per second | 14 | 9 | 9 | 17 |
-| Glimmer Hall (26) | kills per minute | 1.9 | 2.6 | 2.7 | 2.6 |
-| | harm to a foe per second | 53 | 56 | 59 | 68 |
+Zones, `GEAR=mixed`, competent pilot, 5 minutes a run, means of 8 seeds: kills per minute / median seconds to kill / harm to a foe per second:
 
-Harm per second is on par; kills per minute are about 30% better on average, because an archer doesn't walk
-up to every foe. That is what the weapon is for, and more than the 15% aimed at.
+| Zone (level) | Melee | Bow | Arbalest | Sling | Ranged / melee |
+| --- | --- | --- | --- | --- | --- |
+| Rootwound (5) | 3.3 / 6.8 / 9 | 5.2 / 8.2 / 14 | 4.3 / 10.9 / 10 | 5.6 / 8.6 / 15 | 1.54 / 1.36 / 1.43 |
+| Glimmer Hall (26) | 5.7 / 13.2 / 44 | 3.6 / 15.6 / 24 | 3.7 / 12.9 / 40 | 4.0 / 14.0 / 41 | 0.66 / 1.07 / 0.81 |
+| Chime Spires (46) | 1.6 / 12.5 / 56 | 3.2 / 6.4 / 94 | 3.1 / 10.4 / 62 | 2.2 / 7.9 / 101 | 1.72 / 0.66 / 1.53 |
+| Slack Lines (62) | 2.0 / 9.3 / 198 | 2.0 / 6.4 / 279 | 2.5 / 4.2 / 427 | 2.1 / 6.1 / 292 | 1.08 / 0.60 / 1.68 |
+
+Only Slack Lines is within the 15 % in kills. But it goes both ways, and where an archer kills faster (Rootwound) each kill takes longer: it is the
+way from foe to foe that decides, not the damage, so no single number puts it right. Time to kill on paper is on par
+(`ranged_keeps_pace_with_melee`).
+
+**Pace.** These runs go faster than real time, and then whatever goes by the wall clock (platforms, gusts, turning hollows) all but stands still.
+Four seeds of blade, bow and censer at the game's own pace (`REALTIME=1`): Slack Lines the same (bow / melee 1.11 in kills, 1.03 before), Glimmer
+Hall with its two platforms 4.2 kills a minute for the blade instead of 5.7, bow / melee 0.76 instead of 0.64. Arenas have nothing of the kind.
 
 The model follows: `balance_model::played` is the character on paper (the best a competent player
 keeps up out of taps, specials and both, trickled or in volleys, with the real quiver and draw)
@@ -164,8 +178,8 @@ times what the pilot measured: `PLAY` (habits by family: zones, bosses, bosses f
 
 After a change to gear, trees or a boss (or when `the_model_says_what_the_pilot_measured` fails):
 
-1. `cargo build -p coop-client`, then with `B=shardcrown_arena:30,wraith_arena:42,sough_arena:50,false_harbour:58,great_balance:66`:
-   `OUT=m PLACES=$B WEAPONS=melee,bow,arbalest,sling RUNS=3 JOBS=3 scripts/ranged_measure.sh`; the
+1. `cargo build -p coop-client`, then with `B=shardcrown_arena:30,wraith_arena:42,sough_arena:50,false_harbour:58,great_balance:66,last_shutter:74`:
+   `OUT=m PLACES=$B WEAPONS=melee,bow,arbalest,sling RUNS=6 JOBS=4 scripts/ranged_measure.sh`; the
    same with `OUT=a WEAPONS=bow,arbalest,sling EXTRA=--pilot-afar`; and `OUT=z
    PLACES=rootwound:5,glimmer_hall:26,chime_spires:46` with all four. About 25 minutes on four cores.
    (Don't rebuild or edit `godot/data` meanwhile: measure in a copy of the worktree.)
@@ -175,8 +189,8 @@ After a change to gear, trees or a boss (or when `the_model_says_what_the_pilot_
    three `damage_pct`, then the hides the other way.
 4. Bring the model along: `PLAY` from the columns named in its comments; `BOSS_FIGHTS` = `by_weapon`
    (for ranged over the hide, for melee over 1 / 0.65) and `by_ability + by_status` over what
-   `focus_shares_on_paper` (an ignored test) prints; the shares in the test's `MEASURED`. Use means of three seeds or more: one
-   seed can be off by 20 %, and the Soughmother needed six.
+   `focus_shares_on_paper` (an ignored test) prints; the shares in the test's `MEASURED`. One
+   seed can be off by 20 % (each has gear of its own too), so take six or more, and more for the blade: every ratio hangs on it.
 5. Zones need `RESPAWN` (the script's default, 20 s): foes don't come back by themselves.
 
 ## Aiming
