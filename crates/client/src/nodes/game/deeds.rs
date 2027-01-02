@@ -742,6 +742,10 @@ impl Game {
                 a.deeds.insert(d.id.to_owned(), n);
             }
         }
+        // (Wherever it stands in the list.)
+        for step in 1..4 {
+            a.milestones.remove(&rules::marker("sleeping_things", step));
+        }
         a.milestones.insert(rules::marker("sleeping_things", 0));
         // (Near enough to be on the page of the closest.)
         a.deeds.insert("sleeping_things".to_owned(), 9);

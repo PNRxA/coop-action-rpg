@@ -96,7 +96,7 @@ pub(super) struct LampSession {
     pub can: Option<(u8, u8)>,
     /// Cans somebody of us set down.
     set_down: BTreeMap<u8, (V2, u8)>,
-    pub hp: i32,
+    hp: i32,
     /// What lies about that we have looked at.
     looked: BTreeSet<(u8, usize)>,
     /// Posts we had a hand in.
@@ -1127,6 +1127,7 @@ impl Game {
         let hurt = hp < s.lamps.hp;
         s.lamps.hp = hp;
         if !alive || hurt {
+            self.strip_blow(s);
             self.lamps_stop(s, None);
         }
         let Some((post, gulps)) = s.lamps.can else {

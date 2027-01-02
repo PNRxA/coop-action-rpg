@@ -101,4 +101,21 @@ Rules `crates/sim/src/lamps/` (`mod.rs` the posts, `work.rs` what is done about 
 - `--pilot --pilot-level=N --prof-bot --lamp-pilot` plays every post of a zone with a player's keys and blows, and says how long each took (below).
 - Flags: `game/lamps_bot.rs`.
 
-@@TIMES@@
+## Times
+
+From standing before the post to the lamp burning, alone, a character as strong as the zone, every key pressed by the pilot (blows, falls and the climb back counted), in seconds:
+
+| | Posts | Half of them within | The longest three |
+|---|---|---|---|
+| **Dry** | 15 | 14 | 50, 59, 85 |
+| **Nested** | 15 | 19 | 49, 56, 129 |
+| **Crooked** | 22 | 3 | 26, 34, 84 |
+| **Choked** | 15 | 13 | 22, 23, 27 |
+| **Shy** | 14 | 22 | 62, 63, 79 |
+| **Somebody's** | 8 | 12 | 19, 23, 26 |
+
+- The pilot knows the way and the name and never misses the strike: people need longer, most of all for *Crooked*, *Choked* and *Somebody's*. What the table shows is how much of the time is walking, waiting and fighting.
+- The long ones are foes that come by, and falls: in Windbreak Gallery (129) the nest was empty after 45 and the rest was the climb back up.
+- Two posts (Bell Deeps 3, Hollow Drop 3) were given up in one run and took 27 to 49 and 9 to 11 in others: the pilot fell and didn't find the way back up. Rafter Walk 1 has no time: each time the pilot fell out of
+  the zone's exit below it. That it can be reached is what the tests of the places say.
+- Before this was measured, *Dry* wanted a whole can (up to 186, three not done in 240), and what belonged to four posts lay at another post or in the air, where one could hardly take it.

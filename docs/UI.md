@@ -163,7 +163,7 @@ there is to do (track, or no longer), without a button in between. The tracked d
 tracker (`QuestHud::set_deed`): it stays when the list folds and never unfolds it.
 
 **Lamps of one's own** (`nodes/game/lamp_strip.rs`, [OWN_LAMPS.md](OWN_LAMPS.md)): a strip of five cells over (or, where there is no room, under) the lamp one builds,
-which is the picture itself. While it is open the HUD steps aside, as in a lodging's edit mode, whose layer it stands on. Screens of the tour: `lamp_strip`, `lamp_words`.
+which is the picture itself: the camera comes up to it, twice as large (`GameCamera::look_close`). A cell has a small picture of its part. A blow closes the strip, all is kept. While it is open the HUD steps aside, as in a lodging's edit mode, whose layer it stands on. Screens of the tour: `lamp_strip`, `lamp_words`.
 
 **Treasure charts** (`nodes/chart_hud.rs`, `nodes/game/charts_page.rs`, [CHARTS.md](CHARTS.md)): the chart in hand hangs where the quest tracker
 does, which makes way for it; its words run wider until they fit over the feed, and with large text a long riddle

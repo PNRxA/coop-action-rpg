@@ -679,14 +679,15 @@ def shorter(s, row=53, n=8):
 
 
 def pool():
-    """What a lamp throws on the ground and the wall behind it, 192x120, white, in steps: dyed by the game. Behind everybody."""
+    """What a lamp throws on the ground and the wall behind it, 192x120, grey, in steps: dyed by the game. Behind everybody,
+    and deeper rather than brighter than what is there: pale foes stand before it, too."""
     h, w = 120, 192
     y, x = np.mgrid[0:h, 0:w]
     d = np.hypot((x - 95.5) / 95, (y - 59.5) / 59)
     a = np.zeros((h, w, 4), np.uint8)
-    a[..., :3] = 255
+    a[..., :3] = 168
     step = np.floor(np.clip(1.0 - d, 0, 1) * 7 + ((x + y) % 2) * 0.5)
-    a[..., 3] = (np.clip(step, 0, 6) * 42).astype(np.uint8)
+    a[..., 3] = (np.clip(step, 0, 6) * 38).astype(np.uint8)
     return a
 
 

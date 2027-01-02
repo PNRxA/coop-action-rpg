@@ -220,6 +220,18 @@ impl Game {
         s.lamps.wait(0.4);
     }
 
+    /// A blow ends it, and keeps all there is, also words half typed: nobody is beaten while they choose a ribbon.
+    pub(super) fn strip_blow(&mut self, s: &mut Session) {
+        if s.lamps.strip.is_none() {
+            return;
+        }
+        godot_print!("[lamp] a blow closes the strip");
+        self.strip_typed(s, true);
+        self.strip_close(s, true);
+        let line = "Something wants you. Your lamp stays as it is: Up at it, and go on";
+        s.rpg.hud.push(line, theme::COL_ACCENT);
+    }
+
     fn strip_clicked(&mut self, cell: Option<usize>) {
         let Some(mut s) = self.session.take() else {
             return;
@@ -391,19 +403,6 @@ impl Game {
             return;
         };
         t.frames += 1;
-        // A blow ends it, and keeps all there is: nobody is beaten while they choose a ribbon.
-        let (alive, hp) = {
-            let p = s.player.bind();
-            (p.alive(), p.hp)
-        };
-        if t.frames > 1 && (!alive || hp < s.lamps.hp) {
-            godot_print!("[lamp] a blow closes the strip");
-            self.strip_typed(s, true);
-            self.strip_close(s, true);
-            let line = "Something wants you. Your lamp stays as it is: Up at it, and go on";
-            s.rpg.hud.push(line, theme::COL_ACCENT);
-            return;
-        }
         // Out of the lamp's way: over it, or under it where there is no room.
         let size = t.frame.get_size();
         let post = s.lamps.view.as_ref().and_then(|v| v.place(t.post));

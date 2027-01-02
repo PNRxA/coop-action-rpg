@@ -28,7 +28,7 @@ const SHINE: f32 = 0.55;
 /// What stands so near the light is washed out by it: drawn darker, it has its own colours.
 const NEAR: Color = Color::from_rgb(0.7, 0.68, 0.74);
 /// Light on the world around: about a lit shrine's at most.
-const ENERGY: f32 = 0.22;
+const ENERGY: f32 = 0.3;
 /// Its colour on the ground and the wall behind it, behind everybody: that is what one knows a lamp by from afar.
 const POOL: f32 = 0.5;
 
@@ -456,7 +456,7 @@ impl LampView {
             .map(|(p, b)| {
                 let [r, g, bl] = m.glasses[b.glass as usize].light;
                 let c = Color::from_rgba8(r, g, bl, 255);
-                Source::new(gv(p.at + b.flame), c, ENERGY, LightSize::Medium)
+                Source::new(gv(p.at + b.flame), c, ENERGY, LightSize::Small)
                     .flicker(0.05)
                     .tier(2)
                     .halo(0.04)

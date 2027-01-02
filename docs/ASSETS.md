@@ -543,7 +543,7 @@ Its props (`low_lamp`, `landing_winch`, `landing_bell`, `low_line`, `lost_lanter
 Drawn in `redraw/own_lamps.py`, each part so that it fits every other. `feet` (36x50 each, floor on the last row), `heads` (48x48, a row for each
 head: dark, then three frames for each of the eight lights) with `heads_glow` (the same, the glass alone), `hung` (16x23, a row of four frames for each thing, its first
 row on the hook), `bar` (66x6, for one to four things), `dead` (52x72, a row for each region: one column for each reason, then the mended post), `knot`, `left`, `moth`,
-`pool` (192x120, white, the light on ground and wall) and `icons` (24x24, half as large, a row for each cell of the strip).
+`pool` (192x120, grey, the light on ground and wall) and `icons` (24x24, half as large, a row for each cell of the strip).
 `lamps.json` has their order, which is that of `logic/lamps/parts.rs` (**append only**: worlds and saves keep the places), the socket of each foot, the flame of each head, the hooks
 and the colour each light throws. Glass is drawn in six tones of no colour and dyed once for each light.
 
