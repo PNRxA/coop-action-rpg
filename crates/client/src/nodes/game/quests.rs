@@ -797,6 +797,16 @@ impl Game {
         }
     }
 
+    /// The zones the followed quest leads to.
+    pub(super) fn quest_way(&self, s: &Session) -> Vec<String> {
+        let (q, w) = (&self.character.quests, CharWorld(&self.character));
+        let been = &s.zone.progress.discovered;
+        let to = |id: String| {
+            crate::logic::quests::places::leads_to(quests(), q, &w, &s.zone.world, been, &id)
+        };
+        q.followed(quests()).map(to).unwrap_or_default()
+    }
+
     /// Evaluates a quest condition for this character now.
     pub(super) fn quests_check_cond(
         &mut self,
@@ -1682,10 +1692,11 @@ impl Game {
     /// Quest zones on the world map: a gold diamond with the quest name in the legend.
     pub(super) fn quests_map_marks(&mut self, s: &Session, root: &mut Gd<godot::classes::Control>) {
         let world = &s.zone.world;
+        let mine = self.character.combat_level();
         let marks = self.with_quests(s, |q, w| {
             crate::logic::quests::places::zone_marks(quests(), q, w, world)
         });
-        crate::nodes::world_map::add_quest_marks(root, &s.zone.world, &marks);
+        crate::nodes::world_map::add_quest_marks(root, &s.zone.world, mine, &marks);
     }
 }
 

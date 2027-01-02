@@ -65,6 +65,8 @@ else (they also sort the waypoint menu, north to south), so they are laid out fo
 measure: the zones of a row leave room for their names between them, a long row alternates between
 two heights, and a zone lies on the side its exit leaves by. Look at `map_world_full` and `map_party_full` (the
 narrow chart beside the member list) when you add one; `names_stay_with_their_zones` checks both.
+Beside a name stands the level of the zone's foes, none where nobody lives; far above one's own (`party::FAR_ABOVE`) it is red
+and has a "!" (`logic/way.rs`, which words the same for the waypoint's list, the quest log and read aloud).
 
 **Developer tools** (`nodes/game/dev/ui.rs`; [DEVTOOLS.md](DEVTOOLS.md)) are windows of the same
 kit on canvas layer 110, above every other one (layers from 100 on keep their size at any UI

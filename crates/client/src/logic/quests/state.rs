@@ -649,6 +649,14 @@ impl QuestSave {
         v.first().map(|(_, id)| (*id).clone())
     }
 
+    /// The quest in the tracker.
+    pub fn followed(&self, cat: &QuestCatalog) -> Option<String> {
+        self.tracked
+            .clone()
+            .filter(|id| self.active.contains_key(id))
+            .or_else(|| self.pick_tracked(cat))
+    }
+
     /// Records a talk with `npc` (for `since` / `met` conditions); true the first time.
     pub fn record_talk(&mut self, npc: &str, now: u64) -> bool {
         self.talked.insert(npc.to_owned(), now).is_none()

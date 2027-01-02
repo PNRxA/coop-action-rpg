@@ -126,6 +126,7 @@ pub mod vfx;
 #[cfg(test)]
 mod walked_rooms;
 pub mod warned;
+pub mod way;
 #[cfg(test)]
 mod way_out;
 pub mod weather;
