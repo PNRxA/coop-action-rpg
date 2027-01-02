@@ -1,0 +1,66 @@
+# Smoke stage "where-to": how strong a place is where one chooses the way, what fits meanwhile, who speaks in
+# passing, what felled one. Real keys; the stage's console lines set level, quest and places first.
+wait 9
+log the tracker
+words
+check tracker
+shot tracker
+log the map
+key M
+wait 0.8
+words
+check map
+shot map
+key M
+wait 0.5
+log the quest log
+key Tab
+wait 0.6
+clickon Quests
+wait 0.6
+words
+check quest_log
+shot quest_log
+key Tab
+wait 0.5
+log Pell
+key F2
+wait 0.3
+type tp hub merchant
+key Enter
+wait 0.3
+key F2
+wait 1.2
+shot pell
+key W
+wait 0.6
+key Space            # all of the line
+wait 0.3
+key Down
+wait 0.1
+key Down
+wait 0.1
+key Down
+wait 0.1
+key Space            # goodbye: now we have met
+wait 0.8
+key W
+wait 0.8
+words
+key Escape
+wait 0.8
+log a fall
+key F2
+wait 0.3
+type tp mossgate_walk; wait 1; god off; spawn shellgrub 8 elite here
+key Enter
+wait 0.3
+key F2
+waitfor Felled by
+words
+check felled
+shot felled
+waitfor Mossgate Walk
+wait 3
+words
+log done

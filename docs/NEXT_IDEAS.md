@@ -1,6 +1,6 @@
 # Next ideas
 
-A design paper, nothing built: where the game is thin, three proposals for the next larger piece, five small ones, and which to take.
+A design paper, of which only four of the small ones are built: where the game is thin, three proposals for the next larger piece, five small ones, and which to take.
 Counted from the data, the levels and the docs at `dd730be`; names, numbers and sizes of the proposals are first guesses.
 
 ## 1. Where it is thin
@@ -85,7 +85,7 @@ wire the play, a cue met, a choice.
 
 ## 3. Five small ones for the first two hours
 
-At most a day each; no numbers, saves or messages change.
+At most a day each; no numbers, saves or messages change. **1, 2, 3 and 5 are built** ([UI.md](UI.md), [QUESTS.md](QUESTS.md#playing-it), [BESTIARY.md](BESTIARY.md)).
 
 1. **Levels where one decides.** The level of a zone's foes on the world map, at the waypoint and in the quest log, marked when it is far above one's own.
 2. **"On the way there."** If the followed quest leads more than 8 levels up, the tracker names one thing that fits now: a side quest, a bounty, a zone. The gentle half of FIRST_HOUR's first open decision.

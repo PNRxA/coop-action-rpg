@@ -1766,6 +1766,14 @@ fn steps() -> Vec<Step> {
             crate::nodes::captions::ally_down("Odessa");
             crate::nodes::captions::cue(crate::logic::audio::ev::TRIAL_BELL, None);
         }),
+        // The longest line on what felled one, and the longest on what fits meanwhile.
+        ("hud_felled", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| {
+                g.felled_sample(s);
+                g.meanwhile_sample(s);
+            });
+        }),
         ("hud_busy", 150, |g| {
             close_all(g);
             fake(|f| {

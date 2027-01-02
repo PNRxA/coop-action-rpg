@@ -78,6 +78,9 @@ pub(super) fn ensure_combat_actions() {
     }
 }
 
+/// How long the line on what felled one stays: a moment to look, and the time to read it.
+const FELLED_SECS: f32 = 2.0;
+const FELLED_PER_LETTER: f32 = 0.06;
 /// `--down-after` waits this long (s) for an ally to be beside us.
 const DOWN_WAIT: f32 = 10.0;
 /// How much quieter than a kick in deep water a step on a wet floor is.
@@ -88,6 +91,8 @@ pub(super) struct Combat {
     /// What the next `[combat] hurt` line names as the blow (a projectile kind, a touch and
     /// the attacker's mode): play-test logs, so the pilot's deaths can be read.
     pub(super) hurt_cause: &'static str,
+    /// What felled us, and for how long it has been on screen.
+    felled: Option<(String, f32)>,
     /// Blows that landed on our character this session (enemy hits, shots, hazards; not
     /// damage over time or the gloom): the lantern dims once per blow.
     pub(super) blows: u32,
@@ -167,6 +172,7 @@ impl Combat {
         let (run_fps, run_frames) = sheet.get("run").map_or((12.0, 6), |a| (a.fps, a.frames));
         Self {
             hurt_cause: "",
+            felled: None,
             blows: 0,
             tuning,
             fx,
@@ -959,14 +965,37 @@ impl Game {
             .hurt(felt as f32 * 100.0 / max_hp.max(1) as f32);
         self.kit_after_damage(s, felt, source);
         if hp <= 0 {
+            self.combat_felled(s, source, cause);
             self.combat_on_lethal(s, true);
         }
         true
     }
 
+    /// UI tour: the longest line there is under "You fell".
+    pub(super) fn felled_sample(&mut self, s: &mut Session) {
+        s.combat.felled = crate::logic::bestiary::felled::longest().map(|l| (l, 0.0));
+    }
+
+    /// Whose blow that was, and the book's answer to it if its page has it already: one line under
+    /// "You fell" (`logic/bestiary/felled.rs`).
+    fn combat_felled(&mut self, s: &mut Session, source: Option<EntityId>, cause: &str) {
+        let line = source.and_then(|id| s.enemies.get(&id)).and_then(|e| {
+            let e = e.bind();
+            let b = e.brain();
+            let book = &self.acct().compendium;
+            crate::logic::bestiary::felled::felled(b.def, cause, b.n.name(), book)
+        });
+        if let Some(line) = &line {
+            crate::nodes::notices::log("felled", line);
+        }
+        s.combat.felled = line.map(|l| (l, 0.0));
+    }
+
     /// HP hit zero: down (co-op) or dead (solo / nobody to revive). `penalty` applies the RPG
     /// death penalty on a full death (false when the caller already did).
     pub(super) fn combat_on_lethal(&mut self, s: &mut Session, penalty: bool) {
+        // (What felled us the last time is no answer to this.)
+        s.combat.felled.take_if(|f| f.1 > 0.0);
         let allies = s.allies_present();
         match s.combat.vitals.on_lethal(allies, &s.combat.tuning.coop) {
             Some(LifeEvent::Downed) => {
@@ -1086,7 +1115,7 @@ impl Game {
             0.0
         };
         s.combat.hud.set_vignette(vignette);
-        self.combat_hud(s);
+        self.combat_hud(s, dt);
 
         // `--fight --shots=DIR` (windowed): periodic combat screenshots for reviewing feel.
         if self.opts.fight
@@ -1170,7 +1199,7 @@ impl Game {
         godot_print!("[combat] screenshot {path}");
     }
 
-    fn combat_hud(&mut self, s: &mut Session) {
+    fn combat_hud(&mut self, s: &mut Session, dt: f32) {
         let me = s.me();
         let mut entries = vec![{
             let p = s.player.bind();
@@ -1296,6 +1325,26 @@ impl Game {
                 }
             },
         };
+        // (Back on one's feet it stays until it has been read, if nothing else is to be said there, and gives way
+        // for good to whatever the tracker makes room for, and to a duel.)
+        let up = s.combat.vitals.is_alive();
+        if up && (s.quests.hud.is_suppressed() || s.coop.duel.hud.shown()) {
+            s.combat.felled = None;
+        }
+        if let Some((line, t)) = &mut s.combat.felled {
+            *t += dt;
+            if up
+                && *t
+                    > crate::nodes::notices::secs(
+                        FELLED_SECS + line.len() as f32 * FELLED_PER_LETTER,
+                    )
+            {
+                s.combat.felled = None;
+            }
+        }
+        let why = s.combat.felled.as_ref().filter(|_| !up || text.is_empty());
+        let why = why.map_or("", |f| f.0.as_str());
+        s.combat.hud.set_why(why);
         s.combat.hud.set_status(&text, progress);
     }
 

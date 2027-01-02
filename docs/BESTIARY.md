@@ -25,6 +25,10 @@ whole account.
 - **Everybody of a region beaten once** is a milestone, paid once per account: four titles (*Reader of Moss*, *the Soot-Fingered*, *Friend of Shrimps*, *Dust to Meet You*) and
   three dyes (*Heart of Geode*, *Ray-Wing*, *Splicer's Red*). No coins, nothing that makes stronger. The Lowest Landing pays nothing: one goes there by
   appointment.
+- **What felled one** stands under "You fell" (or "DOWN"): "Felled by: Stonehorn, Charge. Stand in front of a wall, and then don't. ..."
+  The rule: the blow and its answer only if the foe's page shows them at that moment (Seen: its first blow, Beaten: all); else only
+  who it was, and nothing of somebody never seen. Whoever ran into a foe reads "Touching it is enough: keep a step away." A shot that could be two of its blows, and an afterlit boss
+  have no blow named. It stays 2 s and 0.06 s for each letter, also back on one's feet, unless a duel, a boss or a window wants the place (`logic/bestiary/felled.rs`).
 - When a page grows the feed says so in one quiet line. Nothing pops up.
 
 ## Where things are

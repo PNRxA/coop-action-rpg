@@ -112,6 +112,7 @@ reconnect|90|core|server unreachable -> clear message on the connect screen; ser
 panic-kept|180|core|the code of the game panics: over a message from the network that message is skipped and the game goes on; in a tick the session ends saved, with a sentence on the connect screen, solo too
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
+where-to|180|core|where one chooses the way, with real keys, then with the gamepad in the largest letters: the map, the waypoint's list and the quest log say how strong a place's foes are, the tracker what fits while the quest leads too far up, Pell speaks in passing and talks again once met, and under the word of a fall stands whose blow it was
 second-look|90|core|small things that left a player guessing, with real keys: an empty ability slot says so, PgUp / PgDn turn the tabs of the dressing room and of a shop with a row picked, gear under a look of the wardrobe says why it is not seen, a filter kept from last time what it hides, and the word of a fall is not under the box of a world event
 reward-no-kill|60|core|an event pays while a foe stands unhurt beside the player: nothing is entered as beaten, in the feed or in the account
 fallen-coins|90|core|what a death costs: coins fall, are still there after the way back from the rest point in another zone and after a restart of the game, and come back in full, once
@@ -6341,6 +6342,36 @@ stage_second-look() {
   part "up again" "finished" | grep -q "\[words\] [0-9,]* Glowfall " || fail "the event's box did not come back"
   grep -E "\[ui-check\]" "$L"
   no_errors "$L" || fail "errors in the log"
+}
+
+stage_where-to() {
+  local L="$D/keys.log" P="$D/pad.log"
+  part() { sed -n "/^\[input\] $2\$/,/^\[input\] $3\$/p" "$1"; }
+  gd --quit-after 9000 -- --solo --zone=hub --speech-log --input-script="$ROOT/scripts/input/where_to.txt" --profile=where-to \
+    --console="wait 1; god; level 3; quest down_the_hollow active; tp mossgate_walk; wait 1; tp hollow_drop; wait 1; tp hub waypoint; wait 1" >"$L" 2>&1 &
+  local keys=$!
+  look_settings where-to-pad '{"access": {"largest_text": true}, "video": {"large_text": true}}'
+  gd --quit-after 3000 -- --solo --zone=hub --speech-log --input-script="$ROOT/scripts/input/where_to_pad.txt" --profile=where-to-pad \
+    --console="wait 1; level 3; unlock map; quest down_the_hollow active; tp hub waypoint" >"$P" 2>&1 &
+  wait "$keys" $! || true
+  for n in "$L" "$P"; do
+    grep -q "^\[input\] done" "$n" || fail "$n: the script did not finish"
+    ! grep -E "\[ui-check\] .*: [1-9][0-9]* issue" "$n" || fail "$n: layout issues"
+    no_errors "$n" || fail "$n: errors in the log"
+  done
+  part "$L" "the tracker" "the map" | grep -q "\[words\].*On the way there: .*, a quest of Warden Hask" || fail "nothing on the way there"
+  [ "$(grep -c "\[speech\].*On the way there: " "$L")" -le 3 ] || fail "it is said again and again"
+  part "$L" "the map" "the quest log" | grep -q "\[words\] [0-9,]* 3$" || fail "no level on the map"
+  part "$L" "the map" "the quest log" | grep -q "\[words\] [0-9,]* 14!$" || fail "no warning on the map"
+  grep -q "\[speech\].*Your quest leads to .*, foes level [0-9]*, far above your 3" "$L" || fail "the map read aloud says no level"
+  part "$L" "the quest log" "Pell" | grep -q "log: down_the_hollow: Leads to .*, foes level [0-9]*, far above your 3" || fail "no level in the quest log"
+  grep -q "\[quest\] pell in passing: " "$L" || fail "Pell says nothing in passing"
+  [ "$(part "$L" "Pell" "a fall" | grep -c "\[dialogue\] pell: pell_greet")" = 2 ] || fail "Pell does not talk again once met"
+  part "$L" "a fall" "done" | grep -q "\[words\].* Felled by: Shellgrub[,.] " || fail "not said what felled us"
+  grep -q "\[speech\].*Felled by: Shellgrub" "$L" || fail "what felled us is not read aloud"
+  part "$P" "the waypoint" "the quest log" | grep -q "\[words\].*Travel: [A-Za-z ]* (foes [0-9]*!)" || fail "no level in the waypoint's list"
+  grep -q "\[speech\].*Travel: .*foes level [0-9]*, far above you" "$P" || fail "the list read aloud says no level"
+  part "$P" "the quest log" "done" | grep -q "log: .*: Leads to .*, foes level [0-9]*, far above your 3" || fail "no level in the quest log (pad)"
 }
 
 # From cell $3,$4 of zone $2 to zone $5, by an input script ($6) or the route bot ($6 = its exit);

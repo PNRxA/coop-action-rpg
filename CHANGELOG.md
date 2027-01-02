@@ -23,6 +23,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **"You are down" is never covered**: the box of a world event makes room for the seconds you have left.
 - **How strong a place is, before you go**: the world map, the waypoint's list and the quest log say the level of a place's foes, with a "!" in red where they are far above you. Read aloud says it, too.
 - **"On the way there"**: when the quest you follow leads more than eight levels above you, the tracker names one thing that fits now: a quest, a hunt or a place to train. It goes when you turn the tracker off.
+- **What felled you**: under "You fell" you read whose blow it was, and what to do about it as soon as your bestiary knows that blow. It stays until you have had time to read it.
 - **Pell, Bran, Odile and Hask talk to you as you walk by**, and not about the same things all through the story.
 - **Pell's own quests can be had and handed in** also once you have met: the stall always opened the shop at once. There is a mark over Pell now, as over everybody with a quest.
 - **Coins you lose when you fall wait for you**: they were gone as soon as you left the zone, and most falls take you to another one. Now they lie where you fell until you fetch them, also tomorrow, and you get back what you lost.
