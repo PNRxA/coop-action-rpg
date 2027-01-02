@@ -29,7 +29,10 @@ pub fn fresh(zone: &str, dusk: u8, unix: u64, event: Option<ScheduleCfg>) -> Zon
         dusk,
         seed: 1,
         from: From::Fresh,
-        clock: Clock { cycle: 0.0, unix },
+        clock: Clock {
+            cycle: crate::testing::TODAY,
+            unix,
+        },
         hooks: &hooks(event),
         first: Visitor::default(),
     })

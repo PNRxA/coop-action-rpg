@@ -1020,4 +1020,45 @@ mod tests {
         }
         assert!(seen >= 4, "{seen}");
     }
+
+    /// Out of light that goes by the clock one jumps at an edge of rock while it lasts: nobody lives at that edge.
+    /// Whoever does stands there as soon as they see one, and one bump costs the climb and the wait for the light.
+    #[test]
+    fn nobody_lives_at_an_edge_that_timed_light_leads_to() {
+        const ROOM: i32 = 5;
+        let (mut edges, mut bad) = (0, Vec::new());
+        for z in crate::content::Content::built_in().world.zones.values() {
+            let d = Daylight::new(z);
+            let stands = |x: i32, y: i32| z.solid(x, y) && !z.solid(x, y - 1);
+            let foe = |x: i32, y: i32| {
+                let at = z.objects.iter().filter(|o| o.cell == (x, y - 1));
+                let mut at = at.filter(|o| matches!(&o.kind, ObjKind::Enemy(e) if !e.summon));
+                at.next().map(|o| o.id.clone())
+            };
+            let timed = |l: &Light| matches!(l.way, Way::Clocked { .. } | Way::Sweeping { .. });
+            for (x, y) in (0..d.dust.len())
+                .filter(|i| d.lights_on(*i).any(timed))
+                .map(|i| d.dust[i].cell)
+            {
+                // (As far as a jump goes, up or down.)
+                for (dx, dy) in (1..=5).flat_map(|dx| (-3..=3).map(move |dy| (dx, dy))) {
+                    for side in [-1, 1] {
+                        let (ex, ey) = (x + dx * side, y + dy);
+                        let open = |r: i32| !z.solid(ex - side, r);
+                        if !stands(ex, ey) || !open(ey) || !open(ey - 1) {
+                            continue;
+                        }
+                        edges += 1;
+                        let ground = (0..=ROOM).map(|k| ex + k * side);
+                        let ground = ground.take_while(|x| stands(*x, ey));
+                        bad.extend(ground.filter_map(|x| foe(x, ey)));
+                    }
+                }
+            }
+        }
+        bad.sort();
+        bad.dedup();
+        assert!(edges > 20, "{edges}");
+        assert!(bad.is_empty(), "{bad:?}");
+    }
 }

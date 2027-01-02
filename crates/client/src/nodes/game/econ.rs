@@ -104,6 +104,7 @@ fn local_unix_secs() -> u64 {
 pub(super) fn set_server_time(server_unix_secs: Option<u64>) {
     let offset = server_unix_secs.map_or(0, |t| t as i64 - local_unix_secs() as i64);
     CLOCK_OFFSET.store(offset, std::sync::atomic::Ordering::Relaxed);
+    CYCLE_OFFSET.store(first_offset(offset), std::sync::atomic::Ordering::Relaxed);
 }
 
 /// Now on the server's clock (Unix seconds; the local clock solo): world event schedule.
@@ -112,19 +113,49 @@ pub(super) fn server_now() -> u64 {
         as u64
 }
 
-/// Now for everything that cycles on the wall clock (tides, vents, gusts, platforms): Unix
-/// seconds, moved onto the server's clock online when this machine's is off by more than the
-/// second the offset is rounded to.
-pub(super) fn cycle_clock() -> f64 {
-    let now = SystemTime::now()
+/// Server clock minus local clock in milliseconds, for what cycles. First from the welcome's whole seconds, then
+/// from what was measured ([`cycle_measured`]).
+static CYCLE_OFFSET: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+/// A measured offset this near to the one in use changes nothing (ms).
+const CLOCK_NEAR: i64 = 30;
+
+fn local_secs() -> f64 {
+    SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0.0, |d| d.as_secs_f64());
-    let offset = CLOCK_OFFSET.load(std::sync::atomic::Ordering::Relaxed);
-    if offset.abs() <= 1 {
-        now
+        .map_or(0.0, |d| d.as_secs_f64())
+}
+
+/// What the welcome's seconds are worth: within the second they are rounded to our own clock is as good.
+fn first_offset(secs: i64) -> i64 {
+    if secs.abs() <= 1 { 0 } else { secs * 1000 }
+}
+
+/// The offset from now on, `used` until now.
+fn next_offset(used: i64, server_ms: f64, local_ms: f64) -> i64 {
+    let measured = (server_ms - local_ms).round() as i64;
+    if (measured - used).abs() > CLOCK_NEAR {
+        measured
     } else {
-        now + offset as f64
+        used
     }
+}
+
+/// The server's clock shows `server_ms` right now, as measured over several questions and answers (the way there
+/// and back taken out: `logic/music/beat.rs`).
+pub(super) fn cycle_measured(server_ms: f64) {
+    use std::sync::atomic::Ordering::Relaxed;
+    let used = CYCLE_OFFSET.load(Relaxed);
+    let next = next_offset(used, server_ms, local_secs() * 1000.0);
+    if next != used {
+        CYCLE_OFFSET.store(next, Relaxed);
+        godot_print!("[net] what runs on the clock goes by the server's: {next} ms from ours");
+    }
+}
+
+/// Now for everything that cycles on the wall clock (tides, vents, gusts, platforms, light): Unix
+/// seconds, online the server's.
+pub(super) fn cycle_clock() -> f64 {
+    local_secs() + CYCLE_OFFSET.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1000.0
 }
 
 /// Today by this computer's own clock, whatever a server says.
@@ -515,5 +546,29 @@ impl Game {
             self.rpg.econ.save_t = 3.0;
             self.econ_save_soon();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_cycles_goes_by_the_measured_clock() {
+        // The welcome's whole seconds: within one our own clock will do.
+        assert_eq!(
+            [0, 1, -1, 2, -3600].map(first_offset),
+            [0, 0, 0, 2000, -3_600_000]
+        );
+        let local = 1_800_000_000_000.0;
+        // Measured it is right to a few hundredths, also where the seconds said nothing...
+        assert_eq!(next_offset(0, local + 1612.4, local), 1612);
+        assert_eq!(
+            next_offset(-3_600_000, local - 3_599_020.0, local),
+            -3_599_020
+        );
+        // ... and doesn't tremble.
+        assert_eq!(next_offset(1612, local + 1630.0, local), 1612);
+        assert_eq!(next_offset(0, local - 12.0, local), 0);
     }
 }
