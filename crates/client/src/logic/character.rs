@@ -953,7 +953,7 @@ mod tests {
         assert!(c.stats().get(Stat::Defence) > before.get(Stat::Defence));
         assert_eq!(
             c.effective_appearance().get(Slot::Headgear).map(|p| p.id),
-            Some(4)
+            Some(3)
         );
         // Swap: equip another weapon, old one lands in the same bag slot.
         c.add_item(Item::new(105, 1)).unwrap();
@@ -1038,12 +1038,12 @@ mod tests {
     fn wardrobe_overrides_gear() {
         let mut c = Character::new("Ada");
         assert!(
-            !c.set_look(Slot::Headgear, Some(Look::Part(3))),
+            !c.set_look(Slot::Headgear, Some(Look::Part(8))),
             "not owned"
         );
         c.add_item(Item::new(203, 1)).unwrap();
-        assert!(c.set_look(Slot::Headgear, Some(Look::Part(3))));
-        assert_eq!(c.effective_appearance().get(Slot::Headgear).unwrap().id, 3);
+        assert!(c.set_look(Slot::Headgear, Some(Look::Part(8))));
+        assert_eq!(c.effective_appearance().get(Slot::Headgear).unwrap().id, 8);
         // Hide the weapon even though one is equipped.
         assert!(c.set_look(Slot::Weapon, Some(Look::Hidden)));
         assert!(c.effective_appearance().get(Slot::Weapon).is_none());
@@ -1171,7 +1171,7 @@ mod tests {
         let helm = c.bag.find(204).expect("helm migrated");
         assert_eq!(c.bag.get(helm).unwrap().rarity, Rarity::Epic);
         assert!(c.appearance.get(Slot::Face).is_some(), "sanitised");
-        assert!(c.owns_look(Slot::Headgear, 4));
+        assert!(c.owns_look(Slot::Headgear, 3));
     }
 
     #[test]
