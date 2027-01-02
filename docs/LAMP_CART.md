@@ -50,7 +50,7 @@ Everything goes by who is there *now*; nothing is counted out once.
 
 | Players | 1 | 2 | 4 | 8 |
 |---|---|---|---|---|
-| She rolls by herself (px/s), each pusher adds | 12, +5 | 8, +6 | 6, +6 +5 +4 | 5, +6 +5 +4 +3 |
+| She rolls by herself (px/s), each pusher adds | 11, +5 | 8, +6 | 6, +6 +5 +4 | 5, +6 +5 +4 +3 |
 | The lamp eats (a second) | 0.45 | 0.6 | 0.85 | 1.3 |
 | Winches, planks, lamps, shutters wanted | 1 | 1 to 2 | 2 | 2 to 3 |
 | Foes at once; between two waves | 2; 30 s | 3; 27 s | 5; 25 s | 8; 24 s |
