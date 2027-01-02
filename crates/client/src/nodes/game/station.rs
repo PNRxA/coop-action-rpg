@@ -1071,6 +1071,17 @@ impl Game {
             }
         } else if i.is_action_just_pressed("inventory") {
             self.close_station();
+        } else if has_sel
+            && self.bestiary_is_open()
+            && (i.is_action_just_pressed("ui_tab_prev") || i.is_action_just_pressed("ui_tab_next"))
+        {
+            // (On a foe's page they leaf to the next foe.)
+            let by = if i.is_action_just_pressed("ui_tab_next") {
+                1
+            } else {
+                -1
+            };
+            self.station_book(Act::BookPage(by));
         } else if i.is_action_just_pressed("ui_tab_prev") || i.is_action_just_pressed("ui_tab_next")
         {
             // Shoulder buttons / Page Up-Down cycle the tabs, also from a picked item (as in the bag).
@@ -1084,16 +1095,6 @@ impl Game {
                 crate::nodes::audio::play(crate::logic::audio::ev::UI_MOVE);
                 self.station_set_tab(tab);
             }
-        } else if has_sel
-            && self.bestiary_is_open()
-            && (i.is_action_just_pressed("ui_tab_prev") || i.is_action_just_pressed("ui_tab_next"))
-        {
-            let by = if i.is_action_just_pressed("ui_tab_next") {
-                1
-            } else {
-                -1
-            };
-            self.station_book(Act::BookPage(by));
         } else if has_sel && self.bestiary_is_open() {
             self.station_book_more();
         } else {

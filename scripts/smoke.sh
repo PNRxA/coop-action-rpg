@@ -7479,7 +7479,8 @@ PY
 }
 
 # Two characters and a stash with a bit of everything, saved by a version without the log. The
-# milestones are claimed: they would pay coins meanwhile.
+# milestones that pay coins are claimed: they would pay meanwhile. (Not those that give a dye: enough
+# dyes are a deed, and that pays coins, too.)
 stash_fixture() { # profile
   python3 - "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1" "$ROOT/crates/client/src/logic/compendium.rs" <<'PY'
 import json, os, re, sys
@@ -7490,7 +7491,7 @@ for n, name in enumerate(["Ada", "Bo"]):
            {"def": 102, "rarity": "Rare", "ilvl": 3, "upgrades": 1 + n}, {"def": 201}]
     c = {"name": name, "coins": 500, "bag": bag, "equipment": {"Weapon": {"def": 101}}}
     json.dump({"version": 5, "character": c}, open(f"{d}/{name.lower()}.json", "w"))
-done = re.findall(r'\bms\("(\w+)"', open(src).read())
+done = re.findall(r'\bms\("(\w+)", [^;]*?Coins\(', "\n".join(l + ";" for l in open(src)))
 done += [f"row_paid/{m}" for m in done]
 stash = [{"def": 951, "count": 7}, {"def": 955, "count": 7}, {"def": 963}]
 json.dump({"version": 1, "account": {"stash": stash, "stash_coins": 700, "milestones": done}}, open(d + ".account.json", "w"))
