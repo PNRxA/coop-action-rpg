@@ -74,7 +74,7 @@ when the mouse moves (the camera follows the cursor, so a resting mouse never pu
   A room at the budget stays inside the performance budgets (perf scene `lodge-full`, below).
 - You can place as many of a piece as you own (up to 9 of each).
 
-## Furnishings (96)
+## Furnishings (100)
 
 | Source | Count | How |
 | --- | --- | --- |
@@ -86,6 +86,7 @@ when the mouse moves (the camera follows the cursor, so a resting mouse never pu
 | The challenges' shelf (glints) | 2 | the Almanac Board (90) and the Jar of Glints (70), bought with glints |
 | [Deeds](DEEDS.md) | 1 | Five Lantern Pegs, for 25 finished deeds |
 | [Old Fathom](OLD_FATHOM.md#rewards) | 2 | the Thumbprint with the first win ever, the Lost Door with a later one |
+| [Treasure charts](CHARTS.md#rewards) | 3 | Nearly a Chart, Halfpace's Stool and Somebody's Box, now and then in a cache |
 | Bosses | 5 | the first victory over the Lantern Colossus, the Kilnwraith, the Soughmother, the Falselight, the Counterpoise |
 | World events | 3 | the first Lantern Vigil, Elite Hunt and Glowfall completed |
 | The Sounding | 3 | fathoms 5, 10 and 15 |

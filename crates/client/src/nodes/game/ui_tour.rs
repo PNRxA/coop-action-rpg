@@ -58,6 +58,8 @@ pub(crate) struct Fake {
     pub challenges: Option<super::challenges::Real>,
     /// The real account and tracked deed while the tour shows made-up ones.
     pub deeds: Option<super::deeds::Real>,
+    /// The bag and the book of charts as they really are.
+    charts: Option<super::charts::Real>,
     /// A made-up world event tracker is on screen (the event tick leaves it alone).
     pub event: bool,
     /// The real bindings and the modifier's way, while a layout for one hand is shown.
@@ -557,6 +559,9 @@ fn companions_back(g: &mut Game) {
     if let Some(real) = fake(|f| f.deeds.take()) {
         g.deeds_tour_end(real);
     }
+    if let Some(real) = fake(|f| f.charts.take()) {
+        with_session(g, |g, s| g.charts_tour_end(s, real));
+    }
     if let Some(real) = fake(|f| f.challenges.take()) {
         g.challenges_tour_end(real);
     }
@@ -569,6 +574,19 @@ fn deeds(g: &mut Game, tab: usize, row: &str) {
     fake(|f| f.deeds = Some(real));
     g.open_station_here(Screen::Deeds);
     g.station_tour_focus(tab, row);
+}
+
+/// Takes a made-up chart of this grade in hand, the one with the most to say; `page`: on its page, with others.
+fn charts(g: &mut Game, grade: crate::logic::charts::Grade, page: bool) {
+    close_all(g);
+    with_session(g, |g, s| {
+        let real = g.charts_tour(s, grade);
+        fake(|f| f.charts = Some(real));
+    });
+    if page {
+        g.open_station_here(Screen::Charts);
+        g.station_tour_focus(0, "in hand");
+    }
 }
 
 /// Opens the challenge pages (or the board's tabs of them) with made-up challenges, tab `tab`,
@@ -1274,6 +1292,20 @@ fn steps() -> Vec<Step> {
             let real = g.deeds_tour();
             fake(|f| f.deeds = Some(real));
             g.deeds_tour_tracked();
+        }),
+        ("hud_chart", 30, |g| {
+            charts(g, crate::logic::charts::Grade::Riddled, false)
+        }),
+        ("station_chart_riddled", 30, |g| {
+            charts(g, crate::logic::charts::Grade::Riddled, true)
+        }),
+        ("station_chart_crooked", 30, |g| {
+            charts(g, crate::logic::charts::Grade::Crooked, true)
+        }),
+        ("station_charts_buried", 30, |g| {
+            charts(g, crate::logic::charts::Grade::Plain, false);
+            g.open_station_here(Screen::Charts);
+            g.station_tour_focus(1, "With a child");
         }),
         ("station_challenges_soon", 30, |g| {
             close_all(g);

@@ -109,7 +109,11 @@ impl Game {
         ))];
         for (i, (name, _)) in LETTERS.iter().enumerate() {
             let read = i < usize::from(book.letters);
-            let e = Entry::new(Key::Buried(i as u8), if read { name } else { "???" }, "");
+            let e = Entry::new(
+                Key::Buried(i as u8),
+                if read { name } else { "???" },
+                if read { "" } else { "not found yet" },
+            );
             out.push(e.color(if read { theme::text() } else { theme::dim() }));
         }
         let had = GIFTS.iter().filter(|g| book.had.contains(g.0)).count();
@@ -120,7 +124,7 @@ impl Game {
             let e = Entry::new(
                 key,
                 if have { what } else { "???" },
-                if have { "yours" } else { "" },
+                if have { "yours" } else { "not found yet" },
             );
             out.push(e.color(if have { theme::good() } else { theme::dim() }));
         }

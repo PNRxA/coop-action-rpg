@@ -1119,6 +1119,8 @@ impl Game {
                 || s.social.inspect_open();
             s.quests.hud.set_suppressed(busy);
             // (A chart in hand hangs where the tracker does.)
+            s.charts
+                .set_covered(covered || menu || s.quests.dialogue_open());
             s.quests.hud.set_covered(s.charts.on_screen());
             let title = (s.zone.banner.is_visible() && !s.zone.banner.get_text().is_empty())
                 .then(|| s.zone.banner.get_position().y + 18.0);

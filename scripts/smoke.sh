@@ -57,6 +57,10 @@ migrate|60|core|a version-4 save loads converted into skills
 saves|90|core|a torn character save loads its backup; a newer-version account file is never overwritten
 prof-migrate|60|core|a pre-professions v5 save loads with the new skills at 1 and its relic slots
 prof|240|core|professions solo: mine, forage, fish, scrounge; cook, brew, smelt; eat, coat, learn, throw; a fishing check cut by a hit, then quit (no leak)
+charts|120|core|treasure charts solo: a plain one, a torn one and a hunt over three places are dug up, guards come and fall, every cache pays once
+charts-quest|120|core|Tamsin's quest played through: the first chart from her, the dig, back to her, four scraps, a second chart
+charts-input|120|core|a chart with real keys: a spade in the wrong place, the right one, the cache, the page in the character menu; and with the gamepad alone: scraps pieced together, folded, taken in hand
+charts-coop|150||a friend sees the chart one unfolds, digs along and has a whole share
 prof-coop|150||professions co-op: two players work the same node; a camp-fire feast feeds both
 zones|120||route bot walks hub -> rootwound -> hub
 multiplayer|420|core|two clients: drop-in, zone changes, party, travel to ally, one leaves, shared XP
@@ -1092,6 +1096,72 @@ stage_prof() {
   ! grep -qE "leaked at exit|resources still in use" "$I" || fail "objects leaked after the interrupted check"
   no_errors "$I" || fail "errors in the interrupted check"
   echo "   $(grep -c "\[prof\] harvest " "$L") harvests, $(grep -c "\[prof\] crafted " "$L") crafts"
+}
+
+stage_charts() {
+  local l
+  gd --quit-after 2400 -- --solo --zone=mossgate_walk --chart-give=plain:mossgate_walk --chart-bot --invulnerable --seed=5 --profile=ch-a >"$D/plain.log" 2>&1 &
+  local A=$!
+  gd --quit-after 9000 -- --solo --zone=mossgate_walk --chart-give=riddled --chart-bot --bot --fight --hit-mul=50 --invulnerable --seed=5 --profile=ch-b >"$D/hunt.log" 2>&1 &
+  local B=$!
+  gd --quit-after 6000 -- --solo --zone=hub --chart-give=torn:crucible_hall --chart-bot --bot --fight --hit-mul=50 --invulnerable --seed=7 --profile=ch-c >"$D/torn.log" 2>&1
+  wait "$A" "$B"
+  for l in plain hunt torn; do
+    grep -q "\[game\] You've found what Halfpace hid!" "$D/$l.log" || { grep "\[chart\]" "$D/$l.log" | tail; fail "$l: not followed to its end"; }
+    [ "$(grep -o "\[chart\] share of [0-9a-f]*" "$D/$l.log" | sort | uniq -d | wc -l)" = 0 ] || fail "$l: paid twice for one chart"
+    no_errors "$D/$l.log" || fail "errors in $l"
+  done
+  [ "$(grep -c "\[chart\] share of" "$D/hunt.log")" -ge 3 ] || fail "the hunt had fewer than three places"
+  grep -q "is guarded" "$D/hunt.log" && grep -q "the guards of .* are down" "$D/hunt.log" || fail "no guards on the whole hunt"
+}
+
+stage_charts-quest() {
+  local L="$D/quest.log" want
+  gd --quit-after 12000 -- --solo --zone=hub --name=Wren --invulnerable --quest-done=first_light,lost_lines --quest-flags=tamsin_rescued --quest-play=short_legs --chart-bot --seed=5 --profile=ch-q >"$L" 2>&1
+  for want in "\[dialogue\] chose: What are all those scraps?" "\[quest\] started short_legs" "\[chart\] got [0-9a-f]* Plain" \
+      "\[chart\] share of .* ours=true" "\[dialogue\] end tamsin_short_done" "\[quest\] complete short_legs" "\[quest-test\] short_legs done"; do
+    grep -qE -- "$want" "$L" || { grep -E "quest|dialogue|chart" "$L" | tail -15; fail "missing '$want'"; }
+  done
+  no_errors "$L" || fail "errors in the quest"
+}
+
+stage_charts-input() {
+  local K="$D/keys.log" P="$D/pad.log" l
+  gd --quit-after 6000 -- --solo --zone=mossgate_walk --chart-give=plain:mossgate_walk:77:20 --invulnerable --prof-bot --speech-log --seed=5 --input-script="$ROOT/scripts/input/charts.txt" --profile=ch-k >"$K" 2>&1 &
+  local A=$!
+  gd --quit-after 6000 -- --solo --zone=mossgate_walk --chart-give=scraps --invulnerable --prof-bot --seed=5 --input-script="$ROOT/scripts/input/charts_pad.txt" --profile=ch-p >"$P" 2>&1
+  wait "$A"
+  for l in "$K" "$P"; do
+    grep -q "\[input\] script done" "$l" || fail "$(basename "$l"): the script did not finish"
+    grep -q "\[ui\] station opened: Halfpace's Charts" "$l" || fail "$(basename "$l"): the menu's button did not open the page"
+    ! grep "\[ui-check\]" "$l" | grep -qv " 0 issue" || fail "layout issues: $(grep "\[ui-check\]" "$l" | grep -v " 0 issue" | head -3)"
+    no_errors "$l" || fail "errors in $(basename "$l")"
+  done
+  grep -q "\[chart\] probed: " "$K" || fail "keys: Up did not dig in the wrong place"
+  grep -q "\[chart\] share of .* ours=true" "$K" || { grep -E "\[chart\]|state" "$K"; fail "keys: no share of the cache"; }
+  grep -q "\[speech\].*Plain Halfpace Chart" "$K" || fail "read aloud: the chart is not said"
+  grep -q "Pieced together: Plain Halfpace Chart" "$P" || fail "pad: the scraps were not pieced together"
+  grep -q "Folded it up" "$P" || fail "pad: the chart was not folded up"
+  grep -q "\[chart\] \(probed\|digging\)" "$P" || fail "pad: D-pad up did not dig"
+}
+
+stage_charts-coop() {
+  start_server
+  local G=(--connect="$URL" --world=charts --zone=mossgate_walk --bot --fight --stay --hit-mul=50 --invulnerable --chart-bot)
+  gd --quit-after 3000 -- "${G[@]}" --name=Ada --chart-give=riddled:mossgate_walk:42:20 --profile=ch-a >"$D/a.log" 2>&1 &
+  local A=$! l
+  gd --quit-after 3000 -- "${G[@]}" --name=Bryn --profile=ch-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait "$A" "$B"
+  grep -q "\[chart\] Ada#[0-9]* shows" "$D/b.log" || fail "Bryn did not see Ada's chart"
+  grep -q "\[chart\] share of .* ours=true" "$D/a.log" || fail "the owner had no share"
+  grep -q "\[chart\] share of .* ours=false" "$D/b.log" || fail "the friend had no share"
+  for l in a b; do
+    grep -q "is guarded" "$D/$l.log" || fail "$l: no guards"
+    [ "$(grep -c "\[chart\] share of" "$D/$l.log")" = 1 ] || fail "$l: not exactly one share"
+    no_errors "$D/$l.log" || fail "errors in $l"
+  done
+  ! grep -iE "panick|refused" "$D/server.log" || fail "errors on the server"
 }
 
 stage_prof-coop() {

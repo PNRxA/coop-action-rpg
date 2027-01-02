@@ -27,11 +27,12 @@ use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
 use crate::logic::prof::data::{GameKind, prof};
 use crate::logic::prof::minigame::{GameInput, Hit, MiniGame, Status};
+use crate::logic::speech::Priority;
 use crate::logic::zone::ZoneDef;
 use crate::nodes::chart_hud::{ChartHud, ChartView};
 use crate::nodes::sheet_sprite::{PROPS_MANIFEST, SheetSprite, manifest, texture};
 use crate::nodes::zone_view::{biome_tiles, z};
-use crate::nodes::{audio, gv, prefs, theme};
+use crate::nodes::{audio, gv, prefs, speech, theme};
 
 /// A spade in the wrong place takes this long.
 const PROBE: f32 = 0.75;
@@ -89,6 +90,8 @@ pub(super) struct ChartSession {
     hand: Option<(Whose, u32)>,
     /// Who has been shown which chart of ours.
     told: BTreeSet<(PlayerId, u32)>,
+    /// Who we were when we told them (after a lost connection we are somebody else).
+    told_as: Option<PlayerId>,
     dig: Option<Dig>,
     /// A probe that goes on: seconds left, and what it will find.
     probe: Option<(f32, Ground)>,
@@ -113,6 +116,7 @@ impl ChartSession {
             friends: BTreeMap::new(),
             hand: None,
             told: BTreeSet::new(),
+            told_as: None,
             dig: None,
             probe: None,
             waiting: None,
@@ -132,6 +136,11 @@ impl ChartSession {
 
     pub fn busy(&self) -> bool {
         self.dig.is_some() || self.probe.is_some()
+    }
+
+    /// A window lies over the HUD, or somebody speaks.
+    pub fn set_covered(&mut self, on: bool) {
+        self.hud.set_covered(on);
     }
 
     /// The picture is on the screen, where the quest tracker would be.
@@ -461,6 +470,10 @@ impl Game {
             return;
         }
         let me = s.my_id;
+        if s.charts.told_as != me {
+            s.charts.told_as = me;
+            s.charts.told.clear();
+        }
         let others = s.zone.party.keys().copied().filter(|p| Some(*p) != me);
         let new: Vec<PlayerId> = others
             .filter(|p| !s.charts.told.contains(&(*p, c.id)))
@@ -938,6 +951,11 @@ impl Game {
                     c.clone(),
                     ChartView {
                         id: c.id,
+                        elsewhere: format!(
+                            "Its words are under Charts ({})",
+                            prefs::key_label("inventory")
+                        ),
+                        epoch: prefs::epoch(),
                         title: c.name(),
                         lines,
                         keys,
@@ -951,7 +969,48 @@ impl Game {
         let picture = chart
             .filter(|_| new)
             .and_then(|c| Self::chart_picture(s, &c));
+        if let Some(v) = view.as_ref().filter(|_| new) {
+            let words = format!("{}. {}", v.title, v.lines.join(" "));
+            speech::say(&words, Priority::Normal);
+        }
         s.charts.hud.show(view, picture);
+    }
+
+    /// For the UI tour: a chart of this grade in hand, the one with the most to say, every note read and every other
+    /// gift found. What was there before, for [`Self::charts_tour_end`].
+    pub(super) fn charts_tour(&mut self, s: &mut Session, grade: Grade) -> Real {
+        let real = Real {
+            bag: self.character.bag.clone(),
+            book: self.character.charts.clone(),
+        };
+        let (world, atlas) = (s.zone.world.clone(), Self::chart_atlas(s));
+        let mut rng = crate::logic::loot::Rng::new(7);
+        let many =
+            (0..30).filter_map(|_| charts::make(&world, &atlas, |_| true, 50, grade, "", &mut rng));
+        let words = |c: &Chart| {
+            Self::chart_lines(s, c)
+                .iter()
+                .map(String::len)
+                .sum::<usize>()
+        };
+        if let Some(mut c) = many.max_by_key(words) {
+            (c.leg, c.of) = (2, 3);
+            s.charts.hand = Some((Whose::Ours, c.id));
+            let _ = self.character.bag.add(c.item());
+        }
+        let _ = self.character.bag.add(Item::new(SCRAP, 3));
+        let book = &mut self.character.charts;
+        book.letters = gifts::LETTERS.len() as u8;
+        // (They would be handed out. Only for the page that lists them.)
+        let some = (gifts::GIFTS.iter().step_by(2)).filter(|_| grade == Grade::Plain);
+        book.had = some.map(|g| g.0.to_owned()).collect();
+        real
+    }
+
+    pub(super) fn charts_tour_end(&mut self, s: &mut Session, real: Real) {
+        s.charts.hand = None;
+        self.character.bag = real.bag;
+        self.character.charts = real.book;
     }
 
     // ---- Tests -------------------------------------------------------------------------------------------
@@ -1016,12 +1075,21 @@ impl Game {
             p.next().and_then(|v| v.parse().ok()),
         ) {
             (c.x, c.y) = (x, y);
+            // (Always with its guards, where its grade has any.)
+            c.seed |= 1;
+            c.seed += u32::from(c.seed.is_multiple_of(3)) * 2;
         }
         if zone.is_some() {
             c.of = 1;
         }
         self.chart_given(s, c);
     }
+}
+
+/// What the UI tour puts back.
+pub(super) struct Real {
+    bag: crate::logic::inventory::Inventory,
+    book: charts::ChartBook,
 }
 
 fn draw(zone: &ZoneDef, c: &Chart, images: &std::cell::RefCell<Images>) -> Pixels {

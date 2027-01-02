@@ -22,7 +22,7 @@ def part(s, m, ramp, mid=3, light=4, dark=2):
 # --- the cache -------------------------------------------------------------------------------
 def mound(s):
     """The earth that came out of the hole, on both sides of it."""
-    m = s.poly([(1, 32), (3, 28), (7, 26), (11, 28), (20, 28), (24, 25), (28, 27), (31, 32)])
+    m = s.poly([(3, 32), (4, 28), (7, 26), (11, 28), (20, 28), (24, 25), (27, 27), (29, 32)])
     s.put(R.dilate(m) & ~m & s.rect(0, 0, 31, 31), INK)
     s.put(m, EARTH[2])
     s.put(m & ~R.shift(m, 0, 1), EARTH[4])

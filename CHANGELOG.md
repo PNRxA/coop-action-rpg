@@ -6,6 +6,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 
 ## Unreleased
 
+- **Treasure charts**: scraps of old charts turn up from foes, chests and rubbish; four make a picture of a real place somewhere you have been. Find it, dig, and mind what was buried with it. Friends see the chart you unfold, and everybody at the dig gets a whole share. Tamsin has the first one, once she is home. Everybody can keep playing together; who has 0.5.0 to 0.5.2 just doesn't see the charts.
 - **A new kind of weapon always shows**: a look picked for your blade no longer covers the bow, staff or maul you take in hand next. It is back when you hold a blade again.
 
 ## 0.5.2

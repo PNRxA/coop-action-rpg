@@ -1,0 +1,45 @@
+# Smoke stage "charts-pad": the chart page on a gamepad alone: scraps pieced together, the chart taken in hand and
+# folded up, then a dig with D-pad up.
+wait 4.0
+pad 4                # Back: the character menu
+wait 0.6
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.15
+pad 12
+wait 0.2
+focus                # the footer's first button: 'Charts'
+pad 0
+wait 0.8
+focus
+pad 0                # the scraps: a chart
+wait 0.8
+shot pieced
+check pieced
+pad 12
+wait 0.2
+focus                # the chart
+pad 0                # fold it up
+wait 0.5
+shot folded
+pad 0                # and out again
+wait 0.5
+pad 1                # B: back to the game
+wait 0.8
+shot hand
+check hand
+pad 11               # D-pad up: a spade where we stand
+wait 1.5
+shot dug
+quit

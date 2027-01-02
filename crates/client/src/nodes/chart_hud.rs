@@ -17,6 +17,11 @@ const POS: Vector2 = Vector2::new(6.0, 76.0);
 /// Half the picture's pixels: whole ones from a window of 1280 x 720 on.
 const SIZE: Vector2 = Vector2::new(sketch::WIDTH as f32 / 2.0, sketch::HEIGHT as f32 / 2.0);
 
+/// The lowest it may reach: under it is the feed.
+const BOTTOM: f32 = 246.0;
+/// How wide the words may run, the narrowest first that leaves them room.
+const WIDTHS: [f32; 3] = [SIZE.x, 190.0, 260.0];
+
 /// What it shows.
 #[derive(Clone, PartialEq, Default)]
 pub struct ChartView {
@@ -26,6 +31,10 @@ pub struct ChartView {
     pub lines: Vec<String>,
     /// Keys, in a line of their own.
     pub keys: String,
+    /// Where the words are to be read if there is no room for them here (large text).
+    pub elsewhere: String,
+    /// Of the settings (`prefs::epoch`): with another text size the words are laid out anew.
+    pub epoch: u32,
 }
 
 pub struct ChartHud {
@@ -38,6 +47,10 @@ pub struct ChartHud {
     shown: Option<ChartView>,
     /// The chart whose picture it has.
     of: Option<u32>,
+    /// A window lies over the HUD.
+    covered: bool,
+    /// Ticks left in which the strip is fitted to its new words.
+    settling: u8,
 }
 
 fn label(color: Color) -> Gd<Label> {
@@ -95,14 +108,22 @@ impl ChartHud {
             keys,
             shown: None,
             of: None,
+            covered: false,
+            settling: 0,
         }
     }
 
     /// `None` puts it away. `picture`: if it is another chart than before ([`Self::picture_of`]).
     pub fn show(&mut self, v: Option<ChartView>, picture: Option<Gd<Texture2D>>) {
         if self.shown == v {
+            // (The strip is as high as its words a frame after they are written.)
+            if self.settling > 0 {
+                self.settling -= 1;
+                self.panel.reset_size();
+            }
             return;
         }
+        self.settling = 3;
         let Some(v) = v else {
             self.shown = None;
             self.root.set_visible(false);
@@ -113,8 +134,7 @@ impl ChartHud {
         }
         self.of = Some(v.id);
         self.title.set_text(&v.title);
-        self.text.set_text(&v.lines.join("\n"));
-        self.keys.set_text(&v.keys);
+        self.fit(&v);
         for (l, c) in [
             (&mut self.text, theme::text()),
             (&mut self.keys, theme::dim()),
@@ -123,8 +143,59 @@ impl ChartHud {
         }
         // (A shorter text: the strip shrinks with it.)
         self.panel.reset_size();
-        self.root.set_visible(true);
         self.shown = Some(v);
+        self.look();
+    }
+
+    fn look(&mut self) {
+        self.root.set_visible(self.shown.is_some() && !self.covered);
+    }
+
+    /// A window or a dialogue is open: out of sight meanwhile.
+    pub fn set_covered(&mut self, on: bool) {
+        if on != self.covered {
+            self.covered = on;
+            self.look();
+        }
+    }
+
+    /// Writes the words as narrow as they fit over the feed. With large text a long riddle may not fit at
+    /// all: then it says where to read it.
+    fn fit(&mut self, v: &ChartView) {
+        let words = v.lines.join("\n");
+        let height = |l: &Gd<Label>, text: &str, w: f32| {
+            let size = l.get_theme_font_size("font_size");
+            let font = l.get_theme_font("font");
+            let h = font.map_or(0.0, |f| {
+                f.get_multiline_string_size_ex(text)
+                    .width(w)
+                    .font_size(size)
+                    .done()
+                    .y
+            });
+            // (One pixel between the lines.)
+            h + h / size.max(1) as f32
+        };
+        let room = BOTTOM - POS.y - SIZE.y - 8.0;
+        let all = |w: f32| {
+            let (t, k) = (
+                height(&self.text, &words, w),
+                height(&self.keys, &v.keys, w),
+            );
+            height(&self.title, &v.title, w) + t + k
+        };
+        let w = WIDTHS.into_iter().find(|w| all(*w) <= room);
+        let text = if w.is_some() {
+            words
+        } else {
+            v.elsewhere.clone()
+        };
+        let w = w.unwrap_or(WIDTHS[1]);
+        for l in [&mut self.title, &mut self.text, &mut self.keys] {
+            l.set_custom_minimum_size(Vector2::new(w, 0.0));
+        }
+        self.text.set_text(&text);
+        self.keys.set_text(&v.keys);
     }
 
     pub fn picture_of(&self) -> Option<u32> {

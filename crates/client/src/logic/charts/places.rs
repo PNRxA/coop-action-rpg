@@ -580,11 +580,7 @@ pub fn pick(atlas: &Atlas, z: &ZoneDef, grade: Grade, rng: &mut Rng) -> Option<(
 
 /// The zones of `known` a chart may lead to for somebody of `level`, and how likely: what suits them
 /// best comes most often, and nothing far over their head.
-pub fn zones_for(
-    w: &WorldDef,
-    known: impl Fn(&str) -> bool,
-    level: u16,
-) -> Vec<(&ZoneDef, u32)> {
+pub fn zones_for(w: &WorldDef, known: impl Fn(&str) -> bool, level: u16) -> Vec<(&ZoneDef, u32)> {
     let fits = |z: &&ZoneDef| takes_part(z) && known(&z.id) && zone_level(&z.id) <= level + 4;
     let all: Vec<&ZoneDef> = w.zones.values().filter(fits).collect();
     all.into_iter()

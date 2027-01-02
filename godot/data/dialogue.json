@@ -1779,11 +1779,11 @@
      "end": true
     },
     {
-     "say": "Nobody knows. There's a doorway in Rootwound with a pencil line on the frame, at about the height of my belt. I like to think that's all there is of Halfpace.",
+     "say": "Nobody knows. There's a doorway in Rootwound with a pencil line on the frame, as high as my belt. I like to think that's Halfpace, full height.",
      "id": "halfpace"
     },
     {
-     "say": "People gave Halfpace things to put somewhere safe. Somewhere safe got drawn, and torn up, so nobody could steal it. Then nobody could fetch it, either.",
+     "say": "People gave Halfpace things to put somewhere safe. It got drawn, and torn up, so nobody could steal it. Nobody could fetch it, either.",
      "end": true
     },
     {
@@ -3558,7 +3558,7 @@
      "say": "There'll be more. Scraps turn up wherever things get dropped: foes have them, chests, heaps of rubbish. Any four fit. These four do, for a start."
     },
     {
-     "say": "Halfpace got ruder with time, mind. Some crosses lie. Some are torn off. If a friend comes along, show them: two pairs of eyes, and there was always enough for everybody."
+     "say": "Halfpace got ruder with time, mind. Some crosses lie, some are torn off. Show a friend. There was always enough put by for everybody."
     }
    ]
   },

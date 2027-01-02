@@ -1,0 +1,38 @@
+# Smoke stage "charts-input": a chart with real keys. It leads to a place a few paces from where we stand:
+# a spade in the wrong place first, then the right one, the cache, and the page in the character menu.
+wait 4.0
+state start
+check hand
+key W                # close, but not here
+wait 1.5
+shot wrong
+key D 0.2            # a pace or two to the right
+wait 0.6
+state there
+key W
+wait 0.3
+shot dig
+check dig
+wait 6.0             # (--prof-bot plays the check)
+shot open
+key W                # the cache
+wait 2.0
+shot taken
+state after
+key I                # the character menu
+wait 0.6
+shot menu
+check menu
+clickon Charts
+wait 0.8
+focus
+shot page
+check page
+clickon What was buried
+wait 0.5
+shot buried
+check buried
+key Escape
+wait 0.5
+state closed
+quit
