@@ -462,7 +462,7 @@ mod tests {
         // (One press, and both hands are free.)
         stands(&mut z, 1, cask + V2::new(-90.0, -60.0));
         act(&mut z, 1, Act::Drop, 0);
-        let l = z.haul().unwrap().loads[0].clone();
+        let l = z.haul().unwrap().loads[0];
         assert!(l.by.is_none() && l.at[1] > cask.y - 50.0);
         let road = &z.haul.as_ref().unwrap().road;
         // From everywhere over the road, its holes too.

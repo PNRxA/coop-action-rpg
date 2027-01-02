@@ -56,8 +56,29 @@ pub fn chore(s: &HaulSnap, road: &Road, me: PlayerId, feet: V2, i: usize, n: usi
             far(a).total_cmp(&far(b))
         })
     };
+    // (Whoever keeps an eye on the dark behind her lights the lamps by the road while it is calm.)
+    let guards = n >= 4 && i % 4 == 3;
+    let spare = || {
+        let near = |l: &usize| (road.lamps[*l].x - cart.x).abs() < 420.0;
+        let all = (0..road.lamps.len()).filter(|l| s.lamps & 1 << l == 0);
+        let all = all.filter(near).filter(|l| {
+            let by = s.loads.iter().filter(|o| o.by.is_some_and(|b| b != me));
+            by.filter(|o| o.kind == Load::Can as u8)
+                .all(|o| (V2::from_arr(o.at) - road.lamps[*l]).length() > 60.0)
+        });
+        all.min_by(|a, b| {
+            let far = |l: &usize| (road.lamps[*l] - feet).length();
+            far(a).total_cmp(&far(b))
+        })
+    };
     match hands {
         Some(Load::Can) => {
+            if guards
+                && s.oil > 45.0
+                && let Some(l) = spare()
+            {
+                return of(road.lamps[l], Act::Light, l as u32);
+            }
             let wants = stop.filter(|st| st.what == What::Lamps && s.oil > 30.0);
             if let Some(l) = wants.and_then(|st| dark(st.piece)) {
                 return of(road.lamps[l], Act::Light, l as u32);
@@ -199,7 +220,15 @@ pub fn chore(s: &HaulSnap, road: &Road, me: PlayerId, feet: V2, i: usize, n: usi
         }
     }
     // (Somebody always keeps an eye on the dark behind her.)
-    if n >= 4 && i % 4 == 3 && !hoist {
+    if guards
+        && !hoist
+        && s.oil > 55.0
+        && spare().is_some()
+        && let Some(c) = nearest(s, road, Load::Can, feet, 0)
+    {
+        return c;
+    }
+    if guards && !hoist {
         return Chore {
             at: cart + V2::new(64.0, 0.0),
             act: None,
