@@ -196,7 +196,7 @@ fn vine(p: &Post, root: &mut Gd<Node2D>) -> Vec<Gd<Line2D>> {
         let mut l = Line2D::new_alloc();
         l.set_points(&line);
         l.set_width(2.0);
-        l.set_default_color(Color::from_rgb8(0x1f, 0x4a, 0x3a));
+        l.set_default_color(Color::from_rgba8(0x1f, 0x4a, 0x3a, 255));
         l.set_material(&soft_material());
         // (Behind what stands there.)
         root.add_child(&l);

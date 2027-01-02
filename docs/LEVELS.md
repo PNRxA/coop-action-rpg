@@ -703,3 +703,8 @@ pulled — each go through one call site, `Game::on_discovery(Discovery::…, id
 `nodes/game/travel.rs` (it only logs `[zone] discovery …` today): the hook for exploration
 rewards. Nothing in the levels is gated on the player's level; enemies, bosses and loot use the
 zone's level (`crates/sim/data/zone_levels.json`).
+
+## Dead lamp posts
+
+They are not in the `.zone` files but in `crates/sim/data/lamp_posts.txt` ([OWN_LAMPS.md](OWN_LAMPS.md#limits)). If a change to a level breaks one (something stands there now, nobody gets there),
+`cargo test -p coop-client --lib lamps::place` says which; the head of `logic/lamps/place.rs` says how to find it another place. Its number stays: worlds and saves keep it.
