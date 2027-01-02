@@ -5,6 +5,7 @@
 //! without an engine; the game's side is `nodes/game/charts.rs`, the zone's `coop_sim::digs`.
 
 pub mod clue;
+pub mod friends;
 pub mod gifts;
 pub mod loot;
 pub mod places;

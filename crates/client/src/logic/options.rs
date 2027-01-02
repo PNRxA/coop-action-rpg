@@ -104,7 +104,7 @@ pub struct LaunchOptions {
     pub skills_shot: Option<String>,
     /// Testing: the bot policy plays every professions check (mini-game) that's started.
     pub prof_bot: bool,
-    /// Testing: a treasure chart at session start (`plain[:zone[:x:y]]`, or `scraps`).
+    /// Testing: a treasure chart at session start (`plain[:zone[:x:y[:places]]]`, or `scraps`).
     pub chart_give: Option<String>,
     /// Testing: a bot that goes where the chart in hand leads, digs and takes its share.
     pub chart_bot: bool,

@@ -62,6 +62,7 @@ charts-quest|120|core|Tamsin's quest played through: the first chart from her, t
 charts-input|120|core|a chart with real keys: a spade in the wrong place, the right one, the cache, the page in the character menu; and with the gamepad alone: scraps pieced together, folded, taken in hand
 charts-left|120|core|a cache and a restart: dug up but not opened, it is there to dig again and pays once; the loot of a share left lying comes along once, by travel or when the game is closed; the same chart dug again pays nothing
 charts-coop|150||a friend sees the chart one unfolds, digs along and has a whole share
+charts-late|150||a friend who comes into the zone when the owner has had their share and holds the next chart of the hunt still finds the cache open
 prof-coop|150||professions co-op: two players work the same node; a camp-fire feast feeds both
 zones|120||route bot walks hub -> rootwound -> hub
 multiplayer|420|core|two clients: drop-in, zone changes, party, travel to ally, one leaves, shared XP
@@ -1216,8 +1217,27 @@ stage_charts-coop() {
   for l in a b; do
     grep -q "is guarded" "$D/$l.log" || fail "$l: no guards"
     [ "$(grep -c "\[chart\] share of" "$D/$l.log")" = 1 ] || fail "$l: not exactly one share"
+    ! grep "the zone says nothing" "$D/$l.log" || fail "$l: opened without a word from the zone, past the guards"
     no_errors "$D/$l.log" || fail "errors in $l"
   done
+  ! grep -iE "panick|refused" "$D/server.log" || fail "errors on the server"
+}
+
+stage_charts-late() {
+  start_server
+  local G=(--connect="$URL" --world=charts-late --invulnerable) id
+  gd --quit-after 2700 -- "${G[@]}" --zone=mossgate_walk --bot --fight --stay --hit-mul=50 --chart-bot --name=Ada --chart-give=crooked:mossgate_walk:42:20:2 --profile=chl-a >"$D/a.log" 2>&1 &
+  local A=$!
+  gd --quit-after 2700 -- "${G[@]}" --zone=hub --name=Bryn --console="wait 28; tp mossgate_walk" --profile=chl-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait "$A" "$B"
+  id=$(grep -oE "^\[chart\] share of [0-9a-f]+" "$D/a.log" | head -1 | awk '{print $4}')
+  [ -n "$id" ] || fail "the owner had no share"
+  grep -q "^\[chart\] got .* leg 2/2" "$D/a.log" || fail "the hunt did not go on"
+  grep -q "^\[chart\] Ada#[0-9]* shows $id" "$D/b.log" || fail "Bryn did not see the first chart"
+  grep "^\[chart\]" "$D/b.log" | grep -qv "shows $id" || fail "Bryn did not see the second chart"
+  grep -q "^\[chart\] $id lies open" "$D/b.log" || fail "the cache is not open to who comes late"
+  no_errors "$D/a.log" && no_errors "$D/b.log" || fail "errors"
   ! grep -iE "panick|refused" "$D/server.log" || fail "errors on the server"
 }
 

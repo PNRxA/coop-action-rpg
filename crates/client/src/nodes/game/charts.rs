@@ -17,6 +17,7 @@ use super::professions::GameView;
 use super::{Game, Session};
 use crate::logic::assist;
 use crate::logic::audio::ev;
+use crate::logic::charts::friends::Friends;
 use crate::logic::charts::places::Atlas;
 use crate::logic::charts::sketch::{self, Art, Images, Pixels};
 use crate::logic::charts::{self, CHART, Chart, Grade, Ground, SCRAP, SCRAPS, clue, gifts, loot};
@@ -77,15 +78,13 @@ struct Cache {
     sprite: Option<SheetSprite>,
     left: f32,
     taken: bool,
-    /// Of a chart of ours.
-    ours: bool,
 }
 
 pub(super) struct ChartSession {
     atlas: Option<std::rc::Rc<Atlas>>,
     hud: ChartHud,
-    /// Charts friends have unfolded, and who they are.
-    friends: BTreeMap<PlayerId, (String, Chart)>,
+    /// Charts friends have unfolded.
+    friends: Friends<PlayerId>,
     /// The one in hand: whose, and its number.
     hand: Option<(Whose, u32)>,
     /// Who has been shown which chart of ours.
@@ -123,7 +122,7 @@ impl ChartSession {
         Self {
             atlas: None,
             hud: ChartHud::new(layer),
-            friends: BTreeMap::new(),
+            friends: Friends::default(),
             hand: None,
             told: BTreeSet::new(),
             told_as: None,
@@ -172,7 +171,7 @@ impl ChartSession {
     }
 
     pub fn friends(&self) -> impl Iterator<Item = (&str, &Chart)> {
-        self.friends.values().map(|(n, c)| (n.as_str(), c))
+        self.friends.all().map(|(n, c)| (n.as_str(), c))
     }
 }
 
@@ -211,7 +210,7 @@ impl Game {
         let (whose, id) = s.charts.hand?;
         let c = match whose {
             Whose::Ours => self.chart_of_ours(id)?.clone(),
-            Whose::Of(p) => s.charts.friends.get(&p).map(|f| f.1.clone())?,
+            Whose::Of(p) => s.charts.friends.of(p).map(|f| f.1.clone())?,
         };
         (c.id == id).then_some((whose, c))
     }
@@ -290,10 +289,9 @@ impl Game {
             return "Folded it up".to_owned();
         }
         let ours = self.chart_of_ours(id).is_some();
-        let of = s.charts.friends.iter().find(|f| f.1.1.id == id);
-        let whose = match of {
+        let whose = match s.charts.friends.who_has(id) {
             _ if ours => Whose::Ours,
-            Some((p, _)) => Whose::Of(*p),
+            Some(p) => Whose::Of(p),
             None => return "It's gone".to_owned(),
         };
         s.charts.hand = Some((whose, id));
@@ -461,14 +459,9 @@ impl Game {
 
     /// Shows friends what we have in hand, and forgets those who have left.
     fn charts_friends_tick(&mut self, s: &mut Session) {
-        let gone = |p: &PlayerId| !s.zone.party.contains_key(p);
-        let left: Vec<PlayerId> = s.charts.friends.keys().copied().filter(gone).collect();
-        for p in left {
-            s.charts.friends.remove(&p);
-        }
         // (One we have had our share of is of no use any more.)
-        let book = &self.character.charts;
-        s.charts.friends.retain(|_, (_, c)| !book.was_paid(c.id));
+        let (party, book) = (&s.zone.party, &self.character.charts);
+        (s.charts.friends).forget(|p| party.contains_key(p), |id| book.was_paid(id));
         if self.chart_in_hand(s).is_none() {
             s.charts.hand = None;
         }
@@ -526,8 +519,9 @@ impl Game {
         );
         let id = c.id;
         let paid = self.character.charts.was_paid(id);
-        s.charts.friends.insert(from, (name, c));
-        let old = s.charts.hand.is_some_and(|h| h.0 == Whose::Of(from));
+        s.charts.friends.show(from, name, c);
+        // (Or it was another's, who has given it to them.)
+        let old = (s.charts.hand).is_some_and(|h| h.0 == Whose::Of(from) || h.1 == id);
         if (s.charts.hand.is_none() || old) && !paid {
             s.charts.hand = Some((Whose::Of(from), id));
             audio::play(ev::INVENTORY_OPEN);
@@ -556,7 +550,7 @@ impl Game {
         };
         if owner_away {
             let Whose::Of(p) = whose else { return };
-            let name = s.charts.friends.get(&p).map_or("them", |f| f.0.as_str());
+            let name = s.charts.friends.of(p).map_or("them", |f| f.0.as_str());
             let line = format!("This is the place! But the chart is {name}'s: wait for them");
             s.rpg.hud.push(&line, theme::COL_ACCENT);
             s.charts.lock = 1.5;
@@ -732,9 +726,7 @@ impl Game {
                 // (Guards that are up stay so, whoever digs there too.)
                 s.charts.theirs.entry(id).or_insert((0.0, false)).0 = 0.0;
                 let who = s.remote_name(from);
-                if s.charts.friends.values().any(|f| f.1.id == id)
-                    || self.chart_of_ours(id).is_some()
-                {
+                if s.charts.friends.chart(id).is_some() || self.chart_of_ours(id).is_some() {
                     s.rpg
                         .hud
                         .push(&format!("{who} has dug something up!"), theme::COL_ACCENT);
@@ -770,9 +762,10 @@ impl Game {
         }
     }
 
-    /// Somebody comes into the zone: a cache of ours that lies open is open to them, too.
+    /// Somebody comes into the zone: a cache that lies open is open to them, too. (Everybody here says so: its
+    /// owner may have gone on already.)
     pub(super) fn charts_on_player_joined(&mut self, s: &mut Session) {
-        for c in s.charts.caches.iter().filter(|c| c.ours) {
+        for c in &s.charts.caches {
             s.send(ClientMsg::Event(GameEvent::HazardTriggered {
                 id: Said::Open { id: c.chart.id }.word(),
             }));
@@ -782,7 +775,7 @@ impl Game {
     /// The chart `id`, ours or a friend's, if it leads into this zone.
     fn chart_known_here(&self, s: &Session, id: u32) -> Option<Chart> {
         let waits = s.charts.waiting.as_ref().map(|w| &w.chart);
-        let friends = s.charts.friends.values().map(|f| &f.1);
+        let friends = s.charts.friends.chart(id);
         self.chart_of_ours(id)
             .into_iter()
             .chain(friends)
@@ -831,7 +824,6 @@ impl Game {
             return;
         }
         let at = c.feet();
-        let ours = self.chart_of_ours(c.id).is_some();
         let mut root = Node2D::new_alloc();
         root.set_name("ChartCache");
         root.set_position(gv(at));
@@ -852,7 +844,6 @@ impl Game {
             sprite,
             left: CACHE_SECS,
             taken: false,
-            ours,
         });
     }
 
@@ -960,7 +951,7 @@ impl Game {
             .map(|(whose, c)| {
                 let mut lines = Self::chart_lines(s, &c);
                 if let Whose::Of(p) = whose
-                    && let Some((name, _)) = s.charts.friends.get(&p)
+                    && let Some((name, _)) = s.charts.friends.of(p)
                 {
                     lines.push(format!("{name}'s chart"));
                 }
@@ -1038,7 +1029,7 @@ impl Game {
 
     // ---- Tests -------------------------------------------------------------------------------------------
 
-    /// Test hook `--chart-give=GRADE[:ZONE[:X:Y]]` and `--chart-bot`: a chart of that grade, and a bot that
+    /// Test hook `--chart-give=GRADE[:ZONE[:X:Y[:PLACES]]]` and `--chart-bot`: a chart of that grade, and a bot that
     /// is set down where it leads, digs and takes its share.
     fn chart_bot_tick(&mut self, s: &mut Session, dt: f32) {
         if let Some(give) = self.opts.chart_give.take() {
@@ -1103,7 +1094,7 @@ impl Game {
             c.seed += u32::from(c.seed.is_multiple_of(3)) * 2;
         }
         if zone.is_some() {
-            c.of = 1;
+            c.of = p.next().and_then(|v| v.parse().ok()).unwrap_or(1);
         }
         self.chart_given(s, c);
     }
