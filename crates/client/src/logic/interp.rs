@@ -435,7 +435,7 @@ mod tests {
     }
 
     /// Every tick of a fight with one of `key`, as the zone tells of it: somebody runs to and fro before it.
-    /// (On the level floor east of the step that shields Jory's stall.)
+    /// (East of the pit: a step shields Jory's stall, and who comes up against it has nowhere to go.)
     fn fights(key: &str, secs: u32) -> Vec<EntityState> {
         use coop_protocol::{GameEvent, Hit, PlayerId, PlayerState, Visitor};
         use coop_sim::zone_sim::{Clock, From, Hooks, Setup, ZoneSim};
@@ -459,16 +459,16 @@ mod tests {
         let mut st = PlayerState {
             hp: 100,
             max_hp: 100,
-            pos: [530.0, 368.0],
+            pos: [900.0, 368.0],
             ..Default::default()
         };
         z.state(me, &st);
-        let line = format!("spawn {key} 1 normal here 590 368");
+        let line = format!("spawn {key} 1 normal here 960 368");
         z.hears(me, &GameEvent::Dev { line });
         let mut told: Vec<EntityState> = Vec::new();
         for n in 1..=secs * 60 {
             let t = f64::from(n) / 60.0;
-            st.pos[0] = 530.0 + 90.0 * (t * 0.9).sin() as f32;
+            st.pos[0] = 900.0 + 90.0 * (t * 0.9).sin() as f32;
             z.state(me, &st);
             // (Struck now and then: some sleep until they are.)
             if n % 150 == 1
