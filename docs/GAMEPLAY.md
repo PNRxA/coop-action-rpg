@@ -536,36 +536,44 @@ tables to the rule.
 the pilot of [below](#how-it-was-first-measured) in typical gear of the arena's level, each piece with an affix of its own (`GEAR=mixed`).
 Every older table of bosses in typical gear, here and in [REMATCHES.md](REMATCHES.md), was measured with the same affix on all four pieces (`GEAR=alike`), and
 the level alone decides which: **4 x Attack for the Colossus, 4 x Move Speed for the other five**. So the Colossus looked easier than it is, and the others harder.
-With `GEAR=alike` today's build still gives about the old tables (the last column), so the bosses are what they were; it was the gear.
+Measured in mixed gear, all but the Falselight missed their mark, and **five got other health** (nothing else about them changed): Lantern Colossus 7000 -> 5900, Kilnwraith 3400 -> 4700,
+Soughmother 2050 -> 2900, Counterpoise 4500 -> 5800, Caretaker 3200 -> 4000. This is what they are with it; the last column is what they were, in the same gear.
 
-| Boss (level) | Aimed for: tries, winning fight | Won (16 runs) | Tries a win | Winning fight: median (middle half; all) | Least life left: median, lowest | As before, `GEAR=alike` (6 runs): won, tries a win, median |
+| Boss (level) | Aimed for: tries, winning fight | Won (16 runs) | Tries a win | Winning fight: median (middle half; all) | Least life left: median, lowest | Before, with the old health (16 runs): won, tries a win, median |
 |---|---|---|---|---|---|---|
-| Lantern Colossus (30) | 3-6, 2-5 min | **8** | **9.5** | **5:16** (5:07-5:31; 4:54-5:49) | 9 %, 2 % | 6, 2.0, 3:50 |
-| Kilnwraith (42) | 3-6, 2-5 min | 16 | **1.4** | 3:37 (3:17-4:20; 2:58-4:37) | 31 %, 23 % | 5, 3.0, 4:02 |
-| Soughmother (50) | 3-6, 2-5 min | 16 | **1.2** | 3:21 (2:52-4:00; 1:57-4:40) | 23 %, 1 % | 5, 5.0, 3:58 |
-| Falselight (58) | 3-6, 2-5 min | 16 | **1.2** | 4:40 (4:07-4:56; 3:18-5:35) | 32 %, 4 % | 6, 2.5, 5:18 |
-| Counterpoise (66) | 2-6, 4-5.5 min; forged over 2 min | 16 | **1.0** | **3:32** (3:21-4:21; 2:19-5:45) | 31 %, 17 % | 4, 4.8, 5:20 |
-| Caretaker (74) | 2-6, 4-5.5 min; forged over 2 min | 16 | **1.0** | **3:47** (3:02-5:02; 1:51-6:25) | 33 %, 17 % | 6, 1.3, 5:00 |
+| Lantern Colossus (30) | 3-6, 2-5 min | 13 | 3.6 | 4:28 (4:22-4:54; 4:12-5:22) | 27 %, under 1 % | 8, 9.5, 5:16 |
+| Kilnwraith (42) | 3-6, 2-5 min | 14 | **2.9** | 4:51 (4:34-5:38; 4:16-6:39) | 23 %, 6 % | 16, 1.4, 3:37 |
+| Soughmother (50) | 3-6, 2-5 min | 16 | **2.2** | 4:34 (4:20-4:49; 2:33-5:37) | 29 %, under 1 % | 16, 1.2, 3:21 |
+| Falselight (58), unchanged | 3-6, 2-5 min | 16 | **1.2** | 4:40 (4:07-4:56; 3:18-5:35) | 32 %, 4 % | the same |
+| Counterpoise (66) | 2-6, 4-5.5 min; forged over 2 min | 14 | **1.6** | 4:29 (4:16-5:35; 3:16-7:16) | 35 %, 1 % | 16, 1.0, 3:32 |
+| Caretaker (74) | 2-6, 4-5.5 min; forged over 2 min | 16 | **1.0** | 4:43 (3:49-5:54; 2:17-7:22) | 36 %, 34 % | 16, 1.0, 3:47 |
 
 (Bold: not what was aimed for. "Tries a win": all tries of all runs over the wins. "Least life left": of the winning fights. The aims are those of
 [PLUMBLESS.md](PLUMBLESS.md#the-counterpoise) and [EAVES.md](EAVES.md#the-caretaker); the first four have none of their own, only the general one below.)
 
-What hurts most, as a share of all harm: the Colossus' orbs 32 %, its shockwaves 28 %, its body as it throws 16 %; the Kilnwraith's ember bolts 28 %, its trail 24 %;
-the Soughmother's squall waves 23 %, swoop 19 %, inhale 13 %; the Falselight's barnacles 20 %, pincer 12 %, the bolts of its Inkcuttles 12 %; the Counterpoise's pan
-waves 21 %, the bolts of its glintwings 16 %, its weights 11 %; the Caretaker's dustkins 16 %, the waves of its Beat 16 %.
+What hurts most, as a share of all harm: the Colossus' orbs 32 %, its shockwaves 24 %, its body as it throws 15 %; the Kilnwraith's ember bolts 28 %, its trail 25 %;
+the Soughmother's squall waves 23 %, swoop 17 %, inhale 16 %; the Falselight's barnacles 20 %, pincer 12 %, the bolts of its Inkcuttles 12 %; the bolts of the Counterpoise's
+glintwings 23 %, its pan waves 18 %, its weights 11 %; the waves of the Caretaker's Beat 17 %, its dustkins 13 %, its mothballs 10 %.
 
 | | New player (`SKILL=novice`, 6 runs): won, tries a win, median | Forged, no upgrades (`GEAR=forged`, 6 runs; all won at the first try): median (all) | Two players (4 runs): won at the first try, median (all) | Four players (4 runs) |
 |---|---|---|---|---|
-| Lantern Colossus | 0 in 55 tries, at best 30 % left | 3:39 (3:00-4:50) | 4, 4:07 (3:54-4:16) | 4, 3:16 (3:08-3:18) |
-| Kilnwraith | 1, 43.0, 3:04 | 2:16 (1:33-3:04) | 4, 2:15 (2:07-2:19) | 4, 1:31 (1:21-1:39) |
-| Soughmother | 6, 2.3, 3:16 | 1:52 (1:39-2:27) | 4, 2:22 (2:05-2:35) | 4, 1:35 (1:29-1:59) |
-| Falselight | 6, 1.0, 4:03 | 2:07 (1:45-2:47) | 4, 3:05 (2:15-4:34) | 4, 2:35 (2:05-2:49) |
-| Counterpoise | 6, 1.3, 4:05 | 1:56 (1:39-2:19) | 4, 2:33 (2:13-3:30) | 4, 2:29 (2:19-3:06) |
-| Caretaker | 6, 1.0, 4:29 | 1:41 (1:25-2:15) | 4, 3:35 (1:45-4:04) | 4, 2:23 (1:55-2:29) |
+| Lantern Colossus | 0 in 54 tries, at best 19 % left | 3:03 (2:29-3:56) | 4, 3:30 (3:16-3:38) | 4, 2:44 (2:37-2:51) |
+| Kilnwraith | 1, 49.0, 3:52 | 3:00 (2:11-4:10) | 4, 2:50 (2:39-3:22) | 4, 2:08 (1:53-2:17) |
+| Soughmother | 5, 3.4, 4:48 | 2:32 (1:51-3:06) | 4, 2:54 (2:33-3:00) | 4, 2:18 (2:07-2:58) |
+| Falselight, unchanged | 6, 1.0, 4:03 | 2:07 (1:45-2:47) | 4, 3:05 (2:15-4:34) | 4, 2:35 (2:05-2:49) |
+| Counterpoise | 3, 7.7, 4:31 | 2:34 (2:07-2:58) | 4, 3:30 (3:04-4:38) | 4, 3:12 (2:56-3:58) |
+| Caretaker | 5, 2.2, 5:23 | 2:07 (1:43-3:08) | 4, 4:23 (2:11-4:40) | 4, 2:56 (2:21-3:08) |
 
-**How sure.** Sixteen runs each: nine times in ten the median of the winning fight would come out within 16 s of this at the Colossus, within 40 s
+In company nobody lost a fight, and in all 40 of them somebody went down twice. With the old health a new player won against the Counterpoise in 1.3 tries and against the Caretaker in 1.0:
+it is them the longer fights cost the most.
+
+**Fast and in real time.** Solo runs play some 25 times as fast as the clock (`--fixed-fps`), and what goes by the wall clock (platforms, gusts, tides, turning hollows, quarterjacks) all but stands
+still in them. None of these five arenas has such a thing: the Caretaker's wakelamps burn by game time, the Counterpoise's hollow follows the boss, the Soughmother's updraft never changes.
+Parties were measured in real time.
+
+**How sure.** (Worked out with the old health.) Sixteen runs each: nine times in ten the median of the winning fight would come out within 16 s of this at the Colossus, within 40 s
 at the next four, within 75 s at the Caretaker, whose length hangs on the gear the most (1:51 with Attack 83, 3:12 to 6:25 with Attack 48). With six runs it would be up to a
-minute and more, so six are enough to see a boss miss its mark by far and no more. The Colossus' 9.5 tries a win are anything from 5.6 to 18. Alone, a run with the same seed
+minute and more, so six are enough to see a boss miss its mark by far and no more. The Colossus' 9.5 tries a win were anything from 5.6 to 18. Alone, a run with the same seed
 plays out the same blow for blow, alone on the machine or beside three others (compared); parties run in real time, eight at once with half of
 the machine idle (four players at the Kilnwraith: 1:21 to 1:39 so, 1:27 to 1:43 with nothing beside them).
 
@@ -574,13 +582,13 @@ knows every move from the first try: it answers a boss's move eight times in ten
 Counterpoise without being told. So:
 
 - *Colossus*: a poor stand-in, too weak. It stands at the boss's feet as the orbs are thrown, has no answer to the throw itself and dodges an orb by the toss of a coin; orbs, shockwaves
-  and the body as it throws are three quarters of all harm. A person steps back or learns to dash through. The length of the fight is real, though: without a roll of Attack (34) it took 4:59 the one time in six it was won.
+  and the body as it throws are over two thirds of all harm. A person steps back or learns to dash through. The length of the fight is real, though: without a roll of Attack (34) it took 4:59 with the old health, the one time in six it was won.
 - *Counterpoise, Caretaker*: a poor stand-in, too strong. Their point is to understand the tip and the sheet, and it does. Its tries say nothing about a person's first evening; its times do.
 - *Soughmother, Kilnwraith, Falselight*: fair for the length of the fight; the tries of a person probably lie between its own and the new player's.
 
-**What would bring them back**, measured in a scratch copy, 12 runs each, *not* in the game (`hp` in `godot/data/enemies.json`; the same gear and seeds):
+**What was tried before the health was chosen**, in a scratch copy, 12 runs each (`hp` in `godot/data/enemies.json`; the same gear and seeds):
 
-| Boss | Health now | Tried: tries a win, median | Proposed first |
+| Boss | Health before | Tried: tries a win, median | Chosen |
 |---|---|---|---|
 | Lantern Colossus | 7000 | 5500: 1.6, 4:24. 5900: 4.4, 4:28. 6200: 5.6, 4:48 | **5900** |
 | Kilnwraith | 3400 | 4500: 2.6, 4:33. 4700: 2.5, 4:48. 4900: 4.2, 4:50 | **4700** |
@@ -589,9 +597,7 @@ Counterpoise without being told. So:
 | Counterpoise | 4500 | 5800: 1.5, 4:26. 6200: 1.0, 4:48. 5800 with `cooldown` 1.2 instead of 1.75: 1.6, 4:38 | **5800** |
 | Caretaker | 3200 | 4000: 1.0, 4:43. The same with `attack` 3 instead of 2: 1.0, 4:43; with `cooldown` 1.1 instead of 1.7: 1.1, 4:34; with `helper_harm_pct` 100 instead of 60: 1.0, 4:43 | **4000** |
 
-(The Falselight's 5400 over these 12 seeds: 1.2, 4:15.) In forged gear with the proposed health (the Soughmother at 3100), 6 runs each, all won at the first try: Colossus 3:03, Kilnwraith 3:00, Soughmother 2:32, Counterpoise 2:34,
-Caretaker 2:07, so the last two are over the two minutes they miss today. The balance tests (`cargo test -p coop-client --lib balance`) pass with the proposed health.
-Health mends the length; the tries of the Kilnwraith and the Soughmother stay just under three with it, and those of the last three hardly move. Parties were not measured with it (each boss lasts longer for them too).
+(The Falselight's 5400 over these 12 seeds: 1.2, 4:15.) Health mends the length; the tries hardly move at the last two. The afterlit ones have health of their own and don't follow: [REMATCHES.md](REMATCHES.md#measured).
 
 #### How it was first measured
 
