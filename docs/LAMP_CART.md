@@ -104,7 +104,7 @@ never stands about, so people take longer. Roads `7`, `2a`, `51` are the seeds.
 | 8 | 2a | 9:36 | home, no fall, 13 waylamps | 13 | the two on guard 20 s, 25 to 31 % | 32 s, 21 to 30 % |
 | 8 | 51 | 10:15 | home, no fall, 9 waylamps | 28 | the two on guard 30 s, 29 to 34 % | 37 s, 20 to 38 % |
 
-"Nothing" is no job, no foe near and empty hands; the time at the Rest doesn't count. The others of eight never stood idle. Two pilots (an earlier build) took 11:11 on road 7, with one fall.
+"Nothing" is no job, no foe near and empty hands; the time at the Rest doesn't count. The others of eight never stood idle. With the Eaves in the game one took 9:17 on road 51 and three 9:03 on road 7. Two pilots (an earlier build) took 11:11 on road 7, with one fall.
 
 ## Tests
 
