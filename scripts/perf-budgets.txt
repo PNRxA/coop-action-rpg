@@ -121,3 +121,6 @@ town-band     orphans                  <= 0
 boss5-party   sys_ms.tick.avg          <= 2.5    # 0.31
 boss5-party   nodes_max                <= 800    # 503
 boss5-party   orphans                  <= 0
+lit-party8    sys_ms.tick.avg          <= 2.5    # 0.29
+lit-party8    nodes_max                <= 900    # 575
+lit-party8    orphans                  <= 0
