@@ -106,7 +106,7 @@ the striking frame must show within 0.056 s, as the plain slash's does; frames a
 by whoever stands still (a hammer is slow to lift again). When a blow lands earlier, the game jumps to that frame and the
 hit-stop holds it. `moves.py` refuses rows that break this and a unit test checks it (`logic/moves.rs`).
 
-A look is composed with the moves of the one class it shows, below the base rows: 4-5 rows of cells more. Nothing of it
+A look is composed with the moves of the one class it shows, below the base rows: 4 rows of cells more. Nothing of it
 is sent: the receiving game knows the animation state, the weapon shown and each `AttackStarted`, and counts the combo.
 
 To add or change moves: poses in `moves_poses.py`, `moves_preview.py sheet|gif` to look at them, `doll_check.py
