@@ -1,10 +1,11 @@
 //! Test hooks of the Dead Mile, and what the pilot sees of it (its strategy: `logic/pilot/haul.rs`).
 //!
 //! `--haul-open[=SEED]`: opens a road (with this seed) as soon as the session stands. `--haul-join`: goes after the first party member
-//! who is on one (`--haul-join=SECS`: that long after they set out). `--haul-wait=N`: nobody pushes before N are here. `--haul-leave=SECS`: this game ends so long into the journey
+//! who is on one (`--haul-join=SECS`: that long after they set out). `--haul-wait=N`: nobody pushes before N are here.
+//! `--haul-leave=SECS`: this game ends so long into the journey
 //! (`--haul-leave-can`: with a can in hand, from then on). `--haul-go=SECS`: walks out to Hob instead. `--haul-idle`: does nothing at all.
 //! `--haul-quit`: ends after the results. `--haul-shots=DIR`: a picture of every place; `--haul-film=PLACE:SECS`: twelve a second of this one
-//! (`start`, `hoist`...) for so long instead. `--haul-level=N`: a character of that level, far enough.
+//! (`start`, `hoist`...) for so long instead.
 
 use coop_protocol::PlayerId;
 use coop_sim::haul::run::{Load, Stage};

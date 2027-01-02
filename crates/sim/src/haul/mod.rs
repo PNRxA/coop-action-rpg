@@ -15,6 +15,8 @@ use crate::sounding::Scaling;
 use coop_protocol::{HaulSnap, PlayerId};
 pub use road::Road;
 
+/// A journey that everybody has left goes on if somebody is back within this time (s): a lost connection, a game started again.
+pub const HELD: f32 = 90.0;
 /// Zone id prefix of a journey.
 pub const PREFIX: &str = "haul-";
 pub const NAME: &str = "The Dead Mile";

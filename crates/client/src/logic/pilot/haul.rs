@@ -34,6 +34,8 @@ pub struct Memory {
     shun: Option<((Act, u32), f32)>,
     taps: f32,
     swing: f32,
+    /// How long it has been at a foe on the cage; below nothing: it winds, whatever flies about.
+    brawl: f32,
 }
 
 /// What it does in this frame: an order for its legs, or keys of its own (on the cage, which is in no map).
@@ -46,6 +48,11 @@ pub enum Does {
 const NEAR: f32 = 92.0;
 /// Whoever is after something for so long gives it up for a while (s).
 const PATIENCE: f32 = 26.0;
+/// Any of them, for what is shunned.
+const ALL: u32 = u32::MAX;
+/// On the cage it is at the foes for so long (s), and then at the winch for so long.
+const BRAWL: f32 = 3.0;
+const WINDS: f32 = 6.0;
 
 fn at_hand(f: &Foe, v: &View) -> bool {
     let d = f.center - v.feet;
@@ -95,11 +102,26 @@ pub fn order(r: &RoadView, v: &View, m: &mut Memory) -> Does {
         *t -= dt;
     }
     let holding = r.holds && matches!(c.act, Some((Act::Push | Act::Turn, _)));
+    if carries && m.since > PATIENCE {
+        // No way there with this: it puts it down, and does something else.
+        if m.since > PATIENCE + 2.0 {
+            m.since = 0.0;
+        }
+        m.shun = Some(((Act::Take, ALL), 14.0));
+        return Does::Order(Order {
+            go: Some((v.feet, 20.0)),
+            tap_up: Some(9001),
+            no_attack: true,
+            ..Default::default()
+        });
+    }
     if m.since > PATIENCE && !holding {
         m.shun = c.act.map(|a| (a, 14.0));
         m.since = 0.0;
     }
-    let shunned = m.shun.is_some_and(|(a, t)| t > 0.0 && Some(a) == c.act);
+    let shunned = m.shun.is_some_and(|((a, n), t)| {
+        t > 0.0 && c.act.is_some_and(|c| c.0 == a && (n == ALL || n == c.1))
+    });
     let fight = if carries {
         Fight::Avoid
     } else {
@@ -157,6 +179,16 @@ fn on_the_cage(r: &RoadView, v: &View, m: &mut Memory, cage: V2) -> Keys {
             let far = |f: &Foe| (f.center - v.feet).length();
             far(a).total_cmp(&far(b))
         });
+    // (What keeps out of reach must not keep it from the winch for good.)
+    m.brawl += if foe.is_some() || m.brawl < 0.0 {
+        v.dt
+    } else {
+        -m.brawl
+    };
+    if m.brawl > BRAWL {
+        m.brawl = -WINDS;
+    }
+    let foe = foe.filter(|_| m.brawl >= 0.0);
     let walk = |k: &mut Keys, to: f32| {
         k.left = to < v.feet.x - 3.0;
         k.right = to > v.feet.x + 3.0;

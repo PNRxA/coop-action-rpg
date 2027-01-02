@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use super::{From, ZoneSim};
 use crate::haul::run::{Act, Comes, Did, Now, One, Run, Stage};
-use crate::haul::{HaulId, Road, is_road};
+use crate::haul::{HELD, HaulId, Road, is_road};
 use crate::math::V2;
 use coop_protocol::{EntityId, GameEvent, HaulSnap, PlayerId};
 
@@ -13,8 +13,6 @@ use coop_protocol::{EntityId, GameEvent, HaulSnap, PlayerId};
 const STATE_EVERY: f32 = 1.0;
 const NOTICE_EVERY: f32 = 15.0;
 const LOG_EVERY: f32 = 10.0;
-/// A journey that everybody has left goes on if somebody is back within this time (s): a lost connection, a restart.
-const HELD: f32 = 90.0;
 /// A foe further than this from the cart is out of the journey (px).
 const ASTRAY: f32 = 520.0;
 

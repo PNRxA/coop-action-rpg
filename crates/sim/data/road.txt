@@ -302,6 +302,7 @@ cask 8 21
 step 24 -22
 
 piece end a 30
+cask 2 0
 lamp 4 0
 lamp 9 0
 sign 12 Mile's End.

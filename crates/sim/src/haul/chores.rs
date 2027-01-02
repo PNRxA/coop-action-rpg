@@ -27,7 +27,7 @@ fn nearest(s: &HaulSnap, road: &Road, kind: Load, from: V2, skip: usize) -> Opti
     // (Up and down takes longer than along.)
     let far = |p: V2| {
         let (a, b) = (p - from, p - cart);
-        a.x.abs() + a.y.abs() * 2.0 + b.x.abs() * 0.5
+        a.x.abs() + a.y.abs() * 2.0 + b.x.abs() * 0.5 + b.y.abs()
     };
     let piles = road.spots.iter().enumerate();
     let piles = piles.filter(|(i, p)| p.load == kind && s.spots.get(*i) == Some(&0));
