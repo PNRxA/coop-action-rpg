@@ -2226,9 +2226,10 @@ stage_afterlight() {
     --console="quest shardcrown done; god; goto 728 367" >"$P" 2>&1
   [ "$(grep -c "\[afterlight\] lit" "$P")" = 1 ] && [ "$(grep -c "e=3 is colossus now" "$P")" = 1 ] || fail "the gamepad did not open and close it"
   no_errors "$P" || fail "errors with the gamepad"
-  # The fight itself by the bot, to its end and beyond.
+  # The fight itself by the bot, to its end and beyond. (At --hit-mul=12 it fell now and then before its
+  # first plant.)
   L="$D/fight.log"
-  gd --quit-after 16000 -- --solo --bot --fight --afterlit --zone=shardcrown_arena --hit-mul=12 --invulnerable --profile=lit >"$L" 2>&1
+  gd --quit-after 24000 -- --solo --bot --fight --afterlit --zone=shardcrown_arena --hit-mul=6 --invulnerable --profile=lit >"$L" 2>&1
   for want in "(The Afterlit Colossus)\|(Afterlit Colossus)" "\[boss\] phase 2" "\[boss\] phase 3" "k=colossus_afterlit now reap: row reap_windup" \
       "k=colossus_afterlit now plant: row plant_windup" "\[boss\] victory over colossus e=[0-9]* first=" \
       "\[afterlight\] colossus fell: n=1 time=[0-9:.]* players=1 first=true" "\[deed\] done road_lamps/1" "New furnishing for your lodging: Road Lamp"; do
