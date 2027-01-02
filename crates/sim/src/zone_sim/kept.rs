@@ -104,6 +104,7 @@ impl ZoneSim {
             seed: self.seed_from_here(),
             event: self.event(),
             giant: self.giant(),
+            haul: self.haul(),
         }
     }
 

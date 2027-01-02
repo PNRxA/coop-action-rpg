@@ -220,6 +220,7 @@ impl ZoneSim {
         if let Some(t) = &mut self.trial {
             t.notice_t = NOTICE_EVERY;
         }
+        self.haul_roster();
     }
 
     fn trial_bearer_gone(&mut self, id: PlayerId, at: V2) {

@@ -1,0 +1,308 @@
+// The Dead Mile's pieces (docs/LAMP_CART.md), put together by `src/haul/road.rs`.
+//
+//   piece <kind> <variant> <tiles wide>
+//   ledge x y w       one-way, its top y tiles over the road
+//   rock x y w h      solid, from y tiles over the road up
+//   pit x w d         a hole in the road, d tiles deep
+//   room x w d        hollow under the road, which stays two tiles thick over it
+//   grate x w         the road there is a grate: down through it, and up again by jumping
+//   step x d          from x on the road lies d tiles lower
+//   cask x y / planks x y            what is carried is taken from here
+//   winch x y / shutter x y / lamp x y
+//   stop x <what>     the cart waits here: push pour gate planks hall lamps rest hoist end
+//   over x            the place a stop is about (its grille, its hole, its door), if it isn't the stop's own
+//   span x0 x1 <what> thick draught slope
+//   shaft x w h       open up to h tiles over the road
+//   sign x text / spawn x / shrine x / fire x / cart x
+//
+// `y` counts from the road at that `x`. What stands somewhere stands on what is there at its height.
+// A full jump clears 3 tiles up and about 5 across. Lengths count from the piece's left edge.
+
+piece start a 52
+spawn 4
+shrine 7
+sign 10 Hob's yard. Put your shoulder to her: she won't start by herself.
+cart 14
+stop 14 push
+sign 20 Her lamp is half dry. Oil stands under the casks. Carry it to her.
+ledge 20 3 3
+ledge 23 5 5
+cask 25 5
+stop 27 pour
+sign 33 Nine breaths in the dark, no more. The winch is ten steps on.
+winch 44 0
+lamp 48 0
+stop 36 gate
+over 40
+
+piece gate a 46
+ledge 6 3 3
+ledge 9 6 4
+cask 10 6
+stop 20 gate
+over 24
+ledge 28 3 4
+ledge 32 6 5
+winch 30 0
+winch 35 6
+lamp 41 0
+cask 39 0
+
+piece gate b 48
+ledge 8 2 3
+ledge 11 4 4
+ledge 15 7 3
+cask 16 7
+stop 20 gate
+over 24
+winch 28 3
+ledge 27 3 4
+winch 40 5
+ledge 33 2 3
+ledge 36 3 3
+ledge 39 5 4
+lamp 44 0
+cask 31 0
+
+piece gate c 46
+ledge 14 3 3
+ledge 17 6 3
+ledge 20 9 8
+winch 27 9
+ledge 29 6 3
+ledge 32 3 3
+winch 34 0
+stop 20 gate
+over 24
+cask 8 0
+cask 42 3
+ledge 40 3 4
+lamp 37 0
+
+piece planks a 46
+cask 6 3
+ledge 5 3 3
+ledge 10 3 3
+ledge 13 6 4
+planks 14 6
+stop 18 planks
+over 24
+pit 22 5 3
+ledge 29 3 3
+ledge 32 6 4
+planks 34 6
+planks 38 0
+lamp 42 0
+
+piece planks b 48
+ledge 8 3 4
+cask 10 3
+planks 14 0
+stop 20 planks
+over 26
+pit 24 5 3
+planks 31 0
+ledge 34 2 3
+ledge 37 4 3
+ledge 40 7 4
+planks 42 7
+lamp 45 0
+cask 38 0
+
+piece thick a 46
+cask 4 0
+ledge 7 3 3
+ledge 10 6 4
+cask 12 6
+span 16 36 thick
+ledge 20 3 4
+ledge 25 5 4
+cask 26 5
+lamp 40 0
+
+piece thick b 48
+ledge 5 3 3
+cask 6 3
+cask 12 0
+span 16 38 thick
+rock 24 5 6 1
+ledge 21 3 3
+cask 27 6
+ledge 30 3 3
+lamp 42 0
+
+piece draught a 48
+cask 5 3
+ledge 4 3 3
+span 12 40 draught
+ledge 16 3 3
+ledge 19 6 4
+shutter 21 6
+ledge 29 3 4
+shutter 31 3
+cask 36 0
+lamp 43 0
+
+piece draught b 48
+cask 6 0
+span 12 40 draught
+shutter 15 0
+ledge 22 3 3
+ledge 25 6 3
+ledge 28 9 4
+shutter 30 9
+cask 26 6
+ledge 36 3 4
+cask 38 3
+lamp 43 0
+
+piece hall a 46
+ledge 6 3 4
+cask 8 3
+ledge 15 4 4
+stop 23 hall
+ledge 28 4 4
+ledge 20 7 7
+cask 38 0
+lamp 41 0
+
+piece hall b 48
+cask 8 0
+ledge 14 2 3
+ledge 18 3 3
+stop 25 hall
+ledge 30 3 3
+ledge 34 2 3
+ledge 23 6 5
+cask 42 3
+ledge 41 3 3
+lamp 38 0
+
+piece slope a 50
+cask 6 0
+lamp 9 0
+span 12 42 slope
+step 14 1
+step 18 1
+step 22 1
+step 26 1
+step 30 1
+step 34 1
+step 38 1
+ledge 18 3 4
+cask 20 3
+ledge 44 3 4
+cask 46 3
+
+piece slope b 52
+ledge 5 3 3
+cask 6 3
+span 10 42 slope
+step 12 2
+step 19 2
+step 26 2
+step 33 2
+ledge 19 3 5
+lamp 22 3
+cask 46 0
+lamp 49 0
+
+piece lamps a 48
+cask 5 0
+ledge 7 3 3
+ledge 10 6 4
+lamp 12 6
+ledge 17 3 4
+cask 19 3
+ledge 21 6 4
+ledge 25 9 4
+lamp 27 9
+stop 30 lamps
+over 36
+lamp 33 3
+ledge 32 3 3
+cask 42 0
+
+piece lamps b 48
+cask 6 3
+ledge 5 3 3
+lamp 10 0
+ledge 14 2 4
+ledge 18 4 3
+ledge 21 7 5
+lamp 24 7
+cask 22 0
+stop 30 lamps
+over 36
+ledge 27 3 3
+ledge 30 6 4
+lamp 32 6
+cask 42 0
+
+piece yard a 50
+lamp 6 0
+grate 12 4
+room 10 30 9
+ledge 12 -3 4
+ledge 16 -6 4
+grate 34 4
+ledge 34 -3 4
+ledge 30 -6 4
+cask 22 -9
+cask 25 -9
+cask 18 -6
+cask 28 -9
+lamp 45 0
+
+piece yard b 50
+lamp 8 0
+grate 22 5
+room 8 36 9
+ledge 22 -3 5
+ledge 18 -6 4
+ledge 27 -6 4
+cask 11 -9
+cask 13 -9
+cask 39 -9
+cask 37 -9
+lamp 44 0
+
+piece rest a 34
+shrine 12
+fire 16
+sign 20 The Halfway House. Nobody goes on before somebody rings her bell.
+stop 17 rest
+rock 24 5 4 1
+cask 28 0
+
+piece hoist a 40
+cask 3 0
+stop 15 hoist
+shaft 7 17 33
+ledge 7 3 4
+ledge 8 6 3
+ledge 7 9 4
+ledge 8 12 3
+ledge 7 15 4
+ledge 8 18 3
+ledge 7 21 4
+ledge 20 3 4
+ledge 20 6 3
+ledge 20 9 4
+ledge 20 12 3
+ledge 20 15 4
+ledge 20 18 3
+ledge 18 22 6
+cask 8 3
+cask 22 9
+cask 9 12
+cask 22 15
+cask 8 21
+step 24 -22
+
+piece end a 30
+lamp 4 0
+lamp 9 0
+sign 12 Mile's End.
+stop 17 end
+over 21

@@ -23,6 +23,9 @@ pub fn zone_level(zone: &str) -> u16 {
     if let Some(r) = super::trials::RunId::parse(zone) {
         return r.level;
     }
+    if let Some(r) = super::haul::HaulId::parse(zone) {
+        return r.level;
+    }
     zone_levels().get(zone).copied().unwrap_or(1).max(1)
 }
 

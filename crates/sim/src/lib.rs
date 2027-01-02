@@ -13,6 +13,7 @@ pub mod dusk;
 pub mod enemy_ai;
 pub mod foe;
 pub mod giant;
+pub mod haul;
 pub mod hitstop;
 pub mod inbound;
 pub mod level;

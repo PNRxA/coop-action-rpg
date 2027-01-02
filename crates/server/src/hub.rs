@@ -30,9 +30,9 @@ use std::time::{Duration, Instant};
 use coop_protocol::secure::{HostProof, Role, Transcript};
 use coop_protocol::{
     Appearance, ClientMsg, DuelMsg, DuskRefusal, EntityId, EntityState, EventSnap, GameEvent,
-    GiantSnap, LodgingLayout, MarketSale, PartyMember, Place, PlayerId, PlayerInfo, PublicId,
-    RejectReason, ServerMsg, ShotSnap, StoreInfo, StoreReq, StoreState, TrialSnap, Visitor,
-    Welcome, WorldPage, is_run_zone, normalize_zone,
+    GiantSnap, HaulSnap, LodgingLayout, MarketSale, PartyMember, Place, PlayerId, PlayerInfo,
+    PublicId, RejectReason, ServerMsg, ShotSnap, StoreInfo, StoreReq, StoreState, TrialSnap,
+    Visitor, Welcome, WorldPage, is_run_zone, normalize_zone,
 };
 use coop_sim::content::Content;
 use coop_sim::zone_sim::Hooks;
@@ -147,6 +147,7 @@ struct Zone {
     event: Option<EventSnap>,
     trial: Option<TrialSnap>,
     giant: Option<GiantSnap>,
+    haul: Option<HaulSnap>,
     shots: Vec<ShotSnap>,
     scale: u8,
     stale: bool,
@@ -1266,7 +1267,8 @@ impl Hub {
             let bare = z.entities.is_empty()
                 && z.props.is_empty()
                 && z.event.is_none()
-                && z.giant.is_none();
+                && z.giant.is_none()
+                && z.haul.is_none();
             z.origin = match secs {
                 None if bare => Origin::New,
                 secs => Origin::Left(secs.unwrap_or(0.0)),

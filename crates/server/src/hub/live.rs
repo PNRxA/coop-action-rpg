@@ -79,6 +79,7 @@ impl Zone {
                 seed: self.seed,
                 event: self.event,
                 giant: self.giant.clone(),
+                haul: self.haul.clone(),
             },
             trial: self.trial.clone(),
             shots: self.shots.clone(),
@@ -91,6 +92,7 @@ impl Zone {
         (self.entities, self.props) = (s.kept.entities, s.kept.props);
         (self.seed, self.event) = (s.kept.seed, s.kept.event);
         self.giant = s.kept.giant;
+        self.haul = s.kept.haul;
         (self.trial, self.shots) = (s.trial, s.shots);
         (self.scale, self.stale) = (s.scale, s.stale);
     }
@@ -147,6 +149,7 @@ fn welcome(world: &World, zone: &str, id: PlayerId) -> Option<Bytes> {
         event: z.event,
         stale: z.stale,
         giant: z.giant.clone().map(Box::new),
+        haul: z.haul.clone().map(Box::new),
     }))
 }
 
@@ -205,6 +208,9 @@ impl World {
         // (Nor does the giant come up again: they see it by their second welcome.)
         let gone = z.giant.as_ref().is_some_and(|g| g.stage != 0);
         z.giant = z.giant.as_ref().map(coop_sim::giant::quiet);
+        // (A journey is over where it was: they are paid for the way they came.)
+        let gone = gone || z.haul.is_some();
+        z.haul = z.haul.as_ref().map(coop_sim::haul::broken_off);
         for id in zones::open_gates(content, zone, &mut z.props) {
             let opened = GameEvent::PropChanged { id, state: 1 };
             if let Some(b) = zones::event_from(PlayerId::ZONE, opened) {
