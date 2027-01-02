@@ -11,6 +11,8 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **Armour you put on but can't see says why**: a look from the wardrobe lies over it. And a locked look names the gear it comes with.
 - **"You are down" is never covered**: the box of a world event makes room for the seconds you have left.
 - **Coins you lose when you fall wait for you**: they were gone as soon as you left the zone, and most falls take you to another one. Now they lie where you fell until you fetch them, also tomorrow, and you get back what you lost.
+- **"Bring me" tasks count what you carry**: the line says so when the things are in your bag already, or in your stash. Recipes name what lies in the stash, too.
+- **Dropping a thing** says what becomes of it: your friends can't see it, and it is gone once you leave. Trade to give something away.
 - **Tabs in the dressing room** turn with PgUp / PgDn and LB / RB like everywhere else, and in shops also with a thing picked.
 - **Signs, steps and people that sent you the wrong way**: how to get down the hole in Lanternrest, where Mott waits after the story's third act, where Nell's wrench lies.
 - Every prompt says what the key does, tips about a place stay in that place, an empty ability slot and a bag that shows only some of your things say so, and a duel that finds no room says what is in the way.

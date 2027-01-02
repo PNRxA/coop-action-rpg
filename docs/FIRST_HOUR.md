@@ -191,6 +191,15 @@ steps, signs and tips were read, and where they say a direction it was checked o
 
 Smoke stage `second-look` and the lints in `logic/text_lint.rs` hold most of these. Not judged: sound, feel, real graphics cards, a human's hands; regions 5 and 6 were only read, not walked.
 
+### And a second round
+
+Falls alone, combat with an arbalest, a censer and a maul, an instrument with somebody listening, every menu page with a pad, arrivals in regions 2 and 3; and what the game promises, held against what it does. Worst first:
+
+1. Coins lost at a death "where you fell" vanished with the zone, and most deaths lead to a rest point in another one. They wait now, with the character (stage `fallen-coins`).
+2. "Bring Jory Horn Chips 0/2" stood there with five of them in the bag; and the stash, which takes all materials with one press, was never named.
+3. "Drop" looked like a way to give a friend something. Only oneself sees it, and it is gone with the zone.
+4. The emote wheel offered number keys to a gamepad.
+
 ## Known, not fixed
 
 - A Shellgrub knocked into the Mossgate thorn pit stays alive down there: one has to go in after it.
