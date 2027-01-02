@@ -653,10 +653,10 @@ fn challenges_default_and_round_trip() {
 #[test]
 fn deeds_default_and_are_credited_once() {
     use coop_client::logic::account::ACCOUNT_VERSION;
-    use coop_client::logic::character::SAVE_VERSION;
     use coop_client::logic::deeds::{self, DEEDS, herald};
     use coop_client::logic::world::WorldDef;
-    assert_eq!((SAVE_VERSION, ACCOUNT_VERSION), (5, 1), "no version bump");
+    let plain = Character::new("Plain").save_version();
+    assert_eq!((plain, ACCOUNT_VERSION), (5, 1), "no version bump");
     let levels = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
     let world = WorldDef::load_dir(&levels).unwrap();
     for c in COMMITS {
@@ -701,6 +701,40 @@ fn deeds_default_and_are_credited_once() {
         assert_eq!(ch2.coins, coins + paid, "{c}");
         let done = |a: &Account| DEEDS.iter().map(|d| d.done(a)).sum::<usize>();
         assert_eq!(done(&a3), done(&a), "{c}");
+    }
+}
+
+/// The Dead Mile (`Character::haul`): an old character loads without it and is written as before. Once it has been paid there its save is
+/// of a version the older games refuse, so they can't lose it; and what such a game threw out of the account comes back.
+#[test]
+fn the_dead_mile_is_safe_from_older_games() {
+    use coop_client::logic::character::SAVE_VERSION;
+    use coop_client::logic::haul::{DYE, TITLE};
+    use coop_sim::haul::run::Outcome;
+    let end = Outcome {
+        won: true,
+        way: 1.0,
+        lamps: 1,
+        secs: 700.0,
+        falls: 0,
+        level: 20,
+    };
+    for c in COMMITS {
+        let mut ch = Character::from_json(&read(c, "character.json")).unwrap();
+        let out = ch.to_json();
+        assert!(ch.haul.is_empty() && !out.contains("\"haul\""), "{c}");
+        assert_eq!(json(&out)["version"], 5, "{c}");
+        for day in 1..=2 {
+            let road = format!("haul-{day}-14");
+            ch.haul.settle(&road, &end, 700.0, day).unwrap();
+        }
+        let out = ch.to_json();
+        assert_eq!(json(&out)["version"], SAVE_VERSION, "{c}");
+        let mut back = Character::from_json(&out).unwrap();
+        assert_eq!(back, ch, "{c}");
+        let mut a = Account::from_json(&read(c, "account.json")).unwrap();
+        a.sync_character(&mut back);
+        assert!(a.titles.contains(TITLE) && a.dyes.contains(DYE), "{c}");
     }
 }
 

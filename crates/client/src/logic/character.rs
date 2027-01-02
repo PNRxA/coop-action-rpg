@@ -33,7 +33,10 @@ use super::stats::{CombatProfile, StatBlock, WeaponClass, base_stats};
 /// unlocks). v3 saves load as-is (the kit defaults).
 /// 5: use-based skills (`skills`: XP per skill, bought tree nodes) replace the single level,
 /// level XP and attribute points; v1-v4 saves are converted (`skills::migrate`).
-pub const SAVE_VERSION: u32 = 5;
+/// 6: whatever the Dead Mile has paid (`haul`). Written only once there is something of it: an older game would drop it, so it has to
+/// leave that file alone; every other character stays at 5, which the released games read.
+pub const SAVE_VERSION: u32 = 6;
+const BEFORE_HAUL: u32 = 5;
 /// Share of carried coins dropped on death, percent.
 pub const DEATH_COIN_PCT: u32 = 10;
 /// So many heaps of lost coins wait for their owner.
@@ -755,13 +758,22 @@ impl Character {
         }
     }
 
+    /// The version its save is written as.
+    pub fn save_version(&self) -> u32 {
+        if self.haul.is_empty() {
+            BEFORE_HAUL
+        } else {
+            SAVE_VERSION
+        }
+    }
+
     pub fn to_json(&self) -> String {
         self.clone().into_json()
     }
 
     fn into_json(self) -> String {
         serde_json::to_string_pretty(&SaveFile {
-            version: SAVE_VERSION,
+            version: self.save_version(),
             character: self,
         })
         .expect("character serialises")
@@ -1371,7 +1383,7 @@ mod tests {
         // Loads back identically as v5.
         let back = Character::from_json(&c.to_json()).unwrap();
         assert_eq!(back, c);
-        assert_eq!(Character::save_version_of(&c.to_json()), Some(SAVE_VERSION));
+        assert_eq!(Character::save_version_of(&c.to_json()), Some(5));
     }
 
     /// A v5 save from before the professions (18 skills, no `prof`) keeps everything: the new

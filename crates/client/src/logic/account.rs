@@ -154,6 +154,14 @@ impl Account {
     /// Shares account unlocks with a character and records what it owns in the compendium.
     /// Call when a character is loaded and after changes.
     pub fn sync_character(&mut self, c: &mut Character) {
+        // (What the Dead Mile gave is noted with the character: an older game throws it out of the account.)
+        for g in &c.haul.had {
+            match g {
+                super::haul::Gift::Lamp => self.titles.insert(super::haul::TITLE.to_owned()),
+                super::haul::Gift::Dye => self.dyes.insert(super::haul::DYE.to_owned()),
+                super::haul::Gift::Bell => false,
+            };
+        }
         for l in &self.looks {
             c.owned_looks.insert(*l);
         }

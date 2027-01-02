@@ -543,10 +543,8 @@ impl Game {
                 let text = std::fs::read_to_string(&self.save_path).unwrap_or_default();
                 Self::echeck(
                     t,
-                    text.contains(&format!(
-                        "\"version\": {}",
-                        crate::logic::character::SAVE_VERSION
-                    )) && text.contains("\"econ\"")
+                    text.contains(&format!("\"version\": {}", self.character.save_version()))
+                        && text.contains("\"econ\"")
                         && text.contains("\"kit\""),
                     "save written as the current version",
                 );
