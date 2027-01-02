@@ -3,6 +3,7 @@ the streaks of something fast. Bodies, poses and timing are each kind's own (one
 from __future__ import annotations
 
 import copy
+import functools
 import inspect
 
 import numpy as np
@@ -63,7 +64,7 @@ def apart(fall_apart, src, seeds, floor, extra=None, **k):
 # --- mini-bosses: what lies between their poses ---------------------------------------------------
 PLACES = ("x", "y", "deg", "sdeg", "needle", "fwd", "back", "swing", "dx")     # whole numbers that are places or angles; the others count something
 
-BITS = ("coins", "splashes", "puff", "gas", "bits", "shards", "spray", "drops", "sparks", "wax", "left")      # what flies about: there, or there
+BITS = ("coins", "splashes", "puff", "gas", "bits", "shards", "spray", "drops", "sparks", "wax", "left", "fling", "loose", "carry", "motes", "spill")      # what flies about: there, or there
 
 
 def keyed(fn):
@@ -71,12 +72,26 @@ def keyed(fn):
     given = {k: v.default for k, v in inspect.signature(fn).parameters.items()}
     counts = {k for k, v in given.items() if type(v) is int and k not in PLACES}
 
-    def draw(**pose):
+    def draw(*first, **pose):
+        pose = {**dict(zip(given, first)), **pose}
         p = fn(**pose)
         p.pose = {**given, **pose}
         return p
     draw.counts = counts
     return draw
+
+
+def posed(fn, ground, tag=""):
+    """As `keyed`, for a function that gives its picture unfinished: `fx` paints on it, then it is done."""
+    @functools.wraps(fn)
+    def whole(*, fx=None, **pose):
+        p = fn(**pose)
+        if fx:
+            fx(p)
+        return p.done(ground, tag)
+    sig = inspect.signature(fn)
+    whole.__signature__ = sig.replace(parameters=[*sig.parameters.values(), inspect.Parameter("fx", inspect.Parameter.KEYWORD_ONLY, default=None)])
+    return keyed(whole)
 
 
 def _number(v):
@@ -135,12 +150,14 @@ def told(draw, *steps):
     return out
 
 
-def enliven(draw, rows, ax, front, look, whole=("c",), past=1.14, wake=({},) * 5):
+def enliven(draw, rows, ax, front, look, whole=("c",), past=1.14, wake=({},) * 5, warns=(), loops=(), rise="tired"):
     """A mini-boss's rows from its key poses: what lies between them, and what it does besides fighting.
 
     ax: its feet's column; front: what is different about it seen from the front, halfway round; look: what it does when
     nothing happens, pose by pose; whole: blows whose frames the game counts, which stay as they are; past: how far the
-    last of a warning goes beyond its pose; wake: what else is different about it in each picture of its rising."""
+    last of a warning goes beyond its pose; wake: what else is different about it in each picture of its rising. An ordinary
+    foe has names of its own for its rows: warns: those that warn of a blow, loops: those that go round, rise: the one it
+    gets up from (None: it has a row for it)."""
     r = dict(rows)
     drawn = lambda n: all(hasattr(p, "pose") for p in r.get(n, ()))  # noqa: E731
     stand = r["idle"][0]
@@ -149,11 +166,11 @@ def enliven(draw, rows, ax, front, look, whole=("c",), past=1.14, wake=({},) * 5
     for n, frames in r.items():
         if n in ("hurt", "death", "wake") or n in whole or not drawn(n):
             pass
-        elif n in ("rest", "idle", "tired", "bare", "lean"):
+        elif n in ("rest", "idle", "tired", "bare", "lean", *loops):
             frames = _round(draw, frames, 8)
         elif n == "walk":
             frames = _round(draw, frames, 8)
-        elif n.endswith("_windup"):
+        elif n.endswith("windup") or n in warns:
             a, b, c = frames
             frames = [between(draw, stand, a, 0.55), a, between(draw, a, b, 0.55), b, between(draw, b, c, 0.5), c, between(draw, b, c, past)]
         else:
@@ -170,9 +187,9 @@ def enliven(draw, rows, ax, front, look, whole=("c",), past=1.14, wake=({},) * 5
             out.append(("idle_look", seen[:-1]))
             f = add(stand, front)
             out.append(("turn", [mirrored(between(draw, stand, f, 0.55), ax), mirrored(f, ax), f, between(draw, stand, f, 0.45)]))
-        if n == "tired" and drawn(n):
-            t0, h = r["tired"][0], r["hurt"][0]
-            out.append(("tired_hit", [between(draw, t0, h, 0.5), between(draw, t0, h, 0.2)]))
+        if n == rise and drawn(n):
+            t0, h = r[n][0], r["hurt"][0]
+            out.append((f"{n}_hit", [between(draw, t0, h, 0.5), between(draw, t0, h, 0.2)]))
             out.append(("rise", [between(draw, t0, stand, t) for t in (0.35, 0.8, 1.1)]))
         if n == "hurt":
             out.append(("flinch", [*frames, between(draw, frames[-1], stand, 0.65)]))

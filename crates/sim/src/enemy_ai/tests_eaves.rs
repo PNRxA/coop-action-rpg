@@ -775,7 +775,7 @@ fn eaves_sheets_fit_their_boxes() {
     ];
     for (key, rows) in rows {
         let def = &m[key];
-        for r in rows.iter().chain(&["hurt", "death"]) {
+        for r in rows.iter().chain(&["flinch", "death"]) {
             assert!(def.animations.contains_key(*r), "{key}: missing row {r}");
         }
         let k = catalog().by_name(key).unwrap();

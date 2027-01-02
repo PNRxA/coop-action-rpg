@@ -13,6 +13,7 @@
 //! | `notice` | once as it notices somebody |
 //! | `settle` | once after a blow or a fall that leads straight back to walking or hovering |
 //! | `shake` | once as it comes to itself after having been stunned |
+//! | `rise`, `lift` | once as it gets up from lying open |
 //! | `<row>_look` | now and then instead of one round of a resting row (`idle_look`, `walk_look`, `hover_look`) |
 //! | `hurt_back` | instead of `hurt`, when the blow came from behind |
 //! | `<row>_hit` | once as it is struck while it lies open and no blow interrupts it (`exposed_hit`) |
@@ -24,8 +25,10 @@ use crate::math::V2;
 use crate::sheet::{SheetAnim, SheetDef};
 
 /// Rows of standing, walking or hovering about, and what each may look like now and then.
-const RESTS: [(&str, &str); 15] = [
+const RESTS: [(&str, &str); 17] = [
     ("idle", "idle_look"),
+    ("idle_thick", "idle_thick_look"),
+    ("walk_thick", "walk_thick_look"),
     ("rest", "rest_look"),
     ("run", "run_look"),
     ("hidden", "hidden_look"),
@@ -43,13 +46,17 @@ const RESTS: [(&str, &str); 15] = [
 ];
 
 /// Rows in which it lies open to blows and no blow changes its state, and what it shows once for each.
-const OPEN: [(&str, &str); 6] = [
+const OPEN: [(&str, &str); 10] = [
     ("tired", "tired_hit"),
     ("spent", "spent_hit"),
     ("dizzy", "dizzy_hit"),
     ("exposed", "exposed_hit"),
     ("stun", "stun_hit"),
     ("recover", "recover_hit"),
+    ("stuck", "stuck_hit"),
+    ("flat", "flat_hit"),
+    ("tipped", "tipped_hit"),
+    ("bare", "bare_hit"),
 ];
 
 /// Seconds of nothing happening before it looks round: at least, and up to so many more.
@@ -222,6 +229,10 @@ impl Life {
             return;
         }
         let met = was.alive && !was.hurt;
+        let up = met
+            && !was.resting
+            && matches!(was.mode, Mode::Recover | Mode::Stunned)
+            && now.mode != was.mode;
         let happened = [
             ("flinch", now.struck && !was.struck),
             ("shut", met && self.row == "hidden" && was.mode != now.mode),
@@ -230,10 +241,9 @@ impl Life {
                 met && matches!(was.mode, Mode::Attack | Mode::Fall) && now.mode != was.mode,
             ),
             ("shake", met && was.mode == Mode::Stunned),
-            (
-                "rise",
-                met && matches!(was.mode, Mode::Recover | Mode::Stunned) && now.mode != was.mode,
-            ),
+            // (A sheet whose `rise` is its coming out of hiding has a `lift` for getting up.)
+            ("lift", up),
+            ("rise", up),
             ("turn", met && idle(was.mode) && was.facing != now.facing),
             ("notice", was.resting && now.aggro && !was.aggro),
         ];
