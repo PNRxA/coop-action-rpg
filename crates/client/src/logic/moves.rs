@@ -249,7 +249,7 @@ mod tests {
     fn a_blow_shows_when_it_lands() {
         let s = sheet();
         let p = MoveParams::default();
-        assert!(!drawn(&s).is_empty());
+        assert_eq!(drawn(&s).len(), melee().count(), "a class without its rows");
         for (class, m) in drawn(&s) {
             for anim in SIDES {
                 for air in [false, true] {

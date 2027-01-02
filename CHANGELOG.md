@@ -7,7 +7,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 ## Unreleased
 
 - **A new kind of weapon always shows**: a look picked for your blade no longer covers the bow, staff or maul you take in hand next. It is back when you hold a blade again.
-- **The hammer moves like a hammer**: heaved overhead with both hands, thrown down with the whole body and slow to lift again, also upwards, downwards and in the air, and friends see it too. It strikes as fast and as far as before. So do the spear, the dagger, the axe, the long and the short blade and the staff, each in its own way. The scythe follows.
+- **Every melee weapon moves its own way**: the hammer comes down from overhead with the whole body, the spear thrusts, the dagger jabs, the axe chops, the long blade sweeps with both hands, the staff whirls, the scythe is set down far out and pulled home, the short blade cuts clean. Combos have a second swing and a last blow with more weight, upwards, downwards and in the air too, and friends see them. They strike as fast and as far as before. 
 
 ## 0.5.2
 
