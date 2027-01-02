@@ -200,7 +200,8 @@ hub. What is on the rack is every item that is a training weapon (`ItemDef::is_s
 class needs its line in `gift::plays`. It hangs under Melee, Ranged or Magic (`gift::section`).
 
 The weapon goes into the hand if a beginner's one is there (common, level 1, not upgraded), else into the
-bag. Which one was taken is
+bag. Somebody who hides their weapon (the wardrobe's *Hide weapon*) reads at the rack that they will see nothing
+of it and how to show it again (`gift::unseen`). Which one was taken is
 `QuestSave::training_weapon`, in the same save write as the item; it belongs to the character, so friends
 choose for themselves. A training weapon is worth next to nothing sold or salvaged, so new characters
 can't be milked for theirs (`exploits` test). Dev tools: `quest first_light none` gives the choice back
