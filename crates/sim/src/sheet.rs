@@ -165,7 +165,10 @@ mod tests {
         let (m, _) = parse_manifest(ENEMIES).unwrap();
         let grub = &m["shellgrub"];
         assert!(grub.animations.contains_key("walk"));
-        assert_eq!(grub.rect("hitbox"), Some([6.0, 13.0, 21.0, 18.0]));
+        // (From its feet: the cell has room to spare round it.)
+        let [x, y, w, h] = grub.rect("hitbox").unwrap();
+        let [ax, ay] = grub.anchor;
+        assert_eq!([x - ax, y - ay, w, h], [-10.0, -18.0, 21.0, 18.0]);
         // Nested effect sheets are reachable by their own key.
         for fx in ["bloomspitter_glob", "colossus_orb", "colossus_slam_fx"] {
             assert!(m.contains_key(fx), "{fx}");
