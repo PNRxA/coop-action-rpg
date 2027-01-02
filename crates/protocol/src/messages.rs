@@ -615,6 +615,25 @@ pub enum GameEvent {
         players: u8,
         slot: u64,
     },
+    // ---- The Dead Mile (protocol v33, docs/LAMP_CART.md). Append new variants below; never reorder. ----
+    /// The road's zone: how the journey with the lamp cart stands (on every change, every second, and when somebody
+    /// comes).
+    HaulState(Box<HaulSnap>),
+    /// A player on the road asks its zone for something only it decides (`act`: client-side id: push, turn, take, set down, let
+    /// go, ring the cart's bell; `arg` its parameter, `pos` where the sender stands).
+    HaulAct {
+        act: u8,
+        arg: u32,
+        pos: [f32; 2],
+    },
+    /// A journey is under way or over: told to the whole world, like chat. Its zone, `stage` as in [`HaulSnap`], how much of the road
+    /// is behind it (percent), and how many are on it.
+    HaulNotice {
+        zone: String,
+        stage: u8,
+        way: u8,
+        players: u8,
+    },
 }
 
 /// One blow on a foe: what only the attacker's game knows. Answered by `HitResolved`.
@@ -855,6 +874,53 @@ pub struct GiantSnap {
     pub lanterns: Vec<GiantLantern>,
 }
 
+/// Something on the road that is carried, or lies where somebody let go of it ([`HaulSnap`]).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct HaulLoad {
+    pub id: u8,
+    /// Client-side id: a can of oil, a plank.
+    pub kind: u8,
+    /// Its feet, while nobody carries it (else where the zone last saw its bearer).
+    pub at: [f32; 2],
+    pub by: Option<PlayerId>,
+}
+
+/// How the journey with the lamp cart stands (`GameEvent::HaulState`, protocol v33; rules: `coop_sim::haul`). The road itself
+/// follows from the zone's id.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct HaulSnap {
+    /// 0 = she waits at the start, 1 = on the way, 2 = there, 3 = lost.
+    pub stage: u8,
+    /// Seconds on the way (those at the rest don't count).
+    pub secs: f32,
+    /// The cart: how far along the road (world px), how fast (px/s), and how high its cage hangs (px over the pit).
+    pub x: f32,
+    pub v: f32,
+    pub lift: f32,
+    /// Oil in the lamp, and the cold on it, 0 to 100 each.
+    pub oil: f32,
+    pub cold: f32,
+    /// Stops of the road that are done with: the next one to keep the cart is number `stop`.
+    pub stop: u8,
+    /// How far what the next stop wants has come, in its own count (planks laid, cans poured, foes of its wave that stand yet).
+    pub count: u8,
+    /// By the road's numbering: how far each winch is home (percent), or how many tenths of a second a shutter stays shut.
+    pub works: Vec<u16>,
+    /// The same, for each place things are taken from: seconds until there is another one.
+    pub spots: Vec<u8>,
+    /// Bit mask of the waylamps that burn.
+    pub lamps: u32,
+    pub loads: Vec<HaulLoad>,
+    /// Who has a shoulder to the cart; who turns which work.
+    pub push: Vec<PlayerId>,
+    pub turn: Vec<(PlayerId, u8)>,
+    /// Foes that hang on to the cart.
+    pub hang: u8,
+    pub falls: u16,
+    /// Most players there were at once.
+    pub party: u8,
+}
+
 /// Shared state of a Lantern Trial run (`GameEvent::TrialState`, protocol v15), owned by the
 /// trial zone's simulation. One shape for every trial kind; fields a kind doesn't use stay at
 /// their defaults (see `coop_client::logic::trials`).
@@ -1018,6 +1084,9 @@ pub struct ZoneWelcome {
     // ---- Protocol v32 ----
     /// The giant at the landing.
     pub giant: Option<Box<GiantSnap>>,
+    // ---- Protocol v33 ----
+    /// The lamp cart on its road.
+    pub haul: Option<Box<HaulSnap>>,
 }
 
 /// Server's answer to a successful `Hello`.
