@@ -603,6 +603,8 @@ impl Game {
     }
 
     /// The cage goes up now, if somebody turns.
+            // (Whoever takes hold of her front walks round to the handle.)
+            out.push(one(CART, cart + V2::new(20.0, 0.0), 26.0));
     pub(super) fn haul_hoists(&self, s: &Session) -> bool {
         let (Some(r), h) = (&s.haul.road, &s.haul) else {
             return false;

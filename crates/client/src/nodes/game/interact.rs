@@ -2,6 +2,7 @@
 //! zone and professions ticks, every system lists what the player is in reach of, one target
 //! is chosen, and the Up press (if gameplay input is free) is routed to it alone.
 
+use coop_sim::haul::run::Stage;
 use godot::prelude::*;
 
 use super::{Game, Session};
@@ -49,7 +50,9 @@ impl Game {
         // Other players (Up: face them, to trade or for a duel), only when nothing else is in reach (`logic::interact`).
         // Not during a Lantern Trial's countdown or run (there Up is the lantern and the bell),
         // a boss encounter or a fight: a trade window would stop a player mid-fight.
-        if s.net.is_some() && s.trade_wait().is_none() {
+        // (Nor beside the lamp cart while she rolls: there everybody stands together, and Up is for her.)
+        let hauls = s.haul.stage() == Stage::Rolls && !Self::haul_rests(s);
+        if s.net.is_some() && s.trade_wait().is_none() && !hauls {
             for (i, r) in s.remotes.values().enumerate() {
                 let r = r.bind();
                 if r.has_state() && !r.is_downed() {
