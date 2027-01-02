@@ -848,7 +848,7 @@ impl Game {
     // ---- Mending ----------------------------------------------------------------------------------------------------------
 
     pub(super) fn lamps_candidates(&self, s: &Session, feet: V2, out: &mut Vec<Candidate>) {
-        if s.lamps.view.is_none() || s.lamps.busy() {
+        if s.lamps.view.is_none() || s.lamps.busy() || self.chart_digs_here(s, feet) {
             return;
         }
         let one = |n: usize, at: V2| Candidate::new(Source::Lamp, n, at, REACH);

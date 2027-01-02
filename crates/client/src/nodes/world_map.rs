@@ -98,14 +98,15 @@ enum Mark {
     Mini,
     /// (Not in the legend: the tick says it.)
     MiniDone,
-    /// A lamp of one's own (docs/OWN_LAMPS.md), and a dead post one has seen (not in the legend: it is the same one, dark).
+    /// A lamp of one's own (docs/OWN_LAMPS.md), and a dead post one has seen. (Not in the legend: they look like what they are, and the
+    /// pointer names them.)
     Lamp,
     DeadLamp,
 }
 
 impl Mark {
     /// The ones the legend explains.
-    const ALL: [Mark; 8] = [
+    const ALL: [Mark; 7] = [
         Mark::You,
         Mark::Party,
         Mark::Waypoint,
@@ -113,7 +114,6 @@ impl Mark {
         Mark::Quest,
         Mark::Unexplored,
         Mark::Mini,
-        Mark::Lamp,
     ];
 
     fn word(self) -> &'static str {

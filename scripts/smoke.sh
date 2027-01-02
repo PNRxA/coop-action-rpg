@@ -65,7 +65,7 @@ lamps-solo|150||lamps of one's own alone: all six reasons put right, a lamp buil
 lamps-coop|240||two mend dead posts together and share a lamp; whoever comes late finds it, warms their hands once a day; it burns after the server was killed
 lamps-quest|120||Wick's quest played through: the loose page, the lamp in Mossgate Walk put right and built, back to him
 lamps-eight|90||eight lamps lit in one zone, twice as many as there can be, in three regions, with a fight going on: nothing breaks
-lamps-input|120||a lamp of one's own with real keys (words typed) and with a gamepad alone: post, strip, menu, map; read aloud; the layout
+lamps-input|120||a lamp of one's own with real keys (words typed), with a gamepad alone and with the mouse: post, strip, menu, map; read aloud; the layout
 charts-coop|150||a friend sees the chart one unfolds, digs along and has a whole share
 charts-late|150||a friend who comes into the zone when the owner has had their share and holds the next chart of the hunt still finds the cache open
 charts-hands|180||a chart given in a trade and one put in the friends' chest are followed by who got them: theirs, one share, and nothing left with who gave them
@@ -1138,7 +1138,7 @@ stage_charts() {
   local l
   gd --quit-after 2400 -- --solo --zone=mossgate_walk --chart-give=plain:mossgate_walk --chart-bot --invulnerable --seed=5 --profile=ch-a >"$D/plain.log" 2>&1 &
   local A=$!
-  gd --quit-after 9000 -- --solo --zone=mossgate_walk --chart-give=riddled --chart-bot --bot --fight --hit-mul=50 --invulnerable --seed=5 --profile=ch-b >"$D/hunt.log" 2>&1 &
+  gd --quit-after 9000 -- --solo --zone=mossgate_walk --chart-give=riddled --chart-bot --bot --fight --hit-mul=50 --invulnerable --seed=3 --profile=ch-b >"$D/hunt.log" 2>&1 &
   local B=$!
   gd --quit-after 6000 -- --solo --zone=hub --chart-give=torn:crucible_hall --chart-bot --bot --fight --hit-mul=50 --invulnerable --seed=7 --profile=ch-c >"$D/torn.log" 2>&1
   wait "$A" "$B"
@@ -1273,12 +1273,13 @@ stage_lamps-eight() {
 }
 
 stage_lamps-input() {
-  local K="$D/keys.log" P="$D/pad.log" l G=(--solo --zone=mossgate_walk --lamp-bot=1 --lamp-idle --invulnerable --prof-bot --seed=5)
+  local K="$D/keys.log" P="$D/pad.log" M="$D/mouse.log" l G=(--solo --zone=mossgate_walk --lamp-bot=1 --lamp-idle --invulnerable --prof-bot --seed=5)
   gd --quit-after 3000 -- "${G[@]}" --speech-log --input-script="$ROOT/scripts/input/lamps.txt" --profile=la-k >"$K" 2>&1 &
   local A=$!
   gd --quit-after 3000 -- "${G[@]}" --input-script="$ROOT/scripts/input/lamps_pad.txt" --profile=la-p >"$P" 2>&1
+  gd --quit-after 3000 -- "${G[@]}" --input-script="$ROOT/scripts/input/lamps_mouse.txt" --profile=la-m >"$M" 2>&1
   wait "$A"
-  for l in "$K" "$P"; do
+  for l in "$K" "$P" "$M"; do
     grep -q "\[input\] script done" "$l" || fail "$(basename "$l"): the script did not finish"
     grep -q "\[lamp\] building at post 1" "$l" || fail "$(basename "$l"): the strip did not open"
     ! grep "\[ui-check\]" "$l" | grep -qv " 0 issue" || fail "layout issues: $(grep "\[ui-check\]" "$l" | grep -v " 0 issue" | head -3)"
@@ -1289,6 +1290,7 @@ stage_lamps-input() {
   grep -q "\[speech\].*Foot: Cut Stone" "$K" || fail "read aloud: the part is not said"
   grep -q 'dressed mossgate_walk/1: Mine { foot: 1, head: 1, glass: 0, hung: 0, words: "Nearly there."' "$P" ||
     { grep "dressed" "$P"; fail "pad: not the lamp that was chosen"; }
+  grep -q 'dressed mossgate_walk/1: Mine { foot: 0, head: 1, glass: 2, ' "$M" || { grep "dressed" "$M"; fail "mouse: not the lamp that was chosen"; }
 }
 
 stage_lamps-coop() {

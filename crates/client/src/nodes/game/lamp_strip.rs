@@ -430,8 +430,7 @@ impl Game {
             Some(1) => self.strip_select(s, (sel + 1) % (WORDS + 1)),
             Some(2) => self.strip_step(s, -1),
             Some(_) => self.strip_step(s, 1),
-            None if wheel != 0 => self.strip_step(s, wheel),
-            None => {}
+            None => (0..wheel.abs().min(8)).for_each(|_| self.strip_step(s, wheel)),
         }
     }
 }

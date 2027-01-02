@@ -28,7 +28,7 @@ const SHINE: f32 = 0.55;
 /// What stands so near the light is washed out by it: drawn darker, it has its own colours.
 const NEAR: Color = Color::from_rgb(0.7, 0.68, 0.74);
 /// Light on the world around: about a lit shrine's at most.
-const ENERGY: f32 = 0.38;
+const ENERGY: f32 = 0.36;
 
 #[derive(Debug, Clone, Deserialize)]
 struct Foot {
@@ -414,7 +414,7 @@ impl LampView {
             Source::new(at, c, ENERGY * (0.2 + 0.7 * k), LightSize::Small)
                 .flicker(0.05)
                 .tier(2)
-                .halo(0.05 + 0.1 * k)
+                .halo(0.03 + 0.04 * k)
         });
         let lit = self
             .posts
@@ -427,7 +427,7 @@ impl LampView {
                 Source::new(gv(p.at + b.flame), c, ENERGY, LightSize::Medium)
                     .flicker(0.05)
                     .tier(2)
-                    .halo(0.12)
+                    .halo(0.07)
             })
             .chain(warm)
             .collect()

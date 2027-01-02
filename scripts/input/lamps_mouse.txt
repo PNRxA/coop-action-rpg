@@ -1,0 +1,16 @@
+# Smoke stage "lamps-input": the strip with the mouse: another cell, the same one again for another part, the wheel, Done.
+wait 3.0
+key W                # the crooked post
+wait 6.0
+click 221 41         # the cell of the head
+wait 0.3
+click 221 41         # again: another head
+wait 0.3
+click 320 41         # its light
+wait 0.3
+wheel 2              # two lights on
+wait 0.4
+clickon Done
+wait 1.0
+state closed
+quit

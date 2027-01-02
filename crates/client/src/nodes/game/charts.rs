@@ -218,6 +218,13 @@ impl Game {
         (c.id == id).then_some((whose, c))
     }
 
+    /// The chart in hand leads to where `feet` stand: a spade comes before the lamp post beside it (one drawn before there
+    /// were any may lead there).
+    pub(super) fn chart_digs_here(&self, s: &Session, feet: V2) -> bool {
+        self.chart_in_hand(s)
+            .is_some_and(|(_, c)| c.digs(&s.zone.zone_id, feet) == Ground::Here)
+    }
+
     /// The picture of `c`, drawn once.
     pub(super) fn chart_picture(s: &mut Session, c: &Chart) -> Option<Gd<Texture2D>> {
         if let Some(t) = s.charts.pictures.get(&c.id) {
