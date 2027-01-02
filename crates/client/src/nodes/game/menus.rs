@@ -76,6 +76,7 @@ pub(super) enum Focus {
     Collection,
     Challenges,
     Deeds,
+    Charts,
     Bag(usize),
     Equip(EquipSlot),
     Action(usize),
@@ -140,9 +141,9 @@ impl Action {
 fn bag_actions(def: Option<&ItemDef>) -> Vec<Action> {
     let first = match def.map(|d| d.kind) {
         Some(ItemKind::Equip { .. } | ItemKind::Relic(_)) => Some(Action::Equip),
-        Some(ItemKind::Potion(_) | ItemKind::Lorestone(_) | ItemKind::Unlock(_)) => {
-            Some(Action::Use)
-        }
+        Some(
+            ItemKind::Potion(_) | ItemKind::Lorestone(_) | ItemKind::Unlock(_) | ItemKind::Chart,
+        ) => Some(Action::Use),
         _ => None,
     };
     let rest = [Action::Destroy, Action::Cancel];
@@ -828,6 +829,11 @@ impl Game {
     }
 
     pub(super) fn act_use(&mut self, i: usize) -> bool {
+        if let Some(msg) = self.charts_use_item(i) {
+            self.menu_message(msg);
+            self.after_change();
+            return true;
+        }
         // Lorestones and movement unlocks teach something (no potion cooldown).
         if let Some(msg) = self.kit_use_item(i) {
             self.menu_message(msg);
@@ -1264,6 +1270,19 @@ impl Game {
         note.set_h_size_flags(SizeFlags::EXPAND_FILL);
         note.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         footer.add_child(&note);
+        // (Nobody misses a page they have never heard of.)
+        if self.charts_has_page() {
+            let mut charts = button("Charts");
+            charts.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+            charts
+                .signals()
+                .pressed()
+                .connect_other(&gd, |g: &mut Self| {
+                    g.open_station_here(super::station::Screen::Charts);
+                });
+            footer.add_child(&charts);
+            m.widgets.insert(Focus::Charts, charts.upcast());
+        }
         let mut deeds = button("Deeds");
         deeds.add_theme_font_size_override("font_size", theme::FONT_SMALL);
         deeds

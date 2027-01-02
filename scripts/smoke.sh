@@ -57,6 +57,11 @@ migrate|60|core|a version-4 save loads converted into skills
 saves|90|core|a torn character save loads its backup; a newer-version account file is never overwritten
 prof-migrate|60|core|a pre-professions v5 save loads with the new skills at 1 and its relic slots
 prof|240|core|professions solo: mine, forage, fish, scrounge; cook, brew, smelt; eat, coat, learn, throw; a fishing check cut by a hit, then quit (no leak)
+charts|120|core|treasure charts solo: a plain one, a torn one and a hunt over three places are dug up, guards come and fall, every cache pays once
+charts-quest|120|core|Tamsin's quest played through: the first chart from her, the dig, back to her, four scraps, a second chart
+charts-input|120|core|a chart with real keys: a spade in the wrong place, the right one, the cache, the page in the character menu; and with the gamepad alone: scraps pieced together, folded, taken in hand
+charts-left|120|core|a cache and a restart: dug up but not opened, it is there to dig again and pays once; the loot of a share left lying comes along once, by travel or when the game is closed; the same chart dug again pays nothing
+charts-coop|150||a friend sees the chart one unfolds, digs along and has a whole share
 prof-coop|150||professions co-op: two players work the same node; a camp-fire feast feeds both
 zones|120||route bot walks hub -> rootwound -> hub
 multiplayer|420|core|two clients: drop-in, zone changes, party, travel to ally, one leaves, shared XP
@@ -110,7 +115,7 @@ rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, afte
 second-look|90|core|small things that left a player guessing, with real keys: an empty ability slot says so, PgUp / PgDn turn the tabs of the dressing room and of a shop with a row picked, gear under a look of the wardrobe says why it is not seen, a filter kept from last time what it hides, and the word of a fall is not under the box of a world event
 reward-no-kill|60|core|an event pays while a foe stands unhurt beside the player: nothing is entered as beaten, in the feed or in the account
 fallen-coins|90|core|what a death costs: coins fall, are still there after the way back from the rest point in another zone and after a restart of the game, and come back in full, once
-loot-along|180|core|loot left lying goes into the bag when one leaves the area, once and with one line: a boss's spoils by travel, then after a restart; with a death, whose coins stay where they fell; when the game is closed; when the server was lost in between; nobody gets a friend's
+loot-along|180|core|loot left lying goes into the bag when one leaves the area, once and with one line: a boss's spoils by travel, then after a restart; with a death, whose coins stay where they fell; when the game is closed; when the server was lost in between; nobody gets a friend's; a friend who stays hears of a rare find once
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
 photo|300|core|photo mode alone with the keyboard: refused over the map; from the pause menu and by its key every row, the camera, two photos of the exact size and crisp; foes and clock stand still, and everything is as before afterwards
 photo-pad|300||photo mode with only a gamepad, then with only the mouse: rows, sticks, zoom, the page away and back, a photo each, one press leaves
@@ -1111,6 +1116,109 @@ stage_prof() {
   ! grep -qE "leaked at exit|resources still in use" "$I" || fail "objects leaked after the interrupted check"
   no_errors "$I" || fail "errors in the interrupted check"
   echo "   $(grep -c "\[prof\] harvest " "$L") harvests, $(grep -c "\[prof\] crafted " "$L") crafts"
+}
+
+stage_charts() {
+  local l
+  gd --quit-after 2400 -- --solo --zone=mossgate_walk --chart-give=plain:mossgate_walk --chart-bot --invulnerable --seed=5 --profile=ch-a >"$D/plain.log" 2>&1 &
+  local A=$!
+  gd --quit-after 9000 -- --solo --zone=mossgate_walk --chart-give=riddled --chart-bot --bot --fight --hit-mul=50 --invulnerable --seed=5 --profile=ch-b >"$D/hunt.log" 2>&1 &
+  local B=$!
+  gd --quit-after 6000 -- --solo --zone=hub --chart-give=torn:crucible_hall --chart-bot --bot --fight --hit-mul=50 --invulnerable --seed=7 --profile=ch-c >"$D/torn.log" 2>&1
+  wait "$A" "$B"
+  for l in plain hunt torn; do
+    grep -q "\[game\] You've found what Halfpace hid!" "$D/$l.log" || { grep "\[chart\]" "$D/$l.log" | tail; fail "$l: not followed to its end"; }
+    [ "$(grep -o "\[chart\] share of [0-9a-f]*" "$D/$l.log" | sort | uniq -d | wc -l)" = 0 ] || fail "$l: paid twice for one chart"
+    no_errors "$D/$l.log" || fail "errors in $l"
+  done
+  [ "$(grep -c "\[chart\] share of" "$D/hunt.log")" -ge 3 ] || fail "the hunt had fewer than three places"
+  grep -q "is guarded" "$D/hunt.log" && grep -q "the guards of .* are down" "$D/hunt.log" || fail "no guards on the whole hunt"
+}
+
+stage_charts-quest() {
+  local L="$D/quest.log" want
+  gd --quit-after 12000 -- --solo --zone=hub --name=Wren --invulnerable --quest-done=first_light,lost_lines --quest-flags=tamsin_rescued --quest-play=short_legs --chart-bot --seed=5 --profile=ch-q >"$L" 2>&1
+  for want in "\[dialogue\] chose: What are all those scraps?" "\[quest\] started short_legs" "\[chart\] got [0-9a-f]* Plain" \
+      "\[chart\] share of .* ours=true" "\[dialogue\] end tamsin_short_done" "\[quest\] complete short_legs" "\[quest-test\] short_legs done"; do
+    grep -qE -- "$want" "$L" || { grep -E "quest|dialogue|chart" "$L" | tail -15; fail "missing '$want'"; }
+  done
+  no_errors "$L" || fail "errors in the quest"
+}
+
+stage_charts-input() {
+  local K="$D/keys.log" P="$D/pad.log" l
+  gd --quit-after 6000 -- --solo --zone=mossgate_walk --chart-give=plain:mossgate_walk:77:20 --invulnerable --prof-bot --speech-log --seed=5 --input-script="$ROOT/scripts/input/charts.txt" --profile=ch-k >"$K" 2>&1 &
+  local A=$!
+  gd --quit-after 6000 -- --solo --zone=mossgate_walk --chart-give=scraps --invulnerable --prof-bot --seed=5 --input-script="$ROOT/scripts/input/charts_pad.txt" --profile=ch-p >"$P" 2>&1
+  wait "$A"
+  for l in "$K" "$P"; do
+    grep -q "\[input\] script done" "$l" || fail "$(basename "$l"): the script did not finish"
+    grep -q "\[ui\] station opened: Halfpace's Charts" "$l" || fail "$(basename "$l"): the menu's button did not open the page"
+    ! grep "\[ui-check\]" "$l" | grep -qv " 0 issue" || fail "layout issues: $(grep "\[ui-check\]" "$l" | grep -v " 0 issue" | head -3)"
+    no_errors "$l" || fail "errors in $(basename "$l")"
+  done
+  grep -q "\[chart\] probed: " "$K" || fail "keys: Up did not dig in the wrong place"
+  grep -q "\[chart\] share of .* ours=true" "$K" || { grep -E "\[chart\]|state" "$K"; fail "keys: no share of the cache"; }
+  grep -q "\[speech\].*Plain Halfpace Chart" "$K" || fail "read aloud: the chart is not said"
+  grep -q "Pieced together: Plain Halfpace Chart" "$P" || fail "pad: the scraps were not pieced together"
+  grep -q "Folded it up" "$P" || fail "pad: the chart was not folded up"
+  grep -q "\[chart\] \(probed\|digging\)" "$P" || fail "pad: D-pad up did not dig"
+}
+
+stage_charts-left() {
+  local P n before after want G=(--solo --chart-give=plain:mossgate_walk:61:20 --zone=mossgate_walk --invulnerable --seed=5)
+  brought() { grep -cE "^\[loot\] Brought along: " "$1"; }
+  # What a share is worth, as the log tells it: coins and things.
+  share_of() { grep -oE "^\[chart\] share of .*" "$1" | python3 -c '
+import re, sys
+t = sys.stdin.read()
+print(sum(map(int, re.findall(r"Coins\((\d+)\)", t))), sum(map(int, re.findall(r"count: (\d+)", t))))'; }
+  for P in travel closed; do
+    # Dug up, and the game is closed before the cache is opened: nothing is paid, the chart is still there.
+    gd --quit-after 3600 -- "${G[@]}" --quest-at=61,20 --prof-bot --profile="ch-l-$P" --input-script="$ROOT/scripts/input/charts_dig.txt" \
+      --console="waitfor cache 30; quit" >"$D/$P-dug.log" 2>&1
+    grep -q "^\[chart\] .* lies open" "$D/$P-dug.log" || fail "$P: nothing was dug up"
+    ! grep -q "^\[chart\] share of" "$D/$P-dug.log" || fail "$P: paid before it was opened"
+    before=$(goods_in_bag "ch-l-$P")
+    # The same place again (and a second chart of the same number): a share, and we are off at once.
+    gd --quit-after 3600 -- "${G[@]}" --chart-bot --profile="ch-l-$P" \
+      --console="waitfor share 30; $([ "$P" = travel ] && echo "tp hub; wait 2; ")quit" >"$D/$P-share.log" 2>&1
+    [ "$(grep -c "^\[chart\] share of" "$D/$P-share.log")" = 1 ] || fail "$P: not one share"
+    [ "$(brought "$D/$P-share.log")" = 1 ] || fail "$P: came along $(brought "$D/$P-share.log") times"
+    # (One chart was given and one went for the share.)
+    want=$(echo "$before $(share_of "$D/$P-share.log")" | awk '{print $1+$4, $2+$5, 0}')
+    after=$(goods_in_bag "ch-l-$P")
+    [ "$after" = "$want" ] || fail "$P: coins and things $after, expected $want (before: $before)"
+    # Back after a restart, where it lay, and away: no second time.
+    gd --quit-after 2400 -- --solo --zone=mossgate_walk --seed=5 --profile="ch-l-$P" --console="wait 2; tp hub; wait 1; quit" >"$D/$P-back.log" 2>&1
+    [ "$(brought "$D/$P-back.log")" = 0 ] || fail "$P: came along again"
+    [ "$(goods_in_bag "ch-l-$P")" = "$want" ] || fail "$P: after a restart $(goods_in_bag "ch-l-$P"), expected $want"
+    # The same chart dug again, with real keys.
+    gd --quit-after 2400 -- "${G[@]}" --quest-at=61,20 --prof-bot --profile="ch-l-$P" --input-script="$ROOT/scripts/input/charts_again.txt" >"$D/$P-again.log" 2>&1
+    grep -q "^\[chart\] paid already" "$D/$P-again.log" || fail "$P: Up did not dig in the place"
+    ! grep -qE "^\[chart\] (share of|.* lies open|digging)" "$D/$P-again.log" || fail "$P: the same chart paid again"
+    [ "$(goods_in_bag "ch-l-$P" | cut -d' ' -f1)" = "${want%% *}" ] || fail "$P: coins for the same chart"
+    for n in dug share back again; do no_errors "$D/$P-$n.log" || fail "errors in $P-$n.log"; done
+  done
+}
+
+stage_charts-coop() {
+  start_server
+  local G=(--connect="$URL" --world=charts --zone=mossgate_walk --bot --fight --stay --hit-mul=50 --invulnerable --chart-bot)
+  gd --quit-after 3000 -- "${G[@]}" --name=Ada --chart-give=riddled:mossgate_walk:42:20 --profile=ch-a >"$D/a.log" 2>&1 &
+  local A=$! l
+  gd --quit-after 3000 -- "${G[@]}" --name=Bryn --profile=ch-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait "$A" "$B"
+  grep -q "\[chart\] Ada#[0-9]* shows" "$D/b.log" || fail "Bryn did not see Ada's chart"
+  grep -q "\[chart\] share of .* ours=true" "$D/a.log" || fail "the owner had no share"
+  grep -q "\[chart\] share of .* ours=false" "$D/b.log" || fail "the friend had no share"
+  for l in a b; do
+    grep -q "is guarded" "$D/$l.log" || fail "$l: no guards"
+    [ "$(grep -c "\[chart\] share of" "$D/$l.log")" = 1 ] || fail "$l: not exactly one share"
+    no_errors "$D/$l.log" || fail "errors in $l"
+  done
+  ! grep -iE "panick|refused" "$D/server.log" || fail "errors on the server"
 }
 
 stage_prof-coop() {
@@ -3722,7 +3830,7 @@ photo_whole() { # log n [still]
   [ "$(echo "$b" | grep -c .)" = "$2" ] || fail "photo mode was opened $(echo "$b" | grep -c .) times, not $2"
   [ "$a" = "$b" ] || fail "something is not as before: $(diff <(echo "$b") <(echo "$a"))"
 }
-photo_state() { grep "\[input\] state $1:" "$2" | tail -1 | grep -o "photo: .*"; }
+photo_state() { grep "\[input\] state $1:" "$2" | tail -1 | grep -o "photo: .*" | sed -E 's/ t=[0-9.]+ hp=.*//'; } # (What follows is for scripts that steer.)
 # Every photo is as large as asked, every pixel of the game one block of it, and nothing but the picture is in the file.
 photo_files() { # dir size...
   python3 - "$@" <<'PY' || fail "the photos are not as they should be"
@@ -6029,7 +6137,8 @@ stage_loot-along() {
   [ "$(brought "$L" | wc -l)" = 1 ] || fail "not one line: $(brought "$L")"
   n=$(items_of "$L"); [ "${n:-0}" -ge 1 ] || fail "nothing came along"
   got=$(goods_in_bag loot-along)
-  n=$((n + $(echo "$had" | cut -d' ' -f2) + $(grep -c "^\[loot\] picked up" "$L")))
+  # (Now and then the boss leaves named gear, which goes straight into the bag.)
+  n=$((n + $(echo "$had" | cut -d' ' -f2) + $(grep -cE "^\[loot\] picked up|^\[named\] found" "$L")))
   [ "$(echo "$got" | cut -d' ' -f2)" = "$n" ] || fail "in the bag: $got, expected $n things (had $had)"
   # Once: after a restart, back where it lay, and away again.
   gd --quit-after 2400 -- --solo --zone=hub --profile=loot-along --console="wait 1; god; tp shardcrown_approach; wait 1; tp hub; wait 1; quit" >"$D/again.log" 2>&1
@@ -6046,8 +6155,20 @@ stage_loot-along() {
     gd --quit-after 1200 -- --solo --zone=hub --profile=loot-quit --console="$([ "$n" = 1 ] && echo "wait 1; coins 100; drop_coins 30 300; wait 0.5; quit" || echo "wait 2; quit")" >"$D/quit$n.log" 2>&1
     goods_in_bag loot-quit | grep -q "^130 " || fail "start $n: $(goods_in_bag loot-quit)"
   done
-  # Two in one zone with coins on the floor each; the server goes, then both leave.
+  # Of two at a boss one leaves before the spoils are picked up: the friend hears of each rare find, once.
   start_server --allow-dev
+  gd --quit-after 60000 -- --connect="$URL" --world=told --name=Stays --profile=loot-stays --zone=shardcrown_arena \
+    --console="waitfor welcome 60; god; waitfor friend 60; wait 300" >"$D/stays.log" 2>&1 &
+  B=$!
+  wait_log "$D/stays.log" "zone welcome: zone=shardcrown_arena" || fail "nobody at the boss"
+  gd --quit-after 60000 -- --connect="$URL" --world=told --name=Goes --profile=loot-goes --zone=shardcrown_arena \
+    --console="waitfor welcome 60; waitfor friend 60; wait 1; god; kill all; waitfor noboss 30; wait 0.1; tp hub; wait 3; quit" >"$D/goes.log" 2>&1
+  n=$(grep -cE "^\[loot\] friends hear of|^\[named\] found|^\[loot\] picked up .*\((Rare|Epic|Legendary)\)" "$D/goes.log")
+  grep -q "^\[loot\] friends hear of" "$D/goes.log" || fail "no rare find came along: $(brought "$D/goes.log")"
+  for _ in $(seq 25); do [ "$(grep -c "^\[game\] Goes found " "$D/stays.log")" -ge "$n" ] && break; sleep 0.2; done
+  [ "$(grep -c "^\[game\] Goes found " "$D/stays.log")" = "$n" ] || fail "the friend heard of $(grep -c "^\[game\] Goes found " "$D/stays.log") finds, not $n"
+  stop_client "$B"
+  # Two in one zone with coins on the floor each; the server goes, then both leave.
   for n in "A 30" "B 50"; do
     set -- $n
     gd --quit-after 60000 -- --connect="$URL" --world=along --name="Loot$1" --profile="loot-$1" --zone=hub --go="$D/go" \
@@ -6064,7 +6185,7 @@ stage_loot-along() {
     [ "$(brought "$D/$1.log" | wc -l)" = 1 ] || fail "$1: $(brought "$D/$1.log")"
     goods_in_bag "loot-$1" | grep -q "^$2 " || fail "$1 has $(goods_in_bag "loot-$1") coins, things, fallen; not $2"
   done
-  for n in start boss again death quit1 quit2 A B; do no_errors "$D/$n.log" || fail "errors in $n"; done
+  for n in start boss again death quit1 quit2 goes stays A B; do no_errors "$D/$n.log" || fail "errors in $n"; done
 }
 stage_second-look() {
   local L="$D/second.log"
@@ -6151,7 +6272,8 @@ stage_stuck() {
   grep "\[input\] state again" "$L" | grep -q "pos=360,400" || fail "by mouse: not home"
   hp=$(grep -oE "me=[0-9]+/[0-9]+" "$L" | tail -1)
   [ "${hp%/*}" != "me=${hp#*/}" ] || fail "it healed ($hp)"
-  xp=$(sed -n '/\[stuck\] RestPoint/,/\[input\] state back/p' "$L" | grep "\[skills\] xp")
+  # (But for the loot that was left lying and came along: that is picked up.)
+  xp=$(sed -n '/\[stuck\] RestPoint/,/\[input\] state back/p' "$L" | grep "\[skills\] xp" | sed -E 's/gleaning\+[0-9]+ ?//' | grep -E "xp [a-z]")
   [ -z "$xp" ] || fail "it paid XP: $xp"
   ! grep -E "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "layout issues"
   no_errors "$L" || fail "errors in the log"

@@ -987,4 +987,78 @@ mod tests {
         d.lamps[0].put_cap(14.0, 3);
         assert!(!d.may_cap(2, &[right], 9.0), "never the last");
     }
+
+    /// A light that walks sets one down where it ends, and is gone in a moment: nobody lives right there, who
+    /// would only push one back into the gap. And what charges lives nowhere on that shore: it comes to the edge
+    /// just as one does. (The way on goes to the right. On the near side one can wait until they are beaten.)
+    #[test]
+    fn nobody_lives_where_a_walking_light_lets_one_off() {
+        const ROOM: i32 = 5;
+        let mut seen = 0;
+        for z in crate::content::Content::built_in().world.zones.values() {
+            let d = Daylight::new(z);
+            let sweeps = |l: &Light| matches!(l.way, Way::Sweeping { .. });
+            let walks = (0..d.dust.len()).filter(|i| d.lights_on(*i).any(sweeps));
+            for (x, y) in walks.map(|i| d.dust[i].cell) {
+                for side in [-1, 1].into_iter().filter(|s| z.solid(x + s, y)) {
+                    seen += 1;
+                    for o in &z.objects {
+                        let off = (o.cell.0 - x) * side;
+                        let near = o.cell.1 == y - 1 && (1..=ROOM).contains(&off);
+                        let ObjKind::Enemy(e) = &o.kind else {
+                            continue;
+                        };
+                        let shore = side == 1
+                            && o.cell.1 == y - 1
+                            && off > 0
+                            && (1..=off).all(|k| z.solid(x + k, y));
+                        let charges = shore && e.kind == "castor";
+                        assert!(!(near || charges), "{}: {} at {:?}", z.id, o.id, o.cell);
+                    }
+                }
+            }
+        }
+        assert!(seen >= 4, "{seen}");
+    }
+
+    /// Out of light that goes by the clock one jumps at an edge of rock while it lasts: nobody lives at that edge.
+    /// Whoever does stands there as soon as they see one, and one bump costs the climb and the wait for the light.
+    #[test]
+    fn nobody_lives_at_an_edge_that_timed_light_leads_to() {
+        const ROOM: i32 = 5;
+        let (mut edges, mut bad) = (0, Vec::new());
+        for z in crate::content::Content::built_in().world.zones.values() {
+            let d = Daylight::new(z);
+            let stands = |x: i32, y: i32| z.solid(x, y) && !z.solid(x, y - 1);
+            let foe = |x: i32, y: i32| {
+                let at = z.objects.iter().filter(|o| o.cell == (x, y - 1));
+                let mut at = at.filter(|o| matches!(&o.kind, ObjKind::Enemy(e) if !e.summon));
+                at.next().map(|o| o.id.clone())
+            };
+            let timed = |l: &Light| matches!(l.way, Way::Clocked { .. } | Way::Sweeping { .. });
+            for (x, y) in (0..d.dust.len())
+                .filter(|i| d.lights_on(*i).any(timed))
+                .map(|i| d.dust[i].cell)
+            {
+                // (As far as a jump goes, up or down.)
+                for (dx, dy) in (1..=5).flat_map(|dx| (-3..=3).map(move |dy| (dx, dy))) {
+                    for side in [-1, 1] {
+                        let (ex, ey) = (x + dx * side, y + dy);
+                        let open = |r: i32| !z.solid(ex - side, r);
+                        if !stands(ex, ey) || !open(ey) || !open(ey - 1) {
+                            continue;
+                        }
+                        edges += 1;
+                        let ground = (0..=ROOM).map(|k| ex + k * side);
+                        let ground = ground.take_while(|x| stands(*x, ey));
+                        bad.extend(ground.filter_map(|x| foe(x, ey)));
+                    }
+                }
+            }
+        }
+        bad.sort();
+        bad.dedup();
+        assert!(edges > 20, "{edges}");
+        assert!(bad.is_empty(), "{bad:?}");
+    }
 }

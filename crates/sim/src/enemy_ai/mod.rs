@@ -2125,6 +2125,8 @@ impl EnemyBrain {
             Archetype::Guard => match self.mode {
                 Mode::Attack => "bash",
                 Mode::Recover => "recover",
+                // (Somebody is behind it: it takes its time to turn.)
+                Mode::Chase if self.t > 0.0 => "brace",
                 _ if moving => "walk",
                 _ => "idle",
             },
@@ -2136,6 +2138,7 @@ impl EnemyBrain {
             },
             Archetype::Lobber => match self.mode {
                 Mode::Attack => "attack",
+                Mode::Recover => "recover",
                 _ if moving => "walk",
                 _ => "idle",
             },
@@ -2159,6 +2162,7 @@ impl EnemyBrain {
             Archetype::Warden => match self.mode {
                 Mode::Attack => "shove",
                 Mode::Recover => "recover",
+                Mode::Chase if self.t > 0.0 => "brace",
                 _ if moving => "walk",
                 _ => "idle",
             },
@@ -2171,6 +2175,7 @@ impl EnemyBrain {
             },
             Archetype::Ambusher => match self.mode {
                 Mode::Attack => "snap",
+                Mode::Recover if self.t <= pose::NECK_FOLD => "fold",
                 Mode::Recover => "recover",
                 _ => "disguise",
             },
@@ -2183,11 +2188,13 @@ impl EnemyBrain {
             Archetype::Pulser => match self.mode {
                 Mode::Attack => "toll",
                 Mode::Recover => "recover",
+                Mode::Chase => "stroke",
                 _ => "drift",
             },
             Archetype::Jetter => match (self.mode, self.n) {
                 (Mode::Attack, AttackId::Jet) => "jet",
                 (Mode::Attack, _) => "spit",
+                (Mode::Recover, _) => "recover",
                 _ => "swim",
             },
             Archetype::Duelist => match (self.mode, self.n) {
@@ -2227,6 +2234,7 @@ impl EnemyBrain {
             Archetype::Bearer => match self.mode {
                 Mode::Attack => "stoop",
                 Mode::Recover => "recover",
+                Mode::Chase if self.t > 0.0 => "brace",
                 _ if moving => "walk",
                 _ => "idle",
             },

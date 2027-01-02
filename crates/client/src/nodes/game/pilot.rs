@@ -112,6 +112,8 @@ pub(super) struct PilotOpts {
     pub forged: bool,
     /// `--pilot-gear=best`: that set Epic and fully upgraded (named gear of `--wear` upgraded as well).
     pub best: bool,
+    /// `--pilot-gear=mixed`: typical gear, each piece with an affix of its own.
+    pub mixed: bool,
     pub coordinated: bool,
     pub wait: usize,
     pub limit: Option<f32>,
@@ -153,6 +155,7 @@ impl PilotOpts {
             level: arg("--pilot-level=").and_then(|v| v.parse().ok()),
             forged: a.iter().any(|x| x == "--pilot-gear=forged"),
             best: a.iter().any(|x| x == "--pilot-gear=best"),
+            mixed: a.iter().any(|x| x == "--pilot-gear=mixed"),
             coordinated: !a.iter().any(|x| x == "--pilot-solo-minded"),
             wait: arg("--pilot-wait=")
                 .and_then(|v| v.parse().ok())
@@ -285,6 +288,14 @@ impl Game {
             return;
         };
         self.pilot_typical(l);
+        let mixed = self.pilot.as_ref().filter(|p| p.opts.mixed);
+        if let Some(seed) = mixed.map(|p| p.opts.seed as u32) {
+            let got = crate::logic::pilot::preset::mix(&mut self.character, l, seed);
+            godot_print!(
+                "[pilot] mixed gear: {got} (Attack {})",
+                self.character.combat().attack
+            );
+        }
         let forged = self.pilot.as_ref().filter(|p| p.opts.forged || p.opts.best);
         if let Some((seed, best)) = forged.map(|p| (p.opts.seed as u32, p.opts.best)) {
             let set = crate::logic::pilot::preset::forge(&mut self.character, l, seed, best);

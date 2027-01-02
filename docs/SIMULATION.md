@@ -33,6 +33,10 @@ sim.states(full) -> Vec<EntityState> ; sim.kept() -> Kept   // snapshot; what th
 ```
 
 - Fixed step of 1/60 s on the server; alone it is the game's own tick (pause and time scale work).
+- What goes by the clock (platforms, vents, gusts and updrafts, tides, hollows, shafts of daylight, the quarterjacks' beat and Half-Past) goes by the server's, measured
+  to hundredths of a second (`ServerMsg::Clock`; until it is, by the whole seconds of the welcome). Alone it stands still while a menu is open and goes
+  on from there, not from where the wall clock is; in company nothing ever waits. Never keep a clock in an `f32`: Unix time has steps of 128 s there,
+  and a test on a small clock doesn't show it (`crates/sim/src/testing.rs` holds both).
 - **Everything in it is data of that zone**: room rules, darkness and test hooks too (`Rules`), for a server has many zones.
 - Randomness is seeded (zone seed, spawner, life), so a run can be repeated from its inputs. That is what the unit tests do.
 - What it says comes from `PlayerId::ZONE`. Everybody hears it, whoever caused it.

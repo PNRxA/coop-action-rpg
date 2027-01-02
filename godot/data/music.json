@@ -16,6 +16,7 @@
   "fens_evening_count": {"kind": "found", "zone": "echo_pools", "x": 14, "y": 26},
   "glimmer_hall_both_ways": {"kind": "found", "zone": "glimmer_hall", "x": 36, "y": 25},
   "galewell_rope": {"kind": "found", "zone": "gale_stair", "x": 4, "y": 21},
-  "slack_before_the_turn": {"kind": "found", "zone": "lantern_quay", "x": 42, "y": 23}
+  "slack_before_the_turn": {"kind": "found", "zone": "lantern_quay", "x": 42, "y": 23},
+  "half_a_pace": {"kind": "chart"}
  }
 }

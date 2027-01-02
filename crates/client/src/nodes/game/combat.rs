@@ -1889,7 +1889,10 @@ impl Game {
             GameEvent::PropChanged { id, state } => {
                 self.apply_shared_prop(s, &id, state);
             }
-            GameEvent::HazardTriggered { id } => self.zone_remote_hazard(s, &id),
+            GameEvent::HazardTriggered { id } => match coop_sim::digs::Said::read(&id) {
+                Some(said) => self.charts_said(s, from, said),
+                None => self.zone_remote_hazard(s, &id),
+            },
             GameEvent::WorldRested => {
                 self.rest_of_other(s, from);
             }

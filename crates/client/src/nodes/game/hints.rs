@@ -147,6 +147,7 @@ impl Game {
         {
             due.push("player_near");
         }
+        due.extend(self.charts_hints(s));
         // A relic in the bag and a slot to wear it in.
         if self.character.relic_slots() > 0
             && self.character.bag.iter().any(|(_, it)| {
@@ -166,6 +167,10 @@ impl Game {
             -1 => due.push("hollow_light"),
             1 => due.push("hollow_heavy"),
             _ => {}
+        }
+        // (After a try that was lost: in a boss fight no card comes up.)
+        if s.enc.sheet_met && !self.character.bosses_defeated.contains("caretaker") {
+            due.push("great_sheet");
         }
         if let Some(d) = s.zone.props.as_ref().and_then(|p| p.daylight()) {
             let feet = s.player.bind().feet();
@@ -258,6 +263,8 @@ impl Game {
             // Falls with every point earned, rises with every point spent.
             "skill_point" => u32::MAX - self.character.skills.unspent_total(),
             "companion_met" => s.companions.pets,
+            "chart_scrap" => self.character.charts.done + u32::from(s.charts.in_hand()),
+            "chart_hand" | "chart_friend" => s.charts.probes,
             "relic_slot" => self.character.kit.relics.len() as u32,
             "profession_node" => any(&[s.prof.busy()]),
             // A quiver or so: long enough to read the card between shots.

@@ -52,6 +52,7 @@ fn item_group(d: &ItemDef) -> String {
         ItemKind::Relic(_) => "Relics".into(),
         ItemKind::Lorestone(_) => "Lorestones".into(),
         ItemKind::Unlock(_) => "Movement unlocks".into(),
+        ItemKind::Chart => "Charts".into(),
         ItemKind::Material => "Materials".into(),
         ItemKind::Potion(_) => match prof().consumable(d.id).map(|c| c.kind) {
             Some(ConsumableKind::Meal | ConsumableKind::Feast) => "Meals",

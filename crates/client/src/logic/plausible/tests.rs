@@ -69,7 +69,8 @@ fn whatever_the_game_makes_is_taken() {
     // Every item there is, plain (quest rewards, salvage, bounties, harvests, notes, gifts).
     let defs = defs();
     assert!(defs.len() > 250, "{}", defs.len());
-    for d in &defs {
+    // (But a chart without a picture: those are in `charts/tests.rs`.)
+    for d in defs.iter().filter(|d| d.id != crate::logic::charts::CHART) {
         for n in 1..=d.max_stack {
             seen.ok("plain", &Item::new(d.id, n));
         }
@@ -171,7 +172,7 @@ fn whatever_the_game_makes_is_taken() {
     }
 
     // The console: everything, at every level and rarity it takes.
-    for d in &defs {
+    for d in defs.iter().filter(|d| d.id != crate::logic::charts::CHART) {
         for level in [1, 50, content::MAX_ITEM_LEVEL] {
             for r in content::RARITIES {
                 let mut it = content::make(d.id, content::rarity(r), level, &mut rng);

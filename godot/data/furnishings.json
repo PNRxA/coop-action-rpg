@@ -2923,6 +2923,78 @@
     24,
     40
    ]
+  },
+  {
+   "id": 105,
+   "key": "pinned_scraps",
+   "name": "Nearly a Chart",
+   "cat": "Wall",
+   "w": 5,
+   "h": 4,
+   "mount": "wall",
+   "cost": 1,
+   "func": null,
+   "light": null,
+   "source": {
+    "kind": "chart",
+    "gift": "pinned_scraps"
+   },
+   "price": 0,
+   "blurb": "Four corners that very nearly fit. Somebody went round and round with a thread until it was late.",
+   "atlas": [
+    1,
+    287,
+    40,
+    32
+   ]
+  },
+  {
+   "id": 106,
+   "key": "short_stool",
+   "name": "Halfpace's Stool",
+   "cat": "Seating",
+   "w": 3,
+   "h": 4,
+   "mount": "floor",
+   "cost": 1,
+   "func": "seat",
+   "light": null,
+   "source": {
+    "kind": "chart",
+    "gift": "short_stool"
+   },
+   "price": 0,
+   "blurb": "Up: sit, with your knees round your ears. The staff beside it is marked in halves.",
+   "atlas": [
+    42,
+    287,
+    24,
+    32
+   ]
+  },
+  {
+   "id": 107,
+   "key": "somebodys_box",
+   "name": "Somebody's Box",
+   "cat": "Curios",
+   "w": 5,
+   "h": 5,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": null,
+   "source": {
+    "kind": "chart",
+    "gift": "somebodys_box"
+   },
+   "price": 0,
+   "blurb": "To be fetched on Thursday, it says inside the lid. It doesn't say which.",
+   "atlas": [
+    67,
+    287,
+    40,
+    40
+   ]
   }
  ]
 }

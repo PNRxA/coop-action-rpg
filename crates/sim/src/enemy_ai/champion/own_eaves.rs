@@ -504,6 +504,8 @@ struct Halves;
 
 pub const BEAT: f64 = 4.0;
 const HALF: f64 = BEAT / 2.0;
+/// Turns are told apart by their number in this many.
+const TURNS: f64 = 1024.0;
 /// A blow this near to a turn shortens the swing (s).
 const ON_THE_BEAT: f32 = 0.35;
 const SHORTER: f32 = 0.8;
@@ -630,7 +632,8 @@ impl Hooks for Halves {
         // How near the turn is, for the blows of this tick.
         let left = until_turn(s.clock);
         let near = left.min(HALF as f32 - left);
-        let turn = (s.clock / HALF).round() as f32;
+        // (Counted round: the clock is the seconds since 1970, and a turn of those is lost in an `f32`.)
+        let turn = (s.clock / HALF).round().rem_euclid(TURNS) as f32;
         let struck = b.mini.due.first().map_or(-1.0, |d| d.1.y);
         b.mini.due = vec![(near, V2::new(turn, struck))];
 

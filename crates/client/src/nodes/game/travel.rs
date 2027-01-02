@@ -24,6 +24,7 @@ use godot::classes::{
 use godot::prelude::*;
 
 use super::{Game, Session};
+use crate::logic::banners::Place;
 use crate::logic::inbound;
 use crate::logic::level::Level;
 use crate::logic::math::V2;
@@ -31,6 +32,7 @@ use crate::logic::movement::MoveInput;
 use crate::logic::party::{Join, JoinAlly, JoinCheck};
 use crate::logic::world::{WorldDef, WorldProgress, ZONE_EXT, wire_zone};
 use crate::logic::zone::{ObjKind, Side, ZoneDef};
+use crate::nodes::banners;
 use crate::nodes::enemy::{EnemyNode, SpawnInfo};
 use crate::nodes::lighting::{self, Lighting, Mood};
 use crate::nodes::props::{PropCtx, PropEvent, ZoneProps};
@@ -279,7 +281,6 @@ pub(super) struct ZoneFlow {
     /// When a rest last filled the kindle (session time).
     kindled_t: f32,
     pub(super) banner: Gd<Label>,
-    banner_t: f32,
     fade: Option<Fade>,
     /// "I'm stuck" brought us here, to this place: arriving earns and heals nothing.
     returned_to: Option<V2>,
@@ -301,6 +302,8 @@ pub(super) struct ZoneFlow {
     lit: HashSet<&'static str>,
     /// Wakelamps that came alight near us in this zone visit (where their flames are).
     woken: HashSet<(i32, i32)>,
+    /// The Up of this frame put a sign away: it uses nothing more.
+    pub(super) up_spent: bool,
     /// Lanternrest's stripe of morning.
     morning: Option<crate::nodes::morning::Morning>,
     pub(super) weather: super::weather::Watch,
@@ -541,7 +544,6 @@ impl ZoneFlow {
             resting: None,
             kindled_t: f32::NEG_INFINITY,
             banner,
-            banner_t: 0.0,
             fade: None,
             returned_to: None,
             warned: HashSet::new(),
@@ -555,6 +557,7 @@ impl ZoneFlow {
             felt: Felt::default(),
             lit: HashSet::new(),
             woken: HashSet::new(),
+            up_spent: false,
             morning: None,
             weather: Default::default(),
             clock: 0.0,
@@ -925,6 +928,7 @@ impl Game {
         self.companions_zone_entered(s);
         // This player's copies of the zone's resource nodes, and its stations.
         self.prof_enter_zone(s);
+        self.charts_enter_zone(s);
         load_marks.push(("prof", load_t0.elapsed()));
         // Entity ids restart per zone: forget recent kills, and who hit whom.
         s.combat.rewarded.clear();
@@ -1003,9 +1007,7 @@ impl Game {
         // Stride trees: haste for a few seconds after entering a zone.
         s.skills.on_zone_entered();
         s.zone.save_progress();
-        s.zone.banner.set_text(&zone.name);
-        theme::fit_banner(&mut s.zone.banner, 300.0);
-        crate::nodes::notices::log("zone", &zone.name);
+        banners::say(Place::Area, &zone.name, "", 2.5);
         // Nothing else tells how strong the foes of a place are; the story leads into places far
         // above a new character. (Said once a session for each.)
         let (foes, mine) = (
@@ -1022,8 +1024,6 @@ impl Game {
             godot_print!("[game] {text}");
             s.rpg.hud.push(&text, theme::bad());
         }
-        s.zone.banner.set_visible(true);
-        s.zone.banner_t = crate::nodes::notices::secs(2.5);
         let load_ms = load_t0.elapsed().as_secs_f64() * 1000.0;
         crate::logic::perf::event(crate::logic::perf::Sys::ZoneLoad, load_ms);
         if crate::logic::perf::enabled() {
@@ -1374,6 +1374,8 @@ impl Game {
                 let feet = s.player.bind().feet();
                 if back || just("jump") || just("move_up") || (feet.x - pos.x).abs() > 24.0 {
                     s.zone.close_overlay();
+                    // (That press isn't another look at it.)
+                    s.zone.up_spent = true;
                 }
             }
             Some(Overlay::Shrine {
@@ -2142,17 +2144,13 @@ impl Game {
         // Banner.
         if s.quests.dialogue_open() {
             // (The box covers it.)
-            s.zone.banner_t = s.zone.banner_t.min(dt);
+            banners::forget(Place::Area);
         }
-        if s.zone.banner_t > 0.0 {
-            s.zone.banner_t -= dt;
-            let a = s.zone.banner_t.clamp(0.0, 1.0);
-            s.zone
-                .banner
-                .set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
-            if s.zone.banner_t <= 0.0 {
-                s.zone.banner.set_visible(false);
-            }
+        if let Some(b) = banners::tick(Place::Area, &mut [&mut s.zone.banner], dt, true) {
+            s.zone.banner.set_text(&b.title);
+            theme::fit_banner(&mut s.zone.banner, 300.0);
+            crate::nodes::notices::log("zone", &b.title);
+            s.zone.banner.set_visible(true);
         }
 
         // Camera-following backdrop, lights and ambient particles.
@@ -2966,6 +2964,7 @@ impl Game {
                     }
                     self.enter_zone(s, &id, Arrival::Spawn, false);
                     s.zone.banner.set_visible(false);
+                    banners::hush();
                     t.wait = 0.8;
                 }
                 1 => {
@@ -3032,6 +3031,7 @@ impl Game {
             let start = s.zone.world.start.clone();
             self.enter_zone(s, &start, Arrival::Spawn, false);
             s.zone.banner.set_visible(false);
+            banners::hush();
             self.open_map(s);
             t.step = 1;
             t.wait = 0.5;

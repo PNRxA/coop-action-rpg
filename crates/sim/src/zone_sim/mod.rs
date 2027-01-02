@@ -9,6 +9,7 @@
 pub mod afterlight;
 pub mod daylight;
 pub mod dev;
+mod dig;
 mod dusk;
 mod event;
 mod foes;
@@ -36,6 +37,7 @@ use coop_protocol::{
 
 use super::content::Content;
 use super::daylight::Daylight;
+use super::digs::Said;
 use super::dusk::{DARKEST, reaches};
 use super::enemy_ai::{Rules, rare};
 use super::level::Level;
@@ -230,6 +232,7 @@ pub struct ZoneSim {
     gates: gates::Gates,
     rests: u32,
     dev: dev::Dev,
+    digs: dig::Digs,
     dark: dusk::Dark,
     trial: Option<trial::Trial>,
     event: event::Events,
@@ -276,6 +279,7 @@ impl ZoneSim {
             gates: gates::Gates::new(&zone),
             rests: 0,
             dev: Default::default(),
+            digs: Default::default(),
             dark: Default::default(),
             trial: None,
             event: Default::default(),
@@ -343,12 +347,14 @@ impl ZoneSim {
             } => self.person_lures(from, *pos, *radius, *secs, *small),
             GameEvent::Visits(v) => self.person_visits(from, *v),
             GameEvent::PropChanged { id, state } => self.prop_heard(id, *state),
-            GameEvent::HazardTriggered { id } => {
+            GameEvent::HazardTriggered { id } => match Said::read(id) {
+                Some(said) => self.dig_heard(from, said),
                 // (Set off is set off: a ledge crumbles, a cap comes off a lamp.)
-                if !self.lamp_struck(id) {
+                None if self.lamp_struck(id) => {}
+                None => {
                     self.terrain.trigger_hazard(id);
                 }
-            }
+            },
             GameEvent::ProjectileGone { by, seq, struck } => {
                 self.shot_gone(*by, *seq, *struck);
             }
@@ -410,6 +416,7 @@ impl ZoneSim {
         self.gates_tick();
         self.spots_tick();
         self.dusk_tick(dt);
+        self.dig_tick(dt);
         self.hits_tick(dt);
         self.event_tick(dt);
     }

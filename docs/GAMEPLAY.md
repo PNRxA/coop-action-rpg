@@ -101,7 +101,7 @@ conveyors, breakables and moving platforms.
   share in the skills they used recently.
 - **Loot left lying** goes into the bag when its owner leaves the area, by an exit, fast travel, to a friend, after a death, out of a trial or a
   rematch, or when the session ends (`Game::bring_along`, in `enter_zone`, `end_session` and `exit_tree`; smoke stage `loot-along`), with one
-  line in the feed. It lay only in the memory of that client, so a crash loses it and can't double it. Coins lost at a death are left out.
+  line in the feed; friends hear of each rare find, as when it is picked up. It lay only in the memory of that client, so a crash loses it and can't double it. Coins lost at a death are left out.
 - **Death** drops 10% of carried coins where you fell (go back for them: they wait, also over a restart; smoke stage `fallen-coins`); you respawn at the
   last checkpoint shrine.
 - **Looks never cost stats**: the wardrobe can show any part you own (or hide a slot) whatever
@@ -717,6 +717,19 @@ time over a relay, one run each (two at the final numbers, all won in the first 
 | HP 3000, 26 hits | as before | 3:12 | 2:39 |
 | **HP 3200, 26 hits** | 2 of 3 in 15 minutes, in 1 and 2 tries, 5:08 and 5:15; the third had 1 % left in its third | 3:12 and 3:18 | 2:43 and 2:43 |
 | the same, with the weapons' own swings | 3 of 3, in 2, 2 and 3 tries, 4:52, 5:02 and 5:31 | 3:18 | |
+
+**With the gear of somebody who arrives** (the pilot alone, real damage, all won at the first try, nobody down):
+
+| Gear | Attack | Fight (s) | Blows taken | Tonics |
+|---|---|---|---|---|
+| level 70, Uncommon, each piece an affix of its own (`CARETAKER_LEVEL=70 GEAR=mixed`, 6 seeds) | 47 to 88 | 139, 167, 192, 268, 337, 351 | 18 to 60 | 1 to 3 |
+| Starhung as forged (`CARETAKER_LEVEL=65 GEAR=forged`, 3 seeds) | | 107, 121, 143 | 15 to 21 | 0 |
+| the tables' own character, level 74 (3 seeds) | 48 | 300, 319, 331 | 38 to 50 | 4 or 5 |
+| the same at level 70 (3 seeds) | 111 | 125, 131, 137 | 14 to 18 | 1 |
+
+The least life left was 7 % (the level-74 one), 26 % with mixed gear, 73 % in Starhung. Most harm is its body and the dustkins it turns out, then the waves of
+its Beat; the great sheet struck nine times in the 15 fights. **The character of the tables is a lottery**: it has the same affix on all four pieces, and which one goes by the level alone (4 x Move Speed at 66 and 74, 4 x
+Attack at 62, 70 and 76, [DEVELOPMENT.md](DEVELOPMENT.md)). So its times say as much about the level's affix as about the boss, here and in every table of bosses measured with typical gear.
 
 No party lost anybody. The more there are the shorter it gets, as with every boss: each more player adds six tenths of its health
 (`hp_per_player`) and the whole of their blows.

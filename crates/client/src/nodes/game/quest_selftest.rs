@@ -507,6 +507,8 @@ impl Game {
                 Action::Rest => {
                     self.world_rest(s);
                 }
+                // (The chart bot is at it, and really digs.)
+                Action::DigUp if self.opts.chart_bot => {}
                 _ if ff => s.quests.push(QuestEvent::Action(*action)),
                 // The fight bot jumps, dashes, slashes and runs; wait for it.
                 _ => {}

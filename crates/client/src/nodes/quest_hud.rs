@@ -11,15 +11,14 @@ use godot::classes::control::MouseFilter;
 use godot::classes::{CanvasLayer, Control, Label, VBoxContainer};
 use godot::prelude::*;
 
-use super::theme;
+use super::{banners, theme};
+use crate::logic::banners::Place;
 
 /// Top-left corner of the tracker (under the player frame and the status row).
 const POS: Vector2 = Vector2::new(6.0, 76.0);
 const WIDTH: f32 = 168.0;
 /// Top of the quest banner, or lower under a tall stack of toasts.
 const BANNER_Y: f32 = 116.0;
-/// A banner with another one waiting goes after this long.
-const BANNER_SHORT: f32 = 2.2;
 /// Seconds without a change before the tracker folds (Auto mode).
 pub const FOLD_SECS: f32 = 12.0;
 /// The same with the text at its largest, where it takes much of the view.
@@ -41,11 +40,8 @@ pub struct QuestHud {
     list: Gd<VBoxContainer>,
     banner: Gd<Label>,
     sub: Gd<Label>,
-    banner_t: f32,
     /// Ticks left in which the box is fitted to its new rows.
     settling: u8,
-    /// Banners still to be shown.
-    waiting: std::collections::VecDeque<(String, String, f32)>,
     shown: Option<Tracked>,
     /// The tracked deed's line. It changes often and quietly: it never unfolds the list.
     deed: Option<String>,
@@ -54,6 +50,8 @@ pub struct QuestHud {
     idle: f32,
     folded: bool,
     suppressed: bool,
+    /// Something hangs in its place.
+    covered: bool,
     mode: crate::logic::prefs::TrackerMode,
     /// Colour of finished lines (Settings -> Status colours) in the list as built.
     good: Color,
@@ -118,15 +116,14 @@ impl QuestHud {
             list,
             banner,
             sub,
-            banner_t: 0.0,
             settling: 0,
-            waiting: Default::default(),
             shown: None,
             deed: None,
             visible: true,
             idle: 0.0,
             folded: false,
             suppressed: false,
+            covered: false,
             mode: crate::logic::prefs::TrackerMode::Auto,
             good: theme::good(),
         }
@@ -140,10 +137,23 @@ impl QuestHud {
         }
     }
 
-    /// Keeps the banner under the toasts or the zone's name (their bottom edge at `toasts`).
+    /// The tracker makes way for what hangs in its place (a treasure chart).
+    pub fn set_covered(&mut self, v: bool) {
+        if v != self.covered {
+            self.covered = v;
+            self.update_panel_visibility();
+        }
+    }
+
+    /// Something more important owns the screen (the tracker, or what hangs in its place, is hidden).
+    pub fn is_suppressed(&self) -> bool {
+        self.suppressed
+    }
+
+    /// Keeps the banner under the toasts (their bottom edge at `toasts`).
     pub fn make_room(&mut self, toasts: Option<f32>) {
         let y = toasts.map_or(BANNER_Y, |b| BANNER_Y.max(b + 2.0));
-        if self.banner_t > 0.0 && self.banner.get_position().y != y {
+        if self.banner.is_visible() && self.banner.get_position().y != y {
             let (a, b) = (self.banner.get_position().x, self.sub.get_position().x);
             self.banner.set_position(Vector2::new(a, y));
             self.sub.set_position(Vector2::new(b, y + 14.0));
@@ -153,6 +163,7 @@ impl QuestHud {
     fn update_panel_visibility(&mut self) {
         let on = (self.shown.is_some() || self.deed.is_some())
             && !self.suppressed
+            && !self.covered
             && self.mode != crate::logic::prefs::TrackerMode::Off;
         if on != self.panel.is_visible() {
             godot_print!("[quest-hud] tracker visible={on} (mode {:?})", self.mode);
@@ -249,23 +260,10 @@ impl QuestHud {
         }
     }
 
-    /// A centred two-line banner for a few seconds.
+    /// A centred two-line banner for a few seconds, when it is its turn.
     /// One at a time: "Quest complete" is read before "New quest" takes its place.
     pub fn banner(&mut self, title: &str, sub: &str, secs: f32) {
-        if self.banner_t > 0.0 {
-            self.waiting
-                .push_back((title.to_owned(), sub.to_owned(), secs));
-            self.banner_t = self.banner_t.min(super::notices::secs(BANNER_SHORT));
-            return;
-        }
-        super::notices::log("banner", &format!("{title}: {sub}"));
-        self.banner.set_text(title);
-        self.sub.set_text(sub);
-        theme::fit_banner(&mut self.banner, 400.0);
-        theme::fit_banner(&mut self.sub, 400.0);
-        self.banner.set_visible(true);
-        self.sub.set_visible(!sub.is_empty());
-        self.banner_t = super::notices::secs(secs);
+        banners::say(Place::Quest, title, sub, secs);
     }
 
     pub fn tick(&mut self, dt: f32) {
@@ -303,20 +301,18 @@ impl QuestHud {
             self.folded = fold;
             self.rebuild();
         }
-        // (Behind a dialogue or a menu its time stands still.)
-        if self.banner_t > 0.0 && self.visible {
-            self.banner_t -= dt;
-            let a = self.banner_t.clamp(0.0, 1.0);
-            let c = Color::from_rgba(1.0, 1.0, 1.0, a);
-            self.banner.set_modulate(c);
-            self.sub.set_modulate(c);
-            if self.banner_t <= 0.0 {
-                self.banner.set_visible(false);
-                self.sub.set_visible(false);
-                if let Some((title, sub, secs)) = self.waiting.pop_front() {
-                    self.banner(&title, &sub, secs);
-                }
+        // (Behind a dialogue or a menu it waits.)
+        let mut both = [&mut self.banner, &mut self.sub];
+        if let Some(b) = banners::tick(Place::Quest, &mut both, dt, self.visible) {
+            if !b.again {
+                super::notices::log("banner", &format!("{}: {}", b.title, b.sub));
             }
+            self.banner.set_text(&b.title);
+            self.sub.set_text(&b.sub);
+            theme::fit_banner(&mut self.banner, 400.0);
+            theme::fit_banner(&mut self.sub, 400.0);
+            self.banner.set_visible(true);
+            self.sub.set_visible(!b.sub.is_empty());
         }
     }
 

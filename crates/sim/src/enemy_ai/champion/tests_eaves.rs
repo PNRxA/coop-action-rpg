@@ -395,8 +395,16 @@ fn its_blows_fall_at_the_ends_and_only_the_great_swing_hurts() {
 
 #[test]
 fn a_blow_on_each_turn_shortens_it_until_it_stands_open() {
+    // (A server's clock counts from 1970.)
+    for clock in [0.0, 1_800_000_000.0] {
+        shortens(clock);
+    }
+}
+
+fn shortens(clock: f64) {
     let t = V2::new(60.0, 0.0);
     let (mut b, mut w) = awake("halfpast");
+    w.clock = clock;
     runs(&mut b, &mut w, t, 6.0, |_, _| ());
     // In the middle of a swing nothing comes of it.
     while (until_turn(w.clock) - 1.0).abs() > 0.05 {

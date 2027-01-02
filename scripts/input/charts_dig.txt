@@ -1,0 +1,5 @@
+# Smoke stage "charts-left": a chart's place dug up and nothing more. The console closes the game.
+wait 3.0
+key W
+wait 30
+quit

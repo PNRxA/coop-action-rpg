@@ -79,6 +79,9 @@ pub fn item(it: &Item) -> bool {
     (1..=def.max_stack.max(1)).contains(&it.count)
         && (1..=l.ilvl).contains(&it.ilvl)
         && it.upgrades <= if gear { l.upgrades } else { 0 }
+        // A chart has its picture, and nothing else has one.
+        && it.chart.is_some() == (it.def == super::charts::CHART)
+        && it.chart.as_ref().is_none_or(|c| c.sane())
         && (gear || it.affixes.is_empty())
         // (No stat is rolled twice, so there are never more than there are stats.)
         && it.affixes.iter().all(|a| {

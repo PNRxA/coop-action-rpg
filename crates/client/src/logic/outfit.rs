@@ -354,6 +354,25 @@ mod tests {
         assert_ne!(decode(&old.replace("LB1-", "LB2-")), decode(old));
     }
 
+    /// A code carries places of the dye list: what 0.5.2 had stays where it was (this list is its own), new ones
+    /// go behind it. With the next release its new ones join this list.
+    #[test]
+    fn every_dye_keeps_its_place() {
+        const OF_0_5_2: &str = "chalk soot loam tanbark straw brick marigold fern cornflower heather blossom pewter \
+            crimson coral rust apricot buttercup olive lime pine mint teal sky navy indigo lavender \
+            plum rose cocoa sand slate charcoal snow ink seafoam peach wine moss glacier magenta \
+            ember_red tide_blue verdant dusk_violet amber_glow shell_bone sporebloom deepwater \
+            quartzlight slagglow lantern_gold gloam prism rootheart starsteel void inkwash \
+            beacon_orange wanderer_teal kiln_glow galeglass sough_breath drowned_light coral_rust \
+            first_dusk tallowlight wickblue lampblack_rose cutpurse_gold hare_glass stoat_ember \
+            hopper_rose shrimp_brass stray_pewter old_bell cistern_green facet_violet soot_plum \
+            pennant_rose salt_crust lilac_slate paprika moonless_blue";
+        let was: Vec<_> = OF_0_5_2.split_whitespace().collect();
+        let is: Vec<_> = DYE_CATALOG.iter().map(|d| d.id).collect();
+        assert_eq!(was.len(), 83);
+        assert_eq!(was, is[..was.len()]);
+    }
+
     #[test]
     fn colours_snap_to_dyes() {
         let mut a = Appearance::default();

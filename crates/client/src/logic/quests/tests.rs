@@ -382,6 +382,12 @@ fn choices_lead_to_the_quests_they_offer() {
     assert_eq!(offering("candle_ends"), ["You look worried."]);
     assert_eq!(offering("odile_ledger").len(), 1);
     assert!(offering("the_dimming").is_empty());
+    // Tamsin takes three lines to come to the point.
+    let (run, _) = Run::start(cat, "tamsin_greet").unwrap();
+    let choices = &cat.dialogue("tamsin_greet").unwrap().lines[0].choices;
+    let offers = (0..choices.len()).filter(|i| run.offers(cat, *i, "short_legs"));
+    let said: Vec<&str> = offers.map(|i| choices[i].say.as_str()).collect();
+    assert_eq!(said, ["What are all those scraps?"]);
 }
 
 #[test]

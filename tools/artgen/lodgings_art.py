@@ -34,7 +34,7 @@ CELL = 8
 #         music_box, stash, or None
 #   light: (r, g, b, size) size 1 small .. 3 large; costs budget like any piece
 #   source: starter | quest:<id> | vendor | seals | glints | craft:<skill>:<station>:<level>:[[item,n],...]:coins
-#           | boss:<kind> | event:<kind> | sounding:<depth> | deed:<id>/<step> | giant:<gift>
+#           | boss:<kind> | event:<kind> | sounding:<depth> | deed:<id>/<step> | giant:<gift> | chart:<gift>
 V, S, G, Q = "vendor", "seals", "glints", "quest:a_place_of_your_own"
 
 
@@ -280,6 +280,13 @@ FURNISHINGS = [
      "There is a chair under it. Probably. You may sit on it either way."),
     ("landing_light", "Landing Light", "Trophies", 3, 5, "floor", 2, None, (255, 226, 150, 2),
      "boss:caretaker", 0, "Left on. There is a note about it in a very tidy hand."),
+    # Halfpace's caches (docs/CHARTS.md).
+    ("pinned_scraps", "Nearly a Chart", "Wall", 5, 4, "wall", 1, None, None, "chart:pinned_scraps", 0,
+     "Four corners that very nearly fit. Somebody went round and round with a thread until it was late."),
+    ("short_stool", "Halfpace's Stool", "Seating", 3, 4, "floor", 1, "seat", None, "chart:short_stool", 0,
+     "Up: sit, with your knees round your ears. The staff beside it is marked in halves."),
+    ("somebodys_box", "Somebody's Box", "Curios", 5, 5, "floor", 2, None, None, "chart:somebodys_box", 0,
+     "To be fetched on Thursday, it says inside the lid. It doesn't say which."),
 ]
 
 WALL_STYLES = ["Lamplit Plaster", "Oak Panelling", "Blue Stripe Paper", "Old Stone", "Moss Damask", "Plum Velvet"]
@@ -326,7 +333,7 @@ def source_of(src):
         out["event"] = rest
     elif kind == "deed":
         out["deed"] = rest
-    elif kind == "giant":
+    elif kind in ("giant", "chart"):
         out["gift"] = rest
     elif kind == "sounding":
         out["depth"] = int(rest)

@@ -135,80 +135,80 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | bloomspitter, bloomspitter_glob | 54 frames + 8 fx | **done** | foundation |
 | stonehorn | 88 frames | **done** | foundation |
 | driplurk | 78 frames | **done** | foundation |
-| anvilback | 24 frames | **done** | cinderworks |
-| slagworm | 25 frames | **done** | cinderworks |
-| cinderpot, cinderpot_bomb | 22 frames + 8 fx | **done** | cinderworks |
+| anvilback | 73 frames | **done** | cinderworks |
+| slagworm | 54 frames | **done** | cinderworks |
+| cinderpot, cinderpot_bomb | 66 frames + 8 fx | **done** | cinderworks |
 | sparkmite | 59 frames | **done** | cinderworks |
-| galeshrike | 21 frames | **done** | galewell |
-| reelhook, reelhook_hook | 29 frames + 4 fx | **done** | galewell |
-| cairnwarden, cairnwarden_gust | 24 frames + 4 fx | **done** | galewell |
-| hushpiper | 25 frames | **done** | galewell |
+| galeshrike | 69 frames | **done** | galewell |
+| reelhook, reelhook_hook | 75 frames + 4 fx | **done** | galewell |
+| cairnwarden, cairnwarden_gust | 70 frames + 4 fx | **done** | galewell |
+| hushpiper | 75 frames | **done** | galewell |
 | hushmote | 58 frames | **done** | galewell |
-| wicklure | 19 frames | **done** | slackwater |
-| ballastback | 27 frames | **done** | slackwater |
-| knelljelly, knelljelly_ring | 22 frames + 5 fx | **done** | slackwater |
-| inkcuttle, inkcuttle_bolt, inkcuttle_cloud | 19 frames + 6 fx | **done** | slackwater |
-| oarsman, oarsman_wave | 31 frames + 4 fx | **done** | slackwater |
-| brinechoir, brinechoir_note, brinechoir_puff | 28 frames + 8 fx | **done** | slackwater |
-| ferrymaster, ferrymaster_lamp | 36 frames + 4 fx | **done** | slackwater |
-| thudkin, thudkin_wave | 27 frames + 4 fx | **done** | plumbless |
-| glintwing, glintwing_bolt | 21 frames + 4 fx | **done** | plumbless |
-| lacuna, lacuna_ring | 35 frames + 4 fx | **done** | plumbless |
-| assayer, assayer_weight | 41 frames + 4 fx | **done** | plumbless |
-| lintelhob | 27 frames | **done** | plumbless |
-| lodehulk, lodehulk_ring | 27 frames + 5 fx | **done** | plumbless |
-| splicer | 27 frames | **done** | plumbless |
-| dustkin | 37 frames | **done** | eaves |
-| douser, douser_mark | 38 frames + 4 fx | **done** | eaves |
-| castor | 31 frames | **done** | eaves |
-| pincushion, pincushion_pin | 36 frames + 4 fx | **done** | eaves |
-| quarterjack, quarterjack_ring | 34 frames + 4 fx | **done** | eaves |
-| tollbar, tollbar_coin | 45 frames + 4 fx | **done** | its own session |
-| clapper, clapper_wave | 45 frames + 4 fx | **done** | its own session |
-| siphon, siphon_glob, siphon_wash | 45 frames + 8 fx | **done** | its own session |
-| eavesdrop, eavesdrop_shriek | 45 frames + 4 fx | **done** | its own session |
-| wickweaver, wickweaver_wax | 39 frames + 4 fx | **done** | its own session |
-| sevenfold, sevenfold_shard | 45 frames + 3 fx | **done** | its own session |
-| echoheron, echoheron_ripple, echoheron_note | 45 frames + 10 fx | **done** | its own session |
-| clutchstone, clutchstone_chip | 49 frames + 4 fx | **done** | its own session |
-| snuffer, snuffer_smoke | 45 frames + 4 fx | **done** | its own session |
-| grist, grist_clinker | 45 frames + 4 fx | **done** | its own session |
-| slagwife, slagwife_gob, slagwife_pool | 45 frames + 10 fx | **done** | its own session |
-| wheeze, wheeze_spark | 45 frames + 4 fx | **done** | its own session |
-| strongbox, strongbox_wave, strongbox_ember | 45 frames + 8 fx | **done** | its own session |
-| gantry, gantry_wave, gantry_ingot | 39 frames + 8 fx | **done** | its own session |
-| kiteabbot, kiteabbot_slip | 39 frames + 4 fx | **done** | its own session |
-| weathercock, weathercock_quill | 45 frames + 3 fx | **done** | its own session |
-| cantor, cantor_chime | 45 frames + 6 fx | **done** | its own session |
-| standard, standard_wave, standard_banner | 45 frames + 8 fx | **done** | its own session |
-| saintnobody, saintnobody_hand | 45 frames + 8 fx | **done** | its own session |
-| saltwidow, saltwidow_tear, saltwidow_statue | 45 frames + 12 fx | **done** | its own session |
-| divernought, divernought_silt, divernought_bubble | 45 frames + 8 fx | **done** | its own session |
-| stairwright, stairwright_step | 45 frames + 7 fx | **done** | its own session |
-| upstairs, upstairs_plaster | 45 frames + 5 fx | **done** | its own session |
-| deadweight, deadweight_wave | 39 frames + 4 fx | **done** | its own session |
-| cutpurse | 20 frames | **done** | its own session |
-| mosswink | 24 frames | **done** | its own session |
-| crumbcaller | 20 frames | **done** | its own session |
-| glasshare | 20 frames | **done** | its own session |
-| stillshard | 24 frames | **done** | its own session |
-| tuningtoad | 20 frames | **done** | its own session |
-| cinderstoat | 20 frames | **done** | its own session |
-| coldcoal | 24 frames | **done** | its own session |
-| ratchethen | 20 frames | **done** | its own session |
-| windhopper | 20 frames | **done** | its own session |
-| prayerleaf | 24 frames | **done** | its own session |
-| loftling | 20 frames | **done** | its own session |
-| brassshrimp | 20 frames | **done** | its own session |
-| mockpearl | 24 frames | **done** | its own session |
-| shoalmother | 20 frames | **done** | its own session |
-| strayounce | 20 frames | **done** | its own session |
-| keyhole | 24 frames | **done** | its own session |
-| threadbare | 20 frames | **done** | its own session |
-| bellpull, bellpull_dust | 43 frames + 5 fx | **done** | its own session |
-| silverfish | 20 frames | **done** | its own session |
-| buttonjar | 24 frames | **done** | its own session |
-| dinnergong | 20 frames | **done** | its own session |
+| wicklure | 57 frames | **done** | slackwater |
+| ballastback | 73 frames | **done** | slackwater |
+| knelljelly, knelljelly_ring | 68 frames + 5 fx | **done** | slackwater |
+| inkcuttle, inkcuttle_bolt, inkcuttle_cloud | 69 frames + 6 fx | **done** | slackwater |
+| oarsman, oarsman_wave | 80 frames + 4 fx | **done** | slackwater |
+| brinechoir, brinechoir_note, brinechoir_puff | 84 frames + 8 fx | **done** | slackwater |
+| ferrymaster, ferrymaster_lamp | 90 frames + 4 fx | **done** | slackwater |
+| thudkin, thudkin_wave | 71 frames + 4 fx | **done** | plumbless |
+| glintwing, glintwing_bolt | 63 frames + 4 fx | **done** | plumbless |
+| lacuna, lacuna_ring | 81 frames + 4 fx | **done** | plumbless |
+| assayer, assayer_weight | 95 frames + 4 fx | **done** | plumbless |
+| lintelhob | 72 frames | **done** | plumbless |
+| lodehulk, lodehulk_ring | 72 frames + 5 fx | **done** | plumbless |
+| splicer | 72 frames | **done** | plumbless |
+| dustkin | 77 frames | **done** | eaves |
+| douser, douser_mark | 96 frames + 4 fx | **done** | eaves |
+| castor | 79 frames | **done** | eaves |
+| pincushion, pincushion_pin | 89 frames + 4 fx | **done** | eaves |
+| quarterjack, quarterjack_ring | 89 frames + 4 fx | **done** | eaves |
+| tollbar, tollbar_coin | 106 frames + 4 fx | **done** | its own session |
+| clapper, clapper_wave | 106 frames + 4 fx | **done** | its own session |
+| siphon, siphon_glob, siphon_wash | 103 frames + 8 fx | **done** | its own session |
+| eavesdrop, eavesdrop_shriek | 105 frames + 4 fx | **done** | its own session |
+| wickweaver, wickweaver_wax | 89 frames + 4 fx | **done** | its own session |
+| sevenfold, sevenfold_shard | 96 frames + 3 fx | **done** | its own session |
+| echoheron, echoheron_ripple, echoheron_note | 106 frames + 10 fx | **done** | its own session |
+| clutchstone, clutchstone_chip | 115 frames + 4 fx | **done** | its own session |
+| snuffer, snuffer_smoke | 106 frames + 4 fx | **done** | its own session |
+| grist, grist_clinker | 106 frames + 4 fx | **done** | its own session |
+| slagwife, slagwife_gob, slagwife_pool | 106 frames + 10 fx | **done** | its own session |
+| wheeze, wheeze_spark | 104 frames + 4 fx | **done** | its own session |
+| strongbox, strongbox_wave, strongbox_ember | 104 frames + 8 fx | **done** | its own session |
+| gantry, gantry_wave, gantry_ingot | 96 frames + 8 fx | **done** | its own session |
+| kiteabbot, kiteabbot_slip | 92 frames + 4 fx | **done** | its own session |
+| weathercock, weathercock_quill | 105 frames + 3 fx | **done** | its own session |
+| cantor, cantor_chime | 106 frames + 6 fx | **done** | its own session |
+| standard, standard_wave, standard_banner | 106 frames + 8 fx | **done** | its own session |
+| saintnobody, saintnobody_hand | 107 frames + 8 fx | **done** | its own session |
+| saltwidow, saltwidow_tear, saltwidow_statue | 107 frames + 12 fx | **done** | its own session |
+| divernought, divernought_silt, divernought_bubble | 105 frames + 8 fx | **done** | its own session |
+| stairwright, stairwright_step | 107 frames + 7 fx | **done** | its own session |
+| upstairs, upstairs_plaster | 101 frames + 5 fx | **done** | its own session |
+| deadweight, deadweight_wave | 98 frames + 4 fx | **done** | its own session |
+| cutpurse | 71 frames | **done** | its own session |
+| mosswink | 66 frames | **done** | its own session |
+| crumbcaller | 60 frames | **done** | its own session |
+| glasshare | 72 frames | **done** | its own session |
+| stillshard | 66 frames | **done** | its own session |
+| tuningtoad | 59 frames | **done** | its own session |
+| cinderstoat | 72 frames | **done** | its own session |
+| coldcoal | 66 frames | **done** | its own session |
+| ratchethen | 60 frames | **done** | its own session |
+| windhopper | 72 frames | **done** | its own session |
+| prayerleaf | 66 frames | **done** | its own session |
+| loftling | 60 frames | **done** | its own session |
+| brassshrimp | 72 frames | **done** | its own session |
+| mockpearl | 66 frames | **done** | its own session |
+| shoalmother | 59 frames | **done** | its own session |
+| strayounce | 72 frames | **done** | its own session |
+| keyhole | 66 frames | **done** | its own session |
+| threadbare | 59 frames | **done** | its own session |
+| bellpull, bellpull_dust | 102 frames + 5 fx | **done** | its own session |
+| silverfish | 73 frames | **done** | its own session |
+| buttonjar | 67 frames | **done** | its own session |
+| dinnergong | 63 frames | **done** | its own session |
 | fathom_knot, fathom_stone, fathom_wreck, fathom_wave | 20 frames + 28 fx | **done** | its own session |
 | fathom_snag | 20 frames | **done** | its own session |
 | fathom_line | 20 frames | **done** | its own session |
@@ -223,17 +223,17 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | soughmother, soughmother_lance, soughmother_debris, soughmother_wave | 122 frames + 16 fx | **done** | galewell |
 | falselight, falselight_barnacle, falselight_flare, falselight_wave, falselight_beam_flash | 144 frames + 19 fx | **done** | slackwater |
 | counterpoise, counterpoise_weight, counterpoise_plumb, counterpoise_wave | 151 frames + 16 fx | **done** | plumbless |
-| swathe | 32 frames | **done** | eaves |
+| swathe | 75 frames | **done** | eaves |
 | caretaker, caretaker_mothball, caretaker_dust, caretaker_wave, caretaker_cap, caretaker_cone, caretaker_sheet | 317 frames + 52 fx | **done** | eaves |
-| tangle, tangle_root | 39 frames + 7 fx | **done** | its own session |
-| heldbreath, heldbreath_gust | 45 frames + 4 fx | **done** | its own session |
-| sluicejaw, sluicejaw_jet | 49 frames + 4 fx | **done** | its own session |
-| figurehead, figurehead_splinter, figurehead_anchor | 45 frames + 6 fx | **done** | its own session |
-| linewalker, linewalker_bob | 49 frames + 3 fx | **done** | its own session |
-| tallboy, tallboy_sock, tallboy_wave, tallboy_heap | 49 frames + 13 fx | **done** | its own session |
-| wingchair, wingchair_wave | 49 frames + 4 fx | **done** | its own session |
-| housemartlet, housemartlet_loot, housemartlet_nest | 39 frames + 13 fx | **done** | its own session |
-| halfpast, halfpast_hand | 39 frames + 4 fx | **done** | its own session |
+| tangle, tangle_root | 96 frames + 7 fx | **done** | its own session |
+| heldbreath, heldbreath_gust | 95 frames + 4 fx | **done** | its own session |
+| sluicejaw, sluicejaw_jet | 110 frames + 4 fx | **done** | its own session |
+| figurehead, figurehead_splinter, figurehead_anchor | 106 frames + 6 fx | **done** | its own session |
+| linewalker, linewalker_bob | 113 frames + 3 fx | **done** | its own session |
+| tallboy, tallboy_sock, tallboy_wave, tallboy_heap | 114 frames + 13 fx | **done** | its own session |
+| wingchair, wingchair_wave | 113 frames + 4 fx | **done** | its own session |
+| housemartlet, housemartlet_loot, housemartlet_nest | 97 frames + 13 fx | **done** | its own session |
+| halfpast, halfpast_hand | 98 frames + 4 fx | **done** | its own session |
 | fathom_keeping | 21 frames | **done** | its own session |
 | colossus_afterlit, afterlit_lamp | 46 frames + 12 fx | **done** | its own session |
 | kilnwraith_afterlit, afterlit_bubble, afterlit_door | 65 frames + 16 fx | **done** | its own session |

@@ -63,7 +63,7 @@ class D(T.Q):
 
     def pixels_(self, dull=False):
         """A copy of the picture, with its lights out if `dull`."""
-        p = type(self)(self.w, self.h)
+        p = room(self.w, self.h, *self.at, type(self))
         p.rgba = self.rgba.copy()
         if dull:
             p.dull()
@@ -129,6 +129,13 @@ class D(T.Q):
         return m
 
 
+def room(w, h, ox=0, oy=0, painter=None):
+    """A canvas whose poses are written from (ox, oy) on, as `tide_foes.roomy`."""
+    p = (painter or D)(w, h)
+    p.at = (ox, oy)
+    return p
+
+
 def local(o, deg=0.0, sx=1.0, sy=1.0):
     """Points given around (0, 0), y down, as sheet points: scaled, turned clockwise, moved to `o`."""
     return lambda *pts: K.xform(pts, o, deg, sx, sy)
@@ -137,8 +144,10 @@ def local(o, deg=0.0, sx=1.0, sy=1.0):
 def fall_apart(src, seeds, floor, ground=True, tag="", motes=(), dull_from=1, steps=(0.38, 0.74, 1.0), extra=None):
     """The last frames of a death: breaking, falling, a settled heap with its light gone."""
     out = []
+    seeds = [(*src._o(d[:2]), *d[2:]) for d in seeds]
+    floor += src.at[1]
     for k, t in enumerate(steps):
-        p = type(src)(src.w, src.h)
+        p = room(src.w, src.h, *src.at, type(src))
         s = src.pixels_(dull=k >= dull_from)
         shatter(p, s, seeds, t, floor)
         if extra:

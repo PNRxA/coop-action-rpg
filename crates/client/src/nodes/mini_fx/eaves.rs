@@ -33,6 +33,9 @@ struct Hung {
 
 const FAR_UP: f32 = 620.0;
 
+/// Pictures of their deaths in which it still holds them.
+const HANGS: usize = 6;
+
 impl Hung {
     fn new(parent: &mut Gd<Node2D>, at: f32, colours: [u32; 2]) -> Self {
         let mut line = |rgb: u32, width: f32| {
@@ -62,8 +65,8 @@ fn way_up(b: &EnemyBrain, feet: V2, at: f32) -> Vector2 {
 }
 
 impl Extra for Hung {
-    fn update(&mut self, f: &Frame, _body: Option<&mut SheetSprite>) {
-        let show = f.b.alive();
+    fn update(&mut self, f: &Frame, body: Option<&mut SheetSprite>) {
+        let show = f.b.alive() || body.is_some_and(|b| b.anim() == "death" && b.drawn().0 < HANGS);
         let from = Vector2::new(0.0, -self.at);
         let ends = [from, from + way_up(f.b, f.feet, self.at) * FAR_UP];
         for l in [&mut self.dark, &mut self.light] {

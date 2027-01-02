@@ -1,0 +1,5 @@
+# Smoke stage "charts-left": the same chart once more, in the same place. We are told that we have had our share.
+wait 3.0
+key W
+wait 4.0
+quit

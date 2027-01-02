@@ -128,12 +128,12 @@ The glow overlay is exactly the three daylight tones (`eaves_foes_kit.GLOWING`).
 
 | Sheet | Cell | Feet | Rows |
 | --- | --- | --- | --- |
-| `dustkin` | 40x40 | (20, 39) | `idle` 4~ `walk` 6~ `windup` 3 `roll` 4~ `recover` 3 `hurt` 2 `death` 5 `idle_thick` 4~ `walk_thick` 6~ |
-| `douser` | 48x48 | (24, 47) | `idle` 4~ `walk` 6~ `windup` 3 `drop` 3 `stuck` 4~ `cap_windup` 3 `capping` 4~ `recover` 4~ `hurt` 2 `death` 5 |
-| `swathe` | 96x64 | (48, 63) | `hidden` 6~ `rise` 3 `walk` 6~ `windup` 3 `billow` 3 `flat` 4~ `hurt` 2 `death` 5 |
-| `castor` | 56x48 | (28, 47) | `idle` 4~ `walk` 6~ `windup` 3 `run` 4~ `bounce` 3 `tipped` 4~ `hurt` 2 `death` 5 |
-| `pincushion` | 56x48 | (27, 47) | `idle` 4~ `walk` 6~ `windup` 3 `jab` 3 `swell` 3 `pins` 3 `bare` 4~ `recover` 3 `hurt` 2 `death` 5 |
-| `quarterjack` | 80x72 | (36, 71) | `idle` 4~ `walk` 6~ `raise` 3 `strike` 4 `shove_windup` 3 `shove` 3 `recover` 4~ `hurt` 2 `death` 5 |
+| `dustkin` | 40x40 | (20, 39) | `idle` 8~ `idle_look` 8 `walk` 8~ `windup` 7 `roll` 4~ `recover` 6 `settle` 3 `notice` 4 `death` 10 `idle_thick` 8~ `walk_thick` 8~ `flinch` 3 |
+| `douser` | 48x48 | (24, 47) | `idle` 8~ `idle_look` 9 `turn` 4 `walk` 8~ `windup` 7 `drop` 3 `stuck` 8~ `stuck_hit` 2 `rise` 3 `cap_windup` 7 `capping` 8~ `recover` 8~ `notice` 4 `settle` 3 `flinch` 3 `death` 11 |
+| `swathe` | 96x64 | (48, 63) | `hidden` 10~ `hidden_look` 8 `rise` 5 `walk` 8~ `windup` 7 `billow` 3 `flat` 8~ `flat_hit` 2 `settle` 3 `flinch` 3 `death` 11 `lift` 3 `turn` 4 |
+| `castor` | 56x48 | (28, 47) | `idle` 8~ `idle_look` 9 `turn` 4 `walk` 8~ `windup` 7 `run` 4~ `bounce` 5 `tipped` 8~ `tipped_hit` 2 `shake` 5 `notice` 4 `settle` 3 `flinch` 3 `death` 9 |
+| `pincushion` | 56x48 | (27, 47) | `idle` 8~ `idle_look` 9 `turn` 4 `walk` 8~ `windup` 7 `jab` 5 `swell` 7 `pins` 5 `bare` 8~ `bare_hit` 2 `recover` 5 `notice` 4 `settle` 3 `flinch` 3 `death` 11 |
+| `quarterjack` | 80x72 | (36, 71) | `idle` 8~ `idle_look` 9 `turn` 4 `walk` 8~ `raise` 7 `strike` 6 `shove_windup` 7 `shove` 5 `recover` 8~ `recover_hit` 2 `rise` 3 `notice` 4 `settle` 3 `flinch` 3 `death` 12 |
 | `caretaker` | 192x176 | (96, 175) | packed in 8 columns (`col`). Per phase (none, `_2`, `_3`): `idle` 4~ `walk` 6~ `sweep_windup` 3 `sweep` 4 `beat_windup` 3 `beat` 3 `cap_windup` 3 `cap` 3 `cover_windup` 3 `cover` 3 `tangled` 4~ `hurt` 2. Phases 2 and 3: `shake_windup` 3 `shake` 3 `turnout_windup` 3 `turnout` 3. Phase 3: `clean_windup_3` 3 `clean_3` 4~. Once: `rest` 4~ `roar` 4 `unveil` 4 `death` 8 |
 
 - **Dustkin**: `idle` / `walk` are the loose look (pale, asleep), `idle_thick` / `walk_thick` the same in a light (dark, eyes). `windup` gathers, `recover` shakes it loose again.
@@ -144,6 +144,10 @@ The glow overlay is exactly the three daylight tones (`eaves_foes_kit.GLOWING`).
 - **Caretaker**: whole; `_2` the sheet torn and off one shoulder; `_3` a bare frame. Broom down on the boards from frame 1 of `sweep` and `beat`, cone on the lamp from frame 1 of `cap`; in `cover_windup`'s
   held frame its hands are at (32, 23) and (164, 21), where the great sheet is held; `cover` lets go in frame 0. `clean` is about 60 px high. `unveil` starts in the look of phase 2 and ends in that of phase 3.
   In `death` it folds itself up and puts the night-light down: the light still burns at the end, lying low at (136, 163).
+- What the six do between the blows (`idle_look`, `turn`, `notice`, `settle`, `flinch`, struck while open `<row>_hit`) is the same as everywhere
+  ([ASSETS.md](ASSETS.md), "Life between the blows"). A Dustkin has no `turn`: it is round. The Swathe gets up from its opening by `lift`, because `rise` is its coming out of hiding.
+  Their ends: the Dustkin sneezes and is a little fluff with a button on it; the Douser's cone comes down over it and rocks itself still; the Swathe's sheet stands a moment with nobody
+  under it; the Castor loses a wheel and does the splits; the Pincushion's pins leave it one by one; the Quarterjack runs down and its key falls out.
 - `meta.points` of the Caretaker (sheet pixels in the row's last frame, the one a wind-up holds): `light_tangled`, `light_tangled_2` and `light_<row>_3` for every row of phase 3, the night-light (its weak spot; in the other
   rows of phases 1 and 2 it can't be seen); `cone_cap*`, `cone_cap_windup*`, the middle of the cone's rim.
 
@@ -209,7 +213,7 @@ Sides: `spring_cleaning` (Nan, combat with swathes), `odd_buttons` (Whisk, Scrou
 | Relics (item = 700 + num) | 60 Wake Taper (more damage while standing in a light; how long a lamp burns is the zone's, the same for all), 61 Dust Cloth (foes' statuses wear off in half the time), 62 Pin Cushion (thorns), 63 Bellman's Beat (more damage on the quarterjacks' beat), 64 Landing Light (aura of Defence, better revives), 65 Night-Light (boss: shells, mending, damage in a light); mini-bosses' 66 and up, their gear 1617 and up |
 | Companions | 24 `tuffet` Tuffet (a footstool that follows; Whisk's `odd_buttons`), 25 `nightlight` Glim (a night-light on two feet; boss) |
 | Looks | set `housekeeper`: headgear 58, top 57, bottom 36, cape 41, hip 21; set `caretaker` (boss): headgear 59, top 58, cape 42, face_acc 21 (`redraw/doll_eaves.py`; Daybright's armour shows the housekeeper's: 58, 57, 36, 41) |
-| Story dye | `first_morning` First Morning, rgb 226 208 238, from `still_in_use`: hyacinth with the morning on it (a dye is one colour, and plain butter would be Tallowlight again) |
+| Story dye | `first_morning` First Morning, rgb 255 206 150, from `still_in_use`: the warm light of the stripe, not the butter of Tallowlight |
 | Icons | materials `mat_dust_skein mat_dousers_cone mat_linen_hem mat_castor_wheel mat_bent_pins mat_jacks_hammer mat_tallboy_handle mat_caretakers_key ore_heartwood herb_beeswort mat_bone_button fish_rafter_bream fish_dustfin bar_heartwood`; `meal_bream_paper meal_dustfin_toast feast_long_breakfast tonic_beeswax bomb_pin`; `gear_daybright_{shortblade,longblade,maul,pike,dagger,hatchet,staff,scythe,bow,arbalest,sling,wisplamp,spindle,censer,hood,coat,leggings,cloak}` (all by name: the bows and focuses too need an `icon`, there is no `weapon_95`); `relic_{wake_taper,dust_cloth,pin_cushion,bellmans_beat,landing_light,night_light,frayed_tassel,borrowed_teaspoon}`; `gear_mini_{wingchair,tallboy,halfpast}` |
 | Furnishings | 98 `sheeted_chair`, 99 `landing_light`; the boss's trophy 6, compendium trophy 36 |
 | Titles | `nightlight` Nightlight (story), `kept_in_use` Still In Use (`the_lumber_room`), `back_up_again` (deed) |
@@ -220,3 +224,37 @@ Sides: `spring_cleaning` (Nan, combat with swathes), `odd_buttons` (Whisk, Scrou
 | Music | `exploration_eaves`, `boss_caretaker` |
 
 Skills and Combat stop at 50 as before. Zones run to 74, drops to item level 76; Daybright is worn at Combat 50 and made at item level 66.
+
+## Limits of tests that moved with it
+
+- Forged gear above level 66: hits to live x2.65 instead of 2.6; a tier more than twenty levels outgrown: kills x1.1 instead of 1.2.
+- The deeds' coins 9,000 instead of 8,200 (seven acts instead of six); the main chain up to 50 instead of 40 (it is 44).
+- A tonic may cost a quarter of a kill above level 66 instead of 0.3: its price stops at the skill cap, what foes carry doesn't.
+
+## Looked at on foot
+
+Real keys, steered by what the log and pictures said, damage on, in a window at the real clock. The character was the finished one of
+`tests/fixtures/characters/v0.4.1-finished.json` (everything Epic and +10; for the last four zones its skills were at 20): right for ways and signs, too
+strong to judge a fight. Most sections were entered by `goto`, the Clock Case and the Covered Rooms in two parts each.
+
+| | Seen |
+| --- | --- |
+| The far door | Open for whoever has beaten the Counterpoise before, as every door behind a boss: one runs past it in 7 s. In a party each sees it as their own story has it |
+| The Long Rope | Sign, light and tip come at the right moment for each of the three kinds. A fall: 4 s and the wait for the light (at the shaft), 5 to 10 s (at the lamps) |
+| The Landing | 7 s from the door to Nan. No fights, nothing to miss |
+| The Covered Rooms | About 2.5 minutes. The first lamp burns 13 s, which is enough at a run. A fall costs a few seconds |
+| The Rafter Walk | The walking light: 12 s over, up to 19 s of waiting for it. Each lamp span takes 2 of its 8 s. A fall into the net 12 s, to the very bottom 18 s and its foes |
+| The Lumber Room | Up by the light in 50 s with two falls, out at the top without trouble. The Tallboy wasn't fought |
+| The Clock Case | 1.5 minutes of climbing, 1.5 of fighting. The light that goes to and fro is the hardest piece of the region: a slip there costs 14 tiles and the wait for it |
+| Half-Past | Five blows on the turn, 42 s: it stands. (Before, hardly one in two minutes counted: [`testing::TODAY`](../crates/sim/src/testing.rs)) |
+| The Caretaker | Red teeth on the floor everywhere but in a light, arrows over the cold lamps, the sheet arches over whoever is in one. Numbers: [GAMEPLAY.md](GAMEPLAY.md#the-caretaker) |
+| Borrowed Light | Two games, each its part, all four locks in 1:47 with the foes taken away; the first lock also with them |
+
+What came of it is a rule each in [LEVELS.md](LEVELS.md), "Designing with daylight": nobody lives at an edge that timed light leads to, and no castor on the shore it ends at.
+
+**Over a bad connection** (`scripts/feel.sh dust --net="150 30 3"`; 80, 150 and 250 ms each way with jitter and loss, four clients, a minute each): nobody fell
+through a ledge they saw, in 24 falls that came as the light went. What bears a player and what they see is one number on their own screen. Two
+screens turn a lamp's light on and off as far apart as the way is long (0.12, 0.20, 0.31 s at the 95th percentile), so a friend may be
+shown on a ledge that is gone here, for up to about half a second (80 ms) to a second (250 ms).
+
+Nobody has listened to the music and the sounds; they are measured.

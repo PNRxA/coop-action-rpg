@@ -158,6 +158,11 @@ the details stands what the next step brings if there is something to see (`Entr
 there is to do (track, or no longer), without a button in between. The tracked deed is one dim line at the end of the quest
 tracker (`QuestHud::set_deed`): it stays when the list folds and never unfolds it.
 
+**Treasure charts** (`nodes/chart_hud.rs`, `nodes/game/charts_page.rs`, [CHARTS.md](CHARTS.md)): the chart in hand hangs where the quest tracker
+does, which makes way for it; its words run wider until they fit over the feed, and with large text a long riddle
+is only read on the page. The page is a station screen from the character menu's footer, there once one has a scrap. UI tour: `hud_chart`,
+`station_chart_riddled`, `station_chart_crooked`, `station_charts_buried`.
+
 **Photo mode** (`nodes/game/photo_page.rs`, [WEATHER_AND_PHOTOS.md](WEATHER_AND_PHOTOS.md#photo-mode)): a list at the right edge with a cursor of its own (nothing on it
 takes the engine's focus, so the camera's keys can't move it; `speech::choice` reads it), as high as the view lets it be at the UI scale and scrolling
 beyond that, and a strip with the keys in the room beside it. Rows that would do nothing are left out. All other layers of the interface are hidden while it is
@@ -213,8 +218,9 @@ stays, the fade, waiting and stepping aside, its place and size, the keys of the
 - `skill_point` waits until the first two quests, which lead to the Skills page themselves, are done,
   and never comes to somebody who has spent a point; `world_event` waits with the news of events
   ([COOP.md](COOP.md#world-events));
-- quest banners queue ("Quest complete", then "New quest"), stand still behind a dialogue, and go under
-  a zone's name or a level-up;
+- the big banners in the middle take turns, whoever they are from: bosses, victories, named gear and a darker world, the name of
+  the area, and quests ("Quest complete", then "New quest"). One with another waiting goes after 2.2 s. A quest's waits behind a
+  dialogue or a menu and lets others pass, and goes under a level-up (`logic/banners.rs`; draw a new one with `nodes::banners`);
 - what one line says no other repeats (a reward in the "Quest complete" line is not "received" again).
 
 `scripts/first_hour_report.py LOG` lists what a run said minute by minute (`--notice-log`), and the

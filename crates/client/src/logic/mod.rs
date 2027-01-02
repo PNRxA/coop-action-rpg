@@ -19,6 +19,7 @@ pub mod balance;
 pub mod balance_model;
 #[cfg(test)]
 mod balance_sim;
+pub mod banners;
 #[cfg(test)]
 mod barriers;
 pub mod bestiary;
@@ -27,6 +28,7 @@ pub mod bounties;
 pub mod captions;
 pub mod challenges;
 pub mod character;
+pub mod charts;
 pub mod companion;
 pub mod compendium;
 pub mod compose;
@@ -91,6 +93,7 @@ pub mod perf;
 pub mod photo;
 pub mod pickups;
 pub mod pilot;
+pub mod pins;
 pub mod plausible;
 pub mod prefs;
 pub mod prof;

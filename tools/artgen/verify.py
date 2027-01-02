@@ -11,6 +11,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.join(HERE, "..", "..", "godot", "assets")
+import glow  # noqa: E402
 import rig  # noqa: E402
 import parts as P  # noqa: E402
 
@@ -26,8 +27,8 @@ def jload(p):
     return json.load(open(os.path.join(ROOT, p)))
 
 
-def check_cells(path, cell, used, allow_alpha=False, edge_ok=(), cols=None, rows=None, allow_empty=False):
-    a = load(path)
+def check_cells(path, cell, used, allow_alpha=False, edge_ok=(), cols=None, rows=None, allow_empty=False, image=None):
+    a = load(path) if image is None else image
     cw, ch = cell
     al = a[..., 3]
     if a.shape[0] % ch or a.shape[1] % cw:
@@ -216,11 +217,16 @@ for k, v in en.items():
             edge = ("bottom",) if fv["anchor"][1] == fv["cell"][1] - 1 else ()
         if fk == "caretaker_sheet":               # cloth in pieces that continue each other
             edge = ("top", "bottom", "left", "right")
+        whole = None
+        if fk.endswith("_glow"):
+            whole = glow.put_back(load(f"enemies/{fk}.png"), fv)
+            if len(fv["cut"].split(";")) != glow.frames(fv):
+                errs.append(f"enemies/{fk}: `cut` has not a piece for every frame")
         # Generated emissive overlays may have frames with nothing hot in them (e.g. dying).
         fpacked = any("col" in a for a in fv["animations"].values())
         check_cells(f"enemies/{fk}.png", fv["cell"],
                     used_from(fv["animations"], fv["columns"] if fpacked else None), allow_alpha=True,
-                    edge_ok=edge, allow_empty=fk.endswith("_glow") and fk != "driplurk_glow")
+                    edge_ok=edge, allow_empty=fk.endswith("_glow") and fk != "driplurk_glow", image=whole)
 info.append(f"enemies: {len(en)}")
 
 # --- vfx ---------------------------------------------------------------------

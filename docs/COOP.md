@@ -185,6 +185,10 @@ your save (`custody.owed`); it goes into the bag now.
   session, resolved when they return); there is deliberately no time-out, since giving up
   unilaterally could duplicate.
 
+## Treasure charts
+
+A chart one unfolds is seen by everybody in the world, and everybody at the dig has a whole share of their own: [CHARTS.md](CHARTS.md#together).
+
 ## Friendly duels (protocol v30)
 
 Up next to a player, *Friendly duel...*: a ring, a countdown, up to three rounds with a light of its own instead of health. It costs
