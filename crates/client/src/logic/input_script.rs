@@ -16,8 +16,8 @@
 //! axisto 4 1.0          # push an axis and leave it there (a trigger held; 0 lets go)
 //! type Hello there      # text: one key event per character (for LineEdits)
 //! shot title            # save <shots dir>/<nn>_title.png
-//! state before          # log (as "before") where the player is, their swings so far and
-//!                         # which screen and developer tool are open
+//! state before          # log (as "before") where the player is, their swings so far,
+//!                         # which screen and developer tool are open, HP and the foes in view
 //! words                 # log every text on screen (labels, buttons), top to bottom
 //! focus                 # log the control that has keyboard focus
 //! log any text          # print "[input] any text"

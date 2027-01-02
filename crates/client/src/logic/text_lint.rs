@@ -64,6 +64,81 @@ mod tests {
         assert!(bad.is_empty(), "{bad:#?}");
     }
 
+    /// Nobody who travels to a waypoint or gets up at a shrine is noticed at once: no foe that is awake
+    /// does from where it stands. (A boss is behind its gate.)
+    #[test]
+    fn no_foe_waits_at_a_rest_place() {
+        use crate::logic::zone::ObjKind;
+        let mut bad = Vec::new();
+        for z in crate::logic::barriers::world().zones.values() {
+            for o in &z.objects {
+                if !matches!(o.kind, ObjKind::Waypoint | ObjKind::Shrine) {
+                    continue;
+                }
+                for (k, at) in z.enemy_spawns() {
+                    let def = crate::logic::enemy_ai::catalog().by_name(&k).unwrap();
+                    let d = at - o.feet();
+                    if !def.is_boss() && d.x.abs() < def.aggro && d.y.abs() < 48.0 {
+                        bad.push(format!("{} at {:?}: {k} {d:?} {}", z.id, o.cell, def.aggro));
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
+    }
+
+    /// Where the way goes from one moving platform to the next, the two come near each other often and for
+    /// long enough: in the Glimmerdeep Hall a full jump just reached at a moment that came once a minute.
+    #[test]
+    fn moving_platforms_meet() {
+        use crate::logic::zone::{ObjKind, TILE};
+        use coop_sim::math::V2;
+        const STEP: f64 = 0.05;
+        // A full jump rises 51 px and is there after 0.3 s: 50 px at a run, and the feet on the edges.
+        let near = |a: V2, b: V2| (a.x - b.x).abs() - 46.0 <= 54.0 && a.y - b.y <= 48.0;
+        let (mut pairs, mut bad) = (0, Vec::new());
+        for z in crate::logic::barriers::world().zones.values() {
+            let moving: Vec<(V2, V2, f64)> = (z.objects.iter())
+                .filter_map(|o| match o.kind {
+                    ObjKind::Platform { dx, dy, speed } => {
+                        let d = V2::new(dx * TILE, dy * TILE);
+                        Some((o.feet(), d, f64::from(2.0 * d.length() / speed)))
+                    }
+                    _ => None,
+                })
+                .collect();
+            let path = |p: &(V2, V2, f64)| {
+                let (at, by) = (p.0, p.1);
+                (0..=20).map(move |i| at + by * (i as f32 / 20.0))
+            };
+            for (i, a) in moving.iter().enumerate() {
+                for (j, b) in moving.iter().enumerate() {
+                    if i == j || !path(a).any(|p| path(b).any(|q| near(p, q))) {
+                        continue;
+                    }
+                    pairs += 1;
+                    let at =
+                        |p: &(V2, V2, f64), t| coop_sim::terrain::platform_at(p.0, p.1, p.2, t);
+                    let (mut since, mut open, mut worst) = (0.0_f64, 0.0_f64, 0.0_f64);
+                    for n in 0..6000 {
+                        let t = f64::from(n) * STEP;
+                        open = if near(at(a, t), at(b, t)) {
+                            open + STEP
+                        } else {
+                            0.0
+                        };
+                        since = if open >= 0.5 { 0.0 } else { since + STEP };
+                        worst = worst.max(since);
+                    }
+                    if worst >= 10.0 {
+                        bad.push(format!("{}: {:?} to {:?}: {worst:.0} s", z.id, a.0, b.0));
+                    }
+                }
+            }
+        }
+        assert!(pairs > 0 && bad.is_empty(), "{pairs}: {bad:#?}");
+    }
+
     /// An updraft ends where the rock begins: it would come out of the floor above.
     #[test]
     fn no_updraft_blows_through_rock() {

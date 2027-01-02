@@ -24,6 +24,8 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **Advice in time**: the signs about Cairnwardens and Hushpipers stand before the first of them now, not behind.
 - **The Sighing Stair's updraft** ends at the rock above it; it blew through and lifted you on the floor over it.
 - **No blow out of nowhere**: when a boss or a foe beyond the edge of the screen strikes or shoots at you, a sign at the edge shows from where.
+- **The ferry and the lift over the Glimmerdeep's shard pit meet** once every round now: before, the jump from one to the other worked only for a blink about once a minute. Whoever falls in near the far side can climb out there.
+- **Resting in peace**: a charging elite noticed you the moment you travelled to the Geode Hollow, and a shellgrub at the Hollow Drop's shrine. Both keep their distance.
 - **Landing in peace**: in the Hollow Drop, the Prism Chimney and the Sighing Stair nobody waits under the hole you come in by any more.
 - **The glintwing you beat on the way to Edda counts** when she asks for it, and the Breathing Hall asks for the one piper it has.
 - **Signs, steps and people that sent you the wrong way**: how to get down the hole in Lanternrest, where Mott waits after the story's third act, where Nell's wrench lies, which street Farthing is stuck over. A camp-fire no longer asks you to experiment where you can't.
