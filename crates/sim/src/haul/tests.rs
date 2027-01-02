@@ -1,5 +1,5 @@
 use super::chores::{Chore, chore};
-use super::road::{Kind, What, WorkKind};
+use super::road::{CAGE, Kind, What, WorkKind};
 use super::run::{Act, Did, LYING, Now, One, Run, Stage};
 use super::*;
 use crate::zone::{Cell, TILE};
@@ -282,4 +282,44 @@ fn a_bad_state_from_the_wire_is_tamed() {
     let run = Run::from(s, &road, 1);
     assert_eq!(run.s.spots.len(), road.spots.len());
     assert!(is_lit(&run.s, &road, road.zone.spawn));
+}
+
+/// Whoever is set down at the cart stands at her height, on something: on the road, in the cage, and where the one goes over into the other.
+#[test]
+fn one_is_set_down_at_her_side_all_along_the_road() {
+    for seed in 0..40 {
+        let r = Road::build(&id(seed * 7919));
+        let hoist = r.stops.iter().position(|s| s.what == What::Hoist).unwrap();
+        let mut s = Run::new(&r, 1).s.clone();
+        let end = r.stops.last().unwrap().x;
+        let mut spots: Vec<(f32, f32, usize)> = Vec::new();
+        let mut x = r.from;
+        while x < end {
+            let stop = r.stops.iter().position(|s| s.x > x).unwrap();
+            let up = if stop > hoist { r.rise } else { 0.0 };
+            spots.push((x, up, stop));
+            x += 5.0;
+        }
+        spots.extend((0..=r.rise as i32).map(|up| (r.stops[hoist].x, up as f32, hoist)));
+        for (x, lift, stop) in spots {
+            (s.x, s.lift, s.stop) = (x, lift, stop as u8);
+            let (cart, at) = (r.cart(x, lift, s.stop), r.beside(&s));
+            let d = at - cart;
+            assert!(
+                d.x.abs() < 45.0 && d.y.abs() < 24.0,
+                "{seed}: {x} up {lift}: {cart:?} {at:?}"
+            );
+            let deck = r.cage(&s).filter(|c| (c.y - cart.y).abs() < 1.0);
+            let on_deck = deck.is_some_and(|c| (c.x - at.x).abs() < CAGE - 4.0);
+            let under = (0..3).any(|i| {
+                let (cx, cy) = ((at.x / TILE) as i32, (at.y / TILE) as i32 + i);
+                r.zone.cell(cx, cy) != Cell::Air
+            });
+            let hole = r.is_open(cart.x);
+            assert!(
+                on_deck || under || hole,
+                "{seed}: {x} up {lift}: nothing under {at:?}"
+            );
+        }
+    }
 }

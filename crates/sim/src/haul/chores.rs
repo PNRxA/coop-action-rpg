@@ -121,6 +121,7 @@ pub fn chore(s: &HaulSnap, road: &Road, me: PlayerId, feet: V2, i: usize, n: usi
         .filter(|l| l.by.is_some() && l.kind == Load::Can as u8);
     let due = s.oil + 30.0 * brought.count() as f32;
     let high = hoist && s.lift > 8.0;
+    let brings = due > s.oil || nearest(s, road, Load::Can, feet, 0).is_some();
     if (due < low || pours && i == 0 && due < 90.0)
         && !high
         && let Some(c) = nearest(s, road, Load::Can, feet, 0)
@@ -163,6 +164,13 @@ pub fn chore(s: &HaulSnap, road: &Road, me: PlayerId, feet: V2, i: usize, n: usi
                 {
                     return c;
                 }
+            }
+            // (First her lamp: nobody has a hand free for it on the way.)
+            What::Hoist if hoist && !high && s.oil < 75.0 && brings => {
+                return Chore {
+                    at: cart,
+                    act: None,
+                };
             }
             What::Hoist if hoist => {
                 let works: Vec<usize> = road.works_of(st.piece).collect();

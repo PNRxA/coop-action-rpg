@@ -655,6 +655,24 @@ impl Road {
         V2::new(x, self.height(x))
     }
 
+    /// Where one stands beside the cart: who comes to her under way, gets up again, or went up the chain.
+    pub fn beside(&self, s: &HaulSnap) -> V2 {
+        let cart = self.cart(s.x, s.lift, s.stop);
+        // (In the cage, and on the ledge between it and the road up there, the ground is far below her.)
+        if (self.floor_at(cart.x) - cart.y).abs() > 20.0 {
+            let deck = self.cage(s).map_or(cart.x, |c| c.x - CAGE + 16.0);
+            return V2::new((cart.x - 20.0).max(deck), cart.y - 2.0);
+        }
+        // (Not into a hole behind her.)
+        let back = cart.x - 30.0;
+        let at = if (self.floor_at(back) - cart.y).abs() < 20.0 && !self.is_open(back) {
+            back
+        } else {
+            cart.x
+        };
+        V2::new(at, self.floor_at(at) - 1.0)
+    }
+
     /// The middle of the cage's floor, from the moment the road has it.
     pub fn cage(&self, s: &HaulSnap) -> Option<V2> {
         let (i, h) = self.hoist()?;

@@ -777,23 +777,10 @@ impl Game {
 
     /// Where one stands at the cart.
     fn haul_beside(s: &Session) -> V2 {
-        let (Some(r), Some(cart)) = (&s.haul.road, s.haul.cart()) else {
-            return s.zone.zone().spawn;
-        };
-        if let Some(c) = r.cage(&s.haul.s)
-            && (c.x - cart.x).abs() < 40.0
-            && s.haul.s.lift > 0.0
-        {
-            return V2::new(c.x - 20.0, c.y - 2.0);
+        match &s.haul.road {
+            Some(r) => r.beside(&s.haul.s),
+            None => s.zone.zone().spawn,
         }
-        // (Not into a hole behind her: the road's own height counts.)
-        let back = cart.x - 30.0;
-        let at = if (r.zone_floor(back) - cart.y).abs() < 20.0 && !r.is_open(back) {
-            back
-        } else {
-            cart.x
-        };
-        V2::new(at, r.zone_floor(at) - 1.0)
     }
 
     /// Whoever comes to a journey that is under way stands at the cart.
