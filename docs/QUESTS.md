@@ -249,7 +249,7 @@ Jory sells),
  "sprite": "tamsin", "portrait": "tamsin", "stall": "tamsin_stall",
  "voice": "high", "color": [130, 210, 255],
  "appear": {"whisper_nook": {"not": {"flag": "tamsin_rescued"}}, "hub": {"flag": "tamsin_rescued"}},
- "barks": ["North is wherever I say it is."],
+ "barks": ["North is wherever I say it is.", {"say": "So that is where the road went.", "when": {"done": "blank_spaces"}}],
  "dialogue": [
    {"when": {"all": [{"step": ["lost_lines", 0]}, {"ready": "lost_lines"}]}, "start": "tamsin_found"},
    {"start": "tamsin_greet"}]}
@@ -260,7 +260,7 @@ blip (`low`, `mid`, `high`, `chirp`); `station` (`shop` / `forge` / `stash` / `b
 NPC the keeper of that hub station (their sprite isn't itself interactive: they must stand in the
 station's reach, `station_reach` in `nodes/props.rs`). An NPC stands where
 a zone places it (`legend N npc tamsin`, see [LEVELS.md](LEVELS.md)); `appear` lists, per zone,
-when it is there (zones not listed: always). `offers` is a condition: while it holds the NPC shows the
+when it is there (zones not listed: always); `barks` are said in passing, at random: plain text, or `{"say", "when"}` for a part of the story (at most three lines of 28 letters). `offers` is a condition: while it holds the NPC shows the
 `!` of a side quest, for something else they have (Wick's rack).
 
 ### dialogue.json

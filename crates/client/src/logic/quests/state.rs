@@ -10,7 +10,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use super::data::{
-    Action, Cond, DiscoverWhat, Effect, ObjKind, Objective, QuestCatalog, QuestDef, QuestKind,
+    Action, Cond, DiscoverWhat, Effect, NpcDef, ObjKind, Objective, QuestCatalog, QuestDef,
+    QuestKind,
 };
 
 /// Progress of one active quest.
@@ -776,6 +777,20 @@ impl QuestSave {
             }
         }
         out
+    }
+
+    /// What `npc` may say in passing now: what belongs to this part of the story, and what always fits.
+    pub fn barks<'a>(
+        &self,
+        cat: &QuestCatalog,
+        npc: &'a NpcDef,
+        w: &dyn QuestWorld,
+    ) -> Vec<&'a str> {
+        npc.barks
+            .iter()
+            .filter(|b| b.when.as_ref().is_none_or(|c| self.check(cat, c, w)))
+            .map(|b| b.say.as_str())
+            .collect()
     }
 
     /// Side quests an NPC could give right now (not started, `available` holds).

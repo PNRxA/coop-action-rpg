@@ -266,7 +266,7 @@ mod tests {
             out.push((format!("npc {id} name"), n.name.clone()));
             out.push((format!("npc {id} role"), n.role.clone()));
             for b in &n.barks {
-                out.push((format!("npc {id} bark"), b.clone()));
+                out.push((format!("npc {id} bark"), b.say.clone()));
             }
         }
         for d in crate::logic::items::ITEM_DB {

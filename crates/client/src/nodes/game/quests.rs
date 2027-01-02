@@ -45,6 +45,8 @@ const TALK_REACH: f32 = 22.0;
 const CHECK_EVERY: f32 = 0.25;
 /// Where the first light over hangs, seen from the foot of the shrine.
 const FIRST_LIGHT: V2 = V2::new(0.0, -68.0);
+/// Who stands at the merchant's stall.
+const MERCHANT: &str = "pell";
 const BARK_RANGE: f32 = 72.0;
 const BARK_SECS: f32 = 3.0;
 const BARK_COOLDOWN: f32 = 25.0;
@@ -249,7 +251,11 @@ impl QuestSession {
     /// UI tour: the NPC nearest to `x` says the longest bark of the game, for as long as a step.
     pub(super) fn tour_bark(&mut self, x: f32, zone_w: f32) {
         let marks: Vec<Rect2> = self.npcs.iter().filter_map(NpcView::mark_rect).collect();
-        let text = quests().npcs.values().flat_map(|n| &n.barks);
+        let text = quests()
+            .npcs
+            .values()
+            .flat_map(|n| &n.barks)
+            .map(|b| &b.say);
         let near = self.npcs.iter_mut().filter(|n| n.visible);
         if let Some(text) = text.max_by_key(|b| b.len())
             && let Some(n) = near.min_by(|a, b| (a.pos.x - x).abs().total_cmp(&(b.pos.x - x).abs()))
@@ -294,7 +300,8 @@ impl QuestSession {
 
     /// Where NPCs stand (each carries a small warm light, see `travel.rs` `tick_lighting`).
     pub fn light_spots(&self) -> impl Iterator<Item = V2> + '_ {
-        self.npcs.iter().filter(|n| n.visible).map(|n| n.pos)
+        let lit = |n: &&NpcView| n.visible && n.sprite.is_some();
+        self.npcs.iter().filter(lit).map(|n| n.pos)
     }
 
     pub fn dialogue_typing(&self) -> bool {
@@ -595,7 +602,12 @@ impl Game {
         let cat = quests();
         let zone = s.zone.zone().clone();
         for o in &zone.objects {
-            let ObjKind::Npc(id) = &o.kind else { continue };
+            let id = match &o.kind {
+                ObjKind::Npc(id) => id,
+                // (Drawn by their stall, as every keeper talked to through their station.)
+                ObjKind::Merchant => MERCHANT,
+                _ => continue,
+            };
             let Some(def) = cat.npc(id) else {
                 godot_warn!("[quest] {}: unknown npc `{id}`", zone.id);
                 continue;
@@ -613,7 +625,7 @@ impl Game {
                 // Like players: the hit-flash shader lifts them out of the biome's darkness.
                 sp.sprite.set_material(&crate::nodes::fx::person_material());
                 node.add_child(&sp.sprite);
-            } else {
+            } else if !def.sprite.is_empty() {
                 godot_warn!("[quest] npc sheet `{}` missing", def.sprite);
             }
             let mut mark = SheetSprite::new(NPCS_MANIFEST, "marks", "available");
@@ -642,7 +654,7 @@ impl Game {
                 });
             root.add_child(&node);
             s.quests.npcs.push(NpcView {
-                id: id.clone(),
+                id: id.to_owned(),
                 node,
                 sprite,
                 mark,
@@ -1081,11 +1093,14 @@ impl Game {
             n.bark_cd -= dt;
             if n.bark_cd <= 0.0 && dx < BARK_RANGE && dy < 40.0 && in_talk.is_none() && !barking {
                 n.bark_cd = BARK_COOLDOWN;
-                if let Some(def) = cat.npc(&n.id)
-                    && !def.barks.is_empty()
-                {
-                    let k = (s.time * 7.0) as usize % def.barks.len();
-                    n.say(&def.barks[k], &marks, zone_w);
+                let now = cat.npc(&n.id).map(|d| {
+                    let (q, w) = (&self.character.quests, CharWorld(&self.character));
+                    q.barks(cat, d, &w)
+                });
+                if let Some(lines) = now.filter(|l| !l.is_empty()) {
+                    let k = (s.time * 7.0) as usize % lines.len();
+                    godot_print!("[quest] {} in passing: {}", n.id, lines[k]);
+                    n.say(lines[k], &marks, zone_w);
                     barking = true;
                 }
             }
