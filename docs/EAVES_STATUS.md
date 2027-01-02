@@ -1,8 +1,8 @@
 # The Eaves: where it stands
 
-Work on act 7 ([EAVES.md](EAVES.md)) goes on, one session, in the order below. Delete this file when the region is done.
+Act 7 ([EAVES.md](EAVES.md)) is built and ready to be looked at. Delete this file when it lands.
 
-1. **Merged with main (0.5.2)**: done. All client unit tests pass but what is named under *Open*.
+1. **Merged with main (0.5.2)**: done. All unit tests and clippy pass. Protocol 33 (why: `crates/protocol/src/lib.rs`).
 2. **Foes placed, room gates, the story from end to end**: placed in all zones; the Clock Case's two halls are shut by room gates.
 3. **The Caretaker**: 317 frames instead of 164, every move with its in-betweens (cloth, twigs and keys come later than the body), looked at in the game in all phases. Measured
    ([GAMEPLAY.md](GAMEPLAY.md#the-caretaker)): alone 5:08 to 5:15 in one to three tries; 3:12 with three and 2:39 with eight, a little less health than now.
@@ -14,6 +14,9 @@ Last: a review of the whole diff by somebody with fresh eyes.
 
 ## Open
 
+- The whole of `scripts/smoke.sh` and `critical-path` with the new zones haven't been run; nobody but its makers has read the diff.
+- The Trial was tried alone only; the Caretaker with parties in one run each, before its health went from 3,000 to 3,200.
+- Old Bellpull, the Tallboy, Half-Past, the Good Chair and the rare foes fight in tests and smoke stages; of the mini-bosses nobody has watched a fight.
 - Nobody has listened to the music and the sounds; they are measured. 4,558 ElevenLabs credits used for the region in all (3,273 of the 6,000 allowed since).
 - No new named gear (each piece needs a look of its own).
 
