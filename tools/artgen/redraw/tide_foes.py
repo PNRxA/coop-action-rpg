@@ -1369,6 +1369,7 @@ def brinechoir_frames():
 
 FW, FH = 192, 160
 FG = 159.2                       # sole height
+OX = OY = 0                      # where the old cell lies in a larger one (redraw/afterlit_falselight.py)
 LEG_R = COAT_R
 
 
@@ -1640,7 +1641,7 @@ def falselight(phase=1, pose="idle", f=0, ph=None, crouch=0.0, dx=0.0, rear=0.0,
     p3 = phase >= 3
     lit = ((0.45, 0.75, 1.0)[phase - 1]) if lit is None else lit
     lean = ((-7, -13, -46)[phase - 1]) if lean is None else lean
-    bx, by = 98.0 + dx, (112.0 if not p3 else 108.0) + crouch + rest * 28
+    bx, by = 98.0 + dx + OX, (112.0 if not p3 else 108.0) + crouch + rest * 28 + OY
     a = math.radians(-rear)
     at = lambda u, v: (bx + u * K.cos(a) - v * K.sin(a), by + u * K.sin(a) + v * K.cos(a))  # noqa: E731
     if column > 0:                       # the light let go: a column standing out of the stump

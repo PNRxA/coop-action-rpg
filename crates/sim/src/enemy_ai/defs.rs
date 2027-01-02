@@ -7,8 +7,11 @@
 use std::sync::OnceLock;
 
 use serde::Deserialize;
+use serde_json::Value;
 
 use super::super::math::V2;
+use super::AttackId;
+use super::afterlit::Fire;
 
 /// The data file as it was at build time (fallback + tests).
 pub const EMBEDDED: &str = include_str!("../../../../godot/data/enemies.json");
@@ -71,6 +74,18 @@ pub enum Archetype {
     Crusher,
     /// Ties a line to an ally that softens every hit on it, until it is hit itself.
     Splicer,
+    /// Loose fluff: a blow goes half through it until it gathers itself for a roll.
+    Drifter,
+    /// Caps burning lamps nobody minds; hops onto marked spots.
+    Douser,
+    /// Furniture under a sheet until somebody is near; then the sheet comes down wide.
+    Shroud,
+    /// Charges, bounces back from walls and beam ends, tips over.
+    Rebounder,
+    /// Two quick blows and all its pins fly; bare after that.
+    Bristler,
+    /// Strikes on the shared clock's beat, with all its kind.
+    Chimer,
     /// Mini-boss ([`super::champion`]; `ai.mini`): asleep until struck, moves from a shared set and
     /// one thing of its own.
     Champion,
@@ -143,6 +158,11 @@ pub enum Own {
     Ceiling,
     Balance,
     Pendulum,
+    Pull,
+    Scoop,
+    Nest,
+    Drawers,
+    Halves,
 }
 
 /// One move of a mini-boss.
@@ -437,10 +457,32 @@ pub struct BossParams {
     pub eye_tip: Vec<[f32; 2]>,
     pub eye_whirl: [f32; 2],
     pub eye_rest: [f32; 2],
+    // Keeper style (the Caretaker): its Beat has the numbers of the pan, its Broom those of the swing (`swing_range`
+    // = where the dust leaves it), its Shake those of the weights, its Spring Clean those of the whirl; `eye` is
+    // its night-light, `eye_tip` while it is tangled.
+    pub reach_windup: f32,
+    /// How far in front of it the cone on its pole comes down.
+    pub reach_at: f32,
+    /// Lamps it caps in a row by phase, for how long (s), and the blows that knock a cone off.
+    pub cap_count: Vec<u8>,
+    pub cap_secs: f32,
+    pub cap_blows: u8,
+    /// The sheet is held up for so long, by phase; then it falls, lies, and it stands tangled in it.
+    pub cover_windup: Vec<f32>,
+    pub cover_fall: f32,
+    pub cover_time: f32,
+    pub tangled_time: f32,
+    pub cover_damage: i32,
+    /// But never more than this share of anybody's Max HP, percent.
+    pub cover_most_pct: i32,
     /// What a slash on the open eye is worth, percent (it takes a jump each time), and a shot
     /// through it.
     pub eye_pct: i32,
     pub eye_shot_pct: i32,
+
+    /// Moves only this one has ([`super::afterlit`]), and how far from its middle they still reach
+    /// (`arena_half`).
+    pub own: Vec<super::afterlit::OwnMove>,
 }
 
 impl Default for BossParams {
@@ -576,8 +618,20 @@ impl Default for BossParams {
             eye_tip: vec![[5.0, -98.0]],
             eye_whirl: [0.0, -30.0],
             eye_rest: [0.0, -82.0],
+            reach_windup: 1.0,
+            reach_at: 75.0,
+            cap_count: vec![1, 2, 2],
+            cap_secs: 14.0,
+            cap_blows: 3,
+            cover_windup: vec![2.6, 2.6, 2.0],
+            cover_fall: 0.35,
+            cover_time: 0.8,
+            tangled_time: 4.0,
+            cover_damage: 6,
+            cover_most_pct: 60,
             eye_pct: 300,
             eye_shot_pct: 160,
+            own: Vec::new(),
         }
     }
 }
@@ -762,6 +816,14 @@ pub struct AiParams {
     // Splicer (`link_range` = how far it can tie).
     /// Further apart than this the line snaps.
     pub snap_range: f32,
+    // Douser (`arc` = its hop, `strike` = the rim of its cone as it lands).
+    pub cap_windup: f32,
+    /// Its cone stays on a lamp for so long, if nobody strikes it off.
+    pub cap_secs: f32,
+    /// How far off it sees a lamp to go for.
+    pub lamp_sight: f32,
+    // Bristler (`strike` = the jab, `exposed_time` = bare, `bolt_speed` = its pins).
+    pub swell_windup: f32,
     pub rouse: RouseParams,
     pub boss: BossParams,
     /// Mini-bosses only.
@@ -855,6 +917,10 @@ impl Default for AiParams {
             throw_range: 200.0,
             heft: 60.0,
             snap_range: 180.0,
+            cap_windup: 1.2,
+            cap_secs: 6.0,
+            lamp_sight: 260.0,
+            swell_windup: 0.6,
             rouse: RouseParams::default(),
             boss: BossParams::default(),
             mini: None,
@@ -942,9 +1008,20 @@ pub struct EnemyDef {
     pub sounds: Sounds,
     #[serde(default)]
     pub ai: AiParams,
+    /// An afterlit boss ([`super::afterlit`]): the kind it once was.
+    #[serde(default)]
+    pub remembers: Option<String>,
+    /// What every further player adds to its health beyond what they add to every foe's (share of its own).
+    #[serde(default)]
+    pub party_hp: f32,
 }
 
 impl EnemyDef {
+    /// What it counts as wherever foes are told apart by kind: an afterlit boss as the one it remembers.
+    pub fn counts_as(&self) -> &str {
+        self.remembers.as_deref().unwrap_or(&self.key)
+    }
+
     pub fn size_v(&self) -> V2 {
         V2::new(self.size[0], self.size[1])
     }
@@ -984,6 +1061,7 @@ impl EnemyDef {
             Archetype::Leaper
                 | Archetype::Sniper
                 | Archetype::Blinker
+                | Archetype::Douser
                 | Archetype::Champion
                 | Archetype::Rare
         )
@@ -1261,9 +1339,46 @@ pub struct EnemyCatalog {
     pub kinds: Vec<EnemyDef>,
 }
 
+/// A kind that `remembers` another says only what is different; the rest is that one's.
+fn fill_in(kinds: &mut [Value]) -> Result<(), String> {
+    for i in 0..kinds.len() {
+        let Some(of) = kinds[i].get("remembers").and_then(Value::as_str) else {
+            continue;
+        };
+        let base = kinds.iter().find(|k| k["key"] == of);
+        let mut base = base
+            .ok_or(format!("nobody is the remembered `{of}`"))?
+            .clone();
+        if let Some(o) = base.as_object_mut() {
+            o.remove("aliases");
+        }
+        lay_over(&mut base, std::mem::take(&mut kinds[i]));
+        kinds[i] = base;
+    }
+    Ok(())
+}
+
+fn lay_over(base: &mut Value, new: Value) {
+    match (base, new) {
+        (Value::Object(b), Value::Object(n)) => {
+            for (k, v) in n {
+                lay_over(b.entry(k).or_insert(Value::Null), v);
+            }
+        }
+        (b, n) => *b = n,
+    }
+}
+
 impl EnemyCatalog {
     pub fn parse(json: &str) -> Result<Self, String> {
-        let c: EnemyCatalog = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        let mut v: Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        if let Some(Value::Array(kinds)) = v.get_mut("kinds") {
+            fill_in(kinds)?;
+        }
+        let mut c: EnemyCatalog = serde_json::from_value(v).map_err(|e| e.to_string())?;
+        for m in c.kinds.iter_mut().flat_map(|k| &mut k.ai.boss.own) {
+            m.wound = format!("{}_windup", m.name);
+        }
         c.validate()?;
         Ok(c)
     }
@@ -1290,12 +1405,14 @@ impl EnemyCatalog {
                     | Archetype::Leaper
                     | Archetype::Sniper
                     | Archetype::Crusher
+                    | Archetype::Bristler
+                    | Archetype::Chimer
             );
             if shoots && self.projectile(k.ai.projectile).is_none() {
                 return Err(format!("{}: unknown projectile {}", k.key, k.ai.projectile));
             }
             for a in k.ai.rouse.swap.iter().flat_map(|(a, b)| [a, b]) {
-                if super::AttackId::from_name(a) == super::AttackId::None {
+                if AttackId::from_name(a) == AttackId::None {
                     return Err(format!("{}: unknown attack {a}", k.key));
                 }
             }
@@ -1312,6 +1429,15 @@ impl EnemyCatalog {
                     return Err(format!("{}: unknown rows {}", k.key, m.anim));
                 }
             }
+            for m in &k.ai.boss.own {
+                if AttackId::from_name(&m.name) == AttackId::None || m.beats.is_empty() {
+                    return Err(format!("{}: {} is no move", k.key, m.name));
+                }
+                let unknown = |f: &&Fire| self.projectile_by_key(&f.proj).is_none();
+                if let Some(f) = m.fires.iter().find(unknown) {
+                    return Err(format!("{}: unknown projectile {}", k.key, f.proj));
+                }
+            }
             for extra in [k.ai.cloud, k.ai.lamp] {
                 if extra != 0 && self.projectile(extra).is_none() {
                     return Err(format!("{}: unknown projectile {extra}", k.key));
@@ -1323,6 +1449,12 @@ impl EnemyCatalog {
 
     pub fn kind(&self, id: u16) -> Option<&EnemyDef> {
         self.kinds.iter().find(|k| k.id == id)
+    }
+
+    /// The afterlit form of the kind `key`, if it has one.
+    pub fn afterlit(&self, key: &str) -> Option<&EnemyDef> {
+        let mut all = self.kinds.iter();
+        all.find(|k| k.remembers.as_deref() == Some(key))
     }
 
     pub fn by_name(&self, name: &str) -> Option<&EnemyDef> {
@@ -1409,6 +1541,13 @@ mod tests {
             ("splicer", Archetype::Splicer),
             ("assayer", Archetype::Blinker),
             ("counterpoise", Archetype::Boss),
+            ("caretaker", Archetype::Boss),
+            ("dustkin", Archetype::Drifter),
+            ("douser", Archetype::Douser),
+            ("swathe", Archetype::Shroud),
+            ("castor", Archetype::Rebounder),
+            ("pincushion", Archetype::Bristler),
+            ("quarterjack", Archetype::Chimer),
         ] {
             let k = c.by_name(key).unwrap_or_else(|| panic!("{key} missing"));
             assert_eq!(k.archetype, arch);

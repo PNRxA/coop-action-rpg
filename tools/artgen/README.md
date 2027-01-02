@@ -47,6 +47,8 @@ The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is lef
 | `giant_art.py`, `redraw/fathom_*.py` | Old Fathom, the giant: packs its pieces and writes `giant/giant.json`; the drawings: `_kit` the painter (parts modelled as a relief, lit once, cut into flat tones), `_head`, `_crown`, `_beard`, `_hands` (one rig, a pose is a table of joints), `_arms`, `_props`, `_foes` |
 | `tiles.py` | biome tilesets (`BIOMES`): one atlas layout + JSON schema; the tiles are in `redraw/<biome>_tiles.py` |
 | `backgrounds.py` | builds the 3 parallax layers per biome, 640-periodic (drawn in `redraw/<biome>_bg.py`) |
+| `moves.py`, `moves_poses.py` | the weapon classes' own attacks: poses and times, and the packs `characters/moves/<class>.pack` (docs/ASSETS.md, Weapon moves); `moves.py hammer` writes one class again |
+| `moves_preview.py` | a class's rows as a sheet, or a GIF at real speed beside the plain slashes, without writing anything |
 | `props.py` | builds the prop sheets and `props.json`; the drawings are in `redraw/` |
 | `vfx.py` | lays out the effect sheets and `vfx.json`; drawings: `redraw/fx_*.py` (tables `VFX`) |
 | `font.py`, `redraw/ui_font.py` | ASCII pixel fonts (5x7 regular / bold / outline, 7x10 large): the letters as text, and their spacing and kerning, written into the sheets' `.import` files |
@@ -82,7 +84,8 @@ to the module's table: numbers are saved, so append only. In the layers `redraw/
 (cape, bottom, top, hip, face_acc, headgear) their `ROWS` come after the layers' own tables, and the `ROWS` of
 `redraw/doll_tally.py` (the challenges' shop) after those, then `redraw/doll_named.py` (named gear, weapons
 81-94 too; the pieces of a darkened world are the last rows of each layer), then `redraw/doll_deeds.py` (deeds),
-then `redraw/doll_giant.py` (Old Fathom: two named pieces and a set): new rows go into the last module. Look at it with `doll_look.py`, run
+then `redraw/doll_giant.py` (Old Fathom: two named pieces and a set), then `redraw/doll_eaves.py` (act 7: two sets, and
+weapons 95-100): new rows go into the last module. Look at it with `doll_look.py`, run
 `doll_check.py <layer>`, regenerate. Add a matching icon if it is an item: its id at the end of
 `icon_names.py`, its stamp in `redraw/icons_*.py`.
 New animation: add to `rig.ANIMS` + its poses in `poses.py` (max 6 frames per row).
@@ -94,8 +97,8 @@ with an elbow set by hand (`Pose.fore`). `Pose.draw` is how far the string is dr
 ordinary row), `Pose.nocked` whether an arrow lies on it, `Pose.throw` the phase of a sling in the
 slash rows. Bows, arbalests and slings are `redraw/doll_ranged.py` (weapon 33 and up, in threes):
 the wisplamps, spindles and censers of docs/MAGIC.md are `redraw/doll_magic.py` (57 and up, in threes; lamps and
-pots are hand-placed `Stamp`s); 81-94 are named gear, one per class, in `redraw/doll_named.py`: new weapon variants go in a
-module after that one, and `parts.weapon_class` has to know their classes. Strings and cords are `thread`s: outlined against
+pots are hand-placed `Stamp`s); 81-94 are named gear, one per class, in `redraw/doll_named.py`; 95-100 the Daybright bow, arbalest, sling, wisplamp,
+spindle and censer in `redraw/doll_eaves.py`. New weapon variants go in a module after that one, and `parts.weapon_class` has to know their classes. Strings and cords are `thread`s: outlined against
 the background, not on the body.
 
 ### Death / hats / ground

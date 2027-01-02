@@ -245,6 +245,16 @@ const fn gear(
     }
 }
 
+impl ItemDef {
+    /// Shows picture `v` of its slot instead of the one with its number.
+    const fn drawn_as(mut self, v: u16) -> Self {
+        if let Some((slot, _)) = self.visual {
+            self.visual = Some((slot, v));
+        }
+        self
+    }
+}
+
 const fn potion(n: u16, name: &'static str, effect: PotionEffect, blurb: &'static str) -> ItemDef {
     ItemDef {
         id: 900 + n,
@@ -335,6 +345,14 @@ pub const LODE_HEART: DefId = 987;
 pub const OXBLOOD_LINE: DefId = 988;
 pub const ASSAY_WEIGHT: DefId = 989;
 pub const COUNTERPOISE_EYE: DefId = 990;
+pub const DUST_SKEIN: DefId = 991;
+pub const DOUSER_CONE: DefId = 992;
+pub const LINEN_HEM: DefId = 993;
+pub const CASTOR_WHEEL: DefId = 994;
+pub const BENT_PINS: DefId = 995;
+pub const JACKS_HAMMER: DefId = 996;
+pub const TALLBOY_HANDLE: DefId = 997;
+pub const CARETAKERS_KEY: DefId = 998;
 pub const MOSSGRIP_CLAWS: DefId = 851;
 pub const UPDRAFT_PLUME: DefId = 852;
 
@@ -399,14 +417,14 @@ pub const ITEM_DB: &[ItemDef] = &[
         "Long, deadly reach.",
     ),
     // Headgear (1..=10).
-    gear(Head, 1, "Burlap Hood", 1, &[(HP, 4)]),
-    gear(Head, 2, "Leafweave Cap", 1, &[(HP, 3), (DEF, 1)]),
-    gear(Head, 3, "Tinker's Goggles", 3, &[(CRIT, 3), (DEF, 1)]),
-    gear(Head, 4, "Riveted Helm", 4, &[(DEF, 3), (HP, 4)]),
-    gear(Head, 5, "Feathered Beret", 5, &[(SPD, 4), (HP, 4)]),
-    gear(Head, 6, "Duskwool Cowl", 6, &[(CRIT, 3), (HP, 8)]),
-    gear(Head, 7, "Hornrim Helm", 8, &[(DEF, 4), (ATK, 1), (HP, 6)]),
-    gear(Head, 8, "Lanternbearer Hat", 9, &[(HP, 14), (DASH, 4)]),
+    gear(Head, 1, "Burlap Hood", 1, &[(HP, 4)]).drawn_as(4),
+    gear(Head, 2, "Leafweave Wreath", 1, &[(HP, 3), (DEF, 1)]).drawn_as(10),
+    gear(Head, 3, "Tinker's Goggles", 3, &[(CRIT, 3), (DEF, 1)]).drawn_as(8),
+    gear(Head, 4, "Riveted Helm", 4, &[(DEF, 3), (HP, 4)]).drawn_as(3),
+    gear(Head, 5, "Feathered Cap", 5, &[(SPD, 4), (HP, 4)]).drawn_as(1),
+    gear(Head, 6, "Duskwool Headband", 6, &[(CRIT, 3), (HP, 8)]).drawn_as(5),
+    gear(Head, 7, "Toadstool Cap", 8, &[(DEF, 4), (ATK, 1), (HP, 6)]),
+    gear(Head, 8, "Lanternbearer Hat", 9, &[(HP, 14), (DASH, 4)]).drawn_as(2),
     gear(Head, 9, "Crested Visor", 11, &[(DEF, 6), (HP, 10)]),
     gear(
         Head,
@@ -414,44 +432,48 @@ pub const ITEM_DB: &[ItemDef] = &[
         "Starglass Circlet",
         12,
         &[(CRIT, 6), (ATK, 2), (HP, 8)],
-    ),
+    )
+    .drawn_as(6),
     // Tops (1..=10).
     gear(Body, 1, "Linen Shirt", 1, &[(HP, 5)]),
     gear(Body, 2, "Quilted Gambeson", 2, &[(HP, 6), (DEF, 1)]),
-    gear(Body, 3, "Patchleather Vest", 3, &[(HP, 6), (DEF, 2)]),
-    gear(Body, 4, "Ringmail Shirt", 5, &[(HP, 8), (DEF, 3)]),
-    gear(Body, 5, "Wanderer's Coat", 6, &[(HP, 10), (SPD, 3)]),
+    gear(Body, 3, "Patchleather Vest", 3, &[(HP, 6), (DEF, 2)]).drawn_as(5),
+    gear(Body, 4, "Ringmail Shirt", 5, &[(HP, 8), (DEF, 3)]).drawn_as(7),
+    gear(Body, 5, "Wanderer's Coat", 6, &[(HP, 10), (SPD, 3)]).drawn_as(9),
     gear(
         Body,
         6,
         "Scalehide Jerkin",
         7,
         &[(HP, 10), (DEF, 3), (CRIT, 2)],
-    ),
-    gear(Body, 7, "Bramble Tabard", 8, &[(HP, 12), (ATK, 2)]),
-    gear(Body, 8, "Ironleaf Cuirass", 10, &[(HP, 14), (DEF, 5)]),
+    )
+    .drawn_as(10),
+    gear(Body, 7, "Bramble Tabard", 8, &[(HP, 12), (ATK, 2)]).drawn_as(6),
+    gear(Body, 8, "Ironleaf Wrap", 10, &[(HP, 14), (DEF, 5)]),
     gear(
         Body,
         9,
         "Emberthread Robe",
         11,
         &[(HP, 12), (ATK, 3), (CRIT, 3)],
-    ),
+    )
+    .drawn_as(4),
     gear(
         Body,
         10,
         "Bastion Plate",
         12,
         &[(HP, 20), (DEF, 7), (SPD, -4)],
-    ),
+    )
+    .drawn_as(3),
     // Bottoms (1..=8).
     gear(Legs, 1, "Plain Trousers", 1, &[(SPD, 2)]),
-    gear(Legs, 2, "Roamer's Leggings", 2, &[(SPD, 4), (HP, 2)]),
-    gear(Legs, 3, "Hempcord Breeches", 3, &[(SPD, 3), (DEF, 1)]),
-    gear(Legs, 4, "Studded Greaves", 5, &[(DEF, 3), (HP, 4)]),
-    gear(Legs, 5, "Marsh Waders", 6, &[(HP, 8), (DEF, 2)]),
-    gear(Legs, 6, "Scout Tights", 8, &[(SPD, 8), (DASH, 4)]),
-    gear(Legs, 7, "Banded Legguards", 10, &[(DEF, 5), (HP, 8)]),
+    gear(Legs, 2, "Roamer's Skirt", 2, &[(SPD, 4), (HP, 2)]).drawn_as(6),
+    gear(Legs, 3, "Hempcord Breeches", 3, &[(SPD, 3), (DEF, 1)]).drawn_as(4),
+    gear(Legs, 4, "Studded Greaves", 5, &[(DEF, 3), (HP, 4)]).drawn_as(5),
+    gear(Legs, 5, "Marsh Waders", 6, &[(HP, 8), (DEF, 2)]).drawn_as(2),
+    gear(Legs, 6, "Scout Tights", 8, &[(SPD, 8), (DASH, 4)]).drawn_as(7),
+    gear(Legs, 7, "Banded Kilt", 10, &[(DEF, 5), (HP, 8)]).drawn_as(3),
     gear(
         Legs,
         8,
@@ -460,9 +482,9 @@ pub const ITEM_DB: &[ItemDef] = &[
         &[(SPD, 10), (DASH, 6), (CRIT, 2)],
     ),
     // Capes (1..=5).
-    gear(Back, 1, "Tattered Mantle", 2, &[(DASH, 5)]),
-    gear(Back, 2, "Swiftwind Cloak", 4, &[(DASH, 6), (SPD, 3)]),
-    gear(Back, 3, "Mossback Shroud", 6, &[(DASH, 5), (HP, 8)]),
+    gear(Back, 1, "Tattered Mantle", 2, &[(DASH, 5)]).drawn_as(2),
+    gear(Back, 2, "Swiftwind Scarf", 4, &[(DASH, 6), (SPD, 3)]).drawn_as(3),
+    gear(Back, 3, "Mossback Shroud", 6, &[(DASH, 5), (HP, 8)]).drawn_as(1),
     gear(Back, 4, "Ravenfeather Cape", 9, &[(DASH, 8), (CRIT, 3)]),
     gear(
         Back,
@@ -645,6 +667,47 @@ pub const ITEM_DB: &[ItemDef] = &[
         40,
         "Counterpoise Eye",
         "It looks at you, and then a little to one side, for comparison.",
+    ),
+    // The Eaves (act 7): one material per new enemy kind, the Tallboy's handle and the Caretaker's key.
+    material(
+        41,
+        "Dust Skein",
+        "Fluff, spun by nobody. It weighs what a week weighs.",
+    ),
+    material(
+        42,
+        "Douser's Cone",
+        "Dented tin. Hold it to your ear and it says: that will do.",
+    ),
+    material(
+        43,
+        "Linen Hem",
+        "Cut from a swathe. Something is still folded into it, politely.",
+    ),
+    material(
+        44,
+        "Castor Wheel",
+        "It turns up wherever you put it down, a little further left.",
+    ),
+    material(
+        45,
+        "Bent Pins",
+        "A pincushion's. It has thought of a use for every one of them.",
+    ),
+    material(
+        46,
+        "Jack's Hammer",
+        "Every four seconds it wants to be somewhere.",
+    ),
+    material(
+        47,
+        "Tallboy Handle",
+        "Brass, and worn on one side. Somebody was left-handed.",
+    ),
+    material(
+        48,
+        "Caretaker's Key",
+        "One of a hundred. The label says: spare.",
     ),
     // Movement unlocks (850 + n): used from the bag, saved per character.
     unlock(
@@ -833,6 +896,14 @@ pub fn icon_hint(id: DefId) -> Option<&'static str> {
         OXBLOOD_LINE => "mat_oxblood_line",
         ASSAY_WEIGHT => "mat_assay_weight",
         COUNTERPOISE_EYE => "mat_counterpoise_eye",
+        DUST_SKEIN => "mat_dust_skein",
+        DOUSER_CONE => "mat_dousers_cone",
+        LINEN_HEM => "mat_linen_hem",
+        CASTOR_WHEEL => "mat_castor_wheel",
+        BENT_PINS => "mat_bent_pins",
+        JACKS_HAMMER => "mat_jacks_hammer",
+        TALLBOY_HANDLE => "mat_tallboy_handle",
+        CARETAKERS_KEY => "mat_caretakers_key",
         MOSSGRIP_CLAWS => "unlock_wall_jump",
         UPDRAFT_PLUME => "unlock_double_jump",
         super::charts::SCRAP => "chart_scrap",
@@ -858,16 +929,16 @@ pub fn def_for_part(slot: Slot, variant: u16) -> Option<&'static ItemDef> {
         .find(|d| d.visual == Some((slot, variant)))
 }
 
-/// Weapon looks that ranged gear shows (33-47: three families, tiers I to V; 54-56: tier VI, the
-/// skins came between). Unlike melee's (every tier shows the look of its family), each tier has
+/// Weapon looks that ranged gear shows (33-47: three families, tiers I to V; 54-56: tier VI, 95-97:
+/// tier VII; other looks came between). Unlike melee's (every tier shows the look of its family), each tier has
 /// its own.
 pub fn ranged_gear_looks() -> impl Iterator<Item = u16> {
-    (33..=47).chain(54..=56)
+    (33..=47).chain(54..=56).chain(95..=97)
 }
 
-/// Weapon looks that focuses show (57-74: three families, tiers I to VI).
+/// Weapon looks that focuses show (57-74: three families, tiers I to VI; 98-100: tier VII).
 pub fn magic_gear_looks() -> impl Iterator<Item = u16> {
-    57..=74
+    (57..=74).chain(98..=100)
 }
 
 /// Whether some gear shows this look (so it can be owned as a gear look).
@@ -1453,7 +1524,9 @@ mod tests {
                     144..=146 => d.id + 13,
                     id => id,
                 };
-                assert_eq!(base % 100, v, "{}", d.name);
+                if matches!(slot, Slot::Weapon) {
+                    assert_eq!(base % 100, v, "{}", d.name);
+                }
                 assert_eq!(
                     d.is_starter(),
                     matches!(d.id, 112..=118 | 134..=136 | 144..=146),
@@ -1465,6 +1538,58 @@ mod tests {
                     assert_eq!(look, Some(c), "{}: a look of its class", d.name);
                 }
             }
+        }
+    }
+
+    /// A Riveted Helm was drawn as a green hood, the Bastion Plate as a ragged shirt.
+    #[test]
+    fn gear_looks_like_its_name() {
+        let drawn: &[(&str, &[&str])] = &[
+            ("Breeches", &["Trousers"]),
+            ("Cap", &["Cap"]),
+            ("Cape", &["Cape"]),
+            ("Circlet", &["Circlet"]),
+            ("Coat", &["Coat"]),
+            ("Gambeson", &["Jacket"]),
+            ("Goggles", &["Goggles"]),
+            ("Greaves", &["Greaves"]),
+            ("Hat", &["Hat"]),
+            ("Headband", &["Headband"]),
+            ("Helm", &["Helm"]),
+            ("Hood", &["Hood"]),
+            ("Jerkin", &["Ragged Shirt"]),
+            ("Kilt", &["Kilt"]),
+            ("Mantle", &["Mantle", "Tattered Cloak"]),
+            ("Plate", &["Plate"]),
+            ("Robe", &["Robe"]),
+            ("Scarf", &["Scarf"]),
+            ("Shirt", &["Tunic", "Mail"]),
+            ("Shroud", &["Mantle"]),
+            ("Skirt", &["Skirt"]),
+            ("Slacks", &["Pants"]),
+            ("Tabard", &["Poncho"]),
+            ("Tights", &["Leggings"]),
+            ("Trousers", &["Trousers"]),
+            ("Vest", &["Vest"]),
+            ("Visor", &["Great Helm"]),
+            ("Waders", &["Tall Boots"]),
+            ("Wrap", &["Wrap"]),
+            ("Wreath", &["Leaf Crown"]),
+        ];
+        let cat = super::super::cosmetic_catalog::catalog();
+        for d in ITEM_DB {
+            let Some((slot, v)) = d.visual.filter(|(s, _)| *s != Slot::Weapon) else {
+                continue;
+            };
+            let noun = d.name.rsplit(' ').next().unwrap();
+            let art = &cat.item(slot, v).unwrap().name;
+            let fits = drawn.iter().find(|(n, _)| *n == noun);
+            let (_, fits) = fits.unwrap_or_else(|| panic!("{}: what is it drawn as?", d.name));
+            assert!(
+                fits.iter().any(|f| art.contains(f)),
+                "{} is drawn as {art}",
+                d.name
+            );
         }
     }
 

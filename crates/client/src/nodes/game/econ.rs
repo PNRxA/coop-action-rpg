@@ -20,8 +20,6 @@ use crate::logic::bounties;
 use crate::logic::character::Character;
 use crate::logic::ledger;
 use crate::logic::loot::{KillCtx, Rng};
-use crate::logic::math::V2;
-use crate::nodes::sheet_sprite::enemy_sheet_key;
 use crate::nodes::theme;
 
 /// Single hook for economy feedback (sounds, particles...). Names are stable: `shop_buy`,
@@ -442,25 +440,11 @@ impl Game {
         balance().kill_xp_for(xp, crate::logic::dusk::foe_level(&s.zone.zone_id), elite)
     }
 
-    /// Enemy kind id (`enemies.json` key) of the enemy closest to `pos` (the one that just died).
-    pub(super) fn kind_near(s: &Session, pos: V2) -> Option<&'static str> {
-        s.enemies
-            .values()
-            .map(|e| {
-                let e = e.bind();
-                let f = e.feet();
-                ((f.x - pos.x).abs() + (f.y - pos.y).abs(), e.state().kind)
-            })
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-            .filter(|(d, _)| *d < 48.0)
-            .and_then(|(_, k)| enemy_sheet_key(k))
-    }
-
-    /// Loot context of a kill at `pos` in the current zone.
-    pub(super) fn kill_ctx<'a>(s: &Session, pos: V2) -> KillCtx<'a> {
+    /// Loot context of a kill of `kind` in the current zone (`None`: a reward, nobody was beaten).
+    pub(super) fn kill_ctx<'a>(s: &Session, kind: Option<&'a str>, elite: bool) -> KillCtx<'a> {
         KillCtx {
-            elite: false,
-            kind: Self::kind_near(s, pos),
+            elite,
+            kind,
             biome: Some(s.zone.zone().biome.id()),
             zone_level: crate::logic::dusk::loot_level(&s.zone.zone_id),
         }

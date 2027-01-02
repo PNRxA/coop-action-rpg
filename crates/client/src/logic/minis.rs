@@ -26,8 +26,25 @@ pub fn mini_kinds() -> impl Iterator<Item = &'static EnemyDef> {
 
 /// A move of `def` in words, for the captions (other foes: as it is called).
 pub fn move_words(def: &EnemyDef, attack: AttackId) -> &'static str {
-    if !def.is_mini() {
-        return attack.name();
+    match attack {
+        AttackId::Reap => return "the lamp-post, low along the floor",
+        AttackId::Plant => return "lamps out of the floor",
+        AttackId::Knell => return "the great bell, down before her",
+        AttackId::Furl => return "plumes all round",
+        AttackId::Landfall => return "the whole tower, down before it",
+        AttackId::Foghorn => return "three blasts along the floor",
+        AttackId::Lend => return "the day, out along the floor and back",
+        AttackId::Settle => return "itself, from up there",
+        AttackId::Blow => return "glass, one low and one high",
+        AttackId::Shut => return "fire from both ends of the hall",
+        _ if def.is_mini() => {}
+        // (Those whose name in the code isn't what one sees.)
+        AttackId::Snuff => return "drop",
+        AttackId::Broom => return "sweep",
+        AttackId::Reach => return "cap",
+        AttackId::TurnOut => return "turn out",
+        AttackId::SpringClean => return "spring clean",
+        _ => return attack.name(),
     }
     match attack {
         AttackId::Cleave => "a wide blow",
@@ -78,6 +95,11 @@ const OWN_WORDS: &[(&str, &str)] = &[
     ("upstairs", "a fall to the ceiling"),
     ("linewalker", "a run along the line"),
     ("deadweight", "the great swing"),
+    ("bellpull", "its fringe flies round"),
+    ("wingchair", "a scoop with both wings"),
+    ("housemartlet", "it settles in its nest"),
+    ("tallboy", "three drawers, one by one"),
+    ("halfpast", "a swing with its whole weight"),
 ];
 
 /// Where every mini-boss of the world lives: its zone and where it stands there.
@@ -113,7 +135,7 @@ pub enum Reward {
 use Reward::{Gear, Relic, Title};
 
 /// Mini-boss, its reward, and what the compendium says of it before it is beaten.
-pub const REWARDS: [(&str, Reward, &str); 31] = [
+pub const REWARDS: [(&str, Reward, &str); 36] = [
     (
         "tollbar",
         Relic("bent_toll_penny"),
@@ -265,6 +287,31 @@ pub const REWARDS: [(&str, Reward, &str); 31] = [
         Relic("dead_weight"),
         "At the end of the Long Plumb hangs the thing the line was for.",
     ),
+    (
+        "bellpull",
+        Relic("frayed_tassel"),
+        "The Long Rope has a tassel at one end. It would like to be pulled. Three times.",
+    ),
+    (
+        "wingchair",
+        Gear(1617),
+        "In the Covered Rooms stands one chair that nobody was ever allowed to sit in.",
+    ),
+    (
+        "housemartlet",
+        Relic("borrowed_teaspoon"),
+        "If something of yours is gone, look up. Far along the Rafter Walk somebody has moved in.",
+    ),
+    (
+        "tallboy",
+        Gear(1618),
+        "The Lumber Room keeps what nobody could bear to throw out. One of the pieces keeps itself.",
+    ),
+    (
+        "halfpast",
+        Gear(1619),
+        "Behind the Clock Case it is always half past something, and it never stops saying so.",
+    ),
 ];
 
 pub fn reward_of(key: &str) -> Option<Reward> {
@@ -288,7 +335,7 @@ pub enum Find {
 }
 
 /// (See docs/MINIBOSSES.md, "Rare foes".)
-pub const FINDS: [(&str, Find); 18] = [
+pub const FINDS: [(&str, Find); 21] = [
     ("cutpurse", Find::Dye("cutpurse_gold")),
     ("mosswink", Find::Wear("moss_monocle")),
     ("crumbcaller", Find::Title("crumb_trail")),
@@ -307,6 +354,9 @@ pub const FINDS: [(&str, Find); 18] = [
     ("strayounce", Find::Dye("stray_pewter")),
     ("keyhole", Find::Wear("latch_key")),
     ("threadbare", Find::Title("hanging_by_a_thread")),
+    ("silverfish", Find::Dye("silverfish_sheen")),
+    ("buttonjar", Find::Wear("odd_button")),
+    ("dinnergong", Find::Title("late_for_dinner")),
 ];
 
 pub fn find_of(key: &str) -> Option<Find> {
@@ -523,8 +573,8 @@ mod tests {
     #[test]
     fn every_mini_boss_has_a_reward_and_every_rare_foe_a_find() {
         let minis: Vec<_> = catalog().kinds.iter().filter(|k| k.is_mini()).collect();
-        assert_eq!(minis.len(), 31);
-        assert_eq!(mini_kinds().count(), 31, "each named once in the table");
+        assert_eq!(minis.len(), 36);
+        assert_eq!(mini_kinds().count(), 36, "each named once in the table");
         for d in minis {
             let r = reward_of(&d.key).unwrap_or_else(|| panic!("{}", d.key));
             // What the roster (docs) calls it is what it is.
@@ -542,7 +592,7 @@ mod tests {
                 assert_eq!(kit().relic_by_id(id).unwrap().drop, 0, "{id} only from it");
             }
         }
-        assert_eq!(rare_kinds().count(), 18);
+        assert_eq!(rare_kinds().count(), 21);
         for d in rare_kinds() {
             let f = find_of(&d.key).unwrap_or_else(|| panic!("{}", d.key));
             let known = match f {
@@ -605,9 +655,9 @@ mod tests {
         let back = Account::from_json(&acct.to_json()).unwrap();
         assert_eq!(back, acct);
         use super::super::compendium::Metric;
-        assert_eq!(back.compendium.value(Metric::Rares), 18);
+        assert_eq!(back.compendium.value(Metric::Rares), 21);
         assert_eq!(back.compendium.value(Metric::EnemyKinds), 0);
-        assert_eq!(back.compendium.value(Metric::Kills), 18);
+        assert_eq!(back.compendium.value(Metric::Kills), 21);
     }
 
     #[test]

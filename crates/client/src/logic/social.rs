@@ -249,9 +249,21 @@ pub fn compact(n: u32) -> String {
     }
 }
 
+/// The line under the emote wheel. A gamepad has no number row.
+pub fn wheel_hint(pad: bool, instrument: &str) -> String {
+    let numbers = if pad { "" } else { ", or 1-0" };
+    format!("aim + confirm{numbers}   {instrument} instrument")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_wheel_names_no_number_keys_to_a_gamepad() {
+        assert!(wheel_hint(false, "[Q]").contains("1-0"));
+        assert!(!wheel_hint(true, "[Y]").contains("1-0"));
+    }
 
     #[test]
     fn emote_ids_are_unique_and_dense() {

@@ -47,7 +47,7 @@ needs nothing. `places::ground` finds, on entry of nothing but the level:
 - three tiles of level rock or planks, two tiles of air over them;
 - that one walks to from every entrance with starting movement (no double or wall jump);
 - three tiles or more from whatever else answers Up or hurts, four from ways out, seven from people and shops, clear of
-  spawners and of the mini-boss, not under water, in a draught or inside a secret wall.
+  spawners and of the mini-boss, not under water, in a draught, on dust that bears only in the light, or inside a secret wall.
 
 The walk over the tiles (`Walk`) gives a player less than they can do, since it runs in the game when a chart is made (under a
 millisecond). `every_place_can_be_reached_with_starting_movement` holds every place of every zone against the real
@@ -97,17 +97,17 @@ open. Guards nobody beats go back after four minutes, and one digs again. They g
 
 ### On the wire
 
-Protocol v32 as it is. Nothing was added to it:
+Charts have no messages of their own; they use what is there:
 
-| What | Message | A game or server of 0.5.0 to 0.5.2 |
-| --- | --- | --- |
-| A chart shown to a friend | `Trade { to, Offer { rev: 65535, items: [the chart], coins: 0 } }`, never while a trade is open between the two | has no trade open with them: passes over it |
-| A dig, its guards, the cache | `HazardTriggered { id: "chart:dug:..." }`, `"chart:guarded:..."`, `"chart:open:..."` | looks for a crumbling ledge of that name, finds none |
-| A chart in the bag, a trade, the market, the chest | the item's JSON, with the picture in a field `chart` | doesn't know the item: can't agree to a trade with it, doesn't list it, leaves it in the chest |
+| What | Message |
+| --- | --- |
+| A chart shown to a friend | `Trade { to, Offer { rev: 65535, items: [the chart], coins: 0 } }`, never while a trade is open between the two |
+| A dig, its guards, the cache | `HazardTriggered { id: "chart:dug:..." }`, `"chart:guarded:..."`, `"chart:open:..."` |
+| A chart in the bag, a trade, the market, the chest | the item's JSON, with the picture in a field `chart` |
 
-So with an **older server** there are no guards: the zone says nothing, and after a second and a half the one who dug says that it is open. An **older
-friend** doesn't see the chart, the cache or a share; they do see the guards, and can fight them. Both were played against the released 0.5.0. An
-older game that loads a save drops the charts and scraps in it, as it does with every item it doesn't know.
+A game that knows nothing of charts passes over all three. When a zone says nothing about a dig, the one who dug says after a second and a half
+that the cache is open: nobody waits for an answer that got lost. An older game that loads a save drops the charts and scraps in it, as it does
+with every item it doesn't know.
 
 ## Rewards
 

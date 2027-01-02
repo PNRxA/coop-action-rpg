@@ -49,6 +49,7 @@ Colours come from the ramps in `artkit.py`, dark to light, six tones each.
 | Galewell | pale bone sandstone | frosted sage | dawn teal | rose cloth |
 | Slackwater | coral red limestone | salt crust, cream | green black | drowned light, lime gold |
 | Plumbless | night-blue dressed slate | silver-lilac, thin and even | orchid and plum dusk | starlight primrose, a little oxblood |
+| Eaves | plum-brown walnut, end grain | settled dust, pale oat grey, soft and uneven | dusty morning: mauve-grey to warm haze, bright | butter-yellow daylight, a little hyacinth blue |
 
 ## 3. Light
 
@@ -131,6 +132,13 @@ cloth), but the **solid mass must match it**, and an attack must not hurt where 
   backdrop is lighter than about 90, except small lit windows.
 - Backdrops tile every 640 px and scroll at 0.15 / 0.4 / 1.25. Big structures sit at uneven
   distances so the repeat is not counted.
+- **The Eaves are the exception: bright air.** One region is a loft on a dusty morning, so its backdrop stands far above the
+  table: far layer 105-120 on average (its slits of daylight up to 230, small), mid layer 85-100, cloth there up to 150; the
+  haze gets *lighter* and warmer with distance and what is near is dark. It works because everything one plays with keeps the
+  other side: rock fill 45-60 and ink outlines stand dark on it, and what light makes (dust ledges, 210 and more, with
+  a dark foot under them) stands brighter than any large plane behind it. Painted beams are one step of the air, no more; dust lying on a
+  floor stays under 205, a tone below a ledge. Foes and props there need their ink ring all the way round (no `selout` lighter than tone 1). Check
+  new art of the region in grey against both its far haze (`bcae9f`) and its back wall (`4b4156`). No other region does this.
 - **Tiles**: the fill is one flat tone up to every shared border, so no feature repeats on the
   16 px grid. Contrast sits on the outer edges: a lit lip on top, facing stones at the sides, a
   dark chipped underside. The walkable line must be the clearest horizontal in the picture.
@@ -138,7 +146,9 @@ cloth), but the **solid mass must match it**, and an attack must not hurt where 
 
 ## 9. Animation
 
-The frame counts are fixed (`layout.json`), so every frame has to do work.
+The frame counts are fixed (`layout.json`), so every frame has to do work. Ordinary foes also have rows for what lies
+between the blows: a turn, a start, a settling, a look round ([ASSETS.md](ASSETS.md#enemies-suggested)). Each kind in its own way:
+what is soft goes first, what is heavy comes late, and what frightens one makes another bold.
 
 - **Anticipate, strike, follow through, settle.** Wind-up: mass moves away from the target
   (squash). Strike: fastest, stretched, the longest silhouette of the row. After it: overshoot,
@@ -150,6 +160,10 @@ The frame counts are fixed (`layout.json`), so every frame has to do work.
   parts out of step.
 - Feet stay on the anchor row and don't slide while they carry weight.
 - Move by whole pixels and redraw; don't rotate or rescale finished pixels.
+- **Every weapon class moves its own way** (`tools/artgen/moves_poses.py`): what the body does says how heavy the thing in
+  its hands is. The spear drives straight lines, the dagger barely winds up, the hammer takes the whole body down with it
+  and is slow to lift, the scythe is set down far out and pulled home. Poses are given by the hands (`hold`): both stay on
+  the shaft, the elbows follow. A raised arm goes past the face, not across it. Same blow, other legs in the air.
 - **Death** is a staged event: hit, buckle, break into readable chunks, settle as a heap. Never a
   dissolve into noise.
 

@@ -1349,6 +1349,18 @@
    "influence": 0.55,
    "text": "Colossal crab leviathan roaring through a stone lighthouse, deep foghorn-like bellow with grinding stone, boss game sfx"
   },
+  "enemies/false_landfall": {
+   "event": "false_landfall",
+   "duration": 1.6,
+   "influence": 0.6,
+   "text": "Stone lighthouse tower toppling and smashing onto a wet harbour floor, short rising creak then one huge masonry crash with glass and rubble, boss game sfx, dry"
+  },
+  "enemies/false_foghorn": {
+   "event": "false_foghorn",
+   "duration": 1.0,
+   "influence": 0.65,
+   "text": "One short loud blast of an old brass ship foghorn, deep steady honk, close, dry, game sfx"
+  },
   "enemies/false_pincer": {
    "event": "false_pincer",
    "duration": 0.7,
@@ -2792,6 +2804,82 @@
    "duration": 2.0,
    "influence": 0.7,
    "text": "Gigantic kind old giant hums one single low steady note, closed mouth, warm deep chest voice, dry"
+  },
+  "parts/eaves_creak": {
+   "duration": 1.8,
+   "influence": 0.6,
+   "text": "Old dry wooden roof beam creaks slowly under a heavy load, long low groaning timber creak, close, dry"
+  },
+  "parts/eaves_sheet_billow": {
+   "duration": 1.2,
+   "influence": 0.6,
+   "text": "Huge heavy linen bed sheet flung up into the air, big cloth billow and flap, close, dry"
+  },
+  "parts/eaves_sheet_fall": {
+   "duration": 1.3,
+   "influence": 0.6,
+   "text": "Huge heavy linen sheet dropping over furniture, one soft deep whump of cloth and air, then folds settling, dry"
+  },
+  "parts/eaves_sheet_snap": {
+   "duration": 0.6,
+   "influence": 0.7,
+   "text": "One sharp snap of a wet linen cloth shaken out hard, dry"
+  },
+  "parts/eaves_broom": {
+   "duration": 0.9,
+   "influence": 0.7,
+   "text": "One long fast sweep of a big straw broom across a wooden floor, bristles scraping, close, dry"
+  },
+  "parts/eaves_keys": {
+   "duration": 0.9,
+   "influence": 0.7,
+   "text": "Heavy ring of a hundred old iron keys shaken once and settling, close, dry"
+  },
+  "parts/eaves_tumble": {
+   "duration": 1.1,
+   "influence": 0.6,
+   "text": "Wooden footstool falls over on a plank floor, knock, wooden legs clatter and stop, close, dry"
+  },
+  "parts/eaves_castors": {
+   "duration": 1.2,
+   "influence": 0.7,
+   "text": "Small iron furniture castor wheels rolling fast over wooden floorboards, rattling, close, dry"
+  },
+  "parts/eaves_pins": {
+   "duration": 0.8,
+   "influence": 0.7,
+   "text": "Handful of steel sewing pins spilled on a wooden table, tiny bright ticks, close, dry"
+  },
+  "parts/eaves_drawer": {
+   "duration": 0.8,
+   "influence": 0.7,
+   "text": "Old wooden drawer pulled out fast, wood sliding on wood, stops with a knock, close, dry"
+  },
+  "parts/eaves_bird": {
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "One loud hoarse raven caw, a single harsh croaking squawk, close, dry"
+  },
+  "parts/eaves_buttons": {
+   "duration": 0.8,
+   "influence": 0.7,
+   "text": "Glass jar full of bone buttons shaken once, clinking rattle, close, dry"
+  },
+  "parts/eaves_steps": {
+   "duration": 1.2,
+   "influence": 0.7,
+   "text": "Three separate footsteps of soft leather boots on hollow wooden floorboards, close, dry"
+  },
+  "parts/eaves_sigh": {
+   "duration": 1.8,
+   "influence": 0.6,
+   "text": "Tall old wooden clothes horse draped in cloth slowly straightens up, joints creaking, a long weary breathy sigh, close, dry"
+  },
+  "parts/eaves_loft": {
+   "duration": 12,
+   "influence": 0.4,
+   "loop": true,
+   "text": "Inside a huge quiet old wooden loft: still dusty air, very faint draught under roof tiles, a rare soft wood creak as the timber cools, a linen sheet stirring now and then, mostly silence, calm seamless loop, no birds, no footsteps, no music"
   },
   "parts/weather_puddles": {
    "duration": 22.0,

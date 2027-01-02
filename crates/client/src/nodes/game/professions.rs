@@ -1429,12 +1429,16 @@ impl Game {
         let attack = self.character.combat().attack;
         let pct = c.power * (if fine { 120 } else { 100 } + b.buff_power_pct) / 100;
         let damage = self.test_hit_mul((attack * pct / 100).max(1));
-        let targets: Vec<(coop_protocol::EntityId, V2)> = s
+        let foes: Vec<(coop_protocol::EntityId, V2)> = s
             .enemies
             .iter()
             .filter(|(_, e)| e.bind().alive())
             .map(|(id, e)| (*id, e.bind().center()))
+            .collect();
+        let targets: Vec<(coop_protocol::EntityId, V2)> = foes
+            .iter()
             .filter(|(_, ctr)| (*ctr - at).length() <= c.radius)
+            .copied()
             .collect();
         {
             let mut fx = s.combat.fx.bind_mut();
@@ -1459,6 +1463,17 @@ impl Game {
             };
             self.challenges_mark_hit(*eid);
             self.send_enemy_hit_ex(s, seq, *eid, damage, false, knock, Some(status));
+        }
+        // The Pin Bomb's pins: one blow for all that stick in the same foe.
+        let far: Vec<f32> = foes.iter().map(|(_, ctr)| (*ctr - at).length()).collect();
+        let pin = attack * (c.pin_power * pct / c.power.max(1)) / 100;
+        for (i, n) in crate::logic::prof::buffs::pins_fly(c.pins, &far) {
+            let (eid, ctr) = foes[i];
+            let seq = Self::next_hit_seq(s);
+            let damage = self.test_hit_mul((pin * n as i32).max(1));
+            s.combat.fx.bind_mut().hit_spark(ctr, ctr - at, false);
+            self.challenges_mark_hit(eid);
+            self.send_enemy_hit_ex(s, seq, eid, damage, false, V2::ZERO, None);
         }
         godot_print!(
             "[prof] threw {} at ({:.0},{:.0}): {} enemies hit for {damage}",

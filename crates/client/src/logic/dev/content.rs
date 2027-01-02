@@ -241,9 +241,9 @@ pub fn unlock_compendium(acct: &mut Account, zones: impl Iterator<Item = String>
     for (slot, v) in cosmetics::all_looks() {
         n += usize::from(c.see_look(slot, v));
     }
-    for k in &crate::logic::enemy_ai::catalog().kinds {
-        if c.kills_of(&k.key) == 0 {
-            c.add_kill(&k.key);
+    for e in crate::logic::bestiary::entries() {
+        if e.count(c) == 0 {
+            c.add_kill(&e.key);
             n += 1;
         }
     }

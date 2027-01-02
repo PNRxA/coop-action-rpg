@@ -13,6 +13,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
+use super::daylight::DaylightBody;
 use super::hollow::HollowBody;
 use super::outline::SpriteOutline;
 use super::sheet_sprite::{PROPS_MANIFEST, SheetSprite, manifest};
@@ -109,6 +110,16 @@ pub enum PropEvent {
     /// where it sounds from (its `turn_chime` if it has one).
     Hollow {
         turn: super::hollow::Turn,
+        pos: V2,
+    },
+    /// A light near the player came, warns or went (`nodes/daylight.rs`), or a lamp of theirs did.
+    Daylight {
+        turn: super::daylight::Turn,
+        pos: V2,
+    },
+    /// The player struck the cap on a wakelamp: tell the zone.
+    LampStruck {
+        id: String,
         pos: V2,
     },
     /// Interact pressed at the Sounding well (the endgame).
@@ -294,6 +305,8 @@ pub struct ZoneProps {
     water: Vec<WaterBody>,
     /// The zone's hollows (the Plumbless).
     hollows: Vec<HollowBody>,
+    /// Its shafts of light, wakelamps and dust (the Eaves).
+    daylight: Option<DaylightBody>,
     /// Lever chars pulled by someone else (shared state); their gates open next tick.
     pending_pulls: Vec<char>,
 }
@@ -336,7 +349,7 @@ fn sheet_for(kind: &ObjKind) -> Option<(&'static str, &'static str)> {
     })
 }
 
-/// Sheet of a prop that looks different per biome (gate, signpost, waypoint, shrine): the biome's own
+/// Sheet of a prop that looks different per biome (gate, signpost, waypoint, shrine, spikes): the biome's own
 /// `<sheet>_<biome>` if the manifest has it, else the plain one (ruins).
 fn biome_sheet(sheet: &str, biome: &str, has: impl Fn(&str) -> bool) -> String {
     let own = format!("{sheet}_{biome}");
@@ -371,7 +384,7 @@ fn station_reach(st: Station) -> f32 {
     }
 }
 
-fn rect_shape(r: [f32; 4], anchor: [f32; 2]) -> Gd<CollisionShape2D> {
+pub(super) fn rect_shape(r: [f32; 4], anchor: [f32; 2]) -> Gd<CollisionShape2D> {
     // Manifest rects are in cell pixels; convert to node-local (anchor at origin).
     let local = Rect::new(r[0] - anchor[0], r[1] - anchor[1], r[2], r[3]);
     let mut shape = RectangleShape2D::new_gd();
@@ -467,6 +480,7 @@ impl ZoneProps {
             props,
             water,
             hollows,
+            daylight: DaylightBody::new(zone, parent),
             pending_pulls: Vec::new(),
         }
     }
@@ -516,8 +530,8 @@ impl ZoneProps {
             node.set_z_index(z::DECOR);
             node.set_position(gv(o.feet()));
             node.add_child(&sp.sprite);
-            // (The giant's view shows how these stand.)
-            if matches!(name.as_str(), "low_lamp" | "landing_winch") {
+            // (The giant's view and the afterlight's glue show how these stand.)
+            if matches!(name.as_str(), "low_lamp" | "landing_winch" | "afterlight") {
                 sp.sprite.set_visible(false);
             }
             parent.add_child(&node);
@@ -543,9 +557,11 @@ impl ZoneProps {
         let (key, anim) = sheet_for(&o.kind)?;
         let sheets = manifest(PROPS_MANIFEST);
         let key = match &o.kind {
-            ObjKind::Gate(_) | ObjKind::Sign(_) | ObjKind::Waypoint | ObjKind::Shrine => {
-                biome_sheet(key, biome, |k| sheets.contains_key(k))
-            }
+            ObjKind::Gate(_)
+            | ObjKind::Sign(_)
+            | ObjKind::Waypoint
+            | ObjKind::Shrine
+            | ObjKind::Spikes { .. } => biome_sheet(key, biome, |k| sheets.contains_key(k)),
             _ => key.to_owned(),
         };
         let mut node = Node2D::new_alloc();
@@ -838,6 +854,17 @@ impl ZoneProps {
             .map(|p| (p.id.clone(), p.pos))
     }
 
+    /// The shut gate `feet` stand before, and what opens it.
+    pub fn shut_gate_at(&self, feet: V2) -> Option<(V2, &GateTrigger)> {
+        self.props.iter().find_map(|p| match &p.kind {
+            Kind::Gate { trigger, .. } if !p.done => {
+                let d = p.pos - feet;
+                (d.x.abs() < 34.0 && d.y.abs() < 24.0).then_some((p.pos, trigger))
+            }
+            _ => None,
+        })
+    }
+
     /// Closed gates as rects (enemy projectiles stop at them like at a wall).
     pub fn closed_gate_rects(&self) -> Vec<Rect> {
         self.closed_gate_cells()
@@ -1014,6 +1041,15 @@ impl ZoneProps {
             let heavy = h.hollow.weight(at.center().x, clock, tilt) > 1.0;
             f(h.hollow.area, if heavy { "heavy" } else { "light" }, heavy);
         }
+        if let Some(d) = &self.daylight {
+            for (i, l) in d.day.lights().iter().enumerate() {
+                f(l.area_at(clock), "daylight", d.day.light_left(i) > 0.0);
+            }
+            for c in d.day.dust() {
+                let at = Rect::new(c.cell.0 as f32 * TILE, c.cell.1 as f32 * TILE, TILE, 6.0);
+                f(at, "dust", d.day.left(c) > 0.0);
+            }
+        }
     }
 
     /// Opened, pulled, broken or lit already? (By id; false for props without a state.)
@@ -1159,6 +1195,16 @@ impl ZoneProps {
         self.hollows.iter().any(|h| h.hollow.pull != Pull::Scale)
     }
 
+    /// The zone's daylight, if it has any.
+    pub fn daylight(&self) -> Option<&DaylightBody> {
+        self.daylight.as_ref()
+    }
+
+    /// The zone says how wakelamp `id` stands. `false`: there is none of that name.
+    pub fn lamp_hears(&mut self, id: &str, word: u8) -> bool {
+        self.daylight.as_mut().is_some_and(|d| d.hears(id, word))
+    }
+
     /// All the water there is just now: from x, to x, its surface, its bed.
     pub fn surfaces(&self, clock: f64, flood: f32) -> impl Iterator<Item = [f32; 4]> + '_ {
         self.water
@@ -1298,6 +1344,29 @@ impl ZoneProps {
             ev.push(PropEvent::Hollow { turn, pos });
         }
 
+        if let Some(d) = &mut self.daylight {
+            use super::daylight::Turn;
+            let mut struck = None;
+            d.tick(
+                ctx.dt,
+                ctx.clock,
+                feet,
+                &blows,
+                ctx.wide_view,
+                |turn, pos| {
+                    if let Turn::Struck(i) = turn {
+                        struck = Some((i, pos));
+                    } else {
+                        ev.push(PropEvent::Daylight { turn, pos });
+                    }
+                },
+            );
+            if let Some((i, pos)) = struck {
+                let id = d.day.lamps()[i].id.clone();
+                ev.push(PropEvent::LampStruck { id, pos });
+            }
+        }
+
         for (idx, p) in self.props.iter_mut().enumerate() {
             let interact = any_interact && target == Some(idx);
             let focused = target == Some(idx);
@@ -1424,7 +1493,7 @@ impl ZoneProps {
                             id: p.id.clone(),
                             pos: p.pos,
                         });
-                        my_prompt = Some("Up: waypoint (rest / travel)");
+                        my_prompt = Some("Up: use the waypoint (rest / travel)");
                         if interact {
                             ev.push(PropEvent::WaypointUsed {
                                 id: p.id.clone(),
@@ -1617,7 +1686,7 @@ impl ZoneProps {
                 }
                 Kind::Sounding => {
                     if alive && near(p.pos, 40.0) {
-                        my_prompt = Some("Up: the Sounding (descend)");
+                        my_prompt = Some("Up: descend into the Sounding");
                         if interact {
                             ev.push(PropEvent::SoundingUsed { pos: p.pos });
                         }
@@ -1625,7 +1694,7 @@ impl ZoneProps {
                 }
                 Kind::TrialGate => {
                     if alive && near(p.pos, 40.0) {
-                        my_prompt = Some("Up: the Trial Gate (Lantern Trials)");
+                        my_prompt = Some("Up: open the Trial Gate (Lantern Trials)");
                         if interact {
                             ev.push(PropEvent::TrialGateUsed { pos: p.pos });
                         }
@@ -1643,10 +1712,10 @@ impl ZoneProps {
                     use crate::logic::zone::LodgeObj;
                     if alive && near(p.pos, 40.0) {
                         my_prompt = Some(match o {
-                            LodgeObj::Door => "Up: the lodging door (your room, or visit)",
-                            LodgeObj::Exit => "Up: the door (back to Lanternrest)",
-                            LodgeObj::Cart => "Up: Bram's furnishing cart",
-                            LodgeObj::Ledger => "Up: the room ledger",
+                            LodgeObj::Door => "Up: open the lodging door (your room, or visit)",
+                            LodgeObj::Exit => "Up: leave by the door (to Lanternrest)",
+                            LodgeObj::Cart => "Up: buy at Bram's furnishing cart",
+                            LodgeObj::Ledger => "Up: open the room ledger",
                         });
                         if interact {
                             ev.push(PropEvent::LodgeUsed {

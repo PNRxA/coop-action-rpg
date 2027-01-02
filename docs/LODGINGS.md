@@ -74,20 +74,20 @@ when the mouse moves (the camera follows the cursor, so a resting mouse never pu
   A room at the budget stays inside the performance budgets (perf scene `lodge-full`, below).
 - You can place as many of a piece as you own (up to 9 of each).
 
-## Furnishings (100)
+## Furnishings (107)
 
 | Source | Count | How |
 | --- | --- | --- |
 | Starter | 4 | every lodging starts with a cot, a stool, a crate and a tallow lamp |
 | Odile's quest *A Place of Your Own* | 5 | a table, a chair, a rug, a hanging lantern, a book nook |
 | Bram's cart (coins) | 41 | 50-640 coins; includes every functional piece |
-| Crafted | 21 | `furn_<key>` recipes, category *Furnishings*: 10 Anvilwork (forge), 6 Hearthcraft (kitchen), 5 Stillwork (still), from existing materials |
+| Crafted | 22 | `furn_<key>` recipes, category *Furnishings*: 11 Anvilwork (forge), 6 Hearthcraft (kitchen), 5 Stillwork (still), from existing materials |
 | The trial shop (seals) | 4 | sold at Bram's cart for trial seals (20-40) |
 | The challenges' shelf (glints) | 2 | the Almanac Board (90) and the Jar of Glints (70), bought with glints |
-| [Deeds](DEEDS.md) | 1 | Five Lantern Pegs, for 25 finished deeds |
+| [Deeds](DEEDS.md) | 6 | Five Lantern Pegs, for 25 finished deeds, and one for each afterlit boss |
 | [Old Fathom](OLD_FATHOM.md#rewards) | 2 | the Thumbprint with the first win ever, the Lost Door with a later one |
 | [Treasure charts](CHARTS.md#rewards) | 3 | Nearly a Chart, Halfpace's Stool and Somebody's Box, now and then in a cache |
-| Bosses | 5 | the first victory over the Lantern Colossus, the Kilnwraith, the Soughmother, the Falselight, the Counterpoise |
+| Bosses | 6 | the first victory over the Lantern Colossus, the Kilnwraith, the Soughmother, the Falselight, the Counterpoise, the Caretaker |
 | World events | 3 | the first Lantern Vigil, Elite Hunt and Glowfall completed |
 | The Sounding | 3 | fathoms 5, 10 and 15 |
 | Your instruments | 6 | a stand for each instrument you own, as soon as you own it ([INSTRUMENTS.md](INSTRUMENTS.md)) |
@@ -117,10 +117,10 @@ characters show what they already did. Up at the board lists them with their pla
 
 | Trophies | For |
 | --- | --- |
-| 5 | the first victory over each boss (`bosses_defeated`) |
+| 6 | the first victory over each boss (`bosses_defeated`) |
 | 3 | a Gold rank in each Lantern Trial (`trials.bests`) |
 | 4 | the Sounding: fathoms 5, 10, 15, 20 (`sounding.best`) |
-| 6 | compendium: every creature kind of acts 1-3, every kind of acts 4-5, every kind of the Plumbless (act 6), 30 zones, 100 items, 25 recipes (the account's compendium) |
+| 7 | compendium: every creature kind of acts 1-3, every kind of acts 4-5, every kind of the Plumbless (act 6), every kind of the Eaves (act 7), 30 zones, 100 items, 25 recipes (the account's compendium) |
 | 3 | Total level 250, 500, 800 |
 | 4 | professions: 25 and 250 crafts, 100 and 1000 materials gathered (`prof`) |
 | 5 | co-op: a world event, ten world events, a trial cleared together, Kinship 25, a trial with four or more |

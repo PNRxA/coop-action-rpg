@@ -2721,6 +2721,211 @@
   },
   {
    "id": 98,
+   "key": "road_lamp",
+   "name": "Road Lamp",
+   "cat": "Trophies",
+   "w": 4,
+   "h": 7,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": [
+    255,
+    206,
+    120,
+    2
+   ],
+   "source": {
+    "kind": "deed",
+    "deed": "road_lamps/1"
+   },
+   "price": 0,
+   "blurb": "The last lamp of a road nobody finds any more. It leans a little, as if somebody had only just let go.",
+   "atlas": [
+    242,
+    230,
+    32,
+    56
+   ]
+  },
+  {
+   "id": 99,
+   "key": "glass_float",
+   "name": "Glass Float",
+   "cat": "Trophies",
+   "w": 3,
+   "h": 4,
+   "mount": "small",
+   "cost": 2,
+   "func": null,
+   "light": [
+    255,
+    190,
+    110,
+    1
+   ],
+   "source": {
+    "kind": "deed",
+    "deed": "shut_that_door/1"
+   },
+   "price": 0,
+   "blurb": "Blown in one breath by something that had only the one. There is still a little of it inside.",
+   "atlas": [
+    275,
+    230,
+    24,
+    32
+   ]
+  },
+  {
+   "id": 100,
+   "key": "quiet_bell",
+   "name": "Quiet Bell",
+   "cat": "Trophies",
+   "w": 5,
+   "h": 5,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": null,
+   "source": {
+    "kind": "deed",
+    "deed": "for_whom/1"
+   },
+   "price": 0,
+   "blurb": "Tied up with her own ribbon. It hums when somebody in the house is about to sneeze.",
+   "atlas": [
+    300,
+    230,
+    40,
+    40
+   ]
+  },
+  {
+   "id": 101,
+   "key": "harbour_horn",
+   "name": "Harbour Horn",
+   "cat": "Trophies",
+   "w": 6,
+   "h": 5,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": null,
+   "source": {
+    "kind": "deed",
+    "deed": "fair_warning/1"
+   },
+   "price": 0,
+   "blurb": "One blast for fog, two for friends, three for supper. It is always foggy when somebody forgets the third.",
+   "atlas": [
+    341,
+    230,
+    48,
+    40
+   ]
+  },
+  {
+   "id": 102,
+   "key": "day_and_night",
+   "name": "Day and Night",
+   "cat": "Trophies",
+   "w": 5,
+   "h": 5,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": [
+    255,
+    236,
+    170,
+    1
+   ],
+   "source": {
+    "kind": "deed",
+    "deed": "paid_in_full/1"
+   },
+   "price": 0,
+   "blurb": "A small balance with a day in one pan and a night in the other. It is always a little late for the day.",
+   "atlas": [
+    390,
+    230,
+    40,
+    40
+   ]
+  },
+  {
+   "id": 103,
+   "key": "sheeted_chair",
+   "name": "Sheeted Chair",
+   "cat": "Seating",
+   "w": 3,
+   "h": 4,
+   "mount": "floor",
+   "cost": 2,
+   "func": "seat",
+   "light": null,
+   "source": {
+    "kind": "craft",
+    "skill": "anvilwork",
+    "station": "forge",
+    "level": 50,
+    "in": [
+     [
+      1114,
+      1
+     ],
+     [
+      1038,
+      3
+     ],
+     [
+      1006,
+      1
+     ]
+    ],
+    "coins": 200
+   },
+   "price": 0,
+   "blurb": "There is a chair under it. Probably. You may sit on it either way.",
+   "atlas": [
+    431,
+    230,
+    24,
+    32
+   ]
+  },
+  {
+   "id": 104,
+   "key": "landing_light",
+   "name": "Landing Light",
+   "cat": "Trophies",
+   "w": 3,
+   "h": 5,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": [
+    255,
+    226,
+    150,
+    2
+   ],
+   "source": {
+    "kind": "boss",
+    "boss": "caretaker"
+   },
+   "price": 0,
+   "blurb": "Left on. There is a note about it in a very tidy hand.",
+   "atlas": [
+    456,
+    230,
+    24,
+    40
+   ]
+  },
+  {
+   "id": 105,
    "key": "pinned_scraps",
    "name": "Nearly a Chart",
    "cat": "Wall",
@@ -2737,14 +2942,14 @@
    "price": 0,
    "blurb": "Four corners that very nearly fit. Somebody went round and round with a thread until it was late.",
    "atlas": [
-    242,
-    230,
+    1,
+    287,
     40,
     32
    ]
   },
   {
-   "id": 99,
+   "id": 106,
    "key": "short_stool",
    "name": "Halfpace's Stool",
    "cat": "Seating",
@@ -2761,14 +2966,14 @@
    "price": 0,
    "blurb": "Up: sit, with your knees round your ears. The staff beside it is marked in halves.",
    "atlas": [
-    283,
-    230,
+    42,
+    287,
     24,
     32
    ]
   },
   {
-   "id": 100,
+   "id": 107,
    "key": "somebodys_box",
    "name": "Somebody's Box",
    "cat": "Curios",
@@ -2785,8 +2990,8 @@
    "price": 0,
    "blurb": "To be fetched on Thursday, it says inside the lid. It doesn't say which.",
    "atlas": [
-    308,
-    230,
+    67,
+    287,
     40,
     40
    ]

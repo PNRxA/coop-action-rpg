@@ -21,6 +21,7 @@ use super::items::{
 };
 use super::kit::progress::KitSave;
 use super::kit::relic::{Bonuses, RelicError, can_wear};
+use super::math::V2;
 use super::quests::QuestSave;
 use super::skills::effects::tree_bonuses;
 use super::skills::migrate::{Legacy, OLD_DOUBLE_JUMP_LEVEL, OLD_WALL_JUMP_LEVEL, migrate};
@@ -35,6 +36,16 @@ use super::stats::{CombatProfile, StatBlock, WeaponClass, base_stats};
 pub const SAVE_VERSION: u32 = 5;
 /// Share of carried coins dropped on death, percent.
 pub const DEATH_COIN_PCT: u32 = 10;
+/// So many heaps of lost coins wait for their owner.
+const FALLEN_KEPT: usize = 20;
+
+/// Coins dropped at a death.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FallenCoins {
+    pub zone: String,
+    pub at: [f32; 2],
+    pub coins: u32,
+}
 
 /// Appearance slots that are driven by equipment (and therefore by the wardrobe).
 pub const GEAR_LOOK_SLOTS: [Slot; 5] = [
@@ -146,6 +157,9 @@ pub struct Character {
     /// Coins of ours in Old Tollbar's box: out of the purse, not lost. Saved with it, so a session that
     /// ends in the middle of the fight, however, costs nothing ([`Character::take_toll_back`]).
     pub toll_held: u32,
+    /// Coins lying where this character fell, until they are fetched. A defaulted field within save v5.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub fallen: Vec<FallenCoins>,
     /// Named gear: the luck at each source, and what this character has had. A defaulted field
     /// within save v5 (older saves load with none).
     #[serde(skip_serializing_if = "crate::logic::named::source::NamedSave::is_empty")]
@@ -154,6 +168,9 @@ pub struct Character {
     /// saves load with none).
     #[serde(skip_serializing_if = "crate::logic::giant::GiantSave::is_empty")]
     pub giant: crate::logic::giant::GiantSave,
+    /// The afterlit bosses it has beaten (docs/REMATCHES.md).
+    #[serde(skip_serializing_if = "crate::logic::afterlight::AfterlitSave::is_empty")]
+    pub afterlit: crate::logic::afterlight::AfterlitSave,
     /// How dark this character's own world is, the one played alone (docs/DUSK.md).
     #[serde(skip_serializing_if = "usual")]
     pub dusk: u8,
@@ -227,8 +244,10 @@ impl Character {
             minis_met: BTreeSet::new(),
             minis_owed: Vec::new(),
             toll_held: 0,
+            fallen: Vec::new(),
             named: crate::logic::named::source::NamedSave::default(),
             giant: crate::logic::giant::GiantSave::default(),
+            afterlit: Default::default(),
             dusk: 0,
             deed: None,
             ledger: crate::logic::ledger::CharLog::default(),
@@ -432,6 +451,27 @@ impl Character {
         lost
     }
 
+    /// Notes that `coins` lie at `at` in `zone`. Of very many such places the oldest is forgotten.
+    pub fn coins_fell(&mut self, zone: &str, at: V2, coins: u32) {
+        if self.fallen.len() >= FALLEN_KEPT {
+            self.fallen.remove(0);
+        }
+        self.fallen.push(FallenCoins {
+            zone: zone.to_owned(),
+            at: at.arr(),
+            coins,
+        });
+    }
+
+    /// Fetches `coins` that lay in `zone`: back in the purse, as many as were lost.
+    pub fn fetch_fallen(&mut self, zone: &str, coins: u32) {
+        let at = (self.fallen.iter()).position(|f| f.zone == zone && f.coins == coins);
+        if let Some(i) = at {
+            self.fallen.remove(i);
+            self.coins = self.coins.saturating_add(coins);
+        }
+    }
+
     // -- items ----------------------------------------------------------------------------------
 
     pub(super) fn unlock_look(&mut self, item: &Item) {
@@ -606,6 +646,21 @@ impl Character {
             return None;
         }
         Some(look)
+    }
+
+    /// Why what is worn in `slot` can't be seen on the character, if it can't: a look of the wardrobe
+    /// lies over it, or hides it.
+    pub fn covered(&self, slot: EquipSlot) -> Option<String> {
+        let (at, drawn) = self.equipment.get(&slot)?.def()?.visual?;
+        match self.look_on(at)? {
+            Look::Part(v) if v == drawn => None,
+            Look::Part(v) => {
+                let look = super::cosmetic_catalog::catalog().item(at, v);
+                let look = look.map_or("another look", |l| &l.name);
+                Some(format!("It doesn't show: your wardrobe has {look} there"))
+            }
+            Look::Hidden => Some("It doesn't show: your wardrobe hides it".to_owned()),
+        }
     }
 
     /// Appearance as other players see it: base look, then equipped items, then wardrobe.
@@ -911,7 +966,7 @@ pub enum SaveError {
     TooNew(u32),
 }
 
-/// Exposed so the UI can show which item would show a given part.
+/// The gear that shows a given part.
 pub fn item_for_look(slot: Slot, variant: u16) -> Option<&'static str> {
     def_for_part(slot, variant).map(|d| d.name)
 }
@@ -957,7 +1012,7 @@ mod tests {
         assert!(c.stats().get(Stat::Defence) > before.get(Stat::Defence));
         assert_eq!(
             c.effective_appearance().get(Slot::Headgear).map(|p| p.id),
-            Some(4)
+            Some(3)
         );
         // Swap: equip another weapon, old one lands in the same bag slot.
         c.add_item(Item::new(105, 1)).unwrap();
@@ -1042,12 +1097,12 @@ mod tests {
     fn wardrobe_overrides_gear() {
         let mut c = Character::new("Ada");
         assert!(
-            !c.set_look(Slot::Headgear, Some(Look::Part(3))),
+            !c.set_look(Slot::Headgear, Some(Look::Part(8))),
             "not owned"
         );
         c.add_item(Item::new(203, 1)).unwrap();
-        assert!(c.set_look(Slot::Headgear, Some(Look::Part(3))));
-        assert_eq!(c.effective_appearance().get(Slot::Headgear).unwrap().id, 3);
+        assert!(c.set_look(Slot::Headgear, Some(Look::Part(8))));
+        assert_eq!(c.effective_appearance().get(Slot::Headgear).unwrap().id, 8);
         // Hide the weapon even though one is equipped.
         assert!(c.set_look(Slot::Weapon, Some(Look::Hidden)));
         assert!(c.effective_appearance().get(Slot::Weapon).is_none());
@@ -1059,11 +1114,11 @@ mod tests {
         c.set_tint(Slot::Cape, tint);
         assert_eq!(c.tint(Slot::Cape), tint);
         c.add_item(Item::new(501, 1)).unwrap();
-        c.set_look(Slot::Cape, Some(Look::Part(1)));
+        c.set_look(Slot::Cape, Some(Look::Part(2)));
         assert_eq!(c.effective_appearance().get(Slot::Cape).unwrap().tint, tint);
         // Gear looks: owned ones plus the catalogue's free looks; no locked ones.
         let opts = c.look_options(Slot::Headgear, 3);
-        assert!(opts.contains(&3) && !opts.contains(&2));
+        assert!(opts.contains(&8) && !opts.contains(&2));
         let free = crate::logic::cosmetic_catalog::catalog()
             .slot_items(Slot::Headgear)
             .filter(|i| i.source.kind == crate::logic::cosmetic_catalog::SourceKind::Free)
@@ -1102,6 +1157,52 @@ mod tests {
         c.equipment.insert(EquipSlot::Weapon, blade);
         assert_eq!(c.look_on(Slot::Weapon), Some(Look::Part(1)));
         assert_eq!(c.effective_appearance().get(Slot::Weapon).unwrap().id, 1);
+    }
+
+    /// A hat picked in the creator lay over every helmet found later, and nothing said so.
+    #[test]
+    fn gear_under_a_look_says_why_it_is_not_seen() {
+        let mut c = Character::new("Ada");
+        c.add_item(Item::new(201, 1)).unwrap();
+        let at = c.bag.iter().find(|(_, it)| it.def == 201).unwrap().0;
+        assert_eq!(c.equip(at), Ok(EquipSlot::Head));
+        assert_eq!(c.covered(EquipSlot::Head), None);
+        assert!(c.set_look(Slot::Headgear, Some(Look::Part(13))));
+        assert!(c.covered(EquipSlot::Head).unwrap().contains("Bandana"));
+        c.set_look(Slot::Headgear, Some(Look::Hidden));
+        assert!(c.covered(EquipSlot::Head).unwrap().contains("hides"));
+        // The helmet's own look is the helmet; a trinket is never seen.
+        let own = c.equipment[&EquipSlot::Head]
+            .def()
+            .unwrap()
+            .visual
+            .unwrap()
+            .1;
+        assert!(c.set_look(Slot::Headgear, Some(Look::Part(own))));
+        assert_eq!(c.covered(EquipSlot::Head), None);
+        assert_eq!(c.covered(EquipSlot::Trinket), None);
+    }
+
+    /// "Dropped 100 coins where you fell" was true only until one left the zone.
+    #[test]
+    fn coins_lost_at_a_death_wait_to_be_fetched() {
+        let mut c = Character::new("Ada");
+        c.coins = 1000;
+        let lost = c.apply_death_penalty();
+        c.coins_fell("mossgate_walk", V2::new(40.0, 336.0), lost);
+        // Also over a saved game; older saves have none.
+        let mut c = Character::from_json(&c.to_json()).unwrap();
+        assert_eq!((c.coins, c.fallen.len()), (900, 1));
+        c.fetch_fallen("hub", lost);
+        assert_eq!(c.coins, 900, "they lie elsewhere");
+        c.fetch_fallen("mossgate_walk", lost);
+        c.fetch_fallen("mossgate_walk", lost);
+        assert_eq!((c.coins, c.fallen.len()), (1000, 0), "once");
+        for n in 0..50 {
+            c.coins_fell("rootwound", V2::ZERO, n);
+        }
+        assert_eq!(c.fallen.len(), FALLEN_KEPT);
+        assert_eq!(c.fallen.last().unwrap().coins, 49);
     }
 
     #[test]
@@ -1175,7 +1276,7 @@ mod tests {
         let helm = c.bag.find(204).expect("helm migrated");
         assert_eq!(c.bag.get(helm).unwrap().rarity, Rarity::Epic);
         assert!(c.appearance.get(Slot::Face).is_some(), "sanitised");
-        assert!(c.owns_look(Slot::Headgear, 4));
+        assert!(c.owns_look(Slot::Headgear, 3));
     }
 
     #[test]

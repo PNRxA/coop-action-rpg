@@ -2,7 +2,7 @@
 //! `map` coordinates and joined by passages; the local player, the party, lit waypoints and
 //! quests are small marks; a legend explains them. Art: `tools/artgen/redraw/ui_map.py`.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use godot::classes::control::{LayoutPreset, MouseFilter};
 use godot::classes::nine_patch_rect::AxisStretchMode;
@@ -145,6 +145,7 @@ fn biome_art(b: Biome) -> &'static str {
         Biome::Gale => "zone_gale",
         Biome::Tide => "zone_tide",
         Biome::Dusk => "zone_dusk",
+        Biome::Eaves => "zone_eaves",
         _ => "zone_default",
     }
 }
@@ -1279,11 +1280,7 @@ pub fn add_mini_marks(
 
 /// Quest markers on a map built by [`build`]: a gold diamond on each zone an active quest
 /// points at, and a legend line per zone (bottom right).
-pub fn add_quest_marks(
-    root: &mut Gd<Control>,
-    world: &WorldDef,
-    marks: &BTreeMap<String, Vec<String>>,
-) {
+pub fn add_quest_marks(root: &mut Gd<Control>, world: &WorldDef, marks: &[(String, Vec<String>)]) {
     let chart = Chart::new(world, AREA);
     // (The diamonds take the free places.)
     let mut taken = taken_on(root);

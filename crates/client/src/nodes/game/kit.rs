@@ -29,7 +29,7 @@ use crate::logic::kit::ability::{
 };
 use crate::logic::kit::data::{AbilityDef, AbilityKind, StatusKind, kit};
 use crate::logic::kit::kindle::{HitKind, Kindle, Mend, MendStart, hit_gain, mend_heal};
-use crate::logic::kit::relic::RelicBonuses;
+use crate::logic::kit::relic::{RelicBonuses, Scene, on_beat};
 use crate::logic::kit::status::{StatusSet, mask_statuses, on_players};
 use crate::logic::math::V2;
 use crate::logic::movement::{AttackDir, MoveInput};
@@ -187,6 +187,8 @@ pub(super) struct KitSession {
     fx_back: Gd<KitFx>,
     hud: AbilityHud,
     shield_t: f32,
+    /// The Bellman's Beat was open last tick.
+    beat: bool,
     cheat_cd: f32,
     regen_acc: f32,
     last_hurt_t: f32,
@@ -349,6 +351,7 @@ impl KitSession {
             fx_back,
             hud: AbilityHud::new(layer),
             shield_t: 0.0,
+            beat: false,
             cheat_cd: 0.0,
             regen_acc: 0.0,
             last_hurt_t: -100.0,
@@ -678,6 +681,15 @@ impl Game {
     /// Starts the ability on bar slot `slot`: pays kindle, starts the cooldown and telegraph.
     pub(super) fn kit_cast_slot(&mut self, s: &mut Session, slot: usize) -> bool {
         let Some(def) = self.character.kit.slot_def(slot) else {
+            if !self.opts.bot && self.pilot.is_none() {
+                let key = ABILITY_ACTIONS
+                    .get(slot)
+                    .map(|a| crate::nodes::prefs::key_label(a));
+                s.toast(format!(
+                    "Nothing on {} yet. Abilities come from skill trees; the Kit tab puts them on the bar",
+                    key.unwrap_or_default()
+                ));
+            }
             return false;
         };
         let busy =
@@ -984,6 +996,19 @@ impl Game {
         self.kit_blow_worth(s, damage, crit, pogo, heavy, finisher, 1.0)
     }
 
+    /// What the relics care for of where and when we strike.
+    fn kit_scene(&self, s: &Session) -> Scene {
+        let p = s.player.bind();
+        let c = p.controller();
+        let day = s.zone.props.as_ref().and_then(|z| z.daylight());
+        Scene {
+            water: c.water,
+            loose: c.swings(p.velocity().y),
+            lit: day.is_some_and(|d| d.day.lights_up(p.feet())),
+            beat: on_beat(self.cycle_of(s)),
+        }
+    }
+
     /// [`Self::kit_blow`] for one that is only `worth` part of a blow in kindle and relics'
     /// chances (burning ground bites often).
     #[allow(clippy::too_many_arguments)]
@@ -998,22 +1023,18 @@ impl Game {
         worth: f32,
     ) -> (i32, f32, Option<HitStatus>) {
         let p = self.character.combat();
-        let (airborne, hp, max_hp, water, loose) = {
+        let (airborne, hp, max_hp) = {
             let pl = s.player.bind();
-            let c = pl.controller();
-            let loose = c.swings(pl.velocity().y);
-            (!pl.on_floor(), pl.hp, pl.max_hp, c.water, loose)
+            (!pl.on_floor(), pl.hp, pl.max_hp)
         };
+        let scene = self.kit_scene(s);
         let mut damage = if finisher {
             (damage * p.weapon.finisher_pct / 100).max(1)
         } else {
             damage
         };
         let frac = hp as f32 / max_hp.max(1) as f32;
-        let relics = s
-            .kit
-            .relics
-            .damage_pct_in(airborne, frac, pogo, water, loose);
+        let relics = s.kit.relics.damage_pct_in(airborne, frac, pogo, scene);
         damage = (damage * relics / 100).max(1);
         // An ally's battle aura (Kinship).
         damage = (damage * (100 + s.skills.aura_in.damage_pct) / 100).max(1);
@@ -1501,12 +1522,11 @@ impl Game {
         };
         let crit_pct = self.character.combat().crit_pct;
         let crit = s.rng.chance(crit_pct);
-        let (hp, max_hp, airborne, water, loose) = {
+        let (hp, max_hp, airborne) = {
             let p = s.player.bind();
-            let c = p.controller();
-            let loose = c.swings(p.velocity().y);
-            (p.hp, p.max_hp, !p.on_floor(), c.water, loose)
+            (p.hp, p.max_hp, !p.on_floor())
         };
+        let scene = self.kit_scene(s);
         let mut damage = if info.power > 0 {
             ability::ability_damage(info.power, s.kit.caster.attack, crit)
         } else {
@@ -1526,10 +1546,7 @@ impl Game {
         };
         damage = damage * tree_pct / 100;
         let frac = hp as f32 / max_hp.max(1) as f32;
-        let relics = s
-            .kit
-            .relics
-            .damage_pct_in(airborne, frac, false, water, loose);
+        let relics = s.kit.relics.damage_pct_in(airborne, frac, false, scene);
         damage = damage * relics / 100;
         damage = damage * (100 + s.skills.aura_in.damage_pct) / 100;
         let damage = self.test_hit_mul(damage.max(1));
@@ -1681,6 +1698,20 @@ impl Game {
                 }
             }
         }
+        // Relic: the beat taps while there is somebody to strike.
+        let beat = s.kit.relics.beat_damage_pct > 0
+            && alive
+            && s.time - s.combat.last_fight_t < REGEN_DELAY
+            && on_beat(self.cycle_of(s));
+        if beat && !s.kit.beat {
+            let at = s.player.bind().feet() - V2::new(0.0, 30.0);
+            s.combat
+                .fx
+                .bind_mut()
+                .hit_spark(at, V2::new(0.0, -1.0), false);
+            audio::play(ev::DYE_TICK);
+        }
+        s.kit.beat = beat;
         // Relic: regeneration out of combat.
         if s.kit.relics.regen_pct > 0
             && alive
@@ -1877,9 +1908,11 @@ impl Game {
             godot_print!("[named] the blanket holds");
             return;
         }
-        s.kit.status.apply(def, src.1, power, false);
+        // (The Dust Cloth.)
+        let secs = s.kit.relics.shed_secs(src.1);
+        s.kit.status.apply(def, secs, power, false);
         if def.kind == StatusKind::Stagger {
-            s.player.bind_mut().controller_mut().stun(src.1);
+            s.player.bind_mut().controller_mut().stun(secs);
             self.kit_break_mend(s, "staggered");
         }
         godot_print!("[effect] me +{} from {key}", def.id);

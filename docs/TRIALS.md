@@ -12,7 +12,7 @@ Code: rules `crates/sim/src/trials.rs` (pure, unit-tested), play
 ## Playing
 
 - **The Trial Gate** stands on a ledge east of Lanternrest's stage (jump up from the stage's
-  east end). Up at it opens the **trial board**: open any of the three trials, open the week's
+  east end). Up at it opens the **trial board**: open any of the four trials, open the week's
   **featured trial** (with its modifier), join a trial a party member is in (`Join Ann: Gloam
   Crossing (waiting, 2 inside)`), and the **trial shop**. Each trial line shows your best rank
   and time and whether you cleared it today.
@@ -40,6 +40,7 @@ Code: rules `crates/sim/src/trials.rs` (pure, unit-tested), play
 | **Gloam Crossing** (ruins) | Carry a lantern from the gate to the altar at the far end of a dark crossing. The bearer can't attack, dash or cast; outside its light the gloom drains 2 % of Max HP a second (after 3 s). Each hit the bearer takes dims the flame (-6, -20 for going down, never below 10); the flame is the bonus and sets the light's radius. | Usual enemy HP / damage scaling; the bearer needs guarding, the light keeps the party together. | Set the lantern down (Up), fight in its light, pick it up again. |
 | **Twinlock Vault** (foundry) | Two paths, upper and lower, in two sections. Each of three locks has a plate on each path and opens only while both are held; a plate keeps holding for a moment after you step off (the latch). A hall of four plates ends each section (the first hall's lock opens the way into the second section, the last one ends the run): eight locks in all. A plate whose latch runs out without its lock opening is a miss. | Latch: 12 s alone (16 s at the last hall's four plates), 2.5 s for two, 2 s for three or more (stand on both at once); 6 s when there are fewer players than the lock's plates (two at the last hall). | Latch 12 s: climb to the upper plate first, then drop through the shaft beside it to the twin. |
 | **Tethered Hall** (crystal) | Four waves (three alone) of foes bound in tethers (a glowing line). Fell every foe of a tether within the window that starts when the first falls, or the fallen rise again at full HP (a miss). | Tether size 2 (1-2 players), 3 (3-5), 4 (6+); tethers per wave 1 / 2 / 2-3 / 3-4; window 12 s alone, 4.5 s for two, 3.5 s for more. Tether members start in different quarters of the hall (alone: the two middle quarters); each wave's tethers start on the floor, later waves climb to the perches. | Tethers of two with a 12 s window: wear both down, then fell them. |
+| **Borrowed Light** (eaves) | Four locks, each with a plate beside a wakelamp and its twin at the far end of the dust that only this lamp's light makes firm: straight over, up, over an islet with a lamp and a plate of its own, and down ([LEVELS.md](LEVELS.md), "Designing with daylight"). The rules are the vault's: a plate holds for the latch; one that runs out without its lock opening is a miss (12 off the bonus). Whoever falls lands on a floor with steps back up. | Latch as in the vault. One stays with lamp and plate, the others cross; once the lock is open the lamp at the far end bears whoever stayed. | The plate by the lamp holds for 12 s, the lamp burns for 9 to 10 s after one leaves it: step on it and run. |
 
 The run's level (enemies, loot, rewards) is the opener's Combat level (1-50), carried in the
 run id, so a friend at any level can join.
@@ -343,7 +344,7 @@ Every room has its spawn and bell left of a one-tile doorway with the start gate
   as a defaulted save field; `exploits::trial_rewards_pay_once_and_stay_modest`;
   `cosmetic_catalog::the_trial_shop_sells_exclusive_priced_pieces`; the relay test
   `trial_notices_are_world_wide_and_trial_state_stays_in_the_zone`.
-- Smoke stages: `trials-solo` (core: all three solo from the gate, a shop purchase),
+- Smoke stages: `trials-solo` (core: all four solo from the gate, a shop purchase),
   `trials-repeat` (featured bonus once, a repeat pays seals only, records survive a restart),
   `trials-lantern-coop`, `trials-plates-coop`, `trials-linked-coop` (two players, joined from
   the board), `trials-latejoin` (a third joins a running hall), `gone-trial` (the bearer's

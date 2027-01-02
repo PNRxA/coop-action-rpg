@@ -64,6 +64,8 @@ class Hold(Grip):
         # The up cut leads with the edge too; every other swing comes from above.
         up = round(deg) in (-63, 162, 180) or (round(deg) == 135 and sk.pose.smear)
         side = -1 if low or (up and not away) else 1
+        if sk.pose.edge is not None:
+            side = sk.pose.edge
         self.e = (-d[1] * side, d[0] * side)
         self.h, self.squeeze, self.butt, self.flat = (x, y), 0.0, -99.0, 1.0
         self.lit = (0, -1) if abs(d[1]) < 0.8 else (1, 0)

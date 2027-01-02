@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use super::ZoneSim;
 use super::dev::is_dev;
 use crate::coop::Arena;
+use crate::daylight::is_lamp;
 use crate::math::V2;
 use crate::minis::optional;
 use crate::zone::{GateTrigger, ObjKind, ZoneDef, latch_opens, room_cleared};
@@ -62,17 +63,17 @@ impl ZoneSim {
         self.gates.sealed
     }
 
-    /// Whether only the zone itself says how prop `id` stands (a boss's gate, a trial's). What a player says
+    /// Whether only the zone itself says how prop `id` stands (a boss's gate, a trial's, a wakelamp). What a player says
     /// of one is nothing to pass on.
     pub fn owns_prop(&self, id: &str) -> bool {
         let own = |t: &GateTrigger| matches!(t, GateTrigger::Boss | GateTrigger::Trial(_));
-        self.gates.all.iter().any(|g| g.id == id && own(&g.trigger))
+        self.gates.all.iter().any(|g| g.id == id && own(&g.trigger)) || is_lamp(id)
     }
 
     /// The props [`Self::owns_prop`] is true for.
     pub fn own_props(&self) -> impl Iterator<Item = &str> {
         let ids = self.gates.all.iter().map(|g| g.id.as_str());
-        ids.filter(|id| self.owns_prop(id))
+        ids.filter(|id| self.owns_prop(id)).chain(self.lamp_ids())
     }
 
     /// Opens or shuts gate `i`. True if that changed anything.
@@ -90,7 +91,7 @@ impl ZoneSim {
 
     /// The zone goes on from how its props stood. `going`: a fight may be going on in it.
     pub(super) fn gates_from(&mut self, props: &BTreeMap<String, u8>, going: bool) {
-        for (id, state) in props {
+        for (id, state) in props.iter().filter(|(id, _)| !is_lamp(id)) {
             let mut state = *state;
             if let Some(i) = self.gates.all.iter().position(|g| g.id == *id) {
                 let boss = self.gates.all[i].trigger == GateTrigger::Boss;
@@ -145,6 +146,10 @@ impl ZoneSim {
     /// Somebody pulled a lever, voted on a landing, opened a gate.
     pub(super) fn prop_heard(&mut self, id: &str, state: u8) {
         if self.owns_prop(id) {
+            return;
+        }
+        if id == super::afterlight::PROP {
+            self.afterlight_heard(state);
             return;
         }
         let own = || self.zone.objects.iter().any(|o| o.id == id);

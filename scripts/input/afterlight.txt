@@ -1,0 +1,25 @@
+# Smoke stages "afterlight" and "afterlight-coop": one who has beaten the boss stands before its hall and opens
+# the afterlight with real keys, closes it and opens it again.
+wait 4
+key Up               # the afterlight's menu
+wait 0.6
+shot menu
+check afterlight
+key Space            # open it
+wait 1.2
+log opened
+key Up
+wait 0.6
+key Down             # (a line that only tells something)
+wait 0.2
+key Up
+wait 0.2
+key Space            # close it
+wait 1.2
+log closed
+key Up
+wait 0.6
+key Space
+wait 1.2
+shot lit
+log lit

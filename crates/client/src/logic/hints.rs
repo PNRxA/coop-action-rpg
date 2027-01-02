@@ -213,6 +213,27 @@ pub const HINTS: &[Hint] = &[
         true,
     ),
     h(
+        "dust_light",
+        "World",
+        "Dust in the light",
+        "Up here light can hold you: where it falls, dust gathers into ledges. When they crumble at the edges it is about to go.",
+        true,
+    ),
+    h(
+        "wakelamp",
+        "World",
+        "A wakelamp",
+        "It lights when you come near, and burns on for a few breaths once you go: cross before it is out. With a friend beside it, it stays lit.",
+        true,
+    ),
+    h(
+        "lamp_capped",
+        "World",
+        "A cone on the lamp",
+        "Something has put this lamp out, and it stays out for a while. Strike the cone and it comes off. Lamps with somebody beside them are left alone.",
+        true,
+    ),
+    h(
         "world_event",
         "Together",
         "World event",
@@ -453,6 +474,40 @@ impl HintSave {
     pub fn mark(&mut self, id: &str) -> bool {
         self.seen.insert(id.to_owned())
     }
+
+    /// A card came down after `shown` of its `total` seconds because the player left the place it is
+    /// about: one that was hardly up comes again the next time they are there.
+    pub fn cut_short(&mut self, id: &str, shown: f32, total: f32) {
+        if shown < total / 2.0 {
+            self.seen.remove(id);
+        }
+    }
+}
+
+/// Hints about something that stands where it came up: in another zone they only puzzle.
+pub fn of_a_place(id: &str) -> bool {
+    matches!(
+        id,
+        "profession_node"
+            | "waypoint"
+            | "mini_asleep"
+            | "mirror"
+            | "sounding"
+            | "tide"
+            | "tide_bell"
+            | "hollow_light"
+            | "dust_light"
+            | "wakelamp"
+            | "lamp_capped"
+            | "hollow_heavy"
+            | "trials"
+            | "trial_lantern"
+            | "giant"
+            | "giant_light"
+            | "giant_winch"
+            | "lodging"
+            | "decorating"
+    )
 }
 
 /// Seconds between two cards.
@@ -518,6 +573,23 @@ mod tests {
     use crate::logic::bindings::{ACTIONS, Bind, Bindings, Device, Layout};
 
     const AIM: Prompt = Prompt::Press(Bind::Button { index: 4 });
+
+    /// "Decorating" came up in the lodging and was read among the foes of Rootwound.
+    #[test]
+    fn a_tip_about_a_place_stays_there() {
+        assert!(of_a_place("decorating") && of_a_place("tide_bell"));
+        assert!(!of_a_place("skill_point") && !of_a_place("fallen") && !of_a_place("ranged"));
+        // What stands in the world (but for the two that hold anywhere in it).
+        for h in HINTS.iter().filter(|h| h.card && h.topic == "World") {
+            assert!(of_a_place(h.id) || h.id == "fallen", "{}", h.id);
+        }
+        let mut save = HintSave::default();
+        save.mark("decorating");
+        save.cut_short("decorating", 9.0, 14.0);
+        assert!(save.seen("decorating"), "read");
+        save.cut_short("decorating", 1.0, 14.0);
+        assert!(!save.seen("decorating"), "hardly up: once more");
+    }
 
     #[test]
     fn no_hint_names_an_aim_that_is_nowhere() {

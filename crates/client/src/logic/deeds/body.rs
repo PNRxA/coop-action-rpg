@@ -17,6 +17,10 @@ pub const LOT: u32 = 50;
 /// How long before a crumbling ledge goes a jump off it is "just as it goes" (it shakes for 0.5 s),
 /// and a moment of grace after.
 const LEDGE: (f32, f32) = (0.3, 0.6);
+/// Seconds before the light goes in which a jump off dust is "the last of it", and the grace after.
+const LAST_LIGHT: (f32, f32) = (0.5, 0.12);
+/// Seconds on dust that a friend's lamp holds up until it was a crossing.
+const MINDED: f32 = 1.5;
 /// The shaft of the chimney: its zone, the floor one starts on and the height one has to reach
 /// (tiles from the top).
 pub const CHIMNEY: &str = "bellows_shaft";
@@ -117,6 +121,10 @@ pub struct Body {
     all_tricks: bool,
     /// Seconds without floor, wall, water or updraft.
     aloft: f32,
+    /// How long the dust we last stood on had yet to bear (falls below 0 once it has gone).
+    dust: Option<f32>,
+    /// Seconds on dust that a friend's lamp holds up, without solid ground in between.
+    minded: f32,
     /// Where the fall under way began.
     top: Option<f32>,
     fell_long: bool,
@@ -155,6 +163,22 @@ impl Body {
     /// A crumbling ledge at `at` began to shake under us.
     pub fn shook(&mut self, at: V2) {
         self.ledges.push((at, 0.0));
+    }
+
+    /// After the tick: how long the dust under our feet still bears (`None`: no dust), and whether a
+    /// friend's lamp alone holds it up.
+    pub fn on_dust(&mut self, now: &Now, left: Option<f32>, minded: bool) -> Option<Note> {
+        if let Some(left) = left.filter(|_| now.on_floor) {
+            self.dust = Some(left);
+            self.minded += if minded { now.dt } else { 0.0 };
+            return None;
+        }
+        if !now.on_floor {
+            return None;
+        }
+        self.dust = None;
+        let crossed = std::mem::take(&mut self.minded) >= MINDED;
+        crossed.then_some(Note::Add("minding_it", 1))
     }
 
     fn landed(&mut self) {
@@ -198,6 +222,17 @@ impl Body {
             if self.ledges.iter().any(due) {
                 out.push(Note::Add("last_one_off", 1));
                 self.ledges.clear();
+            }
+        }
+
+        // The light goes: off its dust, with nothing to spare.
+        if let Some(left) = &mut self.dust {
+            *left -= now.dt;
+            if now.jumped && !now.air_jumped && !now.wall_jumped {
+                if (-LAST_LIGHT.1..=LAST_LIGHT.0).contains(left) {
+                    out.push(Note::Add("last_of_light", 1));
+                }
+                self.dust = None;
             }
         }
 

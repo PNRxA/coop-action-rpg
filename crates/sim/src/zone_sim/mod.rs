@@ -6,6 +6,8 @@
 //! clock, no environment and no static that changes, and prints nothing: the same calls give the same
 //! zone. What players say is never trusted to make sense, and never makes it panic.
 
+pub mod afterlight;
+pub mod daylight;
 pub mod dev;
 mod dig;
 mod dusk;
@@ -34,6 +36,7 @@ use coop_protocol::{
 };
 
 use super::content::Content;
+use super::daylight::Daylight;
 use super::digs::Said;
 use super::dusk::{DARKEST, reaches};
 use super::enemy_ai::{Rules, rare};
@@ -70,6 +73,8 @@ pub struct Hooks {
     pub event: Option<ScheduleCfg>,
     /// No rare foe turns up by itself (bots).
     pub no_rares: bool,
+    /// The afterlight burns from the beginning and never goes out.
+    pub afterlit: bool,
     /// The giant: it comes by the clock every so many seconds, is here so many seconds after it was called, and
     /// has so much of its hold.
     pub giant_every: Option<u64>,
@@ -103,6 +108,7 @@ impl Hooks {
                 "--giant-in" => h.giant_in = num().filter(|v| *v >= 0.0),
                 "--giant-hold" => h.giant_hold = num().filter(|v| *v > 0.0),
                 "--bot" => h.no_rares = true,
+                "--afterlit" => h.afterlit = true,
                 _ => {}
             }
         }
@@ -212,6 +218,7 @@ pub struct ZoneSim {
     people: BTreeMap<PlayerId, Person>,
     foes: BTreeMap<EntityId, Foe>,
     terrain: Terrain,
+    lights: daylight::Lights,
     /// State of the zone's props as told to everybody.
     props: BTreeMap<String, u8>,
     /// Foes' life is scaled for this many players.
@@ -260,6 +267,7 @@ impl ZoneSim {
             people: BTreeMap::new(),
             foes: BTreeMap::new(),
             terrain: Terrain::new(&zone),
+            lights: daylight::Lights::new(Daylight::new(&zone)),
             props: BTreeMap::new(),
             scale: 1,
             urgent: true,
@@ -286,14 +294,17 @@ impl ZoneSim {
             From::Fresh => {}
             From::Memory { kept, empty_secs } => {
                 z.gates_from(&kept.props, false);
+                z.afterlight_out();
                 z.remember(kept, empty_secs);
             }
             From::Going { kept, scale, .. } => {
                 z.gates_from(&kept.props, true);
+                z.lamps_from(&kept.props, true);
                 z.resume(kept, scale);
             }
         }
         z.giant_begins();
+        z.afterlight_new();
         z.arena_look();
         if !matches!(s.from, From::Going { .. }) {
             z.foes.values_mut().for_each(|f| f.turns = true);
@@ -338,6 +349,8 @@ impl ZoneSim {
             GameEvent::PropChanged { id, state } => self.prop_heard(id, *state),
             GameEvent::HazardTriggered { id } => match Said::read(id) {
                 Some(said) => self.dig_heard(from, said),
+                // (Set off is set off: a ledge crumbles, a cap comes off a lamp.)
+                None if self.lamp_struck(id) => {}
                 None => {
                     self.terrain.trigger_hazard(id);
                 }
@@ -389,6 +402,7 @@ impl ZoneSim {
         self.clock = clock;
         self.time += f64::from(dt);
         self.people_tick(dt);
+        self.lamps_tick(dt);
         self.trial_tick(dt);
         self.giant_tick(dt);
         self.rest_tick();
@@ -398,6 +412,7 @@ impl ZoneSim {
         // (Foes stand on platforms where they were: so does whoever the engine moves.)
         self.terrain.tick(dt, clock.cycle);
         self.shots_tick(dt);
+        self.afterlight_tick();
         self.gates_tick();
         self.spots_tick();
         self.dusk_tick(dt);

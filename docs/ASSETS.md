@@ -86,6 +86,35 @@ cells on the doll's anchor, a row per instrument, shown over an existing row of 
 In rows 22-30 the frame is the phase of the shot: 0 raising, 1 full draw (held), 2 loose,
 3 follow-through. The far hand holds the bow out along the aim, the near one draws.
 
+Rows 5-7 are the plain slashes: for bare hands, slings and censers, and for any weapon class without moves of its own.
+
+### Weapon moves
+
+A melee class has attack animations of its own in `characters/moves/<class>.pack` (`tools/artgen/moves.py`): one file with
+the cells of every layer's variants for that class (the weapons': only its own), each a PNG of 6 columns of 48x48 cells
+with the same anchor, `_dye` and `_hair` masks as the base sheets. `anim.json` → `moves` says what is played:
+
+| Row | When |
+| --- | --- |
+| `side`, `side_b` | the swings of a combo in turn (`side_b` with `back`: from below, the arc is drawn upside down) |
+| `finish` | the last swing of a combo and the charged one (without it: the two above go on) |
+| `up`, `down` | up- and down-slash |
+| `air_side`, `air_side_b`, `air_finish`, `air_up` | the same off the ground (without them: the ground's) |
+
+Each frame has its own time (`secs`); `strike` is the frame of the blow. The simulation hits from the press for 0.12 s, so
+the striking frame must show within 0.056 s, as the plain slash's does; frames after the 0.26 s of a swing are only seen
+by whoever stands still (a hammer is slow to lift again). When a blow lands earlier, the game jumps to that frame and the
+hit-stop holds it. The swing's effect starts with that frame, never before, and goes along with the character
+while the blow is live; `lead` is how much of it has happened by then, `off` puts a thrust's in line with the hand. `moves.py` refuses rows that break this and a unit test checks it (`logic/moves.rs`).
+
+A look is composed with the moves of the one class it shows, below the base rows: 4 rows of cells more. Nothing of it
+is sent: the receiving game knows the animation state, the weapon shown and each `AttackStarted`, and counts the combo.
+
+To add or change moves: poses in `moves_poses.py`, `moves_preview.py sheet|gif` to look at them, `doll_check.py
+--moves=<class>` until nothing shows through, `moves.py <class>` to write the pack. **New outfit parts** are drawn into the
+packs by `generate.py characters` like the base sheets; `verify.py` names a part that is missing from one (the game then
+shows the plain slashes for that look).
+
 The slash rows draw only the character's pose (arm/weapon); the slash arc itself is a separate
 VFX sprite. The attack is active for ~0.12 s of a 0.26 s swing, so the impact pose should be
 frames 1–2.
@@ -166,10 +195,28 @@ fall back to the table above. Names must match the table.
   `assets/enemies/enemies.json` and the sheet pixel that sits on the hurtbox's bottom-centre
   (`sprite_feet`; droppers also `sprite_feet_hanging` for the upside-down ceiling rows), so a
   sprite always lines up with its hitbox whatever the sheet's anchor. Animation names per
-  archetype: crawler `idle`/`walk`/`hurt`/`death`; flyer `hover`/`dive`; turret `idle`/`attack`;
+  archetype: crawler `idle`/`walk`/`windup`/`lunge`/`hurt`/`death`; flyer `hover`/`dive`; turret `idle`/`attack`;
   brute `idle`/`walk`/`windup`/`charge`/`stun`; dropper `cling`/`crawl`/`drop`/`pounce`; boss
   `idle`/`slam`/`volley`/`hurt`/`death`. Effect sheets nested under an entry's `fx` (globs, orbs,
   the slam telegraph/shockwave) are addressable by their own key.
+- **Life between the blows** (`crates/sim/src/enemy_ai/life.rs`): rows any foe's sheet may have besides those, shown from
+  the replicated state on every screen and never in the way of a wind-up, a blow, an opening or a death: `turn` (drawn
+  facing the new way: its first frames look back), `notice`, `settle` (after a blow that leads straight back to walking),
+  `<row>_look` (now and then instead of one round of `idle`, `walk`, `hover`..., not in the calm picture), `hurt_back`
+  (struck from behind), `flinch` (struck, for those no blow interrupts). A wind-up row with `"last": 0.09` keeps its last
+  frame for its last 0.09 s, however long the wind-up is. Sheets redrawn for it are packed (`col`), and keep body, feet
+  and box; where a cell grew, `anchor` and `sprite_feet` moved with it:
+
+  | Kind | Cell | Rows (frames) |
+  | --- | --- | --- |
+  | `shellgrub` | 48x40 | `idle` 6, `walk` 8, `idle_look` 10 (into its shell, out again), `walk_look` 8, `turn` 4, `notice` 4, `windup` 5 (coiled, stone cocked), `lunge` 4, `settle` 4, `hurt` 3, `hurt_back` 3, `death` 8 |
+  | `gloam_moth` | 40x40 | `hover` 8, `hover_look` 10 (wipes its eye), `turn` 4, `notice` 4, `windup` 6 (reared, eye on fire), `dive` 4 (by where it goes), `dive_steep` 4, `dive_flat` 4, `recover` 9 (dizzy), `hurt` 3, `hurt_back` 3, `death` 8 |
+  | `bloomspitter` | 48x40 | `idle` 8, `idle_look` 11 (a gnat), `turn` 4, `notice` 4, `windup` 6 (throat full), `attack` 9 (the mouth opens on frame 3), `flinch` 3, `death` 9 |
+  | `stonehorn` | 64x56 | `idle` 6, `idle_look` 8, `walk` 8, `walk_look` 8 (sniffs), `turn` 5, `notice` 4, `windup` 8 (rears, comes down, scrapes), `charge` 8 (2 to be off in, then a loop of 6), `recover` 6 (skids), `stun` 9 (3 into the wall, then a loop of 6), `shake` 5 (comes to itself), `flinch` 3, `death` 10 |
+  | `driplurk` | 48x40 | `cling` 8, `cling_look` 8, `drop_windup` 5 (hanging), `drop` 3 (falling), `settle` 4 (also after a fall), `idle` 5, `walk` 8, `turn` 4, `notice` 4, `windup` 5, `pounce` 4, `climb` 6 (on its thread), `hurt` 3, `hurt_back` 3, `death` 8 |
+  | `sparkmite` | 24x24 | `fly` 8, `fly_look` 8 (blows on its coal), `turn` 3, `notice` 4, `windup` 5, `dart` 4 (by where it goes, 1 to be off in, then a loop of 3), `dart_down` 4, `dart_up` 4, `recover` 5 (burnt out), `hurt` 3, `hurt_back` 3, `death` 8 |
+  | `hushmote` | 24x24 | `fly` 8, `fly_look` 8 (goes out, all but), `turn` 3, `notice` 4, `windup` 5, `dart` 4 (as the Sparkmite), `dart_down` 4, `dart_up` 4, `recover` 5 (out of breath), `hurt` 3, `hurt_back` 3, `death` 7 |
+
 - `enemies/driplurk_glow.png` (added through `tools/artgen/redraw/driplurk.py`, `driplurk_glow` under
   the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png`.
   Any kind gets such an overlay drawn on top automatically if a `<sprite>_glow` sheet exists.
@@ -234,6 +281,10 @@ fall back to the table above. Names must match the table.
   `meta.points` holds the sheet pixel of the eye: `eye`, `eye_tip` (with `_2`, `_3`), `eye_whirl_3`, `eye_rest`. The look:
   pewter, lead and night slate with plum shadows, one oxblood accent, primrose starlight; the glow overlay is exactly the
   tones in `dusk_foes_kit.GLOWING` (the starlight, and the lit edge of a Lacuna).
+- Act 7 (`tools/artgen/redraw/eaves_foes.py`, `eaves_foes_works.py`, the boss in `eaves_foes_caretaker.py`, effects in `eaves_foes_fx.py`, what they share
+  in `eaves_foes_kit.py`): `dustkin`, `douser`, `swathe`, `castor`, `pincushion`, `quarterjack`, `caretaker` (192x176). Cells, rows, effect sheets and points are
+  tabled in [EAVES.md](EAVES.md#sheets). The look: things of the house in walnut, tin and linen, mostly their two or three darkest tones, because the air is pale; the glow
+  overlay is exactly the daylight tones in `eaves_foes_kit.GLOWING`.
 - What can be struck of **Old Fathom** ([OLD_FATHOM.md](OLD_FATHOM.md), `tools/artgen/redraw/fathom_foes.py`): `fathom_knot` (64x64), `fathom_snag`
   (64x80, drawn for the right temple: mirror it for the left), `fathom_keeping` (112x96), `fathom_line` (64x64), each with `idle`, `idle_2`,
   `idle_1` (that many windings hold), `hurt`, `death`; and `ravel` (32x32: `idle`, `walk`, `windup`, `hurt`, `death`). Projectiles under
@@ -267,15 +318,15 @@ fall back to the table above. Names must match the table.
     shapes close to the camera, in front of the play; wrap sideways.
   - `frame_<biome>.png` (640x200): two dark masses of 320x200, left the one for the upper left corner of
     the view, right the one for the upper right; gone 280 px along the top and 180 px down the side.
-  - `ash.png`: three 8x8 frames of a tumbling flake.
+  - `ash.png`: three 8x8 frames of a tumbling flake. `dust.png`: the same cells, wisps of fluff that sink (the Eaves).
   - `weather.png` (`redraw/atmosphere_weather.py`; 48x108, cells of 12x12, four frames a row; grey, the game tints it): three clumps of
     spores, two flakes of ash, two slivers of glass (much smaller than a pickup), a torn leaf, and plain
     white, from which single pixels are drawn: one texture is one draw call.
   - `weather_far.png` (256x256, wraps both ways; data): what falls far behind the rock. R rain, G flakes and specks, B slivers.
   - `insects.png`: four 8x8 frames of a moth (wings up, half, down, half).
-  - `lamps.png` (32x192): cells of 16x32, column 0 hanging (anchor top middle, flame 14 px below it),
+  - `lamps.png` (32x224): cells of 16x32, column 0 hanging (anchor top middle, flame 14 px below it),
     column 1 standing (foot at the bottom middle, flame 20 px above it); rows ruins, crystal, foundry,
-    gale, tide, dusk. Drawn unshaded. Every flame sits in a frame, so it can't pass for a shot or a pickup.
+    gale, tide, dusk, eaves. Drawn unshaded. Every flame sits in a frame, so it can't pass for a shot or a pickup.
 - **Soft light**: lit art has a material with a `light()` function
   (`godot/shaders/soft_light.gdshaderinc`) and the lights use the MIX blend: a light takes a pixel
   towards a ceiling below white, with a shoulder for bright tones, however many lights overlap.
@@ -297,11 +348,12 @@ fall back to the table above. Names must match the table.
   the terrain, in back wall values. A biome without a row gets none.
 - **Signposts, waypoints and shrines** (`redraw/markers.py`): `signpost_<biome>.png` (32x32: `idle`),
   `waypoint_<biome>.png` (32x48: `dormant`, `lit`) and `checkpoint_shrine_<biome>.png` (32x48: `inactive`, `active`)
-  for `crystal`, `foundry`, `gale`, `tide` and `dusk`, else the plain sheet (ruins, `redraw/ruins_props.py`); same cell,
+  for `crystal`, `foundry`, `gale`, `tide`, `dusk` and `eaves`, else the plain sheet (ruins, `redraw/ruins_props.py`); same cell,
   rows, frames and anchor. What must stay in each: the notice, square to the reader, with a few lines of writing
   (no arrow tip, no tail: a sign carries text, not a direction); the cage with the flame in the same place (the light sits there) and the eye rune; the wide bowl of teal fire on two stones, cup rune over eye.
   Crystal: quartz, frost, shards; foundry: iron, brass, soot and ash; gale: worn sandstone, bleached wood, rose cloth (limp until the waypoint or shrine is lit); tide: coral, tarred wood, salt, barnacles, weed;
-  dusk: dressed blocks, pewter, a street lamp turned over, plumb bobs that lie slack until the thing is lit. The light
+  dusk: dressed blocks, pewter, a street lamp turned over, plumb bobs that lie slack until the thing is lit;
+  eaves: walnut, folded linen, books, a cloth over the lantern that is tied back once it burns. The light
   of a shrine and the gold that swells in a rest lean to the biome: `shrine_glow`, `rest_glow` in `nodes/lighting.rs`.
 - **Players' market** (`market_stall.png`, 48x48, `idle` 6 frames, `redraw/hub_furniture.py`): a tarred cabinet of
   lockers with price tags on strings, a great price tag on top, a brass scale on the counter and a lantern on an
@@ -326,8 +378,12 @@ fall back to the table above. Names must match the table.
   sides, a cornice of dentils under every ceiling, a plum back wall in the same courses, polished slate slabs in
   pewter shoes as platforms; decorations as sedge that stands bolt upright, plumb lines instead of vines, a slack
   line between staples instead of roots, a pewter star lamp, oxblood wax stubs with pale flames, a splinter of
-  star, a stone that floats, trade weights, a carved face lying head-down).
-  All six share the 8x8 atlas layout (`tools/artgen/tiles.py`); rows 6-7 and the last cells of row 5 are
+  star, a stone that floats, trade weights, a carved face lying head-down), `eaves` (the Eaves: walnut beams with a board
+  under each, round end grain down the sides, a boarded underside with bent nails, grey dust lying unevenly on every floor,
+  bleached upright boarding as the back wall, a plank in two loops of cord as platform; decorations as fluff, a feather, a brush, blind-cords
+  with a rag of ticking and a wooden acorn, a cobweb, a candle in a jam jar, birthday candles, a chandelier drop, toy blocks, a thimble, a reel,
+  a hobby horse's head).
+  All seven share the 8x8 atlas layout (`tools/artgen/tiles.py`); rows 6-7 and the last cells of row 5 are
   the **detail tiles** (`kind: "detail"`, `role`: `shade` levels 1-3, `inlay` with
   `group`/`part`/`depth` for 2x2 and 1x1 buried features, `backwall` levels 1-2, `foreground`)
   plus `debris_1/2` floor clutter.
@@ -371,7 +427,24 @@ fall back to the table above. Names must match the table.
   (8,35)), `inverted_door` (32x48), `scale_pan` (48x64), `slab_chain` (16x48, repeats downwards every 48 px). These stand
   on the floor: `turn_chime` (16x32: `idle`, `ring`), `rigger_winch` (48x48), `lead_stack` (32x32), `star_jar` (16x16, star at
   (8,10)). Lamps shine in `fbf2c4`. Resource node rows `starlead`, `duskbell`, `dusk` and `counterweight`
-  (`redraw/dusk_nodes.py`) are the last row of each sheet.
+  (`redraw/dusk_nodes.py`) follow the Slackwater's on each sheet.
+- **Eaves drawing**: ramps and shared shapes (grain, end grain, pegs, settled dust, folds, buttons, stitches, ticking) are in
+  `redraw/eaves_kit.py`. `redraw/eaves_tiles.py` draws the tileset, with a ninth row of variants. Its beams (rows 0-9) and boards
+  (11-14) have seams on rows 10 and 15 and one line of grain that crosses every tile border on row 4. `redraw/eaves_bg.py` draws
+  `eaves_bg_*`: trusses one behind another to a round window in the far gable, slits of daylight, sheeted furniture as hills, lights
+  of the world below between the floorboards; an armchair, washing and a wardrobe on a joist; dark timbers in front. It is the one
+  bright backdrop (ART_STYLE.md section 8). Six zones have a middle and a near layer of their own, `eaves_bg_{mid,near}_<zone>.png` from
+  `redraw/eaves_rooms_bg.py` (a landmark each: the stairs' balustrade, the rope's drum, collar beams with cages and a nest, trunks and a
+  rocking horse, the clock's wheels, the shutter), and see the far roof from elsewhere (`SEEN_FROM` in `nodes/zone_view.rs`). `fog_eaves` is in `redraw/lights.py`.
+- **Eaves props (`tools/artgen/redraw/eaves_props.py`)**. `dust_ledge` (16x16, anchor (8,0) = the walk surface, collision the top 6 px):
+  the four **columns are parts**, left end, middle, right end, single; the rows are `unlit` (dotted outline), `solid`, `crumble_1` to
+  `crumble_4` (the last 1.6 s; backwards the gathering); every stage has an outline of its own. `wakelamp` (24x40, flame at (12,13), light
+  `f8e8ac`): `cold`, `lit`, `gutter`, `capped`. `spikes_eaves` has the cell, rows and anchor of `spikes`. On the floor: `sheeted_armchair` (64x64),
+  `sheeted_table` (96x48), `hat_stand` (32x64), `loft_trunk` (48x32), `book_stack`, `linen_pile` (32x32), `loft_ladder` (32x96), `great_reel` (48x64),
+  `button_pile` (32x16), `jar_of_buttons` (16x24), `broken_toy` (32x24). On a wall: `stopped_clock` (32x48, it says nine), `slatted_hatch` (48x32),
+  `nailed_note` (16x16). These hang, like `plumb_line`: `hung_coat` (32x48), `clock_weight` (16x64), `great_rope` (16x48, repeats downwards every 48 px), `pendulum` (32x96), `cobweb_corner` (48x48, the
+  left corner; flip it for the right one). Resource node rows `heartwood_beam`, `beeswort`, `rain_bath` and `button_tin`
+  (`redraw/eaves_nodes.py`) are the last row of each sheet.
 - **Props of the Cinderworks (`tools/artgen/redraw/foundry_props.py`) and its round**: `waypoint` (32x48: `dormant`, `lit`),
   `steam_vent` (16x16: `idle`, `warn`, `blast`) + `steam_column` (16x64, stretched to the vent
   height), `crumble_ledge` (16x16, anchor = walk surface: `solid`, `shake`, `fall`, `gone`,
@@ -548,6 +621,14 @@ Old Fathom ([OLD_FATHOM.md](OLD_FATHOM.md); 34 files in `enemies/`, 33 events; 4
 and spectrograms, not auditioned; layered by `tools/audiogen/build_fathom.py`): `fathom_*` for the giant, its winches and the
 Low Lamp, `ravel_hop` / `ravel_undone` / `ravel_idle`. `fathom_winch` is a loop of 1.2 s (`edit/loop_mode=2`), `fathom_drum` has two takes.
 Its theme `boss_fathom` (`Track::Fathom`) is an ElevenLabs track like the others (2,500 credits), a loop of 56 bars cut from one take, chosen by ear from three.
+The afterlit bosses ([REMATCHES.md](REMATCHES.md); 4 files in `enemies/`, 31 ElevenLabs credits; measured with `measure.py`, not
+auditioned; layered by `tools/audiogen/build_afterlit.py`): `false_foghorn`, `false_landfall`, `poise_lend`,
+`poise_settle` (these two from sounds the game had), their blows timed to the moves'.
+The Eaves ([EAVES.md](EAVES.md); 60 files, 58 events, and two pieces of music; 4,558 ElevenLabs credits, 4,212 of them the music; measured with `measure.py` and
+spectrograms, not auditioned; built by `tools/audiogen/build_eaves.py`): `world/` `light_on`, `light_going`, `lamp_*`, `ambience_eaves_loop`; `player/`
+`footstep_wood` (3); `enemies/` the six foes, `keeper_*` (the Caretaker), the mini-bosses and rare foes as above, and
+`bellpull_rung`, `housemartlet_drop`, `halfpast_tock`. The manifest's `when` says what moment each is for and when its blow falls
+(`keeper_sweep` 0.70 s, `keeper_beat` 0.85 s, `keeper_shake` 0.50 s, `keeper_clean` 0.55 s, `douser_drop` 0.55 s). Music `boss_caretaker` and `exploration_eaves`, both generated.
 The weather ([WEATHER_AND_PHOTOS.md](WEATHER_AND_PHOTOS.md); 6 loops in `world/`; 1,869 ElevenLabs credits; layered by
 `tools/audiogen/build_weather.py`, measured with `measure.py`, not auditioned): `weather_rain`, `weather_ash`, `weather_glass`,
 `weather_draught`, `weather_mist`, `weather_spores`, over the bed of the region and as loud as the weather is strong (`loop=true`).

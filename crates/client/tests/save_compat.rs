@@ -703,3 +703,37 @@ fn deeds_default_and_are_credited_once() {
         assert_eq!(done(&a3), done(&a), "{c}");
     }
 }
+
+/// The bestiary added two defaulted fields to the account (`compendium.foes_met`, `compendium.others`):
+/// old files look the same when saved again, every foe they have a count of has its page, and what an
+/// older game does to a newer file costs nothing that game knows.
+#[test]
+fn old_accounts_open_a_filled_bestiary() {
+    use coop_client::logic::bestiary::{Step, entries};
+    for c in COMMITS {
+        let old = read(c, "account.json");
+        let mut a = Account::from_json(&old).unwrap();
+        let out = json(&a.to_json());
+        let book = &out["account"]["compendium"];
+        assert!(book.get("foes_met").is_none() && book.get("others").is_none());
+        for e in entries() {
+            let n = e.count(&a.compendium);
+            assert_eq!(
+                n > 0,
+                e.step(&a.compendium) >= Step::Beaten,
+                "{c}: {}",
+                e.key
+            );
+        }
+        let known = a.compendium.kills.clone();
+        a.compendium.meet("glintwing");
+        a.compendium.add_kill("ravel");
+        // As a game without the book reads and writes it: it has no such fields.
+        let mut v = json(&a.to_json());
+        let book = v["account"]["compendium"].as_object_mut().unwrap();
+        assert!(book.remove("foes_met").is_some() && book.remove("others").is_some());
+        let back = Account::from_json(&v.to_string()).unwrap();
+        assert_eq!(back.compendium.kills, known, "{c}");
+        assert!(back.compendium.foes_met.is_empty());
+    }
+}

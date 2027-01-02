@@ -969,6 +969,32 @@ mod tests {
     use crate::logic::audio::VolumeSettings;
     use crate::logic::bindings::{Bind, Device, keys};
 
+    /// A filter left on weapons hid the helmet found the next day. The order stays.
+    #[test]
+    fn a_new_start_shows_everything_in_the_order_chosen() {
+        use crate::logic::inventory::{Show, SortBy, View};
+        let mut s = Settings::default();
+        let view = View {
+            sort: SortBy::Level,
+            back: true,
+            show: Show::Weapons,
+        };
+        s.lists = Lists {
+            bag: view,
+            stash: view,
+            chest: view,
+        };
+        // (Also out of a file that an older version wrote.)
+        let file = s.merge_into_json("{}");
+        assert!(file.contains("weapons"), "{file}");
+        let all = View {
+            show: Show::All,
+            ..view
+        };
+        let next = Settings::from_json(&file).lists;
+        assert_eq!((next.bag, next.stash, next.chest), (all, all, all));
+    }
+
     #[test]
     fn roundtrip_keeps_audio_and_unknown_keys() {
         let mut s = Settings::default();

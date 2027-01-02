@@ -5,44 +5,105 @@
    "kind": "ground crawler",
    "sheet": "res://assets/enemies/shellgrub.png",
    "cell": [
-    32,
-    32
+    48,
+    40
    ],
-   "columns": 6,
+   "columns": 7,
    "anchor": [
-    16,
-    31
+    24,
+    39
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
+     "col": 0,
+     "frames": 6,
+     "fps": 6,
      "loop": true
     },
     "walk": {
-     "row": 1,
-     "frames": 6,
-     "fps": 8,
+     "row": 0,
+     "col": 6,
+     "frames": 8,
+     "fps": 10.5,
      "loop": true
     },
-    "hurt": {
+    "idle_look": {
      "row": 2,
-     "frames": 1,
-     "fps": 1,
+     "col": 0,
+     "frames": 10,
+     "fps": 7,
+     "loop": false
+    },
+    "walk_look": {
+     "row": 3,
+     "col": 3,
+     "frames": 8,
+     "fps": 10.5,
+     "loop": false
+    },
+    "turn": {
+     "row": 4,
+     "col": 4,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "notice": {
+     "row": 5,
+     "col": 1,
+     "frames": 4,
+     "fps": 13,
+     "loop": false
+    },
+    "windup": {
+     "row": 5,
+     "col": 5,
+     "frames": 5,
+     "fps": 15,
+     "loop": false,
+     "last": 0.09
+    },
+    "lunge": {
+     "row": 6,
+     "col": 3,
+     "frames": 4,
+     "fps": 20,
+     "loop": false
+    },
+    "settle": {
+     "row": 7,
+     "col": 0,
+     "frames": 4,
+     "fps": 13,
+     "loop": false
+    },
+    "hurt": {
+     "row": 7,
+     "col": 4,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "hurt_back": {
+     "row": 8,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 3,
-     "frames": 4,
-     "fps": 8,
+     "row": 8,
+     "col": 3,
+     "frames": 8,
+     "fps": 12,
      "loop": false
     }
    },
    "hitbox": [
-    6,
-    13,
+    14,
+    21,
     21,
     18
    ],
@@ -53,37 +114,98 @@
     "shellgrub_glow": {
      "sheet": "res://assets/enemies/shellgrub_glow.png",
      "cell": [
-      32,
-      32
+      48,
+      40
      ],
      "anchor": [
-      16,
-      31
+      24,
+      39
      ],
-     "columns": 6,
+     "columns": 7,
      "animations": {
       "idle": {
        "row": 0,
-       "frames": 4,
-       "fps": 5,
+       "col": 0,
+       "frames": 6,
+       "fps": 6,
        "loop": true
       },
       "walk": {
-       "row": 1,
-       "frames": 6,
-       "fps": 8,
+       "row": 0,
+       "col": 6,
+       "frames": 8,
+       "fps": 10.5,
        "loop": true
       },
-      "hurt": {
+      "idle_look": {
        "row": 2,
-       "frames": 1,
-       "fps": 1,
+       "col": 0,
+       "frames": 10,
+       "fps": 7,
+       "loop": false
+      },
+      "walk_look": {
+       "row": 3,
+       "col": 3,
+       "frames": 8,
+       "fps": 10.5,
+       "loop": false
+      },
+      "turn": {
+       "row": 4,
+       "col": 4,
+       "frames": 4,
+       "fps": 16,
+       "loop": false
+      },
+      "notice": {
+       "row": 5,
+       "col": 1,
+       "frames": 4,
+       "fps": 13,
+       "loop": false
+      },
+      "windup": {
+       "row": 5,
+       "col": 5,
+       "frames": 5,
+       "fps": 15,
+       "loop": false,
+       "last": 0.09
+      },
+      "lunge": {
+       "row": 6,
+       "col": 3,
+       "frames": 4,
+       "fps": 20,
+       "loop": false
+      },
+      "settle": {
+       "row": 7,
+       "col": 0,
+       "frames": 4,
+       "fps": 13,
+       "loop": false
+      },
+      "hurt": {
+       "row": 7,
+       "col": 4,
+       "frames": 3,
+       "fps": 12,
+       "loop": false
+      },
+      "hurt_back": {
+       "row": 8,
+       "col": 0,
+       "frames": 3,
+       "fps": 12,
        "loop": false
       },
       "death": {
-       "row": 3,
-       "frames": 4,
-       "fps": 8,
+       "row": 8,
+       "col": 3,
+       "frames": 8,
+       "fps": 12,
        "loop": false
       }
      },
@@ -96,44 +218,105 @@
    "kind": "flyer (anchor = body centre)",
    "sheet": "res://assets/enemies/gloam_moth.png",
    "cell": [
-    32,
-    32
+    40,
+    40
    ],
-   "columns": 4,
+   "columns": 7,
    "anchor": [
-    18,
-    17
+    22,
+    21
    ],
    "facing": "right",
    "animations": {
     "hover": {
      "row": 0,
-     "frames": 4,
-     "fps": 10,
+     "col": 0,
+     "frames": 8,
+     "fps": 20,
      "loop": true
     },
-    "dive": {
+    "hover_look": {
      "row": 1,
+     "col": 1,
+     "frames": 10,
+     "fps": 10,
+     "loop": false
+    },
+    "turn": {
+     "row": 2,
+     "col": 4,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "notice": {
+     "row": 3,
+     "col": 1,
      "frames": 4,
      "fps": 12,
      "loop": false
     },
+    "windup": {
+     "row": 3,
+     "col": 5,
+     "frames": 6,
+     "fps": 13,
+     "loop": false,
+     "last": 0.09
+    },
+    "dive": {
+     "row": 4,
+     "col": 4,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "dive_steep": {
+     "row": 5,
+     "col": 1,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "dive_flat": {
+     "row": 5,
+     "col": 5,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "recover": {
+     "row": 6,
+     "col": 2,
+     "frames": 9,
+     "fps": 9,
+     "loop": false
+    },
     "hurt": {
-     "row": 2,
-     "frames": 1,
-     "fps": 1,
+     "row": 7,
+     "col": 4,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "hurt_back": {
+     "row": 8,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 3,
-     "frames": 4,
-     "fps": 10,
+     "row": 8,
+     "col": 3,
+     "frames": 8,
+     "fps": 11,
      "loop": false
     }
    },
    "hitbox": [
-    10,
-    8,
+    14,
+    12,
     16,
     16
    ],
@@ -144,37 +327,98 @@
     "gloam_moth_glow": {
      "sheet": "res://assets/enemies/gloam_moth_glow.png",
      "cell": [
-      32,
-      32
+      40,
+      40
      ],
      "anchor": [
-      18,
-      17
+      22,
+      21
      ],
-     "columns": 4,
+     "columns": 7,
      "animations": {
       "hover": {
        "row": 0,
-       "frames": 4,
-       "fps": 10,
+       "col": 0,
+       "frames": 8,
+       "fps": 20,
        "loop": true
       },
-      "dive": {
+      "hover_look": {
        "row": 1,
+       "col": 1,
+       "frames": 10,
+       "fps": 10,
+       "loop": false
+      },
+      "turn": {
+       "row": 2,
+       "col": 4,
+       "frames": 4,
+       "fps": 16,
+       "loop": false
+      },
+      "notice": {
+       "row": 3,
+       "col": 1,
        "frames": 4,
        "fps": 12,
        "loop": false
       },
+      "windup": {
+       "row": 3,
+       "col": 5,
+       "frames": 6,
+       "fps": 13,
+       "loop": false,
+       "last": 0.09
+      },
+      "dive": {
+       "row": 4,
+       "col": 4,
+       "frames": 4,
+       "fps": 16,
+       "loop": false
+      },
+      "dive_steep": {
+       "row": 5,
+       "col": 1,
+       "frames": 4,
+       "fps": 16,
+       "loop": false
+      },
+      "dive_flat": {
+       "row": 5,
+       "col": 5,
+       "frames": 4,
+       "fps": 16,
+       "loop": false
+      },
+      "recover": {
+       "row": 6,
+       "col": 2,
+       "frames": 9,
+       "fps": 9,
+       "loop": false
+      },
       "hurt": {
-       "row": 2,
-       "frames": 1,
-       "fps": 1,
+       "row": 7,
+       "col": 4,
+       "frames": 3,
+       "fps": 12,
+       "loop": false
+      },
+      "hurt_back": {
+       "row": 8,
+       "col": 0,
+       "frames": 3,
+       "fps": 12,
        "loop": false
       },
       "death": {
-       "row": 3,
-       "frames": 4,
-       "fps": 10,
+       "row": 8,
+       "col": 3,
+       "frames": 8,
+       "fps": 11,
        "loop": false
       }
      },
@@ -187,44 +431,77 @@
    "kind": "ranged turret (rooted)",
    "sheet": "res://assets/enemies/bloomspitter.png",
    "cell": [
-    32,
-    32
+    48,
+    40
    ],
    "columns": 6,
    "anchor": [
-    16,
-    31
+    24,
+    39
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
+     "col": 0,
+     "frames": 8,
      "fps": 6,
      "loop": true
     },
-    "attack": {
+    "idle_look": {
      "row": 1,
-     "frames": 6,
+     "col": 2,
+     "frames": 11,
+     "fps": 8,
+     "loop": false
+    },
+    "turn": {
+     "row": 3,
+     "col": 1,
+     "frames": 4,
+     "fps": 15,
+     "loop": false
+    },
+    "notice": {
+     "row": 3,
+     "col": 5,
+     "frames": 4,
      "fps": 12,
      "loop": false
     },
-    "hurt": {
-     "row": 2,
-     "frames": 1,
-     "fps": 1,
+    "windup": {
+     "row": 4,
+     "col": 3,
+     "frames": 6,
+     "fps": 11,
+     "loop": false,
+     "last": 0.09
+    },
+    "attack": {
+     "row": 5,
+     "col": 3,
+     "frames": 9,
+     "fps": 18,
+     "loop": false
+    },
+    "flinch": {
+     "row": 7,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 3,
-     "frames": 4,
-     "fps": 8,
+     "row": 7,
+     "col": 3,
+     "frames": 9,
+     "fps": 10,
      "loop": false
     }
    },
    "hitbox": [
-    9,
-    8,
+    17,
+    16,
     15,
     23
    ],
@@ -241,37 +518,70 @@
     "bloomspitter_glow": {
      "sheet": "res://assets/enemies/bloomspitter_glow.png",
      "cell": [
-      32,
-      32
+      48,
+      40
      ],
      "anchor": [
-      16,
-      31
+      24,
+      39
      ],
      "columns": 6,
      "animations": {
       "idle": {
        "row": 0,
-       "frames": 4,
+       "col": 0,
+       "frames": 8,
        "fps": 6,
        "loop": true
       },
-      "attack": {
+      "idle_look": {
        "row": 1,
-       "frames": 6,
+       "col": 2,
+       "frames": 11,
+       "fps": 8,
+       "loop": false
+      },
+      "turn": {
+       "row": 3,
+       "col": 1,
+       "frames": 4,
+       "fps": 15,
+       "loop": false
+      },
+      "notice": {
+       "row": 3,
+       "col": 5,
+       "frames": 4,
        "fps": 12,
        "loop": false
       },
-      "hurt": {
-       "row": 2,
-       "frames": 1,
-       "fps": 1,
+      "windup": {
+       "row": 4,
+       "col": 3,
+       "frames": 6,
+       "fps": 11,
+       "loop": false,
+       "last": 0.09
+      },
+      "attack": {
+       "row": 5,
+       "col": 3,
+       "frames": 9,
+       "fps": 18,
+       "loop": false
+      },
+      "flinch": {
+       "row": 7,
+       "col": 0,
+       "frames": 3,
+       "fps": 12,
        "loop": false
       },
       "death": {
-       "row": 3,
-       "frames": 4,
-       "fps": 8,
+       "row": 7,
+       "col": 3,
+       "frames": 9,
+       "fps": 10,
        "loop": false
       }
      },
@@ -310,62 +620,112 @@
    "kind": "charging brute",
    "sheet": "res://assets/enemies/stonehorn.png",
    "cell": [
-    48,
-    48
+    64,
+    56
    ],
-   "columns": 6,
+   "columns": 8,
    "anchor": [
-    24,
-    47
+    32,
+    55
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
+     "col": 0,
+     "frames": 6,
+     "fps": 7,
      "loop": true
+    },
+    "idle_look": {
+     "row": 0,
+     "col": 6,
+     "frames": 8,
+     "fps": 11,
+     "loop": false
     },
     "walk": {
      "row": 1,
-     "frames": 6,
-     "fps": 8,
+     "col": 6,
+     "frames": 8,
+     "fps": 10.7,
      "loop": true
     },
-    "windup": {
+    "walk_look": {
      "row": 2,
-     "frames": 3,
-     "fps": 8,
+     "col": 6,
+     "frames": 8,
+     "fps": 10.7,
      "loop": false
     },
-    "charge": {
+    "turn": {
      "row": 3,
-     "frames": 4,
+     "col": 6,
+     "frames": 5,
      "fps": 14,
-     "loop": true
+     "loop": false
+    },
+    "notice": {
+     "row": 4,
+     "col": 3,
+     "frames": 4,
+     "fps": 11,
+     "loop": false
+    },
+    "windup": {
+     "row": 4,
+     "col": 7,
+     "frames": 8,
+     "fps": 12,
+     "loop": false,
+     "last": 0.09
+    },
+    "charge": {
+     "row": 5,
+     "col": 7,
+     "frames": 8,
+     "fps": 20,
+     "loop": false
+    },
+    "recover": {
+     "row": 6,
+     "col": 7,
+     "frames": 6,
+     "fps": 12,
+     "loop": false
     },
     "stun": {
-     "row": 4,
-     "frames": 4,
-     "fps": 8,
-     "loop": true
+     "row": 7,
+     "col": 5,
+     "frames": 9,
+     "fps": 10,
+     "loop": false
     },
-    "hurt": {
-     "row": 5,
-     "frames": 1,
-     "fps": 1,
+    "shake": {
+     "row": 8,
+     "col": 6,
+     "frames": 5,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 9,
+     "col": 3,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 6,
-     "frames": 5,
-     "fps": 8,
+     "row": 9,
+     "col": 6,
+     "frames": 10,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    8,
-    20,
+    16,
+    28,
     34,
     27
    ],
@@ -377,55 +737,105 @@
     "stonehorn_glow": {
      "sheet": "res://assets/enemies/stonehorn_glow.png",
      "cell": [
-      48,
-      48
+      64,
+      56
      ],
      "anchor": [
-      24,
-      47
+      32,
+      55
      ],
-     "columns": 6,
+     "columns": 8,
      "animations": {
       "idle": {
        "row": 0,
-       "frames": 4,
-       "fps": 5,
+       "col": 0,
+       "frames": 6,
+       "fps": 7,
        "loop": true
+      },
+      "idle_look": {
+       "row": 0,
+       "col": 6,
+       "frames": 8,
+       "fps": 11,
+       "loop": false
       },
       "walk": {
        "row": 1,
-       "frames": 6,
-       "fps": 8,
+       "col": 6,
+       "frames": 8,
+       "fps": 10.7,
        "loop": true
       },
-      "windup": {
+      "walk_look": {
        "row": 2,
-       "frames": 3,
-       "fps": 8,
+       "col": 6,
+       "frames": 8,
+       "fps": 10.7,
        "loop": false
       },
-      "charge": {
+      "turn": {
        "row": 3,
-       "frames": 4,
+       "col": 6,
+       "frames": 5,
        "fps": 14,
-       "loop": true
+       "loop": false
+      },
+      "notice": {
+       "row": 4,
+       "col": 3,
+       "frames": 4,
+       "fps": 11,
+       "loop": false
+      },
+      "windup": {
+       "row": 4,
+       "col": 7,
+       "frames": 8,
+       "fps": 12,
+       "loop": false,
+       "last": 0.09
+      },
+      "charge": {
+       "row": 5,
+       "col": 7,
+       "frames": 8,
+       "fps": 20,
+       "loop": false
+      },
+      "recover": {
+       "row": 6,
+       "col": 7,
+       "frames": 6,
+       "fps": 12,
+       "loop": false
       },
       "stun": {
-       "row": 4,
-       "frames": 4,
-       "fps": 8,
-       "loop": true
+       "row": 7,
+       "col": 5,
+       "frames": 9,
+       "fps": 10,
+       "loop": false
       },
-      "hurt": {
-       "row": 5,
-       "frames": 1,
-       "fps": 1,
+      "shake": {
+       "row": 8,
+       "col": 6,
+       "frames": 5,
+       "fps": 12,
+       "loop": false
+      },
+      "flinch": {
+       "row": 9,
+       "col": 3,
+       "frames": 3,
+       "fps": 12,
        "loop": false
       },
       "death": {
-       "row": 6,
-       "frames": 5,
-       "fps": 8,
+       "row": 9,
+       "col": 6,
+       "frames": 10,
+       "fps": 9,
        "loop": false
       }
      },
@@ -438,56 +848,127 @@
    "kind": "ceiling clinger / dropper",
    "sheet": "res://assets/enemies/driplurk.png",
    "cell": [
-    32,
-    32
+    48,
+    40
    ],
-   "columns": 4,
+   "columns": 6,
    "anchor": [
-    16,
-    16
+    24,
+    24
    ],
    "facing": "right",
    "animations": {
     "cling": {
      "row": 0,
-     "frames": 4,
-     "fps": 4,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
     },
-    "crawl": {
+    "cling_look": {
      "row": 1,
-     "frames": 4,
-     "fps": 8,
-     "loop": true
-    },
-    "drop": {
-     "row": 2,
-     "frames": 2,
-     "fps": 8,
+     "col": 2,
+     "frames": 8,
+     "fps": 7,
      "loop": false
     },
-    "pounce": {
+    "drop_windup": {
+     "row": 2,
+     "col": 4,
+     "frames": 5,
+     "fps": 14,
+     "loop": false,
+     "last": 0.08
+    },
+    "drop": {
      "row": 3,
+     "col": 3,
      "frames": 3,
+     "fps": 14,
+     "loop": false
+    },
+    "settle": {
+     "row": 4,
+     "col": 0,
+     "frames": 4,
+     "fps": 13,
+     "loop": false
+    },
+    "idle": {
+     "row": 4,
+     "col": 4,
+     "frames": 5,
+     "fps": 6,
+     "loop": true
+    },
+    "walk": {
+     "row": 5,
+     "col": 3,
+     "frames": 8,
+     "fps": 12,
+     "loop": true
+    },
+    "turn": {
+     "row": 6,
+     "col": 5,
+     "frames": 4,
+     "fps": 15,
+     "loop": false
+    },
+    "notice": {
+     "row": 7,
+     "col": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "windup": {
+     "row": 8,
+     "col": 1,
+     "frames": 5,
+     "fps": 13,
+     "loop": false,
+     "last": 0.09
+    },
+    "pounce": {
+     "row": 9,
+     "col": 0,
+     "frames": 4,
      "fps": 10,
      "loop": false
     },
+    "climb": {
+     "row": 9,
+     "col": 4,
+     "frames": 6,
+     "fps": 9,
+     "loop": true
+    },
     "hurt": {
-     "row": 4,
-     "frames": 1,
-     "fps": 1,
+     "row": 10,
+     "col": 4,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "hurt_back": {
+     "row": 11,
+     "col": 1,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 5,
-     "frames": 4,
-     "fps": 8,
+     "row": 11,
+     "col": 4,
+     "frames": 8,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    8,
-    14,
+    16,
+    22,
     18,
     12
    ],
@@ -506,49 +987,120 @@
     "driplurk_glow": {
      "sheet": "res://assets/enemies/driplurk_glow.png",
      "cell": [
-      32,
-      32
+      48,
+      40
      ],
      "anchor": [
-      16,
-      16
+      24,
+      24
      ],
-     "columns": 4,
+     "columns": 6,
      "animations": {
       "cling": {
        "row": 0,
-       "frames": 4,
-       "fps": 4,
+       "col": 0,
+       "frames": 8,
+       "fps": 6,
        "loop": true
       },
-      "crawl": {
+      "cling_look": {
        "row": 1,
-       "frames": 4,
-       "fps": 8,
-       "loop": true
-      },
-      "drop": {
-       "row": 2,
-       "frames": 2,
-       "fps": 8,
+       "col": 2,
+       "frames": 8,
+       "fps": 7,
        "loop": false
       },
-      "pounce": {
+      "drop_windup": {
+       "row": 2,
+       "col": 4,
+       "frames": 5,
+       "fps": 14,
+       "loop": false,
+       "last": 0.08
+      },
+      "drop": {
        "row": 3,
+       "col": 3,
        "frames": 3,
+       "fps": 14,
+       "loop": false
+      },
+      "settle": {
+       "row": 4,
+       "col": 0,
+       "frames": 4,
+       "fps": 13,
+       "loop": false
+      },
+      "idle": {
+       "row": 4,
+       "col": 4,
+       "frames": 5,
+       "fps": 6,
+       "loop": true
+      },
+      "walk": {
+       "row": 5,
+       "col": 3,
+       "frames": 8,
+       "fps": 12,
+       "loop": true
+      },
+      "turn": {
+       "row": 6,
+       "col": 5,
+       "frames": 4,
+       "fps": 15,
+       "loop": false
+      },
+      "notice": {
+       "row": 7,
+       "col": 3,
+       "frames": 4,
+       "fps": 12,
+       "loop": false
+      },
+      "windup": {
+       "row": 8,
+       "col": 1,
+       "frames": 5,
+       "fps": 13,
+       "loop": false,
+       "last": 0.09
+      },
+      "pounce": {
+       "row": 9,
+       "col": 0,
+       "frames": 4,
        "fps": 10,
        "loop": false
       },
+      "climb": {
+       "row": 9,
+       "col": 4,
+       "frames": 6,
+       "fps": 9,
+       "loop": true
+      },
       "hurt": {
-       "row": 4,
-       "frames": 1,
-       "fps": 1,
+       "row": 10,
+       "col": 4,
+       "frames": 3,
+       "fps": 12,
+       "loop": false
+      },
+      "hurt_back": {
+       "row": 11,
+       "col": 1,
+       "frames": 3,
+       "fps": 12,
        "loop": false
       },
       "death": {
-       "row": 5,
-       "frames": 4,
-       "fps": 8,
+       "row": 11,
+       "col": 4,
+       "frames": 8,
+       "fps": 9,
        "loop": false
       }
      }
@@ -1131,50 +1683,105 @@
    "kind": "swarm flyer (anchor = body centre)",
    "sheet": "res://assets/enemies/sparkmite.png",
    "cell": [
-    16,
-    16
+    24,
+    24
    ],
-   "columns": 4,
+   "columns": 6,
    "anchor": [
-    8,
-    8
+    12,
+    12
    ],
    "facing": "right",
    "animations": {
     "fly": {
      "row": 0,
-     "frames": 4,
-     "fps": 14,
+     "col": 0,
+     "frames": 8,
+     "fps": 16,
      "loop": true
+    },
+    "fly_look": {
+     "row": 1,
+     "col": 2,
+     "frames": 8,
+     "fps": 9,
+     "loop": false
+    },
+    "turn": {
+     "row": 2,
+     "col": 4,
+     "frames": 3,
+     "fps": 16,
+     "loop": false
+    },
+    "notice": {
+     "row": 3,
+     "col": 1,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
     },
     "windup": {
-     "row": 1,
-     "frames": 2,
-     "fps": 12,
-     "loop": true
+     "row": 3,
+     "col": 5,
+     "frames": 5,
+     "fps": 13,
+     "loop": false,
+     "last": 0.09
     },
     "dart": {
-     "row": 2,
-     "frames": 2,
-     "fps": 14,
-     "loop": true
+     "row": 4,
+     "col": 4,
+     "frames": 4,
+     "fps": 18,
+     "loop": false
+    },
+    "dart_down": {
+     "row": 5,
+     "col": 2,
+     "frames": 4,
+     "fps": 18,
+     "loop": false
+    },
+    "dart_up": {
+     "row": 6,
+     "col": 0,
+     "frames": 4,
+     "fps": 18,
+     "loop": false
+    },
+    "recover": {
+     "row": 6,
+     "col": 4,
+     "frames": 5,
+     "fps": 10,
+     "loop": false
     },
     "hurt": {
-     "row": 3,
-     "frames": 1,
-     "fps": 1,
+     "row": 7,
+     "col": 3,
+     "frames": 3,
+     "fps": 14,
+     "loop": false
+    },
+    "hurt_back": {
+     "row": 8,
+     "col": 0,
+     "frames": 3,
+     "fps": 14,
      "loop": false
     },
     "death": {
-     "row": 4,
-     "frames": 4,
+     "row": 8,
+     "col": 3,
+     "frames": 8,
      "fps": 10,
      "loop": false
     }
    },
    "hitbox": [
-    4,
-    4,
+    8,
+    8,
     8,
     8
    ],
@@ -1185,42 +1792,97 @@
     "sparkmite_glow": {
      "sheet": "res://assets/enemies/sparkmite_glow.png",
      "cell": [
-      16,
-      16
+      24,
+      24
      ],
      "anchor": [
-      8,
-      8
+      12,
+      12
      ],
-     "columns": 4,
+     "columns": 6,
      "animations": {
       "fly": {
        "row": 0,
-       "frames": 4,
-       "fps": 14,
+       "col": 0,
+       "frames": 8,
+       "fps": 16,
        "loop": true
+      },
+      "fly_look": {
+       "row": 1,
+       "col": 2,
+       "frames": 8,
+       "fps": 9,
+       "loop": false
+      },
+      "turn": {
+       "row": 2,
+       "col": 4,
+       "frames": 3,
+       "fps": 16,
+       "loop": false
+      },
+      "notice": {
+       "row": 3,
+       "col": 1,
+       "frames": 4,
+       "fps": 12,
+       "loop": false
       },
       "windup": {
-       "row": 1,
-       "frames": 2,
-       "fps": 12,
-       "loop": true
+       "row": 3,
+       "col": 5,
+       "frames": 5,
+       "fps": 13,
+       "loop": false,
+       "last": 0.09
       },
       "dart": {
-       "row": 2,
-       "frames": 2,
-       "fps": 14,
-       "loop": true
+       "row": 4,
+       "col": 4,
+       "frames": 4,
+       "fps": 18,
+       "loop": false
+      },
+      "dart_down": {
+       "row": 5,
+       "col": 2,
+       "frames": 4,
+       "fps": 18,
+       "loop": false
+      },
+      "dart_up": {
+       "row": 6,
+       "col": 0,
+       "frames": 4,
+       "fps": 18,
+       "loop": false
+      },
+      "recover": {
+       "row": 6,
+       "col": 4,
+       "frames": 5,
+       "fps": 10,
+       "loop": false
       },
       "hurt": {
-       "row": 3,
-       "frames": 1,
-       "fps": 1,
+       "row": 7,
+       "col": 3,
+       "frames": 3,
+       "fps": 14,
+       "loop": false
+      },
+      "hurt_back": {
+       "row": 8,
+       "col": 0,
+       "frames": 3,
+       "fps": 14,
        "loop": false
       },
       "death": {
-       "row": 4,
-       "frames": 4,
+       "row": 8,
+       "col": 3,
+       "frames": 8,
        "fps": 10,
        "loop": false
       }
@@ -2026,50 +2688,105 @@
    "kind": "summoned wisp (swarm)",
    "sheet": "res://assets/enemies/hushmote.png",
    "cell": [
-    16,
-    16
+    24,
+    24
    ],
-   "columns": 4,
+   "columns": 6,
    "anchor": [
-    8,
-    13
+    12,
+    17
    ],
    "facing": "right",
    "animations": {
     "fly": {
      "row": 0,
+     "col": 0,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "fly_look": {
+     "row": 1,
+     "col": 2,
+     "frames": 8,
+     "fps": 8,
+     "loop": false
+    },
+    "turn": {
+     "row": 2,
+     "col": 4,
+     "frames": 3,
+     "fps": 16,
+     "loop": false
+    },
+    "notice": {
+     "row": 3,
+     "col": 1,
      "frames": 4,
      "fps": 12,
-     "loop": true
+     "loop": false
     },
     "windup": {
-     "row": 1,
-     "frames": 2,
+     "row": 3,
+     "col": 5,
+     "frames": 5,
      "fps": 12,
-     "loop": true
+     "loop": false,
+     "last": 0.09
     },
     "dart": {
-     "row": 2,
-     "frames": 2,
-     "fps": 14,
-     "loop": true
+     "row": 4,
+     "col": 4,
+     "frames": 4,
+     "fps": 18,
+     "loop": false
+    },
+    "dart_down": {
+     "row": 5,
+     "col": 2,
+     "frames": 4,
+     "fps": 18,
+     "loop": false
+    },
+    "dart_up": {
+     "row": 6,
+     "col": 0,
+     "frames": 4,
+     "fps": 18,
+     "loop": false
+    },
+    "recover": {
+     "row": 6,
+     "col": 4,
+     "frames": 5,
+     "fps": 10,
+     "loop": false
     },
     "hurt": {
-     "row": 3,
-     "frames": 1,
-     "fps": 1,
+     "row": 7,
+     "col": 3,
+     "frames": 3,
+     "fps": 14,
+     "loop": false
+    },
+    "hurt_back": {
+     "row": 8,
+     "col": 0,
+     "frames": 3,
+     "fps": 14,
      "loop": false
     },
     "death": {
-     "row": 4,
-     "frames": 4,
+     "row": 8,
+     "col": 3,
+     "frames": 7,
      "fps": 10,
      "loop": false
     }
    },
    "hitbox": [
-    3,
-    3,
+    7,
+    7,
     10,
     10
    ],
@@ -2080,42 +2797,97 @@
     "hushmote_glow": {
      "sheet": "res://assets/enemies/hushmote_glow.png",
      "cell": [
-      16,
-      16
+      24,
+      24
      ],
      "anchor": [
-      8,
-      13
+      12,
+      17
      ],
-     "columns": 4,
+     "columns": 6,
      "animations": {
       "fly": {
        "row": 0,
+       "col": 0,
+       "frames": 8,
+       "fps": 10,
+       "loop": true
+      },
+      "fly_look": {
+       "row": 1,
+       "col": 2,
+       "frames": 8,
+       "fps": 8,
+       "loop": false
+      },
+      "turn": {
+       "row": 2,
+       "col": 4,
+       "frames": 3,
+       "fps": 16,
+       "loop": false
+      },
+      "notice": {
+       "row": 3,
+       "col": 1,
        "frames": 4,
        "fps": 12,
-       "loop": true
+       "loop": false
       },
       "windup": {
-       "row": 1,
-       "frames": 2,
+       "row": 3,
+       "col": 5,
+       "frames": 5,
        "fps": 12,
-       "loop": true
+       "loop": false,
+       "last": 0.09
       },
       "dart": {
-       "row": 2,
-       "frames": 2,
-       "fps": 14,
-       "loop": true
+       "row": 4,
+       "col": 4,
+       "frames": 4,
+       "fps": 18,
+       "loop": false
+      },
+      "dart_down": {
+       "row": 5,
+       "col": 2,
+       "frames": 4,
+       "fps": 18,
+       "loop": false
+      },
+      "dart_up": {
+       "row": 6,
+       "col": 0,
+       "frames": 4,
+       "fps": 18,
+       "loop": false
+      },
+      "recover": {
+       "row": 6,
+       "col": 4,
+       "frames": 5,
+       "fps": 10,
+       "loop": false
       },
       "hurt": {
-       "row": 3,
-       "frames": 1,
-       "fps": 1,
+       "row": 7,
+       "col": 3,
+       "frames": 3,
+       "fps": 14,
+       "loop": false
+      },
+      "hurt_back": {
+       "row": 8,
+       "col": 0,
+       "frames": 3,
+       "fps": 14,
        "loop": false
       },
       "death": {
-       "row": 4,
-       "frames": 4,
+       "row": 8,
+       "col": 3,
+       "frames": 7,
        "fps": 10,
        "loop": false
       }
@@ -5564,6 +6336,1215 @@
        "frames": 4,
        "fps": 12,
        "loop": true
+      }
+     }
+    }
+   }
+  },
+  "dustkin": {
+   "name": "Dustkin",
+   "kind": "ground drifter (ball of fluff)",
+   "sheet": "res://assets/enemies/dustkin.png",
+   "cell": [
+    40,
+    40
+   ],
+   "columns": 6,
+   "anchor": [
+    20,
+    39
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "roll": {
+     "row": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": true
+    },
+    "recover": {
+     "row": 4,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "hurt": {
+     "row": 5,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 6,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    },
+    "idle_thick": {
+     "row": 7,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk_thick": {
+     "row": 8,
+     "frames": 6,
+     "fps": 9,
+     "loop": true
+    }
+   },
+   "hitbox": [
+    10,
+    21,
+    20,
+    18
+   ],
+   "hp_tier": "low",
+   "contact_damage": true,
+   "behaviour": "loose (idle, walk) a blow goes half through it; windup packs it dark and close, roll; recover shakes it loose; idle_thick / walk_thick: in a light",
+   "fx": {}
+  },
+  "douser": {
+   "name": "Douser",
+   "kind": "candle-snuffer on two legs",
+   "sheet": "res://assets/enemies/douser.png",
+   "cell": [
+    48,
+    48
+   ],
+   "columns": 6,
+   "anchor": [
+    24,
+    47
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 9,
+     "loop": true
+    },
+    "windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "drop": {
+     "row": 3,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "stuck": {
+     "row": 4,
+     "frames": 4,
+     "fps": 7,
+     "loop": true
+    },
+    "cap_windup": {
+     "row": 5,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "capping": {
+     "row": 6,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "recover": {
+     "row": 7,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 8,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 9,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    15,
+    21,
+    18,
+    26
+   ],
+   "hp_tier": "mid",
+   "contact_damage": true,
+   "behaviour": "windup tips its cone back and stands tall, drop: leap, fall, land; stuck: feet out on both sides; cap_windup holds the cone out, capping sits on the lamp",
+   "fx": {
+    "douser_mark": {
+     "sheet": "res://assets/enemies/douser_mark.png",
+     "cell": [
+      40,
+      16
+     ],
+     "anchor": [
+      20,
+      10
+     ],
+     "columns": 4,
+     "animations": {
+      "warn": {
+       "row": 0,
+       "frames": 4,
+       "fps": 6,
+       "loop": false
+      }
+     }
+    }
+   }
+  },
+  "swathe": {
+   "name": "Swathe",
+   "kind": "armchair under a sheet (ambusher)",
+   "sheet": "res://assets/enemies/swathe.png",
+   "cell": [
+    96,
+    64
+   ],
+   "columns": 6,
+   "anchor": [
+    48,
+    63
+   ],
+   "facing": "right",
+   "animations": {
+    "hidden": {
+     "row": 0,
+     "frames": 6,
+     "fps": 2,
+     "loop": true
+    },
+    "rise": {
+     "row": 1,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "walk": {
+     "row": 2,
+     "frames": 6,
+     "fps": 9,
+     "loop": true
+    },
+    "windup": {
+     "row": 3,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "billow": {
+     "row": 4,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "flat": {
+     "row": 5,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 6,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 7,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    35,
+    23,
+    26,
+    40
+   ],
+   "hp_tier": "mid",
+   "contact_damage": true,
+   "behaviour": "hidden breathes once a lap; rise; windup lifts the sheet over the bare frame, billow brings it down 90 px wide, flat: the frame sunk in it, open",
+   "fx": {}
+  },
+  "castor": {
+   "name": "Castor",
+   "kind": "footstool on wheels (rebounder)",
+   "sheet": "res://assets/enemies/castor.png",
+   "cell": [
+    56,
+    48
+   ],
+   "columns": 6,
+   "anchor": [
+    28,
+    47
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 9,
+     "loop": true
+    },
+    "windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "run": {
+     "row": 3,
+     "frames": 4,
+     "fps": 14,
+     "loop": true
+    },
+    "bounce": {
+     "row": 4,
+     "frames": 3,
+     "fps": 9,
+     "loop": false
+    },
+    "tipped": {
+     "row": 5,
+     "frames": 4,
+     "fps": 6,
+     "loop": true
+    },
+    "hurt": {
+     "row": 6,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 7,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    13,
+    21,
+    30,
+    26
+   ],
+   "hp_tier": "mid",
+   "contact_damage": true,
+   "behaviour": "windup digs in, tail up; run; bounce: squashed, flung back, landed; tipped: wheels in the air",
+   "fx": {}
+  },
+  "pincushion": {
+   "name": "Pincushion",
+   "kind": "pincushion (bristler)",
+   "sheet": "res://assets/enemies/pincushion.png",
+   "cell": [
+    56,
+    48
+   ],
+   "columns": 6,
+   "anchor": [
+    27,
+    47
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 9,
+     "loop": true
+    },
+    "windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "jab": {
+     "row": 3,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "swell": {
+     "row": 4,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "pins": {
+     "row": 5,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "bare": {
+     "row": 6,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "recover": {
+     "row": 7,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "hurt": {
+     "row": 8,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 9,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    15,
+    25,
+    24,
+    22
+   ],
+   "hp_tier": "mid",
+   "contact_damage": true,
+   "behaviour": "windup / jab with its needle; swell, pins fly, bare: slack, stuffing out; recover: new pins",
+   "fx": {
+    "pincushion_pin": {
+     "sheet": "res://assets/enemies/pincushion_pin.png",
+     "cell": [
+      24,
+      16
+     ],
+     "anchor": [
+      12,
+      8
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    }
+   }
+  },
+  "quarterjack": {
+   "name": "Quarterjack",
+   "kind": "iron bellman (chimer)",
+   "sheet": "res://assets/enemies/quarterjack.png",
+   "cell": [
+    80,
+    72
+   ],
+   "columns": 6,
+   "anchor": [
+    36,
+    71
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 9,
+     "loop": true
+    },
+    "raise": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "strike": {
+     "row": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "shove_windup": {
+     "row": 4,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "shove": {
+     "row": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "recover": {
+     "row": 6,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 7,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 8,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    25,
+    33,
+    22,
+    38
+   ],
+   "hp_tier": "high",
+   "contact_damage": true,
+   "behaviour": "raise: hammer straight up over its head; strike hits the floor in frame 1; shove_windup leans back, shove",
+   "fx": {
+    "quarterjack_ring": {
+     "sheet": "res://assets/enemies/quarterjack_ring.png",
+     "cell": [
+      32,
+      24
+     ],
+     "anchor": [
+      16,
+      23
+     ],
+     "columns": 4,
+     "animations": {
+      "roll": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    }
+   }
+  },
+  "caretaker": {
+   "name": "The Caretaker",
+   "kind": "boss (clothes-horse under a sheet)",
+   "sheet": "res://assets/enemies/caretaker.png",
+   "cell": [
+    192,
+    176
+   ],
+   "columns": 16,
+   "anchor": [
+    96,
+    175
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "col": 0,
+     "frames": 6,
+     "fps": 6,
+     "loop": true
+    },
+    "walk": {
+     "row": 0,
+     "col": 6,
+     "frames": 8,
+     "fps": 11,
+     "loop": true
+    },
+    "sweep_windup": {
+     "row": 0,
+     "col": 14,
+     "frames": 7,
+     "fps": 12,
+     "loop": false
+    },
+    "sweep": {
+     "row": 1,
+     "col": 5,
+     "frames": 6,
+     "fps": 14,
+     "loop": false
+    },
+    "beat_windup": {
+     "row": 1,
+     "col": 11,
+     "frames": 7,
+     "fps": 9,
+     "loop": false
+    },
+    "beat": {
+     "row": 2,
+     "col": 2,
+     "frames": 6,
+     "fps": 13,
+     "loop": false
+    },
+    "cap_windup": {
+     "row": 2,
+     "col": 8,
+     "frames": 7,
+     "fps": 8,
+     "loop": false
+    },
+    "cap": {
+     "row": 2,
+     "col": 15,
+     "frames": 5,
+     "fps": 10,
+     "loop": false
+    },
+    "cover_windup": {
+     "row": 3,
+     "col": 4,
+     "frames": 8,
+     "fps": 6,
+     "loop": false
+    },
+    "cover": {
+     "row": 3,
+     "col": 12,
+     "frames": 7,
+     "fps": 9,
+     "loop": false
+    },
+    "tangled": {
+     "row": 4,
+     "col": 3,
+     "frames": 6,
+     "fps": 6,
+     "loop": true
+    },
+    "hurt": {
+     "row": 4,
+     "col": 9,
+     "frames": 3,
+     "fps": 9,
+     "loop": false
+    },
+    "idle_2": {
+     "row": 4,
+     "col": 12,
+     "frames": 6,
+     "fps": 6,
+     "loop": true
+    },
+    "walk_2": {
+     "row": 5,
+     "col": 2,
+     "frames": 8,
+     "fps": 11,
+     "loop": true
+    },
+    "sweep_windup_2": {
+     "row": 5,
+     "col": 10,
+     "frames": 7,
+     "fps": 12,
+     "loop": false
+    },
+    "sweep_2": {
+     "row": 6,
+     "col": 1,
+     "frames": 6,
+     "fps": 14,
+     "loop": false
+    },
+    "beat_windup_2": {
+     "row": 6,
+     "col": 7,
+     "frames": 7,
+     "fps": 9,
+     "loop": false
+    },
+    "beat_2": {
+     "row": 6,
+     "col": 14,
+     "frames": 6,
+     "fps": 13,
+     "loop": false
+    },
+    "cap_windup_2": {
+     "row": 7,
+     "col": 4,
+     "frames": 7,
+     "fps": 8,
+     "loop": false
+    },
+    "cap_2": {
+     "row": 7,
+     "col": 11,
+     "frames": 5,
+     "fps": 10,
+     "loop": false
+    },
+    "cover_windup_2": {
+     "row": 8,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
+     "loop": false
+    },
+    "cover_2": {
+     "row": 8,
+     "col": 8,
+     "frames": 7,
+     "fps": 9,
+     "loop": false
+    },
+    "tangled_2": {
+     "row": 8,
+     "col": 15,
+     "frames": 6,
+     "fps": 6,
+     "loop": true
+    },
+    "hurt_2": {
+     "row": 9,
+     "col": 5,
+     "frames": 3,
+     "fps": 9,
+     "loop": false
+    },
+    "shake_windup_2": {
+     "row": 9,
+     "col": 8,
+     "frames": 5,
+     "fps": 11,
+     "loop": false
+    },
+    "shake_2": {
+     "row": 9,
+     "col": 13,
+     "frames": 5,
+     "fps": 11,
+     "loop": false
+    },
+    "turnout_windup_2": {
+     "row": 10,
+     "col": 2,
+     "frames": 6,
+     "fps": 8,
+     "loop": false
+    },
+    "turnout_2": {
+     "row": 10,
+     "col": 8,
+     "frames": 5,
+     "fps": 9,
+     "loop": false
+    },
+    "idle_3": {
+     "row": 10,
+     "col": 13,
+     "frames": 6,
+     "fps": 6,
+     "loop": true
+    },
+    "walk_3": {
+     "row": 11,
+     "col": 3,
+     "frames": 8,
+     "fps": 11,
+     "loop": true
+    },
+    "sweep_windup_3": {
+     "row": 11,
+     "col": 11,
+     "frames": 7,
+     "fps": 12,
+     "loop": false
+    },
+    "sweep_3": {
+     "row": 12,
+     "col": 2,
+     "frames": 6,
+     "fps": 14,
+     "loop": false
+    },
+    "beat_windup_3": {
+     "row": 12,
+     "col": 8,
+     "frames": 7,
+     "fps": 9,
+     "loop": false
+    },
+    "beat_3": {
+     "row": 12,
+     "col": 15,
+     "frames": 6,
+     "fps": 13,
+     "loop": false
+    },
+    "cap_windup_3": {
+     "row": 13,
+     "col": 5,
+     "frames": 7,
+     "fps": 8,
+     "loop": false
+    },
+    "cap_3": {
+     "row": 13,
+     "col": 12,
+     "frames": 5,
+     "fps": 10,
+     "loop": false
+    },
+    "cover_windup_3": {
+     "row": 14,
+     "col": 1,
+     "frames": 8,
+     "fps": 6,
+     "loop": false
+    },
+    "cover_3": {
+     "row": 14,
+     "col": 9,
+     "frames": 7,
+     "fps": 9,
+     "loop": false
+    },
+    "tangled_3": {
+     "row": 15,
+     "col": 0,
+     "frames": 6,
+     "fps": 6,
+     "loop": true
+    },
+    "hurt_3": {
+     "row": 15,
+     "col": 6,
+     "frames": 3,
+     "fps": 9,
+     "loop": false
+    },
+    "shake_windup_3": {
+     "row": 15,
+     "col": 9,
+     "frames": 5,
+     "fps": 11,
+     "loop": false
+    },
+    "shake_3": {
+     "row": 15,
+     "col": 14,
+     "frames": 5,
+     "fps": 11,
+     "loop": false
+    },
+    "turnout_windup_3": {
+     "row": 16,
+     "col": 3,
+     "frames": 6,
+     "fps": 8,
+     "loop": false
+    },
+    "turnout_3": {
+     "row": 16,
+     "col": 9,
+     "frames": 5,
+     "fps": 9,
+     "loop": false
+    },
+    "clean_windup_3": {
+     "row": 16,
+     "col": 14,
+     "frames": 5,
+     "fps": 10,
+     "loop": false
+    },
+    "clean_3": {
+     "row": 17,
+     "col": 3,
+     "frames": 6,
+     "fps": 18,
+     "loop": true
+    },
+    "rest": {
+     "row": 17,
+     "col": 9,
+     "frames": 4,
+     "fps": 2,
+     "loop": true
+    },
+    "roar": {
+     "row": 17,
+     "col": 13,
+     "frames": 9,
+     "fps": 5,
+     "loop": false
+    },
+    "unveil": {
+     "row": 18,
+     "col": 6,
+     "frames": 9,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 18,
+     "col": 15,
+     "frames": 14,
+     "fps": 9,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    72,
+    83,
+    48,
+    92
+   ],
+   "hp_tier": "boss",
+   "contact_damage": true,
+   "behaviour": "rows carry _2 / _3 for its phases: whole; torn, off one shoulder; bare frame, the night-light in the open. tangled*: open, the light shows. clean*: folded to under half its height",
+   "meta": {
+    "points": {
+     "feet": [
+      96,
+      175
+     ],
+     "cone_cap": [
+      171,
+      142
+     ],
+     "cone_cap_2": [
+      171,
+      142
+     ],
+     "cone_cap_3": [
+      171,
+      142
+     ],
+     "cone_cap_windup": [
+      133,
+      69
+     ],
+     "cone_cap_windup_2": [
+      133,
+      69
+     ],
+     "cone_cap_windup_3": [
+      133,
+      69
+     ],
+     "light_beat_3": [
+      112,
+      109
+     ],
+     "light_beat_windup_3": [
+      89,
+      90
+     ],
+     "light_cap_3": [
+      107,
+      105
+     ],
+     "light_cap_windup_3": [
+      82,
+      102
+     ],
+     "light_clean_3": [
+      98,
+      148
+     ],
+     "light_clean_windup_3": [
+      101,
+      146
+     ],
+     "light_cover": [
+      102,
+      106
+     ],
+     "light_cover_2": [
+      102,
+      106
+     ],
+     "light_cover_3": [
+      98,
+      92
+     ],
+     "light_cover_windup_3": [
+      94,
+      91
+     ],
+     "light_hurt_3": [
+      91,
+      96
+     ],
+     "light_idle_3": [
+      98,
+      92
+     ],
+     "light_shake_3": [
+      102,
+      100
+     ],
+     "light_shake_windup_3": [
+      89,
+      101
+     ],
+     "light_sweep_3": [
+      106,
+      110
+     ],
+     "light_sweep_windup_3": [
+      89,
+      109
+     ],
+     "light_tangled": [
+      99,
+      107
+     ],
+     "light_tangled_2": [
+      99,
+      107
+     ],
+     "light_tangled_3": [
+      99,
+      107
+     ],
+     "light_turnout_3": [
+      99,
+      99
+     ],
+     "light_turnout_windup_3": [
+      93,
+      90
+     ],
+     "light_walk_3": [
+      99,
+      90
+     ]
+    }
+   },
+   "fx": {
+    "caretaker_mothball": {
+     "sheet": "res://assets/enemies/caretaker_mothball.png",
+     "cell": [
+      24,
+      24
+     ],
+     "anchor": [
+      12,
+      12
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      },
+      "burst": {
+       "row": 1,
+       "frames": 4,
+       "fps": 14,
+       "loop": false
+      }
+     }
+    },
+    "caretaker_dust": {
+     "sheet": "res://assets/enemies/caretaker_dust.png",
+     "cell": [
+      40,
+      24
+     ],
+     "anchor": [
+      20,
+      23
+     ],
+     "columns": 4,
+     "animations": {
+      "roll": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    },
+    "caretaker_wave": {
+     "sheet": "res://assets/enemies/caretaker_wave.png",
+     "cell": [
+      32,
+      24
+     ],
+     "anchor": [
+      16,
+      23
+     ],
+     "columns": 4,
+     "animations": {
+      "roll": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    },
+    "caretaker_cap": {
+     "sheet": "res://assets/enemies/caretaker_cap.png",
+     "cell": [
+      64,
+      64
+     ],
+     "anchor": [
+      32,
+      32
+     ],
+     "columns": 6,
+     "animations": {
+      "warn": {
+       "row": 0,
+       "frames": 6,
+       "fps": 6,
+       "loop": false
+      }
+     }
+    },
+    "caretaker_cone": {
+     "sheet": "res://assets/enemies/caretaker_cone.png",
+     "cell": [
+      40,
+      40
+     ],
+     "anchor": [
+      20,
+      39
+     ],
+     "columns": 4,
+     "animations": {
+      "sit": {
+       "row": 0,
+       "frames": 4,
+       "fps": 5,
+       "loop": true
+      },
+      "knock": {
+       "row": 1,
+       "frames": 2,
+       "fps": 12,
+       "loop": false
+      },
+      "off": {
+       "row": 2,
+       "frames": 4,
+       "fps": 12,
+       "loop": false
+      }
+     }
+    },
+    "caretaker_sheet": {
+     "sheet": "res://assets/enemies/caretaker_sheet.png",
+     "cell": [
+      64,
+      48
+     ],
+     "anchor": [
+      0,
+      32
+     ],
+     "columns": 4,
+     "animations": {
+      "edge": {
+       "row": 0,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      },
+      "body": {
+       "row": 1,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      },
+      "top": {
+       "row": 2,
+       "frames": 4,
+       "fps": 6,
+       "loop": true
+      },
+      "lie": {
+       "row": 3,
+       "frames": 4,
+       "fps": 4,
+       "loop": true
+      },
+      "lift": {
+       "row": 4,
+       "frames": 4,
+       "fps": 10,
+       "loop": false
       }
      }
     }
@@ -10327,6 +12308,870 @@
    "contact_damage": false,
    "behaviour": "a darned doll of plum cloth with button eyes, a needle for a staff, threads leading off it in all directions"
   },
+  "tallboy": {
+   "name": "The Tallboy",
+   "kind": "mini-boss: a walnut chest of drawers, its two small ones for eyes, that goes from foot to foot",
+   "sheet": "res://assets/enemies/tallboy.png",
+   "cell": [
+    112,
+    80
+   ],
+   "columns": 6,
+   "anchor": [
+    42,
+    79
+   ],
+   "facing": "right",
+   "animations": {
+    "rest": {
+     "row": 0,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "idle": {
+     "row": 1,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 2,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 3,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "a": {
+     "row": 4,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "b_windup": {
+     "row": 5,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "b": {
+     "row": 6,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "c_windup": {
+     "row": 7,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "c": {
+     "row": 8,
+     "frames": 4,
+     "fps": 10,
+     "loop": false
+    },
+    "open": {
+     "row": 9,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "tired": {
+     "row": 10,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 11,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 12,
+     "frames": 6,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    22,
+    23,
+    40,
+    56
+   ],
+   "hp_tier": "mini-boss",
+   "contact_damage": false,
+   "behaviour": "Pulls out one drawer after another (`open`: all three out): each is a step to stand on and its soft place; the top one empties itself on the floor.",
+   "fx": {
+    "tallboy_sock": {
+     "sheet": "res://assets/enemies/tallboy_sock.png",
+     "cell": [
+      16,
+      16
+     ],
+     "anchor": [
+      8,
+      8
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    },
+    "tallboy_wave": {
+     "sheet": "res://assets/enemies/tallboy_wave.png",
+     "cell": [
+      24,
+      16
+     ],
+     "anchor": [
+      12,
+      15
+     ],
+     "columns": 4,
+     "animations": {
+      "roll": {
+       "row": 0,
+       "frames": 4,
+       "fps": 10,
+       "loop": true
+      }
+     }
+    },
+    "tallboy_heap": {
+     "sheet": "res://assets/enemies/tallboy_heap.png",
+     "cell": [
+      32,
+      24
+     ],
+     "anchor": [
+      16,
+      23
+     ],
+     "columns": 3,
+     "animations": {
+      "warn": {
+       "row": 0,
+       "frames": 2,
+       "fps": 6,
+       "loop": true
+      },
+      "fall": {
+       "row": 1,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      }
+     }
+    }
+   }
+  },
+  "bellpull": {
+   "name": "Old Bellpull",
+   "kind": "mini-boss: a tassel the size of a calf with a knob for a head, on the end of a rope that goes up out of sight",
+   "sheet": "res://assets/enemies/bellpull.png",
+   "cell": [
+    80,
+    88
+   ],
+   "columns": 6,
+   "anchor": [
+    40,
+    67
+   ],
+   "facing": "right",
+   "animations": {
+    "rest": {
+     "row": 0,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "idle": {
+     "row": 1,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "a": {
+     "row": 3,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "b_windup": {
+     "row": 4,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "b": {
+     "row": 5,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "c_windup": {
+     "row": 6,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "c": {
+     "row": 7,
+     "frames": 4,
+     "fps": 10,
+     "loop": false
+    },
+    "tired": {
+     "row": 8,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "rung": {
+     "row": 9,
+     "frames": 4,
+     "fps": 10,
+     "loop": true
+    },
+    "hurt": {
+     "row": 10,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 11,
+     "frames": 6,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    27,
+    25,
+    26,
+    42
+   ],
+   "hp_tier": "mini-boss",
+   "contact_damage": false,
+   "behaviour": "Hangs by its rope from (40, 14) of the sheet. Pull it down three times while it hangs low (`tired`) and the bell far up answers: stunned by its own ringing (`rung`).",
+   "fx": {
+    "bellpull_dust": {
+     "sheet": "res://assets/enemies/bellpull_dust.png",
+     "cell": [
+      24,
+      24
+     ],
+     "anchor": [
+      12,
+      23
+     ],
+     "columns": 3,
+     "animations": {
+      "warn": {
+       "row": 0,
+       "frames": 2,
+       "fps": 6,
+       "loop": true
+      },
+      "fall": {
+       "row": 1,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      }
+     }
+    }
+   }
+  },
+  "wingchair": {
+   "name": "The Good Chair",
+   "kind": "mini-boss: a wing chair in worn rose damask nobody was allowed to sit in",
+   "sheet": "res://assets/enemies/wingchair.png",
+   "cell": [
+    120,
+    80
+   ],
+   "columns": 6,
+   "anchor": [
+    50,
+    79
+   ],
+   "facing": "right",
+   "animations": {
+    "rest": {
+     "row": 0,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "idle": {
+     "row": 1,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 2,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 3,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "a": {
+     "row": 4,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "b_windup": {
+     "row": 5,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "b": {
+     "row": 6,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "c_windup": {
+     "row": 7,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "c": {
+     "row": 8,
+     "frames": 4,
+     "fps": 10,
+     "loop": false
+    },
+    "shut": {
+     "row": 9,
+     "frames": 4,
+     "fps": 6,
+     "loop": true
+    },
+    "tired": {
+     "row": 10,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 11,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 12,
+     "frames": 6,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    30,
+    29,
+    40,
+    50
+   ],
+   "hp_tier": "mini-boss",
+   "contact_damage": false,
+   "behaviour": "Scoops whoever stands in front of it onto its seat and shuts its wings (`shut`); three blows from inside or from friends free them. Blows from behind ring on its frame.",
+   "fx": {
+    "wingchair_wave": {
+     "sheet": "res://assets/enemies/wingchair_wave.png",
+     "cell": [
+      24,
+      16
+     ],
+     "anchor": [
+      12,
+      15
+     ],
+     "columns": 4,
+     "animations": {
+      "roll": {
+       "row": 0,
+       "frames": 4,
+       "fps": 10,
+       "loop": true
+      }
+     }
+    }
+   }
+  },
+  "housemartlet": {
+   "name": "The Lodger",
+   "kind": "mini-boss: a big untidy bird mended with a teaspoon and a piece of ticking",
+   "sheet": "res://assets/enemies/housemartlet.png",
+   "cell": [
+    104,
+    88
+   ],
+   "columns": 6,
+   "anchor": [
+    50,
+    66
+   ],
+   "facing": "right",
+   "animations": {
+    "rest": {
+     "row": 0,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "idle": {
+     "row": 1,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "a": {
+     "row": 3,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "b_windup": {
+     "row": 4,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "b": {
+     "row": 5,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "c_windup": {
+     "row": 6,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "c": {
+     "row": 7,
+     "frames": 4,
+     "fps": 10,
+     "loop": false
+    },
+    "tired": {
+     "row": 8,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 9,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 10,
+     "frames": 6,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    32,
+    38,
+    36,
+    28
+   ],
+   "hp_tier": "mini-boss",
+   "contact_damage": false,
+   "behaviour": "Each time it is struck out of the air it drops a nest of what it took (`housemartlet_nest`): break it, or it settles there (`c`) and mends itself.",
+   "fx": {
+    "housemartlet_loot": {
+     "sheet": "res://assets/enemies/housemartlet_loot.png",
+     "cell": [
+      16,
+      16
+     ],
+     "anchor": [
+      8,
+      8
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    },
+    "housemartlet_nest": {
+     "sheet": "res://assets/enemies/housemartlet_nest.png",
+     "cell": [
+      48,
+      32
+     ],
+     "anchor": [
+      24,
+      31
+     ],
+     "columns": 3,
+     "animations": {
+      "stand": {
+       "row": 0,
+       "frames": 2,
+       "fps": 2,
+       "loop": true
+      },
+      "mend": {
+       "row": 1,
+       "frames": 2,
+       "fps": 4,
+       "loop": true
+      },
+      "hit": {
+       "row": 2,
+       "frames": 2,
+       "fps": 10,
+       "loop": false
+      },
+      "break": {
+       "row": 3,
+       "frames": 3,
+       "fps": 8,
+       "loop": false
+      }
+     }
+    }
+   }
+  },
+  "halfpast": {
+   "name": "Half-Past",
+   "kind": "mini-boss: a pendulum with a clock's face, its hands for a moustache, two weights for fists",
+   "sheet": "res://assets/enemies/halfpast.png",
+   "cell": [
+    96,
+    88
+   ],
+   "columns": 6,
+   "anchor": [
+    48,
+    57
+   ],
+   "facing": "right",
+   "animations": {
+    "rest": {
+     "row": 0,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "idle": {
+     "row": 1,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "a_windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "a": {
+     "row": 3,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "b_windup": {
+     "row": 4,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "b": {
+     "row": 5,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "c_windup": {
+     "row": 6,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "c": {
+     "row": 7,
+     "frames": 4,
+     "fps": 10,
+     "loop": false
+    },
+    "tired": {
+     "row": 8,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 9,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 10,
+     "frames": 6,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    30,
+    17,
+    36,
+    40
+   ],
+   "hp_tier": "mini-boss",
+   "contact_damage": false,
+   "behaviour": "Hangs by its rod from (48, 8) of the sheet. Swings wall to wall on the beat, slow only at the ends; every blow on the beat shortens its swing, until it stands still (`tired`).",
+   "fx": {
+    "halfpast_hand": {
+     "sheet": "res://assets/enemies/halfpast_hand.png",
+     "cell": [
+      24,
+      24
+     ],
+     "anchor": [
+      12,
+      12
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 14,
+       "loop": true
+      }
+     }
+    }
+   }
+  },
+  "silverfish": {
+   "name": "Silverfish",
+   "kind": "rare foe (flee)",
+   "sheet": "res://assets/enemies/silverfish.png",
+   "cell": [
+    48,
+    32
+   ],
+   "columns": 6,
+   "anchor": [
+    23,
+    31
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "move": {
+     "row": 1,
+     "frames": 6,
+     "fps": 12,
+     "loop": true
+    },
+    "act": {
+     "row": 2,
+     "frames": 3,
+     "fps": 6,
+     "loop": false
+    },
+    "hurt": {
+     "row": 3,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 4,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    13,
+    19,
+    20,
+    12
+   ],
+   "hp_tier": "rare",
+   "contact_damage": false,
+   "behaviour": "a silver bristletail as long as an arm, always with the corner of somebody's page in its mouth"
+  },
+  "buttonjar": {
+   "name": "Button Jar",
+   "kind": "rare foe (hide)",
+   "sheet": "res://assets/enemies/buttonjar.png",
+   "cell": [
+    40,
+    40
+   ],
+   "columns": 6,
+   "anchor": [
+    20,
+    39
+   ],
+   "facing": "right",
+   "animations": {
+    "hidden": {
+     "row": 0,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
+    },
+    "idle": {
+     "row": 1,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "move": {
+     "row": 2,
+     "frames": 6,
+     "fps": 12,
+     "loop": true
+    },
+    "act": {
+     "row": 3,
+     "frames": 3,
+     "fps": 6,
+     "loop": false
+    },
+    "hurt": {
+     "row": 4,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 5,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    12,
+    17,
+    16,
+    22
+   ],
+   "hp_tier": "rare",
+   "contact_damage": false,
+   "behaviour": "a jar of buttons under a tied cloth; opened: two of the buttons look at you, and the lid has teeth"
+  },
+  "dinnergong": {
+   "name": "Dinner Gong",
+   "kind": "rare foe (call)",
+   "sheet": "res://assets/enemies/dinnergong.png",
+   "cell": [
+    40,
+    40
+   ],
+   "columns": 6,
+   "anchor": [
+    20,
+    39
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "move": {
+     "row": 1,
+     "frames": 6,
+     "fps": 12,
+     "loop": true
+    },
+    "act": {
+     "row": 2,
+     "frames": 3,
+     "fps": 6,
+     "loop": false
+    },
+    "hurt": {
+     "row": 3,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 4,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    10,
+    13,
+    20,
+    26
+   ],
+   "hp_tier": "rare",
+   "contact_damage": false,
+   "behaviour": "a small brass gong with a face, walking about in its own frame, the beater in its one hand"
+  },
   "fathom_knot": {
    "name": "The Knot",
    "kind": "part of the giant",
@@ -10692,6 +13537,1298 @@
    "hp_tier": "low",
    "contact_damage": true,
    "behaviour": "a tangle out of Old Fathom's beard: scuttles, sinks down, hops"
+  },
+  "colossus_afterlit": {
+   "name": "Afterlit Colossus",
+   "kind": "boss",
+   "sheet": "res://assets/enemies/colossus_afterlit.png",
+   "cell": [
+    256,
+    160
+   ],
+   "columns": 8,
+   "anchor": [
+    128,
+    159
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "hurt": {
+     "row": 0,
+     "frames": 2,
+     "fps": 10,
+     "loop": false,
+     "col": 4
+    },
+    "reap_windup": {
+     "row": 1,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "plant_windup": {
+     "row": 1,
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "col": 3
+    },
+    "reap": {
+     "row": 2,
+     "frames": 8,
+     "fps": 12,
+     "loop": false
+    },
+    "plant": {
+     "row": 3,
+     "frames": 8,
+     "fps": 12,
+     "loop": false
+    },
+    "slam": {
+     "row": 4,
+     "frames": 6,
+     "fps": 10,
+     "loop": false
+    },
+    "volley": {
+     "row": 5,
+     "frames": 6,
+     "fps": 10,
+     "loop": false
+    },
+    "death": {
+     "row": 6,
+     "frames": 6,
+     "fps": 6,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    102,
+    85,
+    52,
+    75
+   ],
+   "hp_tier": "boss",
+   "contact_damage": true,
+   "behaviour": "the Colossus before it was a ruin; reap sweeps the lamp-post low, plant drives it into the floor (docs/REMATCHES.md)",
+   "fx": {
+    "afterlit_lamp": {
+     "sheet": "res://assets/enemies/afterlit_lamp.png",
+     "cell": [
+      48,
+      88
+     ],
+     "anchor": [
+      24,
+      87
+     ],
+     "columns": 8,
+     "animations": {
+      "warn": {
+       "row": 0,
+       "frames": 4,
+       "fps": 10,
+       "loop": false
+      },
+      "flare": {
+       "row": 1,
+       "frames": 8,
+       "fps": 10,
+       "loop": false
+      }
+     }
+    }
+   }
+  },
+  "kilnwraith_afterlit": {
+   "name": "Afterlit Kilnwraith",
+   "kind": "boss",
+   "sheet": "res://assets/enemies/kilnwraith_afterlit.png",
+   "cell": [
+    192,
+    192
+   ],
+   "columns": 8,
+   "anchor": [
+    88,
+    191
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "dash": {
+     "row": 0,
+     "frames": 4,
+     "fps": 14,
+     "loop": true,
+     "col": 4
+    },
+    "run": {
+     "row": 1,
+     "frames": 6,
+     "fps": 12,
+     "loop": true
+    },
+    "hurt": {
+     "row": 1,
+     "frames": 2,
+     "fps": 6,
+     "loop": false,
+     "col": 6
+    },
+    "crouch": {
+     "row": 2,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "rise": {
+     "row": 2,
+     "frames": 3,
+     "fps": 10,
+     "loop": false,
+     "col": 3
+    },
+    "dive": {
+     "row": 3,
+     "frames": 3,
+     "fps": 12,
+     "loop": true
+    },
+    "perch": {
+     "row": 3,
+     "frames": 4,
+     "fps": 8,
+     "loop": true,
+     "col": 3
+    },
+    "cast": {
+     "row": 4,
+     "frames": 4,
+     "fps": 10,
+     "loop": true
+    },
+    "roar": {
+     "row": 4,
+     "frames": 4,
+     "fps": 8,
+     "loop": true,
+     "col": 4
+    },
+    "blow_windup": {
+     "row": 5,
+     "frames": 3,
+     "fps": 7,
+     "loop": false
+    },
+    "shut_windup": {
+     "row": 5,
+     "frames": 3,
+     "fps": 7,
+     "loop": false,
+     "col": 3
+    },
+    "blow": {
+     "row": 6,
+     "frames": 8,
+     "fps": 12,
+     "loop": false
+    },
+    "shut": {
+     "row": 7,
+     "frames": 8,
+     "fps": 12,
+     "loop": false
+    },
+    "death": {
+     "row": 8,
+     "frames": 6,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    70,
+    127,
+    36,
+    64
+   ],
+   "hp_tier": "boss",
+   "contact_damage": true,
+   "behaviour": "the Kilnwraith while the kiln was at work; blow lets two bubbles of glass go, shut claps the kiln's doors (docs/REMATCHES.md)",
+   "fx": {
+    "afterlit_bubble": {
+     "sheet": "res://assets/enemies/afterlit_bubble.png",
+     "cell": [
+      32,
+      32
+     ],
+     "anchor": [
+      16,
+      16
+     ],
+     "columns": 6,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 6,
+       "fps": 9,
+       "loop": true
+      },
+      "burst": {
+       "row": 1,
+       "frames": 4,
+       "fps": 14,
+       "loop": false
+      }
+     }
+    },
+    "afterlit_door": {
+     "sheet": "res://assets/enemies/afterlit_door.png",
+     "cell": [
+      32,
+      48
+     ],
+     "anchor": [
+      16,
+      47
+     ],
+     "columns": 6,
+     "animations": {
+      "roll": {
+       "row": 0,
+       "frames": 6,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    }
+   }
+  },
+  "soughmother_afterlit": {
+   "name": "Afterlit Soughmother",
+   "kind": "boss",
+   "sheet": "res://assets/enemies/soughmother_afterlit.png",
+   "cell": [
+    252,
+    200
+   ],
+   "columns": 8,
+   "anchor": [
+    132,
+    146
+   ],
+   "facing": "right",
+   "animations": {
+    "glide": {
+     "row": 0,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "bank": {
+     "row": 0,
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "col": 6
+    },
+    "swoop": {
+     "row": 1,
+     "frames": 4,
+     "fps": 12,
+     "loop": true,
+     "col": 1
+    },
+    "draw": {
+     "row": 1,
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "col": 5
+    },
+    "inhale": {
+     "row": 2,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "rear": {
+     "row": 2,
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "col": 4
+    },
+    "beat": {
+     "row": 2,
+     "frames": 4,
+     "fps": 10,
+     "loop": true,
+     "col": 7
+    },
+    "gather": {
+     "row": 3,
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "col": 3
+    },
+    "cast": {
+     "row": 3,
+     "frames": 4,
+     "fps": 8,
+     "loop": true,
+     "col": 6
+    },
+    "hurt": {
+     "row": 4,
+     "frames": 2,
+     "fps": 6,
+     "loop": false,
+     "col": 2
+    },
+    "glide_3": {
+     "row": 4,
+     "frames": 6,
+     "fps": 8,
+     "loop": true,
+     "col": 4
+    },
+    "glide_2": {
+     "row": 4,
+     "frames": 6,
+     "fps": 8,
+     "loop": true,
+     "col": 4
+    },
+    "hurt_3": {
+     "row": 5,
+     "frames": 2,
+     "fps": 6,
+     "loop": false,
+     "col": 2
+    },
+    "hurt_2": {
+     "row": 5,
+     "frames": 2,
+     "fps": 6,
+     "loop": false,
+     "col": 2
+    },
+    "bank_2": {
+     "row": 0,
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "col": 6
+    },
+    "bank_3": {
+     "row": 0,
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "col": 6
+    },
+    "swoop_2": {
+     "row": 1,
+     "frames": 4,
+     "fps": 12,
+     "loop": true,
+     "col": 1
+    },
+    "swoop_3": {
+     "row": 1,
+     "frames": 4,
+     "fps": 12,
+     "loop": true,
+     "col": 1
+    },
+    "draw_2": {
+     "row": 1,
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "col": 5
+    },
+    "draw_3": {
+     "row": 1,
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "col": 5
+    },
+    "inhale_2": {
+     "row": 2,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "inhale_3": {
+     "row": 2,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "rear_2": {
+     "row": 2,
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "col": 4
+    },
+    "rear_3": {
+     "row": 2,
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "col": 4
+    },
+    "beat_2": {
+     "row": 2,
+     "frames": 4,
+     "fps": 10,
+     "loop": true,
+     "col": 7
+    },
+    "beat_3": {
+     "row": 2,
+     "frames": 4,
+     "fps": 10,
+     "loop": true,
+     "col": 7
+    },
+    "gather_2": {
+     "row": 3,
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "col": 3
+    },
+    "gather_3": {
+     "row": 3,
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "col": 3
+    },
+    "cast_2": {
+     "row": 3,
+     "frames": 4,
+     "fps": 8,
+     "loop": true,
+     "col": 6
+    },
+    "cast_3": {
+     "row": 3,
+     "frames": 4,
+     "fps": 8,
+     "loop": true,
+     "col": 6
+    },
+    "rest": {
+     "row": 5,
+     "frames": 2,
+     "fps": 2,
+     "loop": true,
+     "col": 4
+    },
+    "roar": {
+     "row": 5,
+     "frames": 4,
+     "fps": 8,
+     "loop": true,
+     "col": 6
+    },
+    "death": {
+     "row": 6,
+     "frames": 8,
+     "fps": 8,
+     "loop": false,
+     "col": 2
+    },
+    "knell_windup": {
+     "row": 7,
+     "frames": 3,
+     "fps": 7,
+     "loop": false,
+     "col": 2
+    },
+    "knell": {
+     "row": 7,
+     "frames": 8,
+     "fps": 12,
+     "loop": false,
+     "col": 5
+    },
+    "furl_windup": {
+     "row": 8,
+     "frames": 3,
+     "fps": 7,
+     "loop": false,
+     "col": 5
+    },
+    "furl": {
+     "row": 9,
+     "frames": 8,
+     "fps": 12,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    77,
+    106,
+    110,
+    40
+   ],
+   "hp_tier": "boss",
+   "contact_damage": true,
+   "behaviour": "the Soughmother when she still led the procession; knell brings the great bell down, furl lets plumes go all round (docs/REMATCHES.md)",
+   "fx": {
+    "afterlit_plume": {
+     "sheet": "res://assets/enemies/afterlit_plume.png",
+     "cell": [
+      24,
+      24
+     ],
+     "anchor": [
+      12,
+      12
+     ],
+     "columns": 6,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 6,
+       "fps": 14,
+       "loop": true
+      },
+      "burst": {
+       "row": 1,
+       "frames": 4,
+       "fps": 14,
+       "loop": false
+      }
+     }
+    }
+   }
+  },
+  "falselight_afterlit": {
+   "name": "Afterlit Falselight",
+   "kind": "boss",
+   "sheet": "res://assets/enemies/falselight_afterlit.png",
+   "cell": [
+    264,
+    176
+   ],
+   "columns": 8,
+   "anchor": [
+    112,
+    175
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "col": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 0,
+     "col": 4,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "pincer_windup": {
+     "row": 1,
+     "col": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "pincer": {
+     "row": 1,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "beam_windup": {
+     "row": 2,
+     "col": 0,
+     "frames": 3,
+     "fps": 4,
+     "loop": false
+    },
+    "beam": {
+     "row": 2,
+     "col": 3,
+     "frames": 4,
+     "fps": 10,
+     "loop": true
+    },
+    "hunch": {
+     "row": 2,
+     "col": 7,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "lob": {
+     "row": 3,
+     "col": 2,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "bellow": {
+     "row": 3,
+     "col": 5,
+     "frames": 3,
+     "fps": 4,
+     "loop": false
+    },
+    "surge": {
+     "row": 4,
+     "col": 0,
+     "frames": 4,
+     "fps": 6,
+     "loop": true
+    },
+    "hurt": {
+     "row": 4,
+     "col": 4,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "idle_2": {
+     "row": 4,
+     "col": 6,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "idle_3": {
+     "row": 4,
+     "col": 6,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk_2": {
+     "row": 0,
+     "col": 4,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "walk_3": {
+     "row": 0,
+     "col": 4,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "pincer_windup_2": {
+     "row": 1,
+     "col": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "pincer_windup_3": {
+     "row": 1,
+     "col": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "pincer_2": {
+     "row": 1,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "pincer_3": {
+     "row": 1,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "beam_windup_2": {
+     "row": 2,
+     "col": 0,
+     "frames": 3,
+     "fps": 4,
+     "loop": false
+    },
+    "beam_windup_3": {
+     "row": 2,
+     "col": 0,
+     "frames": 3,
+     "fps": 4,
+     "loop": false
+    },
+    "beam_2": {
+     "row": 2,
+     "col": 3,
+     "frames": 4,
+     "fps": 10,
+     "loop": true
+    },
+    "beam_3": {
+     "row": 2,
+     "col": 3,
+     "frames": 4,
+     "fps": 10,
+     "loop": true
+    },
+    "hunch_2": {
+     "row": 2,
+     "col": 7,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "hunch_3": {
+     "row": 2,
+     "col": 7,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "lob_2": {
+     "row": 3,
+     "col": 2,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "lob_3": {
+     "row": 3,
+     "col": 2,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "bellow_2": {
+     "row": 3,
+     "col": 5,
+     "frames": 3,
+     "fps": 4,
+     "loop": false
+    },
+    "bellow_3": {
+     "row": 3,
+     "col": 5,
+     "frames": 3,
+     "fps": 4,
+     "loop": false
+    },
+    "surge_2": {
+     "row": 4,
+     "col": 0,
+     "frames": 4,
+     "fps": 6,
+     "loop": true
+    },
+    "surge_3": {
+     "row": 4,
+     "col": 0,
+     "frames": 4,
+     "fps": 6,
+     "loop": true
+    },
+    "hurt_2": {
+     "row": 4,
+     "col": 4,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "hurt_3": {
+     "row": 4,
+     "col": 4,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "scuttle_windup_3": {
+     "row": 5,
+     "col": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "scuttle_3": {
+     "row": 5,
+     "col": 5,
+     "frames": 4,
+     "fps": 14,
+     "loop": true
+    },
+    "gather_3": {
+     "row": 6,
+     "col": 1,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "cast_3": {
+     "row": 6,
+     "col": 4,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "rest": {
+     "row": 7,
+     "col": 0,
+     "frames": 4,
+     "fps": 2,
+     "loop": true
+    },
+    "roar": {
+     "row": 7,
+     "col": 4,
+     "frames": 4,
+     "fps": 4,
+     "loop": false
+    },
+    "death": {
+     "row": 8,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
+     "loop": false
+    },
+    "landfall_windup": {
+     "row": 9,
+     "col": 0,
+     "frames": 3,
+     "fps": 7,
+     "loop": false
+    },
+    "landfall": {
+     "row": 9,
+     "col": 3,
+     "frames": 8,
+     "fps": 12,
+     "loop": false
+    },
+    "foghorn_windup": {
+     "row": 10,
+     "col": 3,
+     "frames": 3,
+     "fps": 7,
+     "loop": false
+    },
+    "foghorn": {
+     "row": 10,
+     "col": 6,
+     "frames": 8,
+     "fps": 12,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    70,
+    111,
+    84,
+    64
+   ],
+   "hp_tier": "boss",
+   "contact_damage": true,
+   "behaviour": "the Falselight while its light was true; landfall brings the whole tower down in front, foghorn blows three times (docs/REMATCHES.md)",
+   "fx": {
+    "afterlit_blast": {
+     "sheet": "res://assets/enemies/afterlit_blast.png",
+     "cell": [
+      32,
+      40
+     ],
+     "anchor": [
+      16,
+      39
+     ],
+     "columns": 4,
+     "animations": {
+      "roll": {
+       "row": 0,
+       "frames": 4,
+       "fps": 14,
+       "loop": true
+      }
+     }
+    }
+   }
+  },
+  "counterpoise_afterlit": {
+   "name": "Afterlit Counterpoise",
+   "kind": "boss",
+   "sheet": "res://assets/enemies/counterpoise_afterlit.png",
+   "cell": [
+    300,
+    160
+   ],
+   "columns": 8,
+   "anchor": [
+    96,
+    159
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "col": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 0,
+     "col": 4,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "pan_windup": {
+     "row": 1,
+     "col": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "pan": {
+     "row": 1,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "swing_windup": {
+     "row": 2,
+     "col": 0,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "swing": {
+     "row": 2,
+     "col": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "tip_windup": {
+     "row": 2,
+     "col": 7,
+     "frames": 3,
+     "fps": 4,
+     "loop": false
+    },
+    "tip": {
+     "row": 3,
+     "col": 2,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "heave": {
+     "row": 3,
+     "col": 6,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "lob": {
+     "row": 4,
+     "col": 1,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "hurt": {
+     "row": 4,
+     "col": 4,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "idle_2": {
+     "row": 4,
+     "col": 6,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "idle_3": {
+     "row": 5,
+     "col": 2,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk_2": {
+     "row": 0,
+     "col": 4,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "walk_3": {
+     "row": 0,
+     "col": 4,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "pan_windup_2": {
+     "row": 1,
+     "col": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "pan_windup_3": {
+     "row": 1,
+     "col": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "pan_2": {
+     "row": 1,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "pan_3": {
+     "row": 1,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "swing_windup_2": {
+     "row": 2,
+     "col": 0,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "swing_windup_3": {
+     "row": 2,
+     "col": 0,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "swing_2": {
+     "row": 2,
+     "col": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "swing_3": {
+     "row": 2,
+     "col": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "tip_windup_2": {
+     "row": 2,
+     "col": 7,
+     "frames": 3,
+     "fps": 4,
+     "loop": false
+    },
+    "tip_windup_3": {
+     "row": 2,
+     "col": 7,
+     "frames": 3,
+     "fps": 4,
+     "loop": false
+    },
+    "tip_2": {
+     "row": 3,
+     "col": 2,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "tip_3": {
+     "row": 3,
+     "col": 2,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "heave_2": {
+     "row": 3,
+     "col": 6,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "heave_3": {
+     "row": 3,
+     "col": 6,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "lob_2": {
+     "row": 4,
+     "col": 1,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "lob_3": {
+     "row": 4,
+     "col": 1,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "hurt_2": {
+     "row": 5,
+     "col": 6,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "hurt_3": {
+     "row": 6,
+     "col": 0,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "gather_2": {
+     "row": 6,
+     "col": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "gather_3": {
+     "row": 6,
+     "col": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "cast_2": {
+     "row": 6,
+     "col": 5,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "cast_3": {
+     "row": 6,
+     "col": 5,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "whirl_windup_3": {
+     "row": 7,
+     "col": 1,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "whirl_3": {
+     "row": 7,
+     "col": 4,
+     "frames": 4,
+     "fps": 14,
+     "loop": true
+    },
+    "rest": {
+     "row": 8,
+     "col": 0,
+     "frames": 4,
+     "fps": 2,
+     "loop": true
+    },
+    "roar": {
+     "row": 8,
+     "col": 4,
+     "frames": 4,
+     "fps": 4,
+     "loop": false
+    },
+    "death": {
+     "row": 9,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
+     "loop": false
+    },
+    "lend_windup": {
+     "row": 10,
+     "col": 0,
+     "frames": 3,
+     "fps": 7,
+     "loop": false
+    },
+    "lend": {
+     "row": 10,
+     "col": 3,
+     "frames": 8,
+     "fps": 12,
+     "loop": false
+    },
+    "settle_windup": {
+     "row": 11,
+     "col": 3,
+     "frames": 3,
+     "fps": 7,
+     "loop": false
+    },
+    "settle": {
+     "row": 11,
+     "col": 6,
+     "frames": 8,
+     "fps": 12,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    68,
+    75,
+    56,
+    84
+   ],
+   "hp_tier": "boss",
+   "contact_damage": true,
+   "behaviour": "the Counterpoise while it weighed the day against the night; lend slides a pan out along the floor and back, settle has it hauled up by its line and dropped (docs/REMATCHES.md)"
   }
  },
  "props": {
@@ -11463,6 +15600,12 @@
      "frames": 4,
      "fps": 4,
      "loop": true
+    },
+    "heartwood_beam": {
+     "row": 10,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
     }
    },
    "note": "ore vein / crystal seam (Delving); one row per kind, `spent` while it regrows"
@@ -11545,6 +15688,12 @@
      "frames": 4,
      "fps": 3,
      "loop": true
+    },
+    "beeswort": {
+     "row": 11,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
     }
    },
    "note": "herbs, fungi and mosses (Foraging)"
@@ -11606,6 +15755,12 @@
     },
     "dusk": {
      "row": 7,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "rain_bath": {
+     "row": 8,
      "frames": 4,
      "fps": 4,
      "loop": true
@@ -11676,6 +15831,12 @@
     },
     "counterweight": {
      "row": 8,
+     "frames": 2,
+     "fps": 3,
+     "loop": true
+    },
+    "button_tin": {
+     "row": 9,
      "frames": 2,
      "fps": 3,
      "loop": true
@@ -12467,6 +16628,12 @@
     },
     "dusk": {
      "row": 7,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "eaves": {
+     "row": 8,
      "frames": 1,
      "fps": 1,
      "loop": false
@@ -13401,6 +17568,660 @@
    },
    "note": "`checkpoint_shrine` of the Plumbless: same cell, rows and anchor"
   },
+  "dust_ledge": {
+   "sheet": "res://assets/props/dust_ledge.png",
+   "cell": [
+    16,
+    16
+   ],
+   "columns": 4,
+   "anchor": [
+    8,
+    0
+   ],
+   "collision": [
+    0,
+    0,
+    16,
+    6
+   ],
+   "animations": {
+    "unlit": {
+     "row": 0,
+     "frames": 4,
+     "fps": 1,
+     "loop": false
+    },
+    "solid": {
+     "row": 1,
+     "frames": 4,
+     "fps": 1,
+     "loop": false
+    },
+    "crumble_1": {
+     "row": 2,
+     "frames": 4,
+     "fps": 1,
+     "loop": false
+    },
+    "crumble_2": {
+     "row": 3,
+     "frames": 4,
+     "fps": 1,
+     "loop": false
+    },
+    "crumble_3": {
+     "row": 4,
+     "frames": 4,
+     "fps": 1,
+     "loop": false
+    },
+    "crumble_4": {
+     "row": 5,
+     "frames": 4,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "a cell of the ledge that light makes of dust; anchor = walk surface centre. The four columns are parts, not frames: left end, middle, right end, single. unlit: the dotted outline; crumble_1 to _4: the last 1.6 s; backwards they are the gathering"
+  },
+  "wakelamp": {
+   "sheet": "res://assets/props/wakelamp.png",
+   "cell": [
+    24,
+    40
+   ],
+   "columns": 4,
+   "anchor": [
+    12,
+    39
+   ],
+   "collision": null,
+   "animations": {
+    "cold": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "lit": {
+     "row": 1,
+     "frames": 4,
+     "fps": 6,
+     "loop": true
+    },
+    "gutter": {
+     "row": 2,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "capped": {
+     "row": 3,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "cold until a spark is near; flame at (12, 13), light colour f8e8ac"
+  },
+  "sheeted_armchair": {
+   "sheet": "res://assets/props/sheeted_armchair.png",
+   "cell": [
+    64,
+    64
+   ],
+   "columns": 1,
+   "anchor": [
+    32,
+    63
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   }
+  },
+  "sheeted_table": {
+   "sheet": "res://assets/props/sheeted_table.png",
+   "cell": [
+    96,
+    48
+   ],
+   "columns": 1,
+   "anchor": [
+    48,
+    47
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   }
+  },
+  "hat_stand": {
+   "sheet": "res://assets/props/hat_stand.png",
+   "cell": [
+    32,
+    64
+   ],
+   "columns": 1,
+   "anchor": [
+    16,
+    63
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   }
+  },
+  "loft_trunk": {
+   "sheet": "res://assets/props/loft_trunk.png",
+   "cell": [
+    48,
+    32
+   ],
+   "columns": 1,
+   "anchor": [
+    24,
+    31
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   }
+  },
+  "book_stack": {
+   "sheet": "res://assets/props/book_stack.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 1,
+   "anchor": [
+    16,
+    31
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   }
+  },
+  "loft_ladder": {
+   "sheet": "res://assets/props/loft_ladder.png",
+   "cell": [
+    32,
+    96
+   ],
+   "columns": 1,
+   "anchor": [
+    16,
+    95
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "scenery: it leans to the left and can't be climbed"
+  },
+  "great_reel": {
+   "sheet": "res://assets/props/great_reel.png",
+   "cell": [
+    48,
+    64
+   ],
+   "columns": 1,
+   "anchor": [
+    24,
+    63
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   }
+  },
+  "button_pile": {
+   "sheet": "res://assets/props/button_pile.png",
+   "cell": [
+    32,
+    16
+   ],
+   "columns": 1,
+   "anchor": [
+    16,
+    15
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   }
+  },
+  "linen_pile": {
+   "sheet": "res://assets/props/linen_pile.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 1,
+   "anchor": [
+    16,
+    31
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   }
+  },
+  "jar_of_buttons": {
+   "sheet": "res://assets/props/jar_of_buttons.png",
+   "cell": [
+    16,
+    24
+   ],
+   "columns": 1,
+   "anchor": [
+    8,
+    23
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   }
+  },
+  "broken_toy": {
+   "sheet": "res://assets/props/broken_toy.png",
+   "cell": [
+    32,
+    24
+   ],
+   "columns": 1,
+   "anchor": [
+    16,
+    23
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   }
+  },
+  "stopped_clock": {
+   "sheet": "res://assets/props/stopped_clock.png",
+   "cell": [
+    32,
+    48
+   ],
+   "columns": 1,
+   "anchor": [
+    16,
+    47
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "hangs on the wall; anchor = the foot of its cell. It says nine"
+  },
+  "slatted_hatch": {
+   "sheet": "res://assets/props/slatted_hatch.png",
+   "cell": [
+    48,
+    32
+   ],
+   "columns": 1,
+   "anchor": [
+    24,
+    31
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "hangs on the wall; anchor = the foot of its cell. Daylight between the slats, light colour f8e8ac"
+  },
+  "nailed_note": {
+   "sheet": "res://assets/props/nailed_note.png",
+   "cell": [
+    16,
+    16
+   ],
+   "columns": 1,
+   "anchor": [
+    8,
+    15
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "hangs on the wall; anchor = the foot of its cell"
+  },
+  "hung_coat": {
+   "sheet": "res://assets/props/hung_coat.png",
+   "cell": [
+    32,
+    48
+   ],
+   "columns": 1,
+   "anchor": [
+    16,
+    16
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "hangs: place it in the air cell under the ceiling"
+  },
+  "clock_weight": {
+   "sheet": "res://assets/props/clock_weight.png",
+   "cell": [
+    16,
+    64
+   ],
+   "columns": 1,
+   "anchor": [
+    8,
+    16
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "hangs: place it in the air cell under the ceiling"
+  },
+  "great_rope": {
+   "sheet": "res://assets/props/great_rope.png",
+   "cell": [
+    16,
+    48
+   ],
+   "columns": 1,
+   "anchor": [
+    8,
+    16
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "hangs: place it in the air cell under the ceiling; repeats downwards every 48 px"
+  },
+  "pendulum": {
+   "sheet": "res://assets/props/pendulum.png",
+   "cell": [
+    32,
+    96
+   ],
+   "columns": 1,
+   "anchor": [
+    16,
+    16
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "hangs: place it in the air cell under the ceiling"
+  },
+  "cobweb_corner": {
+   "sheet": "res://assets/props/cobweb_corner.png",
+   "cell": [
+    48,
+    48
+   ],
+   "columns": 1,
+   "anchor": [
+    8,
+    16
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "hangs: place it in the air cell under the ceiling, in its left corner; flip it for the right one"
+  },
+  "spikes_eaves": {
+   "sheet": "res://assets/props/spikes_eaves.png",
+   "cell": [
+    16,
+    16
+   ],
+   "columns": 6,
+   "anchor": [
+    8,
+    15
+   ],
+   "collision": [
+    0,
+    6,
+    16,
+    10
+   ],
+   "animations": {
+    "static": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "retract_cycle": {
+     "row": 1,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    }
+   },
+   "note": "`spikes` of the Eaves: same cell, rows and anchor"
+  },
+  "gate_eaves": {
+   "sheet": "res://assets/props/gate_eaves.png",
+   "cell": [
+    32,
+    48
+   ],
+   "columns": 5,
+   "anchor": [
+    16,
+    47
+   ],
+   "collision": [
+    5,
+    5,
+    22,
+    42
+   ],
+   "animations": {
+    "closed": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "opening": {
+     "row": 1,
+     "frames": 5,
+     "fps": 10,
+     "loop": false
+    },
+    "open": {
+     "row": 2,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   }
+  },
+  "signpost_eaves": {
+   "sheet": "res://assets/props/signpost_eaves.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 1,
+   "anchor": [
+    16,
+    31
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "`signpost` of the Eaves: same cell, rows and anchor"
+  },
+  "waypoint_eaves": {
+   "sheet": "res://assets/props/waypoint_eaves.png",
+   "cell": [
+    32,
+    48
+   ],
+   "columns": 6,
+   "anchor": [
+    16,
+    47
+   ],
+   "collision": null,
+   "animations": {
+    "dormant": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "lit": {
+     "row": 1,
+     "frames": 6,
+     "fps": 10,
+     "loop": true
+    }
+   },
+   "note": "`waypoint` of the Eaves: same cell, rows and anchor"
+  },
+  "checkpoint_shrine_eaves": {
+   "sheet": "res://assets/props/checkpoint_shrine_eaves.png",
+   "cell": [
+    32,
+    48
+   ],
+   "columns": 6,
+   "anchor": [
+    16,
+    47
+   ],
+   "collision": null,
+   "animations": {
+    "inactive": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "active": {
+     "row": 1,
+     "frames": 6,
+     "fps": 10,
+     "loop": true
+    }
+   },
+   "note": "`checkpoint_shrine` of the Eaves: same cell, rows and anchor"
+  },
   "low_lamp": {
    "sheet": "res://assets/props/low_lamp.png",
    "cell": [
@@ -13552,6 +18373,34 @@
     }
    },
    "note": "held: anchor of the hand = its ring at (8, 4)"
+  },
+  "afterlight": {
+   "sheet": "res://assets/props/afterlight.png",
+   "cell": [
+    32,
+    56
+   ],
+   "columns": 8,
+   "anchor": [
+    16,
+    55
+   ],
+   "collision": null,
+   "animations": {
+    "asleep": {
+     "row": 0,
+     "frames": 6,
+     "fps": 5,
+     "loop": true
+    },
+    "lit": {
+     "row": 1,
+     "frames": 8,
+     "fps": 9,
+     "loop": true
+    }
+   },
+   "note": "before a boss's hall (docs/REMATCHES.md). The light's middle is at (16, 20)"
   },
   "chart_cache": {
    "sheet": "res://assets/props/chart_cache.png",

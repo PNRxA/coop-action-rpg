@@ -32,7 +32,7 @@ tree. New effect kinds (per skill: they act on the tree's own skill): `yield_pct
 
 Placed in zone files (`node <id> [rich]` in a legend, or `place <x> <y> node <id>`; see
 [LEVELS.md](LEVELS.md)). Node kinds are data (`professions.json` `nodes`): skill, check,
-tier 1-9, level needed, base XP, respawn seconds, yield / extras / rare finds (per mille), pool
+tier 1-10, level needed, base XP, respawn seconds, yield / extras / rare finds (per mille), pool
 catch tables.
 
 - **Per-player copies.** Every player harvests their own copy: the harvest time is saved per
@@ -59,6 +59,7 @@ catch tables.
 | Gale (the Galewell) | Galeglass Seam 44 | Windthistle 44 (fragile) | Sky Pool 44 | Chime Cache 44 |
 | Tide (the Slackwater) | Pearlstone Reef 48 | Saltlavender 48 | Black Pool 48 | Sunken Hull 48 |
 | Dusk (the Plumbless) | Starlead Seam 50 | Duskbell 50 | Dusk Pool 50 | Fallen Counterweight 50 |
+| Eaves (the Eaves) | Heartwood Beam 50 | Beeswort 50 | Rain Bath 50 | Button Tin 50 |
 
 The hub (Lanternrest) has practice nodes of every gathering skill, the **Hearth Kitchen**, the
 **Copper Still** and a **camp-fire**; every rest waypoint (Ivy Cistern, Geode Hollow,
@@ -109,7 +110,9 @@ prof_craft_per_level x recipe level` (scaled with the skill like flat sources), 
 - **Tonics**: the old brews moved to the still (Stillwork) with `legacy: anvilwork`, so anyone
   who could brew them at the forge still can; two new stronger tonics.
 - **Coatings** (one at a time, 2 min): weapon hits may poison / chill / burn.
-- **Bombs**: thrown ahead, damage + a status in an area through the normal hit path.
+- **Bombs**: thrown ahead, damage + a status in an area through the normal hit path. The Pin Bomb also
+  throws `pins`: they go round the foes within 130 px, nearest first, at most three into one
+  (`buffs::pins_fly`), so it is worth most among many.
 - **Dyes**: four new still-brewed dyes (account unlocks).
 - **Anvilwork**: smelting (copper / iron / cinderite / starsteel bars, rootwood hafts,
   glowquartz lenses, brass fittings, galeglass bars), Tempered (tier II), Cinderforged (tier III)
@@ -119,7 +122,8 @@ prof_craft_per_level x recipe level` (scaled with the skill like flat sources), 
   [GAMEPLAY.md](GAMEPLAY.md#gear-stats). **Tier 7 nodes** (level 44, the Galewell): Galeglass Seam (Delving), Windthistle
   (Foraging, fragile), Sky Pool (Angling: skyskates), Chime Cache (Scrounging); with them a
   Skyskate Fillet (Hearthcraft), the Gust Flask bomb and the Galeglass dye (Stillwork). Upgrades from item level 30 take
-  Cinderite Bars, from item level 51 Pearlsteel Bars, from 59 Starlead Bars.
+  Cinderite Bars, from item level 51 Pearlsteel Bars, from 59 Starlead Bars, from
+  67 Waxed Heartwood.
 - **Tier V, Tidewrought** (Anvilwork 48-50, act 5): fourteen weapons and four armour pieces, a
   step over Galeborn, worn at Combat 50. Pearlsteel Bars (pearlstone + ferry brass) and
   the trophies of the Slackwater's foes; the scythe comes from a note and needs the Falselight's
@@ -128,8 +132,8 @@ prof_craft_per_level x recipe level` (scaled with the skill like flat sources), 
   Slackwater Cordial (full heal), the Brine Bomb (chills) and the Coral Rust dye in Stillwork;
   three relics (Tide Gauge, Drowned Wick, Choir Pearl) at the forge.
 
-**Furnishings** (category *Furnishings*, `furn_<key>`): 21 lodging furnishings from existing
-materials, 10 at the forge (Anvilwork), 6 at the kitchen (Hearthcraft), 5 at the still
+**Furnishings** (category *Furnishings*, `furn_<key>`): 22 lodging furnishings from existing
+materials, 11 at the forge (Anvilwork), 6 at the kitchen (Hearthcraft), 5 at the still
 (Stillwork); they go into the crafter's lodging storage, never the bag ([LODGINGS.md](LODGINGS.md)).
 
 **Discovery**: recipes marked `note` are taught by Recipe Notes (enemy drops: 0.6%, elites and
@@ -148,6 +152,18 @@ and Loach Broth, Lanternless Pie (by experiment) and the Level Table feast (note
 Bitters (full heal, two a brew) and the Lead Bomb (staggers) in Stillwork; three relics (Plumb Bob, Loose Thread, Star-Glass Loupe)
 and two furnishings at the forge.
 
+### Tier VII, Daybright
+
+Anvilwork 50, act 7: fourteen weapons and four armour pieces, worn at Combat 50 and **made at item level 66**. Waxed
+Heartwood and the trophies of the Eaves; the scythe comes from a note and needs a key of the Caretaker's. All fourteen weapons
+have ids in a row, 1481-1494, so nothing may be worked out from the tier for them (`GearSet::weapon_of`). Four relics
+at the forge (Wake Taper, Dust Cloth, Pin Cushion, Landing Light) and one furnishing.
+
+**Tier 10 nodes** (level 50, act 7): heartwood, beeswort and bone buttons; rafter bream and dustfin from rain baths. Two
+heartwood and a beeswort are a Waxed Heartwood, which upgrades take from item level 67 on; bone buttons go into the armour. With them Bream in Paper, Dustfin Toast
+(by experiment) and The Long Breakfast (feast, note) in Hearthcraft; Beeswax Cordial (full heal, three a brew) and the Pin
+Bomb in Stillwork.
+
 ### Forged ranged weapons
 
 Made like the melee ones (hafts and a string or cord where they take blades), at the same
@@ -161,6 +177,7 @@ Anvilwork levels; each tier has a look of its own.
 | IV Galeborn (44) | 1457 | 1458 | 1459 | reel line / reel line / ward shards |
 | V Tidewrought (50) | 1460 | 1461 | 1462 | sting thread / ballast plate / choir shells |
 | VI Starhung (50, made at 58) | 1463 | 1464 | 1465 | oxblood line / oxblood line / thud lead |
+| VII Daybright (50, made at 66) | 1489 | 1490 | 1491 | dust skein / jack's hammer / linen hem |
 
 ### Forged focuses
 
@@ -174,6 +191,7 @@ At the same Anvilwork levels, and like the bows they cost no blades ([MAGIC.md](
 | IV Galeborn (44) | 1472 | 1473 | 1474 | reel line |
 | V Tidewrought (50) | 1475 | 1476 | 1477 | sting thread / sting thread / ballast plate |
 | VI Starhung (50, made at 58) | 1478 | 1479 | 1480 | oxblood line |
+| VII Daybright (50, made at 66) | 1492 | 1493 | 1494 | douser's cone / bent pins / castor wheel |
 
 ## Economy
 

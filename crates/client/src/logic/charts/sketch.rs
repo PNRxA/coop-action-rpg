@@ -153,6 +153,8 @@ fn hatch(b: Biome, x: i32, y: i32) -> bool {
         }
         // Dots, like the sky under it.
         "dusk" => (x + y / 4 % 2 * 3) % 6 == 0 && y % 4 == 0,
+        // Long boards, butt to butt.
+        "eaves" => y % 8 == 0 || (x + y / 8 * 17) % 38 == 0 || y % 8 == 4 && (x + y * 3) % 38 < 7,
         // A region that came later: shingles, until somebody gives it a hatch of its own.
         _ => y % 7 == 0 || (x + y / 7 % 2 * 5) % 10 == 0 && y % 7 < 4,
     }
@@ -171,6 +173,7 @@ pub(super) fn sheet_of(k: &ObjKind) -> Option<(&str, &str)> {
         ObjKind::Gust { .. } => ("gust_vane", "idle"),
         ObjKind::Updraft { .. } => ("updraft_grate", "idle"),
         ObjKind::Spikes { .. } => ("spikes", "static"),
+        ObjKind::Wakelamp { .. } => ("wakelamp", "cold"),
         ObjKind::Sounding => ("sounding_well", "idle"),
         ObjKind::Merchant => ("merchant", "idle"),
         ObjKind::Station(Station::Forge) => ("forge", "idle"),
@@ -489,6 +492,13 @@ fn moving(z: &ZoneDef, frame: Spot, sheet: &mut Sheet) {
                     0.7,
                     false,
                 );
+            }
+            // (A ledge that is only there in the light: a row of dots.)
+            ObjKind::Dust => {
+                let (x0, y0) = at(x, y - 1.0);
+                for k in [1, 4, 7] {
+                    sheet.ink(x0 as i32 + k, y0 as i32 + k % 2, 0.8);
+                }
             }
             ObjKind::Conveyor { speed } => {
                 let (a, b) = (at(x, y - 0.5), at(x + 1.0, y - 0.5));

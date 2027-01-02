@@ -23,9 +23,10 @@ ACCESSORIES = [
     ("prayer_tag", 10, "Prayer Tag", "neck"),
     ("pearl_drop", 11, "Pearl Drop", "neck"),
     ("latch_key", 12, "Latch Key", "neck"),
+    ("odd_button", 13, "Odd Button", "neck"),
 ]
 # Found, not given by a bond level: `"found": true` in the catalogue. No companion's `wears` may name one.
-FOUND = ("moss_monocle", "shard_pin", "ember_stud", "prayer_tag", "pearl_drop", "latch_key")
+FOUND = ("moss_monocle", "shard_pin", "ember_stud", "prayer_tag", "pearl_drop", "latch_key", "odd_button")
 LIT = ("lantern", "sprig", "ember_stud")          # those with pixels in accessories_glow.png
 
 # id, num, name, biome, act, flies, size, perk, [(colour, light rgb or None) x4], accessories (in the order
@@ -120,6 +121,14 @@ COMPANIONS = [
     ("ravel", 23, "Ravel", "dusk", 6, False, "small", "fetch",
      [("Undyed", None), ("Tarred", None), ("Oxblood", None), ("Evening", None)], ("scarf", "bow", "bell"),
      "Line that nobody needed any more, and a button. It gets shorter when it runs and winds itself up again."),
+    # the Eaves (act 7)
+    ("tuffet", 24, "Tuffet", "eaves", 7, False, "mid", "fetch",
+     [("Ticking", None), ("Sat-Out Rose", None), ("Billiard Baize", None), ("Horsehair", None)], ("bell", "bow", "scarf"),
+     "A footstool that got tired of waiting for feet. It comes after yours now, just in case you sit down."),
+    ("nightlight", 25, "Glim", "eaves", 7, False, "small", "lamp",
+     [("Butter", (255, 226, 150)), ("Rose Glass", (255, 170, 170)), ("Forget-me-not", (160, 190, 255)),
+      ("Violet", (214, 170, 255))], ("scarf", "bow", "crown"),
+     "The Caretaker's own, off its shelf and on two feet. Somebody said it might go out for a bit. It didn't go out."),
 ]
 
 

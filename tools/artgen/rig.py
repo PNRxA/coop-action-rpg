@@ -96,6 +96,9 @@ class Pose:
     draw: float | None = None
     nocked: bool = False             # an arrow / bolt lies on the string
     throw: int | None = None         # slash rows: what a sling does, 0 winding up, 1-3 thrown
+    # Weapon moves only (`moves.py`):
+    both: bool = False               # the far hand holds on to the weapon too
+    edge: int | None = None          # side of the cutting edge: 1 below a level blade, -1 above; None = by angle
 
 
 @dataclass

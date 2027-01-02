@@ -199,6 +199,12 @@ pub struct NpcDef {
     /// Sheet key of furniture drawn beside the NPC in the hub (a rescued NPC's corner).
     #[serde(default)]
     pub stall: Option<String>,
+    /// The same, by zone, for those whose corner isn't (only) in the hub.
+    #[serde(default)]
+    pub stalls: BTreeMap<String, String>,
+    /// By zone: what they hide under there. It is drawn in their place.
+    #[serde(default)]
+    pub under: BTreeMap<String, String>,
 }
 
 fn mid() -> String {
@@ -288,6 +294,8 @@ pub enum DiscoverWhat {
     Secret,
     Waypoint,
     Lever,
+    /// A wakelamp come alight near the player, whoever woke it (each once a visit).
+    Lamp,
 }
 
 /// Player actions for the tutorial and challenges.
@@ -344,7 +352,7 @@ pub enum ObjKind {
     Enter {
         zone: String,
     },
-    /// Discover zones / secrets / waypoints / levers (`id` = a zone id to narrow it down).
+    /// Discover zones / secrets / waypoints / levers / lamps (`id` = a zone id to narrow it down).
     Discover {
         what: DiscoverWhat,
         #[serde(default)]
@@ -492,6 +500,17 @@ pub struct Objective {
     /// Doesn't block the step.
     #[serde(default)]
     pub optional: bool,
+    /// Done beforehand counts too ([`Early`]).
+    #[serde(default)]
+    pub early: Option<Early>,
+}
+
+/// What this objective asks for may have been done on the way to whoever asks: during the quest named
+/// here, or in an earlier step of its own. That sets a flag, which a dialogue can speak of.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Early {
+    pub quest: String,
+    pub flag: String,
 }
 
 fn one_u32() -> u32 {
@@ -535,7 +554,7 @@ impl Objective {
                 Some(zone)
             }
             ObjKind::Discover {
-                what: DiscoverWhat::Waypoint | DiscoverWhat::Zone,
+                what: DiscoverWhat::Waypoint | DiscoverWhat::Zone | DiscoverWhat::Lamp,
                 id,
             } => id.as_deref(),
             _ => None,

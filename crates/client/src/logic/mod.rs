@@ -3,12 +3,13 @@
 
 // What a zone's simulation needs has its own crate (`crates/sim`); its paths here stay.
 pub use coop_sim::{
-    autotile, body, enemy_ai, foe, level, math, projectile, rest, sheet, sounding, terrain, tide,
-    trials, tuning, weight, wind, world, world_events, zone,
+    autotile, body, daylight, enemy_ai, foe, level, math, projectile, rest, sheet, sounding,
+    terrain, tide, trials, tuning, weight, wind, world, world_events, zone,
 };
 
 pub mod access;
 pub mod account;
+pub mod afterlight;
 pub mod aim;
 pub mod answer;
 pub mod assist;
@@ -20,6 +21,7 @@ pub mod balance_model;
 mod balance_sim;
 #[cfg(test)]
 mod barriers;
+pub mod bestiary;
 pub mod bindings;
 pub mod bounties;
 pub mod captions;
@@ -74,6 +76,7 @@ mod mini_places;
 pub mod minis;
 pub mod monkey;
 pub mod movement;
+pub mod moves;
 pub mod music;
 pub mod named;
 pub mod nameplates;

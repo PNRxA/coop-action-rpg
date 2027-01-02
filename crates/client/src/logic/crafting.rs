@@ -254,6 +254,21 @@ pub fn recipes_at(station: &str) -> impl Iterator<Item = (usize, &'static Recipe
         .filter(move |(_, r)| r.stations.iter().any(|s| s == station))
 }
 
+/// Stations with the "Experiment" page. A camp-fire cooks some of a kitchen's recipes, but nobody
+/// can try out new ones there.
+pub fn has_experiments(station: &str) -> bool {
+    station != "campfire"
+}
+
+/// How one comes to know recipe `r`, as the list of `station` says it of one not known yet.
+pub fn how_to_learn(r: &Recipe, station: &str) -> &'static str {
+    match r.discover {
+        Discover::Note => "learn it from a recipe note",
+        _ if !has_experiments(station) => "experiment in a kitchen",
+        _ => "found by experimenting",
+    }
+}
+
 /// Options for one craft: a fine result (focus hit / tree), extra outputs.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CraftOpts {
@@ -496,6 +511,25 @@ mod tests {
         SCRAP_BUNDLE, SUNSTONE,
     };
     use crate::logic::stats::Stat;
+
+    /// A camp-fire lists recipes one finds by experimenting, and has no page to experiment on: it
+    /// sends the player to a kitchen, which has to cook the same thing.
+    #[test]
+    fn nobody_is_told_to_experiment_where_they_cannot() {
+        let mut sent = 0;
+        for st in ["kitchen", "still", "campfire", "forge"] {
+            for (_, r) in recipes_at(st).filter(|(_, r)| r.discover == Discover::Experiment) {
+                if has_experiments(st) {
+                    assert_eq!(how_to_learn(r, st), "found by experimenting");
+                } else {
+                    assert!(how_to_learn(r, st).contains("kitchen"), "{}", r.id);
+                    assert!(r.stations.iter().any(|s| s == "kitchen"), "{}", r.id);
+                    sent += 1;
+                }
+            }
+        }
+        assert!(sent > 0, "the camp-fire lists one");
+    }
 
     #[test]
     fn recipes_are_valid() {

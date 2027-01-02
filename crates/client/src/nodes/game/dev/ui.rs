@@ -524,9 +524,60 @@ impl Game {
             .as_ref()
             .map_or(String::new(), Self::music_line);
         format!(
-            "pos={pos} facing={facing} swings={swings} screen={screen} tool={tool} blank={} music: {music} photo: {}",
+            "pos={pos} facing={facing} swings={swings} screen={screen} tool={tool} blank={} music: {music} photo: {} {}",
             prefs::input_blanked(),
-            self.photo_input_state()
+            self.photo_input_state(),
+            self.in_view_line()
+        )
+    }
+
+    /// The player's HP, whether they stand, and the living foes in the picture (`!`: one winds up), for a
+    /// script outside that steers by what can be seen.
+    fn in_view_line(&self) -> String {
+        let Some(s) = self.session.as_ref() else {
+            return String::new();
+        };
+        let p = s.player.bind();
+        let xf = crate::nodes::display::world_viewport().map(|v| v.get_canvas_transform());
+        let view = Rect2::new(Vector2::ZERO, Vector2::new(VIEW.x, VIEW.y));
+        let mut foes = Vec::new();
+        for e in s.enemies.values() {
+            let e = e.bind();
+            let at = e.feet();
+            let seen = xf.is_some_and(|t| view.contains_point(t * Vector2::new(at.x, at.y)));
+            if e.alive() && seen {
+                let sign = if e.winding_up() { "!" } else { "" };
+                let (kind, hp) = (e.kind_key(), e.bar_hp());
+                foes.push(format!("{kind}:{:.0},{:.0}:{hp}{sign}", at.x, at.y));
+            }
+        }
+        // (Spikes stay where they are: the picture shows them.)
+        let mut moves = Vec::new();
+        if let Some(props) = s.zone.props.as_ref() {
+            props.debug_boxes(crate::nodes::game::econ::cycle_clock(), |r, what, live| {
+                let (at, end) = (r.pos, r.pos + r.size);
+                let seen = xf.is_some_and(|t| {
+                    let (a, b) = (t * Vector2::new(at.x, at.y), t * Vector2::new(end.x, end.y));
+                    view.intersects(Rect2::from_position_end(a, b))
+                });
+                if seen && what != "spikes" {
+                    let on = if live { "on" } else { "off" };
+                    let size = (r.size.x, r.size.y);
+                    moves.push(format!(
+                        "{what}:{:.0},{:.0}:{:.0},{:.0}:{on}",
+                        at.x, at.y, size.0, size.1
+                    ));
+                }
+            });
+        }
+        let stands = p.on_floor();
+        let now = crate::nodes::notices::clock();
+        format!(
+            "t={now:.2} hp={}/{} stands={stands} foes=[{}] moves=[{}]",
+            p.hp,
+            p.max_hp,
+            foes.join(" "),
+            moves.join(" ")
         )
     }
 

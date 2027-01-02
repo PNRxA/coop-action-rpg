@@ -20,7 +20,7 @@ use super::Game;
 use super::selftest::SelfTest;
 use crate::logic::character::{Character, GEAR_LOOK_SLOTS, Look, item_for_look};
 use crate::logic::inventory::{BAG_COLUMNS, Show, SortBy, View};
-use crate::logic::items::{Item, ItemKind, equip_slot_name, equip_slot_tag, tooltip_with};
+use crate::logic::items::{Item, ItemDef, ItemKind, equip_slot_name, equip_slot_tag, tooltip_with};
 use crate::logic::paperdoll::SKIN_TONES;
 use crate::logic::profiles::ProfileStore;
 use crate::logic::stats::{MAX_CRIT, Stat};
@@ -119,7 +119,6 @@ pub(super) enum Sel {
 pub(super) enum Action {
     Equip,
     Use,
-    Drop,
     Destroy,
     Unequip,
     Cancel,
@@ -130,13 +129,25 @@ impl Action {
         match self {
             Action::Equip => "Equip",
             Action::Use => "Use",
-            Action::Drop => "Drop",
             Action::Destroy if confirm => "Really destroy?",
             Action::Destroy => "Destroy",
             Action::Unequip => "Unequip",
             Action::Cancel => "Cancel",
         }
     }
+}
+
+/// What can be done with a thing in the bag.
+fn bag_actions(def: Option<&ItemDef>) -> Vec<Action> {
+    let first = match def.map(|d| d.kind) {
+        Some(ItemKind::Equip { .. } | ItemKind::Relic(_)) => Some(Action::Equip),
+        Some(
+            ItemKind::Potion(_) | ItemKind::Lorestone(_) | ItemKind::Unlock(_) | ItemKind::Chart,
+        ) => Some(Action::Use),
+        _ => None,
+    };
+    let rest = [Action::Destroy, Action::Cancel];
+    first.into_iter().chain(rest).collect()
 }
 
 pub(super) struct Menu {
@@ -216,6 +227,8 @@ pub(super) struct RpgState {
     /// Account save, hub stations, compendium (see `game/econ.rs`, `game/station.rs`).
     pub econ: super::econ::EconState,
     pub market: super::market::MarketUi,
+    /// Where one is in the bestiary (`game/bestiary.rs`).
+    pub book: super::bestiary::Book,
     /// `--menu-shot`: physics frames counted (see `game/kit_menu.rs`).
     pub kit_shot_frames: u32,
     /// `--skills-shot`: physics frames counted (see `game/skills_menu.rs`).
@@ -309,6 +322,8 @@ pub(super) fn show_button(view: View, shown: usize, all: usize) -> Gd<Button> {
     let mut b = button(&format!("Show: {}", view.show.name()));
     b.add_theme_font_size_override("font_size", theme::FONT_SMALL);
     b.set_h_size_flags(SizeFlags::EXPAND_FILL);
+    // (Lit like the order that is on: the choice stays until the game is closed, and hides what was found since.)
+    theme::set_tab(&mut b, view.show != Show::All);
     speech::value(&mut b, &format!("shows {shown} of {all}"));
     b
 }
@@ -467,6 +482,14 @@ impl Game {
             had: false,
             scrolled: 0,
         });
+        let view = crate::nodes::prefs::get().lists.bag;
+        let bag = &self.character.bag;
+        if let Some(why) = view
+            .hides(bag.view(view).len(), bag.used())
+            .filter(|_| tab == Tab::Inventory)
+        {
+            self.menu_message(why);
+        }
         self.menu_rebuild();
         self.quest_menu_event(tab);
         crate::nodes::audio::play(crate::logic::audio::ev::INVENTORY_OPEN);
@@ -697,10 +720,13 @@ impl Game {
         if !has {
             return;
         }
+        // (Never on Destroy: the press that chose the thing is easily one too many.)
+        let first = self.actions_for(sel);
+        let first = (first.iter().position(|a| *a != Action::Destroy)).unwrap_or(0);
         if let Some(m) = &mut self.rpg.menu {
             m.sel = Some(sel);
             m.confirm_destroy = false;
-            m.focus = Focus::Action(0);
+            m.focus = Focus::Action(first);
         }
         self.menu_rebuild();
     }
@@ -708,28 +734,7 @@ impl Game {
     fn actions_for(&self, sel: Sel) -> Vec<Action> {
         match sel {
             Sel::Equip(_) => vec![Action::Unequip, Action::Cancel],
-            Sel::Bag(i) => {
-                let kind = self
-                    .character
-                    .bag
-                    .get(i)
-                    .and_then(Item::def)
-                    .map(|d| d.kind);
-                let mut v = match kind {
-                    Some(ItemKind::Equip { .. } | ItemKind::Relic(_)) => vec![Action::Equip],
-                    Some(
-                        ItemKind::Potion(_)
-                        | ItemKind::Lorestone(_)
-                        | ItemKind::Unlock(_)
-                        | ItemKind::Chart,
-                    ) => {
-                        vec![Action::Use]
-                    }
-                    _ => vec![],
-                };
-                v.extend([Action::Drop, Action::Destroy, Action::Cancel]);
-                v
-            }
+            Sel::Bag(i) => bag_actions(self.character.bag.get(i).and_then(Item::def)),
         }
     }
 
@@ -747,9 +752,6 @@ impl Game {
             }
             (Action::Use, Sel::Bag(i)) => {
                 self.act_use(i);
-            }
-            (Action::Drop, Sel::Bag(i)) => {
-                self.act_drop(i);
             }
             (Action::Destroy, Sel::Bag(i)) => {
                 let confirmed = self.rpg.menu.as_ref().is_some_and(|m| m.confirm_destroy);
@@ -798,7 +800,10 @@ impl Game {
                     .get(&slot)
                     .map(Item::display_name)
                     .unwrap_or_default();
-                self.menu_message(format!("Equipped {name}"));
+                self.menu_message(match self.character.covered(slot) {
+                    Some(why) => format!("Equipped {name}. {why}"),
+                    None => format!("Equipped {name}"),
+                });
                 self.after_change();
                 true
             }
@@ -843,20 +848,6 @@ impl Game {
         self.menu_message(if ok { "Used it" } else { "Can't use that now" });
         self.after_change();
         ok
-    }
-
-    pub(super) fn act_drop(&mut self, i: usize) -> bool {
-        let Some(item) = self.character.bag.take(i) else {
-            return false;
-        };
-        let name = item.label();
-        if let Some(mut s) = self.session.take() {
-            self.drop_in_world(&mut s, item);
-            self.session = Some(s);
-        }
-        self.menu_message(format!("Dropped {name}"));
-        self.after_change();
-        true
     }
 
     pub(super) fn act_destroy(&mut self, i: usize) -> bool {
@@ -1440,7 +1431,7 @@ impl Game {
             "HeaderLabel",
         ));
         row.add_child(&spacer());
-        let mut coins = label(&format!("{} coins", c.coins), "");
+        let mut coins = label(&crate::logic::econ::coins(c.coins), "");
         coins.add_theme_color_override("font_color", theme::COL_COIN);
         row.add_child(&coins);
         bag.add_child(&row);
@@ -1518,7 +1509,11 @@ impl Game {
         // Skills summary (the full list and trees are on the Skills tab).
         self.build_sheet_skills(m, &mut left);
         left.add_child(&label(
-            &format!("{} coins   {} tonics", c.coins, c.healing_potions()),
+            &format!(
+                "{}   {} tonics",
+                crate::logic::econ::coins(c.coins),
+                c.healing_potions()
+            ),
             "",
         ));
         left.add_child(&label("Death drops 10% of carried coins.", "DimLabel"));
@@ -1824,5 +1819,21 @@ mod tests {
             }
         }
         assert!(seen >= 3, "{seen}");
+    }
+
+    /// "Drop" did what "Destroy" does, without asking.
+    #[test]
+    fn only_destroy_gets_rid_of_a_thing_and_it_asks() {
+        for d in crate::logic::items::ITEM_DB.iter() {
+            let v = super::bag_actions(Some(d));
+            let gone: Vec<_> = (v.iter().map(|a| a.label(false)))
+                .filter(|l| !["Equip", "Use", "Cancel"].contains(l))
+                .collect();
+            assert_eq!(gone, ["Destroy"], "{}", d.name);
+        }
+        assert_ne!(
+            super::Action::Destroy.label(true),
+            super::Action::Destroy.label(false)
+        );
     }
 }

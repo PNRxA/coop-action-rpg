@@ -7,9 +7,11 @@
 //! Shared combat and game feel live in the child module `game/combat.rs` (hooks `combat_*`).
 
 mod access_page;
+mod afterlight;
 mod answer;
 mod assist;
 mod bag_test;
+mod bestiary;
 mod broken;
 mod combat;
 mod companions;
@@ -67,7 +69,6 @@ mod music_found;
 mod music_test;
 mod named;
 mod named_gear_page;
-mod named_page;
 mod online;
 mod pause;
 mod photo;
@@ -205,6 +206,8 @@ struct Session {
     trials: trials::TrialSession,
     /// Old Fathom, the giant at its landing (see `game/giant.rs`).
     giant: giant::GiantSession,
+    /// The afterlight before a boss's hall (see `game/afterlight.rs`).
+    afterlight: afterlight::AfterlightSession,
     /// Taps in place of holds, running on (`logic::hands`).
     hands: crate::logic::hands::Hands,
     /// Instruments: ours, others', the shared beat, tunes (see `game/music.rs`).
@@ -449,6 +452,7 @@ impl INode for Game {
             // (What a mini-boss still holds of ours comes back before we save.)
             self.minis_zone_reset(&mut s);
             self.lodging_session_ends(&mut s);
+            self.bring_along_at_end(&mut s);
             self.session = Some(s);
         }
         self.save_character();
@@ -1487,6 +1491,7 @@ impl Game {
             },
             trials,
             giant,
+            afterlight: Default::default(),
             lodging,
             music,
             companions: Default::default(),
@@ -1571,6 +1576,7 @@ impl Game {
         }
         self.combat_end(&mut s);
         self.minis_zone_reset(&mut s);
+        self.bring_along_at_end(&mut s);
         self.challenges_settle_arrival(&mut s);
         self.lodging_session_ends(&mut s);
         self.dev_session_ended();
@@ -1674,7 +1680,7 @@ impl Game {
         // Lantern Trials: the lantern's bearer can't attack or dash.
         let input = self.trials_input(s, input);
         let input = self.giant_input(s, input);
-        Self::minis_input(s, &input);
+        let input = Self::minis_input(s, input);
         // Ranged weapons: attack draws and looses, the aim turns the body.
         let input = self.ranged_input(s, input);
         // Focuses: attack casts, the aim steers.
@@ -1716,6 +1722,7 @@ impl Game {
         self.sounding_tick(s, dt);
         self.trials_tick(s, dt);
         self.giant_tick(s, dt);
+        self.afterlight_tick(s, dt);
         self.lodging_tick(s, dt);
         self.dev_session_tick(s, dt);
         drop(span);
@@ -1759,6 +1766,7 @@ impl Game {
         for r in s.remotes.values_mut() {
             r.bind_mut().update(now, dt);
         }
+        self.combat_friends_arcs(s);
         self.ranged_remote_whirl(s);
         if let Some((_, secs)) = self.opts.block_after.take_if(|b| s.time >= b.0) {
             godot_print!("[game] test hook: standing still for {secs} s");

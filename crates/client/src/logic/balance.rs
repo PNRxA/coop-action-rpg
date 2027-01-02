@@ -248,6 +248,24 @@ impl Cost {
     }
 }
 
+/// The acts' bosses and where each is fought.
+pub const ARENAS: [(&str, &str); 6] = [
+    ("colossus", "shardcrown_arena"),
+    ("kilnwraith", "wraith_arena"),
+    ("soughmother", "sough_arena"),
+    ("falselight", "false_harbour"),
+    ("counterpoise", "great_balance"),
+    ("caretaker", "last_shutter"),
+];
+
+/// Where the boss of kind `key` is fought (one that a hall remembers: in that hall).
+pub fn arena(key: &str) -> &'static str {
+    let def = super::enemy_ai::catalog().by_name(key);
+    let key = def.map_or(key, |d| d.counts_as());
+    let at = ARENAS.iter().find(|(k, _)| *k == key);
+    at.unwrap_or_else(|| panic!("{key} has no arena")).1
+}
+
 /// The compiled-in balance data (parsed once).
 pub fn balance() -> &'static Balance {
     static B: OnceLock<Balance> = OnceLock::new();
@@ -515,6 +533,10 @@ mod tests {
         .unwrap();
         let kinds: serde_json::Value = serde_json::from_str(&text).unwrap();
         for k in kinds.as_object().unwrap().keys() {
+            // (An afterlit boss leaves what the one it remembers does.)
+            let k = crate::logic::enemy_ai::catalog()
+                .by_name(k)
+                .map_or(k.as_str(), |d| d.counts_as());
             assert!(
                 balance().loot.kinds.contains_key(k),
                 "no loot table for {k}"

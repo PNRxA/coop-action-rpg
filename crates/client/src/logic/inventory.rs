@@ -413,17 +413,28 @@ impl Show {
     }
 }
 
-/// How a page lists items; remembered for each (`prefs::Lists`).
+/// How a page lists items. The order is remembered for each (`prefs::Lists`); what it shows only until
+/// the game is closed: next time it would hide what one finds then.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct View {
     pub sort: SortBy,
     /// The other way round.
     pub back: bool,
+    #[serde(skip_deserializing)]
     pub show: Show,
 }
 
 impl View {
+    /// What to say when a list opens with a filter still on: `shown` of `all` are seen.
+    pub fn hides(&self, shown: usize, all: usize) -> Option<String> {
+        let n = all.checked_sub(shown).filter(|n| *n > 0)?;
+        Some(format!(
+            "Shows only {}: {n} more in your bag",
+            self.show.name()
+        ))
+    }
+
     /// The button of `by`: that order, or the one there is turned round.
     pub fn press(&mut self, by: SortBy) {
         self.back = self.sort == by && !self.back;
@@ -489,13 +500,12 @@ pub fn order<'a>(
             (first, kind_key(it), i)
         })
         .collect();
-    keys.sort_unstable();
-    let order = keys.into_iter().map(|(.., i)| i);
-    if back {
-        order.rev().collect()
-    } else {
-        order.collect()
-    }
+    // (Of two that are alike the one before stays before, turned round too: sorting again changes nothing.)
+    keys.sort_by(|a, b| {
+        let by = (&a.0, &a.1).cmp(&(&b.0, &b.1));
+        if back { by.reverse() } else { by }.then(a.2.cmp(&b.2))
+    });
+    keys.into_iter().map(|(.., i)| i).collect()
 }
 
 #[cfg(test)]
@@ -503,6 +513,22 @@ mod tests {
     use super::*;
     use crate::logic::items::{HEARTY_DRAUGHT, RED_TONIC};
     use crate::logic::loot::Rng;
+
+    /// A filter still on hid the helmet found since.
+    #[test]
+    fn a_kept_filter_says_what_it_hides() {
+        let view = View {
+            show: Show::Weapons,
+            ..View::default()
+        };
+        let said = view.hides(1, 4).unwrap();
+        assert!(
+            said.contains("Weapons") && said.contains("3 more"),
+            "{said}"
+        );
+        assert_eq!(view.hides(4, 4), None);
+        assert_eq!(View::default().hides(0, 0), None);
+    }
     use std::collections::BTreeMap;
 
     const VIEWS: usize = SortBy::ALL.len() * 2 * Show::ALL.len();

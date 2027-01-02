@@ -62,6 +62,8 @@ pub(super) struct Walk<'a> {
     z: &'a ZoneDef,
     belts: BTreeSet<Spot>,
     spikes: BTreeSet<Spot>,
+    /// Dust that bears while a light is on it: to walk over, never to dig in.
+    dust: BTreeSet<Spot>,
     /// Hollows (x0, x1, y0, y1 in tiles), and what a jump in them is worth.
     hollows: Vec<(Area, (i32, i32))>,
     /// Basins one can float in.
@@ -74,6 +76,7 @@ impl<'a> Walk<'a> {
             z,
             belts: BTreeSet::new(),
             spikes: BTreeSet::new(),
+            dust: BTreeSet::new(),
             hollows: Vec::new(),
             water: Vec::new(),
         };
@@ -84,6 +87,10 @@ impl<'a> Walk<'a> {
                 }
                 ObjKind::Spikes { .. } => {
                     w.spikes.insert(o.cell);
+                }
+                // (One can wait for the light, or sees to the lamp.)
+                ObjKind::Dust => {
+                    w.dust.insert(o.cell);
                 }
                 ObjKind::Hollow {
                     w: wide, h, pull, ..
@@ -119,7 +126,9 @@ impl<'a> Walk<'a> {
     }
 
     fn stands(&self, x: i32, y: i32) -> bool {
-        let under = self.z.cell(x, y + 1) == Cell::OneWay || !self.open(x, y + 1);
+        let under = self.z.cell(x, y + 1) == Cell::OneWay
+            || self.dust.contains(&(x, y + 1))
+            || !self.open(x, y + 1);
         under
             && y < self.z.height
             && self.open(x, y)
@@ -225,16 +234,19 @@ fn room_around(k: &ObjKind) -> Option<(i32, i32)> {
         ObjKind::Enemy(_) => (3, 3),
         ObjKind::Merchant | ObjKind::Station(_) | ObjKind::Npc(_) => (7, 4),
         ObjKind::Shrine | ObjKind::Waypoint | ObjKind::Craft(_) | ObjKind::Sounding => (3, 3),
+        ObjKind::Wakelamp { .. } => (3, 3),
         ObjKind::Chest { .. } | ObjKind::Sign(_) | ObjKind::Lever => (3, 3),
         ObjKind::Node { .. } | ObjKind::Gate(_) => (3, 3),
-        ObjKind::Spikes { .. } | ObjKind::Conveyor { .. } | ObjKind::Crumble => (2, 2),
+        ObjKind::Spikes { .. } | ObjKind::Conveyor { .. } | ObjKind::Crumble | ObjKind::Dust => {
+            (2, 2)
+        }
         ObjKind::Pot | ObjKind::Crate => (2, 1),
         ObjKind::Spawn => (3, 3),
         ObjKind::Deco(_) | ObjKind::Hidden | ObjKind::Prop(_) => return None,
         ObjKind::Vent { height, .. } => (3, *height as i32 + 1),
         // (These cover ground: see `covered`.)
         ObjKind::Gust { .. } | ObjKind::Updraft { .. } | ObjKind::Tide { .. } => return None,
-        ObjKind::Hollow { .. } => return None,
+        ObjKind::Hollow { .. } | ObjKind::Shaft { .. } => return None,
         ObjKind::Platform { .. } => (3, 2),
         ObjKind::TrialGate
         | ObjKind::TrialBell

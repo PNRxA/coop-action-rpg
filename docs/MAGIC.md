@@ -187,10 +187,10 @@ points after it. The dressing room calls these poses "Cast" and "Cast up".
 
 Weapon looks: variants 57-80 of the `weapon` layer, class = `[wisplamp, spindle, censer][(v - 57) % 3]`; 57-59 plain (tier
 I), 60-62 Tempered, 63-65 Cinderforged, 66-68 Galeborn, 69-71 Tidewrought, 72-74 Starhung, 75-77 Mossbound, 78-80
-Geode (cosmetic skins).
+Geode (cosmetic skins). 98-100 are Daybright ([RANGED.md](RANGED.md)).
 
 Items: 141-143 tier I (Fenlight Lamp, Carder's Spindle, Chandler's Censer), 144-146 training weapons (Pell sells them),
-1466-1468 Tempered, 1469-1471 Cinderforged, 1472-1474 Galeborn, 1475-1477 Tidewrought, 1478-1480 Starhung (order wisplamp,
+1466-1468 Tempered, 1469-1471 Cinderforged, 1472-1474 Galeborn, 1475-1477 Tidewrought, 1478-1480 Starhung, 1492-1494 Daybright (order wisplamp,
 spindle, censer).
 
 ## Effect sheets and HUD

@@ -767,6 +767,12 @@
         "frames": 4,
         "fps": 4,
         "loop": true
+      },
+      "heartwood_beam": {
+        "row": 10,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
       }
     },
     "note": "ore vein / crystal seam (Delving); one row per kind, `spent` while it regrows"
@@ -849,6 +855,12 @@
         "frames": 4,
         "fps": 3,
         "loop": true
+      },
+      "beeswort": {
+        "row": 11,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
       }
     },
     "note": "herbs, fungi and mosses (Foraging)"
@@ -910,6 +922,12 @@
       },
       "dusk": {
         "row": 7,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "rain_bath": {
+        "row": 8,
         "frames": 4,
         "fps": 4,
         "loop": true
@@ -980,6 +998,12 @@
       },
       "counterweight": {
         "row": 8,
+        "frames": 2,
+        "fps": 3,
+        "loop": true
+      },
+      "button_tin": {
+        "row": 9,
         "frames": 2,
         "fps": 3,
         "loop": true
@@ -1771,6 +1795,12 @@
       },
       "dusk": {
         "row": 7,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "eaves": {
+        "row": 8,
         "frames": 1,
         "fps": 1,
         "loop": false
@@ -2705,6 +2735,660 @@
     },
     "note": "`checkpoint_shrine` of the Plumbless: same cell, rows and anchor"
   },
+  "dust_ledge": {
+    "sheet": "res://assets/props/dust_ledge.png",
+    "cell": [
+      16,
+      16
+    ],
+    "columns": 4,
+    "anchor": [
+      8,
+      0
+    ],
+    "collision": [
+      0,
+      0,
+      16,
+      6
+    ],
+    "animations": {
+      "unlit": {
+        "row": 0,
+        "frames": 4,
+        "fps": 1,
+        "loop": false
+      },
+      "solid": {
+        "row": 1,
+        "frames": 4,
+        "fps": 1,
+        "loop": false
+      },
+      "crumble_1": {
+        "row": 2,
+        "frames": 4,
+        "fps": 1,
+        "loop": false
+      },
+      "crumble_2": {
+        "row": 3,
+        "frames": 4,
+        "fps": 1,
+        "loop": false
+      },
+      "crumble_3": {
+        "row": 4,
+        "frames": 4,
+        "fps": 1,
+        "loop": false
+      },
+      "crumble_4": {
+        "row": 5,
+        "frames": 4,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "a cell of the ledge that light makes of dust; anchor = walk surface centre. The four columns are parts, not frames: left end, middle, right end, single. unlit: the dotted outline; crumble_1 to _4: the last 1.6 s; backwards they are the gathering"
+  },
+  "wakelamp": {
+    "sheet": "res://assets/props/wakelamp.png",
+    "cell": [
+      24,
+      40
+    ],
+    "columns": 4,
+    "anchor": [
+      12,
+      39
+    ],
+    "collision": null,
+    "animations": {
+      "cold": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "lit": {
+        "row": 1,
+        "frames": 4,
+        "fps": 6,
+        "loop": true
+      },
+      "gutter": {
+        "row": 2,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      },
+      "capped": {
+        "row": 3,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "cold until a spark is near; flame at (12, 13), light colour f8e8ac"
+  },
+  "sheeted_armchair": {
+    "sheet": "res://assets/props/sheeted_armchair.png",
+    "cell": [
+      64,
+      64
+    ],
+    "columns": 1,
+    "anchor": [
+      32,
+      63
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "sheeted_table": {
+    "sheet": "res://assets/props/sheeted_table.png",
+    "cell": [
+      96,
+      48
+    ],
+    "columns": 1,
+    "anchor": [
+      48,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "hat_stand": {
+    "sheet": "res://assets/props/hat_stand.png",
+    "cell": [
+      32,
+      64
+    ],
+    "columns": 1,
+    "anchor": [
+      16,
+      63
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "loft_trunk": {
+    "sheet": "res://assets/props/loft_trunk.png",
+    "cell": [
+      48,
+      32
+    ],
+    "columns": 1,
+    "anchor": [
+      24,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "book_stack": {
+    "sheet": "res://assets/props/book_stack.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 1,
+    "anchor": [
+      16,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "loft_ladder": {
+    "sheet": "res://assets/props/loft_ladder.png",
+    "cell": [
+      32,
+      96
+    ],
+    "columns": 1,
+    "anchor": [
+      16,
+      95
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "scenery: it leans to the left and can't be climbed"
+  },
+  "great_reel": {
+    "sheet": "res://assets/props/great_reel.png",
+    "cell": [
+      48,
+      64
+    ],
+    "columns": 1,
+    "anchor": [
+      24,
+      63
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "button_pile": {
+    "sheet": "res://assets/props/button_pile.png",
+    "cell": [
+      32,
+      16
+    ],
+    "columns": 1,
+    "anchor": [
+      16,
+      15
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "linen_pile": {
+    "sheet": "res://assets/props/linen_pile.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 1,
+    "anchor": [
+      16,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "jar_of_buttons": {
+    "sheet": "res://assets/props/jar_of_buttons.png",
+    "cell": [
+      16,
+      24
+    ],
+    "columns": 1,
+    "anchor": [
+      8,
+      23
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "broken_toy": {
+    "sheet": "res://assets/props/broken_toy.png",
+    "cell": [
+      32,
+      24
+    ],
+    "columns": 1,
+    "anchor": [
+      16,
+      23
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "stopped_clock": {
+    "sheet": "res://assets/props/stopped_clock.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 1,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "hangs on the wall; anchor = the foot of its cell. It says nine"
+  },
+  "slatted_hatch": {
+    "sheet": "res://assets/props/slatted_hatch.png",
+    "cell": [
+      48,
+      32
+    ],
+    "columns": 1,
+    "anchor": [
+      24,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "hangs on the wall; anchor = the foot of its cell. Daylight between the slats, light colour f8e8ac"
+  },
+  "nailed_note": {
+    "sheet": "res://assets/props/nailed_note.png",
+    "cell": [
+      16,
+      16
+    ],
+    "columns": 1,
+    "anchor": [
+      8,
+      15
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "hangs on the wall; anchor = the foot of its cell"
+  },
+  "hung_coat": {
+    "sheet": "res://assets/props/hung_coat.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 1,
+    "anchor": [
+      16,
+      16
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "hangs: place it in the air cell under the ceiling"
+  },
+  "clock_weight": {
+    "sheet": "res://assets/props/clock_weight.png",
+    "cell": [
+      16,
+      64
+    ],
+    "columns": 1,
+    "anchor": [
+      8,
+      16
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "hangs: place it in the air cell under the ceiling"
+  },
+  "great_rope": {
+    "sheet": "res://assets/props/great_rope.png",
+    "cell": [
+      16,
+      48
+    ],
+    "columns": 1,
+    "anchor": [
+      8,
+      16
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "hangs: place it in the air cell under the ceiling; repeats downwards every 48 px"
+  },
+  "pendulum": {
+    "sheet": "res://assets/props/pendulum.png",
+    "cell": [
+      32,
+      96
+    ],
+    "columns": 1,
+    "anchor": [
+      16,
+      16
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "hangs: place it in the air cell under the ceiling"
+  },
+  "cobweb_corner": {
+    "sheet": "res://assets/props/cobweb_corner.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 1,
+    "anchor": [
+      8,
+      16
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "hangs: place it in the air cell under the ceiling, in its left corner; flip it for the right one"
+  },
+  "spikes_eaves": {
+    "sheet": "res://assets/props/spikes_eaves.png",
+    "cell": [
+      16,
+      16
+    ],
+    "columns": 6,
+    "anchor": [
+      8,
+      15
+    ],
+    "collision": [
+      0,
+      6,
+      16,
+      10
+    ],
+    "animations": {
+      "static": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "retract_cycle": {
+        "row": 1,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      }
+    },
+    "note": "`spikes` of the Eaves: same cell, rows and anchor"
+  },
+  "gate_eaves": {
+    "sheet": "res://assets/props/gate_eaves.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 5,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": [
+      5,
+      5,
+      22,
+      42
+    ],
+    "animations": {
+      "closed": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "opening": {
+        "row": 1,
+        "frames": 5,
+        "fps": 10,
+        "loop": false
+      },
+      "open": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "signpost_eaves": {
+    "sheet": "res://assets/props/signpost_eaves.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 1,
+    "anchor": [
+      16,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "`signpost` of the Eaves: same cell, rows and anchor"
+  },
+  "waypoint_eaves": {
+    "sheet": "res://assets/props/waypoint_eaves.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "dormant": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "lit": {
+        "row": 1,
+        "frames": 6,
+        "fps": 10,
+        "loop": true
+      }
+    },
+    "note": "`waypoint` of the Eaves: same cell, rows and anchor"
+  },
+  "checkpoint_shrine_eaves": {
+    "sheet": "res://assets/props/checkpoint_shrine_eaves.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "inactive": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "active": {
+        "row": 1,
+        "frames": 6,
+        "fps": 10,
+        "loop": true
+      }
+    },
+    "note": "`checkpoint_shrine` of the Eaves: same cell, rows and anchor"
+  },
   "low_lamp": {
     "sheet": "res://assets/props/low_lamp.png",
     "cell": [
@@ -2856,6 +3540,34 @@
       }
     },
     "note": "held: anchor of the hand = its ring at (8, 4)"
+  },
+  "afterlight": {
+    "sheet": "res://assets/props/afterlight.png",
+    "cell": [
+      32,
+      56
+    ],
+    "columns": 8,
+    "anchor": [
+      16,
+      55
+    ],
+    "collision": null,
+    "animations": {
+      "asleep": {
+        "row": 0,
+        "frames": 6,
+        "fps": 5,
+        "loop": true
+      },
+      "lit": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9,
+        "loop": true
+      }
+    },
+    "note": "before a boss's hall (docs/REMATCHES.md). The light's middle is at (16, 20)"
   },
   "chart_cache": {
     "sheet": "res://assets/props/chart_cache.png",

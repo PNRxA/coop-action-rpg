@@ -174,7 +174,7 @@ impl Game {
                 format!("Step {}/{}: {}", p.step + 1, d.steps.len(), step.text),
                 theme::COL_ACCENT,
             ));
-            for (text, done, opt) in step_lines(d, p) {
+            for (text, done, opt) in step_lines(d, p, &|i| self.in_bag_and_stash(i)) {
                 let text = fill_keys(&text, &crate::nodes::prefs::key_label);
                 let c = if done {
                     theme::good()
@@ -208,6 +208,10 @@ impl Game {
                     .iter()
                     .find(|x| x.id == id)
                     .map_or(id, |x| x.name)
+                    .to_owned(),
+                "zone" => (self.session.as_ref())
+                    .and_then(|s| s.zone.world.zone(id))
+                    .map_or(id, |z| &z.name)
                     .to_owned(),
                 _ => id.to_owned(),
             },

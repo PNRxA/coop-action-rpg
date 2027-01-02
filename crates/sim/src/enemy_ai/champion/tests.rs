@@ -8,6 +8,11 @@ fn champions() -> impl Iterator<Item = &'static EnemyDef> {
         .filter(|k| k.archetype == Archetype::Champion)
 }
 
+std::thread_local! {
+    /// The shared clock of [`play`]: it runs on from one call to the next.
+    static CLOCK: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
+}
+
 /// Plays `secs` on a flat endless floor, the opponent at `t`. Returns every event.
 pub(super) fn play(b: &mut EnemyBrain, pos: &mut V2, t: V2, secs: f32) -> Vec<BrainEvent> {
     let dt = 1.0 / 60.0;
@@ -18,6 +23,8 @@ pub(super) fn play(b: &mut EnemyBrain, pos: &mut V2, t: V2, secs: f32) -> Vec<Br
         let mut s = Sense::new(dt, *pos, &targets);
         s.vel = vel;
         s.on_floor = pos.y >= 0.0;
+        s.clock = CLOCK.with(|c| c.replace(c.get() + f64::from(dt)));
+        s.time = s.clock;
         let d = b.tick(&s);
         vel = V2::new(d.vx, d.vy.unwrap_or(vel.y));
         if d.gravity {
@@ -70,6 +77,10 @@ fn it_uses_every_move_and_says_so_first() {
         let mut seen = std::collections::BTreeSet::new();
         for i in 0..40 {
             let x = [30.0, 60.0, 100.0, 160.0][i % 4];
+            if d.own() == Own::Nest {
+                // (Its own is for its nest, and that it leaves when it is struck out of the air.)
+                b.take_hit_from(1, V2::new(40.0, 0.0));
+            }
             for e in play(&mut b, &mut pos, V2::new(x, 0.0), 2.0) {
                 if let BrainEvent::Telegraph { attack, secs, .. } = e {
                     assert!(secs >= 0.4, "{} {attack:?} {secs}", d.key);

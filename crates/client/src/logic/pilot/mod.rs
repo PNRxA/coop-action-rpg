@@ -18,6 +18,8 @@
 //! to hold this frame. Never used in normal play (only with `--pilot`).
 
 pub mod archer;
+#[cfg(test)]
+mod lamp_spans;
 pub mod mage;
 pub mod mini;
 pub mod nav;
@@ -1100,7 +1102,7 @@ impl Pilot {
                 f.winding.then_some(k)
             }
             // Out from under the hauled-up pan (its waves are shots like any other).
-            AttackId::Pan => {
+            AttackId::Pan | AttackId::Beat => {
                 let Threat::Mark(p, r) = f.threat else {
                     return None;
                 };
@@ -1115,9 +1117,23 @@ impl Pilot {
                 });
                 Some(k)
             }
+            // The great sheet: to the lamp it leaves us, and stay there until it is down. Then it is open.
+            AttackId::Cover if f.winding || f.mode_left > 0.25 => {
+                let d = f.aim.x - v.feet.x;
+                if d.abs() > 14.0 {
+                    k.x(d.signum());
+                }
+                Some(k)
+            }
+            AttackId::Cover => None,
             // The low sweep: over it, or be behind.
-            AttackId::Swing => {
-                let front = f32::from(f.facing) * dx < 0.0 && dx.abs() < 104.0;
+            AttackId::Swing | AttackId::Broom | AttackId::Reap => {
+                let reach = if f.attack == AttackId::Reap {
+                    156.0
+                } else {
+                    104.0
+                };
+                let front = f32::from(f.facing) * dx < 0.0 && dx.abs() < reach;
                 if !front {
                     return None;
                 }
@@ -1134,7 +1150,7 @@ impl Pilot {
                 (f.winding && f.mode_left < 0.3).then_some(k)
             }
             // Spinning at us: over it as it comes.
-            AttackId::Whirl => {
+            AttackId::Whirl | AttackId::SpringClean => {
                 let Threat::Roll(speed) = f.threat else {
                     return None;
                 };
@@ -1495,6 +1511,11 @@ impl Pilot {
             .position(|e| e.from == cur)
             .unwrap_or(0);
         self.mover.plan.drain(..i.min(self.mover.plan.len()));
+        if nav.is_lit()
+            && let Some(k) = self.by_light(v, nav, cur)
+        {
+            return (k, false);
+        }
         // Walk along the floor to the next take-off.
         let next = self.mover.plan.iter().position(|e| !e.is_walk());
         let mut k = Keys::default();
@@ -1569,6 +1590,66 @@ impl Pilot {
         }
         self.watch_stuck(v, nav, cur, dt);
         (k, false)
+    }
+
+    /// Over dust that comes and goes: strikes the cap off a lamp it stands beside, waits where the route
+    /// says a light has to come first, and looks again before it steps where there may be nothing any more.
+    fn by_light(&mut self, v: &View, nav: &mut Nav, cur: (i32, i32)) -> Option<Keys> {
+        let mut k = Keys::default();
+        if let Some(lamp) = nav.cap_beside(v.feet) {
+            let dx = lamp.x - v.feet.x;
+            if dx.abs() > 4.0 && f32::from(v.facing) * dx < 0.0 {
+                k.x(dx.signum());
+            } else if self.swing_t <= 0.0 && !v.swinging {
+                k.attack = true;
+                self.swing();
+            }
+            self.mover.stuck_t = 0.0;
+            return Some(k);
+        }
+        let run = f64::from(self.params.run_speed.max(60.0));
+        for i in 0..self.mover.plan.len() {
+            let e = self.mover.plan[i];
+            let x = if e.is_walk() {
+                nav::spot_feet(e.from).x
+            } else {
+                e.x
+            };
+            let dx = x - v.feet.x;
+            if v.clock + f64::from(dx.abs()) / run < e.after {
+                // To where one waits, and then wait.
+                if dx.abs() > 3.0 {
+                    k.x(dx.signum());
+                }
+                self.mover.stuck_t = 0.0;
+                self.mover.replan_t = self.mover.replan_t.max(0.5);
+                return Some(k);
+            }
+            if i == 0 && e.from == cur && !nav.holds(&e, v.clock) {
+                // Too late for this one.
+                self.note(format!(
+                    "no light for {:?} -> {:?} at {:.2}",
+                    e.from, e.to, v.clock
+                ));
+                self.mover.plan.clear();
+                self.mover.replan_t = if nav.fleeting(cur) { 0.0 } else { 0.1 };
+                self.mover.stuck_t = 0.0;
+                return Some(k);
+            }
+            if !e.is_walk() {
+                break;
+            }
+            // The way turns back: past a lamp, to wake it. All the way there first.
+            let way = |e: &Edge| {
+                if e.is_walk() { e.to.0 - e.from.0 } else { 0 }
+            };
+            let next = self.mover.plan.get(i + 1);
+            if let Some(n) = next.filter(|n| way(n) * way(&e) < 0) {
+                k.x((nav::spot_feet(n.from).x - v.feet.x).signum());
+                return Some(k);
+            }
+        }
+        None
     }
 
     /// In deep water: make for the route's next real floor. The surface carries us, so the only
@@ -1658,7 +1739,9 @@ impl Pilot {
             h.airborne = true;
         }
         h.t += dt;
-        let landed = v.on_floor && (h.airborne || !p.jump) && h.t > 0.1;
+        // (A dash off an edge may begin well before it.)
+        let rolls = !p.jump && p.dash_t.is_none();
+        let landed = v.on_floor && (h.airborne || rolls) && h.t > 0.1;
         let walked_off = !p.jump && v.on_floor && !h.airborne && h.t > 0.6;
         if landed || walked_off || h.t > (h.edge.air + 0.4).max(2.8) {
             self.mover.hop = None;
@@ -1724,7 +1807,7 @@ mod tests {
 
     /// Plays the pilot's keys through the real controller against the tile collider (one
     /// frame of input lag, like key events), until it stands at `to` or time runs out.
-    fn walk(z: &ZoneDef, from: V2, to: V2, secs: f32) -> (bool, V2, Stats) {
+    pub(super) fn walk(z: &ZoneDef, from: V2, to: V2, secs: f32) -> (bool, V2, Stats) {
         walk_as(z, MoveParams::default(), from, to, secs)
     }
 
@@ -1733,11 +1816,14 @@ mod tests {
         let mut bare = z.clone();
         bare.objects
             .retain(|o| !matches!(o.kind, crate::logic::zone::ObjKind::Platform { .. }));
-        let c = Collider::new(&bare);
+        let plain = Collider::new(&bare);
+        let mut c = plain.clone();
+        let mut day = crate::logic::daylight::Daylight::new(z);
         let tides = crate::logic::tide::tides(z);
         let hollows = crate::logic::weight::hollows(z);
         let mut nav = Nav::new(z, params, &[]);
         let mut pilot = Pilot::new(Skill::COMPETENT, 7, params);
+        pilot.debug = !day.is_empty();
         let mut ctl = Controller::new(params);
         let (mut x, mut feet, mut vel) = (from.x, from.y, V2::ZERO);
         let dt = 1.0 / 60.0;
@@ -1753,6 +1839,11 @@ mod tests {
             let at = V2::new(x, feet);
             ctl.water = crate::logic::tide::water_at(&tides, at, f64::from(t), 0.0);
             ctl.weight = crate::logic::weight::weight_at(&hollows, at, f64::from(t), None);
+            if !day.is_empty() {
+                day.tick(dt, f64::from(t), |l| l.wakes(at));
+                nav.see_lamps(&day);
+                c.relight(&plain, &day);
+            }
             let v = View {
                 swimming: ctl.water.deep() && !on_floor,
                 t,
@@ -1793,6 +1884,9 @@ mod tests {
             if (x - to.x).abs() <= 6.0 && (feet - to.y).abs() <= 14.0 && c.on_floor(x, feet) {
                 return (true, V2::new(x, feet), pilot.stats);
             }
+        }
+        for n in pilot.notes.iter().take(12) {
+            println!("{}: {n}", z.id);
         }
         (false, V2::new(x, feet), pilot.stats)
     }
@@ -1987,6 +2081,56 @@ mod tests {
             let (from, to) = (z.exit('1').unwrap().arrival, z.exit('2').unwrap().arrival);
             let (ok, at, st) = walk(&z, from, to, 200.0);
             assert!(ok, "{id}: stuck at {at:?} (wanted {to:?}), {st:?}");
+        }
+    }
+
+    /// The Eaves the same way: every light waited for or raced alone, there and back.
+    #[test]
+    fn the_pilot_crosses_the_eaves() {
+        let ids = [
+            "long_rope",
+            "the_landing",
+            "covered_rooms",
+            "rafter_walk",
+            "clock_case",
+        ];
+        let ways: Vec<(&str, char, char)> = ids
+            .iter()
+            .flat_map(|id| [(*id, '1', '2'), (*id, '2', '1')])
+            .collect();
+        let bad = crate::logic::reach::par_map(&ways, |(id, a, b)| {
+            let path = format!(
+                "{}/../../godot/levels/{id}.zone",
+                env!("CARGO_MANIFEST_DIR")
+            );
+            let z = ZoneDef::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+            let (from, to) = (z.exit(*a).unwrap().arrival, z.exit(*b).unwrap().arrival);
+            let (ok, at, st) = walk(&z, from, to, 260.0);
+            println!("{id} {a} to {b}: {ok} at {at:?} {st:?}");
+            (!ok).then(|| format!("{id}, {a} to {b}: stuck at {at:?} (wanted {to:?}), {st:?}"))
+        });
+        let bad: Vec<String> = bad.into_iter().flatten().collect();
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
+
+    fn dust_room() -> ZoneDef {
+        ZoneDef::parse(include_str!("../../../../sim/tests/data/dust_room.zone")).unwrap()
+    }
+
+    /// Up a still shaft, over a clocked one's ledges, across in a lamp's light and beside a sweeping one: there
+    /// and back.
+    #[test]
+    fn the_pilot_crosses_on_dust() {
+        let z = dust_room();
+        let on = |cell: (i32, i32)| crate::logic::zone::cell_feet(cell.0, cell.1);
+        let chest = on((8, 5));
+        let stops = [z.spawn, chest, on((40, 14)), on((79, 14)), on((125, 14))];
+        for (a, b) in stops.iter().zip(&stops[1..]) {
+            for (from, to) in [(a, b), (b, a)] {
+                let (ok, at, st) = walk(&z, *from, *to, 90.0);
+                println!("{from:?} -> {to:?}: {ok} at {at:?} {st:?}");
+                assert!(ok, "{from:?} to {to:?}: stuck at {at:?}, {st:?}");
+            }
         }
     }
 

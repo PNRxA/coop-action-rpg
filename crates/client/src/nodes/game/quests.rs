@@ -35,7 +35,7 @@ use crate::logic::skills::skills;
 use crate::logic::zone::{ObjKind, TILE};
 use crate::nodes::dialogue_box::{DialogueBox, NPCS_MANIFEST};
 use crate::nodes::quest_hud::{QuestHud, Tracked};
-use crate::nodes::sheet_sprite::SheetSprite;
+use crate::nodes::sheet_sprite::{PROPS_MANIFEST, SheetSprite};
 use crate::nodes::speech;
 use crate::nodes::zone_view::z;
 use crate::nodes::{audio, gv, theme};
@@ -43,6 +43,8 @@ use crate::nodes::{audio, gv, theme};
 /// How close (px, horizontally) the player must be to talk.
 const TALK_REACH: f32 = 22.0;
 const CHECK_EVERY: f32 = 0.25;
+/// Where the first light over hangs, seen from the foot of the shrine.
+const FIRST_LIGHT: V2 = V2::new(0.0, -68.0);
 const BARK_RANGE: f32 = 72.0;
 const BARK_SECS: f32 = 3.0;
 const BARK_COOLDOWN: f32 = 25.0;
@@ -132,6 +134,8 @@ struct Talk {
     speaker: String,
     /// A station screen to open when the dialogue ends.
     open: Option<OpenScreen>,
+    /// The rest of a talk that has counted (`QuestSession::rest`).
+    counted: bool,
     age: f32,
     voice: String,
     bot_t: f32,
@@ -152,16 +156,22 @@ pub(super) struct QuestSession {
     pub(super) fallen: std::collections::BTreeSet<&'static str>,
     /// Kinds a quest or bounty wants more of, none of which stand in this zone any more.
     pub(super) dry: std::collections::BTreeSet<String>,
+    /// Things the active quests want brought, with how many are in the bag and in the stash.
+    held: Vec<(u16, (u32, u32))>,
     /// Kinds with fallen ones in the zone we just came (back) to, to be looked at once we stand
     /// in it.
     pub(super) arrived: Vec<&'static str>,
     npcs: Vec<NpcView>,
     talk: Option<Talk>,
+    /// What is left of a talk while Wick's rack, asked for in its middle, is open.
+    rest: Option<Run>,
     pub(super) hud: QuestHud,
     layer: Gd<CanvasLayer>,
     /// Interaction hint when next to an NPC.
     pub prompt: Option<String>,
     near: Option<usize>,
+    /// The first light over, at the shrine of Lanternrest (`places::first_light_over`).
+    arrival: Option<(SheetSprite, V2)>,
     check_t: f32,
     /// Objectives whose XP was paid this session (quest, step, objective).
     paid: HashSet<(String, usize, usize)>,
@@ -184,13 +194,16 @@ impl QuestSession {
             events: Vec::new(),
             fallen: Default::default(),
             dry: Default::default(),
+            held: Vec::new(),
             arrived: Vec::new(),
             npcs: Vec::new(),
             talk: None,
+            rest: None,
             hud: QuestHud::new(layer),
             layer: layer.clone(),
             prompt: None,
             near: None,
+            arrival: None,
             check_t: 0.0,
             paid: HashSet::new(),
             talking: Default::default(),
@@ -342,6 +355,20 @@ impl QuestSession {
         }
         self.near = None;
         self.prompt = None;
+        self.arrival = None;
+    }
+
+    /// The glow of [`Self::arrival`].
+    pub(super) fn push_lights(&self, l: &mut crate::nodes::lighting::Lighting) {
+        use crate::nodes::lighting::{LightSize, Source};
+        if let Some((_, at)) = self
+            .arrival
+            .as_ref()
+            .filter(|(sp, _)| sp.sprite.is_visible())
+        {
+            let lime = Color::from_rgba(0.88, 1.0, 0.5, 1.0);
+            l.push(Source::new(gv(*at), lime, 0.8, LightSize::Medium).flicker(0.05));
+        }
     }
 }
 
@@ -578,7 +605,10 @@ impl Game {
             node.set_z_index(z::PROPS);
             let pos = o.feet();
             node.set_position(gv(pos));
-            let mut sprite = SheetSprite::new(NPCS_MANIFEST, &def.sprite, "idle");
+            let mut sprite = match def.under.get(&zone.id) {
+                Some(k) => SheetSprite::new(NPCS_MANIFEST, "stalls", k),
+                None => SheetSprite::new(NPCS_MANIFEST, &def.sprite, "idle"),
+            };
             if let Some(sp) = &mut sprite {
                 // Like players: the hit-flash shader lifts them out of the biome's darkness.
                 sp.sprite.set_material(&crate::nodes::fx::person_material());
@@ -598,9 +628,9 @@ impl Game {
                 node.add_child(&m.sprite);
             }
             let stall = def
-                .stall
-                .as_ref()
-                .filter(|_| zone.start)
+                .stalls
+                .get(&zone.id)
+                .or(def.stall.as_ref().filter(|_| zone.start))
                 .and_then(|k| SheetSprite::new(NPCS_MANIFEST, "stalls", k))
                 .map(|sp| {
                     let mut n = Node2D::new_alloc();
@@ -625,7 +655,46 @@ impl Game {
                 bark_cd: 4.0,
             });
         }
+        // (Only the start zone's shrine; drawn in front of it.)
+        let shrine = zone
+            .objects
+            .iter()
+            .find(|o| matches!(o.kind, ObjKind::Shrine));
+        if zone.start
+            && let Some(o) = shrine
+            && let Some(mut sp) = SheetSprite::new(PROPS_MANIFEST, "drowned_light", "idle")
+        {
+            let at = o.feet() + FIRST_LIGHT;
+            sp.sprite.set_position(gv(at));
+            sp.sprite.set_z_index(z::PROPS + 1);
+            sp.sprite
+                .set_material(&crate::nodes::lighting::unshaded_material());
+            sp.sprite.set_visible(false);
+            root.add_child(&sp.sprite);
+            s.quests.arrival = Some((sp, at));
+        }
         self.quests_refresh(s);
+    }
+
+    /// See [`QuestSession::held`].
+    fn quests_held(&self) -> Vec<(u16, (u32, u32))> {
+        let cat = quests();
+        let q = &self.character.quests;
+        (q.active.iter())
+            .filter_map(|(id, p)| cat.quest(id)?.steps.get(p.step))
+            .flat_map(|step| &step.objectives)
+            .filter_map(|o| match &o.kind {
+                crate::logic::quests::data::ObjKind::Deliver { item, .. } => Some(*item),
+                _ => None,
+            })
+            .map(|item| (item, self.in_bag_and_stash(item)))
+            .collect()
+    }
+
+    /// How many of `item` are in the bag and in the stash.
+    pub(super) fn in_bag_and_stash(&self, item: u16) -> (u32, u32) {
+        let bag = self.character.bag.count_of(item);
+        (bag, self.acct().stash.count_of(item))
     }
 
     /// Recomputes NPC visibility, quest markers and the tracker.
@@ -662,7 +731,10 @@ impl Game {
                 };
                 marks.push(mark);
             }
-            let mut tracked = tracked_view(cat, q, &s.quests.dry);
+            let mut tracked = tracked_view(cat, q, &s.quests.dry, &|i| {
+                let at = s.quests.held.iter().find(|(item, _)| *item == i);
+                at.map_or((0, 0), |(_, n)| *n)
+            });
             // The free weapon waits: one line more while the tutorial lasts and its giver is
             // about (the marker over their head stays).
             if q.onboarding(cat)
@@ -702,6 +774,15 @@ impl Game {
             }
         }
         s.quests.hud.set(tracked);
+        let over = crate::logic::quests::places::first_light_over(&self.character.quests);
+        if let Some((sp, _)) = &mut s.quests.arrival
+            && sp.sprite.is_visible() != over
+        {
+            sp.sprite.set_visible(over);
+            if over {
+                godot_print!("[quest] the first light over is at the shrine");
+            }
+        }
     }
 
     /// Evaluates a quest condition for this character now.
@@ -799,8 +880,14 @@ impl Game {
         s.quests.sound_t = (s.quests.sound_t - dt).max(0.0);
         self.quest_test_tick(s, dt);
         self.quests_npcs(s, dt);
+        self.quests_say_rest(s);
         if s.quests.talk.is_some() {
             self.quests_dialogue_tick(s, dt);
+        }
+        let held = self.quests_held();
+        if held != s.quests.held {
+            s.quests.held = held;
+            self.quests_refresh(s);
         }
         // Events.
         let mut events = std::mem::take(&mut s.quests.events);
@@ -952,6 +1039,9 @@ impl Game {
             .filter_map(NpcView::mark_rect)
             .collect();
         let zone_w = s.zone.zone().width as f32 * TILE;
+        if let Some((sp, _)) = &mut s.quests.arrival {
+            sp.advance(dt);
+        }
         for n in s.quests.npcs.iter_mut() {
             if let Some(sp) = &mut n.sprite {
                 let want = if speaking.as_deref() == Some(n.id.as_str()) {
@@ -959,7 +1049,8 @@ impl Game {
                 } else {
                     "idle"
                 };
-                if sp.anim() != want {
+                // (What hides under a sheet has no mouth to move.)
+                if sp.anim() != want && sp.has_anim(want) {
                     sp.play(want);
                 }
                 sp.advance(dt);
@@ -1037,27 +1128,52 @@ impl Game {
         let Some((run, fx)) = Run::start(cat, &id) else {
             return false;
         };
+        s.quests.rest = None;
         godot_print!("[dialogue] {npc}: {id}");
+        self.quests_open_box(s, run, false);
+        for e in fx {
+            self.quests_effect(s, &e);
+        }
+        self.quests_show_line(s);
+        true
+    }
+
+    /// What Wick still had to say when we asked for the rack, now that it is closed.
+    fn quests_say_rest(&mut self, s: &mut Session) {
+        if s.quests.talk.is_some() || self.station_is_open() {
+            return;
+        }
+        let Some(run) = s.quests.rest.take() else {
+            return;
+        };
+        // (Gone from there meanwhile, or down.)
+        if s.quests.npc_pos(&run.npc).is_none() || !s.combat.vitals.is_alive() {
+            return;
+        }
+        godot_print!("[dialogue] {}: {} goes on", run.npc, run.id);
+        self.quests_open_box(s, run, true);
+        self.quests_show_line(s);
+    }
+
+    /// `counted`: this talk has counted already.
+    fn quests_open_box(&mut self, s: &mut Session, run: Run, counted: bool) {
+        let npc = run.npc.clone();
         let ui = DialogueBox::new(&mut s.quests.layer);
-        let voice = cat.npc(npc).map_or("mid".to_owned(), |d| d.voice.clone());
+        let voice = (quests().npc(&npc)).map_or("mid".to_owned(), |d| d.voice.clone());
         s.quests.talk = Some(Talk {
             run,
             ui,
             choices: Vec::new(),
             sel: 0,
-            speaker: npc.to_owned(),
+            speaker: npc,
             open: None,
+            counted,
             age: 0.0,
             voice,
             bot_t: 0.0,
         });
         s.send(ClientMsg::Event(GameEvent::Talking { active: true }));
         audio::play("dialogue_open");
-        for e in fx {
-            self.quests_effect(s, &e);
-        }
-        self.quests_show_line(s);
-        true
     }
 
     /// A hub station was used: its keeper's dialogue (the station opens from a choice).
@@ -1231,6 +1347,12 @@ impl Game {
         }
         if moved.ended {
             self.quests_end_dialogue(s, true);
+        } else if dialogue::shown_first(&moved) {
+            // The talk counts from here on, as it did at its end: the rack gives nothing before the
+            // first quest is handed in. What is left of it follows once the rack is closed.
+            let rest = s.quests.talk.as_ref().map(|t| t.run.clone());
+            self.quests_end_dialogue(s, true);
+            s.quests.rest = rest;
         } else {
             self.quests_show_line(s);
         }
@@ -1250,7 +1372,7 @@ impl Game {
             t.run.id,
             if finished { "finished" } else { "left" }
         );
-        if finished {
+        if finished && !t.counted {
             s.quests.push(QuestEvent::Talk {
                 npc: npc.clone(),
                 dialogue: t.run.id.clone(),
@@ -1312,7 +1434,10 @@ impl Game {
             }
             Effect::Coins(c) => {
                 self.character.earn(*c);
-                s.rpg.hud.push(&format!("+{c} coins"), theme::COL_COIN);
+                s.rpg.hud.push(
+                    &format!("+{}", crate::logic::econ::coins(*c)),
+                    theme::COL_COIN,
+                );
                 audio::play(crate::logic::audio::ev::COIN);
             }
             Effect::Pay(c) => {
@@ -1536,8 +1661,11 @@ impl Game {
     }
 
     /// Quest zones on the world map: a gold diamond with the quest name in the legend.
-    pub(super) fn quests_map_marks(&self, s: &Session, root: &mut Gd<godot::classes::Control>) {
-        let marks = self.character.quests.zone_marks(quests());
+    pub(super) fn quests_map_marks(&mut self, s: &Session, root: &mut Gd<godot::classes::Control>) {
+        let world = &s.zone.world;
+        let marks = self.with_quests(s, |q, w| {
+            crate::logic::quests::places::zone_marks(quests(), q, w, world)
+        });
         crate::nodes::world_map::add_quest_marks(root, &s.zone.world, &marks);
     }
 }
@@ -1561,12 +1689,13 @@ fn tracked_view(
     cat: &QuestCatalog,
     q: &QuestSave,
     dry: &std::collections::BTreeSet<String>,
+    held: crate::logic::quests::text::Held,
 ) -> Option<Tracked> {
     let id = q.tracked.clone().or_else(|| q.pick_tracked(cat))?;
     let def = cat.quest(&id)?;
     let p = q.active.get(&id)?;
     let step = def.steps.get(p.step)?;
-    let mut lines: Vec<(String, bool, bool)> = step_lines(def, p)
+    let mut lines: Vec<(String, bool, bool)> = step_lines(def, p, held)
         .into_iter()
         .map(|(t, d, o)| (fill_keys(&t, &crate::nodes::prefs::key_label), d, o))
         .collect();

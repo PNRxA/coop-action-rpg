@@ -9,7 +9,8 @@
     "foundry": {"clear": 3, "ash": 4, "draught": 2},
     "gale": {"clear": 3, "draught": 4, "mist": 2},
     "tide": {"clear": 3, "rain": 3, "mist": 3, "spores": 1},
-    "dusk": {"clear": 3, "mist": 3, "glass": 2, "draught": 2}
+    "dusk": {"clear": 3, "mist": 3, "glass": 2, "draught": 2},
+    "eaves": {"clear": 4, "draught": 4, "mist": 2}
   },
   "zones": {
     "hub": {"clear": 4, "rain": 2, "mist": 2, "spores": 1},

@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use coop_protocol::Slot;
 use serde::{Deserialize, Serialize};
 
+use super::bestiary::Region;
 use super::cosmetics::{DYE_CATALOG, all_looks};
 use super::items::{DefId, ITEM_DB};
 
@@ -32,13 +33,19 @@ pub struct Compendium {
     /// the milestones that count its kinds mean what they always did.
     pub minis: BTreeMap<String, u32>,
     pub rares: BTreeMap<String, u32>,
+    /// The bestiary (docs/BESTIARY.md): foes met but not beaten yet, and wins over those that are on none of
+    /// the lists above (what comes out of Old Fathom's beard, and it itself).
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub foes_met: BTreeSet<String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub others: BTreeMap<String, u32>,
     /// Named gear seen on somebody else, so that the page tells what it is (docs/NAMED_GEAR.md).
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub named_seen: BTreeSet<DefId>,
 }
 
 /// Enemy kinds tracked by the compendium: (kind id, display name).
-pub const ENEMY_KINDS: [(&str, &str); 33] = [
+pub const ENEMY_KINDS: [(&str, &str); 40] = [
     ("shellgrub", "Shellgrub"),
     ("gloam_moth", "Gloam Moth"),
     ("bloomspitter", "Bloomspitter"),
@@ -75,15 +82,25 @@ pub const ENEMY_KINDS: [(&str, &str); 33] = [
     ("splicer", "Splicer"),
     ("assayer", "Assayer"),
     ("counterpoise", "Counterpoise"),
+    // The Eaves (act 7).
+    ("dustkin", "Dustkin"),
+    ("douser", "Douser"),
+    ("swathe", "Swathe"),
+    ("castor", "Castor"),
+    ("pincushion", "Pincushion"),
+    ("quarterjack", "Quarterjack"),
+    ("caretaker", "Caretaker"),
 ];
 /// How many of [`ENEMY_KINDS`] the first three acts have (the Bestiary trophy; the kinds added
 /// later have their own, so nobody loses a plaque they earned).
 pub const FIRST_KINDS: usize = 11;
 /// How many the first five acts have (the Deep Bestiary ends there, for the same reason).
 pub const DEEP_KINDS: usize = 25;
+/// How many the first six acts have (the Loose Bestiary ends there, for the same reason).
+pub const DUSK_KINDS: usize = 33;
 
 /// Number of zones in the world (for "x / N" display; the game passes the real count).
-pub const ZONE_COUNT_HINT: usize = 40;
+pub const ZONE_COUNT_HINT: usize = 47;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Metric {
@@ -105,6 +122,8 @@ pub enum Metric {
     Minis,
     /// Different rare foes caught.
     Rares,
+    /// Foes of a region beaten, of those the bestiary has.
+    Book(Region),
 }
 
 impl Metric {
@@ -123,6 +142,16 @@ impl Metric {
             Metric::CombatLevel => "Best Combat level",
             Metric::Minis => "Mini-bosses beaten",
             Metric::Rares => "Rare foes caught",
+            Metric::Book(r) => match r {
+                Region::Ruins => "Bestiary, Mossy Ruins",
+                Region::Crystal => "Bestiary, Crystal Caverns",
+                Region::Foundry => "Bestiary, Cinderworks",
+                Region::Gale => "Bestiary, Galewell",
+                Region::Tide => "Bestiary, Slackwater",
+                Region::Dusk => "Bestiary, Plumbless",
+                Region::Eaves => "Bestiary, Eaves",
+                Region::Landing => "Bestiary, Lowest Landing",
+            },
         }
     }
 }
@@ -148,6 +177,8 @@ impl Milestone {
     pub fn target(&self) -> u32 {
         match self.metric {
             Metric::TotalLevel => self.need + super::skills::skills().total_shift(),
+            // (Every foe of the region, however many there are.)
+            Metric::Book(r) => super::bestiary::tally(r, &Compendium::default()).1,
             _ => self.need,
         }
     }
@@ -194,6 +225,7 @@ pub const MILESTONES: &[Milestone] = &[
     ms("kinds_16", EnemyKinds, 16, Coins(400)),
     ms("kinds_24", EnemyKinds, 24, Coins(600)),
     ms("kinds_32", EnemyKinds, 32, Coins(900)),
+    ms("kinds_39", EnemyKinds, 39, Coins(1200)),
     ms("kills_25", Kills, 25, Title("grub_squasher")),
     ms("kills_150", Kills, 150, Dye("rootheart")),
     ms("kills_600", Kills, 600, Title("relentless")),
@@ -204,6 +236,7 @@ pub const MILESTONES: &[Milestone] = &[
     ms("zones_20", Zones, 20, Coins(400)),
     ms("zones_30", Zones, 30, Coins(600)),
     ms("zones_38", Zones, 38, Coins(900)),
+    ms("zones_45", Zones, 45, Coins(1200)),
     ms("chests_3", Chests, 3, Coins(60)),
     ms("chests_8", Chests, 8, Title("treasure_nose")),
     ms("chests_15", Chests, 15, Coins(300)),
@@ -222,6 +255,34 @@ pub const MILESTONES: &[Milestone] = &[
     ms("minis_10", Minis, 10, Title("rude_awakening")),
     ms("minis_31", Minis, 31, Dye("old_bell")),
     ms("rares_6", Rares, 6, Coins(500)),
+    // A region of the bestiary, every foe of it beaten.
+    ms("book_ruins", Book(Region::Ruins), 1, Title("moss_reader")),
+    ms(
+        "book_crystal",
+        Book(Region::Crystal),
+        1,
+        Dye("heart_of_geode"),
+    ),
+    ms(
+        "book_foundry",
+        Book(Region::Foundry),
+        1,
+        Title("soot_fingered"),
+    ),
+    ms("book_gale", Book(Region::Gale), 1, Dye("ray_wing")),
+    ms(
+        "book_tide",
+        Book(Region::Tide),
+        1,
+        Title("friend_of_shrimps"),
+    ),
+    ms("book_dusk", Book(Region::Dusk), 1, Dye("splicers_red")),
+    ms(
+        "book_eaves",
+        Book(Region::Eaves),
+        1,
+        Title("dust_to_meet_you"),
+    ),
 ];
 
 /// Title catalogue: (id, text).
@@ -253,6 +314,8 @@ pub const TITLES: &[(&str, &str)] = &[
     ("harbourmaster", "Harbourmaster"),
     ("plumbwright", "Plumbwright"),
     ("levelheaded", "the Levelheaded"),
+    ("nightlight", "Nightlight"),
+    ("kept_in_use", "Still In Use"),
     // The challenges' glint shelf.
     ("day_keeper", "Day-Keeper"),
     ("wick_trimmer", "Wick-Trimmer"),
@@ -268,10 +331,13 @@ pub const TITLES: &[(&str, &str)] = &[
     ("small_horn", "Small Horn"),
     ("called_to_supper", "Called to Supper"),
     ("hanging_by_a_thread", "Hanging by a Thread"),
+    ("late_for_dinner", "Late for Dinner"),
     // Deeds (`logic/deeds/list.rs`).
     ("long_way_down", "of the Long Way Down"),
+    ("back_up_again", "and Back Up Again"),
     ("odd_jobber", "Odd-Jobber"),
     ("wall_walker", "Wall-Walker"),
+    ("remembrancer", "the Remembrancer"),
     ("twice_shy", "Twice for Luck"),
     ("return_to_sender", "Return to Sender"),
     ("elsewhere", "Usually Elsewhere"),
@@ -287,6 +353,11 @@ pub const TITLES: &[(&str, &str)] = &[
     ("needs_no_lamp", "Needs No Lamp"),
     ("somebodys_person", "Somebody's Person"),
     ("the_storied", "the Storied"),
+    // The bestiary, region by region.
+    ("moss_reader", "Reader of Moss"),
+    ("soot_fingered", "the Soot-Fingered"),
+    ("dust_to_meet_you", "Dust to Meet You"),
+    ("friend_of_shrimps", "Friend of Shrimps"),
     // Old Fathom (`logic/giant.rs`), and the deeds round it.
     ("the_fathomed", "the Fathomed"),
     ("finders_keeper", "Finder's Keeper"),
@@ -326,6 +397,7 @@ impl Compendium {
             }
             Metric::Minis => self.minis.len() as u32,
             Metric::Rares => self.rares.len() as u32,
+            Metric::Book(r) => super::bestiary::tally(r, self).0,
             Metric::Zones => self.zones.len() as u32,
             Metric::Chests => self.chests,
             Metric::Crafts => self.crafts,
@@ -380,14 +452,25 @@ impl Compendium {
         if rare {
             add(&mut self.rares);
         }
-        if !rare && (!mini || ENEMY_KINDS.iter().any(|(k, _)| *k == kind)) {
+        if ENEMY_KINDS.iter().any(|(k, _)| *k == kind) {
             add(&mut self.kills);
+        } else if !rare && !mini {
+            add(&mut self.others);
         }
+    }
+
+    /// Notes a foe one has met; true if that is news.
+    pub fn meet(&mut self, kind: &str) -> bool {
+        !self.met(kind) && self.foes_met.insert(kind.to_owned())
+    }
+
+    pub fn met(&self, kind: &str) -> bool {
+        self.foes_met.contains(kind) || self.kills_of(kind) > 0
     }
 
     /// Kills of a kind, wherever they are counted.
     pub fn kills_of(&self, kind: &str) -> u32 {
-        [&self.kills, &self.minis, &self.rares]
+        [&self.kills, &self.minis, &self.rares, &self.others]
             .iter()
             .find_map(|m| m.get(kind).copied())
             .unwrap_or(0)
@@ -402,6 +485,7 @@ pub fn total(m: Metric, zones: usize) -> Option<u32> {
         Metric::EnemyKinds => Some(ENEMY_KINDS.len() as u32),
         Metric::Minis => Some(super::minis::mini_kinds().count() as u32),
         Metric::Rares => Some(super::minis::rare_kinds().count() as u32),
+        Metric::Book(r) => Some(super::bestiary::tally(r, &Compendium::default()).1),
         Metric::Zones => Some(zones as u32),
         Metric::SkillLevel | Metric::CombatLevel => Some(50),
         Metric::TotalLevel => Some(super::skills::skills().max_total()),

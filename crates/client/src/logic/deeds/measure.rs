@@ -17,27 +17,29 @@ use crate::logic::world::on_map;
 use crate::logic::zone::Biome;
 
 /// The quest that ends each act.
-pub const ACT_ENDS: [&str; 6] = [
+pub const ACT_ENDS: [&str; 7] = [
     "lost_lines",
     "what_it_carried",
     "embers_home",
     "first_breath",
     "the_last_crossing",
     "even_keel",
+    "still_in_use",
 ];
 
 /// The act bosses, in their order.
-pub const BOSSES: [&str; 5] = [
+pub const BOSSES: [&str; 6] = [
     "colossus",
     "kilnwraith",
     "soughmother",
     "falselight",
     "counterpoise",
+    "caretaker",
 ];
 
 /// What a pool gives that is a fish (not ore, not somebody's lost trinket).
-pub const FISH: [u16; 11] = [
-    1021, 1022, 1023, 1024, 1025, 1026, 1028, 1029, 1030, 1041, 1042,
+pub const FISH: [u16; 13] = [
+    1021, 1022, 1023, 1024, 1025, 1026, 1028, 1029, 1030, 1041, 1042, 1043, 1044,
 ];
 
 fn n(count: usize) -> u32 {
@@ -101,6 +103,10 @@ pub fn dusk(v: &View) -> u32 {
     places(v, Biome::Dusk)
 }
 
+pub fn eaves(v: &View) -> u32 {
+    places(v, Biome::Eaves)
+}
+
 /// Waypoints lit. (The start zone's always is, and isn't always in the list.)
 pub fn beacons(v: &View) -> u32 {
     let lit = |z: &&crate::logic::zone::ZoneDef| {
@@ -135,6 +141,10 @@ pub fn falselight(v: &View) -> u32 {
 
 pub fn counterpoise(v: &View) -> u32 {
     u32::from(felled(v, BOSSES[4]))
+}
+
+pub fn caretaker(v: &View) -> u32 {
+    u32::from(felled(v, BOSSES[5]))
 }
 
 /// Bosses beaten twice or more.
@@ -193,6 +203,30 @@ pub fn named(v: &View) -> u32 {
 /// Whether Old Fathom was seen off.
 pub fn fathom(v: &View) -> u32 {
     u32::from(v.c.giant.wins > 0)
+}
+
+pub fn road_lamps(v: &View) -> u32 {
+    u32::from(v.c.afterlit.beaten("colossus"))
+}
+
+pub fn shut_that_door(v: &View) -> u32 {
+    u32::from(v.c.afterlit.beaten("kilnwraith"))
+}
+
+pub fn for_whom(v: &View) -> u32 {
+    u32::from(v.c.afterlit.beaten("soughmother"))
+}
+
+pub fn fair_warning(v: &View) -> u32 {
+    u32::from(v.c.afterlit.beaten("falselight"))
+}
+
+pub fn paid_in_full(v: &View) -> u32 {
+    u32::from(v.c.afterlit.beaten("counterpoise"))
+}
+
+pub fn as_it_was(v: &View) -> u32 {
+    BOSSES.iter().filter(|b| v.c.afterlit.beaten(b)).count() as u32
 }
 
 /// What Old Fathom gave back.

@@ -577,3 +577,48 @@ fn a_picture_is_the_same_every_time_and_torn_where_it_says() {
         );
     }
 }
+
+/// A region that came later takes part just by being there. Its dust is a way, never a place.
+#[test]
+fn charts_lead_into_the_eaves_but_never_onto_dust_or_to_its_boss() {
+    use crate::logic::zone::{Biome, ObjKind};
+    let w = world();
+    let mut with_places = 0;
+    for z in w.zones.values().filter(|z| z.biome == Biome::Eaves) {
+        let g = ground(z);
+        with_places += usize::from(!g.is_empty());
+        assert!(z.id != "last_shutter" || g.is_empty(), "behind the boss");
+        let dust = |s: &Spot| {
+            let under = (s.0, s.1 + 1);
+            (z.objects.iter()).any(|o| o.kind == ObjKind::Dust && o.cell == under)
+        };
+        assert!(!g.iter().any(dust), "{}: a place on dust", z.id);
+    }
+    assert!(with_places >= 5, "only {with_places} zones of the Eaves");
+    let there = |level| {
+        let all = zones_for(&w, |_| true, level);
+        all.iter().any(|(z, _)| z.biome == Biome::Eaves)
+    };
+    assert!(there(coop_sim::balance::zone_level("long_rope")));
+    assert!(!there(50));
+}
+
+/// Saves and outfit codes carry these numbers: what came before the charts keeps its own, and so do they.
+#[test]
+fn what_caches_give_stands_behind_everything_older() {
+    use crate::logic::cosmetic_catalog::{SourceKind, catalog};
+    let mine: Vec<&str> = (catalog().items.iter())
+        .filter(|i| matches!(i.source.kind, SourceKind::Chart))
+        .map(|i| i.id.as_str())
+        .collect();
+    assert_eq!(mine, ["cape_43", "top_59", "headgear_60"]);
+    let furn = crate::logic::lodging::catalog::catalog();
+    for (id, key) in [
+        (104, "landing_light"),
+        (105, "pinned_scraps"),
+        (106, "short_stool"),
+        (107, "somebodys_box"),
+    ] {
+        assert_eq!(furn.by_id(id).map(|f| f.key.as_str()), Some(key));
+    }
+}

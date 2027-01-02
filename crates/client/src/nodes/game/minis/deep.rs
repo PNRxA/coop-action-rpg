@@ -31,7 +31,7 @@ const HEARD: f32 = 360.0;
 const GLINT_HEARD: f32 = 180.0;
 
 /// Something drawn on a player for a while; gone with this.
-struct Worn(Gd<Node2D>);
+pub(super) struct Worn(pub Gd<Node2D>);
 
 impl Drop for Worn {
     fn drop(&mut self) {
@@ -134,8 +134,9 @@ fn lumps(who: &mut Gd<Node2D>) -> Worn {
 
 impl Game {
     /// Our keys this tick, before anything holds them back.
-    pub(in crate::nodes::game) fn minis_input(s: &mut Session, input: &MoveInput) {
+    pub(in crate::nodes::game) fn minis_input(s: &mut Session, input: MoveInput) -> MoveInput {
         s.minis.deep.lashed |= input.attack_pressed;
+        Self::minis_eaves_input(s, input)
     }
 
     pub(super) fn minis_deep_tick(&mut self, s: &mut Session, dt: f32) {

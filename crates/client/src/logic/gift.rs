@@ -2,9 +2,9 @@
 //! the end of the first quest on (`QuestSave::training_weapon` keeps which). It can wait: every
 //! talk with Wick offers it until it is taken, to old characters too.
 
-use coop_protocol::{EquipSlot, Rarity};
+use coop_protocol::{EquipSlot, Rarity, Slot};
 
-use super::character::Character;
+use super::character::{Character, Look};
 use super::items::{DefId, ITEM_DB, Item, ItemDef, item_def};
 use super::quests::{QuestSave, state::FIRST_QUEST};
 use super::skills::skills;
@@ -76,6 +76,14 @@ impl Taken {
             _ => format!("{} is in your bag.", self.name),
         }
     }
+}
+
+/// What the rack says to somebody who chose not to show their weapon: whatever they take, they would
+/// see nothing of it.
+pub fn unseen(c: &Character) -> Option<&'static str> {
+    (c.look_on(Slot::Weapon) == Some(Look::Hidden)).then_some(
+        "You hide your weapon, so none of these will show in your hand. To see it: menu > Wardrobe > Open the dressing room > Show weapon.",
+    )
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -177,6 +185,20 @@ mod tests {
             assert!(of(c).cooldown <= of(WeaponClass::Hammer).cooldown);
             assert!(of(c).knockback <= of(WeaponClass::Hammer).knockback);
         }
+    }
+
+    /// Chosen in the creator and forgotten: the bow off the rack was in the hand, and nothing to see.
+    #[test]
+    fn a_hidden_weapon_is_said_so() {
+        let mut c = ready("Ash");
+        assert_eq!(unseen(&c), None);
+        c.set_look(Slot::Weapon, Some(Look::Hidden));
+        let said = unseen(&c).unwrap();
+        assert!(said.contains("hide") && said.contains("Show weapon"));
+        take(&mut c, 134).unwrap();
+        assert!(unseen(&c).is_some(), "another kind is hidden just the same");
+        c.set_look(Slot::Weapon, None);
+        assert_eq!(unseen(&c), None);
     }
 
     #[test]

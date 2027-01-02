@@ -231,7 +231,44 @@ def spear(w, f, heavy):
 
 
 def dagger(w, f, heavy):
-    """Two quick thin cuts that cross."""
+    """A stab: a needle of light, gone before one has seen it. A charged one is two cuts that cross."""
+    if heavy:
+        crossed(w, f)
+        return
+    s, m = w.s, w.o + w.mid
+    near = 8 if w.mid else 14
+    L = w.far - near
+    X = lambda q: w.o + near + L * q
+
+    def needle(q0, q1, half, dy=0):
+        edge = kit.spline([(X(q0), 0.3), (X(q0 + (q1 - q0) * 0.66), half), (X(q1), 0.4)], False)
+        return s.poly([(x, m + dy - v) for x, v in edge] + [(x, m + dy + v) for x, v in edge[::-1]])
+
+    def burst(q, size, col):
+        """Two short strokes swept back from where the point stops."""
+        for d in (-1, 1):
+            s.put(s.poly([(X(q), m + d * 2), (X(q) - size, m + d * (2 + size * 0.9)), (X(q) - size - 2.5, m + d * (2 + size * 0.9)),
+                          (X(q) - 3.5, m + d * 2)]), col)
+
+    if f == 0:
+        s.put(needle(0, 0.9, 3.8), TEAL[3])
+        s.put(needle(0.2, 0.9, 1.9), STEELY[5])
+    elif f == 1:
+        burst(0.94, 9, TEAL[3])
+        s.put(needle(0, 1, 4.4), TEAL[3])
+        s.put(needle(0.15, 1, 2.8), PALE)
+        s.put(needle(0.35, 1, 1.5), STEELY[5])
+    elif f == 2:
+        burst(0.97, 11, TEAL[2])
+        s.put(needle(0.35, 0.98, 2.6), a(TEAL[2], SMEAR))
+        s.put(needle(0.5, 1, 1.5), STEELY[3])
+    else:
+        s.put(needle(0.55, 0.72, 1.4), TEAL[2])
+        s.put(needle(0.8, 0.96, 1.4), STEELY[3])
+
+
+def crossed(w, f):
+    """Two quick thin cuts that cross, each with a golden second edge."""
     s, o = w.s, w.o
     near = 9 if w.mid else 13
     top, low = w.mid - w.rv, w.mid + w.rv
@@ -248,7 +285,7 @@ def dagger(w, f, heavy):
 
     one = (P(0.0, top), P(0.94, low - 2), (w.far - near) * 0.12)
     two = (P(0.0, low), P(0.98, top + 2), (w.far - near) * 0.12)
-    if heavy and f < 3:                                 # golden second edge in front of the later cut
+    if f < 3:                                           # golden second edge in front of the later cut
         cut(*[(x + 3, y) for x, y in (one if f == 0 else two)[:2]],
             two[2], 2.6, GOLD[4 if f < 2 else 3], 0.3, 0.86)
     if f == 0:

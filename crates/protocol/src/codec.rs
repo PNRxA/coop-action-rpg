@@ -120,7 +120,7 @@ mod tests {
     fn the_handshake_changes_only_with_the_version() {
         use sha2::Digest;
         const PINNED: (u16, &str) = (
-            32,
+            33,
             "3e6ca6c14ac2c9ddf74d0f6b664bd2fff17fe445cd6d47119dbcc224bb1a05d1",
         );
         let key = PlayerKey([3; 32]);

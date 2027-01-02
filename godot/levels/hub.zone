@@ -13,7 +13,7 @@ exit 4 cinder_lift 2
 legend a sign West: Mossgate Walk, and the old belfry beyond.
 legend b sign East: Rootwound Terrace.\nMind the thorn pits.
 legend c sign Lanternrest. Rest at the shrine, trade with Pell,\nwork the forge, keep your things in the stash.\nThe hole west of here drops into the Hollow.
-legend d sign Below: the Hollow Drop, to the glimmering caves.\nStep off the ledge by the east wall to go down.
+legend d sign Down this hole: the Hollow Drop, to the glimmering caves.\nA ledge catches you: step off its east side.
 legend e sign The old lift shaft: west, down to the Cinderworks.\nIts gate below only opens from the far side.
 // Professions: resource nodes (every player harvests their own copy) and stations: the hearth
 // kitchen, the still and a camp-fire on the east floor, practice nodes by the spawn and on
@@ -57,6 +57,8 @@ place 44 17 market
 place 38 17 friends_chest
 // Farthing, once home: on the ledge between the gate and the cart (nothing to fall off).
 place 58 19 npc farthing
+// Whisk, at the end of act 7: on the ledge over Wick.
+place 20 19 npc whisk
 grid
 ########################################################################
 ########################################################################

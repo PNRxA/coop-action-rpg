@@ -154,6 +154,18 @@ pub struct CosItem {
     pub slot: Option<Slot>,
 }
 
+impl CosItem {
+    /// How to get it, for the line beside a lock. A gear look names the gear.
+    pub fn how(&self) -> String {
+        let gear = (self.slot.filter(|_| self.source.kind == SourceKind::Gear))
+            .and_then(|slot| super::character::item_for_look(slot, self.variant));
+        match gear {
+            Some(name) => format!("Comes with this gear: {name}. Or buy the look from Pell"),
+            None => self.hint.clone(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct CosSet {
     pub id: String,
@@ -359,6 +371,9 @@ pub const RANGED_LOOKS: u16 = 33;
 /// First look of a focus: from here on skins of a class share `(variant - 57) % 3`.
 pub const MAGIC_LOOKS: u16 = 57;
 
+/// First look of tier VII (docs/EAVES.md): bow, arbalest, sling, wisplamp, spindle, censer.
+pub const DAYBRIGHT_LOOKS: u16 = 95;
+
 /// Weapon class of a weapon variant (melee skins of a class share `(variant - 1) % 8`).
 pub fn weapon_variant_class(variant: u16) -> Option<WeaponClass> {
     use WeaponClass::*;
@@ -367,6 +382,10 @@ pub fn weapon_variant_class(variant: u16) -> Option<WeaponClass> {
     }
     if let Some(p) = super::named::of_look(Slot::Weapon, variant) {
         return p.def.weapon_class();
+    }
+    if let Some(n) = variant.checked_sub(DAYBRIGHT_LOOKS) {
+        let far = WeaponClass::RANGED.into_iter().chain(WeaponClass::MAGIC);
+        return far.into_iter().nth(usize::from(n));
     }
     if variant >= MAGIC_LOOKS {
         return Some(WeaponClass::MAGIC[usize::from((variant - MAGIC_LOOKS) % 3)]);
@@ -733,6 +752,8 @@ mod tests {
             let slot = it.slot.unwrap();
             assert_eq!(it.id, format!("{}_{:02}", slot.as_str(), it.variant));
             assert!(!it.name.is_empty() && !it.hint.is_empty(), "{}", it.id);
+            // "Own the matching gear" left one guessing which.
+            assert!(!it.how().contains("matching gear"), "{}", it.id);
             if let Some(s) = &it.set {
                 assert!(c.set(s).is_some(), "{} names a missing set", it.id);
             }
@@ -960,7 +981,10 @@ mod tests {
                 assert_eq!(it.source.item, Some(p.def.id), "{}", it.id);
                 continue;
             }
-            let name = if it.variant >= MAGIC_LOOKS {
+            let name = if it.variant >= DAYBRIGHT_LOOKS {
+                ["bow", "arbalest", "sling", "wisplamp", "spindle", "censer"]
+                    [usize::from(it.variant - DAYBRIGHT_LOOKS)]
+            } else if it.variant >= MAGIC_LOOKS {
                 ["wisplamp", "spindle", "censer"][usize::from((it.variant - MAGIC_LOOKS) % 3)]
             } else if it.variant >= RANGED_LOOKS {
                 ["bow", "arbalest", "sling"][usize::from((it.variant - RANGED_LOOKS) % 3)]

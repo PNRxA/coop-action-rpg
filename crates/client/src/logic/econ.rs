@@ -96,6 +96,15 @@ impl Character {
     }
 }
 
+/// "1 coin", "2 coins".
+pub fn coins(n: u32) -> String {
+    if n == 1 {
+        "1 coin".to_owned()
+    } else {
+        format!("{n} coins")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

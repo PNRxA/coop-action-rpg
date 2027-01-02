@@ -700,6 +700,44 @@
    "id": "cape_41",
    "slot": "Cape",
    "variant": 41,
+   "name": "Broom and Beater",
+   "category": "back",
+   "source": {
+    "kind": "quest",
+    "quest": "still_in_use"
+   },
+   "hint": "Quest reward",
+   "thumb": 417,
+   "set": "housekeeper",
+   "dyes": [
+    "pewter",
+    "sand",
+    "tanbark"
+   ]
+  },
+  {
+   "id": "cape_42",
+   "slot": "Cape",
+   "variant": 42,
+   "name": "The Great Dust Sheet",
+   "category": "back",
+   "source": {
+    "kind": "boss",
+    "boss": "caretaker"
+   },
+   "hint": "First victory over the Caretaker",
+   "thumb": 418,
+   "set": "caretaker",
+   "dyes": [
+    "pewter",
+    "lilac_slate",
+    "tanbark"
+   ]
+  },
+  {
+   "id": "cape_43",
+   "slot": "Cape",
+   "variant": 43,
    "name": "Bundle of Charts",
    "category": "back",
    "source": {
@@ -707,7 +745,7 @@
     "gift": "bundle_of_charts"
    },
    "hint": "Treasure charts: now and then in a cache",
-   "thumb": 417,
+   "thumb": 432,
    "set": "halfpace",
    "dyes": [
     "tanbark",
@@ -1407,6 +1445,26 @@
     "pine",
     "tanbark",
     "shell_bone"
+   ]
+  },
+  {
+   "id": "bottom_36",
+   "slot": "Bottom",
+   "variant": 36,
+   "name": "Scrubbing Breeches",
+   "category": "bottom",
+   "source": {
+    "kind": "drop",
+    "biome": "eaves",
+    "per_mille": 6
+   },
+   "hint": "Rare find in the Eaves",
+   "thumb": 419,
+   "set": "housekeeper",
+   "dyes": [
+    "lilac_slate",
+    "shell_bone",
+    "tanbark"
    ]
   },
   {
@@ -2349,6 +2407,44 @@
    "id": "top_57",
    "slot": "Top",
    "variant": 57,
+   "name": "Ticking Smock",
+   "category": "top",
+   "source": {
+    "kind": "quest",
+    "quest": "the_landing"
+   },
+   "hint": "Quest reward",
+   "thumb": 420,
+   "set": "housekeeper",
+   "dyes": [
+    "lilac_slate",
+    "shell_bone",
+    "tanbark"
+   ]
+  },
+  {
+   "id": "top_58",
+   "slot": "Top",
+   "variant": 58,
+   "name": "Coat of a Hundred Keys",
+   "category": "top",
+   "source": {
+    "kind": "boss",
+    "boss": "caretaker"
+   },
+   "hint": "First victory over the Caretaker",
+   "thumb": 421,
+   "set": "caretaker",
+   "dyes": [
+    "pewter",
+    "inkwash",
+    "tallowlight"
+   ]
+  },
+  {
+   "id": "top_59",
+   "slot": "Top",
+   "variant": 59,
    "name": "Measured Coat",
    "category": "top",
    "source": {
@@ -2356,7 +2452,7 @@
     "gift": "measured_coat"
    },
    "hint": "Treasure charts: now and then in a cache",
-   "thumb": 418,
+   "thumb": 433,
    "set": "halfpace",
    "dyes": [
     "tanbark",
@@ -2730,6 +2826,26 @@
     "stray_pewter",
     "crimson",
     "shrimp_brass"
+   ]
+  },
+  {
+   "id": "hip_21",
+   "slot": "Hip",
+   "variant": 21,
+   "name": "Feather Duster",
+   "category": "accessory",
+   "source": {
+    "kind": "drop",
+    "biome": "eaves",
+    "per_mille": 6
+   },
+   "hint": "Rare find in the Eaves",
+   "thumb": 422,
+   "set": "housekeeper",
+   "dyes": [
+    "lavender",
+    "shell_bone",
+    "tanbark"
    ]
   },
   {
@@ -3672,6 +3788,25 @@
     "soot",
     "slate",
     "lavender"
+   ]
+  },
+  {
+   "id": "face_acc_21",
+   "slot": "FaceAcc",
+   "variant": 21,
+   "name": "A Fold for a Face",
+   "category": "accessory",
+   "source": {
+    "kind": "boss",
+    "boss": "caretaker"
+   },
+   "hint": "First victory over the Caretaker",
+   "thumb": 423,
+   "set": "caretaker",
+   "dyes": [
+    "shell_bone",
+    "tallowlight",
+    "tallowlight"
    ]
   },
   {
@@ -5048,6 +5183,44 @@
    "id": "headgear_58",
    "slot": "Headgear",
    "variant": 58,
+   "name": "Housekeeper's Mob Cap",
+   "category": "head",
+   "source": {
+    "kind": "quest",
+    "quest": "spring_cleaning"
+   },
+   "hint": "Quest reward",
+   "thumb": 424,
+   "set": "housekeeper",
+   "dyes": [
+    "shell_bone",
+    "lilac_slate",
+    "tanbark"
+   ]
+  },
+  {
+   "id": "headgear_59",
+   "slot": "Headgear",
+   "variant": 59,
+   "name": "Lamp-Snuffer Cap",
+   "category": "head",
+   "source": {
+    "kind": "boss",
+    "boss": "caretaker"
+   },
+   "hint": "First victory over the Caretaker",
+   "thumb": 425,
+   "set": "caretaker",
+   "dyes": [
+    "pewter",
+    "stray_pewter",
+    "tallowlight"
+   ]
+  },
+  {
+   "id": "headgear_60",
+   "slot": "Headgear",
+   "variant": 60,
    "name": "Halfpace's Hat",
    "category": "head",
    "source": {
@@ -5055,7 +5228,7 @@
     "gift": "halfpace_hat"
    },
    "hint": "Treasure charts: now and then in a cache",
-   "thumb": 419,
+   "thumb": 434,
    "set": "halfpace",
    "dyes": [
     "tanbark",
@@ -6384,6 +6557,84 @@
    "thumb": 387,
    "set": "sickroom_candles",
    "weapon_class": "censer"
+  },
+  {
+   "id": "weapon_95",
+   "slot": "Weapon",
+   "variant": 95,
+   "name": "Daybright Bow",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 426,
+   "weapon_class": "bow"
+  },
+  {
+   "id": "weapon_96",
+   "slot": "Weapon",
+   "variant": 96,
+   "name": "Daybright Arbalest",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 427,
+   "weapon_class": "arbalest"
+  },
+  {
+   "id": "weapon_97",
+   "slot": "Weapon",
+   "variant": 97,
+   "name": "Daybright Sling",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 428,
+   "weapon_class": "sling"
+  },
+  {
+   "id": "weapon_98",
+   "slot": "Weapon",
+   "variant": 98,
+   "name": "Daybright Wisplamp",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 429,
+   "weapon_class": "wisplamp"
+  },
+  {
+   "id": "weapon_99",
+   "slot": "Weapon",
+   "variant": 99,
+   "name": "Daybright Spindle",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 430,
+   "weapon_class": "spindle"
+  },
+  {
+   "id": "weapon_100",
+   "slot": "Weapon",
+   "variant": 100,
+   "name": "Daybright Censer",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 431,
+   "weapon_class": "censer"
   }
  ],
  "sets": [
@@ -6679,6 +6930,29 @@
    ]
   },
   {
+   "id": "housekeeper",
+   "name": "Housekeeper",
+   "theme": "biome:eaves",
+   "pieces": [
+    "headgear_58",
+    "top_57",
+    "bottom_36",
+    "cape_41",
+    "hip_21"
+   ]
+  },
+  {
+   "id": "caretaker",
+   "name": "Caretaker",
+   "theme": "boss:caretaker",
+   "pieces": [
+    "headgear_59",
+    "top_58",
+    "cape_42",
+    "face_acc_21"
+   ]
+  },
+  {
    "id": "foundry_hand",
    "name": "Foundry Hand",
    "theme": "faction:foundry",
@@ -6778,9 +7052,9 @@
    "name": "Halfpace",
    "theme": "chart",
    "pieces": [
-    "headgear_58",
-    "top_57",
-    "cape_41"
+    "headgear_60",
+    "top_59",
+    "cape_43"
    ]
   }
  ],
@@ -8154,6 +8428,110 @@
     "gift": "ravel"
    },
    "hint": "Old Fathom has something small and tangled in its beard. See it off, and again another day"
+  },
+  {
+   "id": "tuffet",
+   "num": 24,
+   "name": "Tuffet",
+   "sheet": "res://assets/companions/tuffet.png",
+   "glow": "res://assets/companions/tuffet_glow.png",
+   "light": null,
+   "biome": "eaves",
+   "act": 7,
+   "flies": false,
+   "size": "mid",
+   "perk": "fetch",
+   "colours": [
+    {
+     "name": "Ticking",
+     "light": null
+    },
+    {
+     "name": "Sat-Out Rose",
+     "light": null
+    },
+    {
+     "name": "Billiard Baize",
+     "light": null
+    },
+    {
+     "name": "Horsehair",
+     "light": null
+    }
+   ],
+   "wears": [
+    "bell",
+    "bow",
+    "scarf"
+   ],
+   "blurb": "A footstool that got tired of waiting for feet. It comes after yours now, just in case you sit down.",
+   "source": {
+    "kind": "quest",
+    "quest": "odd_buttons"
+   },
+   "hint": "Whisk is sorting buttons on the Landing and is a few short"
+  },
+  {
+   "id": "nightlight",
+   "num": 25,
+   "name": "Glim",
+   "sheet": "res://assets/companions/nightlight.png",
+   "glow": "res://assets/companions/nightlight_glow.png",
+   "light": [
+    255,
+    226,
+    150
+   ],
+   "biome": "eaves",
+   "act": 7,
+   "flies": false,
+   "size": "small",
+   "perk": "lamp",
+   "colours": [
+    {
+     "name": "Butter",
+     "light": [
+      255,
+      226,
+      150
+     ]
+    },
+    {
+     "name": "Rose Glass",
+     "light": [
+      255,
+      170,
+      170
+     ]
+    },
+    {
+     "name": "Forget-me-not",
+     "light": [
+      160,
+      190,
+      255
+     ]
+    },
+    {
+     "name": "Violet",
+     "light": [
+      214,
+      170,
+      255
+     ]
+    }
+   ],
+   "wears": [
+    "scarf",
+    "bow",
+    "crown"
+   ],
+   "blurb": "The Caretaker's own, off its shelf and on two feet. Somebody said it might go out for a bit. It didn't go out.",
+   "source": {
+    "kind": "boss",
+    "boss": "caretaker"
+   },
+   "hint": "First victory over the Caretaker"
   }
  ],
  "accessories": [
@@ -8232,6 +8610,13 @@
    "id": "latch_key",
    "num": 12,
    "name": "Latch Key",
+   "at": "neck",
+   "found": true
+  },
+  {
+   "id": "odd_button",
+   "num": 13,
+   "name": "Odd Button",
    "at": "neck",
    "found": true
   }

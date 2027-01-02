@@ -194,6 +194,12 @@ impl Run {
     }
 }
 
+/// Whether the screen these effects of a choice open comes before the rest of the talk, which waits
+/// until it is closed: who says "show me" wants to see it, not to hear about tonics first.
+pub fn shown_first(moved: &Moved) -> bool {
+    !moved.ended && moved.effects.contains(&Effect::Open(OpenScreen::Rack))
+}
+
 /// True if `c` mentions only things the quest engine knows (used by the data lint).
 pub fn cond_refs<'a>(c: &'a Cond, out: &mut Vec<(&'static str, &'a str)>) {
     match c {

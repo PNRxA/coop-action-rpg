@@ -349,9 +349,24 @@ pub const FEAST_SHARED_XP: u32 = 25;
 /// Kinship XP for finishing a world event with other players there.
 pub const EVENT_WITH_ALLIES_XP: u32 = 60;
 
+/// The right side of a friend's row: Combat level and where they are. Nobody has level 0: that is one
+/// whose profile hasn't come yet.
+pub fn row_status(level: u16, bearing: &str) -> String {
+    match level {
+        0 => bearing.to_owned(),
+        l => format!("C{l} {bearing}"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_friend_without_a_profile_yet_has_no_level() {
+        assert_eq!(row_status(0, "<-12m"), "<-12m");
+        assert_eq!(row_status(20, "<-12m"), "C20 <-12m");
+    }
 
     fn arrived() -> (JoinAlly<u32>, JoinCheck) {
         let from = V2::new(100.0, 368.0);

@@ -98,9 +98,11 @@ impl ZoneSim {
 
     /// The zone, to be put down and taken up again.
     pub fn kept(&self) -> Kept {
+        let mut props = self.props.clone();
+        props.extend(self.lamp_props());
         Kept {
             entities: self.states(true),
-            props: self.props.clone(),
+            props,
             seed: self.seed_from_here(),
             event: self.event(),
             giant: self.giant(),
@@ -133,7 +135,8 @@ impl ZoneSim {
         } else if self.foes.get(&s.id)?.brain.def.id != s.kind {
             let def = catalog().kind(s.kind)?;
             let ordinary = self.ordinary(s.id).is_some_and(|k| k == s.kind);
-            if !(ordinary || def.is_rare() || may_stray(def)) || !self.recast(s.id, s.kind) {
+            let may = ordinary || def.is_rare() || may_stray(def) || self.afterlit_of(s.id, s.kind);
+            if !may || !self.recast(s.id, s.kind) {
                 return None;
             }
         }
