@@ -198,6 +198,14 @@ fn on_the_cage(r: &RoadView, v: &View, m: &mut Memory, cage: V2) -> Keys {
     if m.brawl > BRAWL {
         m.brawl = -WINDS;
     }
+    // (Among friends every other one winds, and the rest keep the foes off them.)
+    if r.party >= 3 {
+        m.brawl = if r.role.is_multiple_of(2) {
+            -WINDS
+        } else {
+            0.0
+        };
+    }
     let foe = foe.filter(|_| m.brawl >= 0.0);
     let walk = |k: &mut Keys, to: f32| {
         k.left = to < v.feet.x - 3.0;
@@ -223,7 +231,8 @@ fn on_the_cage(r: &RoadView, v: &View, m: &mut Memory, cage: V2) -> Keys {
     }
     let works = (0..r.road.works.len()).filter(|w| on_cage(r.road, *w));
     let all: Vec<V2> = works.filter_map(|w| r.road.work_at(w, r.s)).collect();
-    let Some(at) = all.get(r.role % all.len().max(1)) else {
+    let place = if r.party >= 3 { r.role / 2 } else { r.role };
+    let Some(at) = all.get(place % all.len().max(1)) else {
         return k;
     };
     if (at.x - v.feet.x).abs() > 8.0 {
