@@ -508,7 +508,7 @@ tables to the rule.
 - **Elites** (tinted, larger, tougher) carry one modifier (shielded: absorbs hits; swift; or
   volatile: a fused blast where it dies), appear more often with more players, guard chests and
   drop better loot. Which ordinary foes turn out elite differs from session to session (none in
-  the first combat zone); a rest rolls anew for what it brings back and for the zones nobody is
+  the first combat zone, none that a room's gate waits for); a rest rolls anew for what it brings back and for the zones nobody is
   in. The chest guards always are, and Lantern Trials and the Sounding are the same for everyone.
   Enemy level = the zone's level (HP, damage, XP, loot).
 - **Lantern Colossus** (Shardcrown Arena): wakes when you cross the arena gate (roar, boss

@@ -2,7 +2,7 @@ use super::stage::*;
 use crate::enemy_ai::Mode;
 use crate::math::V2;
 use crate::zone::{GateTrigger, ObjKind, TILE};
-use crate::zone_sim::Out;
+use crate::zone_sim::{From, Hooks, Out, Setup};
 use coop_protocol::{EntityId, GameEvent, PlayerId};
 
 /// The arena of a boss whose zone is `zone`: (boss, gate's id, its feet, a place inside).
@@ -297,4 +297,39 @@ fn the_world_hears_of_it_in_somebodys_name() {
             .count(),
         1
     );
+}
+
+/// Somebody alone has to beat everybody a room's gate waits for: an elite is among them only where the zone's
+/// file names one. (Elsewhere the dice go on.)
+#[test]
+fn no_gate_waits_for_an_elite_of_the_dice() {
+    let (mut waited_for, mut elsewhere) = (0, 0);
+    for zone in coop_protocol::LEVELS {
+        let hooks = Hooks {
+            elite_seed: None,
+            ..plain()
+        };
+        for seed in 1..25 {
+            let how = setup(zone, From::Fresh, &hooks);
+            let mut s = Stage::of(Setup { seed, ..how });
+            s.enters(1, V2::new(20.0, 20.0));
+            s.step();
+            for f in s.z.foes.values().filter(|f| f.brain.elite.is_elite()) {
+                let waits = s.z.zone.objects.iter().any(|o| match o.kind {
+                    ObjKind::Gate(GateTrigger::Room(n) | GateTrigger::RoomLatch(n)) => {
+                        crate::zone::room_cleared(o.feet(), n, &[(f.brain.home, false)])
+                    }
+                    _ => false,
+                });
+                if waits {
+                    waited_for += 1;
+                    assert!(f.brain.forced_elite, "{zone}: {}", f.brain.def.key);
+                } else {
+                    elsewhere += u32::from(!f.brain.forced_elite);
+                }
+            }
+        }
+    }
+    println!("{waited_for} named, {elsewhere} rolled elsewhere");
+    assert!(elsewhere > 20, "{elsewhere}");
 }

@@ -235,8 +235,7 @@ character was set down further on by the console, so **none of the four was walk
 - **2**: Hollow Drop, the Glimmerdeep, Echoing Pools, Geode Hollow (both chests), Fen's quest to its end, the Colossus's gate; the Prism Chimney
   downwards. Set down behind the shard pit for the hall's east half; started again at a higher level twice (22, then 30).
 - **3**: the Gate, the Slag Galleries (both chests), the foot of the Bellows Shaft; the Crucible Hall to its shut gate. Set down on ledges in the
-  Galleries and the shaft. The shaft from row 46 up was **not** climbed (cinderpots and sparkmites knock one off), the hall's gate not opened by
-  fighting, the Great Kiln's gate and the Ember Vault only looked at. No quest played.
+  Galleries and the shaft. The shaft from row 46 up and the hall's gate came in the second round (below); the Great Kiln's gate and the Ember Vault only looked at. No quest played.
 - **5**: the Weeping Steps, Lantern Quay, the Tidelocks with their lever, Wreckers' Row, on foot. In the Bell Deeps set down behind both room gates; then the
   Falselight's gate. Not seen: the Pearl Cellar. No quest step finished.
 - **6**: the Loose Stair, Riggers' Rest, Upside Row by the low road (its upper street not), the Assay, the Slack Lines (set down once, after a
@@ -254,12 +253,20 @@ Found and fixed, worst first:
 5. The Loose Stair's first leap went head first into a hanging stone; the quay's west end had a hole one tile wide that caught every run; the tide was first
    explained three pools late. (No test: looked at before and after for the stair, changed by the picture for the other two.)
 
-For the owner, not built:
+Then a second round, with the owner's answers. The pilot takes the keys for a fight and gives them back (`--pilot-while=FILE`):
 
-- **Bellows Shaft**: one knock can cost thirty rows, and the one shrine is at row 66. Recommended: a second catch ledge near row 34, or one sparkmite less.
-- **Room gates** ask for everybody, elites too: three or four foes at each of the two in the Bell Deeps and the first in the Long Plumb. Alone that is the hardest part of both zones. Recommended: keep it, but no elites within a gate's room.
-- **Slag Galleries**: to the lift-gate, back eighty tiles to the ledges, and west again above. Recommended: a ladder of ledges near the gate, or the sign at the entrance too.
-- **The nets under the Slack Lines** lead into the Assay, so a fall finds the secret before the way. Fine as a consolation, if it is meant.
+- **Bellows Shaft.** That one knock costs thirty rows was true in two lanes only (beside the vault's floor, and along the right wall); three ledges
+  reach a little further now and 18 rows is the most, held by a test. Measured, standing seven seconds at each end and the middle of every ledge (level
+  36, 181 HP, two runs alike): between rows 43 and 31 there was no place without hits but behind the vault's secret wall, up to 83 HP. The
+  cinderpot of the vault's floor stands at row 16 now: that floor is safe to drink and wait on, the ledges from row 13 up nearly so, rows 37
+  to 31 stay hard (up to 88 HP), and rows 19 and 16 are harder than they were (up to 72).
+  Climbed with keys alone then, blade, level 36: from the shrine into the Crucible Hall in about nine minutes with many knocks and no fall to 0 HP. (Before the
+  change the same script never got past row 46; it has also learned since.)
+- **Room gates.** No elite is rolled for a place a room's gate waits for; one the zone's file names stays (test). Two opened by fighting, by the
+  pilot: the Crucible Hall's (about seven minutes, most of them under a sparkmite it can't reach; the line read at "5 left" before and at "1 left", then it was gone and
+  the way free), and the first in the Bell Deeps, in under a minute, where two elites had been too much before.
+- **Slag Galleries**: the sign at the entrance names the way to the lever too.
+- The nets under the Slack Lines lead into the Assay: meant, and left.
 
 Not done: a whole region with the gamepad (only parts of the Cinderworks); side quests to their end but one (Up the
 Flue); crafting, and a gathering game won; a mini-boss fought by hand or by two; sound.

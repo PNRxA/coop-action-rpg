@@ -187,6 +187,38 @@ mod tests {
         assert!(pairs > 0 && bad.is_empty(), "{pairs}: {bad:#?}");
     }
 
+    /// Whoever is knocked off a ledge of the Bellows Shaft is caught within a screen: beside the vault's floor one
+    /// fell thirty rows, past the shrine.
+    #[test]
+    fn a_knock_in_the_bellows_shaft_costs_a_screen_at_most() {
+        use crate::logic::zone::TILE;
+        let z = &crate::logic::barriers::world().zones["bellows_shaft"];
+        let floor =
+            |x: i32, y: i32| z.solid(x, y) || z.cell(x, y) == crate::logic::zone::Cell::OneWay;
+        let (mut worst, mut lanes) = ((0, 0, 0), 0);
+        for y in 5..z.height {
+            for x in 1..z.width - 1 {
+                if !floor(x, y) || floor(x, y - 1) {
+                    continue;
+                }
+                // Off its end, and up to three tiles on.
+                for side in [-1, 1] {
+                    for off in (1..=3).map(|n| x + n * side) {
+                        if (1..=(off - x).abs()).any(|n| floor(x + n * side, y)) {
+                            break;
+                        }
+                        lanes += 1;
+                        let below = (y + 1..z.height).find(|y| floor(off, *y));
+                        let fall = below.unwrap_or(z.height) - y;
+                        worst = worst.max((fall, off, y));
+                    }
+                }
+            }
+        }
+        let rows = (360.0 / TILE) as i32;
+        assert!(lanes > 50 && worst.0 < rows, "{lanes}: {worst:?}");
+    }
+
     /// An updraft ends where the rock begins: it would come out of the floor above.
     #[test]
     fn no_updraft_blows_through_rock() {
