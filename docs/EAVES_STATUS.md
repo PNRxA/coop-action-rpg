@@ -2,22 +2,21 @@
 
 Act 7 ([EAVES.md](EAVES.md)) is built and ready to be looked at. Delete this file when it lands.
 
-1. **Merged with main (0.5.2)**: done. All unit tests and clippy pass. Protocol 33 (why: `crates/protocol/src/lib.rs`).
-2. **Foes placed, room gates, the story from end to end**: placed in all zones; the Clock Case's two halls are shut by room gates.
-3. **The Caretaker**: 317 frames instead of 164, every move with its in-betweens (cloth, twigs and keys come later than the body), looked at in the game in all phases. Measured
-   ([GAMEPLAY.md](GAMEPLAY.md#the-caretaker)): alone 5:08 to 5:15 in one to three tries; 3:12 with three and 2:39 with eight, a little less health than now.
-4. **Smoke, balance, docs**: `daylight-walk`, `boss6`, `boss6-coop`, `quest-eaves`, `quest-ff`, `trials-solo`, the six `kind-*` and 15 other stages pass; `contrast_check.py` passes for the region in all its weathers;
-   perf scenes `combat-eaves`, `boss6`. To do: the whole of `scripts/smoke.sh`.
-5. **The Trial** *Borrowed Light*: built on the Twinlock's locks; the pilot clears it alone in 3:52, `trials-solo` has it. A party hasn't been measured.
-
-Last: a review of the whole diff by somebody with fresh eyes.
+1. **Merged with main** (7bc9c8b4: bestiary, afterlit Colossus, armour pictures). Protocol 33 (why: `crates/protocol/src/lib.rs`).
+   Renumbered for it: the Caretaker is kind 106 and deed 62, its Cap and Cover attacks 85 and 86, two furnishings 99 and 100.
+2. **Foes placed, room gates, the story from end to end**: done. The bestiary has the region's 15 pages and a title for all of them beaten.
+3. **The Caretaker**: 317 frames. Measured at its final health ([GAMEPLAY.md](GAMEPLAY.md#the-caretaker)): alone 5:08 and 5:15, one run of three not won in 15 minutes;
+   3:12 and 3:18 with three, 2:43 twice with eight.
+4. **Smoke**: 35 stages after the merge pass (those of the region, and those that touch what both sides had changed), and `contrast` whole. The region passes `contrast_check.py` in clear weather,
+   draught and mist. `verify.py --reproduce` passes.
+5. **The Trial** *Borrowed Light*: the pilot clears it alone in 3:52, three of them in 3:25 (Silver, a level 40 party, one run; another was cut off at 4:30 with three locks of four open).
+6. **Watched in the game**: every mini-boss and rare foe once, warnings against the background; every bestiary page.
 
 ## Open
 
-- The whole of `scripts/smoke.sh` and `critical-path` with the new zones haven't been run; nobody but its makers has read the diff.
-- The Trial was tried alone only; the Caretaker with parties in one run each, before its health went from 3,000 to 3,200.
-- Old Bellpull, the Tallboy, Half-Past, the Good Chair and the rare foes fight in tests and smoke stages; of the mini-bosses nobody has watched a fight.
-- Nobody has listened to the music and the sounds; they are measured. 4,558 ElevenLabs credits used for the region in all (3,273 of the 6,000 allowed since).
+- The whole of `scripts/smoke.sh` and `critical-path` haven't been run; nobody but its makers has read the diff.
+- An older game and an older server were tried with the stages `old-client` and `version-mismatch`, which stand in for them, not with a build of 0.5.2.
+- Nobody has listened to the music and the sounds; they are measured. About 4,560 ElevenLabs credits used for the region in all.
 - No new named gear (each piece needs a look of its own).
 
 ## Limits of tests that moved, and why (the reasons stand beside each number)
