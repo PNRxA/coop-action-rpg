@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
-use coop_protocol::{LampAct, LampNo, PlayerId, PublicId, ServerMsg};
+use coop_protocol::{Lamp, LampAct, LampNo, PlayerId, PublicId, ServerMsg};
 use coop_sim::lamps::book::{Seen, Who};
 use tracing::info;
 
-use super::{Hub, Member, World, frame};
+use super::{Hub, Keeping, Member, World, frame};
 use crate::store::{self, core::Core};
 
 const DAY: u64 = 86_400;
@@ -23,6 +23,22 @@ fn seen(core: &Core, who: PublicId, now: u64) -> Option<Seen> {
         days_ago: (now.saturating_sub(last) / DAY) as u32,
         looked_in: last.saturating_sub(first) < DAY,
     })
+}
+
+impl World {
+    /// The lamps of `zone`, for somebody who comes in.
+    pub(super) fn lamps_in(&self, zone: &str) -> Vec<Lamp> {
+        let Keeping::Kept(k) = &self.keeping else {
+            return Vec::new();
+        };
+        let now = store::now();
+        k.core.lamps.lamps_in(zone, |who| {
+            let here = self.members.values().any(|m| m.who.player == who);
+            let s = seen(&k.core, who, now)?;
+            let days_ago = if here { 0 } else { s.days_ago };
+            Some(Seen { days_ago, ..s })
+        })
+    }
 }
 
 impl Hub {
@@ -50,6 +66,7 @@ impl Hub {
             LampAct::Ask(who) if !here.contains(who) => return,
             _ => {}
         }
+        let quiet = matches!(act, LampAct::Bring { .. });
         let done = match world.kept() {
             None => Err(LampNo::Nobody),
             Some(k) => {
@@ -93,6 +110,7 @@ impl Hub {
                     }
                 }
             }
+            Err(_) if quiet => {}
             Err(why) => {
                 if let Some(m) = world.members.get(&from)
                     && let Some(b) = frame(&ServerMsg::LampNo { post, why })

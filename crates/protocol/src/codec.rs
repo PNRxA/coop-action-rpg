@@ -973,7 +973,7 @@ mod tests {
             stale: false,
             giant: Some(Box::new(sample_giant())),
             haul: Some(Box::new(sample_haul())),
-            lamps: vec![sample_lamp()],
+            lamps: [sample_lamp()].into(),
         }));
         roundtrip(ServerMsg::Party {
             members: vec![PartyMember {
@@ -1040,6 +1040,7 @@ mod tests {
             asked: vec![PublicId(1); crate::LAMP_MAX_ASKED],
             since: 20_000,
             warmed: 1000,
+            gone: true,
         }
     }
 
@@ -1053,7 +1054,8 @@ mod tests {
                 hung: 3,
                 with: vec![PublicId(5)],
             },
-            LampAct::Dress(design),
+            LampAct::Dress(design.clone()),
+            LampAct::Bring { design, hung: 9 },
             LampAct::Hang(2),
             LampAct::Ask(PublicId(7)),
             LampAct::Leave,

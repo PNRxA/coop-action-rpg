@@ -509,6 +509,8 @@ impl Game {
                 }
                 // (The chart bot is at it, and really digs.)
                 Action::DigUp if self.opts.chart_bot => {}
+                // (And the lamp bot, and really mends.)
+                Action::LightLamp if s.lamps.bot.sits() => {}
                 _ if ff => s.quests.push(QuestEvent::Action(*action)),
                 // The fight bot jumps, dashes, slashes and runs; wait for it.
                 _ => {}

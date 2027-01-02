@@ -71,6 +71,15 @@ impl Mine {
     }
 }
 
+/// As much of some words as fits a cell.
+fn short(words: &str) -> String {
+    const MOST: usize = 12;
+    match words.char_indices().nth(MOST) {
+        Some((i, _)) => format!("{}..", words[..i].trim_end()),
+        None => words.to_owned(),
+    }
+}
+
 /// How one comes by the next part of a kind one hasn't got.
 fn next_hint(c: &crate::logic::character::Character, k: Kind) -> Option<String> {
     let lamps: &LampSave = &c.lamps;
@@ -158,6 +167,25 @@ impl Game {
         self.strip_refresh(s, true);
     }
 
+    /// The strip with the longest there is to say on it (`--ui-tour`).
+    pub(super) fn strip_tour(&mut self, s: &mut Session, sel: usize) {
+        let longest = |k: Kind| {
+            let all = k.parts().iter().enumerate();
+            all.max_by_key(|(_, p)| p.name.len())
+                .map_or(0, |(i, _)| i as u8)
+        };
+        let mine = Mine {
+            foot: longest(Kind::Foot),
+            head: longest(Kind::Head),
+            glass: longest(Kind::Glass),
+            hung: longest(Kind::Hung),
+            words: "W".repeat(LAMP_MAX_WORDS),
+            ..Default::default()
+        };
+        self.strip_open(s, 1, mine, true);
+        self.strip_select(s, sel);
+    }
+
     /// `done`: what was chosen is kept (else the zone is gone, or the lamp).
     pub(super) fn strip_close(&mut self, s: &mut Session, done: bool) {
         let Some(mut t) = s.lamps.strip.take() else {
@@ -232,10 +260,17 @@ impl Game {
 
     /// A line to type one's own words into.
     fn strip_type(&mut self, s: &mut Session) {
+        let gd = self.to_gd();
         let Some(t) = s.lamps.strip.as_mut().filter(|t| t.edit.is_none()) else {
             return;
         };
         let mut e = LineEdit::new_alloc();
+        (e.signals().text_submitted()).connect_other(&gd, |g: &mut Self, _| {
+            if let Some(mut s) = g.session.take() {
+                g.strip_typed(&mut s, true);
+                g.session = Some(s);
+            }
+        });
         e.set_text(&t.mine.words);
         e.set_placeholder("A few words (Enter: keep them)");
         e.set_max_length(LAMP_MAX_WORDS as i32);
@@ -279,7 +314,8 @@ impl Game {
             let (word, name) = match Kind::ALL.get(i) {
                 Some(k) => (k.word(), parts::get(*k, *t.mine.part(*k)).name.to_owned()),
                 None if t.mine.words.is_empty() => ("Words", "none".to_owned()),
-                None => ("Words", format!("\"{}\"", t.mine.words)),
+                // (All of them: on the lamp, and under the cells.)
+                None => ("Words", short(&t.mine.words)),
             };
             b.set_text(&format!("{word}\n{name}"));
             b.set_tooltip_text(&name);
@@ -298,7 +334,13 @@ impl Game {
                 spoken.push_str(&format!(" {about}"));
                 format!("{about}  ({have} of {all}){more}")
             }
-            None => "Up and down: ready-made lines. Everybody who comes by can read it".to_owned(),
+            None if t.mine.words.is_empty() => {
+                "Whoever comes by can read them. Up and down: ready-made lines".to_owned()
+            }
+            None => {
+                spoken = format!("Words: {}", t.mine.words);
+                format!("\"{}\"", t.mine.words)
+            }
         };
         t.about.set_text(&text);
         let keys: &[(&str, &str)] = match t.sel {
@@ -356,10 +398,9 @@ impl Game {
         }
         let i = Input::singleton();
         if t.edit.is_some() {
-            let enter = i.is_key_pressed(godot::global::Key::ENTER)
-                || i.is_key_pressed(godot::global::Key::KP_ENTER);
-            if enter || just("menu") || i.is_action_just_pressed("ui_cancel") {
-                self.strip_typed(s, enter);
+            // (Enter: the line's own signal.)
+            if just("menu") || i.is_action_just_pressed("ui_cancel") {
+                self.strip_typed(s, false);
             }
             return;
         }

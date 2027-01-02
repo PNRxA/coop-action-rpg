@@ -168,9 +168,14 @@ impl Book {
         };
     }
 
-    pub fn lamps_in(&self, zone: &str) -> Vec<Lamp> {
+    /// The lamps of a zone as whoever comes in is told of them.
+    pub fn lamps_in(&self, zone: &str, seen: impl Fn(PublicId) -> Option<Seen>) -> Vec<Lamp> {
         let here = self.zones.get(zone).into_iter().flatten();
-        here.map(|b| b.lamp.clone()).collect()
+        let told = |b: &Burning| Lamp {
+            gone: b.gives_way(&seen),
+            ..b.lamp.clone()
+        };
+        here.map(told).collect()
     }
 
     pub fn lamp(&self, zone: &str, post: u8) -> Option<&Lamp> {
@@ -209,6 +214,15 @@ impl Book {
             return Err(LampNo::Nothing);
         }
         let name = || clean(who.name, MAX_NAME_LEN);
+        let act = match act {
+            LampAct::Bring { .. } if !who.founder => return Err(LampNo::NotYours),
+            LampAct::Bring { design, hung } => LampAct::Light {
+                design,
+                hung,
+                with: Vec::new(),
+            },
+            act => act,
+        };
         if let LampAct::Light {
             mut design,
             hung,
@@ -221,7 +235,8 @@ impl Book {
             {
                 return Err(LampNo::Taken);
             }
-            if (here.iter()).any(|b| b.lamp.post != post && b.is_first(who.id)) {
+            // (In their own world they may have as many as there are posts.)
+            if !who.founder && (here.iter()).any(|b| b.lamp.post != post && b.is_first(who.id)) {
                 return Err(LampNo::OneEach);
             }
             clean_design(&mut design);
@@ -247,6 +262,7 @@ impl Book {
                     asked,
                     since: day,
                     warmed: 0,
+                    gone: false,
                 },
                 ..Default::default()
             });
@@ -260,7 +276,7 @@ impl Book {
             k.name = name();
         }
         match act {
-            LampAct::Light { .. } => unreachable!("above"),
+            LampAct::Light { .. } | LampAct::Bring { .. } => unreachable!("above"),
             LampAct::Dress(mut d) => {
                 if !first {
                     return Err(LampNo::NotYours);
@@ -477,6 +493,27 @@ mod tests {
     }
 
     #[test]
+    fn the_founder_brings_their_lamps_along_and_nobody_else_does() {
+        let (z, a, c) = two();
+        let bring = || LampAct::Bring {
+            design: LampDesign::default(),
+            hung: 2,
+        };
+        let mut b = Book::default();
+        assert_eq!(
+            b.act((z, a), who(2), bring(), DAY, here),
+            Err(LampNo::NotYours)
+        );
+        b.act((z, a), who(1), bring(), DAY, here).unwrap();
+        b.act((z, c), who(1), bring(), DAY, here).unwrap();
+        assert_eq!(b.lines_of(PublicId(1)).len(), 2);
+        assert_eq!(
+            b.act((z, a), who(1), bring(), DAY, here),
+            Err(LampNo::Taken)
+        );
+    }
+
+    #[test]
     fn hands_are_counted_once_a_day_and_not_ones_own() {
         let (z, a, _) = two();
         let mut b = Book::default();
@@ -521,6 +558,7 @@ mod tests {
         // Nobody knows them any more.
         let mut b = Book::default();
         b.act((z, a), who(2), light(&[]), DAY, here).unwrap();
+        assert!(!b.lamps_in(z, here)[0].gone && b.lamps_in(z, |_| None)[0].gone);
         b.act((z, a), who(4), light(&[]), DAY, |_| None).unwrap();
         assert_eq!(b.lamp(z, a).unwrap().keepers[0].who, PublicId(4));
     }

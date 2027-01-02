@@ -26,6 +26,7 @@ Every row of the table in [ARCHITECTURE.md](ARCHITECTURE.md#who-decides-what):
 | Guest-book notes and admiring for an absent owner | **yes**, until the owner's save has them. The book itself is the owner's |
 | Goods waiting for somebody, shared containers | **yes**, on the disk before anything is promised |
 | The market: listings, coins waiting for sellers, their last sales; the log of the friends' chest | **yes** ([MARKET.md](MARKET.md)) |
+| Lamps players built: parts, words, keepers, hands warmed; how far a dead post is mended | **yes**, the lamps in `Core::lamps`, the posts as props of their zone ([OWN_LAMPS.md](OWN_LAMPS.md)) |
 | Trades | **yes**, from the moment a side hands its half over until both have what they get |
 | World password | **yes**, salted and hashed |
 | Characters: skills, items worn and carried, coins, kit, professions, records | no: the player's own save, so a character can go anywhere |

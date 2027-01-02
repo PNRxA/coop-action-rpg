@@ -2240,6 +2240,9 @@ impl Game {
             ev @ (GameEvent::HaulState(_)
             | GameEvent::HaulAct { .. }
             | GameEvent::HaulNotice { .. }) => self.haul_on_event(s, ev),
+            GameEvent::LampWork { post, what, arg } => {
+                self.lamps_on_work(s, from, post, what, arg);
+            }
             ev @ (GameEvent::ShotLoosed { .. } | GameEvent::ShotEnded { .. }) => {
                 self.ranged_on_event(s, from, ev)
             }

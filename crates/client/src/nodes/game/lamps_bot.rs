@@ -67,6 +67,11 @@ impl LampBot {
         }
     }
 
+    /// It stays where it sat down, whatever the fighting one would do.
+    pub fn sits(&self) -> bool {
+        self.posts.is_some() && !self.idle
+    }
+
     /// The made-up posts of `--lamp-parade`, and what burns on them.
     pub fn parade(&self, z: &ZoneDef) -> Option<(Vec<Post>, BTreeMap<u8, Lamp>)> {
         let n = self.parade?;
@@ -179,6 +184,13 @@ impl Game {
                 .filter(|l| share && asked(l) || !share && !s.lamps.warmed(&zone, l.post))
                 .map(|l| l.post)
                 .next();
+            if share && next.is_none() {
+                // (Whoever mends one asks those beside them.)
+                let friend = s.remotes.values().next().map(|r| r.bind().feet());
+                if let Some(at) = friend {
+                    s.player.bind_mut().teleport(at);
+                }
+            }
             if let Some(post) = next {
                 let p = posts_in(&zone).iter().find(|p| p.id == post);
                 s.player.bind_mut().teleport(p.map_or(V2::ZERO, Post::feet));
@@ -193,9 +205,13 @@ impl Game {
             }
         }
         let helped = s.lamps.bot.help;
-        let open = posts
-            .into_iter()
-            .find(|p| !s.lamps.lamps.contains_key(&p.id) && !(helped && s.lamps.has_helped(p.id)));
+        // (One lamp each in a zone of somebody else's world.)
+        let me = self.lamps_me(s);
+        let one = |l: &Lamp| l.keepers.first().is_some_and(|k| k.who == me);
+        let has_one = s.net.is_some() && s.lamps.lamps.values().any(one);
+        let open = posts.into_iter().find(|p| {
+            !has_one && !s.lamps.lamps.contains_key(&p.id) && !(helped && s.lamps.has_helped(p.id))
+        });
         let (Some(p), false) = (open, s.lamps.bot.warm || s.lamps.bot.share) else {
             s.lamps.bot.calm += 0.4;
             if s.lamps.bot.quit && s.lamps.bot.calm > 2.0 {

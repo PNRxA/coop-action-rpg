@@ -100,7 +100,7 @@ pub use store::{
 /// v33: act 7 content (docs/EAVES.md): a server simulates the levels compiled into it, so one of
 /// before knows neither the Eaves' zones and foes nor the Great Balance's second gate, and an older game none of their items.
 /// Also in v33, the Dead Mile (docs/LAMP_CART.md): `GameEvent::{HaulState, HaulAct, HaulNotice}` (the last one world-wide), `ZoneWelcome::haul`.
-/// Also in v33, lamps of one's own (docs/OWN_LAMPS.md, `lamps.rs`): `GameEvent::LampWork` (for the zone alone), `ZoneWelcome::lamps`,
+/// Also in v33, lamps of one's own (docs/OWN_LAMPS.md, `lamps.rs`): `GameEvent::LampWork` (for the zone, and its players), `ZoneWelcome::lamps`,
 /// `ClientMsg::{Lamp, MyLamps}`, `ServerMsg::{LampNow, LampNo, MyLamps}`.
 pub const PROTOCOL_VERSION: u16 = 33;
 

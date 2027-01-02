@@ -403,6 +403,30 @@ MARKS = {
         ".KWWWWKjjK.",
         "..KWWKjjK..",
         "...KKKKK..."], 5, 5),
+    # a lamp of one's own that burns
+    "lamp": ([
+        "..KKK..",
+        ".KkdkK.",
+        "KKKKKKK",
+        "KeeWeeK",
+        "KKeeeKK",
+        ".KKKKK.",
+        "..KkK..",
+        "..KkK..",
+        ".KkkkK.",
+        ".KKKKK."], 3, 8),
+    # a dead post one has seen: the same, dark, and it leans
+    "dead_lamp": ([
+        "...KKK.",
+        "..KjjjK",
+        ".KKKKKK",
+        ".KKKKKK",
+        ".KKKKK.",
+        "..KKK..",
+        "..KjK..",
+        ".KjK...",
+        ".KjjjK.",
+        ".KKKKK."], 3, 8),
 }
 MARK_CELL = 16
 MARK_AT = (8, 9)                # where every anchor sits in its cell

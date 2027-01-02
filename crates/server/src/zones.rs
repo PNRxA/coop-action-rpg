@@ -102,7 +102,6 @@ pub(crate) fn meant_for(ev: &GameEvent) -> For {
         | TrialAct { .. }
         | GiantAct { .. }
         | HaulAct { .. }
-        | LampWork { .. }
         | WorldEventPoints { .. }
         | Dev { .. } => For::Zone,
         PropChanged { .. }
@@ -112,7 +111,9 @@ pub(crate) fn meant_for(ev: &GameEvent) -> For {
         | PlayerDied
         | PlayerRespawned
         | PlayerRevived { .. }
-        | WorldRested => For::Both,
+        | WorldRested
+        // (What a friend does about a post: the can in their hands is seen.)
+        | LampWork { .. } => For::Both,
         HitResolved { .. }
         | EntityDied { .. }
         | EnemyScale { .. }

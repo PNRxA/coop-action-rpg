@@ -48,6 +48,8 @@ pub struct Lamp {
     pub since: u32,
     /// How often somebody warmed their hands at it.
     pub warmed: u32,
+    /// Nobody of its keepers has been here for so long that whoever wants the post may build their own. (Said by the server; never stored.)
+    pub gone: bool,
 }
 
 /// What somebody at a post asks for.
@@ -71,6 +73,8 @@ pub enum LampAct {
     TakeDown,
     /// Warm one's hands: counted once a day.
     Warm,
+    /// The world's founder comes in with a lamp they built elsewhere: it stands here too, if the post is free. (A no isn't said.)
+    Bring { design: LampDesign, hung: u8 },
 }
 
 /// Why a world says no.

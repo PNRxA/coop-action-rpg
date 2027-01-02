@@ -115,7 +115,7 @@ Ride the Breath (Tamsin, Vaulting: the high east ledge of the Chime Spires; the 
 Saves that finished Embers Home before act 4 existed start The Draught Below on load
 (`QuestSave::continue_chains`), saves that finished First Breath start The Tide Turns, saves that finished The Last Crossing start Loose Ends, and saves that finished Even Keel start Dust on the Lamps;
 returning characters who already beat the Soughmother are placed at First Breath, those who beat
-the Falselight at The Last Crossing, the Counterpoise at Even Keel, the Caretaker at Still in Use. **Side quests before act 4** (31), at least one per non-combat skill: Proof of the Hammer, Small
+the Falselight at The Last Crossing, the Counterpoise at Even Keel, the Caretaker at Still in Use. **Side quests before act 4** (32), at least one per non-combat skill: Nobody's Round (Wick, after The Dimming: the first [lamp of one's own](OWN_LAMPS.md)), Proof of the Hammer, Small
 Repairs (Anvilwork), Odile's Ledger (Gleaning), Candle Ends (Odile: the first companion), A Place
 of Your Own (Odile: [LODGINGS.md](LODGINGS.md)), Nobody Came Back For It and Three Tunes (Odile: the
 Reed Whistle, then the Glowbars), A Smaller Bellows (Nell: the Bellowbox; instruments:

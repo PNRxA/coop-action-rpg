@@ -46,7 +46,7 @@ needs nothing. `places::ground` finds, on entry of nothing but the level:
 
 - three tiles of level rock or planks, two tiles of air over them;
 - that one gets to from an entrance with starting movement (no double or wall jump), by travelling stones and dust in the light, too;
-- three tiles or more from whatever else answers Up or hurts, four from ways out, seven from people and shops, clear of
+- three tiles or more from whatever else answers Up or hurts, [dead lamp posts](OWN_LAMPS.md) among them, four from ways out, seven from people and shops, clear of
   spawners and of the mini-boss, not under water, in a draught, in the way of a travelling stone, on dust that bears only in the light, or inside a secret wall.
 
 The walk over the tiles (`Walk`) gives a player less than they can do, since it runs in the game when a chart is made (under a

@@ -85,6 +85,7 @@ face to face. Who asks for something else reads that you don't want to, and noth
 
 | Option | Values | Notes |
 | --- | --- | --- |
+| Words on others' lamps (`hide_lamp_words`) | Shown / Hidden | What other players wrote on [their lamps](OWN_LAMPS.md). One player's words and name can be hidden at any lamp of theirs (`hidden_keepers`); *Players hidden on lamps* shows them again. |
 | Hide code (`hide_code`) | Off / On | The code of the world you host is shown as `****-****` everywhere; copying gives it all the same. Also a button in the host's window; here it can be set before there is a code. Not there without an online server. |
 | Online server (`server`) | text | Empty: the one the build was given. `off`: none, then hosting online and joining with a code are not offered. `LILYPAD_SERVER` in the environment comes first. |
 

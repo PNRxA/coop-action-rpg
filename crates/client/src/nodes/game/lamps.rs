@@ -22,7 +22,7 @@ use crate::logic::assist;
 use crate::logic::audio::ev;
 use crate::logic::balance::balance;
 use crate::logic::interact::{Candidate, Source};
-use crate::logic::lamps::{self, Mine, WHOSE, Whose, key};
+use crate::logic::lamps::{self, Mine, WHOSE, Whose, key, parts};
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
 use crate::logic::prof::data::{GameKind, prof};
@@ -30,6 +30,7 @@ use crate::logic::prof::minigame::{GameInput, Hit, MiniGame, Status};
 use crate::logic::quests::QuestEvent;
 use crate::logic::quests::data::Action;
 use crate::nodes::lamp_view::LampView;
+use crate::nodes::world_map::LampMark;
 use crate::nodes::{audio, prefs, theme};
 
 /// Things to use, by their number in the arbiter: posts by their own, and what belongs to one from its hundred on.
@@ -43,8 +44,16 @@ const WRONG: f32 = 10.0;
 const LAST: f32 = 2.0;
 /// So near one is part of it (px).
 const TOGETHER: f32 = 220.0;
+/// The post of Wick's quest.
+const FIRST: (&str, u8) = ("mossgate_walk", 1);
 /// A name is one of so many.
 const NAMES: usize = 5;
+/// What only the others' screens care for: how much is in the can in the sender's hands (0: it is out of them).
+const CARRY: u8 = 32;
+/// It is said again so often, for whoever comes late (s).
+const CARRY_EVERY: f32 = 2.0;
+/// How often we look for parts we have come by (s).
+const LOOK_EVERY: f32 = 3.0;
 
 /// Choices in its menus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,6 +65,8 @@ pub(super) enum Pick {
     Leave(u8),
     TakeDown(u8),
     Warm(u8),
+    /// Its keepers are long gone: our own instead.
+    TakeOver(u8),
     /// That player's words and name on lamps are not shown, or are again.
     Hide(u8, PublicId, bool),
     /// Say that it was that one's lamp.
@@ -66,7 +77,7 @@ enum Doing {
     Strike {
         post: u8,
         game: Box<MiniGame>,
-        view: GameView,
+        view: Box<GameView>,
     },
     Sit {
         post: u8,
@@ -95,6 +106,10 @@ pub(super) struct LampSession {
     /// The lamp that is being built, as it will be.
     pub strip: Option<super::lamp_strip::Strip>,
     today: BTreeSet<String>,
+    /// Lamps we brought along into our own world: nobody is asked to dress them.
+    brought: BTreeSet<u8>,
+    carry_t: f32,
+    look_t: f32,
     /// Lamps of ours in this world, with the hands counted.
     pub ours: Vec<coop_protocol::LampLine>,
     pub bot: super::lamps_bot::LampBot,
@@ -116,6 +131,9 @@ impl LampSession {
             lock: 0.0,
             strip: None,
             today: BTreeSet::new(),
+            brought: BTreeSet::new(),
+            carry_t: 0.0,
+            look_t: 0.0,
             ours: Vec::new(),
             bot: super::lamps_bot::LampBot::from_args(),
         }
@@ -206,6 +224,7 @@ impl Game {
         l.set_down.clear();
         l.looked.clear();
         l.helped.clear();
+        l.brought.clear();
         l.view = None;
         let zone = s.zone.zone_id.clone();
         let posts = posts_in(&zone);
@@ -216,6 +235,7 @@ impl Game {
                 .world
                 .zone(&zone)
                 .map_or(coop_sim::zone::Biome::Ruins, |z| z.biome);
+            godot_print!("[lamp] a row of {} in {zone}", lamps.len());
             s.lamps.view = LampView::new(root, &posts, biome);
             s.lamps.lamps = lamps;
             self.lamps_show(s);
@@ -227,6 +247,8 @@ impl Game {
         s.lamps.view = LampView::new(root, posts, z.biome);
         if s.net.is_none() {
             self.lamps_alone(s);
+            godot_print!("[lamp] {} burn in {zone}", s.lamps.lamps.len());
+            self.lamps_news(s);
         }
     }
 
@@ -235,11 +257,10 @@ impl Game {
         let day = super::econ::now_day();
         let all = (self.character.lamps).lamps_in(&s.zone.zone_id, &self.character.name, day);
         s.lamps.lamps = all.into_iter().map(|l| (l.post, l)).collect();
-        godot_print!("[lamp] {} burn in {}", s.lamps.lamps.len(), s.zone.zone_id);
         self.lamps_show(s);
     }
 
-    pub(super) fn lamps_on_welcome(&mut self, s: &mut Session, lamps: Vec<Lamp>) {
+    pub(super) fn lamps_on_welcome(&mut self, s: &mut Session, lamps: Box<[Lamp]>) {
         if s.net.is_none() {
             return;
         }
@@ -247,6 +268,176 @@ impl Game {
         godot_print!("[lamp] {} burn in {}", s.lamps.lamps.len(), s.zone.zone_id);
         self.lamps_show(s);
         s.send(ClientMsg::MyLamps);
+        if s.store.page.is_none() {
+            // (Whether it is our world: then we may take any lamp down.)
+            s.send(ClientMsg::AskWorld);
+        }
+        // (Our own world has the lamps we built elsewhere, too. In somebody else's the server says nothing to this.)
+        let zone = s.zone.zone_id.clone();
+        for p in posts_in(&zone) {
+            let free = !s.lamps.lamps.contains_key(&p.id);
+            if let Some(m) = self
+                .character
+                .lamps
+                .mine
+                .get(&key(&zone, p.id))
+                .filter(|_| free)
+            {
+                let (design, hung) = (m.design(), m.hung);
+                s.lamps.brought.insert(p.id);
+                let act = LampAct::Bring { design, hung };
+                s.send(ClientMsg::Lamp { post: p.id, act });
+            }
+        }
+        self.lamps_news(s);
+    }
+
+    /// Hands that were warmed at a lamp of ours since we last saw it.
+    fn lamps_news(&mut self, s: &mut Session) {
+        let zone = s.zone.zone_id.clone();
+        let (me, day) = (self.lamps_me(s), super::econ::now_day());
+        for (post, l) in &s.lamps.lamps {
+            let k = key(&zone, *post);
+            let ours = l.keepers.iter().any(|k| k.who == me);
+            let Some(m) = self.character.lamps.mine.get_mut(&k).filter(|_| ours) else {
+                continue;
+            };
+            let new = l.warmed.saturating_sub(m.hands);
+            m.hands = l.warmed;
+            if new == 0 {
+                continue;
+            }
+            let who = match lamps::passers(&zone, *post, l.since, day).1 {
+                Some(npc) if s.net.is_none() => format!(", {} the last of them", name_of(npc)),
+                _ => String::new(),
+            };
+            let n = if new == 1 {
+                "Somebody".to_owned()
+            } else {
+                format!("{new} people")
+            };
+            let line = format!("{n} warmed their hands at your lamp here{who}");
+            godot_print!("[lamp] news: {line}");
+            s.rpg.hud.push(&line, theme::COL_ACCENT);
+            self.save_character_soon();
+        }
+    }
+
+    /// Parts one has come by, told once.
+    fn lamps_look(&mut self, s: &mut Session) {
+        // (Nobody is told of parts who has never built a lamp: then all at once, by the strip.)
+        if self.character.lamps.mended.is_empty() {
+            return;
+        }
+        let mut new = Vec::new();
+        for (kind, n) in parts::earned(&self.character) {
+            let p = parts::get(kind, n);
+            if self.character.lamps.told.insert(p.key.to_owned()) {
+                new.push(p.name);
+            }
+        }
+        if !new.is_empty() {
+            godot_print!("[lamp] new parts: {}", new.join(", "));
+            let line = format!("New for your lamps: {}", new.join(", "));
+            s.rpg.hud.push(&line, theme::COL_ACCENT);
+            self.save_character_soon();
+        }
+    }
+
+    /// A friend does something about a post; what we see of it is the can in their hands.
+    pub(super) fn lamps_on_work(
+        &mut self,
+        s: &mut Session,
+        from: PlayerId,
+        _post: u8,
+        what: u8,
+        arg: u8,
+    ) {
+        if what != CARRY || s.my_id == Some(from) {
+            return;
+        }
+        let at = s.remotes.get(&from).map(|r| (r.bind().feet(), 1));
+        if let Some(v) = &mut s.lamps.view {
+            v.bears(from, at.filter(|_| arg > 0));
+        }
+    }
+
+    /// Cans go along with whoever has them.
+    fn lamps_bearers(&mut self, s: &mut Session, dt: f32) {
+        let me = s.me();
+        let own = s.lamps.can.map(|_| {
+            let p = s.player.bind();
+            (p.feet(), p.facing())
+        });
+        let Some(v) = &mut s.lamps.view else {
+            return;
+        };
+        let had = v.bearers().contains(&me);
+        v.bears(me, own);
+        for who in v.bearers().into_iter().filter(|w| *w != me) {
+            let at = s.remotes.get(&who).map(|r| {
+                let r = r.bind();
+                (r.feet(), r.facing())
+            });
+            v.bears(who, at);
+        }
+        s.lamps.carry_t -= dt;
+        let (post, arg) = s.lamps.can.unwrap_or((0, 0));
+        if had != (arg > 0) || arg > 0 && s.lamps.carry_t <= 0.0 {
+            s.lamps.carry_t = CARRY_EVERY;
+            let what = CARRY;
+            s.send(ClientMsg::Event(GameEvent::LampWork { post, what, arg }));
+        }
+    }
+
+    /// The tip, once one stands before a dead post.
+    pub(super) fn lamps_hint(&self, s: &Session) -> Option<&'static str> {
+        let feet = s.player.bind().feet();
+        let near = |p: &&Post| (p.feet() - feet).length() < 90.0;
+        let dead = |p: &&Post| !s.lamps.lamps.contains_key(&p.id);
+        let posts = posts_in(&s.zone.zone_id).iter();
+        (s.lamps.view.is_some() && posts.filter(near).any(|p| dead(&p))).then_some("dead_lamp")
+    }
+
+    /// Lamps of ours in this world, and dead posts we have seen and not put right.
+    pub(super) fn lamp_marks(&self, s: &Session) -> Vec<LampMark> {
+        let book = &self.character.lamps;
+        let mut out = Vec::new();
+        let mut mark = |zone: &str, n: u8, burns: bool, tip: String| {
+            if let Some(p) = posts_in(zone).iter().find(|p| p.id == n) {
+                out.push(LampMark {
+                    zone: zone.to_owned(),
+                    pos: p.feet(),
+                    burns,
+                    tip,
+                });
+            }
+        };
+        if s.net.is_some() {
+            for l in &s.lamps.ours {
+                let whose = if l.first {
+                    "Your lamp"
+                } else {
+                    "A lamp you share"
+                };
+                let tip = format!("{whose}: {} warmed their hands", l.warmed);
+                mark(&l.zone, l.post, true, tip);
+            }
+        } else {
+            for (zone, n) in book.mine.keys().filter_map(|k| lamps::split(k)) {
+                mark(zone, n, true, "Your lamp".to_owned());
+            }
+        }
+        // (Wick has told where the first one is.)
+        let first = key(FIRST.0, FIRST.1);
+        let told = self.character.quests.is_active("nobodys_round") && !book.seen.contains(&first);
+        let seen = book.seen.iter().chain(told.then_some(&first));
+        for k in seen.filter(|k| !book.mended.contains(*k)) {
+            if let Some((zone, n)) = lamps::split(k) {
+                mark(zone, n, false, "A dead lamp".to_owned());
+            }
+        }
+        out
     }
 
     pub(super) fn lamps_show(&mut self, s: &mut Session) {
@@ -303,7 +494,13 @@ impl Game {
             return;
         };
         godot_print!("[lamp] post {post} ({}) stands at {state}", p.why.id());
-        s.lamps.state.insert(post, state);
+        let was = s.lamps.state.insert(post, state).unwrap_or(0);
+        let says = [3, 7, 11].iter().position(|at| was < *at && *at <= state);
+        if let Some(i) = says.filter(|_| p.why == Reason::Shy && s.lamps.busy()) {
+            s.rpg
+                .hud
+                .push(lamps::shy(&s.zone.zone_id, post, i), theme::COL_ACCENT);
+        }
         if state == ROUSED && p.why == Reason::Nested {
             audio::play(ev::ENEMY_SPAWNED);
         }
@@ -311,7 +508,8 @@ impl Game {
             self.lamps_stop(s, None);
             let feet = s.player.bind().feet();
             let near = (p.feet() - feet).length() < TOGETHER;
-            if s.lamps.helped.contains(&post) || near && s.lamps.busy() {
+            // (Who kept the way clear, or the lodgers busy, had a part in it.)
+            if s.lamps.helped.contains(&post) || near {
                 self.lamp_mended(s, p);
             }
             if s.lamps.last.is_some_and(|(n, _)| n == post) && !s.lamps.lamps.contains_key(&post) {
@@ -392,7 +590,9 @@ impl Game {
                         ..Default::default()
                     };
                     m.dress(&l.design, l.keepers[k].hung);
-                    if k == 0 {
+                    let brought = s.lamps.brought.contains(&post) && was.is_none();
+                    if k == 0 && !brought {
+                        m.hands = l.warmed;
                         self.lamp_noted(s, post, m);
                     } else if was
                         .as_ref()
@@ -418,8 +618,11 @@ impl Game {
             }
         }
         let first = s.lamps.lamps.get(&post).and_then(|l| l.keepers.first());
-        if ours && was.is_none() && first.is_some_and(|k| k.who == me) {
+        if ours && s.lamps.brought.remove(&post) {
+            godot_print!("[lamp] brought {}/{post} along", s.zone.zone_id);
+        } else if ours && was.is_none() && first.is_some_and(|k| k.who == me) {
             s.lamps.last = None;
+            s.send(ClientMsg::MyLamps);
             self.lamp_dress(s, post);
         }
         self.lamps_show(s);
@@ -476,7 +679,7 @@ impl Game {
                 self.character.lamps.mine.remove(&k);
                 self.save_character_soon();
             }
-            LampAct::Ask(_) | LampAct::Warm => {}
+            LampAct::Ask(_) | LampAct::Warm | LampAct::Bring { .. } => {}
         }
         self.lamps_alone(s);
     }
@@ -526,6 +729,7 @@ impl Game {
             }
             Pick::Leave(post) => self.lamp_ask(s, post, LampAct::Leave),
             Pick::TakeDown(post) => self.lamp_ask(s, post, LampAct::TakeDown),
+            Pick::TakeOver(post) => self.lamp_light(s, post),
             Pick::Warm(post) => self.lamp_warm(s, post),
             Pick::Hide(post, who, on) => {
                 prefs::update(|p| p.online.hide_keeper(&who.to_string(), on));
@@ -610,7 +814,12 @@ impl Game {
             };
             opts.push((line, MenuOpt::Lamp(Pick::Hide(post, k.who, on))));
         }
-        if at == Some(0) {
+        if l.gone && at.is_none() {
+            let line = "Nobody has seen to it for long: build your own here";
+            opts.push(pick(line, Pick::TakeOver(post)));
+        }
+        let founder = s.store.page.as_ref().is_some_and(|p| p.founder);
+        if at == Some(0) || founder {
             opts.push(pick("Take it down", Pick::TakeDown(post)));
         }
         self.show_list_menu(s, &title, opts, sel);
@@ -680,7 +889,7 @@ impl Game {
                     || input.jump_pressed
                     || input.dash_pressed
                     || input.attack_pressed;
-                if !up {
+                if !up || s.lamps.bot.sits() {
                     return MoveInput::default();
                 }
                 self.lamps_stop(s, None);
@@ -776,7 +985,7 @@ impl Game {
         s.lamps.doing = Some(Doing::Strike {
             post: p.id,
             game: Box::new(game),
-            view,
+            view: Box::new(view),
         });
     }
 
@@ -846,10 +1055,17 @@ impl Game {
     }
 
     pub(super) fn lamps_tick(&mut self, s: &mut Session, dt: f32) {
+        self.strip_tick(s, dt);
         if s.lamps.view.is_none() {
             return;
         }
         self.lamps_bot(s, dt);
+        self.lamps_bearers(s, dt);
+        s.lamps.look_t -= dt;
+        if s.lamps.look_t <= 0.0 {
+            s.lamps.look_t = LOOK_EVERY;
+            self.lamps_look(s);
+        }
         if let Some(v) = &mut s.lamps.view {
             v.tick(dt);
         }
@@ -858,7 +1074,6 @@ impl Game {
             .lamps
             .last
             .and_then(|(p, t)| (t > dt).then_some((p, t - dt)));
-        self.strip_tick(s, dt);
         self.lamps_hurt(s);
         match s.lamps.doing.take() {
             Some(Doing::Strike { post, game, view }) => self.strike_tick(s, post, game, view, dt),
@@ -953,7 +1168,7 @@ impl Game {
         s: &mut Session,
         post: u8,
         mut game: Box<MiniGame>,
-        mut view: GameView,
+        mut view: Box<GameView>,
         dt: f32,
     ) {
         let bot = self.opts.prof_bot;
@@ -984,9 +1199,17 @@ impl Game {
         view.show(game.view());
         view.set_prompts(&game.prompts());
         s.lamps.doing = Some(Doing::Strike { post, game, view });
-        if st != Status::Running {
-            // (It goes on until the post stands; a check that is over begins anew with the next press.)
-            self.lamps_stop(s, None);
+        // (It goes on until the post stands.)
+        match st {
+            Status::Running => {}
+            Status::Done(_) => {
+                self.lamps_stop(s, None);
+                let posts = posts_in(&s.zone.zone_id);
+                if let Some(p) = posts.iter().find(|p| p.id == post) {
+                    self.post_strikes(s, p);
+                }
+            }
+            Status::Failed(_) => self.lamps_stop(s, Some("It slips. Up: try again")),
         }
     }
 

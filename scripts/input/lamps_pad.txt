@@ -1,0 +1,22 @@
+# Smoke stage "lamps-pad": the same on a gamepad alone, with a ready-made line.
+wait 3.0
+pad 11               # D-pad up: the crooked post
+wait 5.5
+pad 12               # D-pad down: another foot
+wait 0.2
+pad 14               # right: the head
+wait 0.2
+pad 12
+wait 0.2
+pad 13               # left: the foot again
+wait 0.2
+pad 13               # round to the words
+wait 0.2
+pad 12               # the first ready-made line
+wait 0.3
+shot pad
+check pad
+pad 1                # (B): done
+wait 1.0
+state closed
+quit

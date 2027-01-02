@@ -636,8 +636,8 @@ pub enum GameEvent {
         players: u8,
     },
     // ---- Lamps of one's own (protocol v33, docs/OWN_LAMPS.md). Append new variants below; never reorder. ----
-    /// For the zone alone: the sender does something about the dead lamp post `post` (`what`: client-side id: pour, strike,
-    /// cut, sit, rouse, clear, name; `arg` its parameter). How it stands is the prop `lamp/<post>`.
+    /// The sender does something about the dead lamp post `post` (`what`: client-side id: pour, strike, cut, sit, rouse,
+    /// clear, name; carry, which only the others' screens care for; `arg` its parameter). How it stands is the prop `lamp/<post>`.
     LampWork {
         post: u8,
         what: u8,
@@ -1097,7 +1097,7 @@ pub struct ZoneWelcome {
     /// The lamp cart on its road.
     pub haul: Option<Box<HaulSnap>>,
     /// The lamps players built here.
-    pub lamps: Vec<Lamp>,
+    pub lamps: Box<[Lamp]>,
 }
 
 /// Server's answer to a successful `Hello`.

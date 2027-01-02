@@ -600,6 +600,9 @@ def dead(region, why="", mended=False):
         s.put(v & ~R.shift(v, 0, 1), MOSS[2])
         for x, y in ((mid + 7, 50), (mid - 8, 40), (mid + 9, 31), (mid - 10, 21), (mid + 11, 18), (mid, 11)):
             part(s, s.ell(x, y, 2.4, 1.8), MOSS, 3, 4, 2)
+    if why == "shy":                            # one spark, as far back in the glass as it gets
+        s.put(s.rect(mid + 1 + d, 25, mid + 2 + d, 27), EMBER[2])
+        s.put(s.rect(mid + 1 + d, 26, mid + 1 + d, 27), EMBER[4])
     if why == "dry":
         s.put(s.rect(mid - 3 + d, 27, mid + 2 + d, 28), EARTH[1])
         s.put(s.line((mid - 1 + d, 24), (mid - 1 + d, 27)), COLD[5])
@@ -618,6 +621,14 @@ def knot():
     s.put(R.dilate(b), INK)
     s.solid(b, MOSS, tones=(1, 2, 3), radius=3)
     s.put(s.line((8, 9), (11, 11), (9, 13)), MOSS[4])
+    return s
+
+
+def moth(f):
+    """Pale, and small enough not to be a foe: 7x7, wings up or flat."""
+    s = K.Spr(7)
+    w = K.ramp("2a2438", "4e4660", "7c748c", "aca4b0", "d8d0c8", "f4ecd8")
+    s.stamp([["a.....a", "ba...ab", ".ba.ab.", "..bcb..", "...c..."], ["", "", "aab.baa", ".abcba.", "...c..."]][f], 0, 1, {"a": w[4], "b": w[3], "c": w[1]})
     return s
 
 

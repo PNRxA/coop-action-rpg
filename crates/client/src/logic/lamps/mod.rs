@@ -139,6 +139,7 @@ impl LampSave {
                 asked: Vec::new(),
                 since: m.since,
                 warmed: passers(z, n, m.since, today).0,
+                gone: false,
             })
             .collect()
     }
@@ -164,6 +165,25 @@ pub fn passers(zone: &str, post: u8, since: u32, today: u32) -> (u32, Option<&'s
         last = Some(WHO[(h / 7) as usize % WHO.len()]);
     }
     (all, last)
+}
+
+/// What a shy lamp says for itself while one keeps it company; three of them, always the same at one post.
+pub const SHY: [&str; 9] = [
+    "It flickers, and steadies. It wasn't sure you meant it.",
+    "It was the last of a row. The others went out one by one, and nobody came to say so.",
+    "It had a moth once. They got on.",
+    "Somebody used to read by it. It knows how the book ends.",
+    "It doesn't mind the dark. It minds the quiet.",
+    "It burns a little higher when you look away. You look away.",
+    "It was told that it was too small for the place. It has been thinking about that.",
+    "It remembers every pair of boots. Yours are new.",
+    "It leans towards you, as far as a flame can.",
+];
+
+/// The `i`-th line of the shy lamp at a post.
+pub fn shy(zone: &str, post: u8, i: usize) -> &'static str {
+    let h = (zone.bytes().chain([post])).fold(3usize, |h, b| h * 31 % 997 + usize::from(b));
+    SHY[(h + i) % SHY.len()]
 }
 
 /// Whose lamps a dead post could have been, and what of theirs lies about it ([`coop_sim::lamps::Reason::Named`]).
@@ -250,7 +270,7 @@ mod tests {
     fn every_part_has_a_name_of_its_own_and_a_way_to_come_by_it() {
         let mut keys = BTreeSet::new();
         for k in Kind::ALL {
-            assert!(!k.parts().is_empty() && k.parts().len() <= usize::from(u8::MAX.min(64)));
+            assert!(!k.parts().is_empty() && k.parts().len() <= 64);
             assert_eq!(
                 k.parts()[0].from,
                 From::Start,
@@ -280,6 +300,41 @@ mod tests {
                 assert!(p.from.hint(&LampSave::default()).len() <= 60, "{}", p.key);
             }
         }
+    }
+
+    /// The pictures (`tools/artgen/own_lamps_art.py`) have the same parts in the same order.
+    #[test]
+    fn every_part_has_its_picture() {
+        let at = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../godot/assets/lamps/lamps.json");
+        let v: Value = serde_json::from_str(&std::fs::read_to_string(at).unwrap()).unwrap();
+        for (list, kind) in [
+            ("feet", Kind::Foot),
+            ("heads", Kind::Head),
+            ("glasses", Kind::Glass),
+            ("hung", Kind::Hung),
+        ] {
+            let all = v[list].as_array().unwrap().iter();
+            let drawn: Vec<&str> = all
+                .filter_map(|p| p["key"].as_str().or(p.as_str()))
+                .collect();
+            // (Nothing has no picture.)
+            let keys = kind.parts().iter().map(|p| p.key);
+            let keys: Vec<&str> = keys.filter(|k| *k != "nothing").collect();
+            assert_eq!(drawn, keys);
+        }
+        let whys = v["whys"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str);
+        assert!(whys.eq(coop_sim::lamps::Reason::ALL.iter().map(|r| r.id())));
+        let regions = v["regions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str);
+        assert!(regions.eq(Biome::ALL.iter().map(|b| b.id())));
     }
 
     #[test]

@@ -148,6 +148,7 @@ impl Game {
             due.push("player_near");
         }
         due.extend(self.charts_hints(s));
+        due.extend(self.lamps_hint(s));
         // A relic in the bag and a slot to wear it in.
         if self.character.relic_slots() > 0
             && self.character.bag.iter().any(|(_, it)| {
@@ -265,6 +266,7 @@ impl Game {
             "companion_met" => s.companions.pets,
             "chart_scrap" => self.character.charts.done + u32::from(s.charts.in_hand()),
             "chart_hand" | "chart_friend" => s.charts.probes,
+            "dead_lamp" => self.character.lamps.mended.len() as u32,
             "relic_slot" => self.character.kit.relics.len() as u32,
             "profession_node" => any(&[s.prof.busy()]),
             // A quiver or so: long enough to read the card between shots.

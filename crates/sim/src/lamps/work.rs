@@ -52,7 +52,7 @@ impl Act {
 /// What a full can holds, and what a dry lamp drinks. Every blow the bearer takes spills one.
 pub const GULPS: u8 = 3;
 /// Blows that set a post upright; one right in the middle counts for two.
-pub const BLOWS: u8 = 4;
+pub const BLOWS: u8 = 8;
 pub const KNOTS: u8 = 3;
 /// How often somebody who sits by a shy lamp says so, and how often that is wanted (alone half a minute).
 pub const SIT_EVERY: f32 = 2.0;
@@ -153,7 +153,12 @@ mod tests {
             (Reason::Nested, vec![Act::Rouse, Act::Clear]),
             (
                 Reason::Crooked,
-                vec![Act::Strike(1), Act::Strike(2), Act::Strike(1)],
+                vec![
+                    Act::Strike(2),
+                    Act::Strike(2),
+                    Act::Strike(2),
+                    Act::Strike(2),
+                ],
             ),
             (Reason::Choked, vec![Act::Cut(2), Act::Cut(0), Act::Cut(1)]),
             (Reason::Shy, vec![Act::Sit(1); SITS as usize]),

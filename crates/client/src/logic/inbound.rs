@@ -365,7 +365,9 @@ pub fn tidy(mut msg: ServerMsg) -> Option<ServerMsg> {
             if let Some(h) = &mut z.haul {
                 coop_sim::haul::tame(h);
             }
-            coop_sim::lamps::book::tame_all(&z.zone, &mut z.lamps);
+            let mut lamps = std::mem::take(&mut z.lamps).into_vec();
+            coop_sim::lamps::book::tame_all(&z.zone, &mut lamps);
+            z.lamps = lamps.into();
         }
         ServerMsg::Party { members } => {
             cut(members, MAX_PEOPLE);

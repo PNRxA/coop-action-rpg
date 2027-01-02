@@ -64,6 +64,7 @@ def build(out_root):
     out["bar"] = [[L.bar(n).rgba] for n in (1, 2, 3, 4)]
     out["dead"] = [[L.dead(r, w).rgba for w in WHYS] + [L.dead(r, "", True).rgba] for r in L.REGIONS]
     out["knot"] = [[L.knot().rgba]]
+    out["moth"] = [[L.moth(0).rgba, L.moth(1).rgba]]
     out["left"] = [[L.left_things(k).rgba for k in range(3)]]
     for name, rows in out.items():
         Image.fromarray(_sheet(rows), "RGBA").save(os.path.join(d, f"{name}.png"))

@@ -63,6 +63,9 @@ charts-input|120|core|a chart with real keys: a spade in the wrong place, the ri
 charts-left|120|core|a cache and a restart: dug up but not opened, it is there to dig again and pays once; the loot of a share left lying comes along once, by travel or when the game is closed; the same chart dug again pays nothing
 lamps-solo|150||lamps of one's own alone: all six reasons put right, a lamp built and dressed at each post, paid once; they burn after the game was closed
 lamps-coop|240||two mend dead posts together and share a lamp; whoever comes late finds it, warms their hands once a day; it burns after the server was killed
+lamps-quest|120||Wick's quest played through: the loose page, the lamp in Mossgate Walk put right and built, back to him
+lamps-eight|90||eight lamps lit in one zone, twice as many as there can be, in three regions, with a fight going on: nothing breaks
+lamps-input|120||a lamp of one's own with real keys (words typed) and with a gamepad alone: post, strip, menu, map; read aloud; the layout
 charts-coop|150||a friend sees the chart one unfolds, digs along and has a whole share
 prof-coop|150||professions co-op: two players work the same node; a camp-fire feast feeds both
 zones|120||route bot walks hub -> rootwound -> hub
@@ -1214,7 +1217,7 @@ print(sum(map(int, re.findall(r"Coins\((\d+)\)", t))), sum(map(int, re.findall(r
 stage_lamps-solo() {
   local z l N T F=(--solo --bot --fight --stay --route= --hit-mul=50 --invulnerable --prof-bot --lamp-bot --lamp-quit --seed=5) P=()
   # Together these zones have every reason there is.
-  local Z=(mossgate_walk rootwound sunken_belfry)
+  local Z=(mossgate_walk hollow_drop sunken_belfry)
   for z in "${Z[@]}"; do
     gd --quit-after 9000 -- "${F[@]}" --zone="$z" --profile="lamp-$z" >"$D/$z.log" 2>&1 &
     P+=($!)
@@ -1239,6 +1242,48 @@ stage_lamps-solo() {
   grep -q "\[lamp\] $T burn in $z" "$D/again.log" || fail "the lamps went out with the game"
   ! grep -q "\[lamp\] \(mended\|lit\)" "$D/again.log" || fail "a post was put right twice"
   no_errors "$D/again.log" || fail "errors in again"
+}
+
+stage_lamps-quest() {
+  local L="$D/quest.log" want
+  gd --quit-after 12000 -- --solo --zone=hub --name=Wren --invulnerable --quest-done=first_light,kindred_flames,the_dimming --quest-play=nobodys_round --lamp-bot=1 --prof-bot --seed=5 --profile=la-q >"$L" 2>&1
+  for want in "\[dialogue\] chose: What's that loose page?" "\[quest\] started nobodys_round" "\[lamp\] lit mossgate_walk/1" \
+      "\[dialogue\] end wick_round_done" "\[quest\] complete nobodys_round" "\[quest-test\] nobodys_round done"; do
+    grep -qE -- "$want" "$L" || { grep -E "quest|dialogue|lamp" "$L" | tail -15; fail "missing '$want'"; }
+  done
+  no_errors "$L" || fail "errors in the quest"
+}
+
+stage_lamps-eight() {
+  local z P=()
+  for z in rootwound cinder_gate long_rope; do
+    gd --quit-after 1500 -- --solo --bot --fight --hit-mul=20 --invulnerable --respawn=6 --zone="$z" --lamp-parade=8 --profile="l8-$z" >"$D/$z.log" 2>&1 &
+    P+=($!)
+  done
+  wait "${P[@]}"
+  for z in rootwound cinder_gate long_rope; do
+    grep -q "\\[lamp\\] a row of 8 in $z" "$D/$z.log" || fail "$z: not eight lamps"
+    no_errors "$D/$z.log" || fail "errors in $z"
+  done
+}
+
+stage_lamps-input() {
+  local K="$D/keys.log" P="$D/pad.log" l G=(--solo --zone=mossgate_walk --lamp-bot=1 --lamp-idle --invulnerable --prof-bot --seed=5)
+  gd --quit-after 3000 -- "${G[@]}" --speech-log --input-script="$ROOT/scripts/input/lamps.txt" --profile=la-k >"$K" 2>&1 &
+  local A=$!
+  gd --quit-after 3000 -- "${G[@]}" --input-script="$ROOT/scripts/input/lamps_pad.txt" --profile=la-p >"$P" 2>&1
+  wait "$A"
+  for l in "$K" "$P"; do
+    grep -q "\[input\] script done" "$l" || fail "$(basename "$l"): the script did not finish"
+    grep -q "\[lamp\] building at post 1" "$l" || fail "$(basename "$l"): the strip did not open"
+    ! grep "\[ui-check\]" "$l" | grep -qv " 0 issue" || fail "layout issues: $(grep "\[ui-check\]" "$l" | grep -v " 0 issue" | head -3)"
+    no_errors "$l" || fail "errors in $(basename "$l")"
+  done
+  grep -q 'dressed mossgate_walk/1: Mine { foot: 1, head: 1, glass: 2, hung: 1, words: "Mind the third plank."' "$K" ||
+    { grep "dressed" "$K"; fail "keys: not the lamp that was chosen"; }
+  grep -q "\[speech\].*Foot: Cut Stone" "$K" || fail "read aloud: the part is not said"
+  grep -q 'dressed mossgate_walk/1: Mine { foot: 1, head: 1, glass: 0, hung: 0, words: "Nearly there."' "$P" ||
+    { grep "dressed" "$P"; fail "pad: not the lamp that was chosen"; }
 }
 
 stage_lamps-coop() {

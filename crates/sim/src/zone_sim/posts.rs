@@ -132,6 +132,8 @@ mod tests {
         let mut z = fresh(zone, 0, 1_000, None);
         party(&mut z, 2);
         stands(&mut z, 1, p.feet());
+        // (So that it knows that there are two.)
+        let _ = plays(&mut z, 0.1);
         (z, p)
     }
 
@@ -156,7 +158,7 @@ mod tests {
         work(&mut z, 2, p, Act::Cut(2));
         // (Nobody says for the zone how it stands.)
         let (id, state) = (p.prop(), MENDED);
-        assert!(z.owns_prop(&id) && z.own_props().iter().any(|o| *o == id));
+        assert!(z.owns_prop(&id) && z.own_props().contains(&id));
         z.hears(PlayerId(2), &GameEvent::PropChanged { id, state });
         assert_eq!(told(&plays(&mut z, 0.1), p), [1, 5]);
         let mut z = left(&z);

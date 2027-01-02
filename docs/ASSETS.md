@@ -538,6 +538,14 @@ The arm is set backwards: wrist, forearm (nearest drawn angle), elbow, upper arm
 Heights and widths belong to `crates/sim/src/giant/pose.rs`: change both. `verify.py` holds all of it under 20 MB of textures.
 Its props (`low_lamp`, `landing_winch`, `landing_bell`, `low_line`, `lost_lantern`) are in `props.json`; `ui/giant_marks.png` has two 16x16 signs, its hand and a lost lantern.
 
+## Lamps of one's own (`assets/lamps/`, `tools/artgen/own_lamps_art.py`)
+
+Drawn in `redraw/own_lamps.py`, each part so that it fits every other. `feet` (36x40 each, floor on the last row), `heads` (36x36, a row for each
+head: dark, then three frames for each of the eight lights) with `heads_glow` (the same, the glass alone), `hung` (13x20, a row of four frames for each thing, its first
+row on the hook), `bar` (66x6, for one to four things), `dead` (52x72, a row for each region: one column for each reason, then the mended post), `knot`, `left`, `moth`.
+`lamps.json` has their order, which is that of `logic/lamps/parts.rs` (**append only**: worlds and saves keep the places), the socket of each foot, the hooks
+and the colour each light throws. Glass is drawn in six tones of no colour and dyed once for each light.
+
 ## The Dead Mile (`assets/haul/`, `tools/artgen/haul_art.py`)
 
 Patience, the lamp cart ([LAMP_CART.md](LAMP_CART.md)), is put together like the giant: far wheels, body (`rest`, `strain`, `nod`: she tips), near wheels (four frames from one

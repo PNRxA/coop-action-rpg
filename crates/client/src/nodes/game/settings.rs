@@ -942,6 +942,23 @@ impl Game {
             Self::on_off(o.hide_code),
             |_, _| prefs::update(|s| s.online.hide_code = !s.online.hide_code),
         );
+        self.choice_row(
+            body,
+            "lamp_words",
+            "Words on others' lamps",
+            if o.hide_lamp_words { "Hidden" } else { "Shown" },
+            |_, _| prefs::update(|s| s.online.hide_lamp_words = !s.online.hide_lamp_words),
+        );
+        if !o.hidden_keepers.is_empty() {
+            let n = o.hidden_keepers.len();
+            self.choice_row(
+                body,
+                "lamp_keepers",
+                "Players hidden on lamps",
+                &format!("{n}: show again"),
+                |_, _| prefs::update(|s| s.online.hidden_keepers.clear()),
+            );
+        }
         hide.add_child(&sentence(
             "While you host, the code for friends is shown as ****-****, for pictures and streams. \
              Copying it still works.",

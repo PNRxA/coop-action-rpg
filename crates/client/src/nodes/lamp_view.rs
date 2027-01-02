@@ -3,11 +3,11 @@
 
 use std::collections::BTreeMap;
 
-use coop_protocol::Lamp;
+use coop_protocol::{Lamp, PlayerId};
 use coop_sim::lamps::work::{KNOTS, MENDED, ROUSED};
 use coop_sim::lamps::{Post, Reason};
 use coop_sim::zone::Biome;
-use godot::classes::{FileAccess, Node2D, Sprite2D};
+use godot::classes::{FileAccess, Line2D, Node2D, Sprite2D};
 use godot::prelude::*;
 use serde::Deserialize;
 
@@ -25,6 +25,8 @@ const FLAME: f32 = 0.22;
 const SWAY: f32 = 0.45;
 /// How much of the glass shines by itself: less than a foe's warning or a shot.
 const SHINE: f32 = 0.55;
+/// What stands so near the light is washed out by it: drawn darker, it has its own colours.
+const NEAR: Color = Color::from_rgb(0.7, 0.68, 0.74);
 /// Light on the world around: about a lit shrine's at most.
 const ENERGY: f32 = 0.42;
 
@@ -104,6 +106,7 @@ impl Built {
         let mut root = Node2D::new_alloc();
         let mut f = sheet("feet", m.feet.len(), 1, (18.0, 40.0));
         f.set_frame(foot as i32);
+        f.set_modulate(NEAR);
         // (What nobody hung leaves no hook.)
         let things: Vec<&str> = (l.keepers.iter())
             .map(|k| key(parts::Kind::Hung, k.hung))
@@ -114,6 +117,7 @@ impl Built {
             let mut bar = sheet("bar", 1, 4, (33.0, 0.0));
             bar.set_frame(things.len().min(4) as i32 - 1);
             bar.set_position(Vector2::new(0.0, top - 1.0));
+            bar.set_modulate(NEAR);
             root.add_child(&bar);
         }
         root.add_child(&f);
@@ -121,12 +125,14 @@ impl Built {
             let row = m.hung.iter().position(|h| h == key).unwrap_or(0);
             let mut s = sheet("hung", 4, m.hung.len(), (6.0, 0.0));
             s.set_position(Vector2::new(*hook, top + 2.0));
+            s.set_modulate(NEAR);
             root.add_child(&s);
             hung.push((s, row));
         }
         let cols = 1 + 3 * m.glasses.len();
         let mut head = sheet("heads", cols, m.heads.len(), (18.0, 36.0));
         head.set_position(Vector2::new(0.0, top + 1.0));
+        head.set_self_modulate(NEAR);
         let mut glow = sheet("heads_glow", cols, m.heads.len(), (18.0, 36.0));
         glow.set_material(&unshaded_material());
         glow.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, SHINE));
@@ -164,12 +170,51 @@ struct PostView {
     row: i32,
     /// The can, the knots, what lies about.
     things: Vec<Gd<Sprite2D>>,
+    moths: Vec<Gd<Sprite2D>>,
+    /// The vine from the post to its knots, a stretch for each.
+    vine: Vec<Gd<Line2D>>,
     built: Option<Built>,
     state: u8,
 }
 
+/// The vine as it runs from the post by way of its knots, behind the rock where there is some.
+fn vine(p: &Post, root: &mut Gd<Node2D>) -> Vec<Gd<Line2D>> {
+    let mut from = V2::new(-4.0, -3.0);
+    let mut out = Vec::new();
+    for i in 0..p.places.len() {
+        let to = p.place(i).unwrap_or(p.feet()) - p.feet() - V2::new(0.0, 5.0);
+        let n = ((to - from).length() / 9.0).ceil().max(2.0) as i32;
+        let mut line = PackedVector2Array::new();
+        for k in 0..=n {
+            let t = k as f32 / n as f32;
+            // (It sags, and winds.)
+            let sag = (t * std::f32::consts::PI).sin() * 7.0;
+            let wind = (k as f32 * 1.9 + i as f32).sin() * 2.5;
+            let at = from + (to - from) * t + V2::new(wind, sag - wind);
+            line.push(gv(at).round());
+        }
+        let mut l = Line2D::new_alloc();
+        l.set_points(&line);
+        l.set_width(2.0);
+        l.set_default_color(Color::from_rgb8(0x1f, 0x4a, 0x3a));
+        l.set_material(&soft_material());
+        // (Behind what stands there.)
+        root.add_child(&l);
+        root.move_child(&l, 0);
+        out.push(l);
+        from = to;
+    }
+    out
+}
+
+/// Moths round a dead post: so the eye finds it.
+const MOTHS: usize = 3;
+
 pub struct LampView {
+    root: Gd<Node2D>,
     posts: Vec<PostView>,
+    /// Cans in people's hands.
+    bearers: BTreeMap<PlayerId, Gd<Sprite2D>>,
     t: f32,
 }
 
@@ -209,7 +254,23 @@ impl LampView {
                 })
                 .collect();
             parent.add_child(&root);
+            let moths = (0..MOTHS)
+                .map(|_| {
+                    let mut m = sheet("moth", 2, 1, (3.0, 3.0));
+                    m.set_material(&unshaded_material());
+                    m.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 0.8));
+                    root.add_child(&m);
+                    m
+                })
+                .collect();
+            let vine = if p.why == Reason::Choked {
+                vine(p, &mut root)
+            } else {
+                Vec::new()
+            };
             PostView {
+                vine,
+                moths,
                 post: p.clone(),
                 at: p.feet(),
                 root,
@@ -221,7 +282,12 @@ impl LampView {
             }
         };
         let posts = posts.iter().map(make).collect();
-        let mut v = Self { posts, t: 0.0 };
+        let mut v = Self {
+            root: parent.clone(),
+            posts,
+            bearers: BTreeMap::new(),
+            t: 0.0,
+        };
         v.show(&BTreeMap::new(), |_| 0);
         Some(v)
     }
@@ -253,6 +319,9 @@ impl LampView {
                 let cut = p.post.why == Reason::Choked && p.state & 1 << i.min(KNOTS as usize) != 0;
                 t.set_visible(lamp.is_none() && p.state < MENDED && !cut);
             }
+            for (i, v) in p.vine.iter_mut().enumerate() {
+                v.set_visible(p.things.get(i).is_some_and(|t| t.is_visible()));
+            }
             if let Some(l) = lamp {
                 p.built = Some(Built::new(m, l, &mut p.root));
             }
@@ -265,8 +334,21 @@ impl LampView {
             self.t = (self.t + dt) % 3600.0;
         }
         for p in &mut self.posts {
+            let t = self.t + f32::from(p.post.id) * 0.37;
             if let Some(b) = &mut p.built {
-                b.tick(self.t + f32::from(p.post.id) * 0.37);
+                b.tick(t);
+            }
+            // (Round a lamp that burns one is enough.)
+            let some = if p.built.is_some() { 1 } else { MOTHS };
+            for (i, m) in p.moths.iter_mut().enumerate() {
+                m.set_visible(i < some);
+                let a = t * (1.1 + 0.3 * i as f32) + i as f32 * 2.1;
+                let at = Vector2::new(
+                    a.cos() * (13.0 + 3.0 * (t * 0.7 + i as f32).sin()),
+                    -48.0 + (a * 1.7).sin() * 9.0,
+                );
+                m.set_position(at.round());
+                m.set_frame((t * 7.0 + i as f32) as i32 % 2);
             }
         }
     }
@@ -288,11 +370,52 @@ impl LampView {
         }
     }
 
+    /// The can in somebody's hands (`None`: no more).
+    pub fn bears(&mut self, who: PlayerId, at: Option<(V2, i8)>) {
+        let Some((feet, facing)) = at else {
+            if let Some(mut s) = self.bearers.remove(&who) {
+                s.queue_free();
+            }
+            return;
+        };
+        if !self.bearers.contains_key(&who) {
+            let mut s = Sprite2D::new_alloc();
+            if let Some(t) = texture("res://assets/haul/can.png") {
+                s.set_offset(Vector2::new(0.0, -t.get_height() as f32 / 2.0));
+                s.set_texture(&t);
+            }
+            s.set_material(&soft_material());
+            s.set_z_index(2);
+            self.root.add_child(&s);
+            self.bearers.insert(who, s);
+        }
+        if let Some(s) = self.bearers.get_mut(&who) {
+            s.set_position(gv(feet + V2::new(f32::from(facing) * 9.0, -4.0)).round());
+        }
+    }
+
+    pub fn bearers(&self) -> Vec<PlayerId> {
+        self.bearers.keys().copied().collect()
+    }
+
     /// What the lamps throw on the world around them.
     pub fn lights(&self, lamps: &BTreeMap<u8, Lamp>) -> Vec<Source> {
         let Some(m) = manifest() else {
             return Vec::new();
         };
+        // (A shy one warms up with the company it has.)
+        let shy = |p: &&PostView| {
+            p.post.why == Reason::Shy && p.built.is_none() && (1..MENDED).contains(&p.state)
+        };
+        let warm = self.posts.iter().filter(shy).map(|p| {
+            let k = coop_sim::lamps::work::share(p.post.why, p.state);
+            let at = gv(p.at) + Vector2::new(0.0, -48.0);
+            let c = Color::from_rgb(1.0, 0.78, 0.47);
+            Source::new(at, c, ENERGY * (0.2 + 0.7 * k), LightSize::Small)
+                .flicker(0.05)
+                .tier(2)
+                .halo(0.05 + 0.1 * k)
+        });
         let lit = self
             .posts
             .iter()
@@ -306,6 +429,7 @@ impl LampView {
                     .tier(2)
                     .halo(0.16)
             })
+            .chain(warm)
             .collect()
     }
 }

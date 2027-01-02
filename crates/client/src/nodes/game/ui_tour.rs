@@ -2247,6 +2247,18 @@ fn steps() -> Vec<Step> {
             with_session(g, |g, s| g.music_book_tour(s, Music::Shelf, 2, false));
         }),
         ("music_done", 10, close_all),
+        // Lamps of one's own: the strip one builds them with, on its longest names, then on words.
+        ("lamp_strip", 20, |g| {
+            close_all(g);
+            with_session(g, |g, s| g.strip_tour(s, 1));
+        }),
+        ("lamp_words", 20, |g| {
+            with_session(g, |g, s| g.strip_tour(s, 4));
+        }),
+        ("lamp_done", 10, |g| {
+            with_session(g, |g, s| g.strip_close(s, false));
+            close_all(g);
+        }),
         // Lodgings (last: it travels into the room): the hub door, Bram's cart, the room, its
         // ledger, edit mode, the trophies, the guest book and signing it.
         ("lodge_door", 30, |g| {

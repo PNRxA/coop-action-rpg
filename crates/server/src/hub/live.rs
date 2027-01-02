@@ -150,7 +150,7 @@ fn welcome(world: &World, zone: &str, id: PlayerId) -> Option<Bytes> {
         stale: z.stale,
         giant: z.giant.clone().map(Box::new),
         haul: z.haul.clone().map(Box::new),
-        lamps: world.lamps_in(zone),
+        lamps: world.lamps_in(zone).into(),
     }))
 }
 
@@ -161,13 +161,6 @@ fn is_done(trial: Option<&TrialSnap>) -> bool {
 }
 
 impl World {
-    fn lamps_in(&self, zone: &str) -> Vec<coop_protocol::Lamp> {
-        match &self.keeping {
-            super::Keeping::Kept(k) => k.core.lamps.lamps_in(zone),
-            _ => Vec::new(),
-        }
-    }
-
     /// Lets those into `zone` who have come (`is`: which visits), with what they missed on the way.
     pub(super) fn let_in(&mut self, zone: &str, is: impl Fn(u64) -> bool) {
         let here = self.in_zone(zone);

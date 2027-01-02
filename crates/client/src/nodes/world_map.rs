@@ -94,11 +94,14 @@ enum Mark {
     Mini,
     /// (Not in the legend: the tick says it.)
     MiniDone,
+    /// A lamp of one's own (docs/OWN_LAMPS.md), and a dead post one has seen (not in the legend: it is the same one, dark).
+    Lamp,
+    DeadLamp,
 }
 
 impl Mark {
     /// The ones the legend explains.
-    const ALL: [Mark; 7] = [
+    const ALL: [Mark; 8] = [
         Mark::You,
         Mark::Party,
         Mark::Waypoint,
@@ -106,6 +109,7 @@ impl Mark {
         Mark::Quest,
         Mark::Unexplored,
         Mark::Mini,
+        Mark::Lamp,
     ];
 
     fn word(self) -> &'static str {
@@ -117,6 +121,7 @@ impl Mark {
             Mark::Quest => "Quest",
             Mark::Unexplored => "Unexplored",
             Mark::Mini | Mark::MiniDone => "Mini-boss",
+            Mark::Lamp | Mark::DeadLamp => "Lamp",
         }
     }
 
@@ -129,6 +134,7 @@ impl Mark {
             Mark::Chosen => (-7.0, -9.0, 15.0, 15.0),
             Mark::Quest | Mark::Unexplored => (-5.0, -5.0, 11.0, 11.0),
             Mark::Mini | Mark::MiniDone => (-5.0, -5.0, 11.0, 10.0),
+            Mark::Lamp | Mark::DeadLamp => (-3.0, -8.0, 7.0, 10.0),
         };
         Rect2::new(at + Vector2::new(x, y), Vector2::new(w, h))
     }
@@ -1182,6 +1188,36 @@ fn taken_on(root: &Gd<Control>) -> Vec<Rect2> {
         }
     }
     taken
+}
+
+/// A lamp of one's own, or a dead post one has seen, for the map.
+pub struct LampMark {
+    pub zone: String,
+    pub pos: V2,
+    pub burns: bool,
+    /// What the pointer says.
+    pub tip: String,
+}
+
+/// The lamps, each about where it stands. Before [`add_mini_marks`] and [`add_quest_marks`], which keep clear of them.
+pub fn add_lamp_marks(root: &mut Gd<Control>, world: &WorldDef, lamps: &[LampMark]) {
+    let chart = Chart::new(world, AREA);
+    let mut taken = taken_on(root);
+    let mut layer = holder("Lamps");
+    for l in lamps {
+        let Some(z) = world.zone(&l.zone) else {
+            continue;
+        };
+        let mark = if l.burns { Mark::Lamp } else { Mark::DeadLamp };
+        let at = free_spot(mark, chart.place(z, l.pos).round(), chart.plate(z), &taken);
+        taken.push(mark.rect(at));
+        if let Some(mut s) = mark_sprite(mark, at) {
+            s.set_mouse_filter(MouseFilter::PASS);
+            s.set_tooltip_text(&l.tip);
+            layer.add_child(&s);
+        }
+    }
+    root.add_child(&layer);
 }
 
 /// A mini-boss somebody has met, for the map.

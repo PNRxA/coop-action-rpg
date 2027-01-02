@@ -430,7 +430,7 @@ fn a_zone_is_entered_with_bad_floats_in_it() {
             x: f32::NAN,
             ..Default::default()
         })),
-        lamps: vec![coop_protocol::Lamp::default(); 50],
+        lamps: vec![coop_protocol::Lamp::default(); 50].into(),
     });
     let Some(ServerMsg::ZoneWelcome(z)) = tidy(zone) else {
         panic!("dropped");

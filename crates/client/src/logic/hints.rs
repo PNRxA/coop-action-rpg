@@ -129,6 +129,13 @@ pub const HINTS: &[Hint] = &[
         true,
     ),
     h(
+        "dead_lamp",
+        "World",
+        "A dead lamp",
+        "Off the way stand lamps that went out. Each has its own reason: press {move_up} at it. Put it right, and the lamp that burns there from then on is yours to build.",
+        true,
+    ),
+    h(
         "relic_slot",
         "Growing",
         "Relics",

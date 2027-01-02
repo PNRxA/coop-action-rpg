@@ -55,6 +55,7 @@ event|headless budget|2400|600|--solo --bot --fight --zone=mossgate_walk --hit-m
 sounding|headless budget|3000|3000|--solo --bot --fight --zone=windbreak_gallery --sounding-bot=9 --hit-mul=8 --invulnerable
 zone-hop|headless budget|1400|60|--solo --bot --route= --invulnerable --exit-tour
 lodge-full|headless budget|1200|420|--solo --zone=hub --lodge-decorate=full
+lamps-eight|headless budget|600|420|--solo --zone=rootwound --invulnerable --lamp-parade=8
 w-hub-idle|windowed|900|180|--solo --zone=hub --bot --route=
 w-weather-clear|windowed weather|900|180|--solo --zone=hub --bot --route= --weather=clear
 w-weather-rain|windowed weather|900|180|--solo --zone=hub --bot --route= --weather=rain

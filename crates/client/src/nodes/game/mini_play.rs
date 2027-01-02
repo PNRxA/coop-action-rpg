@@ -137,6 +137,7 @@ impl Game {
         named: Option<usize>,
         step: bool,
     ) {
+        world_map::add_lamp_marks(root, &s.zone.world, &self.lamp_marks(s));
         world_map::add_mini_marks(root, &s.zone.world, &self.mini_marks(s), named, step);
     }
 

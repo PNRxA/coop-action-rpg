@@ -185,6 +185,10 @@ your save (`custody.owed`); it goes into the bag now.
   session, resolved when they return); there is deliberately no time-out, since giving up
   unilaterally could duplicate.
 
+## Lamps of one's own
+
+Dead lamp posts are mended by many hands at once, up to four keepers share the lamp that is built there, and whoever comes by warms their hands at it: [OWN_LAMPS.md](OWN_LAMPS.md).
+
 ## Treasure charts
 
 A chart one unfolds is seen by everybody in the world, and everybody at the dig has a whole share of their own: [CHARTS.md](CHARTS.md#together).

@@ -1,0 +1,55 @@
+# Smoke stage "lamps-input": a dead lamp in Mossgate Walk with real keys (--lamp-idle sets us down beside it, --prof-bot plays
+# the strike check): put right, lit, built with the strip, words typed; then its menu, and the map.
+wait 3.0
+shot dead
+check dead
+key W                # the crooked post
+wait 0.4
+shot strike
+wait 5.0
+shot strip
+check strip
+key S                # another foot
+wait 0.2
+key D                # the head
+wait 0.2
+key S
+wait 0.2
+key D                # the light
+wait 0.2
+key S
+wait 0.2
+key S
+wait 0.2
+key D                # what hangs on it
+wait 0.2
+key S
+wait 0.3
+shot built
+check built
+key D                # the words
+wait 0.3
+key Enter
+wait 0.3
+type Mind the third plank.
+wait 0.2
+key Enter
+wait 0.5
+shot words
+check words
+key Escape
+wait 1.0
+state closed
+shot done
+check done
+key W                # its menu
+wait 0.5
+shot menu
+check menu
+key Escape
+wait 0.5
+key M
+wait 0.8
+shot map
+check map
+quit

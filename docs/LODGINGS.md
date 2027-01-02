@@ -74,7 +74,7 @@ when the mouse moves (the camera follows the cursor, so a resting mouse never pu
   A room at the budget stays inside the performance budgets (perf scene `lodge-full`, below).
 - You can place as many of a piece as you own (up to 9 of each).
 
-## Furnishings (107)
+## Furnishings (110)
 
 | Source | Count | How |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ when the mouse moves (the camera follows the cursor, so a resting mouse never pu
 | Crafted | 22 | `furn_<key>` recipes, category *Furnishings*: 11 Anvilwork (forge), 6 Hearthcraft (kitchen), 5 Stillwork (still), from existing materials |
 | The trial shop (seals) | 4 | sold at Bram's cart for trial seals (20-40) |
 | The challenges' shelf (glints) | 2 | the Almanac Board (90) and the Jar of Glints (70), bought with glints |
-| [Deeds](DEEDS.md) | 6 | Five Lantern Pegs, for 25 finished deeds, and one for each afterlit boss |
+| [Deeds](DEEDS.md) | 7 | Five Lantern Pegs, for 25 finished deeds, one for each afterlit boss, and A Lamp at Home, for ten [lamps of one's own](OWN_LAMPS.md) |
 | [Old Fathom](OLD_FATHOM.md#rewards) | 2 | the Thumbprint with the first win ever, the Lost Door with a later one |
 | [Treasure charts](CHARTS.md#rewards) | 3 | Nearly a Chart, Halfpace's Stool and Somebody's Box, now and then in a cache |
 | [The Dead Mile](LAMP_CART.md#what-it-pays) | 2 | Patience's Lamp with the first journey brought home, Patience's Bell on a later day (Up rings it) |
