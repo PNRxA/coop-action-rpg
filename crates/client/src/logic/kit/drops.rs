@@ -17,7 +17,7 @@ pub enum KitSource {
 const LORESTONE_SHARE_PCT: u32 = 60;
 /// Movement unlock items: chests may hold Mossgrip Claws, bosses an Updraft Plume.
 const CLAWS_CHEST_PCT: u32 = 5;
-const PLUME_BOSS_PCT: u32 = 40;
+pub const PLUME_BOSS_PCT: u32 = 40;
 
 fn weighted<'a, T>(rng: &mut Rng, items: &[(&'a T, u32)]) -> Option<&'a T> {
     let total: u32 = items.iter().map(|(_, w)| *w).sum();

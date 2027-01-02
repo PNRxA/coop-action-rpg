@@ -195,7 +195,11 @@ impl Game {
 
     /// A kill in the account's books, and what any kill may leave behind (cosmetics, companions).
     pub(super) fn kill_counted(&mut self, s: &mut Session, kind: Option<&str>) {
+        let before = kind.map(|k| crate::logic::bestiary::step_of(k, &self.acct().compendium));
         self.econ_kill(kind);
+        if let (Some(k), Some(b)) = (kind, before) {
+            self.book_grew(s, k, b);
+        }
         self.cosmetic_kill_drop(s);
         self.companion_kill_drop(s, kind);
     }
@@ -454,6 +458,7 @@ impl Game {
         }
 
         self.econ_tick(s, dt);
+        self.bestiary_tick(s, dt);
         self.photo_tick(s, dt);
         let data = self.hud_data(s, prompt);
         s.rpg.hud.update(&data, dt);

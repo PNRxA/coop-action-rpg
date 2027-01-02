@@ -70,7 +70,7 @@ The rules are in `crates/sim/src/minis.rs` (where and when they stand) and `logi
 - Every sound of theirs is in `logic/sounds.rs`: who wakes (always said), which move winds up in words (`minis::move_words`), the sound a rare foe
   gives itself away by, and where from. What the sound says shows too: the name and the bar, the held pose and the marked shape on the ground, the glint.
 - Outlines, longer wind-ups, larger text and the calm picture hold for them as for every foe; with high contrast the Snuffer's dark is a dusk.
-- The voice reads the Compendium's page, and on the map the mini-boss Left / Right goes to.
+- The voice reads their pages in the [bestiary](BESTIARY.md), and on the map the mini-boss Left / Right goes to.
 - With larger text and an event's tracker at the top, a bar that would hang there hangs at the foot.
 - A rare foe that hides glints; the first time one is near, the feed says that it opens when struck from close by. From further than 90 px it only stays shut.
   Once it was struck the aim help finds it too.

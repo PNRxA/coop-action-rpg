@@ -6,6 +6,8 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 
 ## Unreleased
 
+- **The Bestiary**: a page for every foe, rare foe, mini-boss and boss, in the Compendium. Each stands on a small stage in the light of its own region and shows its moves, warnings as long as in the fight. The more often you beat it, the more the page tells: how its blows give themselves away and what to do about them, what it drops and how often, its habits. What you have beaten so far counts, for all your characters.
+- **A region's foes all beaten once** bring a title or a dye, one for each of the six regions.
 - **A new kind of weapon always shows**: a look picked for your blade no longer covers the bow, staff or maul you take in hand next. It is back when you hold a blade again.
 
 ## 0.5.2

@@ -1212,16 +1212,38 @@ fn steps() -> Vec<Step> {
             g.open_station_here(Screen::Compendium);
             g.station_tour_focus(6, "Pip");
         }),
-        ("station_compendium_named", 30, |g| {
+        ("station_bestiary", 30, |g| {
             close_all(g);
-            for kind in ["tollbar", "upstairs", "crumbcaller"] {
+            for kind in ["tollbar", "upstairs", "crumbcaller", "shellgrub"] {
                 g.account().compendium.add_kill(kind);
             }
             g.open_station_here(Screen::Compendium);
             g.station_tour_focus(7, "Old Tollbar");
         }),
-        ("station_compendium_named_unknown", 20, |g| {
+        ("station_bestiary_unknown", 20, |g| {
             g.station_tour_focus(7, "???")
+        }),
+        // Open pages: the longest words and the largest bodies.
+        ("station_bestiary_rumour", 30, |g| {
+            g.bestiary_tour("soughmother", 0, 0, 0)
+        }),
+        ("station_bestiary_about", 30, |g| {
+            g.bestiary_tour("counterpoise", 9, 0, 0)
+        }),
+        ("station_bestiary_blows", 60, |g| {
+            g.bestiary_tour("falselight", 9, 1, 4)
+        }),
+        ("station_bestiary_spoils", 30, |g| {
+            g.bestiary_tour("colossus", 9, 2, 0)
+        }),
+        ("station_bestiary_habits", 30, |g| {
+            g.bestiary_tour("kilnwraith", 9, 3, 0)
+        }),
+        ("station_bestiary_small", 30, |g| {
+            g.bestiary_tour("driplurk", 40, 1, 1)
+        }),
+        ("station_bestiary_fathom", 30, |g| {
+            g.bestiary_tour("fathom", 4, 0, 0)
         }),
         // Named gear: one found (the longest words of all), one heard of, a rumour.
         ("station_compendium_gear", 30, |g| {

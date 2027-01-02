@@ -112,7 +112,7 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   in the same world see the same stock (base item and item level adapt to each viewer's level);
   sell anything (a share of its value, by rarity and item level); buy back the last 6 things you
   sold at the price you got. **Cosmetics**: 28 merchant dyes and every gear look as an
-  appearance-only unlock, shared by all your characters (68 dyes in total; the rest come from
+  appearance-only unlock, shared by all your characters (86 dyes in total; the rest come from
   forge recipes, compendium milestones, quests and the glint shelf).
 - **Forge**: data-driven recipes (`crates/client/data/recipes.json`: brews, refined materials,
   gear made at your level, gem dyes); **upgrade** gear +1 to +10 (each +1 raises the item level;
@@ -137,8 +137,8 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   the first road out of town the notice says that instead. Whoever has been everywhere gets the
   plain draw; a bounty already taken stays as it was. Its other
   tabs are the [daily and weekly challenges](CHALLENGES.md) and the glint shelf.
-- **Compendium** (character menu -> Compendium): companions met, items found, gear looks and dyes, foes
-  defeated, zones found, milestones with permanent rewards (dyes, titles, coins) and
+- **Compendium** (character menu -> Compendium): companions met, items found, gear looks and dyes, zones found, the
+  [bestiary](BESTIARY.md) with a page for every foe, milestones with permanent rewards (dyes, titles, coins) and
   **titles** (pick one on the character sheet; they show under your nameplate).
 - **Challenges** (character menu -> Challenges, or the Bounty Board): three small goals a day and three
   bigger ones a week, picked to suit the character, for coins, a material and glints, which buy looks:
@@ -179,7 +179,7 @@ Every story zone where one fights has a named mini-boss, asleep off the way: it 
 character a reward that comes from nowhere else (a relic, a piece of gear with a small effect of its own, or a title); after
 a rest it is back, for an elite's loot. The map marks the ones met, ticked once beaten. Now and then one of a zone's ordinary foes is a *rare* one that
 runs, hides or calls for help; the first of each kind gives the account a dye, something for companions to wear or a title.
-All of them are in the compendium under "Rare foes", with a hint until found. Names, moves and rules: [MINIBOSSES.md](MINIBOSSES.md).
+All of them have a page in the [bestiary](BESTIARY.md), with a hint until found. Names, moves and rules: [MINIBOSSES.md](MINIBOSSES.md).
 
 ## Named gear
 

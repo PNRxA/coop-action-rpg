@@ -1,0 +1,61 @@
+# Smoke stage "bestiary-input": the bestiary with real key events: character menu -> Compendium ->
+# Bestiary, its filters, a page opened, its moves, chapters, the next page, and back out. The stage has beaten
+# everybody once (--console), but not the boss whose page stays a rumour.
+wait 2.0
+key Enter            # Play
+wait 0.8
+key Enter            # the character slot -> play menu
+wait 0.8
+key Enter            # Solo
+wait 5.0
+key I                # the character menu
+wait 0.6
+clickon Compendium
+wait 0.8
+key PageUp           # round to the last tab, Named
+wait 0.4
+key PageUp           # the Bestiary
+wait 0.6
+focus
+key Down             # the filters
+wait 0.2
+focus
+key Enter            # Region: Mossy Ruins
+wait 0.5
+focus
+shot region
+check region
+key Down             # the first foe of the list
+wait 0.3
+focus
+shot list
+check list
+key Enter            # its page
+wait 0.6
+focus                # the next move
+shot page
+check page
+key Enter            # the next move
+wait 1.2
+focus
+shot move
+check move
+key Enter
+wait 0.6
+key PageDown         # the next page
+wait 0.6
+key PageUp
+wait 0.6
+clickon Spoils
+wait 0.5
+shot spoils
+check spoils
+clickon Habits
+wait 0.5
+check habits
+key Escape           # the list again
+wait 0.5
+focus
+key Escape
+wait 0.6
+state closed

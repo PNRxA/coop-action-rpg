@@ -1,0 +1,36 @@
+# Smoke stage "bestiary-input" with the mouse (keys only open the menu).
+wait 2.0
+clickon Play
+wait 0.8
+key Enter
+wait 0.8
+clickon Solo
+wait 4.0
+key I
+wait 0.6
+clickon Compendium
+wait 0.8
+clickon Bestiary
+wait 0.6
+clickon Kind: all    # foes
+wait 0.5
+clickon Gloam Moth
+wait 0.6
+check page
+click 160 120        # the stage: its next move
+wait 1.0
+click 160 120
+wait 1.0
+clickon Blows
+wait 0.4
+shot blows
+check blows
+clickon Next page
+wait 0.5
+clickon Page back
+wait 0.5
+clickon Close the page
+wait 0.5
+clickon Close
+wait 0.5
+state closed

@@ -20,6 +20,7 @@ pub mod balance_model;
 mod balance_sim;
 #[cfg(test)]
 mod barriers;
+pub mod bestiary;
 pub mod bindings;
 pub mod bounties;
 pub mod captions;

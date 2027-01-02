@@ -3,9 +3,9 @@
 //! [`pose::clip`]) and its wind-ups last as long as in play, so the book can't tell of a pose that no fight
 //! has. Nothing here runs in a zone.
 
+use super::defs::RareWay;
 use super::pose::Clip;
 use super::{Archetype, AttackId, EnemyBrain, EnemyDef, Mode, boss, champion, pose, rare};
-use super::defs::RareWay;
 use crate::math::V2;
 
 /// Every attack a kind telegraphs.
@@ -227,12 +227,9 @@ impl Show {
             Archetype::Brute | Archetype::Roller => {
                 vec![wait, tell, live, beat(Mode::Stunned, ai.stun_time)]
             }
-            Archetype::Rare if way(def) == Some(RareWay::Hide) => vec![
-                beat(Mode::Idle, 1.4),
-                tell,
-                live,
-                after(rare::AFTER_BITE),
-            ],
+            Archetype::Rare if way(def) == Some(RareWay::Hide) => {
+                vec![beat(Mode::Idle, 1.4), tell, live, after(rare::AFTER_BITE)]
+            }
             Archetype::Rare | Archetype::Crawler | Archetype::Turret => vec![wait, tell, live],
             Archetype::Ambusher => vec![beat(Mode::Idle, 1.2), tell, live, after(ai.recover_time)],
             Archetype::Champion => {
@@ -370,7 +367,8 @@ impl Show {
 
     /// Whether it lies open to blows now.
     pub fn open(&self) -> bool {
-        self.b.alive() && matches!(self.b.mode, Mode::Recover | Mode::Stunned)
+        self.b.alive()
+            && matches!(self.b.mode, Mode::Recover | Mode::Stunned)
             && matches!(self.act, Act::Blow(_))
     }
 

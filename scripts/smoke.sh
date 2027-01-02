@@ -143,6 +143,8 @@ challenges-kept|240||challenges in a kept world: the server dies and comes back 
 deeds|180|core|deeds: a fight bot's kills count and pay once; after a restart, with a second character and after what an older game leaves of the account nothing pays again; an account of a newer version counts nothing
 deeds-old-save|150|core|deeds: a save of 0.1.0 is credited with what it shows in one line, and with nothing the next time, also after 0.2.0 wrote it
 deeds-coop|240||deeds with two: a big one is read by a friend in another zone, a small one and an old save's are not, and of a flood only three lines show
+bestiary|150|core|the bestiary: a fight bot's foe gets a page when it is seen and more on it when it falls, each told once in the feed; after a restart nothing is told again, and what an older game leaves of the account costs no reward
+bestiary-input|240|core|the bestiary with real keys, then a gamepad, then the mouse: menu -> Compendium -> Bestiary, filters, a page, its moves, chapters, the next page, back out; read aloud
 deeds-input|240||the deeds' page with real keys, then a gamepad: character menu -> Deeds -> track one, its line under the quest, Nearly there, Done; the tracked one after a restart
 comfort-settings|150||Settings -> Gameplay with real keys (flashes, quest tracker, hints, status colours, revive toggle); after a restart each is in effect and changes what it should
 wardrobe|120|core|real input events: character menu -> Wardrobe -> dressing room -> pick looks, tabs, Done keeps them
@@ -3226,6 +3228,53 @@ stage_deeds-input() {
   gd --quit-after 600 -- --solo --zone=hub --profile=dki >"$R" 2>&1
   grep -q "\[deed\] tracker: Deed: " "$R" || fail "restart: the tracked deed is gone"
   no_errors "$R" || fail "errors after the restart"
+}
+
+stage_bestiary() {
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" L="$D/first.log" R="$D/again.log" A="$D/older.log" F
+  local RUN=(--solo --bot --fight --zone=rootwound --enemies=shellgrub --rare=off --elite-seed=0 --seed=7 --respawn=6 --hit-mul=9 --invulnerable --profile=bst)
+  gd --quit-after 2400 -- "${RUN[@]}" >"$L" 2>&1
+  [ "$(grep -c "\[bestiary\] Bestiary: a page for Shellgrub" "$L")" -eq 1 ] || fail "seeing it was not told once"
+  [ "$(grep -c "\[bestiary\] Bestiary: Shellgrub's blows and spoils" "$L")" -eq 1 ] || fail "the first win was not told once"
+  F="$UD/characters_bst.account.json"
+  [ "$(jq '.account.compendium.kills.shellgrub' "$F")" -ge 1 ] || fail "no win in the account"
+  # Everybody of the Ruins beaten, and the file as a game leaves it that knows nothing of the book.
+  jq '.account.compendium.kills += {gloam_moth: 2, bloomspitter: 2, stonehorn: 2, driplurk: 2}
+      | .account.compendium.minis += {tollbar: 1, tangle: 1, clapper: 1, siphon: 1, eavesdrop: 1}
+      | .account.compendium.rares += {cutpurse: 1, mosswink: 1, crumbcaller: 1}
+      | del(.account.compendium.foes_met, .account.compendium.others)' "$F" >"$D/f.json" && cp "$D/f.json" "$F"
+  gd --quit-after 900 -- "${RUN[@]}" >"$R" 2>&1
+  ! grep -q "\[bestiary\] Bestiary: a page for Shellgrub\|Shellgrub's blows" "$R" || fail "after a restart it was told again"
+  [ "$(grep -c "milestone reached: Bestiary, Mossy Ruins: Title: Reader of Moss" "$R")" -eq 1 ] || fail "a whole region did not pay once"
+  jq '.account.titles -= ["moss_reader"]' "$F" >"$D/f.json" && cp "$D/f.json" "$F"
+  gd --quit-after 600 -- "${RUN[@]}" >"$A" 2>&1
+  ! grep -q "milestone reached: Bestiary" "$A" || fail "the region paid twice"
+  jq -e '.account.titles | index("moss_reader")' "$F" >/dev/null || fail "the title an older game threw out is not back"
+  for F in "$L" "$R" "$A"; do no_errors "$F" || fail "errors in $(basename "$F")"; done
+}
+
+stage_bestiary-input() {
+  local K="$D/keys.log" P="$D/pad.log" M="$D/mouse.log" l
+  local GO=(--zone=hub --name=Ash --console="unlock compendium; unlock map")
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/bestiary.txt" "${GO[@]}" --speech-log --profile=bsi-k >"$K" 2>&1 &
+  local A=$!
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/bestiary_pad.txt" "${GO[@]}" --profile=bsi-p >"$P" 2>&1 &
+  local B=$!
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/bestiary_mouse.txt" "${GO[@]}" --profile=bsi-m >"$M" 2>&1
+  wait "$A" "$B" || true
+  for l in "$K" "$P" "$M"; do
+    grep -q "\[input\] end" "$l" || fail "$(basename "$l"): the script did not finish"
+    grep -q "\[ui\] station opened: Compendium" "$l" || fail "$(basename "$l"): the menu's button did not open the page"
+    # A page was open, and the button under the stage changed what is on it.
+    [ "$(grep -oE "\[bestiary\] on stage: [a-z_]+ (Walk|Blow)[^ ]*" "$l" | sort -u | wc -l)" -ge 1 ] || fail "$(basename "$l"): no other move came on the stage"
+    grep -q "\[ui\] station closed: Compendium" "$l" || fail "$(basename "$l"): no way back out"
+    ! grep "nothing visible shows that text" "$l" || fail "$(basename "$l"): a click had nothing to land on"
+    ! grep "\[ui-check\]" "$l" | grep -qv " 0 issue" || fail "layout issues: $(grep "\[ui-check\]" "$l" | grep -v " 0 issue" | head -3)"
+    no_errors "$l" || fail "errors in $(basename "$l")"
+  done
+  grep -q "\[input\] focus: .*Region: Mossy Ruins" "$K" || fail "keys: the region's button did not turn or lost the focus"
+  grep -qE "\[speech\].*Shellgrub.*beaten" "$K" || fail "read aloud: a row is said without how well it is known"
+  grep -qE "\[speech\].*next move" "$K" || fail "read aloud: the button under the stage doesn't say what it does"
 }
 
 stage_challenges-solo() {
