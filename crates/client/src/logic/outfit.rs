@@ -354,6 +354,21 @@ mod tests {
         assert_ne!(decode(&old.replace("LB1-", "LB2-")), decode(old));
     }
 
+    /// A code carries places of the dye list: what 0.5.2 had stays where it was, new ones go behind it.
+    #[test]
+    fn every_dye_keeps_its_place() {
+        let at = |id: &str| DYE_CATALOG.iter().position(|d| d.id == id);
+        for (i, id) in [
+            (0, "chalk"),
+            (73, "stray_pewter"),
+            (74, "old_bell"),
+            (75, "heart_of_geode"),
+            (85, "moonless_blue"),
+        ] {
+            assert_eq!(at(id), Some(i), "{id}");
+        }
+    }
+
     #[test]
     fn colours_snap_to_dyes() {
         let mut a = Appearance::default();
