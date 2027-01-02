@@ -20,7 +20,8 @@ use crate::logic::assist::{self, Harm};
 use crate::logic::audio::{MusicDirector, StepTracker, Track, ev};
 use crate::logic::coop::{
     HitStatus, KillBook, LifeEvent, ReviveChannel, ReviveUpdate, Vitals, life_travels,
-    revive_candidate, revive_hp, scaled_damage, scaled_max_hp, threat_nearby, weapon_class,
+    revive_candidate, revive_hp, revive_near, scaled_damage, scaled_max_hp, threat_nearby,
+    weapon_class,
 };
 use crate::logic::deeds::notes;
 use crate::logic::feel::HitStop;
@@ -1254,16 +1255,19 @@ impl Game {
                     Some(s.combat.revive.fraction(rt)),
                 ),
                 None => {
-                    let downed_near = revive_candidate(
+                    let downed = s.remotes.iter().filter(|(_, r)| r.bind().is_downed());
+                    let downed_near = revive_near(
                         s.player.bind().feet(),
-                        s.remotes
-                            .iter()
-                            .filter(|(_, r)| r.bind().is_downed())
-                            .map(|(id, r)| (*id, r.bind().feet())),
+                        downed.map(|(id, r)| (*id, r.bind().feet())),
                         s.combat.tuning.coop.revive_radius,
                     );
                     match downed_near {
-                        Some(t) => (
+                        None => (String::new(), None),
+                        // (A step too far off the key does nothing, and there is no time to wonder.)
+                        Some((t, false)) => {
+                            (format!("Closer, to revive {}", s.remote_name(t)), None)
+                        }
+                        Some((t, true)) => (
                             format!(
                                 "{} {} to revive {}",
                                 revive_verb(),
@@ -1272,7 +1276,6 @@ impl Game {
                             ),
                             None,
                         ),
-                        None => (String::new(), None),
                     }
                 }
             },
@@ -1813,7 +1816,7 @@ impl Game {
                 let (who, by_name) = (
                     s.remote_name(from),
                     if Some(by) == s.my_id {
-                        "you".to_owned()
+                        "You".to_owned()
                     } else {
                         s.remote_name(by)
                     },
