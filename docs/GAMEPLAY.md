@@ -703,7 +703,7 @@ staying on the floor was worth more), and no blow counts towards a stagger while
 #### The Caretaker
 
 Same commands (`BOSSES=caretaker`), the typical character of level 50 in the gear of act 7, runs of up to 15 minutes; parties in real
-time over a relay, 10 minutes each, one run.
+time over a relay, one run each (two at the final numbers, all won in the first try).
 
 | Numbers | 1 player | 3 | 8 |
 |---|---|---|---|
@@ -712,7 +712,7 @@ time over a relay, 10 minutes each, one run.
 | HP 3000 | 3 of 3, in 1, 1 and 2 tries, 4:46-4:50 | 2:43 | |
 | HP 3000, each more player 14 hits to a stagger instead of 4 | as before | 3:06 | 2:11 |
 | HP 3000, 26 hits | as before | 3:12 | 2:39 |
-| **HP 3200, 26 hits** | 2 of 3 in 15 minutes, in 1 and 2 tries, 5:08 and 5:15; the third had 1 % left in its third | not run again | not run again |
+| **HP 3200, 26 hits** | 2 of 3 in 15 minutes, in 1 and 2 tries, 5:08 and 5:15; the third had 1 % left in its third | 3:12 and 3:18 | 2:43 and 2:43 |
 
 No party lost anybody. The more there are the shorter it gets, as with every boss: each more player adds six tenths of its health
 (`hp_per_player`) and the whole of their blows.

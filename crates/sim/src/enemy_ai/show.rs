@@ -505,7 +505,9 @@ mod tests {
                     }
                     if let Act::Blow(n) = act {
                         let w = windup_secs(def, n, phase);
-                        assert!((0.3..2.0).contains(&w), "{} {n:?}: {w} s", def.key);
+                        // (The great sheet hangs there longer: everybody has to reach a lamp.)
+                        let most = if n == AttackId::Cover { 2.7 } else { 2.0 };
+                        assert!((0.3..most).contains(&w), "{} {n:?}: {w} s", def.key);
                     }
                 }
             }
