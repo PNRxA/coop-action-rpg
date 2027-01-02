@@ -62,6 +62,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **Up puts a sign away** again: it closed and opened it with the same press.
 - **The Caretaker's great sheet** is explained by a tip once it has beaten you.
 - **Tides, turning weight, vents and platforms run alike for everybody in a world**, also where a computer's clock is a second or two off.
+- **The first boss is kinder, four later ones last longer**: the Lantern Colossus has about a sixth less health. The Kilnwraith, the Soughmother, the Counterpoise and the Caretaker have a quarter to two fifths more: they fell too soon. How they fight stays as it was.
 
 ## 0.5.2
 

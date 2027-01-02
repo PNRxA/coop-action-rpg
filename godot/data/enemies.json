@@ -7208,7 +7208,7 @@
           "stagger_hits_per_player": 20
         }
       },
-      "hp": 6500,
+      "hp": 5500,
       "party_hp": 0.1
     },
     {
@@ -7735,6 +7735,7 @@
           "stagger_hits_per_player": 20
         }
       },
+      "hp": 4500,
       "party_hp": 0.1
     }
   ],
