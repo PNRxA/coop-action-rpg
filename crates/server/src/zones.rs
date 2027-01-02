@@ -102,6 +102,7 @@ pub(crate) fn meant_for(ev: &GameEvent) -> For {
         | TrialAct { .. }
         | GiantAct { .. }
         | HaulAct { .. }
+        | LampWork { .. }
         | WorldEventPoints { .. }
         | Dev { .. } => For::Zone,
         PropChanged { .. }
@@ -471,7 +472,7 @@ impl Run {
             }
             news.entered.extend(p.visit);
         }
-        news.owns = Some(sim.own_props().map(str::to_owned).collect());
+        news.owns = Some(sim.own_props().into_iter().collect());
         self.way = Way::AsItIs;
         self.due = Instant::now();
         Some(Box::new(sim))

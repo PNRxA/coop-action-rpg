@@ -103,7 +103,7 @@ impl ZoneSim {
 
     /// `n` guards around `at`, and one more for every second player. None where the zone has no foes that
     /// could, or too much is going on.
-    fn dig_guards(&mut self, at: V2, n: u8) -> Vec<EntityId> {
+    pub(super) fn dig_guards(&mut self, at: V2, n: u8) -> Vec<EntityId> {
         let mut kinds: Vec<u16> = Vec::new();
         for (spawn, _) in &self.ground.spawners {
             let kind = kind_id(&spawn.kind).filter(|k| !spawn.summon && guards(enemy_def(*k)));

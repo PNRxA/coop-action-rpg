@@ -364,6 +364,9 @@ pub const TITLES: &[(&str, &str)] = &[
     ("finders_keeper", "Finder's Keeper"),
     ("low_lamp", "of the Low Lamp"),
     ("waving_terms", "on Waving Terms"),
+    // Lamps of one's own (`logic/deeds/list.rs`).
+    ("somebody", "Somebody"),
+    ("keeper_of_lamps", "Keeper of Lamps"),
 ];
 
 /// Title everyone starts with.

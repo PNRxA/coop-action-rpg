@@ -365,6 +365,7 @@ pub fn tidy(mut msg: ServerMsg) -> Option<ServerMsg> {
             if let Some(h) = &mut z.haul {
                 coop_sim::haul::tame(h);
             }
+            coop_sim::lamps::book::tame_all(&z.zone, &mut z.lamps);
         }
         ServerMsg::Party { members } => {
             cut(members, MAX_PEOPLE);
@@ -415,6 +416,15 @@ pub fn tidy(mut msg: ServerMsg) -> Option<ServerMsg> {
             if let Some(x) = &mut n.sale {
                 sale(x);
             }
+        }
+        ServerMsg::LampNow { lamp, .. } => {
+            *lamp = lamp.take().and_then(coop_sim::lamps::book::tame);
+        }
+        ServerMsg::MyLamps { lamps } => {
+            cut(lamps, MAX_ENTRIES);
+            lamps
+                .iter_mut()
+                .for_each(|l| text(&mut l.zone, MAX_ZONE_LEN));
         }
         ServerMsg::ChestLog { lines } => {
             cut(lines, MAX_ENTRIES);

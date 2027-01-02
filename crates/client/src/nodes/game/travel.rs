@@ -140,6 +140,8 @@ pub(super) enum MenuOpt {
     Giant(super::giant::Pick),
     /// The Dead Mile (`game/haul.rs`): Hob's yard, the way back.
     Haul(super::haul::Pick),
+    /// A lamp of one's own (`game/lamps.rs`).
+    Lamp(super::lamps::Pick),
     /// The afterlight before a boss's hall (`game/afterlight.rs`).
     Afterlight(super::afterlight::Pick),
     /// Lodgings (`game/lodging.rs`): the door, the ledger and their pickers.
@@ -930,6 +932,8 @@ impl Game {
         self.giant_build(s, &mut root);
         // The Dead Mile: the cart, what stands along the road, the dark (`game/haul.rs`).
         self.haul_build(s, &mut root);
+        // Lamps of one's own, and the dead posts (`game/lamps.rs`).
+        self.lamps_build(s, &mut root);
         // What a boss's hall remembers (`game/afterlight.rs`).
         self.afterlight_build(s, &mut root);
         // Lodgings: the room's furnishings, styles and trophy board (`game/lodging.rs`).
@@ -1164,6 +1168,7 @@ impl Game {
         if let Some(h) = zw.haul {
             self.haul_on_state(s, *h);
         }
+        self.lamps_on_welcome(s, zw.lamps);
         if let Some(e) = zw.event {
             self.handle_event(s, PlayerId::ZONE, super::coop_event::state_of(&e));
         }
@@ -1256,6 +1261,10 @@ impl Game {
             if let Some(p) = &mut s.zone.props {
                 p.lamp_hears(id, state);
             }
+            return;
+        }
+        if let Some(post) = coop_sim::lamps::post_of_prop(id) {
+            self.lamps_on_prop(s, post, state);
             return;
         }
         if self.sounding_prop(s, id, state) || self.afterlight_told(s, id, state) {
@@ -1670,6 +1679,7 @@ impl Game {
             MenuOpt::TrialResults => self.trials_results_again(s),
             MenuOpt::Giant(pick) => self.giant_menu_pick(s, pick),
             MenuOpt::Haul(pick) => self.haul_menu_pick(s, pick),
+            MenuOpt::Lamp(pick) => self.lamps_menu_pick(s, pick),
             MenuOpt::Afterlight(pick) => self.afterlight_menu_pick(s, pick),
             MenuOpt::Lodge(act) => self.lodging_menu_pick(s, act),
         }
@@ -2752,6 +2762,7 @@ impl Game {
         let (trial_lights, gloam) = Self::trials_lights(s);
         let (haul_lights, dead) = Self::haul_lights(s);
         let gloam = gloam || dead;
+        let lamp_lights = Self::lamps_lights(s);
         let lodge_lights = Self::lodging_lights(s);
         let giant_lights = Self::giant_lights(s);
         let afterlight = self.afterlight_lights(s);
@@ -2781,6 +2792,7 @@ impl Game {
         for t in (trial_lights.into_iter().chain(lodge_lights))
             .chain(giant_lights)
             .chain(haul_lights)
+            .chain(lamp_lights)
             .chain(afterlight)
             .chain(beacon)
         {

@@ -900,6 +900,21 @@ pub const DEEDS: &[Deed] = &[
         Save(m::shutters),
         &[s(5, &[Look("plate/shuttered")])],
     ),
+    d(
+        177,
+        "somebodys_round",
+        Belongings,
+        "Somebody's Round",
+        "Put dead lamps right, off the way in every zone with foes, and build your own there.",
+        Save(m::own_lamps),
+        &[
+            s(1, &[Coins(40)]),
+            s(3, &[Title("somebody")]),
+            s(10, &[Furnishing("lamp_at_home")]),
+            s(25, &[Coins(300)]),
+            big(50, &[Title("keeper_of_lamps")]),
+        ],
+    ),
     // -- Shuttered -------------------------------------------------------------------------------
     shut(
         d(

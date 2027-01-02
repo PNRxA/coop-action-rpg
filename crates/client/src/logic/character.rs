@@ -171,6 +171,9 @@ pub struct Character {
     /// The Dead Mile (docs/LAMP_CART.md).
     #[serde(skip_serializing_if = "crate::logic::haul::HaulSave::is_empty")]
     pub haul: crate::logic::haul::HaulSave,
+    /// Lamps of one's own (docs/OWN_LAMPS.md).
+    #[serde(skip_serializing_if = "crate::logic::lamps::LampSave::is_empty")]
+    pub lamps: crate::logic::lamps::LampSave,
     /// The afterlit bosses it has beaten (docs/REMATCHES.md).
     #[serde(skip_serializing_if = "crate::logic::afterlight::AfterlitSave::is_empty")]
     pub afterlit: crate::logic::afterlight::AfterlitSave,
@@ -251,6 +254,7 @@ impl Character {
             named: crate::logic::named::source::NamedSave::default(),
             giant: crate::logic::giant::GiantSave::default(),
             haul: crate::logic::haul::HaulSave::default(),
+            lamps: crate::logic::lamps::LampSave::default(),
             afterlit: Default::default(),
             dusk: 0,
             deed: None,

@@ -18,6 +18,7 @@ pub mod giant;
 pub mod haul;
 pub mod hitstop;
 pub mod inbound;
+pub mod lamps;
 pub mod level;
 pub mod limn;
 pub mod lodge;

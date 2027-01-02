@@ -232,6 +232,33 @@ impl<'a> Walk<'a> {
     }
 }
 
+/// Every standing place one gets to from `from`, how far that is (tiles, heights twice), and from where. No gate
+/// has been opened.
+#[cfg(test)]
+pub fn way_through(z: &ZoneDef, from: &[Spot]) -> std::collections::BTreeMap<Spot, (i32, Spot)> {
+    let mut w = Walk::new(z);
+    let gates = (z.objects.iter()).filter(|o| matches!(o.kind, ObjKind::Gate(_)));
+    w.belts.extend(gates.map(|o| o.cell));
+    let mut seen = std::collections::BTreeMap::new();
+    let mut todo = std::collections::BinaryHeap::new();
+    for at in from.iter().filter_map(|at| w.lands(at.0, at.1)) {
+        todo.push(std::cmp::Reverse((0, at, at)));
+    }
+    let mut out = Vec::new();
+    while let Some(std::cmp::Reverse((d, at, came))) = todo.pop() {
+        if seen.contains_key(&at) {
+            continue;
+        }
+        seen.insert(at, (d, came));
+        w.next(at, &mut out);
+        for n in out.drain(..).filter(|n| !seen.contains_key(n)) {
+            let step = (n.0 - at.0).abs() + 2 * (n.1 - at.1).abs();
+            todo.push(std::cmp::Reverse((d + step.max(1), n, at)));
+        }
+    }
+    seen
+}
+
 /// How near something may stand to a place: tiles beside it, tiles above or below it.
 fn room_around(k: &ObjKind) -> Option<(i32, i32)> {
     Some(match k {
@@ -325,8 +352,15 @@ pub fn ground(z: &ZoneDef) -> Vec<Spot> {
     if !takes_part(z) {
         return Vec::new();
     }
+    // (A lamp post is a place of its own, docs/OWN_LAMPS.md. An old chart that leads beside one stays good.)
+    let posts = coop_sim::lamps::posts_in(&z.id);
+    let taken = |at: &Spot| {
+        (posts.iter().map(|p| p.cell)).any(|c| (c.0 - at.0).abs() < 4 && (c.1 - at.1).abs() < 3)
+    };
     let all = Walk::new(z).everywhere();
-    all.into_iter().filter(|at| fit(z, *at)).collect()
+    all.into_iter()
+        .filter(|at| fit(z, *at) && !taken(at))
+        .collect()
 }
 
 /// Whether a chart drawn by another version of the game still leads to a place.

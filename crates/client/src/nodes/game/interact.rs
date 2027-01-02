@@ -41,6 +41,7 @@ impl Game {
         self.trials_candidates(s, feet, &mut cands);
         self.giant_candidates(s, feet, &mut cands);
         self.haul_candidates(s, feet, &mut cands);
+        self.lamps_candidates(s, feet, &mut cands);
         self.afterlight_candidates(s, &mut cands);
         self.lodging_candidates(s, feet, &mut cands);
         if let Some(props) = &s.zone.props {

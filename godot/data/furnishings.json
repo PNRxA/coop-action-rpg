@@ -3048,6 +3048,35 @@
     24,
     32
    ]
+  },
+  {
+   "id": 110,
+   "key": "lamp_at_home",
+   "name": "A Lamp at Home",
+   "cat": "Lights",
+   "w": 3,
+   "h": 6,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": [
+    255,
+    206,
+    120,
+    2
+   ],
+   "source": {
+    "kind": "deed",
+    "deed": "somebodys_round/3"
+   },
+   "price": 0,
+   "blurb": "Ten are out there, for whoever comes by. This one is for you.",
+   "atlas": [
+    174,
+    287,
+    24,
+    48
+   ]
   }
  ]
 }

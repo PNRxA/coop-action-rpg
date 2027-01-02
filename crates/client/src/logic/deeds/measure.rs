@@ -209,6 +209,10 @@ pub fn road_lamps(v: &View) -> u32 {
     u32::from(v.c.afterlit.beaten("colossus"))
 }
 
+pub fn own_lamps(v: &View) -> u32 {
+    v.c.lamps.mended.len() as u32
+}
+
 pub fn shut_that_door(v: &View) -> u32 {
     u32::from(v.c.afterlit.beaten("kilnwraith"))
 }

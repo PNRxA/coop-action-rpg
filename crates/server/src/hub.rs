@@ -19,6 +19,7 @@
 //! encoded frames into outboxes (no I/O, no awaits, no simulation). If it ever shows up in profiles, shard
 //! by world.
 
+mod lamps;
 pub(crate) mod live;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
@@ -1429,6 +1430,8 @@ impl Hub {
             }
             // (`lock_world`: the password has to be hashed first, away from this lock.)
             ClientMsg::LockWorld { .. } => {}
+            ClientMsg::Lamp { post, act } => self.lamp(world, world_code, from, post, act),
+            ClientMsg::MyLamps => Self::my_lamps(world, from),
             ClientMsg::SetDusk { step } => self.set_dusk(world, world_code, from, step),
             ClientMsg::Fighting(on) => {
                 if let Some(m) = world.members.get_mut(&from) {

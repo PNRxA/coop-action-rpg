@@ -79,7 +79,7 @@ fn it_says_only_what_changes() {
             state: 201,
         },
     );
-    assert!(z.owns_prop(LAMP) && z.own_props().any(|p| p == LAMP));
+    assert!(z.owns_prop(LAMP) && z.own_props().iter().any(|p| p == LAMP));
     assert!(words(&plays(&mut z, 0.5)).is_empty());
 }
 

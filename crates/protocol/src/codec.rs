@@ -377,6 +377,12 @@ mod tests {
             way: 40,
             players: 8,
         });
+        // Lamps of one's own (v33).
+        roundtrip(GameEvent::LampWork {
+            post: 3,
+            what: 6,
+            arg: 255,
+        });
         // Deeds (v30).
         roundtrip(GameEvent::DeedDone { deed: 1, step: 5 });
         // Friendly duels (v30).
@@ -967,6 +973,7 @@ mod tests {
             stale: false,
             giant: Some(Box::new(sample_giant())),
             haul: Some(Box::new(sample_haul())),
+            lamps: vec![sample_lamp()],
         }));
         roundtrip(ServerMsg::Party {
             members: vec![PartyMember {
@@ -1013,6 +1020,64 @@ mod tests {
                 by: Some(PlayerId(9)),
             }],
         }
+    }
+
+    fn sample_lamp() -> crate::Lamp {
+        let keeper = crate::LampKeeper {
+            who: PublicId(u64::MAX),
+            name: "x".repeat(crate::MAX_NAME_LEN),
+            hung: 11,
+        };
+        crate::Lamp {
+            post: 4,
+            design: crate::LampDesign {
+                foot: 9,
+                head: 11,
+                glass: 7,
+                words: "x".repeat(crate::LAMP_MAX_WORDS),
+            },
+            keepers: vec![keeper; crate::LAMP_MAX_KEEPERS],
+            asked: vec![PublicId(1); crate::LAMP_MAX_ASKED],
+            since: 20_000,
+            warmed: 1000,
+        }
+    }
+
+    #[test]
+    fn what_is_asked_and_told_about_lamps_survives_the_wire() {
+        use crate::{LampAct, LampLine, LampNo};
+        let design = sample_lamp().design;
+        for act in [
+            LampAct::Light {
+                design: design.clone(),
+                hung: 3,
+                with: vec![PublicId(5)],
+            },
+            LampAct::Dress(design),
+            LampAct::Hang(2),
+            LampAct::Ask(PublicId(7)),
+            LampAct::Leave,
+            LampAct::TakeDown,
+            LampAct::Warm,
+        ] {
+            roundtrip(ClientMsg::Lamp { post: 2, act });
+        }
+        roundtrip(ClientMsg::MyLamps);
+        let by = PlayerId(3);
+        for lamp in [None, Some(sample_lamp())] {
+            roundtrip(ServerMsg::LampNow { post: 2, lamp, by });
+        }
+        let why = LampNo::Again;
+        roundtrip(ServerMsg::LampNo { post: 2, why });
+        let line = LampLine {
+            zone: "hub".into(),
+            post: 1,
+            warmed: 2,
+            first: true,
+        };
+        roundtrip(ServerMsg::MyLamps { lamps: vec![line] });
+        // (A zone has four of them at most, and a welcome all.)
+        assert!(encode(&sample_lamp()).unwrap().len() < 320);
     }
 
     fn sample_haul() -> crate::HaulSnap {

@@ -26,6 +26,9 @@ mod encounter;
 mod feel;
 mod kit;
 mod kit_menu;
+mod lamp_strip;
+mod lamps;
+mod lamps_bot;
 mod local;
 mod lodging;
 mod lodging_edit;
@@ -210,6 +213,8 @@ struct Session {
     /// Old Fathom, the giant at its landing (see `game/giant.rs`).
     giant: giant::GiantSession,
     haul: haul::HaulSession,
+    /// Lamps of one's own (see `game/lamps.rs`).
+    lamps: lamps::LampSession,
     /// The afterlight before a boss's hall (see `game/afterlight.rs`).
     afterlight: afterlight::AfterlightSession,
     /// Taps in place of holds, running on (`logic::hands`).
@@ -1403,6 +1408,7 @@ impl Game {
         let coop = coop::CoopSession::new(&mut world_root);
         let giant = giant::GiantSession::new();
         let haul = haul::HaulSession::new();
+        let lamps = lamps::LampSession::new();
         let trials = trials::TrialSession::new(&mut world_root);
         let lodging = lodging::LodgingSession::new(&mut world_root);
         let mut host = self.base().clone().upcast::<Node>();
@@ -1499,6 +1505,7 @@ impl Game {
             trials,
             giant,
             haul,
+            lamps,
             afterlight: Default::default(),
             lodging,
             music,
@@ -1690,6 +1697,7 @@ impl Game {
         let input = self.trials_input(s, input);
         let input = self.giant_input(s, input);
         let input = self.haul_input(s, input);
+        let input = self.lamps_input(s, input);
         let input = Self::minis_input(s, input);
         // Ranged weapons: attack draws and looses, the aim turns the body.
         let input = self.ranged_input(s, input);
@@ -1733,6 +1741,7 @@ impl Game {
         self.trials_tick(s, dt);
         self.giant_tick(s, dt);
         self.haul_tick(s, dt);
+        self.lamps_tick(s, dt);
         self.afterlight_tick(s, dt);
         self.lodging_tick(s, dt);
         self.dev_session_tick(s, dt);
@@ -2168,6 +2177,11 @@ impl Game {
             ServerMsg::Prove { .. } | ServerMsg::TheWorld { .. } => {}
             // Unpacked by the network thread (`net.rs`).
             ServerMsg::Bundle { .. } => {}
+            msg @ (ServerMsg::LampNow { .. }
+            | ServerMsg::LampNo { .. }
+            | ServerMsg::MyLamps { .. }) => {
+                self.lamps_on_msg(s, msg);
+            }
             ServerMsg::DevTools { allowed } => self.dev_on_let(s, allowed),
             ServerMsg::DevUsed { id, name } => self.dev_on_used(s, id, &name),
             ServerMsg::Gone8 | ServerMsg::Gone18 => {}

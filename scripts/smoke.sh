@@ -61,6 +61,8 @@ charts|120|core|treasure charts solo: a plain one, a torn one and a hunt over th
 charts-quest|120|core|Tamsin's quest played through: the first chart from her, the dig, back to her, four scraps, a second chart
 charts-input|120|core|a chart with real keys: a spade in the wrong place, the right one, the cache, the page in the character menu; and with the gamepad alone: scraps pieced together, folded, taken in hand
 charts-left|120|core|a cache and a restart: dug up but not opened, it is there to dig again and pays once; the loot of a share left lying comes along once, by travel or when the game is closed; the same chart dug again pays nothing
+lamps-solo|150||lamps of one's own alone: all six reasons put right, a lamp built and dressed at each post, paid once; they burn after the game was closed
+lamps-coop|240||two mend dead posts together and share a lamp; whoever comes late finds it, warms their hands once a day; it burns after the server was killed
 charts-coop|150||a friend sees the chart one unfolds, digs along and has a whole share
 prof-coop|150||professions co-op: two players work the same node; a camp-fire feast feeds both
 zones|120||route bot walks hub -> rootwound -> hub
@@ -1207,6 +1209,63 @@ print(sum(map(int, re.findall(r"Coins\((\d+)\)", t))), sum(map(int, re.findall(r
     [ "$(goods_in_bag "ch-l-$P" | cut -d' ' -f1)" = "${want%% *}" ] || fail "$P: coins for the same chart"
     for n in dug share back again; do no_errors "$D/$P-$n.log" || fail "errors in $P-$n.log"; done
   done
+}
+
+stage_lamps-solo() {
+  local z l N T F=(--solo --bot --fight --stay --route= --hit-mul=50 --invulnerable --prof-bot --lamp-bot --lamp-quit --seed=5) P=()
+  # Together these zones have every reason there is.
+  local Z=(mossgate_walk rootwound sunken_belfry)
+  for z in "${Z[@]}"; do
+    gd --quit-after 9000 -- "${F[@]}" --zone="$z" --profile="lamp-$z" >"$D/$z.log" 2>&1 &
+    P+=($!)
+  done
+  wait "${P[@]}"
+  cat "$D"/*.log >"$D/all.txt"
+  for l in dry nested crooked choked shy named; do
+    grep -q "\[lamp\] post [0-9]* ($l) stands at 100" "$D/all.txt" || fail "no $l post was put right"
+  done
+  for z in "${Z[@]}"; do
+    l="$D/$z.log"
+    grep -q "\[lamp\] bot: done in $z" "$l" || { grep "\[lamp\]" "$l" | tail -5; fail "$z: not every post carries a lamp"; }
+    N=$(grep -c "\[lamp\] lit $z/[0-9]* alone" "$l")
+    [ "$N" -ge 1 ] && [ "$(grep -c "\[lamp\] mended $z/" "$l")" = "$N" ] || fail "$z: $N lamps, not as many paid for"
+    [ "$(grep -c "\[lamp\] dressed $z/" "$l")" = "$N" ] || fail "$z: not every lamp was dressed"
+    no_errors "$l" || fail "errors in $z"
+  done
+  # Another day: they burn, and nothing is paid again.
+  z=${Z[0]}
+  T=$(grep -c "\[lamp\] lit $z/" "$D/$z.log")
+  gd --quit-after 400 -- "${F[@]}" --zone="$z" --profile="lamp-$z" >"$D/again.log" 2>&1
+  grep -q "\[lamp\] $T burn in $z" "$D/again.log" || fail "the lamps went out with the game"
+  ! grep -q "\[lamp\] \(mended\|lit\)" "$D/again.log" || fail "a post was put right twice"
+  no_errors "$D/again.log" || fail "errors in again"
+}
+
+stage_lamps-coop() {
+  local Z=sunken_belfry A B C
+  start_server
+  local G=(--connect="$URL" --world=lamps --zone=$Z --bot --fight --stay --route= --hit-mul=50 --invulnerable --prof-bot)
+  gd --quit-after 40000 -- "${G[@]}" --name=Ada --lamp-bot --lamp-wait=2 --profile=la-a >"$D/a.log" 2>&1 &
+  A=$!
+  gd --quit-after 40000 -- "${G[@]}" --name=Bryn --lamp-bot --lamp-share --lamp-wait=2 --profile=la-b >"$D/b.log" 2>&1 &
+  B=$!
+  wait_log "$D/a.log" "\[lamp\] lit $Z/" 300 || { grep "\[lamp\]" "$D/a.log" | tail; fail "Ada lit nothing"; }
+  wait_log "$D/b.log" "\[lamp\] lit $Z/" 50 || fail "Bryn did not see it"
+  wait_log "$D/server.log" "burns=true" 50 || fail "the server keeps no lamp"
+  wait_log "$D/b.log" "\[lamp\] shares $Z/" 100 || fail "Bryn does not share it"
+  gd --quit-after 40000 -- "${G[@]}" --name=Cleo --lamp-bot --lamp-warm --profile=la-c >"$D/c.log" 2>&1 &
+  C=$!
+  wait_log "$D/c.log" "\[lamp\] [1-9] burn in $Z" 150 || fail "whoever comes late finds no lamp"
+  wait_log "$D/c.log" "\[lamp\] warmed $Z/" 100 || fail "Cleo's hands stay cold"
+  sleep 2
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  stop_client "$A"; stop_client "$B"; stop_client "$C"
+  start_server
+  gd --quit-after 900 -- "${G[@]}" --name=Cleo --lamp-bot --lamp-warm --profile=la-c >"$D/c2.log" 2>&1
+  grep -q "\[lamp\] [1-9] burn in $Z" "$D/c2.log" || fail "the lamps went out with the server"
+  grep -q "\[lamp\] post [0-9]*: no, Again" "$D/c2.log" || fail "the world forgot whose hands are warm"
+  for l in a b c c2; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  ! grep -iE "panick" "$D/server.log" || fail "errors on the server"
 }
 
 stage_charts-coop() {

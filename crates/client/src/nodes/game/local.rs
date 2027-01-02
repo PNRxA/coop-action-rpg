@@ -218,8 +218,9 @@ impl Local {
             coop_sim::zone_sim::daylight::without_lamps(&mut kept.props);
             if trial.is_none() {
                 // Nobody is left in there to fight: a sealed arena opens. (The server does the same.)
-                for id in z.own_props() {
-                    if let Some(state) = kept.props.get_mut(id) {
+                let posts = |id: &String| coop_sim::lamps::post_of_prop(id).is_some();
+                for id in z.own_props().into_iter().filter(|id| !posts(id)) {
+                    if let Some(state) = kept.props.get_mut(&id) {
                         *state = 1;
                     }
                 }

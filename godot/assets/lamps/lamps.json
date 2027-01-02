@@ -1,0 +1,160 @@
+{
+ "feet": [
+  {
+   "key": "iron_post",
+   "top": -29
+  },
+  {
+   "key": "cut_stone",
+   "top": -25
+  },
+  {
+   "key": "branch",
+   "top": -29
+  },
+  {
+   "key": "milestone",
+   "top": -28
+  },
+  {
+   "key": "crystal_stem",
+   "top": -31
+  },
+  {
+   "key": "flue_pipe",
+   "top": -30
+  },
+  {
+   "key": "spindle",
+   "top": -31
+  },
+  {
+   "key": "bollard",
+   "top": -26
+  },
+  {
+   "key": "plumb_pillar",
+   "top": -31
+  },
+  {
+   "key": "table_leg",
+   "top": -29
+  }
+ ],
+ "heads": [
+  "street",
+  "jar",
+  "paper",
+  "globe",
+  "prism",
+  "kiln_door",
+  "weathercock",
+  "lighthouse",
+  "moon_dial",
+  "night_light",
+  "kettle",
+  "patience"
+ ],
+ "glasses": [
+  {
+   "key": "amber",
+   "light": [
+    255,
+    200,
+    120
+   ]
+  },
+  {
+   "key": "honey",
+   "light": [
+    255,
+    228,
+    176
+   ]
+  },
+  {
+   "key": "teal",
+   "light": [
+    120,
+    226,
+    206
+   ]
+  },
+  {
+   "key": "rose",
+   "light": [
+    244,
+    168,
+    178
+   ]
+  },
+  {
+   "key": "violet",
+   "light": [
+    186,
+    150,
+    236
+   ]
+  },
+  {
+   "key": "sea",
+   "light": [
+    124,
+    178,
+    244
+   ]
+  },
+  {
+   "key": "leaf",
+   "light": [
+    190,
+    226,
+    140
+   ]
+  },
+  {
+   "key": "moon",
+   "light": [
+    206,
+    216,
+    240
+   ]
+  }
+ ],
+ "hung": [
+  "ribbon",
+  "chime",
+  "bird_house",
+  "bell",
+  "flower_pot",
+  "dried_fish",
+  "bottle",
+  "spoons",
+  "old_boot",
+  "pennant",
+  "mittens"
+ ],
+ "hooks": [
+  16,
+  -16,
+  28,
+  -28
+ ],
+ "regions": [
+  "ruins",
+  "crystal",
+  "foundry",
+  "gale",
+  "tide",
+  "dusk",
+  "eaves"
+ ],
+ "whys": [
+  "dry",
+  "nested",
+  "crooked",
+  "choked",
+  "shy",
+  "named"
+ ]
+}

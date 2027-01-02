@@ -215,6 +215,8 @@ pub(super) struct LodgingSession {
     /// Such a returned owner we already knocked on to follow them to their room.
     followed: Option<PlayerId>,
     pub edit: Option<super::lodging_edit::Edit>,
+    /// Another strip stands on its layer and has the keys (`game/lamp_strip.rs`).
+    pub lent: bool,
     pub window: Option<Window>,
     pub layer: Gd<CanvasLayer>,
     /// Up prompt for the room's pieces (the HUD shows it).
@@ -259,6 +261,7 @@ impl LodgingSession {
             owner_name: None,
             followed: None,
             edit: None,
+            lent: false,
             window: None,
             layer,
             prompt: None,
@@ -272,7 +275,7 @@ impl LodgingSession {
 
     /// Edit mode or a lodging window takes the input (no walking, no Up).
     pub fn captures_input(&self) -> bool {
-        self.edit.is_some() || self.window.is_some()
+        self.edit.is_some() || self.window.is_some() || self.lent
     }
 
     /// Where the camera looks while editing (the cursor).

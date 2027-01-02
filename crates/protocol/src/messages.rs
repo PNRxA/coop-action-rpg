@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::appearance::Appearance;
 use crate::items::Rarity;
+use crate::lamps::{Lamp, LampAct, LampLine, LampNo};
 use crate::market::{ChestLine, MarketNews, MarketView};
 use crate::secure::HostProof;
 use crate::store::{
@@ -634,6 +635,14 @@ pub enum GameEvent {
         way: u8,
         players: u8,
     },
+    // ---- Lamps of one's own (protocol v33, docs/OWN_LAMPS.md). Append new variants below; never reorder. ----
+    /// For the zone alone: the sender does something about the dead lamp post `post` (`what`: client-side id: pour, strike,
+    /// cut, sit, rouse, clear, name; `arg` its parameter). How it stands is the prop `lamp/<post>`.
+    LampWork {
+        post: u8,
+        what: u8,
+        arg: u8,
+    },
 }
 
 /// One blow on a foe: what only the attacker's game knows. Answered by `HitResolved`.
@@ -1087,6 +1096,8 @@ pub struct ZoneWelcome {
     // ---- Protocol v33 ----
     /// The lamp cart on its road.
     pub haul: Option<Box<HaulSnap>>,
+    /// The lamps players built here.
+    pub lamps: Vec<Lamp>,
 }
 
 /// Server's answer to a successful `Hello`.
@@ -1239,6 +1250,12 @@ pub enum ClientMsg {
     /// The sender used the developer tools in a way that only touches their own character. (Commands
     /// for the zone are `GameEvent::Dev`; the server sees those itself.)
     DevUsed,
+    // ---- Protocol v33: lamps of one's own (`lamps.rs`, docs/OWN_LAMPS.md) ----
+    /// At a post of the sender's zone. Answered with `ServerMsg::LampNow` to everybody there, or
+    /// `ServerMsg::LampNo` to the sender.
+    Lamp { post: u8, act: LampAct },
+    /// Which lamps in this world are the sender's? Answered with `ServerMsg::MyLamps`.
+    MyLamps,
 }
 
 /// Server → client. `Welcome`, `Rejected`, `Prove` and `TheWorld` keep their number for good, with
@@ -1360,6 +1377,22 @@ pub enum ServerMsg {
     DevUsed {
         id: PlayerId,
         name: String,
+    },
+    // ---- Protocol v33: lamps of one's own (`lamps.rs`, docs/OWN_LAMPS.md) ----
+    /// What stands at a post of your zone now (`None`: nothing burns there any more). `by`: who saw to it.
+    LampNow {
+        post: u8,
+        lamp: Option<Lamp>,
+        by: PlayerId,
+    },
+    /// What you asked for at a post can't be.
+    LampNo {
+        post: u8,
+        why: LampNo,
+    },
+    /// Your lamps in this world.
+    MyLamps {
+        lamps: Vec<LampLine>,
     },
 }
 

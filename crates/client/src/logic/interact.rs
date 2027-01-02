@@ -42,6 +42,8 @@ pub enum Source {
     Giant,
     /// Something of the Dead Mile: the cart, a can, a winch, a dead lamp.
     Haul,
+    /// A dead lamp post and what belongs to it, or a lamp somebody built there.
+    Lamp,
     /// The afterlight before a boss's hall.
     Afterlight,
     /// Something in a lodging (a seat, the trophy board, the mirror, a rack...).

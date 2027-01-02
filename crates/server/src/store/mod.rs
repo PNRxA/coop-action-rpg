@@ -155,7 +155,9 @@ impl ZoneRecord {
 pub fn unseal(zone: &str, props: &mut BTreeMap<String, u8>) {
     coop_sim::zone_sim::daylight::without_lamps(props);
     if !is_run_zone(zone) {
-        for state in props.values_mut().filter(|s| **s == 2) {
+        // (A half-mended lamp post stays as it is.)
+        let gates = |p: &(&String, &mut u8)| coop_sim::lamps::post_of_prop(p.0).is_none();
+        for (_, state) in props.iter_mut().filter(gates).filter(|p| *p.1 == 2) {
             *state = 1;
         }
     }

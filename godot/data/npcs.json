@@ -147,6 +147,12 @@
     },
     {
      "when": {
+      "ready": "nobodys_round"
+     },
+     "start": "wick_round_done"
+    },
+    {
+     "when": {
       "ready": "practice_makes"
      },
      "start": "wick_practice_done"

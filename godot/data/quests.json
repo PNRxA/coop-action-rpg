@@ -1092,6 +1092,46 @@
     ]
    }
   },
+  "nobodys_round": {
+   "name": "Nobody's Round",
+   "kind": "side",
+   "giver": "wick",
+   "available": {
+    "done": "the_dimming"
+   },
+   "summary": "Wick's ledger has a loose page: lamps that were never on his round. 'They don't want a lamplighter. They want somebody.'",
+   "steps": [
+    {
+     "text": "See to the lamp that leans",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Go west to Mossgate Walk",
+       "zone": "mossgate_walk"
+      },
+      {
+       "type": "action",
+       "text": "Put the dead lamp right, up on the planks at the far end, and build your own ({move_up})",
+       "action": "light_lamp"
+      },
+      {
+       "type": "talk",
+       "text": "Tell Wick",
+       "npc": "wick"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 60,
+    "xp": [
+     {
+      "skill": "wayfaring",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
   "signal_fires": {
    "name": "Signal Fires",
    "kind": "side",

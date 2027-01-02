@@ -657,6 +657,28 @@ pub struct OnlinePrefs {
     /// Hosted worlds whose chest or market has said with whom the things in it are (their codes,
     /// which nobody can join by).
     pub goods_told: Vec<String>,
+    /// Words that others wrote on their lamps are not shown (docs/OWN_LAMPS.md)...
+    pub hide_lamp_words: bool,
+    /// ...or not those of these players, nor their names there (`PublicId` in hex).
+    pub hidden_keepers: Vec<String>,
+}
+
+/// Most players kept in [`OnlinePrefs::hidden_keepers`]; the oldest goes.
+const HIDDEN_MAX: usize = 256;
+
+impl OnlinePrefs {
+    pub fn hides_keeper(&self, who: &str) -> bool {
+        self.hidden_keepers.iter().any(|h| h == who)
+    }
+
+    pub fn hide_keeper(&mut self, who: &str, on: bool) {
+        self.hidden_keepers.retain(|h| h != who);
+        if on {
+            self.hidden_keepers.push(who.to_owned());
+            let old = self.hidden_keepers.len().saturating_sub(HIDDEN_MAX);
+            self.hidden_keepers.drain(..old);
+        }
+    }
 }
 
 impl Default for OnlinePrefs {
@@ -669,6 +691,8 @@ impl Default for OnlinePrefs {
             hide_code: false,
             servers: Vec::new(),
             goods_told: Vec::new(),
+            hide_lamp_words: false,
+            hidden_keepers: Vec::new(),
         }
     }
 }

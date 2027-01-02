@@ -64,6 +64,7 @@ pub mod interp;
 pub mod inventory;
 pub mod items;
 pub mod kit;
+pub mod lamps;
 pub mod ledger;
 pub mod lend;
 pub mod lodging;

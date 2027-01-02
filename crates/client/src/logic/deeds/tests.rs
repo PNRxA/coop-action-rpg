@@ -99,6 +99,7 @@ const PINNED: &[(u16, &str)] = &[
     (174, "own_tune"),
     (175, "windows"),
     (176, "loose_shutters"),
+    (177, "somebodys_round"),
     (190, "own_goal"),
     (191, "good_light"),
     (192, "nowhere_to_be"),

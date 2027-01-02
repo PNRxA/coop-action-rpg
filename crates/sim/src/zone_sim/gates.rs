@@ -63,17 +63,20 @@ impl ZoneSim {
         self.gates.sealed
     }
 
-    /// Whether only the zone itself says how prop `id` stands (a boss's gate, a trial's, a wakelamp). What a player says
+    /// Whether only the zone itself says how prop `id` stands (a boss's gate, a trial's, a wakelamp, a dead lamp post). What a player says
     /// of one is nothing to pass on.
     pub fn owns_prop(&self, id: &str) -> bool {
         let own = |t: &GateTrigger| matches!(t, GateTrigger::Boss | GateTrigger::Trial(_));
-        self.gates.all.iter().any(|g| g.id == id && own(&g.trigger)) || is_lamp(id)
+        self.gates.all.iter().any(|g| g.id == id && own(&g.trigger))
+            || is_lamp(id)
+            || self.is_post(id)
     }
 
     /// The props [`Self::owns_prop`] is true for.
-    pub fn own_props(&self) -> impl Iterator<Item = &str> {
+    pub fn own_props(&self) -> Vec<String> {
         let ids = self.gates.all.iter().map(|g| g.id.as_str());
-        ids.filter(|id| self.owns_prop(id)).chain(self.lamp_ids())
+        let ids = ids.filter(|id| self.owns_prop(id)).chain(self.lamp_ids());
+        ids.map(str::to_owned).chain(self.post_ids()).collect()
     }
 
     /// Opens or shuts gate `i`. True if that changed anything.

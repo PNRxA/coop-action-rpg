@@ -120,6 +120,8 @@ pub struct Core {
     /// only in a file from before there were keys: `Store::load` sees to it.)
     #[serde(with = "host_key")]
     pub key: Option<HostKey>,
+    /// The lamps players built (docs/OWN_LAMPS.md).
+    pub lamps: coop_sim::lamps::book::Book,
     /// Players the world forgot who still have something here.
     pub left: BTreeMap<PublicId, Left>,
     #[serde(skip)]

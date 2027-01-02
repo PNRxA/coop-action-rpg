@@ -10,6 +10,7 @@ pub mod appearance;
 pub mod codec;
 pub mod duel;
 pub mod items;
+pub mod lamps;
 pub mod market;
 pub mod messages;
 pub mod secure;
@@ -21,6 +22,10 @@ pub use appearance::{
 pub use codec::{CodecError, decode, encode, hello_version};
 pub use duel::{DUEL_MAX_ROUNDS, DuelMsg, DuelRing, DuelRules, DuelSnap};
 pub use items::{EquipSlot, ItemId, ItemInstance, Rarity, Stats};
+pub use lamps::{
+    LAMP_MAX_ASKED, LAMP_MAX_KEEPERS, LAMP_MAX_WORDS, Lamp, LampAct, LampDesign, LampKeeper,
+    LampLine, LampNo,
+};
 pub use messages::{
     AnimState, ClientMsg, DuskRefusal, EnemyAi, EntityId, EntityState, EventSnap, GameEvent,
     GearInfo, GiantHand, GiantLantern, GiantSnap, HaulLoad, HaulSnap, Hit, HitStatus,
@@ -95,6 +100,8 @@ pub use store::{
 /// v33: act 7 content (docs/EAVES.md): a server simulates the levels compiled into it, so one of
 /// before knows neither the Eaves' zones and foes nor the Great Balance's second gate, and an older game none of their items.
 /// Also in v33, the Dead Mile (docs/LAMP_CART.md): `GameEvent::{HaulState, HaulAct, HaulNotice}` (the last one world-wide), `ZoneWelcome::haul`.
+/// Also in v33, lamps of one's own (docs/OWN_LAMPS.md, `lamps.rs`): `GameEvent::LampWork` (for the zone alone), `ZoneWelcome::lamps`,
+/// `ClientMsg::{Lamp, MyLamps}`, `ServerMsg::{LampNow, LampNo, MyLamps}`.
 pub const PROTOCOL_VERSION: u16 = 33;
 
 /// Default TCP port the relay server listens on.

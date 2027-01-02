@@ -1365,3 +1365,95 @@ async fn a_hello_of_another_shape_still_gets_an_answer() {
     );
     s.stop().await;
 }
+
+/// Lamps of one's own (docs/OWN_LAMPS.md): everybody in the zone sees one lit, whoever comes later finds it, and a restart leaves it.
+#[tokio::test]
+async fn lamps_burn_through_a_restart_and_whoever_comes_finds_them() {
+    fn ask(post: u8, act: LampAct) -> ClientMsg {
+        ClientMsg::Lamp { post, act }
+    }
+    fn now(m: ServerMsg) -> Option<Option<Lamp>> {
+        match m {
+            ServerMsg::LampNow { lamp, .. } => Some(lamp),
+            _ => None,
+        }
+    }
+    fn no(m: ServerMsg) -> Option<LampNo> {
+        match m {
+            ServerMsg::LampNo { why, .. } => Some(why),
+            _ => None,
+        }
+    }
+    const ZONE: &str = "mossgate_walk";
+    let post = coop_sim::lamps::posts_in(ZONE)[0].id;
+    let dir = Dir::new("lamps");
+    let s = Server::start(Some(&dir.0)).await;
+    let (mut ann, mut ben) = (Client::join(&s, 1).await, Client::join(&s, 2).await);
+    assert!(ann.enter(ZONE).await.lamps.is_empty());
+    ben.enter(ZONE).await;
+    let bens = ben.welcome.who;
+    let design = LampDesign {
+        foot: 1,
+        head: 2,
+        glass: 200,
+        words: "Nearly\u{202e} there.\n".into(),
+    };
+    let with = vec![bens, PublicId(77)];
+    let light = LampAct::Light {
+        design: design.clone(),
+        hung: 1,
+        with,
+    };
+    ann.send(ask(post, light.clone())).await;
+    for c in [&mut ann, &mut ben] {
+        let l = c.until(now).await.unwrap();
+        assert_eq!(
+            (l.design.words.as_str(), l.design.glass),
+            ("Nearly there.", 0)
+        );
+        // (Nobody is asked who isn't there.)
+        assert_eq!((l.asked, l.keepers.len()), (vec![bens], 1));
+    }
+    // Nobody builds over it, changes it or takes it down; who was asked shares it.
+    ben.send(ask(post, light)).await;
+    assert_eq!(ben.until(no).await, LampNo::Taken);
+    ben.send(ask(post, LampAct::TakeDown)).await;
+    assert_eq!(ben.until(no).await, LampNo::NotYours);
+    ben.send(ask(post, LampAct::Hang(2))).await;
+    assert_eq!(ann.until(now).await.unwrap().keepers.len(), 2);
+    ann.settled().await;
+    s.stop().await;
+
+    let s = Server::start(Some(&dir.0)).await;
+    let mut cat = Client::join(&s, 3).await;
+    let found = cat.enter(ZONE).await.lamps;
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].keepers.len(), 2);
+    cat.send(ask(post, LampAct::Warm)).await;
+    assert_eq!(cat.until(now).await.unwrap().warmed, 1);
+    cat.send(ask(post, LampAct::Warm)).await;
+    assert_eq!(cat.until(no).await, LampNo::Again);
+    let mut ann = Client::join(&s, 1).await;
+    ann.send(ClientMsg::MyLamps).await;
+    let mine = ann
+        .until(|m| match m {
+            ServerMsg::MyLamps { lamps } => Some(lamps),
+            _ => None,
+        })
+        .await;
+    assert_eq!(mine.len(), 1);
+    assert_eq!((mine[0].zone.as_str(), mine[0].warmed), (ZONE, 1));
+    ann.enter(ZONE).await;
+    ann.send(ask(post, LampAct::TakeDown)).await;
+    assert_eq!(ann.until(now).await, None);
+    assert!(cat.enter(ZONE).await.lamps.is_empty());
+    s.stop().await;
+
+    // A server that keeps nothing keeps no lamps.
+    let s = Server::start(None).await;
+    let mut ann = Client::join(&s, 1).await;
+    ann.enter(ZONE).await;
+    ann.send(ask(post, LampAct::Warm)).await;
+    assert_eq!(ann.until(no).await, LampNo::Nobody);
+    s.stop().await;
+}

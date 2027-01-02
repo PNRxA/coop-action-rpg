@@ -292,6 +292,9 @@ FURNISHINGS = [
      "Her spare. Hob kept it nineteen years in case the first one failed. It was never that one."),
     ("patience_bell", "Patience's Bell", "Curios", 3, 4, "wall", 1, "bell", None, "haul:bell", 0,
      "Pull the cord and it says: on we go. It doesn't say where."),
+    # Lamps of one's own (docs/OWN_LAMPS.md).
+    ("lamp_at_home", "A Lamp at Home", "Lights", 3, 6, "floor", 2, None, (255, 206, 120, 2), "deed:somebodys_round/3", 0,
+     "Ten are out there, for whoever comes by. This one is for you."),
 ]
 
 WALL_STYLES = ["Lamplit Plaster", "Oak Panelling", "Blue Stripe Paper", "Old Stone", "Moss Damask", "Plum Velvet"]

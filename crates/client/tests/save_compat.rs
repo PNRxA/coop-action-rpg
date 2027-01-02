@@ -786,3 +786,25 @@ fn old_accounts_open_a_filled_bestiary() {
         assert!(back.compendium.foes_met.is_empty());
     }
 }
+
+/// Lamps of one's own (`Character::lamps`): an old character loads without them and is written as before; the version stays. An older game reads
+/// past them and drops them: posts have to be mended again then, nothing else is lost.
+#[test]
+fn lamps_of_ones_own_leave_a_save_as_it_was() {
+    use coop_client::logic::lamps::{Mine, key};
+    for c in COMMITS {
+        let mut ch = Character::from_json(&read(c, "character.json")).unwrap();
+        let out = ch.to_json();
+        assert!(ch.lamps.is_empty() && !out.contains("\"lamps\""), "{c}");
+        let k = key("mossgate_walk", 1);
+        ch.lamps.mended.insert(k.clone());
+        ch.lamps.mine.insert(k, Mine::default());
+        let back = Character::from_json(&ch.to_json()).unwrap();
+        assert_eq!(back.lamps, ch.lamps, "{c}");
+        let mut v = json(&ch.to_json());
+        assert_eq!(v["version"], json(&out)["version"], "{c}");
+        v["character"].as_object_mut().unwrap().remove("lamps");
+        let old = Character::from_json(&v.to_string()).unwrap();
+        assert_eq!(json(&old.to_json()), json(&out), "{c}");
+    }
+}

@@ -32,6 +32,7 @@ pub mod hollow;
 pub mod hud;
 pub mod input_script;
 pub mod kit_fx;
+pub mod lamp_view;
 pub mod lighting;
 pub mod long_list;
 pub mod loot_visuals;

@@ -339,6 +339,17 @@
     }
    ]
   },
+  "wick_round_done": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "I saw it from the door. It's not how I'd have built it. I've been lighting lamps for forty years and it never once crossed my mind to hang something on one."
+    },
+    {
+     "say": "There's the rest of the page, all the way down. Every one went out for a reason of its own. No hurry. They've waited longer for less."
+    }
+   ]
+  },
   "wick_practice_done": {
    "npc": "wick",
    "lines": [
@@ -493,6 +504,20 @@
        "goto": "offer_one_that_got_away"
       },
       {
+       "say": "What's that loose page?",
+       "when": {
+        "all": [
+         {
+          "new": "nobodys_round"
+         },
+         {
+          "done": "the_dimming"
+         }
+        ]
+       },
+       "goto": "offer_nobodys_round"
+      },
+      {
        "say": "Where should I go?",
        "goto": "where"
       },
@@ -608,6 +633,26 @@
       },
       {
        "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Lamps that were never on my round. I've lit every one of them, once. Out again by supper. They don't want a lamplighter, spark. They want somebody.",
+     "id": "offer_nobodys_round"
+    },
+    {
+     "say": "One's in Mossgate Walk, west of here, up on the planks at the far end. It leans. Knock it straight and it's yours: foot, head, light, a few words if you've got some.",
+     "choices": [
+      {
+       "say": "I'll be somebody.",
+       "do": [
+        {
+         "start": "nobodys_round"
+        }
+       ]
+      },
+      {
+       "say": "Not now."
       }
      ]
     }

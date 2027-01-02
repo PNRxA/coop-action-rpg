@@ -349,6 +349,8 @@ pub enum Action {
     PlaceFurnishing,
     /// Had a share of what a treasure chart leads to.
     DigUp,
+    /// Built a lamp of one's own on a post (docs/OWN_LAMPS.md).
+    LightLamp,
 }
 
 /// One objective's kind and parameters (`"type": "kill"` ...).

@@ -19,6 +19,7 @@ mod haul;
 mod hits;
 mod kept;
 mod people;
+mod posts;
 mod rest;
 #[cfg(test)]
 mod scene;
@@ -42,6 +43,7 @@ use super::digs::Said;
 use super::dusk::{DARKEST, reaches};
 use super::enemy_ai::{Rules, rare};
 use super::haul::HaulId;
+use super::lamps::work::Act;
 use super::level::Level;
 use super::math::{Rect, V2};
 use super::sounding::{RoomId, Scaling};
@@ -247,6 +249,7 @@ pub struct ZoneSim {
     event: event::Events,
     giant: Option<giant::Giant>,
     haul: Option<haul::Haul>,
+    posts: posts::Posts,
 }
 
 impl ZoneSim {
@@ -296,6 +299,7 @@ impl ZoneSim {
             event: Default::default(),
             giant: None,
             haul: None,
+            posts: Default::default(),
             zone,
         };
         z.terrain.tick(0.0, s.clock.cycle);
@@ -306,11 +310,13 @@ impl ZoneSim {
             From::Fresh => {}
             From::Memory { kept, empty_secs } => {
                 z.gates_from(&kept.props, false);
+                z.posts_from(&kept.props);
                 z.afterlight_out();
                 z.remember(kept, empty_secs);
             }
             From::Going { kept, scale, .. } => {
                 z.gates_from(&kept.props, true);
+                z.posts_from(&kept.props);
                 z.lamps_from(&kept.props, true);
                 z.resume(kept, scale);
             }
@@ -387,6 +393,11 @@ impl ZoneSim {
             GameEvent::TrialAct { .. } => self.trial_hears(from, ev),
             GameEvent::GiantAct { .. } => self.giant_hears(from, ev),
             GameEvent::HaulAct { .. } => self.haul_hears(from, ev),
+            GameEvent::LampWork { post, what, arg } => {
+                if let Some(act) = Act::read(*what, *arg) {
+                    self.post_worked(from, *post, act);
+                }
+            }
             GameEvent::WorldEventPoints { slot, amount } => {
                 self.event_hears(from, *slot, *amount);
             }
@@ -435,6 +446,7 @@ impl ZoneSim {
         self.spots_tick();
         self.dusk_tick(dt);
         self.dig_tick(dt);
+        self.posts_tick(dt);
         self.hits_tick(dt);
         self.event_tick(dt);
     }
