@@ -6314,7 +6314,7 @@ PY
   L="$D/after6.log"
   gd --quit-after 900 -- --solo --zone=great_balance --stay --profile=smoke-qe6 --quest-done="$done6" >"$L" 2>&1
   gd --quit-after 900 -- --solo --zone=hub --stay --profile=smoke-qe6 >"$L" 2>&1
-  grep -q "\[quest\] started dust_on_the_lamps" "$L" || { grep "\[quest" "$L" | tail; fail "act seven did not start for a save from act six"; }
+  grep -q "\[quest\] chain continues: dust_on_the_lamps" "$L" || { grep "\[quest" "$L" | tail; fail "act seven did not start for a save from act six"; }
   ! grep -q "\[light\] morning" "$L" || fail "a morning before the shutter was opened"
   gd --quit-after 900 -- --solo --zone=hub --stay --profile=smoke-qe7 --quest-flags=whisk_home,shutter_two >"$D/morning.log" 2>&1
   no_errors "$D/morning.log" || fail "errors with the morning"

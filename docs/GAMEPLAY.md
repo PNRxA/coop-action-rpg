@@ -695,6 +695,23 @@ the star-bolts of its glintwings and its weights. The pilot crosses to the light
 lands some six slashes on the open eye; a slash there does 300 % because each takes a jump (at 160 %
 staying on the floor was worth more), and no blow counts towards a stagger while the eye is open.
 
+#### The Caretaker
+
+Same commands (`BOSSES=caretaker`), the typical character of level 50 in the gear of act 7, runs of up to 15 minutes; parties in real
+time over a relay, 10 minutes each, one run.
+
+| Numbers | 1 player | 3 | 8 |
+|---|---|---|---|
+| HP 4700 | 0 wins in 2 runs of 10 minutes (phase 3 in some 6 minutes) | | |
+| HP 3300 | 3 of 3, in 1, 1 and 2 tries, 4:56, 5:31 and 6:15 | | |
+| HP 3000 | 3 of 3, in 1, 1 and 2 tries, 4:46-4:50 | 2:43 | |
+| HP 3000, each more player 14 hits to a stagger instead of 4 | as before | 3:06 | 2:11 |
+| HP 3000, 26 hits | as before | 3:12 | 2:39 |
+| **HP 3200, 26 hits** | not run again | | |
+
+No party lost anybody. The more there are the shorter it gets, as with every boss: each more player adds six tenths of its health
+(`hp_per_player`) and the whole of their blows.
+
 #### Named gear, measured
 
 `GEAR=best` is all a forge can make of the level's best tier: every piece Epic and +10. The bosses don't change; the bot wears
