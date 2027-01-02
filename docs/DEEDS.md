@@ -222,7 +222,7 @@ What is credited from an old save is never sent.
 | 153 | **Who Needs Daylight** `daylight` | Set foot in a world made darker after the story: Dusk, Nightfall or Moonless. A darker one counts for those before it. | 1: 40 coins; 2: 80 coins; 3: Moonless Blue (dye) | from the save, also what was before |
 | 154 | **Nothing to See By** `nothing_to_see_by` | Defeat one of the great bosses in a Moonless world. | 1: Moonless Blindfold (face), Needs No Lamp (title), friends hear | in play, from version 0.3 |
 
-### Belongings (7)
+### Belongings (8)
 
 | No. | Deed | What to do | Steps and what they bring | Counted |
 | --- | --- | --- | --- | --- |
@@ -233,6 +233,7 @@ What is credited from an old save is never sent.
 | 174 | **Something of My Own** `own_tune` | Record a tune of your own in the tune book. | 1: 40 coins | from the save, also what was before |
 | 175 | **A Light in Every Window** `windows` | Finish other deeds, to the last step. | 10: Strung Lanterns (badge); 25: Five Lantern Pegs (furnishing); 50: Lantern-Strung Cloak (back), the Storied (title), friends hear | from the save, also what was before |
 | 176 | **Loose Shutters** `loose_shutters` | Open five of the shuttered lanterns on this page. They say how, in their way. | 5: Shuttered (title style) | from the save, also what was before |
+| 177 | **Somebody's Round** `somebodys_round` | Put dead lamps right, off the way in every zone with foes, and build your own there. | 1: 40 coins; 3: Somebody (title); 10: A Lamp at Home (furnishing); 25: 300 coins; 50: Keeper of Lamps (title), friends hear | from the save, also what was before |
 
 ### Shuttered (10)
 

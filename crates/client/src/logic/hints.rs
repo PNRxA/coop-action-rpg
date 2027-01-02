@@ -132,7 +132,7 @@ pub const HINTS: &[Hint] = &[
         "dead_lamp",
         "World",
         "A dead lamp",
-        "Off the way stand lamps that went out. Each has its own reason: press {move_up} at it. Put it right, and the lamp that burns there from then on is yours to build.",
+        "It went out for a reason of its own: press {move_up} at it. Put it right, and you build the lamp that burns here from then on.",
         true,
     ),
     h(
@@ -521,6 +521,7 @@ pub fn of_a_place(id: &str) -> bool {
             | "giant_light"
             | "giant_winch"
             | "lodging"
+            | "dead_lamp"
             | "decorating"
     )
 }

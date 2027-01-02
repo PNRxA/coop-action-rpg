@@ -343,7 +343,7 @@
    "npc": "wick",
    "lines": [
     {
-     "say": "I saw it from the door. It's not how I'd have built it. I've been lighting lamps for forty years and it never once crossed my mind to hang something on one."
+     "say": "I saw it from the door. Forty years I've been lighting lamps, and it never once crossed my mind to hang something on one."
     },
     {
      "say": "There's the rest of the page, all the way down. Every one went out for a reason of its own. No hurry. They've waited longer for less."
@@ -641,7 +641,7 @@
      "id": "offer_nobodys_round"
     },
     {
-     "say": "One's in Mossgate Walk, west of here, up on the planks at the far end. It leans. Knock it straight and it's yours: foot, head, light, a few words if you've got some.",
+     "say": "One's in Mossgate Walk, west of here, up on the planks at the far end. It leans. Knock it straight and it's yours to build, foot, head and light.",
      "choices": [
       {
        "say": "I'll be somebody.",

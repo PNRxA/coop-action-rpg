@@ -300,6 +300,10 @@ fn finished() -> (Account, Character, WorldProgress, WorldDef) {
     for f in measure::FISH {
         c.prof.gathered.insert(f, 1);
     }
+    for (zone, posts) in coop_sim::lamps::posts() {
+        let keys = posts.iter().map(|p| crate::logic::lamps::key(zone, p.id));
+        c.lamps.mended.extend(keys);
+    }
     let set = crate::logic::named::SetId::NightDoor;
     for p in set.pieces() {
         let slot = p.def.equip_slot().unwrap();

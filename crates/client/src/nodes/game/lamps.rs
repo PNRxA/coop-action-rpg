@@ -1150,7 +1150,7 @@ impl Game {
             (Some(_), Reason::Dry) => "Up: take the can of oil",
             (Some(_), Reason::Choked) => "Up: cut the knot",
             (Some(_), _) => "Up: look at it",
-            (None, _) if s.lamps.lamps.contains_key(&p.id) => "Up: the lamp",
+            (None, _) if s.lamps.lamps.contains_key(&p.id) => "Up: see to the lamp",
             (None, _) if state >= MENDED || known => "Up: light your lamp here",
             (None, Reason::Dry) if s.lamps.can.is_some_and(|c| c.0 == p.id) => "Up: pour it in",
             (None, why) => prompt(why, state),

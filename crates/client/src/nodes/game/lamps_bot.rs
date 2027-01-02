@@ -9,7 +9,7 @@
 //! | `--lamp-share` | Hangs something on a lamp one was asked to share |
 //! | `--lamp-wait=N` | Begins only when N players are here |
 //! | `--lamp-quit` | Quits when there is nothing left to do |
-//! | `--lamp-parade[=N]` | So many made-up lamps in a row where one comes in (pictures, measuring) |
+//! | `--lamp-parade[=N]` | So many made-up lamps in a row where one comes in; `0`: one on every post of the zone (pictures, measuring) |
 
 use std::collections::BTreeMap;
 
@@ -83,7 +83,8 @@ impl LampBot {
             Some((x, ground))
         };
         let row = (0..40).flat_map(|i| [cell.0 + 5 * i + 2, cell.0 - 5 * i - 3]);
-        let posts: Vec<Post> = (row.filter_map(stands).take(n).enumerate())
+        // (None: on the posts there are.)
+        let made: Vec<Post> = (row.filter_map(stands).take(n).enumerate())
             .map(|(i, cell)| Post {
                 id: i as u8 + 1,
                 cell,
@@ -91,6 +92,11 @@ impl LampBot {
                 places: Vec::new(),
             })
             .collect();
+        let posts = if n == 0 {
+            posts_in(&z.id).to_vec()
+        } else {
+            made
+        };
         let lamps = posts.iter().map(|p| {
             // (Foot, head, light, and what four keepers hung on it: all kinds of them, the first five for a picture.)
             const SHOWN: [(u8, u8, u8, [u8; 4], usize); 5] = [
