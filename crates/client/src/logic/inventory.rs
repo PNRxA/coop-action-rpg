@@ -413,13 +413,15 @@ impl Show {
     }
 }
 
-/// How a page lists items; remembered for each (`prefs::Lists`).
+/// How a page lists items. The order is remembered for each (`prefs::Lists`); what it shows only until
+/// the game is closed: next time it would hide what one finds then.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct View {
     pub sort: SortBy,
     /// The other way round.
     pub back: bool,
+    #[serde(skip_deserializing)]
     pub show: Show,
 }
 
@@ -435,7 +437,7 @@ pub fn dropped(name: &str, friends: bool) -> String {
 }
 
 impl View {
-    /// What to say when a list opens with a filter kept from last time: `shown` of `all` are seen.
+    /// What to say when a list opens with a filter still on: `shown` of `all` are seen.
     pub fn hides(&self, shown: usize, all: usize) -> Option<String> {
         let n = all.checked_sub(shown).filter(|n| *n > 0)?;
         Some(format!(
@@ -529,7 +531,7 @@ mod tests {
         assert!(dropped("Riveted Helm", false).contains("gone once you leave"));
     }
 
-    /// A filter kept from yesterday hid the helmet found today.
+    /// A filter still on hid the helmet found since.
     #[test]
     fn a_kept_filter_says_what_it_hides() {
         let view = View {

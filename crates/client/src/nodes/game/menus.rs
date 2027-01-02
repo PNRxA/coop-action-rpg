@@ -310,7 +310,7 @@ pub(super) fn show_button(view: View, shown: usize, all: usize) -> Gd<Button> {
     let mut b = button(&format!("Show: {}", view.show.name()));
     b.add_theme_font_size_override("font_size", theme::FONT_SMALL);
     b.set_h_size_flags(SizeFlags::EXPAND_FILL);
-    // (Lit like the order that is on: the choice is kept, and hides what was found since.)
+    // (Lit like the order that is on: the choice stays until the game is closed, and hides what was found since.)
     theme::set_tab(&mut b, view.show != Show::All);
     speech::value(&mut b, &format!("shows {shown} of {all}"));
     b

@@ -131,8 +131,8 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
 - **No limits**: bag and stash grow as needed (`logic/inventory.rs`: whole rows of 8, with at least 8 free
   slots behind the last thing, never fewer than 32) and shrink again. Bag, stash and friends' chest are
   shown by kind, rarity, level, value, name or newest first (the button of the order in use turns it
-  round), and all of it or one kind of thing. Sorting merges stacks. Each page keeps its choice
-  (`settings.json`, `lists`). "Newest" goes by `got`, a number each thing gets when it comes into the bag
+  round), and all of it or one kind of thing. Sorting merges stacks. Each page keeps its order
+  (`settings.json`, `lists`); what it shows starts on "All" each time the game does. "Newest" goes by `got`, a number each thing gets when it comes into the bag
   or the stash; what older versions saved has none and counts as old.
 - **Market** and **friends' chest**: the players of a world sell to each other and share a chest, also
   while they are away; the server keeps both ([MARKET.md](MARKET.md)).
