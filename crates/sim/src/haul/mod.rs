@@ -174,15 +174,23 @@ pub fn fall_costs(n: usize) -> f32 {
     by(n, [15.0, 12.0, 8.0, 5.0])
 }
 
-/// How many winches of the cage have to be turned for it to go up at all.
+/// How many winches of the cage have to be turned for it to go up at its pace.
 pub fn hoist_hands(n: usize) -> usize {
     if n <= 3 { 1 } else { 2 }
 }
 
+/// Whoever has done nothing on the road for so long is no hand (s).
+pub const AWAY: f32 = 20.0;
+/// How fast one person gets the cage up where it wants two (px/s).
+pub const ONE_PULLS: f32 = 4.0;
+
 /// How fast the cage goes up with so many at its winches (px/s).
 pub fn hoists(n: usize, hands: usize) -> f32 {
-    if hands < hoist_hands(n) {
+    if hands == 0 {
         return 0.0;
+    }
+    if hands < hoist_hands(n) {
+        return ONE_PULLS;
     }
     let all: f32 = [8.0, 3.0, 2.0, 1.0].iter().take(hands).sum();
     all * by(n, [0.9, 0.9, 0.7, 0.6])

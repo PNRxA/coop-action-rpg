@@ -11,9 +11,7 @@
 use coop_protocol::{ClientMsg, GameEvent, HaulSnap, PlayerId};
 use coop_sim::haul::road::{SpanKind, What, WorkKind};
 use coop_sim::haul::run::{Act, LYING, Load, Outcome, PUSH_REACH, REACH, Stage};
-use coop_sim::haul::{
-    self as hl, DARK_TAKES, HaulId, Lamp, Road, WICK, WICK_FILLS, carried_by, is_road,
-};
+use coop_sim::haul::{self as hl, HaulId, Lamp, Road, WICK, WICK_FILLS, carried_by, is_road};
 use godot::prelude::*;
 
 use super::travel::{Arrival, MenuOpt};
@@ -91,6 +89,8 @@ pub(super) struct HaulSession {
     down_t: f32,
     /// What there is to do, as it was last read aloud (without its counts).
     told: String,
+    /// It was said where she is, out of the picture.
+    pointed: bool,
     /// When the low lamp is heard again.
     warns_at: f32,
     /// Hob's notes on the handle, and the one being read.
@@ -153,6 +153,7 @@ impl HaulSession {
             down_t: 0.0,
             warns_at: 0.0,
             told: String::new(),
+            pointed: false,
             notes: Notes::default(),
             note: None,
             present: 0.0,
@@ -237,6 +238,7 @@ impl Game {
         (h.present, h.noted_t) = (self.character.haul.comes(zone), NOTED_EVERY);
         h.notes = Notes::default();
         h.told.clear();
+        h.pointed = false;
         (h.was, h.last, h.down_t) = (Was::default(), None, 0.0);
         let Some(id) = HaulId::parse(zone) else {
             return;
@@ -608,6 +610,32 @@ impl Game {
         }
     }
 
+    /// Where she is when she is out of the picture, and how her lamp burns: for a mark at its edge.
+    pub(super) fn haul_marker(
+        s: &mut Session,
+        out: impl Fn(&Session, V2) -> bool,
+    ) -> Option<(String, Color, V2)> {
+        let h = &s.haul;
+        if h.stage() != Stage::Rolls || !h.is_heard() {
+            return None;
+        }
+        let at = h.cart()? - V2::new(0.0, 30.0);
+        if !out(s, at) {
+            return None;
+        }
+        let oil = s.haul.s.oil;
+        // (Said once on a journey.)
+        if !std::mem::replace(&mut s.haul.pointed, true) {
+            let where_to = crate::logic::haul::whereabouts(s.player.bind().feet(), at);
+            speech::say_as("marker", where_to, speech::Priority::Low);
+        }
+        let col = match Lamp::of(oil) {
+            Lamp::Out | Lamp::Low => theme::bad(),
+            _ => theme::COL_ACCENT,
+        };
+        Some((format!("Patience {oil:.0} %"), col, at))
+    }
+
     /// The cage goes up now, if somebody turns.
     pub(super) fn haul_hoists(&self, s: &Session) -> bool {
         let (Some(r), h) = (&s.haul.road, &s.haul) else {
@@ -838,11 +866,13 @@ impl Game {
         if h.bite_t >= 1.0 {
             h.bite_t = 0.0;
             let max = s.player.bind().max_hp;
-            let dmg = ((max as f32 * DARK_TAKES).round() as i32).max(1);
+            let ward = s.kit.relics.hazard_ward_pct.clamp(0, 80);
+            let dmg = crate::logic::haul::dark_bite(max, ward);
             godot_print!("[haul] the dark bites ({dmg})");
-            // (No armour keeps it out.)
+            // (No armour keeps it out, and a ward only as much as is taken off already.)
             let worn = self.character.combat();
-            let dmg = (dmg..dmg * 40).find(|d| worn.damage_taken(*d) >= dmg);
+            let through = |d: &i32| worn.damage_taken(d * (100 - ward) / 100) >= dmg;
+            let dmg = (dmg..dmg * 200).find(through);
             let dmg = dmg.unwrap_or_default();
             s.combat.hurt_cause = "the_dark";
             // (It is no fight: who is stuck in the dark may still ask for the way back to the cart.)
@@ -1060,7 +1090,6 @@ impl Game {
 
     /// Between two states: she rolls on, the clocks run.
     fn haul_runs(&mut self, s: &mut Session, r: &Road, dt: f32) {
-        let here = s.remotes.len() + 1;
         let h = &mut s.haul;
         if h.stage() != Stage::Rolls {
             return;
@@ -1079,7 +1108,7 @@ impl Game {
                     (r.works.get(usize::from(t.1))).is_some_and(|w| w.kind == WorkKind::Cage)
                 })
                 .count();
-            h.s.lift = (h.s.lift + hl::hoists(here, hands) * dt).min(r.rise);
+            h.s.lift = (h.s.lift + hl::hoists(h.s.hands.max(1).into(), hands) * dt).min(r.rise);
         }
     }
 
@@ -1302,6 +1331,7 @@ impl Game {
     /// What the cart wants next.
     fn haul_todo(s: &Session, r: &Road, stop: Option<&hl::road::Stop>, n: usize) -> String {
         let h = &s.haul.s;
+        let hands = usize::from(h.hands.max(1));
         if Lamp::of(h.oil) <= Lamp::Low {
             return "Bring oil: the casks have a small light".to_owned();
         }
@@ -1310,7 +1340,7 @@ impl Game {
         }
         if let Some(sp) = r.span(h.x, SpanKind::Draught) {
             let works = r.works_of(sp.piece).collect::<Vec<_>>();
-            let want = hl::wanted(n).min(works.len());
+            let want = hl::wanted(hands).min(works.len());
             let shut = works.iter().filter(|w| h.works[**w] > 0).count();
             if shut < want {
                 return format!("The wind drinks her oil: shutters to, {shut}/{want}");
@@ -1330,18 +1360,18 @@ impl Game {
             What::Pour => "Take the oil from the cask up there, and bring it to her".to_owned(),
             What::Gate if near => {
                 let all = r.works_of(st.piece).count();
-                let want = hl::wanted(n).min(2).min(all);
+                let want = hl::wanted(hands).min(2).min(all);
                 let home = done(&mut r.works_of(st.piece));
                 format!("The grille is too low for the lamp: winches {home}/{want}")
             }
             What::Planks if near => format!(
                 "A hole in the road: planks {}/{}",
                 h.count,
-                hl::planks_wanted(n)
+                hl::planks_wanted(hands)
             ),
             What::Lamps if near => {
                 let lit = r.lamps_of(st.piece).filter(|i| h.lamps & 1 << i != 0);
-                let want = hl::wanted(n).min(r.lamps_of(st.piece).count());
+                let want = hl::wanted(hands).min(r.lamps_of(st.piece).count());
                 format!("A door of dark: light the lamps, {}/{want}", lit.count())
             }
             What::Hall if h.x >= st.x - 4.0 => {
@@ -1351,8 +1381,13 @@ impl Game {
                 "A rest. Ring her bell when you are ready".to_owned()
             }
             What::Hoist if h.x >= st.x - 4.0 => {
-                let want = hl::hoist_hands(n);
-                format!("Turn the cage's winches ({want} wanted), and keep her lit")
+                let want = hl::hoist_hands(hands);
+                let on = h.turn.len();
+                if on > 0 && on < want {
+                    "One more at the other winch: with one the cage goes slowly".to_owned()
+                } else {
+                    format!("Turn the cage's winches ({want} wanted), and keep her lit")
+                }
             }
             What::Hoist if near && h.oil < 85.0 => "The Long Hoist: fill her lamp first".to_owned(),
             What::End if near => "Nearly there".to_owned(),

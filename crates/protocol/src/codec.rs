@@ -1041,6 +1041,7 @@ mod tests {
             hang: 2,
             falls: 3,
             party: 8,
+            hands: 7,
         }
     }
 

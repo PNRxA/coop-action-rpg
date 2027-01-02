@@ -14,7 +14,7 @@ with a lamp as tall as a door. ("That's her name. She hasn't any.") Tallow is no
 ## The rules
 
 - **The lamp** holds 100 of oil and eats it all the time. What is left is how far it shines (70 to 220 px) and how it looks: *bright* (60 and more), *good*, *low* (under 25), *out*.
-- **Your wick**: 9 seconds in the dark. It fills again in any light (the cart's, a lit waylamp's, a can's small glow, the two ends, the rest). Empty, the dark takes 4 % of Max HP a second.
+- **Your wick**: 9 seconds in the dark. It fills again in any light (the cart's, a lit waylamp's, a can's small glow, the two ends, the rest). Empty, the dark takes 4 % of Max HP a second; armour doesn't help, and a hazard ward takes off half of it at most.
 - **The cart** rolls while its lamp burns. Every foe that hangs on to it slows it and drinks.
 
 | Job | How | Notes |
@@ -56,13 +56,13 @@ Everything goes by who is there *now*; nothing is counted out once.
 | Foes at once; between two waves | 2; 30 s | 3; 27 s | 5; 25 s | 8; 24 s |
 | The hoist (px/s) with everybody at its winches | 7 | 10 | 10 | 8 |
 
-Foes have half of their usual health and hit at 0.8 of it (one has a cart to mind as well); since a party meets more of them, each grows only for a third of it (4 to 6 players count as two, 7 to 9 as three). From four players on the hoist wants two at its winches. Winches stay where they are when one person lets go, and slip back slowly among more. Whoever comes in stands at the cart. Whoever goes
+Foes have half of their usual health and hit at 0.8 of it (one has a cart to mind as well); since a party meets more of them, each grows only for a third of it (4 to 6 players count as two, 7 to 9 as three). From four players on the hoist wants two at its winches. Nobody's absence costs a journey: whoever has done nothing for 20 seconds (no step, no blow, no hand on anything) is no hand, and winches, planks, lamps and shutters don't count on them; and where the cage wants two, one gets it up as well, at 4 px/s (the tracker says that one more is missing). What one has turned doesn't slip back while nobody else has a hand in it. Winches stay where they are when one person lets go, and slip back slowly among more. Whoever comes in stands at the cart. Whoever goes
 drops what they carried where they stood. Somebody who falls costs the lamp some oil (alone 15, among eight 5) and gets up at the cart after six seconds, if no friend is quicker.
 
 ## Seen, heard, eased
 
 A foe that strikes comes forward out of the dark as it winds up, with its mark and the line of its attack; shots fly over the dark. Under 25 % the oil's bar turns to the colour of a warning and a low
-tone is heard, wherever one is, again every nine seconds. The quest tracker steps aside for the journey; what its line wants done is read aloud whenever it is something else. Whoever has only pushed for a while, with no foe about and the lamp not low, reads one of Hob's notes, tied to the
+tone is heard, wherever one is, again every nine seconds. When she is out of the picture, a mark at its edge like a friend's points to her and says how full her lamp is; where she is is read aloud once. The quest tracker steps aside for the journey; what its line wants done is read aloud whenever it is something else. Whoever has only pushed for a while, with no foe about and the lamp not low, reads one of Hob's notes, tied to the
 handle: at most six on a journey, none twice (`NOTES` in `logic/haul.rs`). Each player reads their own. Of the [assist options](GAMEPLAY.md#assist-options) *Time to react* lengthens your own wick, *Hazards*
 eases what the dark takes, and for somebody alone *Foes' wind-ups* makes her oil last as much longer, as with the foes only until a second player is there.
 
@@ -76,7 +76,7 @@ If everybody leaves, the road waits 90 seconds (a lost connection) and is given 
 ## What it pays
 
 - **The day's first journey**: 40 coins and 340 XP for each level, 3 lots of loot, 6 seals (the Trials'); with friends half of the XP goes to Kinship. Waylamps add 5 % each, up to 25 %.
-- **More on the same day**: a sixth of it, one lot, one seal. **Lost**: up to half of that day's due by the way made; the first journey stays open.
+- **More on the same day**: a sixth of it, one lot, one seal. **Lost**: up to half of that day's due by the way made, once a day; a later one that day a sixth by the way made. The first journey stays open.
 - Once per run, to whoever was there for a minute or a third of it, whatever they did. Whoever leaves or drops out and comes back has been there as long as before.
 - **Only to show**, one a day: *Patience's Lamp* (lodging), the title *Lamp-Carter* with it, the dye *Lamp Oil*, *Patience's Bell* (lodging: it rings). No power.
 
