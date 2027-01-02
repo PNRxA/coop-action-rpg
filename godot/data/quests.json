@@ -760,7 +760,7 @@
      "objectives": [
       {
        "type": "talk",
-       "text": "Mott is waiting by the west wall",
+       "text": "Mott is waiting behind Wick, by the hole",
        "npc": "mott"
       }
      ]
@@ -2412,7 +2412,7 @@
       },
       {
        "type": "kill",
-       "text": "...with an ally in the zone (optional)",
+       "text": "...with an ally in the zone",
        "kind": "cairnwarden",
        "count": 2,
        "with_ally": true,
@@ -3026,7 +3026,7 @@
       },
       {
        "type": "kill",
-       "text": "Drive off inkcuttles (optional)",
+       "text": "Drive off inkcuttles",
        "kind": "inkcuttle",
        "count": 2,
        "optional": true
@@ -3038,7 +3038,7 @@
      "objectives": [
       {
        "type": "action",
-       "text": "Rest at the last shrine (optional)",
+       "text": "Rest at the last shrine",
        "action": "rest",
        "optional": true
       },
@@ -3292,7 +3292,7 @@
       },
       {
        "type": "catch",
-       "text": "...and a drowned moonfin, if one bites (optional)",
+       "text": "...and a drowned moonfin, if one bites",
        "item": 1030,
        "optional": true
       },
@@ -3438,7 +3438,7 @@
       },
       {
        "type": "kill",
-       "text": "...with an ally in the zone (optional)",
+       "text": "...with an ally in the zone",
        "kind": "brinechoir",
        "count": 2,
        "with_ally": true,
@@ -3446,7 +3446,7 @@
       },
       {
        "type": "combo",
-       "text": "...and land Kindred Strikes together (optional)",
+       "text": "...and land Kindred Strikes together",
        "count": 3,
        "optional": true
       },
@@ -3710,7 +3710,7 @@
       },
       {
        "type": "kill",
-       "text": "Topple a lodehulk in the Long Plumb (optional)",
+       "text": "Topple a lodehulk in the Long Plumb",
        "kind": "lodehulk",
        "optional": true
       },
@@ -3839,7 +3839,7 @@
      "objectives": [
       {
        "type": "action",
-       "text": "Rest at the last shrine (optional)",
+       "text": "Rest at the last shrine",
        "action": "rest",
        "optional": true
       },
@@ -4069,7 +4069,7 @@
       },
       {
        "type": "catch",
-       "text": "...and land a glass loach to show Farthing (optional)",
+       "text": "...and land a glass loach to show Farthing",
        "item": 1041,
        "optional": true
       },
@@ -4203,14 +4203,14 @@
       },
       {
        "type": "kill",
-       "text": "...with an ally in the zone (optional)",
+       "text": "...with an ally in the zone",
        "kind": "splicer",
        "with_ally": true,
        "optional": true
       },
       {
        "type": "combo",
-       "text": "...and land Kindred Strikes together (optional)",
+       "text": "...and land Kindred Strikes together",
        "count": 3,
        "optional": true
       },
@@ -4327,7 +4327,7 @@
       },
       {
        "type": "music",
-       "text": "Play Wick's tune through, from the tune book {music_book} (optional)",
+       "text": "Play Wick's tune through, from the tune book {music_book}",
        "what": "tune",
        "tune": "wick_trims_the_flame",
        "optional": true
@@ -4370,7 +4370,7 @@
       },
       {
        "type": "music",
-       "text": "Play together with another player (optional)",
+       "text": "Play together with another player",
        "what": "together",
        "optional": true
       },

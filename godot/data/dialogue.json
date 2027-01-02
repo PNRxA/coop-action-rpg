@@ -293,7 +293,7 @@
      "say": "You did that. The pull stopped, and the light came running home like a dog at supper."
     },
     {
-     "say": "Mott's here, by the way. Skulking by the west wall. Says he owes you a word. Several, knowing him."
+     "say": "Mott's here, by the way. Skulking behind me, by the hole. Says he owes you a word. Several, knowing him."
     }
    ]
   },
@@ -2808,7 +2808,7 @@
      ]
     },
     {
-     "say": "My lucky wrench! It's on the high shelf in the Bellows Shaft, halfway up on the right. I can't jump that high. You can.",
+     "say": "My lucky wrench! It's on the high shelf in the Bellows Shaft, near the top, on the right. I can't jump that high. You can.",
      "id": "offer_up_the_flue",
      "choices": [
       {
@@ -3137,7 +3137,7 @@
      "say": "Did you see? Every lamp jumped. Every one at once! Gus nearly singed my eyebrows."
     },
     {
-     "say": "'And the long breath sends it home.' I'll never sing it the old way again. Mott's by the west wall. He's been staring at a jar all morning."
+     "say": "'And the long breath sends it home.' I'll never sing it the old way again. Mott's behind me, by the hole. He's been staring at a jar all morning."
     }
    ]
   },
