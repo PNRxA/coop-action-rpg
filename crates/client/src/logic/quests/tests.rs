@@ -6,8 +6,10 @@ use std::path::Path;
 
 use super::data::*;
 use super::dialogue::{self, Run};
+use super::places;
 use super::state::*;
 use crate::logic::character::Character;
+use crate::logic::dev::quest_setup;
 use crate::logic::world::WorldDef;
 use crate::logic::zone::ObjKind as ZObj;
 
@@ -1941,4 +1943,68 @@ fn a_thing_to_bring_says_when_one_has_it() {
     assert!(line(0, 9).ends_with("(9 in your stash)"));
     assert!(line(1, 9).ends_with("(1 in your bag, 9 in your stash)"));
     assert!(line(5, 9).ends_with("(you have them)"));
+}
+
+/// Wick says that the places of a quest are marked on the map: every step that sends the player to
+/// somebody, to a foe or into a zone has a mark, whatever else it asks for.
+#[test]
+fn every_step_that_leads_somewhere_is_on_the_map() {
+    let (cat, world) = (quests(), world());
+    let marks = |q: &QuestSave, w: &Mock| places::zone_marks(cat, q, w, &world);
+    for def in cat.quests.values() {
+        for step in 0..def.steps.len() {
+            // (With the story before it: who stands where depends on that.)
+            let mut q = QuestSave::default();
+            quest_setup::set(&mut q, cat, &def.id, quest_setup::Want::Active(step)).unwrap();
+            q.active.retain(|id, _| *id == def.id);
+            let leads = def.steps[step]
+                .objectives
+                .iter()
+                .filter(|o| !o.optional)
+                .all(|o| {
+                    let foe = matches!(&o.kind, ObjKind::Kill { kind: Some(_), .. });
+                    foe || o.npc().is_some() || o.zone().is_some()
+                });
+            assert!(
+                !leads || !marks(&q, &Mock::new()).is_empty(),
+                "{} step {step}",
+                def.id
+            );
+        }
+    }
+
+    // Corra's shrikes: where one has been, then Corra, once they are gone.
+    let (mut q, mut w) = (QuestSave::default(), Mock::new());
+    q.active.insert(
+        "the_last_warden".into(),
+        QuestProgress {
+            step: 0,
+            counts: vec![1, 0],
+            race_left: None,
+            failed: false,
+        },
+    );
+    let zones = |q: &QuestSave, w: &Mock| -> Vec<String> {
+        marks(q, w).into_iter().map(|(z, _)| z).collect()
+    };
+    assert_eq!(
+        zones(&q, &w),
+        ["gale_stair"],
+        "somebody who has seen none yet"
+    );
+    w.zones
+        .extend(["gale_stair", "windbreak_gallery", "hub"].map(str::to_owned));
+    assert_eq!(zones(&q, &w), ["gale_stair", "windbreak_gallery"]);
+    // Foes of a quest one does not follow stay off the map, its people and places do not.
+    q.active.insert(
+        "grub_cull".into(),
+        QuestProgress {
+            step: 0,
+            counts: vec![0; 3],
+            race_left: None,
+            failed: false,
+        },
+    );
+    q.tracked = Some("the_last_warden".into());
+    assert_eq!(zones(&q, &w), ["gale_stair", "windbreak_gallery"]);
 }

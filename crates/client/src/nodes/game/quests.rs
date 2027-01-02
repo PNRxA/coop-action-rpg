@@ -1571,8 +1571,11 @@ impl Game {
     }
 
     /// Quest zones on the world map: a gold diamond with the quest name in the legend.
-    pub(super) fn quests_map_marks(&self, s: &Session, root: &mut Gd<godot::classes::Control>) {
-        let marks = self.character.quests.zone_marks(quests());
+    pub(super) fn quests_map_marks(&mut self, s: &Session, root: &mut Gd<godot::classes::Control>) {
+        let world = &s.zone.world;
+        let marks = self.with_quests(s, |q, w| {
+            crate::logic::quests::places::zone_marks(quests(), q, w, world)
+        });
         crate::nodes::world_map::add_quest_marks(root, &s.zone.world, &marks);
     }
 }
