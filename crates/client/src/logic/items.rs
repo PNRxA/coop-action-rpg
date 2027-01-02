@@ -46,6 +46,8 @@ pub enum ItemKind {
     Lorestone(u8),
     /// Using it unlocks a movement ability for this character.
     Unlock(MoveUnlock),
+    /// A treasure chart, or a scrap of one (`logic/charts`): using it unfolds it, or pieces one together.
+    Chart,
 }
 
 /// Movement abilities unlocked by items (or levels).
@@ -110,6 +112,7 @@ impl ItemDef {
             ItemKind::Potion(_) => 20,
             ItemKind::Lorestone(_) => 22,
             ItemKind::Unlock(_) => 24,
+            ItemKind::Chart => 26,
             ItemKind::Material => 30,
         }
     }
@@ -783,6 +786,7 @@ pub fn item_def(id: DefId) -> Option<&'static ItemDef> {
         .or_else(|| super::kit::kit_item_def(id))
         .or_else(|| super::prof::prof_item_def(id))
         .or_else(|| super::mini_gear::of(id).map(|g| &g.def))
+        .or_else(|| super::charts::DEFS.iter().find(|d| d.id == id))
         .or_else(|| super::named::of(id).map(|p| &p.def))
 }
 
@@ -831,6 +835,8 @@ pub fn icon_hint(id: DefId) -> Option<&'static str> {
         COUNTERPOISE_EYE => "mat_counterpoise_eye",
         MOSSGRIP_CLAWS => "unlock_wall_jump",
         UPDRAFT_PLUME => "unlock_double_jump",
+        super::charts::SCRAP => "chart_scrap",
+        super::charts::CHART => "chart",
         601 => "trinket_01",
         602 => "trinket_02",
         603 => "trinket_03",
@@ -959,6 +965,9 @@ pub struct Item {
     /// Forge upgrades applied (+1..+N); each one also raised `ilvl` by one.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub upgrades: u8,
+    /// What a treasure chart shows (docs/CHARTS.md).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chart: Option<Box<super::charts::Chart>>,
 }
 
 fn is_zero(v: &u8) -> bool {
@@ -976,6 +985,7 @@ impl Item {
             affixes: Vec::new(),
             count: count.max(1),
             upgrades: 0,
+            chart: None,
         }
     }
 
@@ -994,6 +1004,7 @@ impl Item {
             && self.rarity == other.rarity
             && self.affixes == other.affixes
             && self.upgrades == other.upgrades
+            && self.chart == other.chart
     }
 
     pub fn level_req(&self) -> u16 {
@@ -1033,6 +1044,9 @@ impl Item {
     }
 
     pub fn display_name(&self) -> String {
+        if let Some(c) = &self.chart {
+            return c.name();
+        }
         let name = self.def().map_or("Unknown Item", |d| d.name);
         // Crafted consumables made with a perfect focus hit (or a lucky tree) are "Fine".
         if self.rarity > Rarity::Common
@@ -1108,6 +1122,7 @@ impl Item {
             ItemKind::Relic(_) => "REL",
             ItemKind::Lorestone(_) => "LORE",
             ItemKind::Unlock(_) => "MOV",
+            ItemKind::Chart => "MAP",
         }
     }
 }
@@ -1317,6 +1332,17 @@ pub fn tooltip_with(
         }
         ItemKind::Unlock(_) => {
             out.push(("Movement unlock - use to learn".to_owned(), Tone::Dim));
+            out.push((def.blurb.to_owned(), Tone::Normal));
+        }
+        ItemKind::Chart => {
+            let what = match &item.chart {
+                Some(_) => "Treasure chart - use to unfold it".to_owned(),
+                None => format!(
+                    "{} of these make a whole chart - use to piece one together",
+                    super::charts::SCRAPS
+                ),
+            };
+            out.push((what, Tone::Dim));
             out.push((def.blurb.to_owned(), Tone::Normal));
         }
     }

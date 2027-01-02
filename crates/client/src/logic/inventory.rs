@@ -400,7 +400,7 @@ impl Show {
                     ItemKind::Relic(_) => Show::Relics,
                     ItemKind::Potion(_) => Show::Food,
                     ItemKind::Material => Show::Materials,
-                    ItemKind::Lorestone(_) | ItemKind::Unlock(_) => Show::Other,
+                    ItemKind::Lorestone(_) | ItemKind::Unlock(_) | ItemKind::Chart => Show::Other,
                 }
             })
     }

@@ -46,8 +46,26 @@ fn name(k: &ObjKind) -> Option<&'static str> {
 
 pub fn number(n: i32) -> String {
     const WORDS: [&str; 21] = [
-        "no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
-        "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+        "no",
+        "one",
+        "two",
+        "three",
+        "four",
+        "five",
+        "six",
+        "seven",
+        "eight",
+        "nine",
+        "ten",
+        "eleven",
+        "twelve",
+        "thirteen",
+        "fourteen",
+        "fifteen",
+        "sixteen",
+        "seventeen",
+        "eighteen",
+        "nineteen",
         "twenty",
     ];
     let n = n.unsigned_abs();
@@ -197,7 +215,9 @@ impl Fact {
     fn say(&self, seed: u32) -> String {
         let pick = |a: &[&str]| a[(seed / 7) as usize % a.len()].to_owned();
         match *self {
-            Fact::Planks(false) => pick(&["I lie in the ground, like a turnip.", "Stone keeps me."]),
+            Fact::Planks(false) => {
+                pick(&["I lie in the ground, like a turnip.", "Stone keeps me."])
+            }
             Fact::Planks(true) => pick(&[
                 "I hang under boards, and hear your boots.",
                 "Look for me below the planks, not on them.",

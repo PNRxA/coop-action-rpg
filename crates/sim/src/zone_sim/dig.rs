@@ -79,9 +79,8 @@ impl ZoneSim {
     }
 
     fn dig_say(&mut self, said: Said) {
-        self.out.push(Out::Event(GameEvent::HazardTriggered {
-            id: said.word(),
-        }));
+        self.out
+            .push(Out::Event(GameEvent::HazardTriggered { id: said.word() }));
     }
 
     /// `n` guards around `at`, and one more for every second player. None where the zone has no foes that

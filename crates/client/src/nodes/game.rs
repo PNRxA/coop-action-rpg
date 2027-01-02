@@ -33,6 +33,8 @@ mod settings;
 
 mod challenges;
 mod characters;
+mod charts;
+mod charts_page;
 mod cosmetics_play;
 mod cosmetics_test;
 mod creator;
@@ -189,6 +191,8 @@ struct Session {
     quests: quests::QuestSession,
     /// Resource nodes, gathering checks, meal / coating buffs (see `game/professions.rs`).
     prof: professions::ProfSession,
+    /// Treasure charts: the one in hand, friends', digging (see `game/charts.rs`).
+    charts: charts::ChartSession,
     /// Party markers, pings, travel to player, trading, world events (see `game/coop.rs`).
     coop: coop::CoopSession,
     /// The one thing Up acts on this tick (`game/interact.rs`, `logic::interact`).
@@ -1114,6 +1118,8 @@ impl Game {
                 || s.music.book_open()
                 || s.social.inspect_open();
             s.quests.hud.set_suppressed(busy);
+            // (A chart in hand hangs where the tracker does.)
+            s.quests.hud.set_covered(s.charts.on_screen());
             let title = (s.zone.banner.is_visible() && !s.zone.banner.get_text().is_empty())
                 .then(|| s.zone.banner.get_position().y + 18.0);
             let over = [s.skills.toasts.bottom(), title].into_iter().flatten();
@@ -1380,6 +1386,7 @@ impl Game {
         let skills = skills::SkillSession::new(&mut layer);
         let quests = quests::QuestSession::new(&mut layer);
         let prof = professions::ProfSession::new(&mut layer);
+        let charts = charts::ChartSession::new(&mut layer);
 
         let coop = coop::CoopSession::new(&mut world_root);
         let giant = giant::GiantSession::new();
@@ -1454,6 +1461,7 @@ impl Game {
             skills,
             quests,
             prof,
+            charts,
             coop,
             interact: Default::default(),
             interact_up: Default::default(),
@@ -1579,6 +1587,7 @@ impl Game {
             mut skills,
             mut quests,
             mut prof,
+            mut charts,
             mut coop,
             mut music,
             ..
@@ -1587,6 +1596,7 @@ impl Game {
         coop.free();
         quests.free();
         prof.free();
+        charts.free();
         skills.free();
         kit.free();
         ranged.free();
@@ -1621,7 +1631,7 @@ impl Game {
         // 2. Input.
         let coop_input = self.coop_input(s, dt);
         let zone_input = self.zone_input(s, dt);
-        let prof_input = self.prof_input(s);
+        let prof_input = self.prof_input(s).or_else(|| self.charts_input(s));
         let mut by_hand = false;
         let input = if self.menu_is_open()
             || s.social.captures_input()
@@ -1712,6 +1722,7 @@ impl Game {
         // 3c. Resource nodes, gathering checks, buffs (`game/professions.rs`).
         let span = perf::span(Sys::Prof);
         self.prof_tick(s, dt);
+        self.charts_tick(s, dt);
         drop(span);
         if s.player.bind().feet().y > s.level.pixel_size().y + 64.0 {
             let spawn = s.level.spawn;

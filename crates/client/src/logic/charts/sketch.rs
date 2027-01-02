@@ -136,22 +136,24 @@ impl Sheet {
 
 /// How rock is hatched: every region's in its own way, so that a picture says where it was drawn.
 fn hatch(b: Biome, x: i32, y: i32) -> bool {
-    match b {
+    match b.id() {
         // Courses of stone.
-        Biome::Ruins => y % 6 == 0 && (x + y / 6 * 5) % 12 < 9 || (x + y / 6 * 7) % 14 == 0 && y % 6 < 4,
+        "ruins" => y % 6 == 0 && (x + y / 6 * 5) % 12 < 9 || (x + y / 6 * 7) % 14 == 0 && y % 6 < 4,
         // Facets.
-        Biome::Crystal => (x + y) % 9 == 0 || (x - y).rem_euclid(13) == 0,
+        "crystal" => (x + y) % 9 == 0 || (x - y).rem_euclid(13) == 0,
         // Plates and rivets.
-        Biome::Foundry => y % 10 == 0 && x % 2 == 0 || x % 15 == 0 || x % 15 == 3 && y % 5 == 2,
+        "foundry" => y % 10 == 0 && x % 2 == 0 || x % 15 == 0 || x % 15 == 3 && y % 5 == 2,
         // Long slants, as the wind combs it.
-        Biome::Gale => (x * 2 + y * 5) % 22 < 2,
+        "gale" => (x * 2 + y * 5) % 22 < 2,
         // Ripples.
-        Biome::Tide => {
+        "tide" => {
             let w = ((x as f32 * 0.55).sin() * 1.6).round() as i32;
             (y + w).rem_euclid(6) == 0
         }
         // Dots, like the sky under it.
-        Biome::Dusk => (x + y / 4 % 2 * 3) % 6 == 0 && y % 4 == 0,
+        "dusk" => (x + y / 4 % 2 * 3) % 6 == 0 && y % 4 == 0,
+        // A region that came later: shingles, until somebody gives it a hatch of its own.
+        _ => y % 7 == 0 || (x + y / 7 % 2 * 5) % 10 == 0 && y % 7 < 4,
     }
 }
 
@@ -220,7 +222,8 @@ impl Stamp {
                     let p = self.image.at(self.from.0 + u, self.from.1 + v);
                     if p[3] > 100 {
                         cover += 1.0;
-                        light += 0.3 * f32::from(p[0]) + 0.59 * f32::from(p[1]) + 0.11 * f32::from(p[2]);
+                        light +=
+                            0.3 * f32::from(p[0]) + 0.59 * f32::from(p[1]) + 0.11 * f32::from(p[2]);
                     }
                 }
             }
@@ -242,7 +245,10 @@ impl Stamp {
         let inner: Vec<f32> = all.iter().filter(|p| !p.3).map(|p| p.2).collect();
         let mean = inner.iter().sum::<f32>() / inner.len().max(1) as f32;
         for (x, y, light, edge) in all {
-            let (px, py) = ((ox + x as f32).round() as i32, (oy + y as f32).round() as i32);
+            let (px, py) = (
+                (ox + x as f32).round() as i32,
+                (oy + y as f32).round() as i32,
+            );
             sheet.blank(px, py, 0.9);
             if edge {
                 sheet.ink(px, py, 0.92);
@@ -429,11 +435,21 @@ pub fn draw(z: &ZoneDef, frame: Spot, look: &Look, art: &Art) -> Pixels {
 
 /// Water, draughts and ways out: what has no sheet, or moves.
 fn moving(z: &ZoneDef, frame: Spot, sheet: &mut Sheet) {
-    let at = |x: f32, y: f32| ((x - frame.0 as f32) * S as f32, (y - frame.1 as f32) * S as f32);
+    let at = |x: f32, y: f32| {
+        (
+            (x - frame.0 as f32) * S as f32,
+            (y - frame.1 as f32) * S as f32,
+        )
+    };
     for o in &z.objects {
         let (x, y) = (o.cell.0 as f32, (o.cell.1 + 1) as f32);
         match &o.kind {
-            ObjKind::Tide { w, high, flood: false, .. } => {
+            ObjKind::Tide {
+                w,
+                high,
+                flood: false,
+                ..
+            } => {
                 let ((x0, y0), (x1, _)) = (at(x, y - high), at(x + w, y));
                 let mut px = x0;
                 while px < x1 {
@@ -461,7 +477,13 @@ fn moving(z: &ZoneDef, frame: Spot, sheet: &mut Sheet) {
             ObjKind::Crumble => {
                 let (a, b) = (at(x, y - 1.0), at(x + 1.0, y - 1.0));
                 sheet.stroke(a, (b.0 - 2.0, b.1), INK, 0.9, false);
-                sheet.stroke((a.0 + 2.0, a.1 + 2.0), (a.0 + 4.0, a.1 + 5.0), INK, 0.7, false);
+                sheet.stroke(
+                    (a.0 + 2.0, a.1 + 2.0),
+                    (a.0 + 4.0, a.1 + 5.0),
+                    INK,
+                    0.7,
+                    false,
+                );
             }
             ObjKind::Conveyor { speed } => {
                 let (a, b) = (at(x, y - 0.5), at(x + 1.0, y - 0.5));
@@ -476,7 +498,10 @@ fn moving(z: &ZoneDef, frame: Spot, sheet: &mut Sheet) {
     // An arrow where a way leads out.
     for e in &z.exits {
         let n = e.cells.len().max(1) as f32;
-        let sum = e.cells.iter().fold((0.0, 0.0), |s, c| (s.0 + c.0 as f32, s.1 + c.1 as f32));
+        let sum = e
+            .cells
+            .iter()
+            .fold((0.0, 0.0), |s, c| (s.0 + c.0 as f32, s.1 + c.1 as f32));
         let (x, y) = at(sum.0 / n + 0.5, sum.1 / n + 0.5);
         let (dx, dy) = match e.side {
             Side::Left => (-1.0, 0.0),
@@ -526,7 +551,11 @@ fn cut(sheet: &Sheet, look: &Look) -> Pixels {
             let c = if torn {
                 mix(c, [240.0, 228.0, 198.0], 0.7)
             } else {
-                mix(c, [96.0, 62.0, 34.0], (1.0 - near / 9.0).clamp(0.0, 1.0) * 0.55)
+                mix(
+                    c,
+                    [96.0, 62.0, 34.0],
+                    (1.0 - near / 9.0).clamp(0.0, 1.0) * 0.55,
+                )
             };
             rgba.extend(c.map(|v| v.round().clamp(0.0, 255.0) as u8));
             rgba.push(255);

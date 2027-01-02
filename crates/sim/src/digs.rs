@@ -46,7 +46,12 @@ impl Said {
         let id = u32::from_str_radix(p.next()?, 16).ok()?;
         let said = match what {
             "dug" => {
-                let mut cell = || p.next()?.parse::<i32>().ok().filter(|v| (0..4096).contains(v));
+                let mut cell = || {
+                    p.next()?
+                        .parse::<i32>()
+                        .ok()
+                        .filter(|v| (0..4096).contains(v))
+                };
                 let cell = (cell()?, cell()?);
                 let guards = p.next()?.parse::<u8>().ok()?.min(MAX_GUARDS);
                 Self::Dug { id, cell, guards }

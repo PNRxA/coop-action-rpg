@@ -82,7 +82,9 @@ impl<'a> Walk<'a> {
                 ObjKind::Spikes { .. } => {
                     w.spikes.insert(o.cell);
                 }
-                ObjKind::Hollow { w: wide, h, pull, .. } => {
+                ObjKind::Hollow {
+                    w: wide, h, pull, ..
+                } => {
                     let (x, y) = o.cell;
                     // (One can wait for a turning one to be light.)
                     let worth = match pull {
@@ -100,7 +102,8 @@ impl<'a> Walk<'a> {
                     ..
                 } if *high >= 2.0 => {
                     let (x, y) = o.cell;
-                    w.water.push((x, x + *wide as i32 - 1, y + 2 - *high as i32, y));
+                    w.water
+                        .push((x, x + *wide as i32 - 1, y + 2 - *high as i32, y));
                 }
                 _ => {}
             }
@@ -264,16 +267,15 @@ pub(super) fn fit(z: &ZoneDef, at: Spot) -> bool {
     let floor = z.cell(x, y + 1);
     let level = floor != Cell::Air
         && (x - 1..=x + 1).all(|x| {
-        z.cell(x, y + 1) == floor
-            && !z.hidden(x, y + 1)
-            && (0..2).all(|d| !z.looks_solid(x, y - d) && z.cell(x, y - d) == Cell::Air)
-    });
+            z.cell(x, y + 1) == floor
+                && !z.hidden(x, y + 1)
+                && (0..2).all(|d| !z.looks_solid(x, y - d) && z.cell(x, y - d) == Cell::Air)
+        });
     level
         && !covered(z, at)
         && z.objects.iter().all(|o| {
-            room_around(&o.kind).is_none_or(|(w, h)| {
-                (o.cell.0 - x).abs() >= w || (o.cell.1 - y).abs() >= h
-            })
+            room_around(&o.kind)
+                .is_none_or(|(w, h)| (o.cell.0 - x).abs() >= w || (o.cell.1 - y).abs() >= h)
         })
         && (z.exits.iter().flat_map(|e| &e.cells))
             .all(|c| (c.0 - x).abs() >= 4 || (c.1 - y).abs() >= 4)
@@ -537,7 +539,11 @@ impl Atlas {
         let fits = match grade {
             // (At the zone's edge the picture gives way, and the tear may have come to lie wrong.)
             Grade::Torn => {
-                let gone = if left.0 > 0 { left.0 - col } else { col - left.1 + 1 };
+                let gone = if left.0 > 0 {
+                    left.0 - col
+                } else {
+                    col - left.1 + 1
+                };
                 (2..=6).contains(&gone)
             }
             _ => (left.0 + 2..left.1 - 2).contains(&col),

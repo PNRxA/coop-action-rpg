@@ -9,6 +9,7 @@ pub mod bead_line;
 pub mod boss_hud;
 pub mod camera;
 pub mod captions;
+pub mod chart_hud;
 pub mod combat_hud;
 pub mod companion;
 pub mod dev_input;

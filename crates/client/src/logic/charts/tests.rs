@@ -2,9 +2,9 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::places::{self, *};
+use super::sketch::{Art, Images, Look, Pixels};
 use super::*;
 use crate::logic::loot::Rng;
-use super::sketch::{Art, Images, Look, Pixels};
 use crate::logic::math::V2;
 use crate::logic::movement::MoveParams;
 use crate::logic::reach::{self, par_map};
@@ -95,7 +95,9 @@ fn game(path: &str) -> std::path::PathBuf {
 
 fn sketch_of(z: &ZoneDef, frame: Spot, look: &Look) -> Pixels {
     let read = |p: &str| std::fs::read_to_string(game(p)).unwrap();
-    let props = crate::logic::sheet::parse_manifest(&read("assets/props/props.json")).unwrap().0;
+    let props = crate::logic::sheet::parse_manifest(&read("assets/props/props.json"))
+        .unwrap()
+        .0;
     let tiles = format!("assets/tiles/{}_tiles.json", z.biome.id());
     let tiles = crate::logic::autotile::TileCatalog::from_json(&read(&tiles)).unwrap();
     let images = std::cell::RefCell::new(Images::default());
@@ -127,7 +129,10 @@ fn dbg_sketches() {
             let c = make(&w, &atlas, |_| true, 50, grade, "", &mut rng).unwrap();
             let z = &w.zones[&c.zone];
             let p = sketch_of(z, c.frame(z), &c.look(z));
-            write(&Path::new(&out).join(format!("{}{i}.png", grade.index())), &p);
+            write(
+                &Path::new(&out).join(format!("{}{i}.png", grade.index())),
+                &p,
+            );
             println!("{}{i} {} {:?}", grade.index(), c.zone, c.spot());
             for l in clue::lines(z, &c, "the ruins") {
                 println!("     {l}");
@@ -169,7 +174,10 @@ fn a_chart_leads_to_a_place_its_words_and_picture_agree_on() {
                 let x = look.cross.unwrap();
                 assert!(seen(x) && (x.0 - at.0).abs() >= 4, "{what}");
                 // (Whoever believes it digs beside it.)
-                assert_ne!(c.digs(&c.zone, crate::logic::zone::cell_feet(x.0, x.1)), Ground::Here);
+                assert_ne!(
+                    c.digs(&c.zone, crate::logic::zone::cell_feet(x.0, x.1)),
+                    Ground::Here
+                );
             }
             _ => assert_eq!(look.cross, None),
         }
@@ -201,7 +209,11 @@ fn every_place_can_be_reached_with_starting_movement() {
         assert!(missed.is_empty(), "{id}: nobody gets to {missed:?}");
     }
     // Almost every zone has some. (The Ivy Cistern is a rest stop under water.)
-    let none: Vec<&str> = bad.iter().filter(|b| b.1 == 0).map(|b| b.0.as_str()).collect();
+    let none: Vec<&str> = bad
+        .iter()
+        .filter(|b| b.1 == 0)
+        .map(|b| b.0.as_str())
+        .collect();
     assert!(none.len() <= 2, "no place in {none:?}");
     assert!(bad.iter().map(|b| b.1).sum::<usize>() > 600);
 }
@@ -227,8 +239,18 @@ fn every_picture_can_be_told_from_every_other_view_of_the_world() {
 #[test]
 fn no_chart_leads_to_town_to_a_boss_or_beside_a_spawner() {
     let w = world();
-    for id in ["hub", "shardcrown_arena", "wraith_arena", "sough_arena", "false_harbour", "great_balance"] {
-        assert!(!takes_part(&w.zones[id]) && ground(&w.zones[id]).is_empty(), "{id}");
+    for id in [
+        "hub",
+        "shardcrown_arena",
+        "wraith_arena",
+        "sough_arena",
+        "false_harbour",
+        "great_balance",
+    ] {
+        assert!(
+            !takes_part(&w.zones[id]) && ground(&w.zones[id]).is_empty(),
+            "{id}"
+        );
     }
     many(|z, c| {
         for (_, p) in z.enemy_spawners() {
@@ -292,11 +314,27 @@ fn what_others_send_is_looked_at() {
     assert_eq!(serde_json::from_str::<Chart>(&json).unwrap(), c);
     for bad in [
         Chart { x: -1, ..c.clone() },
-        Chart { y: i32::MAX, ..c.clone() },
-        Chart { zone: "../hub".into(), ..c.clone() },
-        Chart { zone: String::new(), ..c.clone() },
-        Chart { leg: 3, ..c.clone() },
-        Chart { of: 200, leg: 200, ..c },
+        Chart {
+            y: i32::MAX,
+            ..c.clone()
+        },
+        Chart {
+            zone: "../hub".into(),
+            ..c.clone()
+        },
+        Chart {
+            zone: String::new(),
+            ..c.clone()
+        },
+        Chart {
+            leg: 3,
+            ..c.clone()
+        },
+        Chart {
+            of: 200,
+            leg: 200,
+            ..c
+        },
     ] {
         assert!(!bad.sane(), "{bad:?}");
     }
@@ -310,11 +348,23 @@ fn dbg_walks() {
     let rows = par_map(&zones, |z| {
         let walk = places::Walk::new(z).everywhere();
         let r = reach::explore(z, &doors(z), MoveParams::default());
-        let fits: BTreeSet<Spot> = r.spots.iter().copied().filter(|s| places::fit(z, *s)).collect();
-        let missed: Vec<&Spot> = fits.iter().filter(|s| !walk.contains(s)).step_by(9).collect();
+        let fits: BTreeSet<Spot> = r
+            .spots
+            .iter()
+            .copied()
+            .filter(|s| places::fit(z, *s))
+            .collect();
+        let missed: Vec<&Spot> = fits
+            .iter()
+            .filter(|s| !walk.contains(s))
+            .step_by(9)
+            .collect();
         format!(
             "{:18} walked {:4} real {:4}; fit {:4} of them walked {:4}; missed e.g. {missed:?}",
-            z.id, walk.len(), r.spots.len(), fits.len(),
+            z.id,
+            walk.len(),
+            r.spots.len(),
+            fits.len(),
             fits.iter().filter(|s| walk.contains(s)).count(),
         )
     });

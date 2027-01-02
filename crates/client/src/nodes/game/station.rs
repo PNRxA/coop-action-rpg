@@ -49,6 +49,8 @@ const LIST_W: f32 = 300.0;
 const ROW_H: f32 = 20.0;
 /// Room for the picture over the details: a paper doll's thumbnail at twice its size.
 const PICTURE_H: f32 = 64.0;
+/// Height of a treasure chart's.
+const CHART_H: f32 = 112.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Screen {
@@ -61,6 +63,8 @@ pub(crate) enum Screen {
     Challenges,
     /// The deeds (`game/deeds.rs`).
     Deeds,
+    /// Treasure charts (`game/charts_page.rs`).
+    Charts,
     /// Professions (`game/prof_station.rs`): the hub kitchen, the still, a camp-fire.
     Kitchen,
     Still,
@@ -99,6 +103,7 @@ impl Screen {
             Screen::Compendium => "Compendium",
             Screen::Challenges => "Challenges",
             Screen::Deeds => "Deeds",
+            Screen::Charts => "Halfpace's Charts",
             Screen::Kitchen => "Hearth Kitchen",
             Screen::Still => "Copper Still",
             Screen::Camp => "Camp-fire",
@@ -117,6 +122,7 @@ impl Screen {
             Screen::Board => &["Bounties", "Challenges", "Glint shelf"],
             Screen::Challenges => &["Challenges", "Glint shelf"],
             Screen::Deeds => &["All", "Nearly there", "Done"],
+            Screen::Charts => &["Charts", "What was buried"],
             Screen::Compendium => &[
                 "Milestones",
                 "Items",
@@ -212,6 +218,12 @@ pub(crate) enum Key {
     Dusk(u8),
     /// A deed, by its number.
     Deed(u16),
+    /// A treasure chart, ours or a friend's, by its number.
+    Chart(u32),
+    /// The scraps of charts we have.
+    Scraps,
+    /// Something that comes from caches, by its place in the list.
+    Buried(u8),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -261,6 +273,8 @@ pub(crate) enum Act {
     Dusk(u8),
     /// Keep a deed in sight, or no longer.
     Track,
+    /// Unfold a chart, fold it up, or piece one together.
+    Unfold,
 }
 
 /// A price in one press.
@@ -423,7 +437,12 @@ impl Station {
             p.set_texture(t);
             // (Whole pixels: twice or three times its size, once if it is tall.)
             let h = t.get_height().max(1) as f32;
-            let size = h * (PICTURE_H / h).floor().clamp(1.0, 3.0);
+            let size = if h > 2.0 * PICTURE_H {
+                // (A chart's picture: as wide as the details are.)
+                CHART_H
+            } else {
+                h * (PICTURE_H / h).floor().clamp(1.0, 3.0)
+            };
             p.set_custom_minimum_size(Vector2::new(0.0, size));
             p.set_visible(true);
         } else {
@@ -964,11 +983,18 @@ impl Game {
 
     /// Opens a station screen while the session is stored in `self` (menu buttons, tests).
     pub(super) fn open_station_here(&mut self, screen: Screen) {
+        if screen == Screen::Charts {
+            self.charts_draw_all();
+        }
         let Some(s) = self.session.take() else {
             return;
         };
         self.open_station(&s, screen);
         self.session = Some(s);
+        if screen == Screen::Charts {
+            // (Its rows are about what the session holds.)
+            self.station_rebuild();
+        }
     }
 
     fn open_station_with(
@@ -1159,11 +1185,15 @@ impl Game {
             self.market_select(&key);
         }
         // (One thing to do with a deed: no button in between.)
-        if matches!(key, Key::Deed(_)) {
+        if matches!(key, Key::Deed(_) | Key::Chart(_) | Key::Scraps) {
+            let act = match key {
+                Key::Deed(_) => Act::Track,
+                _ => Act::Unfold,
+            };
             if let Some(st) = &mut self.rpg.econ.station {
                 st.sel = Some(i);
             }
-            self.station_act(Act::Track);
+            self.station_act(act);
             return;
         }
         if let Some(st) = &mut self.rpg.econ.station {
@@ -1337,6 +1367,7 @@ impl Game {
             }
             (Screen::Dusk, _, Key::Dusk(n)) => self.dusk_actions(*n),
             (Screen::Deeds, _, Key::Deed(n)) => self.deeds_actions(*n),
+            (Screen::Charts, _, k) => self.charts_actions(k),
             _ => Vec::new(),
         };
         if !v.is_empty() {
@@ -1733,6 +1764,7 @@ impl Game {
                 .map(|()| ("bounty_abandon", "Bounty abandoned".to_owned()))
                 .map_err(|x| e(&x)),
             (Act::Track, Key::Deed(n)) => self.deeds_track(*n),
+            (Act::Unfold, k) => self.charts_unfold(k),
             (Act::UseTitle, Key::Title(id)) => {
                 if self.acct().titles.contains(*id) {
                     self.character.econ.title = Some((*id).to_owned());
@@ -2040,6 +2072,7 @@ impl Game {
                 }
             }
             (Screen::Deeds, tab) => return self.deeds_entries(tab),
+            (Screen::Charts, tab) => return self.charts_entries(tab),
             (Screen::Compendium, 0) => {
                 for (i, m) in MILESTONES.iter().enumerate() {
                     let have = acct.compendium.value(m.metric);
@@ -2308,6 +2341,11 @@ impl Game {
             Screen::Challenges => "",
             Screen::Deeds => {
                 let mut out = self.deeds_hint();
+                out.extend(keys);
+                return out;
+            }
+            Screen::Charts => {
+                let mut out = self.charts_hint(st.tab);
                 out.extend(keys);
                 return out;
             }
@@ -2720,6 +2758,7 @@ impl Game {
             Key::NamedGear(id) => out = self.named_gear_lines(*id),
             Key::Dusk(n) => out = self.dusk_lines(*n),
             Key::Deed(n) => out = self.deeds_details(*n),
+            k @ (Key::Chart(_) | Key::Scraps | Key::Buried(_)) => out = self.charts_details(k),
             Key::Title(id) => {
                 let have = acct.titles.contains(*id);
                 let how = MILESTONES
@@ -3132,6 +3171,7 @@ impl Game {
         header.add_child(&spacer());
         let purse = match challenges::page(screen, tab) {
             _ if screen == Screen::Deeds => self.deeds_purse(),
+            _ if screen == Screen::Charts => self.charts_purse(),
             Some(_) => self.challenges_purse(),
             None => format!("{} coins", self.character.coins),
         };
@@ -3436,6 +3476,7 @@ fn kind_tag(k: ItemKind) -> &'static str {
         ItemKind::Relic(_) => "relic",
         ItemKind::Lorestone(_) => "lorestone",
         ItemKind::Unlock(_) => "unlock",
+        ItemKind::Chart => "chart",
     }
 }
 

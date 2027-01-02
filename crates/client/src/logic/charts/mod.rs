@@ -5,16 +5,21 @@
 //! without an engine; the game's side is `nodes/game/charts.rs`, the zone's `coop_sim::digs`.
 
 pub mod clue;
+pub mod loot;
 pub mod places;
 pub mod sketch;
 
 #[cfg(test)]
 mod tests;
 
+use std::collections::VecDeque;
+
 use coop_protocol::Rarity;
 use coop_sim::balance::zone_level;
 use serde::{Deserialize, Serialize};
 
+use crate::logic::inventory::Inventory;
+use crate::logic::items::{DefId, Item, ItemDef, ItemKind};
 use crate::logic::loot::Rng;
 use crate::logic::math::V2;
 use crate::logic::world::WorldDef;
@@ -323,3 +328,122 @@ pub fn roll_grade(done: u32, rng: &mut Rng) -> Grade {
 /// Columns a tear leaves at least.
 pub(crate) const LEFT_AT_LEAST: i32 = 13;
 const _: () = assert!(LEFT_AT_LEAST < VIEW_W);
+
+// ---- In the bag ------------------------------------------------------------------------------------
+
+/// A scrap of a chart. They are all from the same hand, and any of them fit each other.
+pub const SCRAP: DefId = 1801;
+/// A whole chart ([`Item::chart`] says which).
+pub const CHART: DefId = 1802;
+/// So many scraps make a chart.
+pub const SCRAPS: u16 = 4;
+
+const fn def(id: DefId, name: &'static str, max_stack: u16, blurb: &'static str) -> ItemDef {
+    ItemDef {
+        id,
+        name,
+        kind: ItemKind::Chart,
+        level_req: 1,
+        base: &[],
+        base_level: 1,
+        visual: None,
+        max_stack,
+        blurb,
+    }
+}
+
+pub static DEFS: [ItemDef; 2] = [
+    def(
+        SCRAP,
+        "Halfpace Scrap",
+        99,
+        "A corner of a chart in brown ink. Halfpace drew half the Underways, tore up most of it, and never \
+         once wrote down why.",
+    ),
+    def(
+        CHART,
+        "Halfpace Chart",
+        1,
+        "A small picture of a real place, drawn by somebody with short legs. One of Halfpace's paces is one \
+         flagstone.",
+    ),
+];
+
+/// Worth in coins, each. (Four scraps are worth no less than the chart they make.)
+pub fn value(id: DefId) -> u32 {
+    if id == CHART { 40 } else { 10 }
+}
+
+impl Chart {
+    pub fn item(self) -> Item {
+        Item {
+            rarity: self.grade.rarity(),
+            chart: Some(Box::new(self)),
+            ..Item::new(CHART, 1)
+        }
+    }
+}
+
+/// The charts in a bag, with their places in it.
+pub fn in_bag(bag: &Inventory) -> impl Iterator<Item = (usize, &Chart)> {
+    bag.iter()
+        .filter_map(|(i, it)| Some((i, it.chart.as_deref()?)))
+}
+
+/// "the Mossy Ruins", for a region's name as its tiles have it.
+pub fn region(name: &str) -> String {
+    format!("the {}", name.strip_prefix("The ").unwrap_or(name))
+}
+
+// ---- Showing it to friends -------------------------------------------------------------------------
+
+/// The `rev` of a trade offer that is none: a chart its owner holds up for a friend to see. (Offers are
+/// counted from 1. A game that doesn't know charts has no trade open with whoever shows one, and leaves
+/// it at that.)
+pub const SHOWN: u16 = u16::MAX;
+
+/// The chart another player shows us.
+pub fn shown(items: &[String]) -> Option<Chart> {
+    let it = crate::logic::plausible::read(items.first()?)?;
+    it.chart.map(|c| *c)
+}
+
+/// What a character keeps of their charts, in their save.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChartBook {
+    /// Hunts of their own seen through to the end.
+    pub done: u32,
+    /// Caches they had a share of, their friends' too.
+    pub shares: u32,
+    /// Numbers of the last charts they were paid for.
+    pub paid: VecDeque<u32>,
+    /// Where the last chart of their own led.
+    pub last: String,
+}
+
+/// Charts one remembers being paid for.
+const REMEMBERED: usize = 200;
+
+impl ChartBook {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    pub fn was_paid(&self, id: u32) -> bool {
+        self.paid.contains(&id)
+    }
+
+    /// Notes a share of chart `id`. `false`: they had theirs.
+    pub fn pay(&mut self, id: u32) -> bool {
+        if self.was_paid(id) {
+            return false;
+        }
+        self.paid.push_back(id);
+        while self.paid.len() > REMEMBERED {
+            self.paid.pop_front();
+        }
+        self.shares += 1;
+        true
+    }
+}

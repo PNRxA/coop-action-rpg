@@ -178,6 +178,12 @@ impl Game {
         }
         // Recipe notes (professions).
         self.prof_kill_drops(s, &mut drops, elite || boss);
+        let from = match (boss, elite) {
+            (true, _) => crate::logic::charts::loot::Source::Boss,
+            (_, true) => crate::logic::charts::loot::Source::Elite,
+            _ => crate::logic::charts::loot::Source::Kill,
+        };
+        self.charts_found(s, from, &mut drops);
         self.spawn_drops(s, pos, drops, POP_DELAY);
         self.kill_counted(s, ctx.kind);
     }
@@ -232,6 +238,7 @@ impl Game {
             godot_print!("[loot] kit drop {} from a chest", it.display_name());
             drops.push(Drop::Item(it));
         }
+        self.charts_found(s, crate::logic::charts::loot::Source::Chest, &mut drops);
         self.spawn_drops(s, pos, drops, POP_DELAY);
         crate::nodes::audio::play_at(crate::logic::audio::ev::CHEST, pos);
         s.toast("Opened a treasure chest!");

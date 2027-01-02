@@ -221,6 +221,7 @@ impl Recipe {
                 affixes,
                 count: 1,
                 upgrades: 0,
+                chart: None,
             }));
         }
         let def = self.out.item?;
