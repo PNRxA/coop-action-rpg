@@ -1381,7 +1381,7 @@ stage_multiplayer() {
   grep -q "player left the zone: Alpha#[0-9]* -> Rootwound" "$D/b.log" || fail "Bravo did not see Alpha change zone in place"
   [ "$(grep -c "connecting to" "$D/a.log")" -eq 1 ] || fail "zone changes must not reconnect"
   grep -q "\[party\] Alpha is in rootwound" "$D/b.log" || fail "party presence: Bravo never learned Alpha's zone"
-  grep -q "bot picks shrine option 'Travel to Alpha (Rootwound Terrace)'" "$D/b.log" || fail "travel to ally"
+  grep -q "bot picks shrine option 'Travel to Alpha (Rootwound Terrace, foes [0-9]*)'" "$D/b.log" || fail "travel to ally"
   grep -q "\[zone\] joined ally #" "$D/b.log" || fail "travel to ally did not land next to Alpha"
   no_errors "$D/a.log" && no_errors "$D/b.log" || fail "errors in client logs"
 }
