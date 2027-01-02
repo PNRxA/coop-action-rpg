@@ -856,7 +856,8 @@ impl Game {
             self.drop_in_world(&mut s, item);
             self.session = Some(s);
         }
-        self.menu_message(format!("Dropped {name}"));
+        let friends = (self.session.as_ref()).is_some_and(|s| !s.remotes.is_empty());
+        self.menu_message(crate::logic::inventory::dropped(&name, friends));
         self.after_change();
         true
     }
