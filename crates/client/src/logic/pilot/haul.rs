@@ -123,7 +123,7 @@ pub fn order(r: &RoadView, v: &View, m: &mut Memory) -> Does {
     });
     let threat = v.foes.iter().any(|f| at_hand(f, v));
     // (Among friends every other one leaves the foes to the rest for a while.)
-    let covered = r.party >= 3 && r.role % 2 == 0;
+    let covered = r.party >= 3 && r.role.is_multiple_of(2);
     m.brawl += if threat || m.brawl < 0.0 {
         dt
     } else {
