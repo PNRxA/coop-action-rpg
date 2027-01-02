@@ -19,13 +19,13 @@ use godot::prelude::*;
 use super::travel::{Arrival, MenuOpt};
 use super::{Game, Session};
 use crate::logic::audio::ev;
-use crate::logic::haul::Notes;
+use crate::logic::haul::{Ask, Asks, Notes, behind};
 use crate::logic::interact::{Candidate, Source};
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
 use crate::logic::trials::clock as mm_ss;
 use crate::nodes::haul_view::{Bearer, HaulView, OVER_DARK};
-use crate::nodes::{audio, theme};
+use crate::nodes::{audio, speech, theme};
 
 /// A request the state doesn't show yet is made again after this long, and a hand or shoulder says that it is still there (s).
 const RETRY: f32 = 1.2;
@@ -35,9 +35,8 @@ const UP_AGAIN: f32 = 6.0;
 const NEWS: f32 = 40.0;
 /// The speed of somebody who runs (px/s), to walk as fast as she rolls.
 const RUN: f32 = 105.0;
-/// Behind her: where the first shoulder is, and how far apart the others.
-const BEHIND: f32 = 50.0;
-const APART: f32 = 11.0;
+/// How often it is noted that we are on a journey, for whoever drops out of it (s).
+const NOTED_EVERY: f32 = 10.0;
 
 /// Things to use, by their number in the arbiter (each from its own hundred on).
 const CART: usize = 0;
@@ -63,6 +62,8 @@ pub(super) enum Pick {
     Leave,
     /// The results once more.
     Results,
+    /// To the journey we left, as long as it waits.
+    Back,
 }
 
 /// What we hold on to.
@@ -83,17 +84,21 @@ pub(super) struct HaulSession {
     off: f32,
     pub hold: Option<Hold>,
     hold_t: f32,
-    pending: Option<(Act, u32, f32)>,
+    pending: Option<Ask>,
     /// How much of our wick is left (s).
     pub wick: f32,
     bite_t: f32,
     down_t: f32,
+    /// What there is to do, as it was last read aloud (without its counts).
+    told: String,
     /// When the low lamp is heard again.
     warns_at: f32,
     /// Hob's notes on the handle, and the one being read.
     notes: Notes,
     pub(super) note: Option<(Gd<godot::classes::Label>, f32)>,
     present: f32,
+    /// Until it is noted again (s).
+    noted_t: f32,
     settled: bool,
     last: Option<Vec<(String, Color)>>,
     /// We were set down at the cart (or need not be).
@@ -147,9 +152,11 @@ impl HaulSession {
             bite_t: 0.0,
             down_t: 0.0,
             warns_at: 0.0,
+            told: String::new(),
             notes: Notes::default(),
             note: None,
             present: 0.0,
+            noted_t: 0.0,
             settled: false,
             last: None,
             placed: false,
@@ -226,8 +233,10 @@ impl Game {
         (h.road, h.id, h.view, h.heard) = (None, None, None, false);
         h.s = HaulSnap::default();
         (h.hold, h.pending, h.off) = (None, None, 0.0);
-        (h.wick, h.present, h.settled, h.placed) = (WICK, 0.0, false, false);
+        (h.wick, h.settled, h.placed) = (WICK, false, false);
+        (h.present, h.noted_t) = (self.character.haul.comes(zone), NOTED_EVERY);
         h.notes = Notes::default();
+        h.told.clear();
         (h.was, h.last, h.down_t) = (Was::default(), None, 0.0);
         let Some(id) = HaulId::parse(zone) else {
             return;
@@ -252,6 +261,7 @@ impl Game {
         if !s.haul.here() {
             return;
         }
+        self.haul_notes_down(s);
         for (key, event) in LOOPS {
             audio::set_loop(key, event, None, false);
         }
@@ -265,12 +275,35 @@ impl Game {
 
     /// A journey nobody came back to in time: whoever comes by its name stands at Hob's again.
     pub(super) fn haul_on_welcome(&mut self, s: &mut Session, stale: bool) {
-        if !stale || !s.haul.here() {
-            return;
+        if stale && s.haul.here() {
+            self.haul_given_up(s);
         }
+    }
+
+    /// We are with it: whoever drops out now and comes back in time has been here all the same.
+    fn haul_notes_down(&mut self, s: &Session) {
+        let h = &s.haul;
+        if let (Some(id), Stage::Rolls) = (h.id, h.stage()) {
+            let now = super::econ::server_now();
+            (self.character.haul).stays(&id.zone_id(), h.present, now);
+            self.save_character_soon();
+        }
+    }
+
+    fn haul_given_up(&mut self, s: &mut Session) {
+        self.character.haul.on = None;
+        s.haul.present = 0.0;
         godot_print!("[haul] given up: back to Hob");
         s.toast("That journey was given up. Hob has the cart back; he doesn't say how");
         self.haul_go_back(s);
+    }
+
+    /// Where whoever leaves the road comes out: where they came from.
+    pub(super) fn haul_leads_to(s: &Session) -> String {
+        let from = s.haul.from.as_ref().filter(|f| f.0 != hl::GATE);
+        from.map_or("Hob Tallow".to_owned(), |f| {
+            super::travel::zone_label(s, &f.0)
+        })
     }
 
     pub(super) fn haul_go_back(&mut self, s: &mut Session) {
@@ -334,6 +367,9 @@ impl Game {
         }
         let first = !std::mem::replace(&mut h.heard, true);
         let shown = h.s.x;
+        if !first {
+            h.present += crate::logic::haul::passed(h.s.secs, snap.secs);
+        }
         h.s = snap;
         // (A hop of the cart is no roll: then she is where the zone has her at once.)
         h.off = shown - h.s.x;
@@ -343,12 +379,13 @@ impl Game {
         h.s.x += h.off;
         if first {
             godot_print!(
-                "[haul] state {:?} x={:.0} oil={:.0} stop={} party={}",
+                "[haul] state {:?} x={:.0} oil={:.0} stop={} party={} present={:.0}",
                 h.stage(),
                 h.s.x,
                 h.s.oil,
                 h.s.stop,
-                h.s.party
+                h.s.party,
+                h.present
             );
         }
         if h.hold.is_some() && h.hold_t < RETRY - 0.6 {
@@ -363,10 +400,14 @@ impl Game {
     // ---- Asking ------------------------------------------------------------------------------------------------------
 
     pub(super) fn haul_request(&mut self, s: &mut Session, act: Act, arg: u32) {
-        let pos = s.player.bind().feet().arr();
         if !matches!(act, Act::Push | Act::Turn | Act::Rest) {
-            s.haul.pending = Some((act, arg, RETRY));
+            s.haul.pending = Some(Ask::new(act, arg, RETRY));
         }
+        self.haul_says(s, act, arg);
+    }
+
+    fn haul_says(&mut self, s: &mut Session, act: Act, arg: u32) {
+        let pos = s.player.bind().feet().arr();
         let act = act as u8;
         s.send(ClientMsg::Event(GameEvent::HaulAct { act, arg, pos }));
         self.zone_settles(s);
@@ -391,15 +432,18 @@ impl Game {
     }
 
     fn haul_retries(&mut self, s: &mut Session, dt: f32) {
-        let Some((act, arg, t)) = &mut s.haul.pending else {
+        let Some(mut ask) = s.haul.pending.take() else {
             return;
         };
-        *t -= dt;
-        let (act, arg, due) = (*act, *arg, *t <= 0.0);
-        if Self::haul_answered(s, act, arg) {
-            s.haul.pending = None;
-        } else if due {
-            self.haul_request(s, act, arg);
+        if Self::haul_answered(s, ask.act, ask.arg) {
+            return;
+        }
+        let now = ask.tick(dt);
+        if now != Asks::GivesUp {
+            s.haul.pending = Some(ask);
+        }
+        if now == Asks::Again {
+            self.haul_says(s, ask.act, ask.arg);
         }
     }
 
@@ -431,6 +475,16 @@ impl Game {
                 MenuOpt::Info,
             ),
         ];
+        let waits = (self.character.haul.waits(super::econ::server_now())).filter(|r| {
+            !s.zone
+                .party
+                .values()
+                .any(|m| Some(m.id) != s.my_id && m.zone == **r)
+        });
+        if waits.is_some() {
+            let back = "Go back to Patience: she waits where you left her, not for long".to_owned();
+            opts.insert(0, (back, MenuOpt::Haul(Pick::Back)));
+        }
         for m in s.zone.party.values() {
             if Some(m.id) == s.my_id || !is_road(&m.zone) {
                 continue;
@@ -452,6 +506,12 @@ impl Game {
         match pick {
             Pick::Open => self.haul_open(s, None),
             Pick::Leave => self.haul_go_back(s),
+            Pick::Back => {
+                if let Some(road) = self.character.haul.on.as_ref().map(|o| o.road.clone()) {
+                    audio::play(ev::WAYPOINT_TRAVEL);
+                    self.start_travel(s, &road, Arrival::Spawn);
+                }
+            }
             Pick::Results => {
                 if let Some(lines) = s.haul.last.clone() {
                     Self::trials_results_show(s, &lines);
@@ -484,7 +544,8 @@ impl Game {
                 MenuOpt::Haul(Pick::Results),
             ));
         }
-        opts.push(("Back to Hob Tallow".to_owned(), MenuOpt::Haul(Pick::Leave)));
+        let back = format!("Back to {}", Self::haul_leads_to(s));
+        opts.push((back, MenuOpt::Haul(Pick::Leave)));
         self.show_list_menu(s, hl::NAME, opts, 0);
     }
 
@@ -496,17 +557,17 @@ impl Game {
             return;
         };
         let one = |n: usize, at: V2, reach: f32| Candidate::new(Source::Haul, n, at, reach);
-        let over = h.stage().over();
-        if over {
-            out.push(one(CART, cart, 48.0));
-            return;
-        }
+        // (When it is over, too: somebody may be down there yet.)
         if h.s.lift > UP_THERE
             && let Some(c) = r.chain().filter(|c| (c.y - feet.y).abs() < 30.0)
             // (Not for those who stand on her deck: they want the winches.)
             && r.cage(&h.s).is_some_and(|deck| feet.y > deck.y + 14.0)
         {
             out.push(one(CHAIN, c, 60.0));
+            return;
+        }
+        if h.stage().over() {
+            out.push(one(CART, cart, 48.0));
             return;
         }
         if let Some(load) = h.load_of(s.me()) {
@@ -542,6 +603,8 @@ impl Game {
         }
         if !self.haul_hoists(s) {
             out.push(one(CART, cart - V2::new(26.0, 0.0), 40.0));
+            // (Whoever takes hold of her front walks round to the handle.)
+            out.push(one(CART, cart + V2::new(20.0, 0.0), 26.0));
         }
     }
 
@@ -624,12 +687,12 @@ impl Game {
         s.haul.hold_t = RETRY;
         match hold {
             Some(Hold::Work(n)) => {
-                // (At the cage's winch one stands on the cage, not on the ground it has just left.)
+                // (At the cage's winch one stands on the cage, not on the ground it has just left, nor beside it.)
                 let r = s.haul.road.clone();
-                let on = r.filter(|r| r.works[n].kind == WorkKind::Cage);
-                if let Some(at) = on.and_then(|r| r.work_at(n, &s.haul.s))
-                    && s.player.bind().feet().y > at.y + 2.0
-                {
+                let feet = s.player.bind().feet();
+                let on =
+                    r.filter(|r| r.works[n].kind == WorkKind::Cage && !r.aboard(&s.haul.s, feet));
+                if let Some(at) = on.and_then(|r| r.work_at(n, &s.haul.s)) {
                     s.player.bind_mut().teleport(at - V2::new(0.0, 1.0));
                 }
                 Self::cosmetic_craft_pose(s);
@@ -665,7 +728,7 @@ impl Game {
                 self.haul_holds(s, None);
             } else if let (Hold::Cart, Some(cart)) = (hold, s.haul.cart()) {
                 // We walk along behind her.
-                let at = cart.x - BEHIND - APART * Self::haul_place(s) as f32;
+                let at = cart.x - behind(Self::haul_place(s));
                 let off = at - s.player.bind().feet().x;
                 let x = (s.haul.s.v + off * 5.0) / RUN;
                 return MoveInput {
@@ -724,6 +787,11 @@ impl Game {
             }
         };
         if !stands || !near || s.haul.stage().over() {
+            // (Struck off her, or she has run away from us: nobody has let go by themselves.)
+            let lost = hold == Hold::Cart && stands && !s.haul.stage().over();
+            if lost && !self.haul_hoists(s) {
+                s.toast("You have lost hold of her");
+            }
             self.haul_holds(s, None);
             return;
         }
@@ -777,7 +845,10 @@ impl Game {
             let dmg = (dmg..dmg * 40).find(|d| worn.damage_taken(*d) >= dmg);
             let dmg = dmg.unwrap_or_default();
             s.combat.hurt_cause = "the_dark";
+            // (It is no fight: who is stuck in the dark may still ask for the way back to the cart.)
+            let fought = s.combat.last_fight_t;
             self.combat_damage_player_knock(s, dmg, feet.x, None, 0.0);
+            s.combat.last_fight_t = fought;
         }
     }
 
@@ -818,6 +889,12 @@ impl Game {
         godot_print!("[haul] stuck: back to the cart");
     }
 
+    /// We stand at the cart already, as far as "I'm stuck" goes.
+    pub(super) fn haul_at_cart(s: &Session) -> bool {
+        let off = Self::haul_beside(s) - s.player.bind().feet();
+        off.length() <= crate::logic::stuck::AT_REST_POINT
+    }
+
     /// Where one stands at the cart.
     fn haul_beside(s: &Session) -> V2 {
         match &s.haul.road {
@@ -830,6 +907,10 @@ impl Game {
     fn haul_placed(&mut self, s: &mut Session) {
         if std::mem::replace(&mut s.haul.placed, true) {
             return;
+        }
+        if s.haul.stage() == Stage::Waits && s.haul.present > 0.0 {
+            // (She was under way with us: the server has begun anew since.)
+            return self.haul_given_up(s);
         }
         if s.haul.stage() == Stage::Rolls
             && s.haul.s.x > s.haul.road.as_ref().map_or(0.0, |r| r.from) + 40.0
@@ -922,7 +1003,11 @@ impl Game {
         self.haul_work(s, dt);
         self.haul_dark(s, dt);
         if s.haul.stage() == Stage::Rolls {
-            s.haul.present += dt;
+            s.haul.noted_t -= dt;
+            if s.haul.noted_t <= 0.0 {
+                s.haul.noted_t = NOTED_EVERY;
+                self.haul_notes_down(s);
+            }
         }
         self.haul_news(s, &r);
         self.haul_look(s, &r, dt);
@@ -1205,6 +1290,12 @@ impl Game {
         };
         let low = h.stage() == Stage::Rolls && Lamp::of(h.s.oil) <= Lamp::Low;
         Self::trials_tracker_warns(s, low);
+        // (Read aloud when it is something else, not at every plank.)
+        let gist = view.3.replace(|c: char| c.is_ascii_digit(), "");
+        if gist != s.haul.told {
+            speech::say_as("task", &view.3, speech::Priority::Normal);
+            s.haul.told = gist;
+        }
         self.trials_draw_tracker(s, Some(view));
     }
 
@@ -1263,7 +1354,7 @@ impl Game {
                 let want = hl::hoist_hands(n);
                 format!("Turn the cage's winches ({want} wanted), and keep her lit")
             }
-            What::Hoist if near => "The Long Hoist: fill her lamp first".to_owned(),
+            What::Hoist if near && h.oil < 85.0 => "The Long Hoist: fill her lamp first".to_owned(),
             What::End if near => "Nearly there".to_owned(),
             _ => "Push, fetch oil, keep them off her".to_owned(),
         }

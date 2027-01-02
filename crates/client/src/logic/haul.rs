@@ -81,6 +81,62 @@ impl Notes {
     }
 }
 
+/// How far behind her whoever pushes as number `place` walks (px): in rows of four, or the last of many would be out of her reach.
+pub fn behind(place: usize) -> f32 {
+    let (row, at) = (place / 4, place % 4);
+    50.0 + 11.0 * at as f32 - 2.5 * (row % 4) as f32
+}
+
+/// How much of the journey went by with us between two states of it, by the zone's clock: ours runs slow on a slow machine. (s)
+pub fn passed(was: f32, is: f32) -> f32 {
+    (sound(is) - sound(was)).clamp(0.0, 10.0)
+}
+
+/// How often something is asked for that doesn't come about: then we have gone on, and don't want it any more.
+const ASKS: u8 = 3;
+
+/// Something we asked the zone for.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ask {
+    pub act: coop_sim::haul::run::Act,
+    pub arg: u32,
+    every: f32,
+    t: f32,
+    times: u8,
+}
+
+/// What becomes of it now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Asks {
+    Waits,
+    Again,
+    GivesUp,
+}
+
+impl Ask {
+    pub fn new(act: coop_sim::haul::run::Act, arg: u32, every: f32) -> Self {
+        Self {
+            act,
+            arg,
+            every,
+            t: every,
+            times: 1,
+        }
+    }
+
+    pub fn tick(&mut self, dt: f32) -> Asks {
+        self.t -= dt;
+        if self.t > 0.0 {
+            return Asks::Waits;
+        }
+        if self.times >= ASKS {
+            return Asks::GivesUp;
+        }
+        (self.t, self.times) = (self.every, self.times + 1);
+        Asks::Again
+    }
+}
+
 /// The title that comes with the first of them.
 pub const TITLE: &str = "lamp_carter";
 pub const DYE: &str = "lamp_oil";
@@ -150,6 +206,20 @@ pub struct HaulSave {
     pub had: BTreeSet<Gift>,
     /// Waylamps that burned at the end of a journey, all in all.
     pub lamps: u32,
+    /// The journey we are on, or were on last, as long as it isn't settled.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub on: Option<Under>,
+}
+
+/// A journey that isn't over for us: whoever goes and comes back has been there as long as they were.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Under {
+    pub road: String,
+    /// How long we have been with it (s).
+    pub present: f32,
+    /// When we were there last (server time, s).
+    pub at: u64,
 }
 
 /// An older game drops `Character::haul`, and a title and a dye that it doesn't know. But every game keeps the account's `milestones` and what the
@@ -193,8 +263,13 @@ impl<'de> Deserialize<'de> for HaulSave {
             settled: list(&v["settled"]),
             had: list(&v["had"]).into_iter().collect(),
             lamps: get(&v["lamps"]),
+            on: get(&v["on"]),
         })
     }
+}
+
+fn sound(v: f32) -> f32 {
+    if v.is_finite() { v.max(0.0) } else { 0.0 }
 }
 
 impl HaulSave {
@@ -211,15 +286,40 @@ impl HaulSave {
         self.day != Some(day)
     }
 
+    /// We come to `road`: how long we have been with its journey already (s).
+    pub fn comes(&self, road: &str) -> f32 {
+        let on = self.on.as_ref().filter(|o| o.road == road);
+        on.map_or(0.0, |o| sound(o.present))
+    }
+
+    /// It is under way, `present` seconds of it with us by now.
+    pub fn stays(&mut self, road: &str, present: f32, now: u64) {
+        if !self.is_settled(road) {
+            self.on = Some(Under {
+                road: road.to_owned(),
+                present,
+                at: now,
+            });
+        }
+    }
+
+    /// A journey we left that may still wait for us.
+    pub fn waits(&self, now: u64) -> Option<&str> {
+        let held = coop_sim::haul::HELD as u64;
+        let on = self.on.as_ref();
+        let on = on.filter(|o| now.abs_diff(o.at) < held && !self.is_settled(&o.road));
+        on.map(|o| o.road.as_str())
+    }
+
     /// The journey on `road` is over, `present` seconds of it with us. `None`: nothing to pay, or paid already.
     pub fn settle(&mut self, road: &str, o: &Outcome, present: f32, day: u32) -> Option<Pay> {
         if self.is_settled(road) {
             return None;
         }
         self.settled.push(road.to_owned());
+        self.on.take_if(|o| o.road == road);
         let old = self.settled.len().saturating_sub(SETTLED_KEPT);
         self.settled.drain(..old);
-        let sound = |v: f32| if v.is_finite() { v.max(0.0) } else { 0.0 };
         if sound(present) < PRESENT.min(sound(o.secs) / 3.0).max(10.0) {
             return None;
         }
@@ -318,6 +418,58 @@ mod tests {
         }
         let mut notes = Notes::default();
         assert!((0..9000).all(|_| notes.tick(0.1, false, 1, true).is_none()));
+    }
+
+    #[test]
+    fn whoever_drops_out_and_comes_back_was_there_all_the_same() {
+        let mut s = HaulSave::default();
+        s.stays("haul-1-1e", 600.0, 1000);
+        // (Their game ends here, and starts again.)
+        let mut s: HaulSave = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(s.waits(1060), Some("haul-1-1e"));
+        assert_eq!((s.waits(1095), s.waits(1)), (None, None));
+        assert_eq!((s.comes("haul-1-1e"), s.comes("haul-2-1e")), (600.0, 0.0));
+        let present = s.comes("haul-1-1e") + 5.0;
+        let pay = s.settle("haul-1-1e", &end(true, 1.0), present, 5);
+        assert!(pay.is_some_and(|p| p.first_today));
+        // It is over: nothing to go back to, and nothing that is counted for another one.
+        s.stays("haul-1-1e", 700.0, 1100);
+        assert!(s.on.is_none() && s.waits(1100).is_none());
+        // Going from one road to another doesn't add up.
+        s.stays("haul-2-1e", 300.0, 2000);
+        assert_eq!(s.comes("haul-3-1e"), 0.0);
+        let odd = r#"{"done": 1, "on": {"road": 4}}"#;
+        assert!(serde_json::from_str::<HaulSave>(odd).unwrap().on.is_none());
+    }
+
+    #[test]
+    fn time_with_her_goes_by_the_zones_clock() {
+        // (A state a second, and some in between; one that hangs for long doesn't count it all.)
+        let states = [30.0, 31.0, 31.4, 32.4, 32.4, 600.0];
+        let all: f32 = states.windows(2).map(|w| passed(w[0], w[1])).sum();
+        assert!((all - 12.4).abs() < 1e-3, "{all}");
+        assert_eq!((passed(50.0, 3.0), passed(f32::NAN, 2.0)), (0.0, 2.0));
+        assert_eq!(passed(1.0, f32::INFINITY), 0.0);
+    }
+
+    #[test]
+    fn everybody_who_pushes_is_within_her_reach() {
+        use coop_sim::haul::run::PUSH_REACH;
+        let all: Vec<f32> = (0..16).map(behind).collect();
+        assert!(
+            all.iter().all(|d| (40.0..PUSH_REACH + 20.0).contains(d)),
+            "{all:?}"
+        );
+        let set: BTreeSet<i32> = all.iter().map(|d| (d * 10.0) as i32).collect();
+        assert_eq!(set.len(), all.len(), "two in one place");
+    }
+
+    #[test]
+    fn what_does_not_come_about_is_not_asked_for_for_ever() {
+        let mut a = Ask::new(coop_sim::haul::run::Act::Take, 3, 1.2);
+        let got: Vec<Asks> = (0..100).map(|_| a.tick(0.1)).collect();
+        assert_eq!(got.iter().filter(|g| **g == Asks::Again).count(), 2);
+        assert_eq!(got.last(), Some(&Asks::GivesUp));
     }
 
     #[test]

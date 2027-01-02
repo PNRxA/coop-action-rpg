@@ -1,7 +1,8 @@
 //! Test hooks of the Dead Mile, and what the pilot sees of it (its strategy: `logic/pilot/haul.rs`).
 //!
 //! `--haul-open[=SEED]`: opens a road (with this seed) as soon as the session stands. `--haul-join`: goes after the first party member
-//! who is on one (`--haul-join=SECS`: that long after they set out). `--haul-wait=N`: nobody pushes before N are here.
+//! who is on one (`--haul-join=SECS`: that long after they set out). `--haul-back`: back to the journey this character left, as
+//! Hob's menu offers it. `--haul-wait=N`: nobody pushes before N are here.
 //! `--haul-leave=SECS`: this game ends so long into the journey
 //! (`--haul-leave-can`: with a can in hand, from then on). `--haul-go=SECS`: walks out to Hob instead. `--haul-idle`: does nothing at all.
 //! `--haul-quit`: ends after the results. `--haul-shots=DIR`: a picture of every place and of each foe striking in the dark; `--haul-film=PLACE:SECS`: twelve a second of this one
@@ -21,6 +22,7 @@ use crate::logic::pilot::haul::{Does, Memory, RoadView, order};
 pub(in crate::nodes) struct HaulBot {
     open: Option<Option<u32>>,
     join: Option<f32>,
+    back: bool,
     wait: usize,
     leave: Option<f32>,
     with_can: bool,
@@ -61,6 +63,7 @@ impl HaulBot {
         Self {
             open: arg("--haul-open").map(|v| v.parse().ok()),
             join: secs("--haul-join"),
+            back: arg("--haul-back").is_some(),
             wait: arg("--haul-wait").and_then(|v| v.parse().ok()).unwrap_or(1),
             leave: secs("--haul-leave"),
             with_can: arg("--haul-leave-can").is_some(),
@@ -88,6 +91,12 @@ impl Game {
         if !s.haul.here() {
             if let Some(seed) = s.haul.bot.open.take() {
                 self.haul_open(s, seed);
+            } else if std::mem::take(&mut s.haul.bot.back) {
+                let waits = self.character.haul.waits(super::econ::server_now());
+                godot_print!("[haul] bot: back to {waits:?}");
+                if waits.is_some() {
+                    self.haul_menu_pick(s, super::haul::Pick::Back);
+                }
             } else if let Some(wait) = s.haul.bot.join {
                 let there = s.zone.party.values().find(|m| is_road(&m.zone));
                 if let Some((zone, id)) = there.map(|m| (m.zone.clone(), m.id)) {

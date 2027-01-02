@@ -1,0 +1,146 @@
+# Smoke stage "forge-list": six things made in a row far down the forge's long list. The chosen row stays where it is on the screen
+# (the list slid down a little after each, until the row was gone); `words` says where that is.
+wait 3.0
+key QuoteLeft
+wait 0.3
+type kit 50
+key Enter
+wait 0.1
+type skill anvilwork 50
+key Enter
+wait 0.1
+type coins 90000
+key Enter
+wait 0.1
+type give iron_ore 99
+key Enter
+wait 0.1
+type give rootwound_fibre 99
+key Enter
+wait 0.1
+type give starsteel_ore 99
+key Enter
+wait 0.1
+type give resonant_ember 99
+key Enter
+wait 0.1
+type give scrap_bundle 99
+key Enter
+wait 0.1
+type tp hub forge
+key Enter
+wait 0.1
+wait 0.6
+key QuoteLeft
+wait 0.3
+key W                  # Bran greets a newcomer first
+wait 2.5
+key Enter
+wait 1.0
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Down
+wait 0.04
+key Up
+wait 0.04
+key Up
+wait 0.04
+wait 0.3
+log made 0
+words
+key Enter              # the recipe
+wait 0.3
+key Enter              # Craft
+wait 0.6
+log made 1
+words
+key Enter
+wait 0.3
+key Enter
+wait 0.6
+log made 2
+words
+key Enter
+wait 0.3
+key Enter
+wait 0.6
+log made 3
+words
+key Enter
+wait 0.3
+key Enter
+wait 0.6
+log made 4
+words
+key Enter
+wait 0.3
+key Enter
+wait 0.6
+log made 5
+words
+key Enter
+wait 0.3
+key Enter
+wait 0.6
+log made 6
+words
+check forge
+quit

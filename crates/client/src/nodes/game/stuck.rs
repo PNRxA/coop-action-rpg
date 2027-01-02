@@ -22,6 +22,8 @@ impl Game {
                 Place::Sounding
             } else if crate::logic::lodging::is_lodge(zone) {
                 Place::Lodging
+            } else if s.haul.here() && Self::haul_at_cart(s) {
+                Place::Cart
             } else if s.haul.here() {
                 Place::Road
             } else {
@@ -48,6 +50,7 @@ impl Game {
             Way::LeaveTrial => format!("Leaves the trial, to {}", name(&s.zone.world.start)),
             Way::ClimbOut => "Climbs out of the Sounding".to_owned(),
             Way::ToCart => "Back to the lamp cart".to_owned(),
+            Way::LeaveRoad => format!("Leaves the journey, back to {}", Self::haul_leads_to(s)),
         })
     }
 
@@ -78,6 +81,7 @@ impl Game {
                     Way::LeaveTrial => self.trials_leave(&mut s),
                     Way::ClimbOut => self.sounding_leave(&mut s),
                     Way::ToCart => self.haul_to_cart(&mut s),
+                    Way::LeaveRoad => self.haul_go_back(&mut s),
                 }
             }
         }
