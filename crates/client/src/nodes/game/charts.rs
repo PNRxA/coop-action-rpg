@@ -729,7 +729,8 @@ impl Game {
     pub(super) fn charts_said(&mut self, s: &mut Session, from: PlayerId, said: Said) {
         match said {
             Said::Dug { id, .. } => {
-                s.charts.theirs.insert(id, (0.0, false));
+                // (Guards that are up stay so, whoever digs there too.)
+                s.charts.theirs.entry(id).or_insert((0.0, false)).0 = 0.0;
                 let who = s.remote_name(from);
                 if s.charts.friends.values().any(|f| f.1.id == id)
                     || self.chart_of_ours(id).is_some()
@@ -740,13 +741,12 @@ impl Game {
                 }
             }
             Said::Guarded { id } => {
-                match s.charts.waiting.as_mut().filter(|w| w.chart.id == id) {
-                    Some(w) => w.guarded = true,
-                    None => {
-                        s.charts.theirs.insert(id, (0.0, true));
-                    }
-                }
-                if self.chart_known_here(s, id).is_some() {
+                // (Said again to everybody whenever somebody else digs there.)
+                let knew = match s.charts.waiting.as_mut().filter(|w| w.chart.id == id) {
+                    Some(w) => std::mem::replace(&mut w.guarded, true),
+                    None => (s.charts.theirs.insert(id, (0.0, true))).is_some_and(|b| b.1),
+                };
+                if !knew && self.chart_known_here(s, id).is_some() {
                     godot_print!("[chart] {id:x} is guarded");
                     audio::play(ev::ENEMY_SPAWNED);
                     s.toast("It wasn't buried alone!");
