@@ -16,12 +16,13 @@ import artkit as K
 import raster as R
 
 from .dusk_foes_kit import (CORD, INK, LEAD, NIGHT, OXBLOOD, PEWTER, PLUM, RIM, RIM_D, S_C, S_D, S_M, S_W, STONE, VOID, D,
-                            fade, fall_apart, glow_overlay, ik, local, pol, rows)
+                            fade, fall_apart, glow_overlay, ik, local, pol, room, rows)
+from .foe_kit import mirrored, mix
 
 BEAT = (0, 1, 2, 1)
 
 
-# --- Thudkin (40x40, box 22x22) -----------------------------------------------------------------
+# --- Thudkin (56x48, box 22x22) -----------------------------------------------------------------
 def _sole(p, x, y, rmp, w=4.6, h=4.6, deg=0.0, bias=0.0):
     """A stone foot: a dressed block with a worn toe. (x, y) is the middle of its sole."""
     q = local((x, y), deg)
@@ -29,10 +30,11 @@ def _sole(p, x, y, rmp, w=4.6, h=4.6, deg=0.0, bias=0.0):
 
 
 def thudkin(x=20.0, y=26.0, deg=0.0, sx=1.0, sy=1.0, feet=((-6.5, 0.0, 0.0), (6.5, 0.0, 0.0)), line="limp", f=0, hot=0.0, eye="open",
-            dust=0.0, streak=False, tag="thudkin"):
+            dust=0.0, streak=False, face=0.0, legs=True, pull=3.0, dark=False, tag="thudkin"):
     """(x, y): middle of the bob's widest ring; feet: (x from the middle, height off the floor, turn);
-    line: how the cut line on its eyelet hangs."""
-    p = D(40, 40)
+    line: how the cut line on its eyelet hangs, or its points from the eyelet on; pull: how high it is drawn when taut;
+    face: how far round its front has turned (0 = ahead, 5 = ours, 12 and more = away); legs: whether the feet are still on."""
+    p = room(56, 48, 8, 8)
     fl = 39.0
     q = local((x, y), deg, sx, sy)
     top = q((0, -12.5))[0]
@@ -41,15 +43,16 @@ def thudkin(x=20.0, y=26.0, deg=0.0, sx=1.0, sy=1.0, feet=((-6.5, 0.0, 0.0), (6.
             p.put(p.line((x + dx, y - 13 - l), (x + dx, y - 14)), CORD[4 if k % 2 else 5])
     s = BEAT[f % 4]
     pts = {"limp": [top, (top[0] - 2, top[1] - 3), (top[0] - 6, top[1] - 3 + s * 0.5), (top[0] - 9, top[1] + 1 + s), (top[0] - 10 + s * 0.5, top[1] + 5 + s)],
-           "taut": [top, (top[0], 3)],
+           "taut": [top, (top[0], pull)],
            "trail": [top, (top[0] - 2, top[1] - 4), (top[0] + 1, top[1] - 8), (top[0] - 1, max(2, top[1] - 12))],
-           "flop": [top, (top[0] + 4, top[1] - 1), (top[0] + 8, top[1] + 3), (top[0] + 9, top[1] + 8 + s)]}.get(line)
+           "flop": [top, (top[0] + 4, top[1] - 1), (top[0] + 8, top[1] + 3), (top[0] + 9, top[1] + 8 + s)]}.get(line) if isinstance(line, str) else [top, *((top[0] + u, top[1] + v) for u, v in line)]
     fx, fy, fd = feet[0]
     hip = q((-4, 4), (5, 4))
     for i, (fx, fy, fd) in enumerate(feet):
         far = i == 0
         foot = (x + fx, fl - fy)
-        p.limb(hip[i], (foot[0], foot[1] - 3), 2.0, 1.8, NIGHT)
+        if legs:
+            p.limb(hip[i], (foot[0], foot[1] - 3), 2.0, 1.8, NIGHT)
         _sole(p, foot[0], foot[1], NIGHT if far else STONE, deg=fd, bias=-0.06 if far else 0.0)
     if pts:
         p.cord(pts)
@@ -71,57 +74,80 @@ def thudkin(x=20.0, y=26.0, deg=0.0, sx=1.0, sy=1.0, feet=((-6.5, 0.0, 0.0), (6.
     tip = body & p.ell(*q((0, 12.6))[0], 3.2, 3.4)
     p.put(tip & p.ell(*q((1, 11.5))[0], 1.4, 2.0), PEWTER[6])
     # the face: a sight slot cut under the cap, two star eyes in it
-    p.put(p.poly(q((-2.6, -1.8), (9.4, -1.8), (9.8, 0.6), (8.6, 2.6), (-1.6, 2.6))) & body, INK)
-    for u in (0.4, 6.2):
+    if face < 14:
+        p.put(p.poly(q(*((u - face, v) for u, v in ((-2.6, -1.8), (9.4, -1.8), (9.8, 0.6), (8.6, 2.6), (-1.6, 2.6))))) & body, INK)
+    for u in (0.4 - face, 6.2 - face):
+        if abs(u) > 8:
+            continue
         ex, ey = q((u, 0.4))[0]
         if eye == "x":
             c = (math.floor(ex), math.floor(ey))
             p.put(p.line((c[0] - 1, c[1] - 1), (c[0] + 1, c[1] + 1)) | p.line((c[0] - 1, c[1] + 1), (c[0] + 1, c[1] - 1)), S_D)
         else:
             p.eye(ex, ey - 1, hot, shut=eye == "shut")
-    if eye == "open" and hot < 1:                                            # the cap frowns
-        a, b = q((2.8, -2.4), (5.4, -2.4))
+    if eye == "open" and hot < 1 and face < 3:                                            # the cap frowns
+        a, b = q((2.8 - face, -2.4), (5.4 - face, -2.4))
         p.put(p.line(a, b), PEWTER[2])
     if dust > 0:
         for k in range(7):
             a = -1 if k % 2 else 1
             xx = x + a * (7 + dust * 7 + (k // 2) * 2.4)
             r = (2.6 - dust * 1.2) * (0.7 + 0.5 * R.hash01(k, f, 3))
-            m = p.ell(xx, fl - r * 0.5 - dust * 3 * R.hash01(k, 5), r, r * 0.8) & p.rect(2, 2, 37, 38)
+            m = p.ell(xx, fl - r * 0.5 - dust * 3 * R.hash01(k, 5), r, r * 0.8) & p.rect(-6, -6, 45, 38)
             p.under(m, STONE[4 if k % 3 else 5])
+    if dark:
+        p.dull()
     return p.done(True, tag)
 
 
 def thudkin_frames():
+    """How it moves: somebody still has hold of its line, or it thinks so. It stumps along, is hauled up by nothing, drops
+    like what it is, and then can't get its point out of the floor."""
     B = thudkin
-    idle = [B(y=25 + (0, 0, 1, 1)[f], sy=(1, 1, 0.97, 0.97)[f], sx=(1, 1, 1.02, 1.02)[f], f=f) for f in range(4)]
+    breath = lambda i, n: 0.5 - 0.5 * K.cos(2 * math.pi * i / n)  # noqa: E731
+    limp = lambda i, n, k=1.0: ((-2, -3), (-6 - 0.5 * k * K.sin(2 * math.pi * i / n - 0.5), -3 + 0.8 * k * K.sin(2 * math.pi * i / n - 0.9)), (-9, 1 + 1.4 * k * K.sin(2 * math.pi * i / n - 1.4)), (-10 + k * K.sin(2 * math.pi * i / n - 2.0), 5 + 1.6 * k * K.sin(2 * math.pi * i / n - 2.0)))  # noqa: E731
+    idle = [B(y=25 + breath(i, 6), sy=1 - 0.035 * breath(i, 6), sx=1 + 0.025 * breath(i, 6), line=limp(i, 6)) for i in range(6)]
+    # It tries whether it still hangs true: the line stands up, it lets itself swing out, and comes to rest dead plumb.
+    idle_look = [B(y=25.6, line=((-2, -4), (-5, -6), (-8, -4), (-10, 0))), B(y=24.6, line=((-1, -5), (-2, -9), (-4, -11), (-7, -10)), eye="shut"), B(y=23.4, sy=1.03, line="taut", pull=-1, eye="shut"), B(x=21.4, y=23.2, deg=-9, sy=1.03, line="taut", pull=-3, eye="shut"), B(x=18.8, y=23.2, deg=8, sy=1.03, line="taut", pull=-3, eye="shut"),
+                 B(x=20.6, y=23.2, deg=-4, sy=1.03, line="taut", pull=-3, eye="shut"), B(y=23.2, sy=1.03, line="taut", pull=-3, eye="shut"), B(y=23.2, sy=1.03, line="taut", pull=-3, hot=0.5), B(y=26.4, sx=1.05, sy=0.94, line=((-1, -4), (-3, -7), (-7, -6), (-9, -3))), B(y=25.4, line=limp(2, 6, 1.5))]
     walk = []
-    for f in range(6):                              # it stumps along, tipping from foot to foot
-        a = 2 * math.pi * f / 6
-        up = [max(0.0, K.sin(a + d)) * 4 for d in (0, math.pi)]
-        st = [K.cos(a + d) * 3 for d in (0, math.pi)]
-        walk.append(B(y=25 - abs(K.sin(a)) * 1.4, deg=8 * K.sin(a), f=f, feet=((-6 + st[0], up[0], -up[0] * 3), (6 + st[1], up[1], -up[1] * 3))))
-    windup = [B(y=26.6, sx=1.06, sy=0.92, feet=((-7.5, 0, 0), (7.5, 0, 0)), f=1, hot=0.4),
-              B(y=28.6, sx=1.16, sy=0.80, feet=((-10, 0, 0), (10, 0, 0)), line="taut", hot=0.6),
-              B(y=30.0, sx=1.25, sy=0.70, feet=((-11.5, 0, 0), (11.5, 0, 0)), line="taut", hot=1.0)]
-    leap = [B(y=22, sx=0.88, sy=1.14, deg=12, feet=((-7, 3, 30), (4, 1.5, 24)), line="trail", hot=1.0),
-            B(y=21, deg=4, feet=((-9, 13, 24), (9, 13, -24)), line="trail", f=1, hot=0.6),
-            B(y=23, sx=0.88, sy=1.16, deg=-4, feet=((-8, 17, 40), (9, 18, -40)), line="trail", hot=1.0, streak=True)]
-    up = ((-9.5, 14, 60), (9.5, 14, -60))
-    recover = [B(y=29.5, sx=1.08, sy=0.92, feet=((-11, 9, 50), (11, 9, -50)), line="flop", eye="shut", dust=0.2),
-               B(y=30, deg=-6, feet=up, line="flop", f=1, eye="shut", dust=0.7),
-               B(y=30, deg=6, feet=((-10, 16, 70), (10, 12, -50)), line="flop", f=2, eye="shut"),
-               B(y=30, deg=-6, feet=((-10, 12, 50), (10, 16, -70)), line="flop", f=3, eye="shut")]
-    hurt = [B(x=18, y=24, deg=-20, feet=((-5, 0, 0), (8, 5, -30)), line="trail", eye="x"),
-            B(x=19, y=25, deg=-10, feet=((-6, 0, 0), (7, 2, -14)), f=2, eye="x")]
-    last = B(y=27, deg=-6, feet=((-7, 0, 0), (7, 0, 0)), line="flop", eye="x")
-    seeds = ((13.5, 36, -4, -20, 0), (26.5, 36, 4, 18, 0), (20, 36, 1, 80, 0), (14, 24, -6, -60, 1), (27, 27, 6, 50, 1), (20, 15, 6, 120, 4))
-    death = [B(x=18, y=22, deg=-26, feet=((-4, 1, 0), (8, 7, -40)), line="trail", eye="x", hot=1), last,
-             *fall_apart(last, seeds, 38, tag="thudkin.death", motes=(((20, 16),), ((21, 9),)))]
-    return [("idle", idle), ("walk", walk), ("windup", windup), ("leap", leap), ("recover", recover), ("hurt", hurt), ("death", death)]
+    for f in range(8):                              # it stumps along, tipping from foot to foot, the line a step behind
+        a = 2 * math.pi * f / 8
+        up = [max(0.0, K.sin(a + d)) * 4.5 for d in (0, math.pi)]
+        st = [K.cos(a + d) * 3.4 for d in (0, math.pi)]
+        late = K.sin(a - 0.9)
+        walk.append(B(y=25.4 - abs(K.sin(a)) * 1.8, deg=9 * K.sin(a), sy=1 - 0.05 * max(0, K.cos(2 * a)), feet=((-6 + st[0], up[0], -up[0] * 3), (6 + st[1], up[1], -up[1] * 3)),
+                      line=((-2 - late, -3), (-6 - late * 1.6, -3 - late), (-9 - late * 1.6, 1 - late * 1.8), (-10 - late * 2.4, 5 - late * 2.4))))
+    turn = [B(y=25.8, face=10, sx=0.98, line=((1, -4), (-1, -7), (-5, -7), (-8, -4))), B(y=24.6, face=7, sx=0.95, feet=((-5, 1, 0), (5, 0, 0)), line=((1, -4), (3, -7), (1, -9), (-3, -9))), B(y=24.6, face=4, sx=0.95, feet=((-5, 0, 0), (5, 1.5, 0)), line=((1, -4), (4, -6), (8, -5), (10, -2))),
+            B(y=25.8, face=1.4, line=((-1, -4), (1, -7), (-3, -8), (-6, -6)))]
+    notice = [B(y=27, sx=1.06, sy=0.92, feet=((-7, 0, 0), (7, 0, 0)), line=limp(0, 6), eye="shut"), B(y=20.6, sx=0.93, sy=1.08, feet=((-6, 3.4, 10), (6, 3.4, -10)), line=((0, -5), (1, -9), (-1, -12), (1, -15)), hot=0.6),
+              B(y=22, sx=0.95, sy=1.05, feet=((-6, 1.6, 6), (6, 1.6, -6)), line=((0, -5), (-1, -9), (1, -12), (-2, -14)), hot=0.6), B(y=26.4, sx=1.05, sy=0.94, line=((-1, -4), (-4, -6), (-7, -4), (-9, -1)))]
+    wide = lambda w: ((-w, 0, 0), (w, 0, 0))  # noqa: E731
+    windup = [B(y=26.2, sx=1.04, sy=0.95, feet=wide(7), line=((-1, -4), (-3, -8), (-6, -9), (-9, -7)), hot=0.4), B(y=27, sx=1.07, sy=0.90, feet=wide(8), line="taut", pull=3, hot=0.4), B(y=28.2, sx=1.13, sy=0.83, feet=wide(9.4), line="taut", pull=0, hot=0.6),
+              B(y=29.2, sx=1.19, sy=0.76, feet=wide(10.6), line="taut", pull=-2, hot=0.6), B(y=30.0, sx=1.25, sy=0.70, feet=wide(11.5), line="taut", pull=-4, hot=1.0), B(y=30.5, sx=1.3, sy=0.66, feet=wide(12.4), line="taut", pull=-5, hot=1.0)]
+    leap = [B(y=20, sx=0.82, sy=1.22, deg=8, feet=((-6, 1, 34), (4, 0.4, 24)), line="taut", pull=-5, hot=1.0), B(y=21, sx=0.88, sy=1.14, deg=12, feet=((-7, 5, 40), (4, 3, 34)), line="taut", pull=-5, hot=1.0), B(y=21, sx=0.96, sy=1.04, deg=7, feet=((-8, 10, 34), (7, 9, -6)), line=((-1, -5), (1, -8), (-1, -12), (0, -14)), hot=0.6),
+            B(y=21, sx=1.05, sy=0.96, deg=2, feet=((-9, 14, 24), (9, 14, -24)), line=((-2, -3), (-5, -6), (-8, -4), (-11, -5)), hot=0.6), B(y=21.6, sx=0.96, sy=1.06, deg=-3, feet=((-9, 15, 34), (9, 15, -34)), line=((-1, -5), (-3, -8), (-2, -11), (-4, -13)), hot=1.0),
+            B(y=23, sx=0.86, sy=1.18, deg=-4, feet=((-8, 17, 44), (9, 18, -44)), line=((-1, -5), (1, -8), (-1, -11), (1, -14)), hot=1.0, streak=True), B(y=23, sx=0.84, sy=1.2, deg=-3, feet=((-8, 18, 48), (9, 18, -48)), line=((1, -5), (-1, -8), (1, -11), (-1, -14)), hot=1.0, streak=True)]
+    # In to the rings. It kicks, it thinks, it kicks harder; the third heave has it out.
+    stuck = lambda d=0.0, l=(14, 60), r=(14, -60), **k: B(**{"y": 30, "deg": d, "feet": ((-10, *l), (10, *r)), "line": "flop", "eye": "shut", **k})  # noqa: E731
+    recover = [stuck(y=31, sx=1.16, sy=0.82, l=(6, 40), r=(6, -40), line=((1, -6), (-1, -9), (2, -11), (1, -14)), dust=0.1, eye="x"), stuck(y=29, sx=0.95, sy=1.05, l=(12, 60), r=(12, -60), line=((3, -4), (6, -5), (9, -2), (11, 2)), dust=0.5), stuck(-3, dust=0.95, f=1, l=(15, 66), r=(13, -56)),
+               stuck(-8, l=(11, 46), r=(17, -74), f=2, eye="open"), stuck(8, l=(17, 74), r=(11, -46), f=3, eye="open"), stuck(-8, l=(11, 46), r=(17, -74), f=0, eye="open"), stuck(0, y=30.6, l=(9, 30), r=(9, -30), f=1, eye="shut"),
+               stuck(-12, y=29.4, sy=1.05, l=(10, 40), r=(19, -84), f=2, eye="shut"), stuck(12, y=28.4, sy=1.08, l=(19, 84), r=(10, -40), f=3, eye="shut"), B(y=21, sx=0.9, sy=1.1, deg=5, feet=((-8, 6, 20), (8, 7, -20)), line=((0, -5), (2, -8), (5, -9), (8, -7)), dust=0.4), B(y=27.6, sx=1.1, sy=0.88, feet=wide(8), line=((-1, -4), (-4, -6), (-8, -5), (-10, -2)))]
+    recover_hit = [stuck(-16, y=29.6, l=(17, 74), r=(17, -74), line=((3, -4), (7, -5), (11, -3), (13, 1)), eye="x"), stuck(9, l=(13, 50), r=(15, -66), eye="x", f=2)]
+    hurt = [B(x=17, y=23.4, deg=-24, feet=((-4, 0, 0), (9, 6, -34)), line=((2, -4), (6, -7), (10, -7), (14, -9)), eye="x"), B(x=18, y=24.6, deg=-13, feet=((-5, 0, 0), (8, 3, -18)), line=((1, -4), (4, -6), (7, -4), (9, -1)), eye="x"), B(x=19.4, y=26, deg=5, sy=0.95, line=((-1, -4), (-4, -6), (-7, -4), (-9, -1)), eye="shut")]
+    hurt_back = [B(x=23, y=23.4, deg=24, feet=((-9, 6, 34), (4, 0, 0)), line=((-4, -4), (-9, -5), (-12, -4), (-15, -5)), eye="x"), B(x=22, y=24.6, deg=13, feet=((-8, 3, 18), (5, 0, 0)), line=((-3, -3), (-7, -4), (-11, -2), (-13, 1)), eye="x"), B(x=20.6, y=26, deg=-5, sy=0.95, line=((0, -4), (2, -7), (-1, -9), (-4, -8)), eye="shut")]
+    # Its feet go from under it and it spins on its point, slower and slower, as a top does, until it lies down.
+    off = ((-12, 0, 0), (13, 0, 0))
+    top = lambda d, face, x=20.0, **k: B(**{"x": x, "y": 24.4, "deg": d, "feet": tuple((u + 20 - x, v, w) for u, v, w in off), "legs": False, "face": face, "eye": "x", **k})  # noqa: E731
+    death = [B(x=18, y=21, deg=-26, feet=((-4, 2, 0), (8, 8, -40)), line=((2, -4), (6, -8), (10, -7), (13, -9)), eye="x", hot=1), top(0, 5, y=22, feet=((-9, 3, 40), (10, 4, -50)), line=((0, -5), (4, -7), (8, -6), (11, -8))), top(7, 20, x=21.4, line=((-3, -4), (-8, -5), (-12, -3), (-14, 0))), top(-8, 0, x=18.6, line=((3, -4), (8, -5), (12, -3), (14, 0))),
+             top(11, 9, x=22.2, line=((-3, -3), (-7, -3), (-9, 1), (-9, 5))), top(-17, 20, x=16.8, line=((3, -2), (6, 0), (8, 4), (8, 8)), dark=True), top(34, 4, x=22.6, y=26.4, line=((2, -2), (5, 1), (6, 6), (7, 11)), dark=True),
+             top(76, 3, x=20.6, y=30, line=((3, 1), (6, 4), (8, 7), (12, 7)), dark=True, dust=0.3), top(72, 3, x=20.6, y=30.2, line=((3, 2), (5, 5), (8, 7), (13, 7)), dark=True)]
+    for p, (x, y) in zip(death[5:], ((17, 7), (18, 0), (17, -4))):
+        p.mote(x, y)
+    return [("idle", idle), ("idle_look", idle_look), ("walk", walk), ("turn", turn), ("notice", notice), ("windup", windup), ("leap", leap), ("recover", recover), ("recover_hit", recover_hit), ("hurt", hurt), ("hurt_back", hurt_back), ("death", death)]
 
 
-# --- Glintwing (48x48, centred, box 22x14) ------------------------------------------------------
+# --- Glintwing (60x56, centred, box 22x14) ------------------------------------------------------
 def _wing(p, root, ang, spread, l, far=False, bias=0.0, ragged=0.0):
     """Three long slate blades fanned from a shoulder. ang: direction of the first (0 = right, 90 = up)."""
     rm = NIGHT if far else STONE
@@ -143,12 +169,13 @@ def _wing(p, root, ang, spread, l, far=False, bias=0.0, ragged=0.0):
 
 
 def glintwing(cx=24.0, cy=25.0, deg=0.0, wing=(130.0, 112.0), spread=15.0, tube=0.0, lens=0.5, lid=0.0, tail=0.0, f=0, wl=21.0, ragged=0.0,
-              flash=0.0, tag="glintwing"):
+              flash=0.0, sx=1.0, smoke=(), tag="glintwing"):
     """A spyglass that grew wings. tube: how far it is drawn out; lens: 0 dark .. 1 white hot; lid: 0 open .. 1 shut;
     tail: how the plumb weight on its tail cord swings; wing: where the near and the far wing point
-    (0 = ahead, 90 = up, 180 = back), spread: how the blades fan out from there, towards the tail."""
-    p = D(48, 48)
-    q = local((cx, cy), deg)
+    (0 = ahead, 90 = up, 180 = back), spread: how the blades fan out from there, towards the tail;
+    sx: how much of its length is to be seen as it comes about."""
+    p = room(60, 56, 6, 5)
+    q = local((cx, cy), deg, sx)
     _wing(p, q((1, -3))[0], wing[1] - deg, spread, wl * 0.92, True, -0.06, ragged)
     # tail: cord and a tiny bob
     a = q((-9, 1))[0]
@@ -162,18 +189,19 @@ def glintwing(cx=24.0, cy=25.0, deg=0.0, wing=(130.0, 112.0), spread=15.0, tube=
         m = p.poly(q((x0, -h), (x1, -h), (x1, h), (x0, h)))
         U, V = p.xf(cx, cy, deg)
         p.tone(m, rm, 0.52 + V / h * 0.42)
-        r = m & (U > x1 - 1.6)
+        r = m & (U > x1 * sx - 1.6)
         p.put(r & (V > -h * 0.6), rm[6 if rm is PEWTER else 5])
     lx, ly = q((5.4 + e, 0))[0]
-    m = p.ell(lx, ly, 2.9, 5.6, math.radians(deg))
+    wide = 1 + (1 - sx) * 1.1
+    m = p.ell(lx, ly, 2.9 * wide, 5.6, math.radians(deg))
     p.ring(m)
     p.put(m, NIGHT[3])
     if lid < 0.9:
         hh = 1 - lid
         col = (S_D, S_M, S_C, S_W)
         n = 0 if lens < 0.1 else 1 if lens < 0.6 else 2
-        p.put(p.ell(lx, ly, 2.2, 4.4 * hh), col[n])
-        p.put(p.ell(lx + 0.4, ly, 1.4, 2.6 * hh + lens * 1.0), col[min(3, n + 1)])
+        p.put(p.ell(lx, ly, 2.2 * wide, 4.4 * hh), col[n])
+        p.put(p.ell(lx + 0.4, ly, 1.4 * wide, 2.6 * hh + lens * 1.0), col[min(3, n + 1)])
     if lid > 0:                                       # brass-less lids: two pewter shutters
         U, V = p.xf(lx, ly, deg)
         p.put(m & (np.abs(V) > 5.6 * (1 - lid)), PEWTER[4])
@@ -181,30 +209,54 @@ def glintwing(cx=24.0, cy=25.0, deg=0.0, wing=(130.0, 112.0), spread=15.0, tube=
     if flash > 0:
         for an, l in ((0, 8), (32, 6), (-32, 6), (68, 5), (-68, 5)):
             c = (lx + 1, ly)
-            p.put(p.taper(pol(c, an - deg, 2), pol(c, an - deg, 2 + l * flash), 1.0, 0.5) & p.rect(2, 2, 45, 45), S_C)
+            p.put(p.taper(pol(c, an - deg, 2), pol(c, an - deg, 2 + l * flash), 1.0, 0.5) & p.rect(-4, -3, 52, 49), S_C)
         p.put(p.ell(lx + 1.5, ly, 3.4, 3.4), S_W)
     _wing(p, q((-2, -3))[0], wing[0] - deg, spread, wl, False, 0.06, ragged)
+    for x, y, r in smoke:
+        p.under(p.ell(x, y, r, r * 0.85), STONE[4 if r > 1.5 else 5])
     return p.done(False, tag)
 
 
 def glintwing_frames():
+    """How it moves: an instrument, and vain of it. It draws itself out and pushes itself in, click by click; the wings
+    only carry it. When it has shot it is nothing but a tube with something wrong with it."""
     B = glintwing
-    beat = ((142, 118), (160, 142), (188, 200), (164, 148))
-    glide = [B(cy=25 + (0, 0, -1, -1)[f], wing=beat[f], spread=(17, 15, 11, 14)[f], tail=(0, 1, 2, 1)[f], f=f) for f in range(4)]
-    # the wings clap together straight up, the tube draws out, the lens burns
-    windup = [B(cx=22, deg=2, wing=(112, 96), spread=13, tube=0.35, lens=0.5, tail=1),
-              B(cx=20, deg=1, wing=(100, 88), spread=9, tube=0.7, lens=0.7, tail=2),
-              B(cx=19, cy=26, wing=(91, 80), spread=7, tube=1.0, lens=1.0, tail=3, wl=22)]
-    shoot = [B(cx=18, deg=-5, wing=(124, 108), spread=19, tube=0.35, lens=1.0, flash=1.0, tail=-1, wl=17),
-             B(cx=20, deg=-8, wing=(140, 122), spread=18, tube=0.1, lens=0.6, flash=0.4, tail=0, wl=18),
-             B(cx=22, deg=-3, wing=(148, 128), tube=0.0, lens=0.3, tail=1)]
-    recover = [B(cy=22 + BEAT[f] * 0.7, deg=24 + BEAT[f] * 2, wing=((236, 262), (240, 266), (244, 270), (240, 266))[f], spread=-13, lens=0.0, lid=0.62, tail=1, f=f, wl=18) for f in range(4)]
-    hurt = [B(cx=24, cy=24, deg=-26, wing=(170, 70), spread=16, lens=0.0, lid=0.4, tail=-3, wl=19), B(cx=24, cy=25, deg=-12, wing=(158, 88), spread=16, lens=0.0, lid=0.4, tail=0, wl=20)]
-    last = B(cx=24, cy=23, deg=30, wing=(196, 150), spread=14, lens=0.0, lid=0.5, tail=1, ragged=0.3, wl=17)
-    seeds = ((8, 28, -5, -30, 0), (14, 24, -3, 40, 0), (22, 24, 0, -34, 0), (28, 26, 3, 30, 1), (32, 29, 5, 60, 0), (12, 14, -2, 90, 3))
-    death = [B(cx=24, cy=23, deg=-34, wing=(176, 60), spread=20, lens=1.0, tail=-4, wl=18), last,
-             *fall_apart(last, seeds, 30, ground=False, tag="glintwing.death", motes=(((31, 16),), ((32, 9),)))]
-    return [("glide", glide), ("windup", windup), ("shoot", shoot), ("recover", recover), ("hurt", hurt), ("death", death)]
+    wave = lambda i, n, d=0.0: K.sin(2 * math.pi * i / n + d)  # noqa: E731
+
+    def beat(i, n, **k):
+        """One beat: slow up, fanned out; quick down, blades together; the body answers, the weight on its tail later."""
+        u = i / n
+        a = 0.5 + 0.5 * K.cos(2 * math.pi * (u - 0.1 * K.sin(2 * math.pi * u)))           # 1 up .. 0 down
+        return B(**{"cy": 24.6 - 1.3 * wave(i, n, -0.6), "wing": (200 - 62 * a, 204 - 90 * a), "spread": 11 + 7 * (0.5 + 0.5 * wave(i, n, 2.4)), "tail": 1 + 1.4 * wave(i, n, -1.9), **k})
+    glide = [beat(i, 8) for i in range(8)]
+    # It looks itself out to the end, finds nothing, and pushes itself in again.
+    look = [beat(0, 9), beat(1, 9, tube=0.35, deg=-3), beat(2, 9, tube=0.35, deg=-3), beat(3, 9, tube=0.8, deg=-6, lens=0.7), beat(4, 9, tube=0.8, deg=4, lens=0.7), beat(5, 9, tube=0.8, deg=9, lid=0.45), beat(6, 9, tube=0.5, deg=3, lid=1.0), beat(7, 9, tube=0.1, lid=1.0), beat(8, 9, lid=0.3)]
+    back = lambda p: mirrored(p, 30)  # noqa: E731
+    turn = [back(B(sx=0.78, deg=-4, wing=(128, 110), tail=2)), back(B(sx=0.34, wing=(112, 96), spread=10, tail=3)), B(sx=0.34, wing=(114, 98), spread=10, tail=-3, lid=0.5), B(sx=0.8, deg=3, wing=(150, 130), tail=-2)]
+    notice = [B(cy=25.6, wing=(188, 196), lid=1.0, tail=0), B(cx=21, cy=22, deg=-9, wing=(118, 98), spread=20, tube=0.55, lens=0.7, tail=-2.4), B(cx=21.6, cy=22.6, deg=-7, wing=(126, 108), spread=19, tube=0.55, lens=0.7, tail=-1), B(cy=24.4, wing=(168, 156), tube=0.1, tail=2)]
+    # Wings clap together straight up, and then it comes out click by click, and behind every click the light is whiter.
+    windup = [B(cx=23, cy=24, deg=2, wing=(132, 112), spread=15, lens=0.5, tail=1), B(cx=22, deg=3, wing=(112, 96), spread=12, tube=0.3, lens=0.5, tail=3), B(cx=21.4, deg=1, wing=(106, 92), spread=10, tube=0.3, lens=0.5, tail=1.4), B(cx=20.4, deg=2, wing=(100, 88), spread=9, tube=0.65, lens=0.6, tail=3.4),
+              B(cx=20, deg=1, wing=(98, 86), spread=8, tube=0.65, lens=0.7, tail=2, lid=0.25), B(cx=19, cy=26, deg=1, wing=(93, 82), spread=7, tube=1.0, lens=0.8, tail=3.6, wl=22), B(cx=19, cy=26, wing=(91, 80), spread=7, tube=1.0, lens=1.0, tail=2.4, wl=22), B(cx=19, cy=26, wing=(90, 79), spread=6, tube=1.06, lens=1.0, tail=3, wl=22, lid=0.2),
+              B(cx=18, cy=26, wing=(88, 77), spread=5, tube=1.16, lens=1.0, tail=3.4, wl=23)]
+    shoot = [B(cx=18, deg=-6, wing=(126, 108), spread=20, tube=0.35, lens=1.0, flash=1.15, tail=-2, wl=17), B(cx=15, cy=24.4, deg=-13, wing=(146, 126), spread=22, tube=0.0, lens=1.0, flash=0.5, tail=-4.5, wl=18), B(cx=15.6, cy=24, deg=-10, wing=(152, 134), spread=19, lens=0.5, tail=-3, smoke=((31, 20, 2.0), (35, 17, 1.3))),
+             B(cx=18, cy=24, deg=-3, wing=(160, 146), lens=0.3, tail=1, smoke=((33, 16, 1.7), (38, 13, 1.0)))]
+    # Spent: the front end hangs, the shutter won't stay open, and every few beats the wings remember what they are for.
+    sag = lambda i, n, **k: B(**{"cx": 23.4, "cy": 23.4 + 1.2 * wave(i, n), "deg": 25 + 3 * wave(i, n, -1.0), "wing": (240 - 12 * wave(i, n, -0.5), 266 - 12 * wave(i, n, -0.5)), "spread": -13, "lens": 0.0, "lid": 0.62 + 0.2 * wave(i, n, -1.6), "tail": 1 + wave(i, n, -2.0), "wl": 18, **k})  # noqa: E731
+    recover = [B(cx=20, cy=23, deg=6, wing=(178, 184), spread=8, lens=0.3, lid=0.3, tail=3, wl=19, smoke=((35, 13, 1.3),)), B(cx=22, cy=24.6, deg=18, wing=(212, 232), spread=-4, lens=0.0, lid=0.8, tail=-2, wl=18)] + \
+              [sag(i, 8) if i not in (5, 6) else sag(i, 8, wing=((206, 226), (226, 250))[i - 5], spread=(-4, -10)[i - 5], lid=0.35) for i in range(8)]
+    hurt = [B(cx=22.6, cy=23.4, deg=-32, wing=(176, 62), spread=18, lid=0.5, lens=0.0, tail=-4.6, wl=19), B(cx=23.4, cy=24.4, deg=-16, wing=(162, 86), spread=16, lens=0.0, lid=0.4, tail=-1, wl=20), B(cy=25, deg=6, wing=(186, 170), spread=13, lens=0.0, lid=1.0, tail=3)]
+    hurt_back = [B(cx=25.6, cy=24.6, deg=28, wing=(120, 168), spread=18, lid=0.5, lens=0.0, tail=4.6, wl=19), B(cx=24.8, cy=24.6, deg=14, wing=(136, 150), spread=16, lens=0.0, lid=0.4, tail=3, wl=20), B(cy=25, deg=-5, wing=(178, 164), spread=13, lens=0.0, lid=1.0, tail=-1)]
+    # It falls out of itself: all its draws run out to the end and go on, and what it flew with comes down last.
+    last = B(cx=18, cy=23, deg=24, wing=(150, 120), spread=16, tube=1.5, lens=0.0, lid=0.5, tail=2, ragged=0.35, wl=17)
+    seeds = ((9, 21, -6, -150, 0), (15, 22, -3, 70, 0), (22, 24, 1, -24, 0), (30, 27, 5, -24, 0), (36, 30, 9, 40, 0), (13, 10, -4, 90, 4))
+
+    def feathers(p, k):
+        for n, (x, y, a) in enumerate((((9, 6, 20), (22, 2, 150)), ((6, 11, 155), (25, 6, 24)), ((10, 17, 24), (21, 12, 155)), ((7, 23, 158), (25, 18, 20)), ((9, 28.5, 176), (22, 28.5, 4)))[k]):
+            m = p.taper(pol((x, y), a, -4), pol((x, y), a, 4), 0.5, 1.5)
+            p.form(m, STONE if n else NIGHT, 0.1, radius=2)
+    death = [B(cx=22, cy=22, deg=-36, wing=(180, 56), spread=22, lens=1.0, tail=-5, wl=18), B(cx=22, cy=22.6, deg=-12, wing=(168, 80), spread=20, tube=0.5, lens=0.5, lid=0.3, tail=2, wl=18, ragged=0.15), B(cx=20, cy=22.8, deg=10, wing=(156, 104), spread=18, tube=1.1, lens=0.0, lid=0.5, tail=-2, wl=17, ragged=0.3), last,
+             *fall_apart(last, seeds, 30, ground=False, tag="glintwing.death", motes=(((36, 20),), ((37, 12),), ((36, 5),), ((37, -1),)), steps=(0.3, 0.6, 0.86, 1.0, 1.0), extra=feathers)]
+    return [("glide", glide), ("glide_look", look), ("turn", turn), ("notice", notice), ("windup", windup), ("shoot", shoot), ("recover", recover), ("hurt", hurt), ("hurt_back", hurt_back), ("death", death)]
 
 
 # --- Lacuna (48x48, box 14x34) and the Assayer (64x64, box 18x40) -------------------------------

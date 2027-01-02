@@ -180,7 +180,9 @@ pub fn clip(b: &EnemyBrain) -> Clip {
             _ => Clip::Row,
         },
         // It slaps down, and then it heaves.
-        Mode::Recover if b.def.archetype == Archetype::Burrower => Clip::Into(2),
+        Mode::Recover if matches!(b.def.archetype, Archetype::Burrower | Archetype::Sniper) => {
+            Clip::Into(2)
+        }
         // As far round as it is, and not a moment further.
         Mode::Chase if braces(b.def) && b.t > 0.0 => {
             Clip::Hold((b.t / b.def.ai.turn_time.max(0.01) * 5.0) as u32)

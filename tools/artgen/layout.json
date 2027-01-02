@@ -6456,62 +6456,105 @@
    "kind": "plumb bob on stone feet (leaper)",
    "sheet": "res://assets/enemies/thudkin.png",
    "cell": [
-    40,
-    40
+    56,
+    48
    ],
-   "columns": 6,
+   "columns": 5,
    "anchor": [
-    20,
-    39
+    28,
+    47
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "walk": {
-     "row": 1,
+     "col": 0,
      "frames": 6,
-     "fps": 8,
+     "fps": 6,
      "loop": true
     },
-    "windup": {
-     "row": 2,
-     "frames": 3,
-     "fps": 5,
+    "idle_look": {
+     "row": 1,
+     "col": 1,
+     "frames": 10,
+     "fps": 7,
      "loop": false
     },
-    "leap": {
+    "walk": {
      "row": 3,
-     "frames": 3,
-     "fps": 8,
+     "col": 1,
+     "frames": 8,
+     "fps": 10.7,
+     "loop": true
+    },
+    "turn": {
+     "row": 4,
+     "col": 4,
+     "frames": 4,
+     "fps": 15,
+     "loop": false
+    },
+    "notice": {
+     "row": 5,
+     "col": 3,
+     "frames": 4,
+     "fps": 11,
+     "loop": false
+    },
+    "windup": {
+     "row": 6,
+     "col": 2,
+     "frames": 6,
+     "fps": 12,
+     "loop": false,
+     "last": 0.09
+    },
+    "leap": {
+     "row": 7,
+     "col": 3,
+     "frames": 7,
+     "fps": 12,
      "loop": false
     },
     "recover": {
-     "row": 4,
-     "frames": 4,
-     "fps": 4,
-     "loop": true
+     "row": 9,
+     "col": 0,
+     "frames": 11,
+     "fps": 8.2,
+     "loop": false
+    },
+    "recover_hit": {
+     "row": 11,
+     "col": 1,
+     "frames": 2,
+     "fps": 12,
+     "loop": false
     },
     "hurt": {
-     "row": 5,
-     "frames": 2,
-     "fps": 6,
+     "row": 11,
+     "col": 3,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "hurt_back": {
+     "row": 12,
+     "col": 1,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 6,
-     "frames": 5,
-     "fps": 8,
+     "row": 12,
+     "col": 4,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    9,
     17,
+    25,
     22,
     22
    ],
@@ -6546,56 +6589,91 @@
    "kind": "winged spyglass (flying sniper)",
    "sheet": "res://assets/enemies/glintwing.png",
    "cell": [
-    48,
-    48
+    60,
+    56
    ],
-   "columns": 5,
+   "columns": 7,
    "anchor": [
-    24,
-    24
+    30,
+    29
    ],
    "facing": "right",
    "animations": {
     "glide": {
      "row": 0,
-     "frames": 4,
-     "fps": 7,
+     "col": 0,
+     "frames": 8,
+     "fps": 10,
      "loop": true
     },
-    "windup": {
+    "glide_look": {
      "row": 1,
-     "frames": 3,
-     "fps": 5,
+     "col": 1,
+     "frames": 9,
+     "fps": 7.5,
      "loop": false
     },
-    "shoot": {
+    "turn": {
      "row": 2,
+     "col": 3,
+     "frames": 4,
+     "fps": 15,
+     "loop": false
+    },
+    "notice": {
+     "row": 3,
+     "col": 0,
+     "frames": 4,
+     "fps": 11,
+     "loop": false
+    },
+    "windup": {
+     "row": 3,
+     "col": 4,
+     "frames": 9,
+     "fps": 10.5,
+     "loop": false,
+     "last": 0.1
+    },
+    "shoot": {
+     "row": 4,
+     "col": 6,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "recover": {
+     "row": 5,
+     "col": 3,
+     "frames": 10,
+     "fps": 7,
+     "loop": false
+    },
+    "hurt": {
+     "row": 6,
+     "col": 6,
      "frames": 3,
      "fps": 12,
      "loop": false
     },
-    "recover": {
-     "row": 3,
-     "frames": 4,
-     "fps": 4,
-     "loop": true
-    },
-    "hurt": {
-     "row": 4,
-     "frames": 2,
-     "fps": 6,
+    "hurt_back": {
+     "row": 7,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 5,
-     "frames": 5,
-     "fps": 8,
+     "row": 7,
+     "col": 5,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    13,
-    17,
+    19,
+    22,
     22,
     14
    ],
