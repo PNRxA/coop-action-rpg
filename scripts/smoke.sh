@@ -107,6 +107,7 @@ reconnect|90|core|server unreachable -> clear message on the connect screen; ser
 panic-kept|180|core|the code of the game panics: over a message from the network that message is skipped and the game goes on; in a tick the session ends saved, with a sentence on the connect screen, solo too
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
+second-look|90|core|small things that left a player guessing, with real keys: an empty ability slot says so, PgUp / PgDn turn the tabs of the dressing room and of a shop with a row picked, gear under a look of the wardrobe says why it is not seen, a filter kept from last time what it hides, and the word of a fall is not under the box of a world event
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
 photo|300|core|photo mode alone with the keyboard: refused over the map; from the pause menu and by its key every row, the camera, two photos of the exact size and crisp; foes and clock stand still, and everything is as before afterwards
 photo-pad|300||photo mode with only a gamepad, then with only the mouse: rows, sticks, zoom, the page away and back, a photo each, one press leaves
@@ -5795,6 +5796,25 @@ stage_rest-moment() {
   grep -q "\[game\] Rested: healed, checkpoint set, the fallen return" "$L" || fail "no line on the HUD"
   grep -qE "\[audio\].*world_rested=1" "$L" || fail "no sound"
   grep -qE "\[fx\].* rest=1" "$L" || fail "no light"
+  grep -E "\[ui-check\]" "$L"
+  no_errors "$L" || fail "errors in the log"
+}
+
+stage_second-look() {
+  local L="$D/second.log"
+  part() { sed -n "/^\[input\] $1\$/,/^\[input\] $2\$/p" "$L"; }
+  gd --quit-after 7200 -- --solo --zone=hub --console="wait 1; level 20; coins 500; give riveted_helm; give red_tonic 2" \
+    --input-script="$ROOT/scripts/input/second_look.txt" --profile=second-look >"$L" 2>&1
+  grep -q "^\[input\] finished" "$L" || fail "the script did not finish"
+  part "an empty slot" "the dressing room" | grep -qF "Nothing on [1] yet" || fail "an empty ability slot says nothing"
+  part "the dressing room" "a helmet under a look" | grep -q "focus: .*'Head'" || fail "PgDn does not turn the dressing room's tabs"
+  grep -q "\[ui\] Equipped Riveted Helm. It doesn't show: your wardrobe has [A-Z][a-z]* there" "$L" || fail "a covered helmet does not say why"
+  grep -qE "\[ui\] Shows only Weapons: [0-9]+ more in your bag" "$L" || fail "a kept filter does not say what it hides"
+  part "a tab from a picked row" "an event" | grep -q "focus: .*'Sell'" || fail "PgDn is dead with a row of the shop picked"
+  part "an event" "a fall" | grep -q "\[words\] [0-9,]* Glowfall " || fail "no box of the event"
+  part "a fall" "up again" | grep -q "\[words\].* You fell" || fail "no word of the fall"
+  part "a fall" "up again" | grep -q "\[words\] [0-9,]* Glowfall " && fail "the event's box lies over the word of the fall"
+  part "up again" "finished" | grep -q "\[words\] [0-9,]* Glowfall " || fail "the event's box did not come back"
   grep -E "\[ui-check\]" "$L"
   no_errors "$L" || fail "errors in the log"
 }

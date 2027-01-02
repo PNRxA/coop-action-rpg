@@ -1,0 +1,103 @@
+# Smoke stage "second-look": small things that left a player guessing, with real keys. The stage's console
+# lines give a level, a helmet and some coins first.
+wait 4
+log an empty slot
+key 1
+wait 0.3
+words
+log the dressing room
+key I
+wait 0.5
+clickon Wardrobe
+wait 0.4
+clickon Open the dressing room
+wait 0.6
+key PageDown
+wait 0.3
+key PageDown
+wait 0.3
+key PageDown
+wait 0.3
+focus
+click 302 49         # a hat that is free for everyone
+wait 0.3
+clickon Done
+wait 0.5
+log a helmet under a look
+key I
+wait 0.4
+click 158 114
+wait 0.3
+key Enter            # Equip
+wait 0.4
+log a filter kept
+clickon Show: All
+wait 0.3
+key Tab
+wait 0.4
+key I
+wait 0.5
+check bag
+key Tab
+wait 0.4
+log a tab from a picked row
+key F2
+wait 0.3
+type tp hub merchant
+key Enter
+wait 0.6
+key F2
+wait 0.6
+key W
+wait 0.6
+key Space
+wait 0.3
+key Space
+wait 0.4
+key Space
+wait 0.3
+key Space
+wait 0.6
+waitfor Pell's Wares
+key Down
+wait 0.2
+key Enter
+wait 0.4
+focus
+key PageDown
+wait 0.4
+focus
+key Tab
+wait 0.5
+log an event
+key F2
+wait 0.3
+type tp mossgate_walk; god; event glowfall start; goto 1200 336
+key Enter
+wait 1
+key F2
+wait 1
+shot event
+words
+log a fall
+key F2
+wait 0.3
+type die
+key Enter
+wait 0.1
+key F2
+wait 0.5
+shot fell
+words
+log up again
+wait 4
+key F2
+wait 0.3
+type tp mossgate_walk
+key Enter
+wait 1
+key F2
+wait 1
+words
+log finished
+quit
