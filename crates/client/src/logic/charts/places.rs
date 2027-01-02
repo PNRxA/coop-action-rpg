@@ -62,8 +62,8 @@ pub(super) struct Walk<'a> {
     z: &'a ZoneDef,
     belts: BTreeSet<Spot>,
     spikes: BTreeSet<Spot>,
-    /// Dust that bears while a light is on it: to walk over, never to dig in.
-    dust: BTreeSet<Spot>,
+    /// What bears at times, dust in the light and a stone that travels: to get on by, never to dig in.
+    bears: BTreeSet<Spot>,
     /// Hollows (x0, x1, y0, y1 in tiles), and what a jump in them is worth.
     hollows: Vec<(Area, (i32, i32))>,
     /// Basins one can float in.
@@ -76,7 +76,7 @@ impl<'a> Walk<'a> {
             z,
             belts: BTreeSet::new(),
             spikes: BTreeSet::new(),
-            dust: BTreeSet::new(),
+            bears: BTreeSet::new(),
             hollows: Vec::new(),
             water: Vec::new(),
         };
@@ -90,7 +90,13 @@ impl<'a> Walk<'a> {
                 }
                 // (One can wait for the light, or sees to the lamp.)
                 ObjKind::Dust => {
-                    w.dust.insert(o.cell);
+                    w.bears.insert(o.cell);
+                }
+                // (It carries one along: every cell of its way is ground, three tiles wide.)
+                ObjKind::Platform { dx, dy, .. } => {
+                    for (x, y) in way(o.cell, *dx, *dy) {
+                        w.bears.extend((x - 1..=x + 1).map(|x| (x, y + 1)));
+                    }
                 }
                 ObjKind::Hollow {
                     w: wide, h, pull, ..
@@ -127,7 +133,7 @@ impl<'a> Walk<'a> {
 
     fn stands(&self, x: i32, y: i32) -> bool {
         let under = self.z.cell(x, y + 1) == Cell::OneWay
-            || self.dust.contains(&(x, y + 1))
+            || self.bears.contains(&(x, y + 1))
             || !self.open(x, y + 1);
         under
             && y < self.z.height
@@ -257,10 +263,25 @@ fn room_around(k: &ObjKind) -> Option<(i32, i32)> {
     })
 }
 
-/// Ground under water or in a draught.
+/// The cells a travelling stone that starts at `at` comes through.
+fn way(at: Spot, dx: f32, dy: f32) -> impl Iterator<Item = Spot> {
+    let n = dx.abs().max(dy.abs()).ceil().max(1.0) as i32;
+    (0..=n).map(move |i| {
+        let t = i as f32 / n as f32;
+        (
+            at.0 + (dx * t).round() as i32,
+            at.1 + (dy * t).round() as i32,
+        )
+    })
+}
+
+/// Ground under water, in a draught or in the way of a travelling stone.
 fn covered(z: &ZoneDef, (x, y): Spot) -> bool {
     z.objects.iter().any(|o| {
         let (w, h) = match &o.kind {
+            ObjKind::Platform { dx, dy, .. } => {
+                return way(o.cell, *dx, *dy).any(|c| (c.0 - x).abs() < 3 && (c.1 - y).abs() < 2);
+            }
             ObjKind::Gust { w, h, .. } => (*w, *h),
             ObjKind::Updraft { h, .. } => (2.0, *h),
             ObjKind::Tide { w, high, .. } => (*w, *high),
