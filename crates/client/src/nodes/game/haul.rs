@@ -669,12 +669,12 @@ impl Game {
         s.haul.hold_t = RETRY;
         match hold {
             Some(Hold::Work(n)) => {
-                // (At the cage's winch one stands on the cage, not on the ground it has just left.)
+                // (At the cage's winch one stands on the cage, not on the ground it has just left, nor beside it.)
                 let r = s.haul.road.clone();
-                let on = r.filter(|r| r.works[n].kind == WorkKind::Cage);
-                if let Some(at) = on.and_then(|r| r.work_at(n, &s.haul.s))
-                    && s.player.bind().feet().y > at.y + 2.0
-                {
+                let feet = s.player.bind().feet();
+                let on =
+                    r.filter(|r| r.works[n].kind == WorkKind::Cage && !r.aboard(&s.haul.s, feet));
+                if let Some(at) = on.and_then(|r| r.work_at(n, &s.haul.s)) {
                     s.player.bind_mut().teleport(at - V2::new(0.0, 1.0));
                 }
                 Self::cosmetic_craft_pose(s);

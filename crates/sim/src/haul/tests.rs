@@ -369,3 +369,24 @@ fn no_two_things_on_the_road_have_one_number() {
         run.s.loads.retain(|l| l.by != Some(PlayerId(2)));
     }
 }
+
+/// Whoever takes a winch of the cage goes up with it, from whichever side they have reached for it.
+#[test]
+fn a_hand_on_the_cages_winch_stands_on_the_cage() {
+    let r = Road::build(&id(7));
+    let hoist = r.stops.iter().position(|s| s.what == What::Hoist).unwrap();
+    let mut s = Run::new(&r, 1).s.clone();
+    (s.x, s.stop) = (r.stops[hoist].x, hoist as u8);
+    for lift in [0.0, 60.0] {
+        s.lift = lift;
+        let deck = r.cage(&s).unwrap();
+        for w in (0..r.works.len()).filter(|w| r.works[*w].kind == WorkKind::Cage) {
+            let at = r.work_at(w, &s).unwrap();
+            assert!(r.aboard(&s, at), "where one is set down is on it");
+        }
+        assert!(r.aboard(&s, deck));
+        // (Beside it the winch is within reach, too.)
+        assert!(!r.aboard(&s, deck - V2::new(CAGE + 5.0, 0.0)));
+        assert!(!r.aboard(&s, deck + V2::new(0.0, 48.0)));
+    }
+}
