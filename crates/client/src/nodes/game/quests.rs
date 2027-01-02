@@ -54,6 +54,26 @@ const BARK_CUT: f32 = 0.3;
 const BARK_COLS: usize = 28;
 const BARK_LINES: usize = 3;
 
+/// A few words in the world, in `parent`, and how big they are.
+pub(super) fn bark_label(text: &str, parent: &mut Gd<Node2D>) -> (Gd<Label>, Vector2) {
+    let lines = crate::logic::social::wrap_even(text, BARK_COLS, BARK_LINES);
+    let mut l = Label::new_alloc();
+    theme::apply(&mut l);
+    l.set_text(&lines.join("\n"));
+    theme::world_text_backing(&mut l);
+    l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+    l.add_theme_color_override("font_color", theme::text());
+    l.add_theme_constant_override("line_spacing", 1);
+    l.set_material(&crate::nodes::lighting::unshaded_material());
+    l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+    l.set_z_index(5);
+    l.set_visibility_layer(crate::nodes::display::part::NEVER);
+    parent.add_child(&l);
+    let size = l.get_combined_minimum_size();
+    l.set_size(size);
+    (l, size)
+}
+
 struct NpcView {
     id: String,
     node: Gd<Node2D>,
@@ -89,21 +109,7 @@ impl NpcView {
         if let Some((mut l, _)) = self.bark.take() {
             l.queue_free();
         }
-        let lines = crate::logic::social::wrap_even(text, BARK_COLS, BARK_LINES);
-        let mut l = Label::new_alloc();
-        theme::apply(&mut l);
-        l.set_text(&lines.join("\n"));
-        theme::world_text_backing(&mut l);
-        l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-        l.add_theme_color_override("font_color", theme::text());
-        l.add_theme_constant_override("line_spacing", 1);
-        l.set_material(&crate::nodes::lighting::unshaded_material());
-        l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-        l.set_z_index(5);
-        l.set_visibility_layer(crate::nodes::display::part::NEVER);
-        self.node.add_child(&l);
-        let size = l.get_combined_minimum_size();
-        l.set_size(size);
+        let (mut l, size) = bark_label(text, &mut self.node);
         let x = (self.pos.x - size.x / 2.0)
             .min(zone_w - size.x - 2.0)
             .max(2.0)

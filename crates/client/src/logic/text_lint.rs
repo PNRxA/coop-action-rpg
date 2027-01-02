@@ -265,6 +265,11 @@ mod tests {
         for (id, n) in &cat.npcs {
             out.push((format!("npc {id} name"), n.name.clone()));
             out.push((format!("npc {id} role"), n.role.clone()));
+            if *id == "hob" {
+                use crate::logic::haul::{FIRST_NOTE, NOTES};
+                let all = NOTES.iter().chain([&FIRST_NOTE]);
+                out.extend(all.map(|b| ("note bark".to_owned(), (*b).to_owned())));
+            }
             for b in &n.barks {
                 out.push((format!("npc {id} bark"), b.clone()));
             }

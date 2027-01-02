@@ -3330,6 +3330,8 @@ stage_lamp-cart-solo() {
   haul_paid "$L" true || fail "did not come to Mile's End, or was not paid"
   grep -q "\[haul\] pays .*gift=Some(Lamp) first_today=true" "$L" || fail "the first journey did not pay as the first"
   haul_rolls "$L" || fail "the cart hopped"
+  grep "\[haul\] note: " "$L" | head -1 | grep -q "Left knee first" || fail "no note of Hob's was read while pushing"
+  [ -z "$(grep "\[haul\] note: " "$L" | sort | uniq -d)" ] || fail "a note came twice"
   no_errors "$L" || fail "errors"
   echo "   $(grep "\[haul\] settled" "$L")"
   # The same character, the same day: the end of another road pays little.
