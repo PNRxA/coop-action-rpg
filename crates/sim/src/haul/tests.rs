@@ -390,3 +390,30 @@ fn a_hand_on_the_cages_winch_stands_on_the_cage() {
         assert!(!r.aboard(&s, deck + V2::new(0.0, 48.0)));
     }
 }
+
+/// Oil somebody brings before anybody has pushed is the oil the start asks for: nobody waits at an empty cask for more.
+#[test]
+fn oil_brought_before_she_rolls_counts() {
+    let road = Road::build(&id(4));
+    let mut run = Run::new(&road, 4);
+    let cart = road.cart(run.s.x, 0.0, 0);
+    let one = |feet| One {
+        id: PlayerId(1),
+        feet,
+        stands: true,
+    };
+    let mut did = Vec::new();
+    run.act(one(road.spots[0].at), Act::Take, 0, &road, &mut did);
+    let people = [one(cart)];
+    let now = Now {
+        people: &people,
+        foes: &[],
+    };
+    run.tick(DT, &now, &road, &mut did);
+    assert!(run.s.loads.is_empty() && run.s.oil > 60.0);
+    run.act(one(cart), Act::Push, 0, &road, &mut did);
+    for _ in 0..3 {
+        run.tick(DT, &now, &road, &mut did);
+    }
+    assert_eq!(run.stop(&road).map(|s| s.what), Some(What::Gate));
+}

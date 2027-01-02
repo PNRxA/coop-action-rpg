@@ -438,7 +438,9 @@ impl Run {
             self.wave_t = 15.0;
         }
         self.s.stop += 1;
-        self.s.count = 0;
+        // (What was poured before she rolled is the oil the start asks for next.)
+        let early = s.what == What::Push && self.pours(road);
+        self.s.count = if early { self.s.count } else { 0 };
         (self.hall, self.hall_t) = (false, 0.0);
         did.extend([Did::Say, Did::Tell]);
     }
@@ -583,7 +585,8 @@ impl Run {
                 "[haul] oil poured: {:.0} at {:.0}s",
                 self.s.oil, self.s.secs
             )));
-            if self.pours(road) {
+            let first = self.stop(road).is_some_and(|s| s.what == What::Push);
+            if first || self.pours(road) {
                 self.s.count = self.s.count.saturating_add(1);
             }
         }
