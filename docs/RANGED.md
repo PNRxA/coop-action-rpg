@@ -163,7 +163,8 @@ way from foe to foe that decides, not the damage, so no single number puts it ri
 
 **Pace.** These runs go faster than real time, and then whatever goes by the wall clock (platforms, gusts, turning hollows) all but stands still.
 Four seeds of blade, bow and censer at the game's own pace (`REALTIME=1`): Slack Lines the same (bow / melee 1.11 in kills, 1.03 before), Glimmer
-Hall with its two platforms 4.2 kills a minute for the blade instead of 5.7, bow / melee 0.76 instead of 0.64. Arenas have nothing of the kind.
+Hall with its two platforms 4.2 kills a minute for the blade instead of 5.7, bow / melee 0.76 instead of 0.64. None of the
+arenas has a platform, a gust, a tide or a hollow that turns.
 
 The model follows: `balance_model::played` is the character on paper (the best a competent player
 keeps up out of taps, specials and both, trickled or in volleys, with the real quiver and draw)

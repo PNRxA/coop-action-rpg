@@ -294,8 +294,12 @@ number can be compared run by run, and as many runs as there are cores don't cha
 median to half a minute; the tries a win stay rough (a boss lost half of the time: give or take a half). Put the gear beside every table. A roster to try out needs no build for
 solo runs: copy `godot/` and `scripts/` somewhere with a link to `target/` beside them and change `godot/data/enemies.json` there (a server has the roster built in).
 
-(`scripts/mini_measure.sh`, `ranged_measure.sh` and `trial_measure.sh` still measure with the same affix on all four pieces, and so are the tables of
-[MINIBOSSES.md](MINIBOSSES.md), [RANGED.md](RANGED.md), [MAGIC.md](MAGIC.md) and [TRIALS.md](TRIALS.md); the first takes `GEAR=mixed`. What compares weapons with each other loses little by it.)
+`scripts/mini_measure.sh`, `ranged_measure.sh` and `trial_measure.sh` take the same `GEAR` (default `mixed`); what in [MINIBOSSES.md](MINIBOSSES.md), [RANGED.md](RANGED.md),
+[MAGIC.md](MAGIC.md) and [TRIALS.md](TRIALS.md) is still from gear with the same affix on all four pieces says so (`GEAR=alike`).
+
+**What goes by the wall clock** (platforms, gusts, tides, turning hollows, the quarterjacks' beat, Half-Past) all but stands still in a run with `--fixed-fps`, which plays some
+twenty-five times as fast, and no two such runs are quite the same. The scripts play Sluicejaw, Half-Past and Borrowed Light in real time; for a zone with such things use
+`REALTIME=1 scripts/ranged_measure.sh`. In real time a run takes a tenth of a core: leave the machine half idle, or the foes' clock runs away from the game's.
 
 Deeds log `[deed] ...`: `session` (nothing new) or `done <id>/<step> coins=N begun=false` for what the save showed when the
 session began, `count <id> N`, `done ... begun=true`, `told` (the feed's lines), `friend`, `tracker`. Smoke stages: `deeds*`.
@@ -380,7 +384,7 @@ N fake players into one zone and reports bandwidth per client ([COOP.md](COOP.md
 
 `cargo test -p coop-client balance_sim -- --nocapture` plays out income per zone (levels 1-58),
 time to kill with typical skill trees (ordinary, elite, boss), the skill progression pace and
-the idle caps, and fails if a number leaves the bounds in the `sim` block of
+the idle caps (the typical character's gear is rolled piece by piece, and every figure is the median over 201 rolls), and fails if a number leaves the bounds in the `sim` block of
 `crates/client/data/balance.json` ([SKILLS.md](SKILLS.md#balance)).
 
 ## CI and downloadable builds
