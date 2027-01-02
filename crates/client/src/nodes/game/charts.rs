@@ -452,7 +452,10 @@ impl Game {
             )
         });
         self.character.bag.take(slot);
-        if let Some(c) = made {
+        if let Some(mut c) = made {
+            if self.character.quests.is_active("short_legs") {
+                c = self.character.charts.from_tamsin(c);
+            }
             self.chart_given(s, c);
         }
     }

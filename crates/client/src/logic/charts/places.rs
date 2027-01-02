@@ -603,7 +603,7 @@ pub fn pick(atlas: &Atlas, z: &ZoneDef, grade: Grade, rng: &mut Rng) -> Option<(
         // (Another cut of the same place may tell more.)
         for _ in 0..6 {
             let seed = rng.next_u32();
-            if atlas.tells(z, at, seed, grade) {
+            if atlas.tells(z, at, seed, grade) && super::clue::tells(z, at, seed, grade) {
                 return Some((at, seed));
             }
         }

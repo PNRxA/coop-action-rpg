@@ -57,6 +57,14 @@ fn name(k: &ObjKind) -> Option<&str> {
     })
 }
 
+fn called(k: &ObjKind) -> Option<Cow<'_, str>> {
+    let n = name(k)?;
+    Some(match k {
+        ObjKind::Node { .. } => Cow::Owned(format!("the {n}")),
+        _ => Cow::Borrowed(n),
+    })
+}
+
 pub fn number(n: i32) -> String {
     const WORDS: [&str; 21] = [
         "no",
@@ -132,13 +140,6 @@ fn beside<'a>(z: &'a ZoneDef, c: &Chart) -> Option<(Cow<'a, str>, i32, i32)> {
         (left.0..left.1).contains(&(o.0 - frame.0)) && (0..VIEW_H).contains(&(o.1 - frame.1))
     };
     let all = z.objects.iter().filter(|o| seen(o.cell));
-    let called = |k: &'a ObjKind| {
-        let n = name(k)?;
-        Some(match k {
-            ObjKind::Node { .. } => Cow::Owned(format!("the {n}")),
-            _ => Cow::Borrowed(n),
-        })
-    };
     let named = all.filter_map(|o| Some((called(&o.kind)?, at.0 - o.cell.0, at.1 - o.cell.1)));
     named
         // (Right on top of it there is no left or right.)
@@ -383,17 +384,52 @@ pub fn lines(z: &ZoneDef, c: &Chart, region: &str) -> Vec<String> {
     }
 }
 
+/// The nearer end of the floor: how far, what, and on which side.
+fn nearest_end(z: &ZoneDef, at: Spot) -> Option<(i32, End, i32)> {
+    [-1, 1]
+        .into_iter()
+        .filter_map(|s| end(z, at, s).map(|(n, e)| (n, e, s)))
+        .min_by_key(|(n, ..)| *n)
+}
+
+/// Whether the words of a chart of `at` with this `seed` lead to one place. (A riddle counts if need be; what lies and
+/// what is torn says how far. Only faded ones may fit two: as many notices, or floors that end after two paces.)
+pub fn tells(z: &ZoneDef, at: Spot, seed: u32, grade: Grade) -> bool {
+    let c = Chart {
+        id: 0,
+        grade,
+        zone: z.id.clone(),
+        x: at.0,
+        y: at.1,
+        seed,
+        leg: 1,
+        of: 1,
+    };
+    grade != Grade::Faded || one_place(z, &c)
+}
+
+/// Whether the words of a faded chart fit no other place in its picture.
+pub(super) fn one_place(z: &ZoneDef, c: &Chart) -> bool {
+    let (frame, at) = (c.frame(z), c.spot());
+    let fits: Box<dyn Fn(Spot) -> bool> = match beside(z, c) {
+        Some((what, dx, dy)) => Box::new(move |s| {
+            let same = |k| called(k).is_some_and(|n| n == what);
+            let from = (s.0 - dx, s.1 - dy);
+            (z.objects.iter()).any(|o| o.cell == from && same(&o.kind))
+        }),
+        None => Box::new(|s| nearest_end(z, s) == nearest_end(z, at)),
+    };
+    let all = standing(z, frame, (0, VIEW_W));
+    all.into_iter().all(|s| same(s, at) || !fits(s))
+}
+
 /// A place with nothing beside it, by where its floor ends.
 fn by_the_ends(z: &ZoneDef, at: Spot) -> String {
     let what = |e: End| match e {
         End::Wall => "wall",
         End::Drop => "edge",
     };
-    let best = [-1, 1]
-        .into_iter()
-        .filter_map(|s| end(z, at, s).map(|(n, e)| (n, e, s)))
-        .min_by_key(|(n, ..)| *n);
-    match best {
+    match nearest_end(z, at) {
         Some((n, e, s)) => format!(
             "Beside it: \"{} from the {} on the {}.\"",
             capital(&paces(n)),

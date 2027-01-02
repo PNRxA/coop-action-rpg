@@ -426,6 +426,9 @@ pub struct ChartBook {
     pub had: BTreeSet<String>,
     /// How many of the notes they have read (`gifts::LETTERS`, in order).
     pub letters: u8,
+    /// Tamsin's first chart.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first: Option<Chart>,
 }
 
 /// Charts one remembers being paid for.
@@ -434,6 +437,12 @@ const REMEMBERED: usize = 200;
 impl ChartBook {
     pub fn is_empty(&self) -> bool {
         *self == Self::default()
+    }
+
+    /// Tamsin gives her first chart again to whoever has lost it, as often as they ask. It is always the same one,
+    /// so a pile of them in the stash is worth one share. `new`: if this is the first time.
+    pub fn from_tamsin(&mut self, new: Chart) -> Chart {
+        self.first.get_or_insert(new).clone()
     }
 
     pub fn was_paid(&self, id: u32) -> bool {

@@ -1224,13 +1224,17 @@ stage_charts-coop() {
 }
 
 stage_charts-late() {
-  start_server
+  start_server --allow-dev
   local G=(--connect="$URL" --world=charts-late --invulnerable) id
-  gd --quit-after 2700 -- "${G[@]}" --zone=mossgate_walk --bot --fight --stay --hit-mul=50 --chart-bot --name=Ada --chart-give=crooked:mossgate_walk:42:20:2 --profile=chl-a >"$D/a.log" 2>&1 &
-  local A=$!
-  gd --quit-after 2700 -- "${G[@]}" --zone=hub --name=Bryn --console="wait 28; tp mossgate_walk" --profile=chl-b >"$D/b.log" 2>&1 &
+  gd --quit-after 200000 -- "${G[@]}" --zone=hub --name=Bryn --go="$D/go" --console="waitfor go 90; tp mossgate_walk; wait 4; quit" --profile=chl-b >"$D/b.log" 2>&1 &
   local B=$!
-  wait "$A" "$B"
+  wait_log "$D/b.log" "^\[zone\] entered hub" || fail "Bryn is not there"
+  gd --quit-after 200000 -- "${G[@]}" --zone=mossgate_walk --bot --fight --stay --hit-mul=50 --chart-bot --name=Ada --chart-give=crooked:mossgate_walk:42:20:2 --profile=chl-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_count "$D/b.log" "^\[chart\] .* shows " 2 || fail "Bryn did not see both charts"
+  touch "$D/go"
+  wait "$B"
+  kill "$A"; wait "$A" 2>/dev/null
   id=$(grep -oE "^\[chart\] share of [0-9a-f]+" "$D/a.log" | head -1 | awk '{print $4}')
   [ -n "$id" ] || fail "the owner had no share"
   grep -q "^\[chart\] got .* leg 2/2" "$D/a.log" || fail "the hunt did not go on"

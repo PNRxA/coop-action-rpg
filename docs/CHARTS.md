@@ -128,7 +128,7 @@ by heart. (`a_place_pays_no_more_than_a_bounty_and_a_little`, `scraps_are_no_far
 
 ## Save
 
-`Character::charts` (`ChartBook`, defaulted, left out while empty): hunts done, shares, paid numbers, gifts, notes, where the last one led. A
+`Character::charts` (`ChartBook`, defaulted, left out while empty): hunts done, shares, paid numbers, gifts, notes, where the last one led, Tamsin's first chart (whoever has lost it gets the same one again). A
 chart is an item (`1802`) with a field `chart`; scraps are `1801`. Given without a picture (Tamsin, the developer tools), a chart gets a plain one
 at once.
 
