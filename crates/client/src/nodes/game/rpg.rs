@@ -465,7 +465,8 @@ impl Game {
             .or_else(|| s.zone.prompt.map(str::to_owned))
             .or_else(|| s.lodging.prompt.clone())
             .or_else(|| s.coop.prompt.clone())
-            .or_else(|| s.companions.prompt.clone());
+            .or_else(|| s.companions.prompt.clone())
+            .or_else(|| Self::gate_prompt(s, feet));
 
         // Pickups.
         let target = alive.then(|| V2::new(feet.x, feet.y - 12.0));
@@ -529,6 +530,26 @@ impl Game {
                 .collect();
             s.rpg.hud.place_prompt(&near, !s.enc.hud.shown());
         }
+    }
+
+    /// Before a shut gate: what it waits for.
+    fn gate_prompt(s: &Session, feet: V2) -> Option<String> {
+        use crate::logic::zone::{GateTrigger, room_cleared};
+        let (at, trigger) = s.zone.props.as_ref()?.shut_gate_at(feet)?;
+        let keeps = |id: &coop_protocol::EntityId, e: &Gd<crate::nodes::enemy::EnemyNode>| {
+            let e = e.bind();
+            let b = e.brain();
+            let counts = e.alive() && !b.summon_only && !coop_sim::minis::optional(id.0, b.def);
+            counts
+                && match trigger {
+                    GateTrigger::Room(n) | GateTrigger::RoomLatch(n) => {
+                        room_cleared(at, *n, &[(b.home, false)])
+                    }
+                    _ => true,
+                }
+        };
+        let left = s.enemies.iter().filter(|(id, e)| keeps(id, e)).count();
+        crate::logic::interact::gate_words(trigger, left)
     }
 
     fn hud_data(&self, s: &Session, prompt: Option<String>) -> HudData {

@@ -44,6 +44,54 @@ mod tests {
         assert!(told >= 3, "{told}");
     }
 
+    /// The same for a sign about the ground: in the Cinderworks Gate the one about ledges that give way
+    /// stood behind them, and the one about vents behind both.
+    #[test]
+    fn advice_comes_before_the_hazard() {
+        use crate::logic::zone::{ObjKind, Side};
+        type Is = fn(&ObjKind) -> bool;
+        const SAID: [(&str, Is); 5] = [
+            ("vents", |k| matches!(k, ObjKind::Vent { .. })),
+            ("slag ledges", |k| matches!(k, ObjKind::Crumble)),
+            ("belts", |k| matches!(k, ObjKind::Conveyor { .. })),
+            ("pennants", |k| matches!(k, ObjKind::Gust { .. })),
+            ("updraft", |k| matches!(k, ObjKind::Updraft { .. })),
+        ];
+        let level = |id: &str| crate::logic::balance::balance().zone_level(id);
+        let (mut told, mut bad) = (0, Vec::new());
+        for z in crate::logic::barriers::world().zones.values() {
+            let Some(door) = z.exits.iter().min_by_key(|e| level(&e.target_zone)) else {
+                continue;
+            };
+            let along = matches!(door.side, Side::Left | Side::Right);
+            let off = |o: &crate::logic::zone::ZoneObject| {
+                let d = o.feet() - door.arrival;
+                if along { d.x.abs() } else { d.y.abs() }
+            };
+            for o in &z.objects {
+                let ObjKind::Sign(text) = &o.kind else {
+                    continue;
+                };
+                for (_, is) in SAID.iter().filter(|(w, _)| text.to_lowercase().contains(w)) {
+                    // (On its floor: up a shaft there are others, later.)
+                    let all = (z.objects.iter())
+                        .filter(|v| is(&v.kind) && (v.feet().y - o.feet().y).abs() < 96.0);
+                    if let Some(first) = all.map(off).min_by(f32::total_cmp) {
+                        told += 1;
+                        if off(o) > first {
+                            bad.push(format!(
+                                "{}: {text:?} at {}, first at {first}",
+                                z.id,
+                                off(o)
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(told >= 4 && bad.is_empty(), "{told}: {bad:#?}");
+    }
+
     /// Nobody is struck while they still fall into a zone: no foe that is awake notices the place where
     /// they land.
     #[test]
