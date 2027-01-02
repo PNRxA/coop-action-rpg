@@ -108,6 +108,7 @@ panic-kept|180|core|the code of the game panics: over a message from the network
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
 second-look|90|core|small things that left a player guessing, with real keys: an empty ability slot says so, PgUp / PgDn turn the tabs of the dressing room and of a shop with a row picked, gear under a look of the wardrobe says why it is not seen, a filter kept from last time what it hides, and the word of a fall is not under the box of a world event
+reward-no-kill|60|core|an event pays while a foe stands unhurt beside the player: nothing is entered as beaten, in the feed or in the account
 fallen-coins|90|core|what a death costs: coins fall, are still there after the way back from the rest point in another zone and after a restart of the game, and come back in full, once
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
 photo|300|core|photo mode alone with the keyboard: refused over the map; from the pause menu and by its key every row, the camera, two photos of the exact size and crisp; foes and clock stand still, and everything is as before afterwards
@@ -3317,6 +3318,16 @@ stage_deeds-input() {
   gd --quit-after 600 -- --solo --zone=hub --profile=dki >"$R" 2>&1
   grep -q "\[deed\] tracker: Deed: " "$R" || fail "restart: the tracked deed is gone"
   no_errors "$R" || fail "errors after the restart"
+}
+
+stage_reward-no-kill() {
+  local L="$D/reward.log" F="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_rnk.account.json"
+  gd --quit-after 9000 -- --solo --rare=off --elite-seed=0 --exec="$ROOT/scripts/input/reward_no_kill.txt" --profile=rnk >"$L" 2>&1
+  grep -q "\[event\] reward coins=.* loot=[1-9]" "$L" || fail "the vigil paid no loot"
+  grep "\[combat-status\]" "$L" | tail -1 | grep -qE "e5000:([0-9]+)/\1:" || fail "the foe beside us does not stand there unhurt"
+  ! grep -q "blows and spoils" "$L" || fail "the feed enters a foe as beaten"
+  [ "$(jq '.account.compendium.kills // {} | length' "$F")" = 0 ] || fail "counted as beaten: $(jq -c .account.compendium.kills "$F")"
+  no_errors "$L" || fail "errors in the run"
 }
 
 stage_bestiary() {
