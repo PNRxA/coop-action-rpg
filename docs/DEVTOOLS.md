@@ -333,6 +333,7 @@ character gets up, a trial's lantern is set down.
 | `trialtime <seconds>` | Sets the running trial's clock | for everybody in the zone |
 | `week [week]` | Plays another week: the featured trial, the Sounding's rooms. A week number, +1, -1, or now for the real one. Without one, says which it is. Only for you, until the game ends; records made meanwhile count for that week. | local: only you |
 | `open` | Pulls every lever and opens every gate of the zone. For everyone here, as if you had done it. Not a boss arena's gate or a trial's locks. | for everybody in the zone |
+| `cap [blows]` | Puts a cap on the wakelamp nearest to you. For 14 s, or until somebody has struck it so often (3). | for everybody in the zone |
 | `timescale [speed]` | Game speed: 0.05 to 4 (1 = normal). Without a number: back to normal. Online it only holds while you are alone in the zone. What runs on the real clock (vents, gusts, world events) keeps its pace. | only while nobody else is in your zone |
 | `pause [on\|off]` | Stops the game, or lets it run on (solo only) | only while nobody else is in your zone |
 | `step [frames]` | Runs a paused game for some frames (solo only) | only while nobody else is in your zone |

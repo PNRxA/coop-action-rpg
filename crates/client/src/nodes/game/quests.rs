@@ -600,7 +600,10 @@ impl Game {
             node.set_z_index(z::PROPS);
             let pos = o.feet();
             node.set_position(gv(pos));
-            let mut sprite = SheetSprite::new(NPCS_MANIFEST, &def.sprite, "idle");
+            let mut sprite = match def.under.get(&zone.id) {
+                Some(k) => SheetSprite::new(NPCS_MANIFEST, "stalls", k),
+                None => SheetSprite::new(NPCS_MANIFEST, &def.sprite, "idle"),
+            };
             if let Some(sp) = &mut sprite {
                 // Like players: the hit-flash shader lifts them out of the biome's darkness.
                 sp.sprite.set_material(&crate::nodes::fx::person_material());
@@ -620,9 +623,9 @@ impl Game {
                 node.add_child(&m.sprite);
             }
             let stall = def
-                .stall
-                .as_ref()
-                .filter(|_| zone.start)
+                .stalls
+                .get(&zone.id)
+                .or(def.stall.as_ref().filter(|_| zone.start))
                 .and_then(|k| SheetSprite::new(NPCS_MANIFEST, "stalls", k))
                 .map(|sp| {
                     let mut n = Node2D::new_alloc();
@@ -1040,7 +1043,8 @@ impl Game {
                 } else {
                     "idle"
                 };
-                if sp.anim() != want {
+                // (What hides under a sheet has no mouth to move.)
+                if sp.anim() != want && sp.has_anim(want) {
                     sp.play(want);
                 }
                 sp.advance(dt);

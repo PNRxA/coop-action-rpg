@@ -806,24 +806,25 @@ def scrap_spent(_f=0):
 
 
 # --- tables ------------------------------------------------------------------------------------
-def rows(kinds, spent, n, tide, dusk):
-    """tide, dusk: the kinds of the Slackwater and the Plumbless, drawn in tide_nodes.py and dusk_nodes.py
-    (which use the helpers above, so they are imported late). Their rows come after `spent`."""
+def rows(kinds, spent, n, tide, dusk, eaves):
+    """tide, dusk, eaves: the kinds of the Slackwater, the Plumbless and the Eaves, drawn in tide_nodes.py, dusk_nodes.py
+    and eaves_nodes.py (which use the helpers above, so they are imported late). Their rows come after `spent`."""
     def draw():
-        from . import dusk_nodes, tide_nodes
+        from . import dusk_nodes, eaves_nodes, tide_nodes
         return {**{k: [fn(f) for f in range(n)] for k, fn in kinds.items()}, "spent": [spent()],
                 tide: [getattr(tide_nodes, tide)(f) for f in range(n)],
-                dusk: [getattr(dusk_nodes, dusk)(f) for f in range(n)]}
+                dusk: [getattr(dusk_nodes, dusk)(f) for f in range(n)],
+                eaves: [getattr(eaves_nodes, eaves)(f) for f in range(n)]}
     return draw
 
 
 PROPS = {
     "node_vein": rows({"copper": copper, "iron": iron, "prism": prism, "glowquartz": glowquartz, "cinderite": cinderite,
-                       "starsteel": starsteel, "galeglass": galeglass}, vein_spent, 4, "pearlstone", "starlead"),
+                       "starsteel": starsteel, "galeglass": galeglass}, vein_spent, 4, "pearlstone", "starlead", "heartwood_beam"),
     "node_plant": rows({"moss": moss, "hearthleaf": hearthleaf, "bellcap": bellcap, "glimmercap": glimmercap,
                         "prismbloom": prismbloom, "ashmoss": ashmoss, "emberroot": emberroot,
-                        "windthistle": windthistle}, plant_spent, 4, "saltlavender", "duskbell"),
-    "node_pool": rows({"mud": mud, "deep": deep, "glow": glow, "slag": slag, "sky": sky}, pool_spent, 4, "black", "dusk"),
+                        "windthistle": windthistle}, plant_spent, 4, "saltlavender", "duskbell", "beeswort"),
+    "node_pool": rows({"mud": mud, "deep": deep, "glow": glow, "slag": slag, "sky": sky}, pool_spent, 4, "black", "dusk", "rain_bath"),
     "node_scrap": rows({"roots": roots, "wagon": wagon, "fossil": fossil, "engine": engine, "boiler": boiler,
-                        "chime": chime}, scrap_spent, 2, "hull", "counterweight"),
+                        "chime": chime}, scrap_spent, 2, "hull", "counterweight", "button_tin"),
 }

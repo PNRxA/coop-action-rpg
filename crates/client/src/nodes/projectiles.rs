@@ -288,10 +288,13 @@ impl ProjectileLayer {
             }
             Some(s)
         });
-        let round = (sprite.is_none() && burst.is_none()).then_some(match def.key.as_str() {
-            "hush_pulse" | "salt_puff" | "knell_ring" | "ink_cloud" | "press_ring" => def.size,
-            _ => [def.size[0]; 2],
-        });
+        // (The Lodger's nest is drawn with the bird: `mini_fx/eaves.rs`.)
+        let unseen = def.sprite.is_none() && def.damage == 0;
+        let round =
+            (sprite.is_none() && burst.is_none() && !unseen).then_some(match def.key.as_str() {
+                "hush_pulse" | "salt_puff" | "knell_ring" | "ink_cloud" | "press_ring" => def.size,
+                _ => [def.size[0]; 2],
+            });
         if let Some(s) = &mut sprite {
             // (An anchor that has bitten.)
             if vel == V2::ZERO && s.has_anim("stuck") {
@@ -333,7 +336,7 @@ impl ProjectileLayer {
             let mut c = circle(def.size[0] / 2.0, color, 20);
             c.set_scale(Vector2::new(1.0, def.size[1] / def.size[0]));
             node.add_child(&c);
-        } else if burst.is_none() {
+        } else if burst.is_none() && !unseen {
             let c = circle(def.size[0] / 2.0, Color::from_rgba8(230, 120, 200, 255), 10);
             node.add_child(&c);
         }
@@ -499,7 +502,9 @@ impl ProjectileLayer {
     pub fn hits_on(&mut self, hurtbox: &Rect) -> Vec<(ShotKey, i32, f32, EntityId, bool)> {
         let mut out = Vec::new();
         for (k, s) in &mut self.shots {
-            if s.p.friendly || !s.p.live() || s.hit_me || !s.p.touches(hurtbox) {
+            // (Without harm: a thing to be struck, no shot.)
+            let harmless = s.p.friendly || s.p.damage <= 0;
+            if harmless || !s.p.live() || s.hit_me || !s.p.touches(hurtbox) {
                 continue;
             }
             s.hit_me = true;

@@ -39,6 +39,12 @@ pub fn attacks(def: &EnemyDef) -> Vec<AttackId> {
         Archetype::Bearer => vec![A::Stoop],
         Archetype::Crusher => vec![A::Press],
         Archetype::Splicer => vec![A::Splice],
+        Archetype::Drifter => vec![A::Tumble],
+        Archetype::Douser => vec![A::Cap, A::Snuff],
+        Archetype::Shroud => vec![A::Billow],
+        Archetype::Rebounder => vec![A::Run],
+        Archetype::Bristler => vec![A::Jab, A::Pins],
+        Archetype::Chimer => vec![A::Strike, A::Shoulder],
         Archetype::Champion => def
             .ai
             .mini
@@ -72,6 +78,9 @@ pub fn windup_secs(def: &'static EnemyDef, attack: AttackId, phase: u8) -> f32 {
         (_, A::Bite) if def.is_rare() => rare::BITE_WINDUP,
         (_, A::Call) => rare::CALL_WINDUP,
         (_, A::Bite | A::Hush | A::Puff | A::Jet) => ai.bite_windup,
+        (Archetype::Douser, A::Cap) => ai.cap_windup,
+        (Archetype::Bristler, A::Pins) => ai.swell_windup,
+        (Archetype::Chimer, A::Shoulder) => ai.over_windup,
         (Archetype::Duelist, A::Overhead) => ai.over_windup,
         (Archetype::Duelist | Archetype::Blinker, A::Throw) => ai.throw_windup,
         (Archetype::Blinker, A::Step) => ai.step_windup,
@@ -83,6 +92,7 @@ pub fn windup_secs(def: &'static EnemyDef, attack: AttackId, phase: u8) -> f32 {
                 "wraith" => super::wraith::windup_for(&b, attack, sp),
                 "sough" => super::sough::windup_for(&b, attack, sp),
                 "beacon" => super::beacon::windup_for(&b, attack),
+                "keeper" => super::keeper::windup_for(&b, attack),
                 "scales" => super::scales::windup_for(&b, attack),
                 _ => boss::windup_for(&b, attack),
             }
@@ -179,7 +189,9 @@ impl Show {
         let style = def.ai.boss.style.as_str();
         let rests = match def.archetype {
             Archetype::Champion => true,
-            Archetype::Boss => phase <= 1 && matches!(style, "sough" | "beacon" | "scales"),
+            Archetype::Boss => {
+                phase <= 1 && matches!(style, "sough" | "beacon" | "scales" | "keeper")
+            }
             Archetype::Rare => way(def) == Some(RareWay::Hide),
             _ => false,
         };
@@ -224,13 +236,23 @@ impl Show {
                 beat(Mode::Burrow, ai.dive_time_burrow),
             ],
             // It runs until something stops it, and that is the time to strike.
-            Archetype::Brute | Archetype::Roller => {
+            Archetype::Brute | Archetype::Roller | Archetype::Rebounder => {
                 vec![wait, tell, live, beat(Mode::Stunned, ai.stun_time)]
             }
             Archetype::Rare if way(def) == Some(RareWay::Hide) => {
                 vec![beat(Mode::Idle, 1.4), tell, live, after(rare::AFTER_BITE)]
             }
             Archetype::Rare | Archetype::Crawler | Archetype::Turret => vec![wait, tell, live],
+            // Furniture first.
+            Archetype::Shroud => vec![beat(Mode::Idle, 1.2), tell, live, after(ai.recover_time)],
+            // Bald, until they have grown again.
+            Archetype::Bristler if n == AttackId::Pins => {
+                vec![wait, tell, live, after(ai.exposed_time)]
+            }
+            // It hangs in its own sheet for a while.
+            Archetype::Boss if n == AttackId::Cover => {
+                vec![wait, tell, live, after(ai.boss.tangled_time)]
+            }
             Archetype::Ambusher => vec![beat(Mode::Idle, 1.2), tell, live, after(ai.recover_time)],
             Archetype::Champion => {
                 let rest = own_move(def, n).map_or(1.0, |(_, m)| m.recover);
@@ -251,7 +273,9 @@ impl Show {
         let secs = match def.archetype {
             Archetype::Crawler => ai.lunge_time,
             Archetype::Flyer => ai.dive_time,
-            Archetype::Brute | Archetype::Roller => ai.charge_time.min(1.6),
+            Archetype::Brute | Archetype::Roller | Archetype::Rebounder => ai.charge_time.min(1.6),
+            Archetype::Drifter => ai.charge_time,
+            Archetype::Chimer if n == A::Shoulder => ai.bash_time,
             Archetype::Guard | Archetype::Bearer => ai.bash_time,
             Archetype::Burrower => ai.erupt_time,
             Archetype::Lobber => ai.shot_gap * f32::from(ai.shots) + 0.2,
@@ -269,8 +293,9 @@ impl Show {
                 A::Inhale => bp.inhale_time,
                 A::Beam => bp.beam_time,
                 A::Pincer => bp.pincer_time,
-                A::Pan => bp.pan_time,
-                A::Swing => bp.swing_time,
+                A::Pan | A::Beat => bp.pan_time,
+                A::Cover => bp.cover_time,
+                A::Swing | A::Broom => bp.swing_time,
                 _ => 1.2,
             },
             Archetype::Rare => rare::BITE,
@@ -294,6 +319,8 @@ impl Show {
             Act::Rest if b.def.archetype != Archetype::Rare => b.phase = 0,
             Act::Stand if b.def.archetype == Archetype::Rare => b.mode = Mode::Recover,
             Act::Stand if b.def.archetype == Archetype::Champion => b.mode = Mode::Chase,
+            // (Idle it is a piece of furniture.)
+            Act::Walk if b.def.archetype == Archetype::Shroud => b.mode = Mode::Chase,
             Act::Blow(n) => {
                 if let Some((k, _)) = own_move(b.def, n) {
                     b.k = k as u8;
@@ -363,6 +390,9 @@ impl Show {
                             | A::Dart
                             | A::Scuttle
                             | A::Whirl
+                            | A::Tumble
+                            | A::Run
+                            | A::SpringClean
                     ))
             }
             _ => false,
@@ -425,7 +455,10 @@ fn walks(def: &EnemyDef) -> bool {
         Archetype::Champion => {
             !def.flies() && def.ai.mini.as_ref().is_some_and(|m| !m.rooted) && def.speed > 0.0
         }
-        Archetype::Boss => matches!(def.ai.boss.style.as_str(), "wraith" | "beacon" | "scales"),
+        Archetype::Boss => matches!(
+            def.ai.boss.style.as_str(),
+            "wraith" | "beacon" | "scales" | "keeper"
+        ),
         Archetype::Rare => way(def) != Some(RareWay::Hide),
         _ => !def.flies(),
     }
@@ -482,7 +515,9 @@ mod tests {
                     }
                     if let Act::Blow(n) = act {
                         let w = windup_secs(def, n, phase);
-                        assert!((0.3..2.0).contains(&w), "{} {n:?}: {w} s", def.key);
+                        // (The great sheet hangs there longer: everybody has to reach a lamp.)
+                        let most = if n == AttackId::Cover { 2.7 } else { 2.0 };
+                        assert!((0.3..most).contains(&w), "{} {n:?}: {w} s", def.key);
                     }
                 }
             }

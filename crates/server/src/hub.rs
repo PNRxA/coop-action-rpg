@@ -35,6 +35,7 @@ use coop_protocol::{
     Welcome, WorldPage, is_run_zone, normalize_zone,
 };
 use coop_sim::content::Content;
+use coop_sim::daylight::is_lamp;
 use coop_sim::zone_sim::Hooks;
 use tokio_tungstenite::tungstenite::Bytes;
 use tracing::{debug, info, warn};
@@ -216,7 +217,11 @@ impl Zone {
                 ai.k.hash(&mut h);
             }
         }
-        (&self.props, self.seed, self.emptied_at).hash(&mut h);
+        // (Nor with wakelamps, which burn and go out all the time.)
+        for prop in self.props.iter().filter(|p| !is_lamp(p.0)) {
+            prop.hash(&mut h);
+        }
+        (self.seed, self.emptied_at).hash(&mut h);
         h.finish()
     }
 

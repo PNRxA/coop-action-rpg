@@ -757,7 +757,7 @@ fn on_arc(b: &EnemyBrain, x: f32) -> V2 {
     arc_at(pivot, b.aim, x)
 }
 
-fn arc_at(pivot: V2, low: V2, x: f32) -> V2 {
+pub(super) fn arc_at(pivot: V2, low: V2, x: f32) -> V2 {
     let l = low.y - CLEAR - pivot.y;
     V2::new(low.x + x, pivot.y + (l * l - x * x).max(0.0).sqrt())
 }

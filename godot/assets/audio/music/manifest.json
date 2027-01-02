@@ -184,6 +184,32 @@
    "suggested_loop_end_s": 120.75,
    "loop_note": "56 bars (120 s at 112 beats a minute, by self-similarity), cut from 31.05 s of the take on, so the crossfade lays equal bars on each other. Measured, not listened to.",
    "loop_start_s": 0.75
+  },
+  {
+   "name": "exploration_eaves",
+   "path": "res://assets/audio/music/exploration_eaves.ogg",
+   "format": "ogg vorbis stereo 44.1kHz, -16 LUFS",
+   "duration_s": 65.0,
+   "use": "Exploration BGM for the Eaves, the loft over the world (loop)",
+   "suggested_loop_end_s": 63.12,
+   "loop_start_s": 6.28,
+   "loop_note": "18 bars of four at 76 beats a minute (56.84 s, by self-similarity), so the crossfade joins equal bars. One of three takes, chosen by measurement: the brightest, in C major as asked, an even level. Not listened to.",
+   "prompt": "Original instrumental video game exploration theme for a huge, quiet loft above the whole world: walnut beams as wide as streets, furniture asleep under linen sheets, shafts of morning sun full of turning dust. Bright, airy, curious and kind, a little wistful, never sad. Nylon guitar arpeggios and a toy piano melody, a breathy wooden flute answering, soft marimba, warm strings swelling slowly, a faint wooden tick for a pulse, light retro synth undertone. Around 76 BPM in four. Warm major key with gentle borrowed chords, one long singable melody that keeps developing, plenty of air between the notes, full arrangement from the first second, steady mood throughout with no intro and no ending so it can loop. No vocals, no big drums, no church bells.",
+   "model": "music_v1",
+   "force_instrumental": true
+  },
+  {
+   "name": "boss_caretaker",
+   "path": "res://assets/audio/music/boss_caretaker.ogg",
+   "format": "ogg vorbis stereo 44.1kHz, -16 LUFS",
+   "duration_s": 62.06,
+   "use": "Sixth boss fight BGM (the Caretaker, the Eaves) (loop)",
+   "prompt": "Original instrumental video game boss battle theme against a very tall wooden housekeeper who is tidying the whole world away with a broom. A driving, relentless fast waltz in three-four time, neat and precise, tense but melodic, never angry; brisk staccato strings on every beat, brushed snare and a stiff broom sweeping on the off beats, jingling key rings and wooden knocks as percussion, low plucked double bass and deep drums on the ones, an insistent toy piano melody answered by a bowed saw and a bold retro synth lead with light chiptune flavour. Minor key, strict steady tempo around 174 BPM in three-four, full arrangement from the first second, sustained intensity throughout with no intro, no breaks and no ending so it can loop. No vocals, no church bells.",
+   "model": "music_v1",
+   "force_instrumental": true,
+   "suggested_loop_end_s": 58.68,
+   "loop_note": "56 bars of three at 174 beats a minute (57.93 s, measured by onsets): the tune's first round comes back there, so the crossfade joins equal beats of the same harmony. Measured, not listened to.",
+   "loop_start_s": 0.7
   }
  ],
  "generated_round2": "2026-12-21"

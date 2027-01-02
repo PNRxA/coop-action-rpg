@@ -45,7 +45,7 @@ pub struct Compendium {
 }
 
 /// Enemy kinds tracked by the compendium: (kind id, display name).
-pub const ENEMY_KINDS: [(&str, &str); 33] = [
+pub const ENEMY_KINDS: [(&str, &str); 40] = [
     ("shellgrub", "Shellgrub"),
     ("gloam_moth", "Gloam Moth"),
     ("bloomspitter", "Bloomspitter"),
@@ -82,15 +82,25 @@ pub const ENEMY_KINDS: [(&str, &str); 33] = [
     ("splicer", "Splicer"),
     ("assayer", "Assayer"),
     ("counterpoise", "Counterpoise"),
+    // The Eaves (act 7).
+    ("dustkin", "Dustkin"),
+    ("douser", "Douser"),
+    ("swathe", "Swathe"),
+    ("castor", "Castor"),
+    ("pincushion", "Pincushion"),
+    ("quarterjack", "Quarterjack"),
+    ("caretaker", "Caretaker"),
 ];
 /// How many of [`ENEMY_KINDS`] the first three acts have (the Bestiary trophy; the kinds added
 /// later have their own, so nobody loses a plaque they earned).
 pub const FIRST_KINDS: usize = 11;
 /// How many the first five acts have (the Deep Bestiary ends there, for the same reason).
 pub const DEEP_KINDS: usize = 25;
+/// How many the first six acts have (the Loose Bestiary ends there, for the same reason).
+pub const DUSK_KINDS: usize = 33;
 
 /// Number of zones in the world (for "x / N" display; the game passes the real count).
-pub const ZONE_COUNT_HINT: usize = 40;
+pub const ZONE_COUNT_HINT: usize = 47;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Metric {
@@ -139,6 +149,7 @@ impl Metric {
                 Region::Gale => "Bestiary, Galewell",
                 Region::Tide => "Bestiary, Slackwater",
                 Region::Dusk => "Bestiary, Plumbless",
+                Region::Eaves => "Bestiary, Eaves",
                 Region::Landing => "Bestiary, Lowest Landing",
             },
         }
@@ -214,6 +225,7 @@ pub const MILESTONES: &[Milestone] = &[
     ms("kinds_16", EnemyKinds, 16, Coins(400)),
     ms("kinds_24", EnemyKinds, 24, Coins(600)),
     ms("kinds_32", EnemyKinds, 32, Coins(900)),
+    ms("kinds_39", EnemyKinds, 39, Coins(1200)),
     ms("kills_25", Kills, 25, Title("grub_squasher")),
     ms("kills_150", Kills, 150, Dye("rootheart")),
     ms("kills_600", Kills, 600, Title("relentless")),
@@ -224,6 +236,7 @@ pub const MILESTONES: &[Milestone] = &[
     ms("zones_20", Zones, 20, Coins(400)),
     ms("zones_30", Zones, 30, Coins(600)),
     ms("zones_38", Zones, 38, Coins(900)),
+    ms("zones_45", Zones, 45, Coins(1200)),
     ms("chests_3", Chests, 3, Coins(60)),
     ms("chests_8", Chests, 8, Title("treasure_nose")),
     ms("chests_15", Chests, 15, Coins(300)),
@@ -264,6 +277,12 @@ pub const MILESTONES: &[Milestone] = &[
         Title("friend_of_shrimps"),
     ),
     ms("book_dusk", Book(Region::Dusk), 1, Dye("splicers_red")),
+    ms(
+        "book_eaves",
+        Book(Region::Eaves),
+        1,
+        Title("dust_to_meet_you"),
+    ),
 ];
 
 /// Title catalogue: (id, text).
@@ -295,6 +314,8 @@ pub const TITLES: &[(&str, &str)] = &[
     ("harbourmaster", "Harbourmaster"),
     ("plumbwright", "Plumbwright"),
     ("levelheaded", "the Levelheaded"),
+    ("nightlight", "Nightlight"),
+    ("kept_in_use", "Still In Use"),
     // The challenges' glint shelf.
     ("day_keeper", "Day-Keeper"),
     ("wick_trimmer", "Wick-Trimmer"),
@@ -310,8 +331,10 @@ pub const TITLES: &[(&str, &str)] = &[
     ("small_horn", "Small Horn"),
     ("called_to_supper", "Called to Supper"),
     ("hanging_by_a_thread", "Hanging by a Thread"),
+    ("late_for_dinner", "Late for Dinner"),
     // Deeds (`logic/deeds/list.rs`).
     ("long_way_down", "of the Long Way Down"),
+    ("back_up_again", "and Back Up Again"),
     ("odd_jobber", "Odd-Jobber"),
     ("wall_walker", "Wall-Walker"),
     ("remembrancer", "the Remembrancer"),
@@ -333,6 +356,7 @@ pub const TITLES: &[(&str, &str)] = &[
     // The bestiary, region by region.
     ("moss_reader", "Reader of Moss"),
     ("soot_fingered", "the Soot-Fingered"),
+    ("dust_to_meet_you", "Dust to Meet You"),
     ("friend_of_shrimps", "Friend of Shrimps"),
     // Old Fathom (`logic/giant.rs`), and the deeds round it.
     ("the_fathomed", "the Fathomed"),

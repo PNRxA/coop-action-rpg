@@ -3,8 +3,8 @@
 
 // What a zone's simulation needs has its own crate (`crates/sim`); its paths here stay.
 pub use coop_sim::{
-    autotile, body, enemy_ai, foe, level, math, projectile, rest, sheet, sounding, terrain, tide,
-    trials, tuning, weight, wind, world, world_events, zone,
+    autotile, body, daylight, enemy_ai, foe, level, math, projectile, rest, sheet, sounding,
+    terrain, tide, trials, tuning, weight, wind, world, world_events, zone,
 };
 
 pub mod access;

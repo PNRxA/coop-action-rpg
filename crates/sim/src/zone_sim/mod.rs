@@ -7,6 +7,7 @@
 //! zone. What players say is never trusted to make sense, and never makes it panic.
 
 pub mod afterlight;
+pub mod daylight;
 pub mod dev;
 mod dusk;
 mod event;
@@ -34,6 +35,7 @@ use coop_protocol::{
 };
 
 use super::content::Content;
+use super::daylight::Daylight;
 use super::dusk::{DARKEST, reaches};
 use super::enemy_ai::{Rules, rare};
 use super::level::Level;
@@ -214,6 +216,7 @@ pub struct ZoneSim {
     people: BTreeMap<PlayerId, Person>,
     foes: BTreeMap<EntityId, Foe>,
     terrain: Terrain,
+    lights: daylight::Lights,
     /// State of the zone's props as told to everybody.
     props: BTreeMap<String, u8>,
     /// Foes' life is scaled for this many players.
@@ -261,6 +264,7 @@ impl ZoneSim {
             people: BTreeMap::new(),
             foes: BTreeMap::new(),
             terrain: Terrain::new(&zone),
+            lights: daylight::Lights::new(Daylight::new(&zone)),
             props: BTreeMap::new(),
             scale: 1,
             urgent: true,
@@ -291,6 +295,7 @@ impl ZoneSim {
             }
             From::Going { kept, scale, .. } => {
                 z.gates_from(&kept.props, true);
+                z.lamps_from(&kept.props, true);
                 z.resume(kept, scale);
             }
         }
@@ -339,7 +344,10 @@ impl ZoneSim {
             GameEvent::Visits(v) => self.person_visits(from, *v),
             GameEvent::PropChanged { id, state } => self.prop_heard(id, *state),
             GameEvent::HazardTriggered { id } => {
-                self.terrain.trigger_hazard(id);
+                // (Set off is set off: a ledge crumbles, a cap comes off a lamp.)
+                if !self.lamp_struck(id) {
+                    self.terrain.trigger_hazard(id);
+                }
             }
             GameEvent::ProjectileGone { by, seq, struck } => {
                 self.shot_gone(*by, *seq, *struck);
@@ -388,6 +396,7 @@ impl ZoneSim {
         self.clock = clock;
         self.time += f64::from(dt);
         self.people_tick(dt);
+        self.lamps_tick(dt);
         self.trial_tick(dt);
         self.giant_tick(dt);
         self.rest_tick();

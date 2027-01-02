@@ -315,7 +315,8 @@ def scene(zone="mossgate_walk", view=(0, 4), size=(640, 360), props=True, ambien
     vx, vy = view[0] * T, view[1] * T
     img = Image.new("RGBA", size, (0, 0, 0, 255))
     for name, k in (("far", 0.15), ("mid", 0.4)):
-        bg = np.asarray(load(f"backgrounds/{z.biome}_bg_{name}.png"))
+        own = f"backgrounds/{z.biome}_bg_{name}_{z.id}.png"
+        bg = np.asarray(load(own if os.path.exists(os.path.join(assets, own)) else f"backgrounds/{z.biome}_bg_{name}.png"))
         bg = np.roll(bg, -int((vx + size[0] // 2) * k) % bg.shape[1], axis=1)
         img.alpha_composite(Image.fromarray(bg[:size[1], :size[0]].copy(), "RGBA"))
 

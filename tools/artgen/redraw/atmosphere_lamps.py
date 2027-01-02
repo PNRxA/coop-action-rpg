@@ -11,7 +11,7 @@ import artkit as kit
 from artkit import hx
 
 CELL = (16, 32)
-ORDER = ("ruins", "crystal", "foundry", "gale", "tide", "dusk")
+ORDER = ("ruins", "crystal", "foundry", "gale", "tide", "dusk", "eaves")
 MOUNTS = ("hang", "stand")
 
 
@@ -23,7 +23,7 @@ CHAIN = key("mnd", kit.SLATE[3], kit.SLATE[2], kit.SLATE[1])
 CORD = key("mnd", "8a6a50", "6b4a44", "4a3340")
 LINKS = (".mn.", ".mn.", ".mm.", "m..n", "m..n", ".nn.", ".mn.", ".mn.")
 TWIST = (".mn.", ".mm.", ".nm.", ".dn.") * 2
-HOLDERS = {"tide": (TWIST, CORD), "gale": (TWIST, CORD)}       # what a lamp hangs on, if not a chain
+HOLDERS = {"tide": (TWIST, CORD), "gale": (TWIST, CORD), "eaves": (TWIST, CORD)}       # what a lamp hangs on, if not a chain
 
 COLOURS = {     # d n m l: the fixture, dark to light
     "ruins": {**key("kdnml", kit.INK, *kit.SLATE[0:4]), **key("ABCD", *kit.STONE[0:4]), **key("gG", *kit.MOSS[1:3]),
@@ -35,6 +35,8 @@ COLOURS = {     # d n m l: the fixture, dark to light
     "tide": {**key("tTu", kit.TEAL[1], kit.TEAL[2], "2c8a86"), **key("abcdeg", "123a30", "1f5a3c", "4a8a3a", "a8cc48", "f2e88a", "8fd0a0"),
              **key("RS", *kit.EARTH[3:5]), **key("ABCD", *kit.EARTH[0:4]), **key("PoO", "5a2838", "8f7a78", "b8a490")},
     "dusk": {**key("dnml", "262246", "413f68", "6f6b98", "9a93c0"), **key("xysw", "3a2f5c", "6f5c94", "f0d99a", "fffbe6")},
+    "eaves": {**key("kdnml", kit.INK, "393442", "5e5964", "88838a", "b4aeac"), **key("jocyw", "7d6d72", "a98a6c", "d2c4ac", "ecd088", "fffbe2"),
+              **key("ABCD", "35232f", "4e3841", "6d4f51", "947067"), **key("Tt", "4c4f98", "7378c0"), **key("eE", "9a9296", "dad6cb")},
 }
 
 # Rows of 12 letters: columns 2 to 13 of the cell, after the first row.
@@ -298,6 +300,48 @@ C.dpqrrqpd.c
 ..dnnmmmml..
 ..dnnmmmml..
 .dnnnmmmmll."""),
+    # a candle in a jam jar with a wire handle; the standing one is on a turned table leg, a blue thread round its neck
+    ("eaves", "hang"): (8, """
+....n..m....
+...n....m...
+...n....m...
+..dnmmmmll..
+..knmmmmlk..
+..jjjoojjj..
+.jjjoyyojjj.
+.jjoywwyojj.
+.jjoywwyojj.
+.jjjoccojjj.
+.jjjjccjjjj.
+..jjjccjjj..
+..knmmmmlk.."""),
+    ("eaves", "stand"): (6, """
+...dnmmml...
+...knmmlk...
+..jjjoojjj..
+.jjjoyyojjj.
+.jjoywwyojj.
+.jjoywwyojj.
+.jjjoccojjj.
+.jjjjccjjjj.
+..knmmmmlk..
+..ABBCCCDD..
+...TTTTtt...
+....ABCD....
+....ABCD....
+...ABBCCD...
+...ABBCCD...
+....ABCD....
+.....BC.....
+....ABCD....
+...ABBCCD...
+...ABBCCD...
+...ABBCCD...
+....ABCD....
+.....BC.....
+....ABCD....
+..eEEBCDEe..
+.eEEEEEEEEEe"""),
 }
 
 

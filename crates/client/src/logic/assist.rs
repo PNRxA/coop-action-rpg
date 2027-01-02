@@ -344,6 +344,9 @@ mod tests {
                     allies: &[],
                     hazards: &[],
                     water: None,
+                    light: None,
+                    clock: f64::from(t),
+                    time: f64::from(t),
                     footing: None,
                 };
                 b.tick(&s);

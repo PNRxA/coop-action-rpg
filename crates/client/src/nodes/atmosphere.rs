@@ -357,6 +357,8 @@ pub struct AirLife {
     drip: [f32; 3],
     rising: bool,
     ash: f32,
+    /// How fast its flakes go: 1, or less for the Eaves' dust.
+    pace: f32,
     flake: Option<Gd<Texture2D>>,
 }
 
@@ -480,7 +482,7 @@ impl AirLife {
         let Some(tex) = self.flake.clone().filter(|_| self.ash > 0.0) else {
             return;
         };
-        let (t, view, most, width) = (self.time, self.view, self.ash, self.width);
+        let (t, view, most, width) = (self.time * self.pace, self.view, self.ash, self.width);
         let open = |p: Vector2| {
             let (c, r) = ((p.x / TILE).floor() as i32, (p.y / TILE).floor() as i32);
             c >= 0 && r >= 0 && c < width && me.rock.get((r * width + c) as usize) == Some(&false)
@@ -1347,7 +1349,14 @@ impl Air {
             b.drips = drips(z, l.drips);
             b.bug = texture("res://assets/atmosphere/insects.png");
             (b.motes, b.insects, b.ash) = (l.motes, l.insects, l.ash);
-            b.flake = texture("res://assets/atmosphere/ash.png");
+            // (Up in the Eaves it isn't ash: wisps of fluff that take their time.)
+            let dust = z.biome == Biome::Eaves;
+            b.flake = texture(if dust {
+                "res://assets/atmosphere/dust.png"
+            } else {
+                "res://assets/atmosphere/ash.png"
+            });
+            b.pace = if dust { 0.35 } else { 1.0 };
             (b.mote, b.drip, b.rising) = (l.mote_tone, l.drip_tone, l.rising);
             b.width = z.width;
             b.rock = (0..z.width * z.height)
@@ -1569,6 +1578,7 @@ fn things(z: &ZoneDef) -> impl Iterator<Item = &crate::logic::zone::ZoneObject> 
                 | ObjKind::Enemy(_)
                 | ObjKind::Spawn
                 | ObjKind::Hidden
+                | ObjKind::Shaft { .. }
         )
     })
 }
@@ -1596,6 +1606,7 @@ fn clearings(z: &ZoneDef) -> Vec<Clear> {
                 ObjKind::Spikes { .. }
                     | ObjKind::Vent { .. }
                     | ObjKind::Crumble
+                    | ObjKind::Dust
                     | ObjKind::Platform { .. }
             );
             let plain = matches!(o.kind, ObjKind::Sign(_) | ObjKind::Pot);

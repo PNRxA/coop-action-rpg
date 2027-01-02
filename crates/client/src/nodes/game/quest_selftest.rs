@@ -8,7 +8,7 @@
 //!   game's own hooks or a stand-in (kill / craft events, boss flags, items), zones are walked
 //!   into by real travel, and every talk is a real dialogue with the NPC where they stand.
 //! - `--quest-play=<side quest>`: plays that one quest the same way, from asking its giver for it
-//!   (the dialogue choices that lead to it) to the end.
+//!   (the dialogue choices that lead to it) to the end, with the same stand-ins.
 //! - `--quest-start=a,b`, `--quest-done=a,b`, `--quest-give=item:n,...`, `--quest-flags=a,b`,
 //!   `--quest-talk=npc@secs`,
 //!   `--quest-choice=N` (the choice scripted dialogues pick): set-up for the co-op stage and
@@ -419,7 +419,8 @@ impl Game {
                 return;
             }
         }
-        let ff = mode == Mode::FastForward;
+        // (Only the opening is fought and run by the bot itself.)
+        let ff = mode != Mode::Opening;
         let here = s.zone.zone_id.clone();
         match &o.kind {
             ObjKind::Talk { npc, .. } | ObjKind::Deliver { npc, .. } => {
@@ -539,6 +540,11 @@ impl Game {
                     }
                 }
                 let ev = match other {
+                    ObjKind::Gather { skill, item } => QuestEvent::Gather {
+                        skill: skill.clone().unwrap_or_else(|| "delving".into()),
+                        item: item.unwrap_or(1001),
+                        count: o.count,
+                    },
                     ObjKind::Craft => QuestEvent::Craft,
                     ObjKind::Upgrade => QuestEvent::Upgrade,
                     ObjKind::Salvage => QuestEvent::Salvage,

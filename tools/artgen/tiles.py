@@ -14,7 +14,7 @@ from PIL import Image
 
 import raster as R
 import redraw
-from redraw import dusk_tiles, tide_tiles
+from redraw import dusk_tiles, eaves_tiles, tide_tiles
 
 T = 16
 COLS = 8
@@ -27,8 +27,9 @@ BIOMES = {
     "gale": dict(name="The Galewell", file="gale_tiles"),
     "tide": tide_tiles.BIOME,       # a ninth row with variants of the edges
     "dusk": dusk_tiles.BIOME,       # the same
+    "eaves": eaves_tiles.BIOME,
 }
-EXTRA_TERRAIN = {"tide": tide_tiles.EXTRA_TERRAIN, "dusk": dusk_tiles.EXTRA_TERRAIN}
+EXTRA_TERRAIN = {"tide": tide_tiles.EXTRA_TERRAIN, "dusk": dusk_tiles.EXTRA_TERRAIN, "eaves": eaves_tiles.EXTRA_TERRAIN}
 
 
 def neigh(**solid):

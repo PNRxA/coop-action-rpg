@@ -49,7 +49,7 @@ move going over into the next without the usual pause.
   A new move needs a number in `AttackId` and nothing else in code.
 - **The choice is a prop** of the zone, `afterlight`. A player says how it shall stand, as with a lever; the zone exchanges the sleeping
   boss (the foe of the same id gets another kind, as with rare foes) and answers everybody with how it stands.
-- **Older games** (0.5.0 to 0.5.2) in the same zone don't know the kind: they show the ordinary boss with its name and its bar, and
+- (Since protocol 33 no older game gets in; what follows held for 32.) **Older games** (0.5.0 to 0.5.2) in the same zone don't know the kind: they show the ordinary boss with its name and its bar, and
   the moves and spots they don't know neither show nor hurt there. They are paid as for the ordinary one. An older *host* keeps the prop and does
   nothing with it; the game notices that nothing changed and says so. An older version that reads a saved zone puts the ordinary boss there.
 - A save keeps wins and times in `afterlit`. An older version drops them when it saves that character.

@@ -6,8 +6,8 @@ them. Networking details are in [ARCHITECTURE.md](ARCHITECTURE.md), zones in
 
 ## World
 
-A world of forty tile-based zones across six biomes: mossy ruins, crystal caverns, the
-Cinderworks foundry, the Galewell, the Slackwater and the Plumbless. There is a hub town (Lanternrest) with a merchant and signposts, branching
+A world of forty-seven tile-based zones across seven biomes: mossy ruins, crystal caverns, the
+Cinderworks foundry, the Galewell, the Slackwater, the Plumbless and the Eaves. There is a hub town (Lanternrest) with a merchant and signposts, branching
 paths, vertical shafts, secret walls and nooks, two boss arenas and a shortcut lift, plus
 checkpoint shrines, waypoints, chests, gates and levers, spikes, steam vents, crumbling ledges,
 conveyors, breakables and moving platforms.
@@ -40,6 +40,12 @@ conveyors, breakables and moving platforms.
   (waypoint, shrine, camp-fire, Edda Trice), Upside Row, the Slack Lines, the secret Assay, the Long Plumb and the Great Balance
   (boss). Its movement is **weight**: in a light hollow a jump rises 7.9 tiles and you fall slowly, in a heavy one 2
   tiles; some turn from one to the other on the wall clock, with a chime 1.6 s before ([LEVELS.md](LEVELS.md)).
+- **The Eaves** (act 7, through the Great Balance's far door, which opens once the Counterpoise is down): the loft that the
+  Underways hang from, bright, dusty and full of sheeted furniture, seven zones: the Long Rope, the Landing (waypoint, shrine, camp-fire, Nan
+  Tallow), the Covered Rooms, the Rafter Walk, the secret Lumber Room, the Clock Case and the Last Shutter (boss). Its
+  movement is **daylight on dust**: dust bears you as a ledge only where a light falls on it. Shafts of daylight open and shut by the shared
+  clock or sweep to and fro; wakelamps burn while a player is beside them and for some seconds after, so alone one touches the lamp and
+  runs, and with friends one holds it for the others. Ledges crumble at the edges 1.6 s before they go ([LEVELS.md](LEVELS.md)).
 - **Hazards**: steam vents (hiss, then a scalding column; on the wall clock, so every player
   sees the same cycle), crumbling ledges (give way under whoever stands on them, for everyone
   in the zone; re-form a few seconds later) and conveyor belts.
@@ -201,7 +207,7 @@ A piece of gear gives **base x rarity x level curve + affixes** (`Item::stats`,
 - **Base** is the item's table; `ItemDef::base_level` says which item level it is written for: 1
   for looted gear (`ITEM_DB`), the level it is worn at for forged gear (`req` in
   `godot/data/professions.json`), or the level it is made at where that is higher (`level`: Starhung,
-  worn at 50, made at 58; `ItemDef::made_at`).
+  worn at 50, made at 58; Daybright at 66; `ItemDef::made_at`).
 - **Level curve**: 1 + 6% per item level, *relative to the base level*: `(100 + 6 x (ilvl - 1)) /
   (100 + 6 x (base_level - 1))`. So a level counts once. A forged piece gives exactly its table
   at its own level; new gear (weapons too) should follow the same rule.
@@ -273,13 +279,41 @@ and Defence without a ceiling.
 | 65 | Tidewrought, best | - | 1.3 | - | 20.0 | - | 3.03 | - | 3.15 |
 | 65 | Starhung | - | 2.1 | - | 15.7 | - | 1.87 | - | 2.46 |
 | 65 | Starhung, best | - | 1.2 | - | 22.1 | - | 3.30 | - | 3.48 |
+| 68 | typical | - | 4.2 | - | 6.2 | - | 1.00 | - | 1.00 |
+| 68 | best loot | - | 2.4 | - | 12.9 | - | 1.71 | - | 2.07 |
+| 68 | Tempered | - | 3.0 | - | 12.3 | - | 1.39 | - | 1.98 |
+| 68 | Tempered, best | - | 1.6 | - | 17.6 | - | 2.67 | - | 2.84 |
+| 68 | Cinderforged | - | 2.8 | - | 12.7 | - | 1.52 | - | 2.04 |
+| 68 | Cinderforged, best | - | 1.5 | - | 17.9 | - | 2.86 | - | 2.88 |
+| 68 | Galeborn | - | 2.6 | - | 13.2 | - | 1.62 | - | 2.12 |
+| 68 | Galeborn, best | - | 1.4 | - | 18.6 | - | 2.93 | - | 2.99 |
+| 68 | Tidewrought | - | 2.5 | - | 13.8 | - | 1.68 | - | 2.22 |
+| 68 | Tidewrought, best | - | 1.4 | - | 19.3 | - | 3.02 | - | 3.10 |
+| 68 | Starhung | - | 2.2 | - | 15.2 | - | 1.87 | - | 2.44 |
+| 68 | Starhung, best | - | 1.3 | - | 21.2 | - | 3.29 | - | 3.41 |
+| 68 | Daybright | - | 2.1 | - | 16.2 | - | 1.99 | - | 2.61 |
+| 68 | Daybright, best | - | 1.2 | - | 23.0 | - | 3.51 | - | 3.69 |
+| 72 | typical | - | 4.3 | - | 6.0 | - | 1.00 | - | 1.00 |
+| 72 | best loot | - | 2.4 | - | 12.6 | - | 1.75 | - | 2.09 |
+| 72 | Tempered | - | 3.2 | - | 11.6 | - | 1.35 | - | 1.93 |
+| 72 | Tempered, best | - | 1.7 | - | 16.7 | - | 2.59 | - | 2.77 |
+| 72 | Cinderforged | - | 2.9 | - | 12.0 | - | 1.47 | - | 2.00 |
+| 72 | Cinderforged, best | - | 1.5 | - | 17.0 | - | 2.78 | - | 2.83 |
+| 72 | Galeborn | - | 2.7 | - | 12.4 | - | 1.57 | - | 2.07 |
+| 72 | Galeborn, best | - | 1.5 | - | 17.6 | - | 2.85 | - | 2.93 |
+| 72 | Tidewrought | - | 2.6 | - | 13.0 | - | 1.63 | - | 2.16 |
+| 72 | Tidewrought, best | - | 1.5 | - | 18.2 | - | 2.94 | - | 3.03 |
+| 72 | Starhung | - | 2.4 | - | 14.2 | - | 1.82 | - | 2.37 |
+| 72 | Starhung, best | - | 1.3 | - | 20.0 | - | 3.20 | - | 3.33 |
+| 72 | Daybright | - | 2.2 | - | 15.3 | - | 1.94 | - | 2.55 |
+| 72 | Daybright, best | - | 1.3 | - | 21.7 | - | 3.41 | - | 3.61 |
 
-Levels 60 and 65 came later (no "before"): there a forged set counts as new, tiers II to V at item level 50 (the most a
-Combat level makes), Starhung at 58, "best" ten levels over that.
+Levels 60 and up came later (no "before"): there a forged set counts as new, tiers II to V at item level 50 (the most a
+Combat level makes), Starhung at 58, Daybright at 66, "best" ten levels over that.
 
 `forged_gear_is_strong_not_invincible` (`logic/balance_sim.rs`) holds every tier, weapon class
 and level to it: a current tier kills 1.35-2 times as fast as typical gear of the level and
-class and takes 1.8-2.6 times as many hits, each tier beats the last, and the best a forge can
+class and takes 1.8-2.6 times as many hits (2.65 above level 66), each tier beats the last, and the best a forge can
 make stays under 4.3 and 4.8 times; `forged_tables_hold_the_stats_of_their_level` holds the
 tables to the rule.
 
@@ -320,7 +354,7 @@ tables to the rule.
   **Drawtight** pulls them together. Censer: coals leave burning ground; **Flare-up** sets it all off.
   Foes they hit are **limned**: the next blow that isn't a focus's (a friend's, or any ability) does 60 % more and cools the
   caster. Details: [MAGIC.md](MAGIC.md).
-- **Relics** (`godot/data/relics.json`, 47; the Galewell's six: Stormcrest Quill (a second air
+- **Relics** (`godot/data/relics.json`; the Galewell's six: Stormcrest Quill (a second air
   dash and +30% airborne damage for less Max HP), Soughing Gill (kindle while airborne), Galeglass
   Lens (gusts and inhales barely move you), Cairn Heart (Defence and thorns, slower), Shrike Talon
   (haste after kills, harder crits), Lantern-Line Knot (a co-op aura of Defence and regen, fast
@@ -331,7 +365,10 @@ tables to the rule.
   for less Defence); the Plumbless' six: Plumb Bob (far more damage while light in a hollow or falling fast in a heavy one),
   Loose Thread (hollows and Lodehulks hardly weigh you down), Lead Heart (Defence and shove, slower), Star-Glass
   Loupe (more gems, materials and gear), Even Scale (a little of everything), Eye of the Counterpoise (harder hits when nearly
-  out, shells, a lethal-blow save)): passive equippables in relic slots that grow with
+  out, shells, a lethal-blow save); the Eaves' six: Wake Taper (far more damage while you stand in a light), Dust Cloth (what
+  foes leave on you wears off in half the time), Pin Cushion (thorns), Bellman's Beat (every 4 s it taps, with the
+  quarterjacks: what you strike from 0.3 s before to 0.4 s after does 60 % more), Landing Light (a co-op aura of Defence, fast
+  and strong revives), Night-Light (shells, stronger Hearthmend, more damage in a light)): passive equippables in relic slots that grow with
   Total level (1 at the start, 5 at Total 240): more kindle per hit, a second air dash,
   full-health waves, thorns, coin magnet, longer i-frames, crit heals, airborne damage, faster
   revives, on-hit burn / chill / poison, shells, a lethal-blow save and more. Copies stack per
@@ -404,6 +441,15 @@ tables to the rule.
     foe do 30 %. Any hit on the splicer, or 180 px between them, snaps it and leaves it tangled.
   - The Assayer (Plumbless): the elite lacuna of the Assay: steps twice, and slings a weight
     (strike it down).
+  - Dustkin (Eaves): a ball of fluff. Loose, a blow does 40 %; it gathers itself to tumble at you, and from
+    then until it has shaken loose, or while it is in a light, it takes everything.
+  - Douser (Eaves): caps the wakelamps nobody minds (one blow frees them), else hops up and drops its cone on a marked spot.
+  - Swathe (Eaves): looks like sheeted furniture until somebody is near. Billows up, comes down wide, then lies open.
+  - Castor (Eaves): a footstool on wheels: charges, comes back off the wall twice, each time slower, then tips over. Jump
+    it, or tip it with a down-slash.
+  - Pincushion (Eaves): two blows within a second and all its pins fly, over the head of whoever steps back. Then it is bare: extra damage.
+  - Quarterjack (Eaves): a clock's bellman. All of them strike together every four seconds on the shared clock: out from under the
+    hammer, over the ring.
 - Every attack is telegraphed (red pulse + warning mark, at least 0.35 s) with fixed timings;
   down-slash pogo works on all of them.
 - **Shot from afar** (bow, arbalest, sling, or cast at with a focus) a foe is roused: walkers come running, Shellgrubs and
@@ -447,6 +493,15 @@ tables to the rule.
   and the pans fall twice. A player up on a ledge gets weights and bobs instead of what can't reach
   them. Every client works out its own player's weight from the boss's replicated state
   (`scales::tilt`), without a step when it is staggered, changes phase or falls mid-tip.
+- **The Caretaker** (the Last Shutter, the Eaves): a clothes-horse four times your height under a grey sheet, a broom in
+  one hand, a pole with a candle-snuffer in the other. Three wakelamps stand in its arena. Sweep (the broom low along the
+  floor, a roll of dust runs on: jump it or be on a ledge), Beat (the broom down on a marked spot, waves both ways), Cap (the
+  snuffer onto a lamp, a ring round it first: dark until three blows knock the cone off, or 14 s), Cover (it holds up the great
+  sheet, 2.6 s, then it falls on the whole room, and only the light of a burning lamp spares you; one lamp is always left
+  that everybody can reach in time. Afterwards it stands tangled, the night-light in its ribs showing: 140 % for a slash there);
+  from phase 2 Shake (mothballs, one player after another, can be struck down), Turn Out (dustkins and a douser) and two caps
+  at a time; in phase 3, the sheet off, Spring Clean (behind its broom across the room and back, low enough to jump), and the great
+  sheet comes after 2.0 s.
 - **Elites** (tinted, larger, tougher) carry one modifier (shielded: absorbs hits; swift; or
   volatile: a fused blast where it dies), appear more often with more players, guard chests and
   drop better loot. Which ordinary foes turn out elite differs from session to session (none in
@@ -645,6 +700,24 @@ the star-bolts of its glintwings and its weights. The pilot crosses to the light
 lands some six slashes on the open eye; a slash there does 300 % because each takes a jump (at 160 %
 staying on the floor was worth more), and no blow counts towards a stagger while the eye is open.
 
+#### The Caretaker
+
+Same commands (`BOSSES=caretaker`), the typical character of level 50 in the gear of act 7, runs of up to 15 minutes; parties in real
+time over a relay, one run each (two at the final numbers, all won in the first try).
+
+| Numbers | 1 player | 3 | 8 |
+|---|---|---|---|
+| HP 4700 | 0 wins in 2 runs of 10 minutes (phase 3 in some 6 minutes) | | |
+| HP 3300 | 3 of 3, in 1, 1 and 2 tries, 4:56, 5:31 and 6:15 | | |
+| HP 3000 | 3 of 3, in 1, 1 and 2 tries, 4:46-4:50 | 2:43 | |
+| HP 3000, each more player 14 hits to a stagger instead of 4 | as before | 3:06 | 2:11 |
+| HP 3000, 26 hits | as before | 3:12 | 2:39 |
+| **HP 3200, 26 hits** | 2 of 3 in 15 minutes, in 1 and 2 tries, 5:08 and 5:15; the third had 1 % left in its third | 3:12 and 3:18 | 2:43 and 2:43 |
+| the same, with the weapons' own swings | 3 of 3, in 2, 2 and 3 tries, 4:52, 5:02 and 5:31 | 3:18 | |
+
+No party lost anybody. The more there are the shorter it gets, as with every boss: each more player adds six tenths of its health
+(`hp_per_player`) and the whole of their blows.
+
 #### Named gear, measured
 
 `GEAR=best` is all a forge can make of the level's best tier: every piece Epic and +10. The bosses don't change; the bot wears
@@ -687,6 +760,12 @@ strength comes from gear (its drops reach item level 60).
 Plumbless trophies), made at item level 58, the scythe from the note the story pays for the Counterpoise. The
 Plumbless' zones run to level 66, its drops to item level 68, and upgrades from item level 59 take Starlead Bars. The last levels
 before the cap pay far more for a bounty (`reward_coins_late`): they stand for every zone beyond it.
+
+**Act 7 gear**: Daybright arms and armour (Combat 50, Anvilwork 50, forge; waxed heartwood, beeswort, bone buttons and
+trophies of the Eaves), made at item level 66: what the level curve makes of Starhung there and a percent or two more
+(a set that is new kills at most twice as fast as typical gear of the level, so there is no room for a bigger step). The scythe comes from
+the note and needs a key of the Caretaker's. The Eaves' zones run to level 74, its drops to item level 76, and
+upgrades from item level 67 take Waxed Heartwood.
 
 ## Shared co-op combat
 
@@ -764,7 +843,7 @@ Three runs a row are few, and the same seed doesn't play out the same twice. Her
   cooldowns; other players' and enemies' sounds are positional. Buses Master / Music / SFX / UI /
   Ambience (`default_bus_layout.tres`), volumes in Settings.
 - **Music**: exploration themes per biome (ruins, caverns, Cinderworks, Galewell, Slackwater,
-  Plumbless) crossfading to combat music (enemies near / recent fighting), boss themes for all five
+  Plumbless, Eaves) crossfading to combat music (enemies near / recent fighting), boss themes for all six
   bosses, and a title theme.
 - **Ambience and effects**: ambience beds per biome (crossfaded when you change biome), a
   wall-slide loop, per-surface footsteps (stone, moss, crystal, iron) synced to the run cycle,

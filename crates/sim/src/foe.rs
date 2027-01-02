@@ -4,7 +4,7 @@
 
 use super::body::Body;
 use super::enemy_ai::keep::{self, Bounds, Keep};
-use super::enemy_ai::{Archetype, Drive, EnemyBrain, HitResult};
+use super::enemy_ai::{Archetype, Drive, EnemyBrain, HitResult, shroud};
 use super::math::{V2, between};
 use super::terrain::Terrain;
 
@@ -160,6 +160,7 @@ pub fn sway(b: &EnemyBrain, steady: bool) -> f32 {
             def.archetype,
             Archetype::Champion | Archetype::Ambusher | Archetype::Part
         )
+        || shroud::hidden(b)
     {
         0.0
     } else if def.poise || steady {

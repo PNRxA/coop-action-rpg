@@ -509,13 +509,12 @@ pub fn order<'a>(
             (first, kind_key(it), i)
         })
         .collect();
-    keys.sort_unstable();
-    let order = keys.into_iter().map(|(.., i)| i);
-    if back {
-        order.rev().collect()
-    } else {
-        order.collect()
-    }
+    // (Of two that are alike the one before stays before, turned round too: sorting again changes nothing.)
+    keys.sort_by(|a, b| {
+        let by = (&a.0, &a.1).cmp(&(&b.0, &b.1));
+        if back { by.reverse() } else { by }.then(a.2.cmp(&b.2))
+    });
+    keys.into_iter().map(|(.., i)| i).collect()
 }
 
 #[cfg(test)]

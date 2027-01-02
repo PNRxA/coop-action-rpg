@@ -91,6 +91,16 @@ boss5         sys_ms.tick.avg          <= 2.5    # 0.50
 boss5         allocs_per_frame.p50     <= 120    # 47
 boss5         nodes_max                <= 800    # 556
 boss5         orphans                  <= 0
+# The Eaves: lamps, shafts and dust, and foes that ask for them (the Clock Case is its busiest zone);
+# the Caretaker with its three lamps. (Measured in one run each.)
+combat-eaves  sys_ms.tick.avg          <= 2.5    # 0.40
+combat-eaves  allocs_per_frame.p50     <= 150    # 46
+combat-eaves  nodes_max                <= 1000   # 709
+combat-eaves  orphans                  <= 0
+boss6         sys_ms.tick.avg          <= 2.5    # 0.25
+boss6         allocs_per_frame.p50     <= 120    # 37
+boss6         nodes_max                <= 800    # 448
+boss6         orphans                  <= 0
 
 # Ninety-six ranged shots in the air at all times (`--shot-storm=96`: arrows, bolts, bouncing
 # stones, splinters; ours against 21 foes, a third of them friends' that came in as events) while

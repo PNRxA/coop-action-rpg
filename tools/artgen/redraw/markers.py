@@ -14,6 +14,7 @@ from artkit import EMBER, GOLD, INK, STONE, TEAL, Spr
 from redraw.cinder_kit import ASH, IRON, SOOT
 from redraw.cinder_kit import BRASS as PLATE
 from redraw.dusk_kit import BLOOD, EDGE, LINE, NIGHT, PEWTER, bob, seal
+from redraw.eaves_kit import BONE, DUST, LINEN, TICK, TIN, WALNUT, button
 from redraw.crystal_palette import FROST, QUARTZ, ROCK
 from redraw.gale_kit import ROPE, ROSE, SAGE, SAND
 from redraw.gale_props import ribbon
@@ -591,6 +592,114 @@ def signpost_dusk():
     return calm(s)
 
 
+# --- the Eaves ---------------------------------------------------------------------------------
+LOFT = keyed(WALNUT, DUST, TIN, **dict(zip("ghijkl", LINEN)), T=TICK[2], S=TICK[3])
+
+
+def settled(s, y, heights, x0=0):
+    """Dust along a ledge whose top row is y: a soft heap per column, over the ink line above it."""
+    for i, h in enumerate(heights):
+        if h:
+            s.put(s.rect(x0 + i, y - h, x0 + i, y - 1), DUST[3])
+            s.put(s.rect(x0 + i, y - h, x0 + i, y - h), DUST[4])
+            s.put(s.rect(x0 + i, y - h - 1, x0 + i, y - h - 1) & ~s.alpha, INK)
+
+
+def waypoint_eaves(f=None):
+    """A meat-safe of a lantern on a stack of three books and a turned foot. A cloth hangs over it while it sleeps;
+    lit, the cloth is tied back at the side with a blue thread."""
+    lit = f is not None
+    s = Spr(32, 48)
+    lead = dict(zip("fghi", TIN[1:5]), K=INK)
+    s.stamp([
+        "KKKKKKKKKKKKKK",
+        "K222333333344K",
+        "K122333333334K",
+        "K122333333334K",
+        "K122333333334K",
+        "K122333333334K",
+        "K122333333334K",
+        "K122333333334K",
+        "K112222222223K",
+        "K111111111112K"], 9, 30, LOFT)
+    s.stamp([
+        "..KKKKKKKKKKKKKKKKKKKKKK..",
+        ".KiiiiijjjjjjjjjjjjjjeeeK.",
+        ".KggTgggTggggTggggTggeedK.",
+        "KKKKKKKKKKKKKKKKKKKKKKKKKK",
+        "K3444444444444444444444eeK",
+        "K2222233333333333333333deK",
+        "KKKKKKKKKKKKKKKKKKKKKKKKKK"], 3, 40, LOFT)
+    rune(s, lit, WALNUT[1], y=33)
+    outer = s.poly([(6.4, 7), (25.6, 7), (25.6, 25), (6.4, 25)])
+    inner = s.poly([(9, 9), (23, 9), (23, 25), (9, 25)])
+    if lit:
+        flame(s, 16, 25, 14.6, f, FLAME, 1.2)
+    cage(s, outer, inner, lead["g"], lead["h"])
+    s.stamp([
+        ".......KKKKKKK.......",
+        ".......KgKKKhK.......",
+        "....KKKKKKKKKKKKK....",
+        "..KKhhhhhiiiiiiiiKK..",
+        ".KhhhhhhhhhiiiiiiiiK.",
+        "KgggggggghhhhhhhhhhhK",
+        "KKKKKKKKKKKKKKKKKKKKK"], 5, 1, lead)
+    s.stamp([
+        "KKKKKKKKKKKKKKKKKKKKKK",
+        "KhhhhhhhhhhhhhiiiiiiiK",
+        "KgggggggggggggghhhhhhK",
+        "KKKffffffffffffffffKKK",
+        "...KKKKKKKKKKKKKKKK..."], 5, 24, lead)
+    if lit:                                     # the cloth, gathered at the side
+        m = s.poly([(24, 5), (28, 6), (28.6, 12), (27, 15), (29.4, 22), (28, 27), (24.6, 26), (25, 15), (24, 11)])
+        s.put(R.dilate(m) & ~m, INK)
+        s.put(m, LINEN[3])
+        s.put(m & s.rect(27, 0, 31, 47), LINEN[4])
+        s.put(m & s.rect(0, 0, 25, 47), LINEN[2])
+        s.put(m & s.rect(0, 14, 31, 15), TICK[3])
+    else:
+        m = s.poly([(6, 5), (12, 2.6), (20, 2.6), (26, 5), (27.6, 20), (24, 18), (20, 21), (15, 18.6), (10, 21), (7, 19), (4.4, 20.6)])
+        s.put(R.dilate(m) & ~m, INK)
+        s.put(m, LINEN[3])
+        s.put(m & s.rect(0, 0, 8, 47), LINEN[2])
+        s.put(m & s.poly([(17, 2), (26, 4), (28, 20), (23, 18), (21, 8)]), LINEN[4])
+        for pts in ([(12, 6), (10, 13), (11, 20)], [(20, 6), (21, 12), (20, 20)]):
+            s.put(s.line(*pts) & m, LINEN[1])
+        s.stamp([".33.", "4kk3", ".33."], 14, 0, {"3": TIN[3], "4": TIN[4], "k": INK})
+    coals(s, lit, f)
+    settled(s, 41, (1, 2, 2, 1) if lit else (1, 2, 3, 3, 2, 1), 5)
+    return grounded(calm(s))
+
+
+def signpost_eaves():
+    """A slip of paper pinned to a drawer front on a broom handle: a notice in blue ink, a bone button for a seal."""
+    s = Spr(32)
+    post = s.rect(14, 3, 17, 30)
+    ring(s, post)
+    s.put(post, WALNUT[3])
+    s.put(s.rect(14, 3, 14, 30), WALNUT[2])
+    s.put(s.rect(17, 3, 17, 30), WALNUT[4])
+    board = s.rect(3, 7, 28, 22)
+    ring(s, board)
+    s.put(board, WALNUT[3])
+    s.put(s.rect(3, 7, 28, 7) | s.rect(28, 7, 28, 22), WALNUT[4])
+    s.put(s.rect(3, 21, 28, 22) | s.rect(3, 7, 3, 22), WALNUT[2])
+    paper = s.poly([(6, 9), (25.6, 9), (25.6, 18), (23, 20.4), (6, 20.4)])
+    s.put(R.dilate(paper) & ~paper, WALNUT[1])
+    s.put(paper, BONE[4])
+    s.put(paper & s.rect(0, 20, 31, 21), BONE[2])
+    s.put(s.rect(23, 18, 25, 20) & paper, BONE[2])
+    for y, *words in ((11, (8, 13), (15, 22)), (14, (8, 16), (18, 22)), (17, (8, 11), (13, 16))):
+        for a, b in words:
+            s.put(s.rect(a, y, b, y), TICK[1])
+    button(s, 18, 16, 5)
+    for x in (4, 26):
+        s.stamp(["33", "22"], x, 8, {"3": TIN[4], "2": TIN[2]})
+    settled(s, 7, (1, 1, 2, 2, 2, 1, 1, 0, 0, 0, 1, 1), 5)
+    s.stamp([".KKKKKKKK.", "KddeeeeedK", "KccccdddcK"], 11, 29, LOFT)
+    return calm(s)
+
+
 # --- checkpoint shrines ----------------------------------------------------------------------
 def runes(s, lit, cold):
     """The two marks of a shrine: the cup on the neck, the eye on the stone under it."""
@@ -893,6 +1002,51 @@ def shrine_dusk(f=None):
     return votive(s, lit, f)
 
 
+def shrine_eaves(f=None):
+    """A footstool and a pile of folded linen carry the tin bowl. The upper sheet is tucked up while it burns and
+    has slid down over the stool while it doesn't."""
+    lit = f is not None
+    s = Spr(32, 48)
+    s.stamp([
+        "KKKKKKKKKKKKKK",
+        "KjjjjjjjjjkkkK",
+        "KiiiiiiijjjjjK",
+        "KTTTTTTTTTSSSK",
+        "KijjjjjjjjjkkK",
+        "KhiiiiiiijjjjK",
+        "KijjjjjjjjjkkK",
+        "KhiiiiiiijjjjK",
+        "KhhhhhhhiiiiiK"], 9, 22, LOFT)
+    s.stamp([
+        "KKKKKKKKKKKKKKKK",
+        "K33444444444444K",
+        "K22333333333334K",
+        "K12233333333334K",
+        "K12233333333334K",
+        "K12233333333334K",
+        "K12233333333334K",
+        "K12222222222223K",
+        "K11111111111112K"], 8, 31, LOFT)
+    s.stamp([
+        "...KKKKKKKKKKKKKKKKKKKK...",
+        "...K3444444444444444eeK...",
+        "...K2222233333333333ddK...",
+        "KKKKKKKKKKKKKKKKKKKKKKKKKK",
+        "K3444444444444444444444eeK",
+        "K2222222333333333333333ddK",
+        "KKKKKKKKKKKKKKKKKKKKKKKKKK"], 3, 40, LOFT)
+    if not lit:
+        m = s.poly([(7, 23), (12, 23), (12, 30), (11, 36), (12, 40), (6, 40), (5, 34), (7, 29)])
+        s.put(R.dilate(m) & ~m, INK)
+        s.put(m, LINEN[3])
+        s.put(m & s.rect(0, 0, 7, 47), LINEN[2])
+        s.put(s.line((10, 25), (9, 38)), LINEN[1])
+    runes(s, lit, WALNUT[1])
+    bowl(s, lit, f, dict(zip("fghi", TIN[1:5])), BRASS if lit else TARNISH)
+    settled(s, 44, (1, 1, 2, 2, 1), 23)
+    return votive(s, lit, f)
+
+
 def beacon(draw):
     return lambda: {"dormant": [draw()], "lit": [draw(f) for f in range(6)]}
 
@@ -911,7 +1065,8 @@ PROPS = {
     "signpost_gale": board(signpost_gale), "waypoint_gale": beacon(waypoint_gale),
     "signpost_tide": board(signpost_tide), "waypoint_tide": beacon(waypoint_tide),
     "signpost_dusk": board(signpost_dusk), "waypoint_dusk": beacon(waypoint_dusk),
+    "signpost_eaves": board(signpost_eaves), "waypoint_eaves": beacon(waypoint_eaves),
     "checkpoint_shrine_crystal": altar(shrine_crystal), "checkpoint_shrine_foundry": altar(shrine_foundry),
     "checkpoint_shrine_gale": altar(shrine_gale), "checkpoint_shrine_tide": altar(shrine_tide),
-    "checkpoint_shrine_dusk": altar(shrine_dusk),
+    "checkpoint_shrine_dusk": altar(shrine_dusk), "checkpoint_shrine_eaves": altar(shrine_eaves),
 }

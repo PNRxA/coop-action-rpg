@@ -81,6 +81,7 @@ pub fn windup(def: &'static EnemyDef, attack: AttackId, phase: u8) -> Option<(&'
             "sough" => (super::sough::windup_row(attack, phase), Clip::Row),
             "beacon" => (super::beacon::windup_row(attack, phase), Clip::Row),
             "scales" => (super::scales::windup_row(attack, phase), Clip::Row),
+            "keeper" => (super::keeper::windup_row(attack, phase), Clip::Row),
             // Fists overhead.
             _ if attack == A::Slam => ("slam", Clip::UpTo(1)),
             // The core blazes, no orb yet (summons and shards are cast from it too).
@@ -101,6 +102,16 @@ pub fn windup(def: &'static EnemyDef, attack: AttackId, phase: u8) -> Option<(&'
         // Folds shut into a slit of light.
         Archetype::Blinker if attack == A::Step => ("fade", Clip::Row),
         Archetype::Blinker if attack == A::Throw => ("throw_windup", Clip::Row),
+        Archetype::Douser if attack == A::Cap => ("cap_windup", Clip::Row),
+        Archetype::Bristler if attack == A::Pins => ("swell", Clip::Row),
+        // Arms up: held until the beat.
+        Archetype::Chimer if attack == A::Strike => ("raise", Clip::Row),
+        Archetype::Chimer => ("shove_windup", Clip::Row),
+        Archetype::Drifter
+        | Archetype::Douser
+        | Archetype::Shroud
+        | Archetype::Rebounder
+        | Archetype::Bristler => ("windup", Clip::Row),
         Archetype::Blinker
         | Archetype::Leaper
         | Archetype::Sniper
@@ -129,10 +140,18 @@ pub fn pre_impact(b: &EnemyBrain) -> bool {
         (Archetype::Turret, _) | (Archetype::Blinker, AttackId::Throw) => {
             b.t > ai.attack_time - ai.fire_at
         }
+        // The sheet is falling; the cone is in the air.
+        (Archetype::Shroud, _) => !super::shroud::strikes(b),
+        (Archetype::Douser, AttackId::Snuff) => b.k == 0,
         (Archetype::Boss, AttackId::Slam) => b.t > ai.boss.slam_time - ai.boss.slam_impact_at,
         (Archetype::Boss, AttackId::Perch) => b.cd > 0.0,
-        (Archetype::Boss, AttackId::Swing) => b.t > ai.boss.swing_time - ai.boss.swing_from,
-        (Archetype::Boss, AttackId::Pan) => b.t > ai.boss.pan_time - ai.boss.pan_impact,
+        (Archetype::Boss, AttackId::Swing | AttackId::Broom) => {
+            b.t > ai.boss.swing_time - ai.boss.swing_from
+        }
+        (Archetype::Boss, AttackId::Pan | AttackId::Beat) => {
+            b.t > ai.boss.pan_time - ai.boss.pan_impact
+        }
+        (Archetype::Boss, AttackId::Cover) => b.t > ai.boss.cover_time - ai.boss.cover_fall,
         _ => afterlit::before_blow(b),
     }
 }
@@ -155,13 +174,16 @@ pub fn clip(b: &EnemyBrain) -> Clip {
             (Archetype::Champion, _) => super::champion::clip(b),
             // (Its call goes on from the pose its wind-up ended in.)
             (Archetype::Rare, _) => Clip::Hold(2),
+            // Up, then down until it lands.
+            (Archetype::Douser, AttackId::Snuff) if b.k == 0 => Clip::UpTo(1),
+            (Archetype::Douser, AttackId::Snuff) => Clip::Hold(2),
             (Archetype::Summoner, AttackId::Hush) | (Archetype::Mender, AttackId::Puff) => {
                 Clip::From(1)
             }
             (Archetype::Boss, n)
                 if !matches!(
                     b.def.ai.boss.style.as_str(),
-                    "wraith" | "sough" | "beacon" | "scales"
+                    "wraith" | "sough" | "beacon" | "scales" | "keeper"
                 ) =>
             {
                 match n {
@@ -237,9 +259,27 @@ mod tests {
         }
     }
 
-    const RESTING: [&str; 17] = [
-        "drift", "swim", "disguise", "idle_2", "idle_3", "walk_2", "walk_3", "idle", "walk", "run",
-        "hover", "glide", "glide_2", "glide_3", "fly", "cling", "crawl",
+    const RESTING: [&str; 20] = [
+        "hidden",
+        "idle_thick",
+        "walk_thick",
+        "drift",
+        "swim",
+        "disguise",
+        "idle_2",
+        "idle_3",
+        "walk_2",
+        "walk_3",
+        "idle",
+        "walk",
+        "run",
+        "hover",
+        "glide",
+        "glide_2",
+        "glide_3",
+        "fly",
+        "cling",
+        "crawl",
     ];
 
     /// Every kind and attack: the wind-up shows a drawn anticipation row that exists, holds its
@@ -249,7 +289,7 @@ mod tests {
     fn every_windup_holds_a_drawn_pose() {
         let sheets = sheets();
         let kinds = &catalog().kinds;
-        assert_eq!(kinds.len(), 90);
+        assert_eq!(kinds.len(), 105);
         for k in kinds {
             let def = enemy_def(k.id);
             let sheet = &sheets[&def.sprite];
@@ -263,7 +303,7 @@ mod tests {
                 for phase in phases {
                     // (An attack only the later phases know has no row for the earlier ones.)
                     let known = def.ai.boss.patterns.get(usize::from(phase).wrapping_sub(1));
-                    if matches!(def.ai.boss.style.as_str(), "beacon" | "scales")
+                    if matches!(def.ai.boss.style.as_str(), "beacon" | "scales" | "keeper")
                         && !known
                             .is_some_and(|p| p.iter().any(|a| a.trim_end_matches('+') == n.name()))
                     {

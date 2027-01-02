@@ -146,6 +146,22 @@ def dusk():
                  (kit.hx("d6d2e4"), kit.hx("7b769e"), kit.hx("3a4270"), kit.hx("0d0b20")))
 
 
+def eaves():
+    """Walnut boards: sawn ends that stand out unevenly at the sides, long grain, grey dust along the top."""
+    def cut(t, d, side):
+        if side in ("left", "right"):
+            return t is not None and d < 1 and t % 8 in ((5, 6, 7) if side == "left" else (1, 2, 3))
+        return side == "top" and t is not None and d < 1 and t in (4, 5, 6, 11, 12)
+
+    def boards(u, v):
+        if v % 8 == 7 or v < 7 and u == 12:
+            return 0
+        return 0 if (v == 3 and 2 <= u <= 8) or (v == 11 and 6 <= u <= 14) else 2 if v % 8 == 0 else 1
+
+    return plate(cut, boards, (kit.hx("35232f"), kit.hx("4e3841"), kit.hx("634a50")),
+                 (kit.hx("dad6cb"), kit.hx("9a9296"), kit.hx("6d4f51"), kit.hx("1d1326")))
+
+
 def default():
     """Rough-hewn rock, for a place nobody has drawn a plate for yet."""
     def cut(t, d, side):
@@ -164,7 +180,7 @@ def default():
     return plate(cut, chips, (STONE[0], STONE[1], STONE[2]), (STONE[4], STONE[3], STONE[2], STONE[0]))
 
 
-PLATES = {"ruins": ruins, "crystal": crystal, "foundry": foundry, "gale": gale, "tide": tide, "dusk": dusk, "default": default}
+PLATES = {"ruins": ruins, "crystal": crystal, "foundry": foundry, "gale": gale, "tide": tide, "dusk": dusk, "eaves": eaves, "default": default}
 
 
 # --- the chart -------------------------------------------------------------------------------

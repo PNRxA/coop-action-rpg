@@ -6,9 +6,15 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 
 ## Unreleased
 
+- **Everyone needs this version to play together**: games and servers of 0.5.0 to 0.5.2 can't join it, nor it them. Update dedicated servers as well. Your characters and worlds stay.
+- **The Eaves, a seventh region**: the Underways hang, so they hang from something. Go through the Great Balance's far door and up, into a bright, dusty loft over everything, where **light can hold you**: dust gathers into ledges where daylight falls, and old lamps wake when you come near. Seven zones, six new foes, five mini-bosses, three rare ones, and the Caretaker.
+- **The story goes on** for whoever has finished the sixth act. There is dust on every lamp in Lanternrest, and somebody is drawing a sheet over the world. Talk to Wick. Two new people, seven main quests and six side quests.
+- **Borrowed Light**, a fourth Lantern Trial: one stays with the lamp while its light bears the others across.
+- **Daybright**, a new tier of arms and armour, eight relics, two sets of looks, two companions, two furnishings, new things to gather, cook, brew and throw.
+- **Five more deeds**, and new last steps for those that count acts, bosses, places, mini-bosses and fish. What you had finished stays finished.
 - **Afterlit bosses**: once you have beaten a region's boss, a light without a lamp hangs before its gate. Open it, and behind the gate waits the boss from before it broke: the Colossus with the lamp-post it once lit the road with, the Kilnwraith blowing glass, the Soughmother with her great bell, the Falselight with its tower whole and its foghorn loud, the Counterpoise with the day in one pan and the night in the other. New moves and a new rhythm, but no more health. Alone or with friends, with your best times, and something for your lodging for the first win over each and a title for all five. Friends with 0.5.0 to 0.5.2 can be there, but see the old boss. A party meets them as tough as it is big.
 - **The Bestiary**: a page for every foe, rare foe, mini-boss and boss, in the Compendium. Each stands on a small stage in the light of its own region and shows its moves, warnings as long as in the fight. The more often you beat it, the more the page tells: how its blows give themselves away and what to do about them, what it drops and how often, its habits. What you have beaten so far counts, for all your characters.
-- **A region's foes all beaten once** bring a title or a dye, one for each of the six regions.
+- **A region's foes all beaten once** bring a title or a dye, one for each of the seven regions.
 - **A new kind of weapon always shows**: a look picked for your blade no longer covers the bow, staff or maul you take in hand next. It is back when you hold a blade again.
 - **Helmets, coats and trousers look like their names**: the Riveted Helm is a helm now and no green hood, the Bastion Plate a breastplate and no ragged shirt. Where no picture fitted, the name changed: Feathered Cap, Toadstool Cap, Duskwool Headband, Leafweave Wreath, Ironleaf Wrap, Roamer's Skirt, Banded Kilt, Swiftwind Scarf. What they do stays as it was, and so do looks you have unlocked.
 - **Armour you put on but can't see says why**: a look from the wardrobe lies over it. And a locked look names the gear it comes with.

@@ -95,6 +95,7 @@ fn who_strikes_from_out_of_view() {
     // has a sign at the edge of the picture (`logic/sound_signs.rs`, `meant_for_me`), from however far.
     // A new kind in this list wants a second look: may it?
     let known = [
+        "caretaker",
         "colossus",
         "counterpoise",
         "falselight",

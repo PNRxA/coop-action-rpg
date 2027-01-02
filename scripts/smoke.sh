@@ -135,6 +135,7 @@ first-play|60|core|a fresh install: only Enter (then a gamepad) from the title m
 first-minutes|420||a fresh install played for ten minutes by the human-like pilot after real menu keys (new character, Wick, the tutorial, the first companion, the belfry), once with the blade (Wick's training weapon declined) and once with the bow taken from Wick: at most 2 tips and 10 notices in any minute, nothing said twice, no HUD piece on another, no key name that doesn't exist, the first kill quest done within two minutes, few falls
 weapon-gift|240|core|Wick's free training weapon: with real keys declined, looked at, the bow taken off his rack (in hand and in the save together), with a gamepad after a restart not offered again; a skipper picks with the mouse; a character from an old save takes one into the bag; two clients: a friend's choice leaves one's own
 quest-ff|600||quests: the main chain fast-forwarded to its end (real travel and dialogue)
+quest-eaves|900||quests: the six side quests of the Eaves, each asked for and handed in through real dialogue; a save that finished act six starts act seven by itself and still travels where it could; the stripe of morning in Lanternrest for who opened the shutter, not for others
 quest-coop|240||quests co-op: shared kills count for both, hand-ins are individual
 trials-input|240||real keys, then a gamepad: Trial Gate board, trial shop (buy the badge, wear it from the dressing room), open a trial, ring the bell, leave from the bell, Help and its topics; a restart keeps the seals and shows no hint card twice
 challenges-solo|240|core|challenges solo: a fight bot finishes a forced daily, paid once; after a restart progress and glints are kept and it isn't paid again; a second character of the account finishes the same slot and is refused; with an account of a newer game version nothing is paid until that file can be written again
@@ -186,6 +187,7 @@ kind-hushpiper|120||solo bot fights hushpipers (summoned motes)
 boss3|360||the Soughmother solo: intro, three phases, inhale pull, victory, gate
 boss3-coop|420||the Soughmother co-op: a late joiner, whoever came first quits mid-fight, phases agree
 tide-walk|300||route bot down the Weeping Steps and through the Tidelocks (it swims, rides the tide up) into Wreckers' Row; the Soughing Throat's west door opens on the kill and leads down
+daylight-walk|420||route bot up the Long Rope and through the Landing, the Covered Rooms and the Rafter Walk to the Clock Case, by shafts, sweeping shafts and wakelamps; the Great Balance's far door opens on the kill and leads up
 hollow-walk|300||route bot down the Loose Stair (light, heavy, turning hollows) to Riggers' Rest and on through Upside Row to the Slack Lines, waiting for the turns; the False Harbour's west door opens on the kill and leads down
 kind-wicklure|120||solo bot fights wicklures (disguised lanterns)
 kind-ballastback|120||solo bot fights ballastbacks (ricochet rolls)
@@ -203,7 +205,15 @@ kind-lintelhob|120||solo bot fights lintelhobs (armoured above and behind)
 kind-lodehulk|120||solo bot fights lodehulks (heavy feet, press rings)
 kind-splicer|120||solo bot fights splicers
 kind-assayer|120||solo bot fights the Assayer (the elite lacuna)
+kind-dustkin|120||solo bot fights dustkins (loose and thick)
+kind-douser|120||solo bot fights dousers
+kind-swathe|120||solo bot fights swathes (hidden under their sheets)
+kind-castor|120||solo bot fights castors (charges that come back)
+kind-pincushion|120||solo bot fights pincushions (pins)
+kind-quarterjack|120||solo bot fights quarterjacks (strokes on the beat)
 boss5|360||the Counterpoise solo: intro, three phases, the arena tips and levels, summons, victory, gate
+boss6|360||the Caretaker solo: intro, three phases, a lamp capped, the great sheet, the night-light out in the open, summons, victory, gate
+boss6-coop|420||the Caretaker co-op: a late joiner, whoever came first quits mid-fight, phases agree
 boss5-coop|420||the Counterpoise co-op: a late joiner, whoever came first quits mid-fight, phases agree
 afterlight|240|core|one who has beaten the Lantern Colossus opens the afterlight with real keys, fights the afterlit one and wins: time, deed and trophy once
 afterlight-coop|300||one of two opens the afterlight, both see the other boss, a third comes late into the fight; everybody has the win, whoever had never beaten it too; one who joins later finds it closed
@@ -221,7 +231,7 @@ named-coop|300||named gear between friends: the Night Door's shell reaches a fri
 mini-kill|300||a first win over a mini-boss whose reward is a title, the game killed before, between and after its two saves: a win that counts always has its title, and is paid once
 sounding|1100||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
 sounding-coop|420||the Sounding co-op: two divers, a third drops in mid-run by travel-to-ally; the landing vote is shared
-trials-solo|120|core|Lantern Trials solo: the Trial Gate opens each trial and a bot clears all three (lantern, plates, tethers); full rewards once each; a shop piece bought with seals
+trials-solo|150|core|Lantern Trials solo: the Trial Gate opens each trial and a bot clears all four (lantern, plates, tethers, borrowed light); full rewards once each; a shop piece bought with seals
 trials-repeat|150||trials solo: the week's featured trial pays its bonus once, a repeat the same day pays seals only, records and seals survive a restart
 trials-lantern-coop|240||Gloam Crossing with two: opened at the gate, joined from the trial board in the hub, carried by one while the other guards, both paid
 trials-plates-coop|240||Twinlock Vault with two: every lock opened with a player on each plate (Kinship), both paid
@@ -275,7 +285,7 @@ look|150|core|the options for the eyes in a fight: with high contrast or chosen 
 look-flashes|900|nightly|a minute of the Kilnwraith fight recorded (needs xvfb): flashes counted after WCAG 2.3.1, at most 3 a second with the defaults, 2 with the limit, 1 with the calm picture
 weather|150|core|the weather underground: a zone's schedule with short slots (the next is as announced, none twice running); none in a boss's arena, nor in a trial though the flag asks for rain; Off, Light and Full as told to the light rig and as loops that play, at once in play and inside the solo pause menu, the atmosphere there too; after a restart; a settings file from before it; the flag, the console (no window: what is drawn is looked at by contrast)
 weather-coop|150|full|two in one world, one comes later: the same weather at the same time through its changes, another world has its own; the world's code is in no weather line
-contrast|360|nightly|a zone of each region in pictures, with the air between the lamps and without, and one in rolling mist (needs xvfb): no foe, shot, mark, spike, chest, lever or way out is harder to see with it, full or reduced, nor in a boss fight; no hiding foe is given away; no shader error
+contrast|400|nightly|a zone of each region in pictures, with the air between the lamps and without, and one in rolling mist (needs xvfb): no foe, shot, mark, spike, chest, lever or way out is harder to see with it, full or reduced, nor in a boss fight; no hiding foe is given away; no shader error
 assist|150|core|assist options solo: a blow and thorns at half and at nothing, foes' wind-ups measured half as long again, the usual numbers without them
 assist-coop|300||assist options in co-op: a friend arrives and the wind-ups are the usual ones again, the friend takes full damage, both get the same XP for the same kills
 dev-debug|240|core|developer tools: every layer of the debug view in the hub, a fight, a boss arena and a trial, free camera, HUD off and on, engine warnings in the console; all off again leaves no nodes
@@ -1774,7 +1784,8 @@ kind_stage() {
 }
 for k in shellgrub gloam_moth bloomspitter stonehorn driplurk anvilback slagworm cinderpot sparkmite galeshrike reelhook cairnwarden hushpiper \
     wicklure ballastback knelljelly inkcuttle oarsman brinechoir ferrymaster \
-    thudkin glintwing lacuna lintelhob lodehulk splicer assayer; do
+    thudkin glintwing lacuna lintelhob lodehulk splicer assayer \
+    dustkin douser swathe castor pincushion quarterjack; do
   eval "stage_kind-$k() { kind_stage $k; }"
 done
 
@@ -2661,6 +2672,38 @@ stage_boss5() {
   no_errors "$D/boss5-solo.log" || fail "errors in the solo Counterpoise fight"
 }
 
+stage_boss6() {
+  gd --quit-after 24000 -- --solo --bot --fight --zone=last_shutter --hit-mul=60 --invulnerable --profile=boss6-solo >"$D/boss6-solo.log" 2>&1
+  for want in "\[boss\] intro 1 e=[0-9]* (The Caretaker)" "\[boss\] arena gate sealed" "\[boss\] phase 2" "\[boss\] phase 3" \
+      "\[boss\] summoned [1-9]" "\[light\] lamp_cap in last_shutter" "\[boss\] victory over caretaker e=[0-9]* first=" "\[boss\] arena gate opened" "music -> Some(Boss6)"; do
+    grep -q -- "$want" "$D/boss6-solo.log" || fail "solo Caretaker: missing '$want'"
+  done
+  poses_held "$D/boss6-solo.log" || fail "the Caretaker rests while winding up"
+  no_errors "$D/boss6-solo.log" || fail "errors in the solo Caretaker fight"
+}
+
+stage_boss6-coop() { boss_coop last_shutter 60 caretaker boss6; }
+
+stage_daylight-walk() {
+  local L="$D/daylight-walk"
+  # From the bottom of the Long Rope to the Clock Case, by every kind of light; and the way in: the Great
+  # Balance's far door opens on the Counterpoise's fall.
+  gd --quit-after 40000 -- --solo --bot --route=2,2,2 --route-planned --invulnerable --zone=long_rope --profile=smoke-light >"$L.log" 2>&1 &
+  local A=$!
+  gd --quit-after 40000 -- --solo --bot --route=2 --route-planned --invulnerable --zone=rafter_walk --profile=smoke-light3 >"$L-up.log" 2>&1 &
+  local B=$!
+  gd --quit-after 24000 -- --solo --bot --fight --zone=great_balance --hit-mul=400 --invulnerable --walk-to=90:1224 --profile=smoke-light2 >"$L-door.log" 2>&1 &
+  wait "$A" "$B" $!
+  local want
+  for want in "entered the_landing from long_rope" "entered covered_rooms from the_landing" "entered rafter_walk from covered_rooms"; do
+    grep -q "$want" "$L.log" || fail "the Eaves' walk: missing '$want'"
+  done
+  grep -q "entered clock_case from rafter_walk" "$L-up.log" || fail "the Eaves' walk: never crossed the Rafter Walk"
+  grep -q "\[light\] lamp_wake" "$L.log" || fail "the Eaves' walk: no lamp woke"
+  grep -q "entered long_rope from great_balance" "$L-door.log" || fail "the Great Balance's far door does not lead up"
+  no_errors "$L.log" && no_errors "$L-up.log" && no_errors "$L-door.log" || fail "errors walking the Eaves"
+}
+
 stage_tide-walk() {
   local L="$D/tide-walk"
   # Down the terraces to the quay, through the Tidelocks on the tide, into Wreckers' Row; and
@@ -2774,11 +2817,11 @@ trials_paid() { # log kind-letter -> fails unless that trial's result and reward
 
 stage_trials-solo() {
   local L="$D/solo.log"
-  gd --quit-after 16000 -- --solo --zone=hub --trial-open=l,p,k --trial-bot --trial-leave --trial-buy --trial-quit --bot --fight --invulnerable --hit-mul=20 --profile=trial-solo >"$L" 2>&1
-  for k in l p k; do
+  gd --quit-after 20000 -- --solo --zone=hub --trial-open=l,p,k,b --trial-bot --trial-leave --trial-buy --trial-quit --bot --fight --invulnerable --hit-mul=20 --profile=trial-solo >"$L" 2>&1
+  for k in l p k b; do
     trials_paid "$L" "$k" || { grep "\[trial\]" "$L" | grep -v status | tail -8; fail "solo trial $k not cleared"; }
   done
-  [ "$(grep -c "\[trial\] reward seals=[0-9]* coins=[1-9][0-9]* .*first_today=true" "$L")" -eq 3 ] || fail "not three first clears with coins"
+  [ "$(grep -c "\[trial\] reward seals=[0-9]* coins=[1-9][0-9]* .*first_today=true" "$L")" -eq 4 ] || fail "not four first clears with coins"
   grep -q "\[trial\] lock 4 opened (1 player(s))" "$L" || fail "the vault's last lock (four plates) never opened alone"
   grep -q "\[trial\] wave 3: [0-9]* tether(s) of 2" "$L" && ! grep -q "\[trial\] wave 4:" "$L" || fail "the Tethered Hall alone is not three waves"
   grep -q "\[trial\] lantern delivered by me" "$L" || fail "the lantern was never delivered"
@@ -3964,7 +4007,7 @@ stage_contrast() {
     echo "contrast: skipped (needs xvfb, numpy, Pillow and the project)"
     return 0
   fi
-  local zones=rootwound,glimmer_hall,crucible_hall,gale_stair,tidelocks,upside_row,wraith_arena
+  local zones=rootwound,glimmer_hall,crucible_hall,gale_stair,tidelocks,upside_row,rafter_walk,wraith_arena
   xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --path "$ROOT/godot" --resolution 640x360 \
     --fixed-fps 60 --quit-after 20000 -- --solo --invulnerable --rare=off --elite-seed=0 --profile=contrast \
     --contrast-shots="$D/pictures" --contrast-zones=$zones >"$D/shots.log" 2>&1
@@ -4378,7 +4421,7 @@ stage_trials-pilot-lantern() {
 
 stage_critical-path() {
   # zone:level (crates/sim/data/zone_levels.json), the story's order; arenas end at the boss's fall.
-  local Z="mossgate_walk:3 rootwound:5 sunken_belfry:8 hollow_drop:14 prism_chimney:18 echo_pools:22 glimmer_hall:26 shardcrown_arena:30 cinder_gate:32 slag_galleries:34 bellows_shaft:36 crucible_hall:38 cinder_lift:40 wraith_arena:42 gale_stair:44 windbreak_gallery:45 chime_spires:46 banner_bridges:47 breathing_hall:48 sough_arena:50 weeping_steps:51 tidelocks:53 wreckers_row:54 bell_deeps:56 false_harbour:58 loose_stair:59 upside_row:61 slack_lines:62 long_plumb:64 great_balance:66"
+  local Z="mossgate_walk:3 rootwound:5 sunken_belfry:8 hollow_drop:14 prism_chimney:18 echo_pools:22 glimmer_hall:26 shardcrown_arena:30 cinder_gate:32 slag_galleries:34 bellows_shaft:36 crucible_hall:38 cinder_lift:40 wraith_arena:42 gale_stair:44 windbreak_gallery:45 chime_spires:46 banner_bridges:47 breathing_hall:48 sough_arena:50 weeping_steps:51 tidelocks:53 wreckers_row:54 bell_deeps:56 false_harbour:58 loose_stair:59 upside_row:61 slack_lines:62 long_plumb:64 great_balance:66 long_rope:67 covered_rooms:69 rafter_walk:70 clock_case:72 last_shutter:74"
   local zl z lv secs L bad=0
   echo "   zone level downs hits kills result"
   for zl in $Z; do
@@ -4388,13 +4431,13 @@ stage_critical-path() {
     # by dice and never learns, so now and then it loses them all, with a few per cent left. Then it
     # does what a player does: it goes to the forge, and gets 25 minutes more. No god mode either way.
     # (CRITICAL_SECS=60: the first 25 minutes as one, to see the second part.)
-    secs=240; case "$z" in *arena | false_harbour | great_balance) secs="${CRITICAL_SECS:-1500}" ;; esac
+    secs=240; case "$z" in *arena | false_harbour | great_balance | last_shutter) secs="${CRITICAL_SECS:-1500}" ;; esac
     gd --quit-after 120000 -- --solo --zone="$z" --pilot --pilot-sweep=$secs --pilot-level="$lv" --pilot-seed="$lv" --profile="cp-$z" >"$L" 2>&1
     local over res
     over=$(grep -a "\[pilot\] sweep over" "$L" | tail -1)
     res=ok
     case "$z $over" in
-      *"arena "*boss_down=false* | false_harbour*boss_down=false* | great_balance*boss_down=false*)
+      *"arena "*boss_down=false* | false_harbour*boss_down=false* | great_balance*boss_down=false* | last_shutter*boss_down=false*)
         no_errors "$L" >/dev/null || { echo "   $z $lv errors in the first fight"; bad=$((bad + 1)); }
         echo "   $z $lv $(echo "$over" | grep -o "downs=[0-9]*" | cut -d= -f2) downs in the gear one finds, not beaten: to the forge"
         L="$D/$z-forged.log"
@@ -4406,7 +4449,7 @@ stage_critical-path() {
     [ -n "$over" ] || res="no sweep (crash or hang)"
     # (A zone without foes, like the Cinder Lift's shaft, reports left=0 at once.)
     [ "$(grep -c "\[combat\] kill" "$L")" -ge 1 ] || echo "$over" | grep -q "left=0 " || res="${res/ok/}no kills"
-    case "$z" in *arena | false_harbour | great_balance) echo "$over" | grep -q "boss_down=true" || res="${res/ok/}boss not beaten, in forged gear either" ;; esac
+    case "$z" in *arena | false_harbour | great_balance | last_shutter) echo "$over" | grep -q "boss_down=true" || res="${res/ok/}boss not beaten, in forged gear either" ;; esac
     no_errors "$L" >/dev/null || res="${res/ok/}errors"
     echo "   $z $lv $(echo "$over" | grep -o "downs=[0-9]*" | cut -d= -f2) $(echo "$over" | grep -o "hits=[0-9]*" | cut -d= -f2) $(grep -c "\[combat\] kill" "$L") $res"
     [ "$res" = ok ] || bad=$((bad + 1))
@@ -6430,6 +6473,36 @@ stage_quest-ff() {
   grep -q "\[quest\] main chain complete" "$L" || fail "the last main quest did not report the end"
   no_errors "$L" || fail "errors in the main chain run"
   echo "   $(grep -c "\[dialogue\] end" "$L") dialogues"
+}
+
+stage_quest-eaves() {
+  local L q done6 done7 list
+  # Main quests in their order, up to the end of act six and of act seven.
+  list=$(python3 - "$ROOT/godot/data/quests.json" <<'PY'
+import json, sys
+q = json.load(open(sys.argv[1]))["quests"]
+main = sorted((v["order"], k) for k, v in q.items() if v["kind"] == "main")
+print(",".join(k for o, k in main if o <= 37))
+print(",".join(k for o, k in main))
+PY
+)
+  done6=$(sed -n 1p <<<"$list"); done7=$(sed -n 2p <<<"$list")
+  for q in spring_cleaning odd_buttons beeswax good_timber on_the_stroke the_lumber_room; do
+    L="$D/$q.log"
+    gd --quit-after 30000 -- --solo --zone=hub --name=Wren --invulnerable --quest-done="$done7,first_light" --quest-play=$q --profile=smoke-qe >"$L" 2>&1
+    grep -q "\[quest\] complete $q" "$L" || { grep -E "quest|dialogue" "$L" | tail -10; fail "$q did not finish"; }
+    grep -q "\[quest-test\] $q done" "$L" || fail "$q: the driver did not see its end"
+    no_errors "$L" || fail "$q: errors in the run"
+  done
+  grep -q "\[companion\] met tuffet" "$D/odd_buttons.log" || fail "nobody met the footstool"
+  # (All six ran in one save: the last one is only offered once the other five are done.)
+  L="$D/after6.log"
+  gd --quit-after 900 -- --solo --zone=great_balance --stay --profile=smoke-qe6 --quest-done="$done6" >"$L" 2>&1
+  gd --quit-after 900 -- --solo --zone=hub --stay --profile=smoke-qe6 >"$L" 2>&1
+  grep -q "\[quest\] chain continues: dust_on_the_lamps" "$L" || { grep "\[quest" "$L" | tail; fail "act seven did not start for a save from act six"; }
+  ! grep -q "\[light\] morning" "$L" || fail "a morning before the shutter was opened"
+  gd --quit-after 900 -- --solo --zone=hub --stay --profile=smoke-qe7 --quest-flags=whisk_home,shutter_two >"$D/morning.log" 2>&1
+  no_errors "$D/morning.log" || fail "errors with the morning"
 }
 
 stage_quest-coop() {

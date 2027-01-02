@@ -228,6 +228,54 @@
      "start": "wick_kettle_down"
     },
     {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "dust_on_the_lamps",
+         0
+        ]
+       },
+       {
+        "ready": "dust_on_the_lamps"
+       }
+      ]
+     },
+     "start": "wick_dust"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "nine_oclock",
+         1
+        ]
+       },
+       {
+        "ready": "nine_oclock"
+       }
+      ]
+     },
+     "start": "wick_read_it"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "still_in_use",
+         3
+        ]
+       },
+       {
+        "ready": "still_in_use"
+       }
+      ]
+     },
+     "start": "wick_morning"
+    },
+    {
      "start": "wick_greet"
     }
    ]
@@ -321,6 +369,38 @@
       ]
      },
      "start": "bran_knock"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "dust_on_the_lamps",
+         1
+        ]
+       },
+       {
+        "ready": "dust_on_the_lamps"
+       }
+      ]
+     },
+     "start": "bran_three"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "nine_oclock",
+         0
+        ]
+       },
+       {
+        "ready": "nine_oclock"
+       }
+      ]
+     },
+     "start": "bran_nail"
     },
     {
      "start": "bran_greet"
@@ -457,6 +537,12 @@
      "start": "hask_cord_done"
     },
     {
+     "when": {
+      "ready": "on_the_stroke"
+     },
+     "start": "hask_stroke_done"
+    },
+    {
      "start": "hask_greet"
     }
    ]
@@ -570,6 +656,22 @@
      "start": "tamsin_upside"
     },
     {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "nine_oclock",
+         0
+        ]
+       },
+       {
+        "ready": "nine_oclock"
+       }
+      ]
+     },
+     "start": "tamsin_pinhole"
+    },
+    {
      "start": "tamsin_greet"
     }
    ]
@@ -667,6 +769,12 @@
       "ready": "night_bells"
      },
      "start": "fen_bells_done"
+    },
+    {
+     "when": {
+      "ready": "beeswax"
+     },
+     "start": "fen_wax_done"
     },
     {
      "start": "fen_greet"
@@ -1005,6 +1113,12 @@
       "ready": "a_smaller_bellows"
      },
      "start": "nell_bellows_done"
+    },
+    {
+     "when": {
+      "ready": "good_timber"
+     },
+     "start": "nell_timber_done"
     },
     {
      "start": "nell_greet"
@@ -1436,6 +1550,22 @@
      "start": "edda_assay_done"
     },
     {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "dust_on_the_lamps",
+         2
+        ]
+       },
+       {
+        "ready": "dust_on_the_lamps"
+       }
+      ]
+     },
+     "start": "edda_top"
+    },
+    {
      "start": "edda_greet"
     }
    ]
@@ -1529,6 +1659,244 @@
     },
     {
      "start": "farthing_greet"
+    }
+   ]
+  },
+  {
+   "id": "nan",
+   "name": "Nan Tallow",
+   "role": "the first lamp there was",
+   "sprite": "nan",
+   "portrait": "nan",
+   "voice": "mid",
+   "color": [
+    255,
+    226,
+    150
+   ],
+   "stalls": {
+    "the_landing": "nan_stall"
+   },
+   "barks": [
+    "Mind the step. And the one after.",
+    "I was tall, once.",
+    "Don't wave your arms about, I'm lit.",
+    "That's you in. Who's still out?"
+   ],
+   "dialogue": [
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "the_landing",
+         0
+        ]
+       },
+       {
+        "ready": "the_landing"
+       }
+      ]
+     },
+     "start": "nan_meet"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "the_landing",
+         2
+        ]
+       },
+       {
+        "ready": "the_landing"
+       }
+      ]
+     },
+     "start": "nan_beacon_done"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "swept_under",
+         1
+        ]
+       },
+       {
+        "ready": "swept_under"
+       }
+      ]
+     },
+     "start": "nan_whisk"
+    },
+    {
+     "when": {
+      "ready": "lights_out"
+     },
+     "start": "nan_cones_done"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "still_in_use",
+         1
+        ]
+       },
+       {
+        "ready": "still_in_use"
+       }
+      ]
+     },
+     "start": "nan_after"
+    },
+    {
+     "when": {
+      "ready": "spring_cleaning"
+     },
+     "start": "nan_sheets_done"
+    },
+    {
+     "when": {
+      "ready": "the_lumber_room"
+     },
+     "start": "nan_lumber_done"
+    },
+    {
+     "start": "nan_greet"
+    }
+   ]
+  },
+  {
+   "id": "whisk",
+   "name": "Whisk",
+   "role": "a brush, hand, small",
+   "sprite": "whisk",
+   "portrait": "whisk",
+   "voice": "high",
+   "color": [
+    200,
+    188,
+    240
+   ],
+   "under": {
+    "covered_rooms": "whisk_sheet"
+   },
+   "stalls": {
+    "the_landing": "whisk_stall",
+    "hub": "whisk_stall"
+   },
+   "appear": {
+    "covered_rooms": {
+     "not": {
+      "flag": "whisk_met"
+     }
+    },
+    "the_landing": {
+     "all": [
+      {
+       "flag": "whisk_met"
+      },
+      {
+       "not": {
+        "flag": "whisk_home"
+       }
+      },
+      {
+       "not": {
+        "step": [
+         "still_in_use",
+         0
+        ]
+       }
+      }
+     ]
+    },
+    "last_shutter": {
+     "step": [
+      "still_in_use",
+      0
+     ]
+    },
+    "hub": {
+     "flag": "whisk_home"
+    }
+   },
+   "barks": [
+    "Item: dust.",
+    "I looked under a rug today. There was a floor!",
+    "Item: you have a leaf on you. It may stay.",
+    "I am not on a hook."
+   ],
+   "dialogue": [
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "swept_under",
+         0
+        ]
+       },
+       {
+        "ready": "swept_under"
+       }
+      ]
+     },
+     "start": "whisk_meet"
+    },
+    {
+     "when": {
+      "not": {
+       "flag": "whisk_met"
+      }
+     },
+     "start": "whisk_waiting"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "still_in_use",
+         0
+        ]
+       },
+       {
+        "ready": "still_in_use"
+       }
+      ]
+     },
+     "start": "whisk_note"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "still_in_use",
+         2
+        ]
+       },
+       {
+        "ready": "still_in_use"
+       }
+      ]
+     },
+     "start": "whisk_ready"
+    },
+    {
+     "when": {
+      "ready": "odd_buttons"
+     },
+     "start": "whisk_buttons_done"
+    },
+    {
+     "start": "whisk_greet"
     }
    ]
   }

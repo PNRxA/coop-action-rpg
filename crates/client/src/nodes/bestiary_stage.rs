@@ -91,6 +91,7 @@ fn biome(r: Region) -> Biome {
         Region::Gale => Biome::Gale,
         Region::Tide => Biome::Tide,
         Region::Dusk | Region::Landing => Biome::Dusk,
+        Region::Eaves => Biome::Eaves,
     }
 }
 

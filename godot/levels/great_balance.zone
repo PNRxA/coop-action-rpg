@@ -1,12 +1,14 @@
 // The Great Balance: the Underways' own scale. Its arena (43 tiles, the walls 344 px from the middle:
 // `ai.boss.arena_half` in enemies.json) is one hollow that the Counterpoise tips; the gate seals while
-// it is awake (rock above it: no shot goes over). In and out by the light shaft.
+// it is awake (rock above it: no shot goes over). In by the light shaft. In the right wall the way on: a
+// clear gate that opens when the Counterpoise is down, and the Long Rope behind it.
 zone great_balance
 name The Great Balance
 biome dusk
 map -650 294
 seed 66
 exit 1 long_plumb 2
+exit 2 long_rope 1
 legend T gate boss
 legend G enemy counterpoise
 legend H enemy glintwing summon
@@ -20,6 +22,7 @@ legend Q prop star_jar
 legend A prop rigger_winch
 legend B hollow 11 36 light
 legend D hollow 43 29 scale
+legend E gate clear
 // What the hall remembers (docs/REMATCHES.md).
 place 25 35 prop afterlight
 grid
@@ -56,9 +59,9 @@ grid
 #####.......####..........###===.....................................===######
 #####.......####..........###...........................................######
 #####.....................###...........................................######
-#####..........................=====.............................=====..######
-#####...................................................................######
-#####Boo..Q.....Pl.S..Y....T.D....K...............G.......K.......K.....######
+#####..........................=====.............................=====......22
+#####.......................................................................22
+#####Boo..Q.....Pl.S..Y....T.D....K...............G.......K.......K......E..22
 ##############################################################################
 ##############################################################################
 ##############################################################################

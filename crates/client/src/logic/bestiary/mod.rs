@@ -70,27 +70,30 @@ pub enum Region {
     Gale,
     Tide,
     Dusk,
+    Eaves,
     Landing,
 }
 
 impl Region {
-    pub const ALL: [Region; 7] = [
+    pub const ALL: [Region; 8] = [
         Region::Ruins,
         Region::Crystal,
         Region::Foundry,
         Region::Gale,
         Region::Tide,
         Region::Dusk,
+        Region::Eaves,
         Region::Landing,
     ];
     /// Those that pay for being complete.
-    pub const PAID: [Region; 6] = [
+    pub const PAID: [Region; 7] = [
         Region::Ruins,
         Region::Crystal,
         Region::Foundry,
         Region::Gale,
         Region::Tide,
         Region::Dusk,
+        Region::Eaves,
     ];
 
     /// As the map calls it.
@@ -102,6 +105,7 @@ impl Region {
             Region::Gale => "Galewell",
             Region::Tide => "Slackwater",
             Region::Dusk => "Plumbless",
+            Region::Eaves => "Eaves",
             Region::Landing => "Lowest Landing",
         }
     }
@@ -115,6 +119,7 @@ impl Region {
             Region::Gale => "gale",
             Region::Tide => "tide",
             Region::Dusk | Region::Landing => "dusk",
+            Region::Eaves => "eaves",
         }
     }
 }

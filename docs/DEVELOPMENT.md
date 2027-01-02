@@ -308,7 +308,7 @@ thing with what is behind and around it, as ordinary and as colour-blind eyes se
 docstring allows. Its table also says why: the thing itself changed (`self`), what is behind it did (`behind`), or something
 in front hides it (`covered`). All zones take about two minutes.
 
-In the five arenas the boss is woken after that and its fight pictured in its first and its last phase, once something flies
+In the six arenas the boss is woken after that and its fight pictured in its first and its last phase, once something flies
 and something is marked (at the latest after half a minute of play): the boss, whom it called, the player, its shots and
 marks, in the light of the fight. They have a table of their own (`fight`).
 

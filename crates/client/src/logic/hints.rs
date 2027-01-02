@@ -192,6 +192,27 @@ pub const HINTS: &[Hint] = &[
         true,
     ),
     h(
+        "dust_light",
+        "World",
+        "Dust in the light",
+        "Up here light can hold you: where it falls, dust gathers into ledges. When they crumble at the edges it is about to go.",
+        true,
+    ),
+    h(
+        "wakelamp",
+        "World",
+        "A wakelamp",
+        "It lights when you come near, and burns on for a few breaths once you go: cross before it is out. With a friend beside it, it stays lit.",
+        true,
+    ),
+    h(
+        "lamp_capped",
+        "World",
+        "A cone on the lamp",
+        "Something has put this lamp out, and it stays out for a while. Strike the cone and it comes off. Lamps with somebody beside them are left alone.",
+        true,
+    ),
+    h(
         "world_event",
         "Together",
         "World event",
@@ -454,6 +475,9 @@ pub fn of_a_place(id: &str) -> bool {
             | "tide"
             | "tide_bell"
             | "hollow_light"
+            | "dust_light"
+            | "wakelamp"
+            | "lamp_capped"
             | "hollow_heavy"
             | "trials"
             | "trial_lantern"

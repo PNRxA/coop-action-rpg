@@ -4001,7 +4001,8 @@
       "rate": "large"
      }
     ]
-   }
+   },
+   "next": "dust_on_the_lamps"
   },
   "true_vertical": {
    "name": "True Vertical",
@@ -4301,6 +4302,809 @@
      ]
     ],
     "title": "levelheaded",
+    "xp": [
+     {
+      "skill": "emberlore",
+      "rate": "large"
+     }
+    ]
+   }
+  },
+  "dust_on_the_lamps": {
+   "name": "Dust on the Lamps",
+   "kind": "main",
+   "act": 7,
+   "order": 38,
+   "giver": "wick",
+   "summary": "There is dust on every lamp in Lanternrest, and at noon it goes dark in strips. Somebody is drawing a sheet over the world. They are being very neat about it.",
+   "steps": [
+    {
+     "text": "Grey by noon",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Talk to Wick about the dust",
+       "npc": "wick",
+       "dialogue": "wick_dust"
+      }
+     ],
+     "do": [
+      {
+       "flag": "dust_fell"
+      }
+     ]
+    },
+    {
+     "text": "Three knocks",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Ask Bran what his pin is doing",
+       "npc": "bran",
+       "dialogue": "bran_three"
+      }
+     ]
+    },
+    {
+     "text": "The other end of the line",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Ask Edda who is knocking (Riggers' Rest)",
+       "npc": "edda",
+       "dialogue": "edda_top"
+      }
+     ]
+    },
+    {
+     "text": "Up",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Take the far door of the Great Balance to the Long Rope",
+       "zone": "long_rope"
+      },
+      {
+       "type": "kill",
+       "text": "Beat dustkins (hit them when they are thick)",
+       "kind": "dustkin",
+       "count": 2
+      },
+      {
+       "type": "enter",
+       "text": "Climb to where somebody has left a light on",
+       "zone": "the_landing"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 1700,
+    "items": [
+     [
+      991,
+      2
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "wayfaring",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "the_landing"
+  },
+  "the_landing": {
+   "name": "The Landing",
+   "kind": "main",
+   "act": 7,
+   "order": 39,
+   "giver": "nan",
+   "summary": "Over the top of everything is a loft, and halfway up its stairs is a very old candle with a kettle. She has been expecting somebody. She wasn't particular who.",
+   "steps": [
+    {
+     "text": "Mind the step",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Talk to the candle on the landing",
+       "npc": "nan",
+       "dialogue": "nan_meet"
+      }
+     ],
+     "do": [
+      {
+       "flag": "nan_met"
+      }
+     ]
+    },
+    {
+     "text": "Somebody lives here",
+     "objectives": [
+      {
+       "type": "discover",
+       "text": "Light the beacon on the Landing",
+       "what": "waypoint",
+       "id": "the_landing"
+      },
+      {
+       "type": "kill",
+       "text": "See off a douser (they put out lamps nobody minds)",
+       "kind": "douser"
+      }
+     ]
+    },
+    {
+     "text": "Back to Nan",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Tell Nan the beacon is lit",
+       "npc": "nan",
+       "dialogue": "nan_beacon_done"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 1750,
+    "items": [
+     [
+      992,
+      2
+     ]
+    ],
+    "waypoint": "the_landing",
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "medium"
+     }
+    ]
+   },
+   "next": "swept_under"
+  },
+  "swept_under": {
+   "name": "Swept Under",
+   "kind": "main",
+   "act": 7,
+   "order": 40,
+   "giver": "nan",
+   "summary": "One of the Caretaker's own brushes has run away and hidden among the furniture. It wanted to know what was under the dust. Nobody had asked before.",
+   "steps": [
+    {
+     "text": "Not a chair",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Go into the Covered Rooms",
+       "zone": "covered_rooms"
+      },
+      {
+       "type": "kill",
+       "text": "Fold swathes (the chairs that breathe)",
+       "kind": "swathe",
+       "count": 2
+      },
+      {
+       "type": "talk",
+       "text": "Find the brush that ran away",
+       "npc": "whisk",
+       "dialogue": "whisk_meet"
+      }
+     ],
+     "do": [
+      {
+       "flag": "whisk_met"
+      }
+     ]
+    },
+    {
+     "text": "By the fire, but not too near",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Go back to Nan (the Landing)",
+       "npc": "nan",
+       "dialogue": "nan_whisk"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 1800,
+    "items": [
+     [
+      993,
+      1
+     ],
+     [
+      1305,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "vaulting",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "lights_out"
+  },
+  "lights_out": {
+   "name": "Lights Out",
+   "kind": "main",
+   "act": 7,
+   "order": 41,
+   "giver": "nan",
+   "summary": "One light on is a mistake, and gets put out. A great many lights is somebody living there. Nan would like a great many lights.",
+   "steps": [
+    {
+     "text": "A great many lights",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Go out on the Rafter Walk",
+       "zone": "rafter_walk"
+      },
+      {
+       "type": "discover",
+       "text": "Wake its lamps (standing beside one is enough)",
+       "what": "lamp",
+       "id": "rafter_walk",
+       "count": 3
+      },
+      {
+       "type": "kill",
+       "text": "Tip over a castor on its way back",
+       "kind": "castor",
+       "optional": true
+      },
+      {
+       "type": "deliver",
+       "text": "Bring Nan dousers' cones (dousers carry them)",
+       "item": 992,
+       "npc": "nan",
+       "count": 4
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 1850,
+    "items": [
+     [
+      994,
+      1
+     ],
+     [
+      1305,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "barkhide",
+      "rate": "medium"
+     }
+    ]
+   },
+   "next": "nine_oclock"
+  },
+  "nine_oclock": {
+   "name": "Not Nine O'Clock",
+   "kind": "main",
+   "act": 7,
+   "order": 42,
+   "giver": "nan",
+   "summary": "The clock upstairs says nine, and has done for years. The knocking is at noon. Somebody at home will know what sort of knock it is, and somebody else may have the top of the map.",
+   "steps": [
+    {
+     "text": "Ask at home",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Ask Bran what sort of knock it is (Lanternrest)",
+       "npc": "bran",
+       "dialogue": "bran_nail"
+      },
+      {
+       "type": "talk",
+       "text": "Ask Tamsin what is at the top of her map (Lanternrest)",
+       "npc": "tamsin",
+       "dialogue": "tamsin_pinhole"
+      }
+     ]
+    },
+    {
+     "text": "Half a note",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Tell Wick what it says",
+       "npc": "wick",
+       "dialogue": "wick_read_it"
+      }
+     ],
+     "do": [
+      {
+       "flag": "knows_nightlight"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 1800,
+    "items": [
+     [
+      1305,
+      2
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "the_caretaker"
+  },
+  "the_caretaker": {
+   "name": "The Caretaker",
+   "kind": "main",
+   "act": 7,
+   "order": 43,
+   "giver": "nan",
+   "summary": "Through the stopped clock and up to the Last Shutter. There are eight nails in a sheet that size, and Bran has counted seven.",
+   "steps": [
+    {
+     "text": "Up through the works",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Go up into the Clock Case",
+       "zone": "clock_case"
+      },
+      {
+       "type": "kill",
+       "text": "Stop quarterjacks (all of them strike on one beat)",
+       "kind": "quarterjack",
+       "count": 2
+      },
+      {
+       "type": "action",
+       "text": "Rest at the last shrine",
+       "action": "rest",
+       "optional": true
+      },
+      {
+       "type": "enter",
+       "text": "Reach the Last Shutter",
+       "zone": "last_shutter"
+      }
+     ]
+    },
+    {
+     "text": "Get its attention",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Defeat the Caretaker (the Last Shutter)",
+       "kind": "caretaker",
+       "boss": true
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 2400,
+    "items": [
+     [
+      1362,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "emberlore",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "still_in_use"
+  },
+  "still_in_use": {
+   "name": "Still in Use",
+   "kind": "main",
+   "act": 7,
+   "order": 44,
+   "giver": "whisk",
+   "summary": "It has put the broom down, and it is listening. There is a note by the shutter that nobody has dusted, because nobody was told to. Whisk has brought itself.",
+   "steps": [
+    {
+     "text": "Under the dust",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Read the note with Whisk (the Last Shutter)",
+       "npc": "whisk",
+       "dialogue": "whisk_note"
+      }
+     ],
+     "do": [
+      {
+       "flag": "shutter_open"
+      }
+     ]
+    },
+    {
+     "text": "In writing",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Tell Nan (the Landing)",
+       "npc": "nan",
+       "dialogue": "nan_after"
+      }
+     ]
+    },
+    {
+     "text": "A list for going",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Fetch Whisk",
+       "npc": "whisk",
+       "dialogue": "whisk_ready"
+      }
+     ],
+     "do": [
+      {
+       "flag": "whisk_home"
+      }
+     ]
+    },
+    {
+     "text": "Good morning",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Go home to Lanternrest",
+       "zone": "hub"
+      },
+      {
+       "type": "talk",
+       "text": "Find Wick",
+       "npc": "wick",
+       "dialogue": "wick_morning"
+      }
+     ],
+     "do": [
+      {
+       "flag": "morning_comes"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 3000,
+    "items": [
+     [
+      764,
+      1
+     ]
+    ],
+    "title": "nightlight",
+    "dye": "first_morning",
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "large"
+     }
+    ]
+   }
+  },
+  "spring_cleaning": {
+   "name": "Spring Cleaning",
+   "kind": "side",
+   "giver": "nan",
+   "available": {
+    "done": "the_landing"
+   },
+   "summary": "The dust sheets have lain on the furniture for so long that they think they are the furniture. Nan would like some of them back as sheets.",
+   "steps": [
+    {
+     "text": "Outside and beaten",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Fold swathes (walk out from under them)",
+       "kind": "swathe",
+       "count": 3
+      },
+      {
+       "type": "deliver",
+       "text": "Bring Nan linen hems (swathes carry them)",
+       "item": 993,
+       "npc": "nan",
+       "count": 2
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 860,
+    "items": [
+     [
+      1305,
+      1
+     ],
+     [
+      1363,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "barkhide",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "odd_buttons": {
+   "name": "Odd Buttons",
+   "kind": "side",
+   "giver": "whisk",
+   "available": {
+    "flag": "whisk_met"
+   },
+   "summary": "Whisk is sorting the buttons of the house by size, then by colour, then by who lost them. It is four short. A footstool is watching.",
+   "steps": [
+    {
+     "text": "By who lost them",
+     "objectives": [
+      {
+       "type": "gather",
+       "text": "Find bone buttons in old tins (Scrounging)",
+       "skill": "scrounging",
+       "item": 1038,
+       "count": 4
+      },
+      {
+       "type": "catch",
+       "text": "...and land a dustfin for Whisk's list",
+       "item": 1044,
+       "optional": true
+      },
+      {
+       "type": "talk",
+       "text": "Bring Whisk the buttons",
+       "npc": "whisk"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 760,
+    "items": [
+     [
+      1038,
+      2
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "scrounging",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "beeswax": {
+   "name": "Beeswax",
+   "kind": "side",
+   "giver": "fen",
+   "available": {
+    "flag": "nan_met"
+   },
+   "summary": "All of Lanternrest is coughing. Sister Fen wants beeswax, and there isn't a bee for nine miles. There is a herb that thinks it is one.",
+   "steps": [
+    {
+     "text": "It hums",
+     "objectives": [
+      {
+       "type": "gather",
+       "text": "Pick beeswort in the Eaves (Foraging)",
+       "skill": "foraging",
+       "item": 1020,
+       "count": 3
+      },
+      {
+       "type": "talk",
+       "text": "Bring Fen the beeswort",
+       "npc": "fen"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 740,
+    "items": [
+     [
+      1305,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "foraging",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "good_timber": {
+   "name": "Good Timber",
+   "kind": "side",
+   "giver": "nell",
+   "available": {
+    "flag": "nan_met"
+   },
+   "summary": "Nell is building a ladder to the top of everything. Bran asked how long it would have to be. Nell said yes.",
+   "steps": [
+    {
+     "text": "The first four rungs",
+     "objectives": [
+      {
+       "type": "gather",
+       "text": "Cut heartwood out of the old beams (Delving)",
+       "skill": "delving",
+       "item": 1006,
+       "count": 4
+      },
+      {
+       "type": "talk",
+       "text": "Bring Nell the heartwood",
+       "npc": "nell"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 760,
+    "items": [
+     [
+      1006,
+      2
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "delving",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "on_the_stroke": {
+   "name": "On the Stroke",
+   "kind": "side",
+   "giver": "hask",
+   "available": {
+    "done": "nine_oclock"
+   },
+   "summary": "Iron bellmen, who all strike together and never early. Hask drilled a squad for nine years to do that. Bring a friend who can count.",
+   "steps": [
+    {
+     "text": "Never early",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Stop quarterjacks (resting winds them up again)",
+       "kind": "quarterjack",
+       "count": 3
+      },
+      {
+       "type": "kill",
+       "text": "...with an ally in the zone",
+       "kind": "quarterjack",
+       "with_ally": true,
+       "optional": true
+      },
+      {
+       "type": "combo",
+       "text": "...and land Kindred Strikes together",
+       "count": 3,
+       "optional": true
+      },
+      {
+       "type": "talk",
+       "text": "Collect from Hask",
+       "npc": "hask"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 840,
+    "items": [
+     [
+      996,
+      3
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "the_lumber_room": {
+   "name": "The Lumber Room",
+   "kind": "side",
+   "giver": "nan",
+   "available": {
+    "all": [
+     {
+      "done": "spring_cleaning"
+     },
+     {
+      "done": "odd_buttons"
+     },
+     {
+      "done": "beeswax"
+     },
+     {
+      "done": "good_timber"
+     },
+     {
+      "done": "on_the_stroke"
+     }
+    ]
+   },
+   "summary": "Off the Rafter Walk is the room for whatever was put away first. Something in there keeps its drawers shut, and is very polite about it, up to a point.",
+   "steps": [
+    {
+     "text": "What was put away first",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Find the way in from the Rafter Walk (some boards are too straight)",
+       "zone": "lumber_room"
+      },
+      {
+       "type": "kill",
+       "text": "Get the Tallboy to open up",
+       "kind": "tallboy"
+      }
+     ]
+    },
+    {
+     "text": "All the one size",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Tell Nan what it was keeping",
+       "npc": "nan"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 1100,
+    "items": [
+     [
+      761,
+      1
+     ]
+    ],
+    "title": "kept_in_use",
     "xp": [
      {
       "skill": "emberlore",
