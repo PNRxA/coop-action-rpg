@@ -177,7 +177,7 @@ class Instruments(unittest.TestCase):
 class Tunes(unittest.TestCase):
     def test_every_tune_is_playable_and_works_as_a_round(self):
         tunes = T.load_tunes()
-        self.assertEqual(len(tunes), 8)
+        self.assertEqual(len(tunes), 9)
         for t in tunes.values():
             self.assertEqual(T.tune_problems(t), [], t["id"])
 
