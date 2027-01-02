@@ -794,6 +794,11 @@ impl Game {
             "(start)".to_owned()
         };
         self.duel_leaves_zone(s);
+        // Every way from one area to another comes by here.
+        if let Some(text) = self.bring_along(s) {
+            s.rpg.hud.push(&text, theme::COL_ACCENT);
+            self.save_character_soon();
+        }
         s.zone.close_overlay();
         // (Moved within the zone, the places of its last sounds still hold.)
         if from != id {
@@ -817,7 +822,6 @@ impl Game {
         for (_, mut r) in std::mem::take(&mut s.remotes) {
             r.queue_free();
         }
-        s.rpg.clear_pickups();
         s.zone.shared.clear();
         s.zone.told.clear();
         s.zone.wind_logged = 0;

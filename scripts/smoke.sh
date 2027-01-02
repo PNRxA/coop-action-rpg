@@ -110,6 +110,7 @@ rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, afte
 second-look|90|core|small things that left a player guessing, with real keys: an empty ability slot says so, PgUp / PgDn turn the tabs of the dressing room and of a shop with a row picked, gear under a look of the wardrobe says why it is not seen, a filter kept from last time what it hides, and the word of a fall is not under the box of a world event
 reward-no-kill|60|core|an event pays while a foe stands unhurt beside the player: nothing is entered as beaten, in the feed or in the account
 fallen-coins|90|core|what a death costs: coins fall, are still there after the way back from the rest point in another zone and after a restart of the game, and come back in full, once
+loot-along|180|core|loot left lying goes into the bag when one leaves the area, once and with one line: a boss's spoils by travel, then after a restart; with a death, whose coins stay where they fell; when the game is closed; when the server was lost in between; nobody gets a friend's
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
 photo|300|core|photo mode alone with the keyboard: refused over the map; from the pause menu and by its key every row, the camera, two photos of the exact size and crisp; foes and clock stand still, and everything is as before afterwards
 photo-pad|300||photo mode with only a gamepad, then with only the mouse: rows, sticks, zoom, the page away and back, a photo each, one press leaves
@@ -6007,6 +6008,64 @@ stage_rest-moment() {
   no_errors "$L" || fail "errors in the log"
 }
 
+goods_in_bag() { python3 - "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1" <<'PY'
+import glob, json, sys
+c = json.load(open(glob.glob(sys.argv[1] + "/*.json")[0]))["character"]
+print(c["coins"], sum(i.get("count", 1) for i in c["bag"] if i), sum(f["coins"] for f in c.get("fallen", [])))
+PY
+}
+stage_loot-along() {
+  local L="$D/boss.log" n had got A B
+  local BOSS="god; kill all; wait 0.2"
+  brought() { grep -oE "^\[loot\] Brought along: .*" "$1"; }
+  items_of() { brought "$1" | grep -oE "[0-9]+ items?" | grep -oE "[0-9]+" | paste -sd+ | bc; }
+  # A new character, closed at once: what it has without any of this.
+  gd --quit-after 900 -- --solo --zone=hub --profile=loot-along --console="wait 1; quit" >"$D/start.log" 2>&1
+  had=$(goods_in_bag loot-along)
+  # A boss falls out of the magnet's reach, and we are off before anything comes.
+  gd --quit-after 2400 -- --solo --zone=shardcrown_arena --profile=loot-along \
+    --console="wait 2; $BOSS; tp hub; wait 2; quit" >"$L" 2>&1
+  grep -q "^\[boss\] victory over colossus" "$L" || fail "the boss did not fall"
+  [ "$(brought "$L" | wc -l)" = 1 ] || fail "not one line: $(brought "$L")"
+  n=$(items_of "$L"); [ "${n:-0}" -ge 1 ] || fail "nothing came along"
+  got=$(goods_in_bag loot-along)
+  n=$((n + $(echo "$had" | cut -d' ' -f2) + $(grep -c "^\[loot\] picked up" "$L")))
+  [ "$(echo "$got" | cut -d' ' -f2)" = "$n" ] || fail "in the bag: $got, expected $n things (had $had)"
+  # Once: after a restart, back where it lay, and away again.
+  gd --quit-after 2400 -- --solo --zone=hub --profile=loot-along --console="wait 1; god; tp shardcrown_approach; wait 1; tp hub; wait 1; quit" >"$D/again.log" 2>&1
+  [ -z "$(brought "$D/again.log")" ] || fail "came along again: $(brought "$D/again.log")"
+  [ "$(goods_in_bag loot-along)" = "$got" ] || fail "after a restart: $(goods_in_bag loot-along), before: $got"
+  # A death that ends in another area: 30 coins lay there, 100 fell. Only the 30 come along.
+  gd --quit-after 3600 -- --solo --zone=hub --profile=loot-death \
+    --console="wait 1; coins 1000; shrine hub; rest; wait 1; tp mossgate_walk; goto 1000 336; drop_coins 30 300; spawn shellgrub 3 elite here; wait 12; quit" >"$D/death.log" 2>&1
+  grep -q "^\[zone\] entered hub from mossgate_walk" "$D/death.log" || fail "the rest point was not in the hub"
+  [ "$(brought "$D/death.log" | grep -oE "[0-9]+ coins \(")" = "30 coins (" ] || fail "after a death: $(brought "$D/death.log")"
+  echo "$(goods_in_bag loot-death)" | grep -qE "^930 [0-9]+ 100$" || fail "after a death: $(goods_in_bag loot-death)"
+  # The game is closed with something on the floor; the next start has it, and no second time.
+  for n in 1 2; do
+    gd --quit-after 1200 -- --solo --zone=hub --profile=loot-quit --console="$([ "$n" = 1 ] && echo "wait 1; coins 100; drop_coins 30 300; wait 0.5; quit" || echo "wait 2; quit")" >"$D/quit$n.log" 2>&1
+    goods_in_bag loot-quit | grep -q "^130 " || fail "start $n: $(goods_in_bag loot-quit)"
+  done
+  # Two in one zone with coins on the floor each; the server goes, then both leave.
+  start_server --allow-dev
+  for n in "A 30" "B 50"; do
+    set -- $n
+    gd --quit-after 60000 -- --connect="$URL" --world=along --name="Loot$1" --profile="loot-$1" --zone=hub --go="$D/go" \
+      --console="waitfor welcome 60; waitfor friend 60; coins 100; drop_coins $2 300; wait 1; echo LAID; waitfor go 120; tp mossgate_walk; wait 1; quit" >"$D/$1.log" 2>&1 &
+    [ "$1" = A ] && A=$! || B=$!
+  done
+  for n in A B; do wait_log "$D/$n.log" "^\[dev\] LAID" || fail "$n laid nothing down"; done
+  stop_client "$SERVER_PID"
+  for n in A B; do wait_log "$D/$n.log" "\[net\] disconnected" || fail "$n did not lose the server"; done
+  touch "$D/go"
+  wait "$A" "$B"
+  for n in "A 130" "B 150"; do
+    set -- $n
+    [ "$(brought "$D/$1.log" | wc -l)" = 1 ] || fail "$1: $(brought "$D/$1.log")"
+    goods_in_bag "loot-$1" | grep -q "^$2 " || fail "$1 has $(goods_in_bag "loot-$1") coins, things, fallen; not $2"
+  done
+  for n in start boss again death quit1 quit2 A B; do no_errors "$D/$n.log" || fail "errors in $n"; done
+}
 stage_second-look() {
   local L="$D/second.log"
   part() { sed -n "/^\[input\] $1\$/,/^\[input\] $2\$/p" "$L"; }

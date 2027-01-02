@@ -1,7 +1,11 @@
 //! Physics for loot lying in the world: pops out of a kill/chest, bounces on the level, then
 //! gets pulled toward the player (magnet) and collected on touch. Engine-free.
 
-use super::loot::Rng;
+use super::balance::percent;
+use super::character::Character;
+use super::econ;
+use super::items::{DefId, ItemKind};
+use super::loot::{Drop, Rng};
 use super::math::{Rect, V2};
 
 pub const GRAVITY: f32 = 640.0;
@@ -151,9 +155,86 @@ impl PickupBody {
     }
 }
 
+/// What came along into the bag when its owner left the area it lay in.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Brought {
+    /// The things, as they are counted in the bag.
+    pub items: u32,
+    pub coins: u32,
+    /// Kinds of things, for the compendium.
+    pub kinds: Vec<DefId>,
+    /// How many materials (they teach Gleaning, as when picked up).
+    pub materials: u32,
+}
+
+impl Brought {
+    /// The one line about it, if there is anything to say.
+    pub fn text(&self) -> Option<String> {
+        let things = match self.items {
+            0 => None,
+            1 => Some("1 item".to_owned()),
+            n => Some(format!("{n} items")),
+        };
+        let coins = (self.coins > 0).then(|| econ::coins(self.coins));
+        let all: Vec<_> = things.into_iter().chain(coins).collect();
+        (!all.is_empty()).then(|| format!("Brought along: {}", all.join(", ")))
+    }
+}
+
+/// Puts what was `left` lying into the bag of its owner, who leaves the area. `coin_pct`: what coins
+/// are worth to them (100: as they lie). Coins lost at a death must not be in it: they wait.
+/// It takes the loot for good, so nothing can come along twice.
+pub fn bring_along(c: &mut Character, left: Vec<Drop>, coin_pct: u32) -> Brought {
+    let mut b = Brought::default();
+    for drop in left {
+        match drop {
+            Drop::Coins(n) => b.coins = b.coins.saturating_add(percent(n, coin_pct)),
+            Drop::Item(it) => {
+                let (def, n) = (it.def, u32::from(it.count));
+                let material = it.def().is_some_and(|d| d.kind == ItemKind::Material);
+                // (An error: nothing this version knows.)
+                if c.add_item(it).is_ok() {
+                    b.items += n;
+                    b.kinds.push(def);
+                    b.materials += if material { n } else { 0 };
+                }
+            }
+        }
+    }
+    c.earn(b.coins);
+    b
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::logic::items::{CRAWLER_SHELL, Item, RED_TONIC};
+
+    #[test]
+    fn what_was_left_comes_along_in_one_line() {
+        let mut c = Character::new("Ash");
+        let (bag, coins) = (c.bag.count_of(RED_TONIC), c.coins);
+        let left = vec![
+            Drop::Coins(10),
+            Drop::Item(Item::new(RED_TONIC, 1)),
+            Drop::Item(Item::new(CRAWLER_SHELL, 2)),
+            Drop::Coins(5),
+        ];
+        let b = bring_along(&mut c, left, 120);
+        assert_eq!(c.bag.count_of(RED_TONIC), bag + 1);
+        assert_eq!(c.bag.count_of(CRAWLER_SHELL), 2);
+        assert_eq!(c.coins, coins + 18, "a relic's share, too");
+        assert_eq!((b.items, b.materials), (3, 2));
+        assert_eq!(b.kinds, [RED_TONIC, CRAWLER_SHELL]);
+        let said = b.text().unwrap();
+        assert!(said.starts_with("Brought along: 3 items, "), "{said}");
+        let one = Brought {
+            items: 1,
+            ..Default::default()
+        };
+        assert_eq!(one.text().unwrap(), "Brought along: 1 item");
+        assert_eq!(bring_along(&mut c, Vec::new(), 100).text(), None);
+    }
 
     const DT: f32 = 1.0 / 60.0;
 

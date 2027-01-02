@@ -41,6 +41,7 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **"Show me the rack" shows the rack**: Wick tells you about the tonics afterwards, once you have looked or picked.
 - **The filter of bag, stash and friends' chest starts on "All"** each time you start the game, so nothing new is hidden. While you play it stays as you set it, and the order is still remembered.
 - **No more "Drop" in the bag**: it was the same as "Destroy", only without asking. Destroy still asks, and things you can neither wear nor use open on "Cancel".
+- **Loot you leave lying comes along**: whatever you didn't pick up, a boss's spoils too, goes into your bag when you leave the area, by whichever way, also when you close the game. One line says how much. Coins lost in a fall still wait where you fell.
 
 ## 0.5.2
 

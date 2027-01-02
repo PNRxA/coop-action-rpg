@@ -99,6 +99,9 @@ conveyors, breakables and moving platforms.
 - **Kill XP** goes to the skills you used in that fight (weapon by damage dealt, Emberlore for
   ability damage, Barkhide if you were hurt, Kinship for assists); allies in the zone get a
   share in the skills they used recently.
+- **Loot left lying** goes into the bag when its owner leaves the area, by an exit, fast travel, to a friend, after a death, out of a trial or a
+  rematch, or when the session ends (`Game::bring_along`, in `enter_zone`, `end_session` and `exit_tree`; smoke stage `loot-along`), with one
+  line in the feed. It lay only in the memory of that client, so a crash loses it and can't double it. Coins lost at a death are left out.
 - **Death** drops 10% of carried coins where you fell (go back for them: they wait, also over a restart; smoke stage `fallen-coins`); you respawn at the
   last checkpoint shrine.
 - **Looks never cost stats**: the wardrobe can show any part you own (or hide a slot) whatever
