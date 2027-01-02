@@ -96,7 +96,7 @@ pub fn windup(def: &'static EnemyDef, attack: AttackId, phase: u8) -> Option<(&'
             A::Throw => ("throw_windup", Clip::Row),
             _ => ("sweep_windup", Clip::Row),
         },
-        Archetype::Mender if attack == A::Puff => ("puff", Clip::Hold(0)),
+        Archetype::Mender if attack == A::Puff => ("puff_windup", Clip::Row),
         Archetype::Mender => ("chant", Clip::Row),
         // Folds shut into a slit of light.
         Archetype::Blinker if attack == A::Step => ("fade", Clip::Row),
@@ -156,12 +156,11 @@ pub fn clip(b: &EnemyBrain) -> Clip {
             // (Off like a shot, and then it only trembles.)
             (Archetype::Flyer | Archetype::Swarm | Archetype::Skimmer, _) => Clip::Into(1),
             // (Two frames to be off in, then the gallop.)
-            (Archetype::Brute, _) => Clip::Into(2),
+            (Archetype::Brute | Archetype::Roller, _) => Clip::Into(2),
             (Archetype::Jetter, AttackId::Jet) => Clip::Into(1),
             (Archetype::Champion, _) => super::champion::clip(b),
             // (Its call goes on from the pose its wind-up ended in.)
             (Archetype::Rare, _) => Clip::Hold(2),
-            (Archetype::Mender, AttackId::Puff) => Clip::From(1),
             (Archetype::Boss, n)
                 if !matches!(
                     b.def.ai.boss.style.as_str(),
@@ -187,7 +186,14 @@ pub fn clip(b: &EnemyBrain) -> Clip {
             Clip::Hold((b.t / b.def.ai.turn_time.max(0.01) * 5.0) as u32)
         }
         // Into the wall, and then it stands there seeing stars.
-        Mode::Stunned if b.def.archetype == Archetype::Brute => Clip::Into(3),
+        Mode::Stunned if matches!(b.def.archetype, Archetype::Brute | Archetype::Roller) => {
+            Clip::Into(3)
+        }
+        // One pull of the bell for every stroke it swims.
+        Mode::Chase if b.def.archetype == Archetype::Pulser => {
+            let far = 1.0 - b.t / b.def.ai.stroke_time.max(0.01);
+            Clip::Hold((far.clamp(0.0, 1.0) * 8.0).min(7.0) as u32)
+        }
         // Stretched out over the floor: the neck stays down through the whole opening, and heaves.
         Mode::Recover if b.def.archetype == Archetype::Ambusher && b.t > NECK_FOLD => Clip::Into(3),
         _ => Clip::Row,

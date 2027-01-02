@@ -610,7 +610,7 @@ def wicklure_frames():
 
 def _plates(p, cx, cy, rx, ry, cut, flip=False):
     """The strapped dome: rows of salt-pale ballast plates under two riveted brass bands."""
-    X, Y = R.grid(p.w, p.h)
+    X, Y = p.grid()
     dome = p.ell(cx, cy, rx, ry) & cut
     ny = np.clip((Y - cy) / ry, -0.999, 0.999)
     k = (X - cx) / (rx * np.sqrt(1 - ny * ny))              # -1..1 round the dome
@@ -670,9 +670,9 @@ def claw_shape(p, o, ang, s, op, rmp=SHELL_R, tip=WINE_R, flip=1, bias=0.0, holl
     return t(o, a, (2.4, 0.0))[0]
 
 
-def ballastback(ph=0.0, walk=False, bob=0.0, tuck=0.0, eye="open", claw=0.2, light=None, lean=0.0, squash=0.0, reach=0.0):
+def ballastback(ph=0.0, walk=False, bob=0.0, tuck=0.0, eye="open", claw=0.2, light=None, lean=0.0, squash=0.0, reach=0.0, look=(0, 0), extra=None):
     """A low broad crab under three overlapping ballast slabs, strapped down with brass."""
-    p = Q(40, 40)
+    p = roomy(56, 48, 8, 8)
     r = 1 - tuck
     cx, cy = 17.0 + lean + tuck * 2.0, 27.0 + bob + tuck * 5.0
     near = ((-7.0, -11.6), (-1.6, -3.4), (4.4, 6.4))
@@ -685,7 +685,7 @@ def ballastback(ph=0.0, walk=False, bob=0.0, tuck=0.0, eye="open", claw=0.2, lig
             lift = max(0.0, K.sin(2 * math.pi * q)) * 3.0 if walk else 0.0
             o = 0 if front else 3.6
             hip = (cx + hu + o, cy + 0.5)
-            foot = (max(3.2, cx + fu * (1 - tuck * 0.35) + o + sx), 38.6 - lift)
+            foot = (max(-5.0, cx + fu * (1 - tuck * 0.35) + o + sx), 38.6 - lift)
             kn = ((hip[0] * 0.45 + foot[0] * 0.55) + (-2.6 if fu < 2 else 2.4) * r, cy + 2.6 - lift * 0.6)
             rm, bi = (SHELL_R, 0.0) if front else (WINE_R, -0.12)
             p.segment(hip, kn, (1.6, 2.4, 2.0), rm, 0, bi)
@@ -702,10 +702,14 @@ def ballastback(ph=0.0, walk=False, bob=0.0, tuck=0.0, eye="open", claw=0.2, lig
             p.path([(fx + du - 0.5, cy - 2), (fx + du + 1.4, cy - 3 - hgt * 0.5), (ex, ey + 1)], 1.0, 0.8, FLESH_R)
             m = p.ell(ex, ey, 1.6, 1.6)
             p.ring(m)
-            p.put(m, L_M if eye == "open" else SHELL_R[4])
-            p.put(p.px(ex, ey), OUT)
+            p.put(m, L_M if eye == "open" else FLESH_R[4] if eye == "shut" else SHELL_R[4])
+            if eye == "shut":
+                p.put(p.line((ex - 1, ey), (ex + 1, ey)), OUT)
+                continue
+            ax = min(1, max(-1, look[k]))               # the two of them look where they like
+            p.put(p.px(ex + ax, ey), OUT)
             if eye == "open":
-                p.put(p.px(ex, ey - 1), L_C)
+                p.put(p.px(ex + ax, ey - 1), L_C)
     # three slabs, the front one lowest: rear, crown, brow
     q = squash
     T = lambda *v: [(cx + x * 0.88 * (1 + 0.12 * q) * (1 + 0.10 * tuck), cy + y * 0.92 * (1 - 0.22 * q) + (4.0 * tuck if y > 0 else 0)) for x, y in v]  # noqa: E731
@@ -721,10 +725,10 @@ def ballastback(ph=0.0, walk=False, bob=0.0, tuck=0.0, eye="open", claw=0.2, lig
         (x0, y0), (x1, y1) = T(a, b)
         p.put(p.line((x0, y0), (x1, y1)), SHELL_R[3])
     # a brass strap over the crown, riveted
-    U = (R.grid(40, 40)[0] - cx + 1.0) + (R.grid(40, 40)[1] - cy + 7) * 0.16
+    U = (p.grid()[0] - cx + 1.0) + (p.grid()[1] - cy + 7) * 0.16
     strap = crown & (np.abs(U - 1.4) < 1.7)
     p.put(R.dilate(strap) & crown & ~strap, SHELL_R[1])
-    p.tone(strap, BRASS_R, 0.36 - (R.grid(40, 40)[1] - cy) * 0.034, outline=False)
+    p.tone(strap, BRASS_R, 0.36 - (p.grid()[1] - cy) * 0.034, outline=False)
     for y in (-12.0, -6.5, -1.0):
         (x0, y0), = T((0.6, y))
         p.put(p.rect(x0, y0, x0 + 1, y0) & strap, BRASS_R[6])
@@ -738,24 +742,25 @@ def ballastback(ph=0.0, walk=False, bob=0.0, tuck=0.0, eye="open", claw=0.2, lig
         claw_shape(p, o, 22 + claw * 55, 5.6, 0.45 + claw * 0.7, bias=0.08)
     else:
         claw_shape(p, (cx + 4, cy + 4), 40, 4.4, 0.0)
+    if extra:
+        extra(p)
     return p.done(True, "ballastback", light)
 
 
-def ballast_roll(k, r=14.0, cy=24.2, dust=True, spin=True):
+def ballast_roll(k, r=14.0, cy=24.2, dust=True, spin=True, cx=20.0, sx=1.0):
     """The rolled-up ball: strapped plates round a hub, a third of a turn per loop."""
-    p = Q(40, 40)
-    cx = 20.0
-    X, Y = R.grid(40, 40)
-    dx, dy = X - cx, Y - cy
+    p = roomy(56, 48, 8, 8)
+    X, Y = p.grid()
+    dx, dy = (X - cx) / sx, (Y - cy) * sx
     d = np.hypot(dx, dy) / r
     a = np.arctan2(dy, dx) / (2 * math.pi) * 6 - k * 0.5 - d * 0.7
     sec = np.floor(a).astype(int) % 6
     loc = a - np.floor(a)
     ball = d <= 1
     if dust:
-        for j, (x, y, rr) in enumerate(((5, 36, 2.2), (9, 37, 1.6), (4, 31, 1.2))):
+        for j, (x, y, rr) in enumerate(((3, 36, 2.6), (8, 37, 1.8), (1, 31, 1.5))):
             q = (k + j) % 4
-            p.put(p.ell(x - q * 0.4 + 1, y - q * 0.7, rr * (1 - q * 0.12), rr * 0.8), FOAM if j != 1 else SHELL_R[4])
+            p.put(p.ell(x - q * 1.2 + 1, y - q * 0.9, rr * (1 - q * 0.14), rr * 0.8), FOAM if j != 1 else SHELL_R[4])
     p.ring(ball)
     base = p.ball_t(cx, cy, r, r)
     odd = sec % 2 == 1
@@ -776,17 +781,17 @@ def ballast_roll(k, r=14.0, cy=24.2, dust=True, spin=True):
             a0 = 142 + q * 38 - (k % 2) * 8
             for j in range(9):
                 pt = pol((cx, cy), a0 + j * 3, r + 2.6)
-                if 1 < pt[0] < 38 and 1 < pt[1] < 37:
+                if -7 < pt[0] < 46 and -7 < pt[1] < 37:
                     p.under(p.px(*pt), FOAM)
     return p.done(True, "ballast_roll")
 
 
-def ballast_dizzy(f, wave=1.0, stars=True, eye="spin", crack=0, light=None):
+def ballast_dizzy(f, wave=1.0, stars=True, eye="spin", crack=0, light=None, hop=0.0, rock=0.0, fx=None):
     """On its back: the dome is a bowl, the soft belly shows, legs row in the air."""
-    p = Q(40, 40)
-    X, Y = R.grid(40, 40)
-    cx = 19.0 + K.sin(f * math.pi / 2) * 1.0 * wave
-    cy = 25.0
+    p = roomy(56, 48, 8, 8)
+    X, Y = p.grid()
+    cx = 19.0 + K.sin(f * math.pi / 2) * 1.0 * wave + rock
+    cy = 25.0 - hop
     for i, dx in enumerate((-9, -4.5, 3, 7.5)):
         w = K.sin(f * math.pi / 2 + i * 1.7) * 2.6 * wave
         hip = (cx + dx, cy)
@@ -808,31 +813,60 @@ def ballast_dizzy(f, wave=1.0, stars=True, eye="spin", crack=0, light=None):
         x, y = cx + dx, cy + dy + K.sin(f * 1.57 + j) * 0.8 * wave
         p.put(p.line((cx + 10.5, cy), (x, y)), WINE_R[4])
         p.ball(x, y, 2.1, 2.1, SHELL_R)
-        p.dot(x + (0.7, 0, -0.7, 0)[f % 4], y + (0, 0.7, 0, -0.7)[f % 4], OUT)
+        p.dot(x + (0.7, 0, -0.7, 0)[int(f) % 4], y + (0, 0.7, 0, -0.7)[int(f) % 4], OUT)
     if stars:
         for j in range(3):
             a = f * math.pi / 2 / 1.5 + j * 2.094
             x, y = cx + 2 + 9 * K.cos(a), 7.5 + 2.8 * K.sin(a)
             p.put((p.line((x - 1, y), (x + 1, y)) | p.line((x, y - 1), (x, y + 1))), L_C)
             p.dot(x, y, L_W)
+    if fx:
+        fx(p)
     return p.done(True, "ballast_dizzy", light)
 
 
+def silt(*at):
+    """What it kicks up off the sea floor: (x, y, radius)."""
+    def fx(p):
+        for x, y, q in at:
+            m = p.ell(x, y, q, q * 0.75)
+            p.under(m, SHELL_R[4])
+            p.put(m & ~p.ell(x - 0.4, y + 0.9, q, q * 0.75) & np.all(p.rgba == np.array(SHELL_R[4], np.uint8), axis=-1), SHELL_R[5])
+    return fx
+
+
 def ballastback_frames():
-    idle = [ballastback(bob=b, claw=c) for b, c in ((0, 0.2), (0.5, 0.25), (1, 0.35), (0.5, 0.25))]
-    walk = [ballastback(i / 6, True, bob=(0, -0.8, 0.2, 0, -0.8, 0.2)[i], claw=(0.3, 0.25, 0.2, 0.3, 0.35, 0.4)[i]) for i in range(6)]
-    # rears up on its toes, slams down, and is a ball: the last frame is held
-    tuck = [ballastback(tuck=0.2, claw=0.9, bob=-3.0, lean=-1), ballastback(tuck=0.7, claw=0.2, squash=1.0, bob=1),
-            ballast_roll(0, 13.4, 24.8, False, False)]
-    roll = [ballast_roll(k) for k in range(4)]
-    dizzy = [ballast_dizzy(f) for f in range(4)]
-    hurt = [ballastback(tuck=0.2, claw=0.9, eye="x", bob=1, lean=-1.5, squash=0.5)]
-    death = [ballastback(tuck=0.1, claw=1.0, eye="x", bob=-2.0, lean=-1), ballast_dizzy(1, 1.0, stars=False, crack=2)]
-    death += collapse(ballast_dizzy(2, 0.4, stars=False, crack=2),
-                      ((19, 20, 0, 0, 0), (12, 16, -5, -70, 0), (27, 16, 4, 60, 0), (9, 31, -3, -35, 0), (30, 31, 3, 40, 0), (19, 34, 0, 12, 0)),
-                      lights=((20, 12), (21, 8), (20, 4)))
-    return [("idle", idle, 4, True), ("walk", walk, 9, True), ("tuck", tuck, 5, False), ("roll", roll, 16, True),
-            ("dizzy", dizzy, 6, True), ("hurt", hurt, 1, False), ("death", death, 8, False)]
+    """How it moves: like a strong-box with legs. Nothing above the knees takes part in walking; only the eyes get about,
+    each for itself. What it is good at is to shut, and what it is bad at is to stop."""
+    breath = lambda i, n: 0.5 - 0.5 * K.cos(2 * math.pi * i / n)  # noqa: E731
+    idle = [ballastback(bob=1.0 * breath(i, 6), claw=0.2 + 0.15 * breath(i - 1, 6)) for i in range(6)]
+    # One eye goes looking, then the other; they meet; it raps twice on its own lid: still tight.
+    idle_look = [ballastback(claw=0.2, look=(-1, 0)), ballastback(claw=0.25, look=(-1, 1), bob=0.4), ballastback(claw=0.3, look=(1, -1), bob=0.8), ballastback(claw=0.9, lean=0.4, reach=-3, look=(-1, -1), bob=0.4),
+                 ballastback(claw=1.15, lean=-0.4, reach=-7, look=(-1, -1), squash=0.3, bob=0.8, eye="shut"), ballastback(claw=0.95, lean=0.0, reach=-4, look=(-1, -1)),
+                 ballastback(claw=1.15, lean=-0.4, reach=-7, look=(-1, -1), squash=0.3, bob=0.8, eye="shut"), ballastback(claw=0.6, reach=-2, look=(0, 0), bob=0.4), ballastback(claw=0.3)]
+    walk = [ballastback(i / 8, True, bob=-0.8 * abs(K.sin(2 * math.pi * i / 8)) + 0.2, claw=0.28 + 0.1 * K.sin(2 * math.pi * i / 8), look=((0, 0), (0, 0), (1, 0), (1, 0), (1, 1), (0, 1), (0, 0), (0, 0))[i]) for i in range(8)]
+    turn = [mirrored(ballastback(0.1, True, tuck=0.25, lean=-1.5, claw=0.1, look=(-1, -1)), 28), mirrored(ballastback(0.3, True, tuck=0.55, lean=-1.0, claw=0.0, bob=-1, look=(-1, -1)), 28),
+            ballastback(0.5, True, tuck=0.5, lean=-1.5, claw=0.0, bob=-1), ballastback(0.75, True, tuck=0.15, lean=0.5, claw=0.35)]
+    notice = [ballastback(bob=1.2, squash=0.5, claw=0.1, eye="shut"), ballastback(bob=-3.0, claw=1.0, lean=-0.6, look=(1, 1)), ballastback(bob=-2.4, claw=0.55, lean=0.0, look=(1, 1)), ballastback(bob=0.4, claw=0.8, lean=0.4, look=(1, 1), squash=0.2)]
+    # Up on its toes with the claw high, down, everything in, and the lid is on; it turns over once where it lies.
+    tuck = [ballastback(bob=1.0, squash=0.4, claw=0.1), ballastback(tuck=0.15, claw=0.9, bob=-3.0, lean=-1), ballastback(tuck=0.2, claw=1.1, bob=-4.0, lean=-1.6, look=(1, 1)),
+            ballastback(tuck=0.6, claw=0.2, squash=1.0, bob=0.6, extra=silt((-1, 37, 2.0), (35, 37, 2.0))), ballastback(tuck=0.8, claw=0.2, squash=1.0, bob=1),
+            ballast_roll(0, 13.0, 25.4, False, False, sx=1.05), ballast_roll(0.6, 13.6, 24.6, True, False, 18.6), ballast_roll(-0.4, 13.8, 24.4, True, False, 16.6)]
+    roll = [ballast_roll(0, 13.6, 24.8, cx=23.0, sx=1.14), ballast_roll(1, 13.8, 24.4, cx=21.4, sx=1.07)] + [ballast_roll(k + 2, cy=24.2 - 0.5 * (k % 2)) for k in range(4)]
+    dizzy = [ballast_roll(1, 13.6, 20.0, False, False, sx=0.92), ballast_dizzy(0.0, 1.4, hop=5.0, rock=2.0), ballast_dizzy(1.0, 1.6, rock=-1.5, fx=silt((0, 37.4, 2.4), (37, 37.4, 2.2)))]
+    dizzy += [ballast_dizzy(i * 4 / 6) for i in range(6)]
+    struck = [ballast_dizzy(1.5, 2.2, rock=-2.5, eye="spin"), ballast_dizzy(2.5, 1.6, rock=2.0)]
+    # It throws itself from side to side until it goes over, and sits there as if nothing had been.
+    shake = [ballast_dizzy(3.0, 1.6, False, rock=-3.5), ballast_dizzy(1.0, 1.6, False, rock=4.5, hop=1.0), ballast_roll(3, 13.4, 22.0, False, False, sx=0.95), ballastback(tuck=0.5, squash=0.8, bob=1, claw=0.1, eye="shut", extra=silt((-1, 37, 2.0), (35, 37, 1.8))),
+             ballastback(bob=-1.4, claw=0.5, look=(-1, 1))]
+    flinch = [ballastback(tuck=0.3, claw=0.6, eye="shut", bob=1.2, lean=-2.0, squash=0.7), ballastback(tuck=0.15, claw=0.4, eye="shut", bob=0.6, lean=-1.0, squash=0.3), ballastback(bob=-0.6, claw=0.3, look=(1, -1))]
+    # The straps go, one after the other, and then it is only the stones it was made of.
+    death = [ballastback(tuck=0.15, claw=1.0, eye="x", bob=-2.0, lean=-2), ballast_dizzy(1, 1.6, stars=False, crack=0, hop=6.0, rock=-1), ballast_dizzy(2, 1.4, stars=False, crack=1, rock=1, fx=silt((0, 37.4, 2.6), (38, 37.4, 2.4))),
+             ballast_dizzy(3, 0.9, stars=False, crack=2)]
+    death += collapse(ballast_dizzy(2, 0.4, stars=False, crack=2), ((19, 20, 0, 0, 0), (12, 16, -6, -70, 0), (27, 16, 5, 60, 0), (9, 31, -4, -35, 0), (30, 31, 4, 40, 0), (19, 34, 0, 12, 0)),
+                      lights=((20, 14), (21, 9), (20, 4), (21, -2), (20, -8)), times=(0.3, 0.6, 0.86, 1.0, 1.0))
+    return [("idle", idle), ("idle_look", idle_look), ("walk", walk), ("turn", turn), ("notice", notice), ("tuck", tuck), ("roll", roll), ("dizzy", dizzy), ("dizzy_hit", struck), ("shake", shake), ("flinch", flinch),
+            ("death", death)]
 
 
 # ---------------------------------------------------------------------------
@@ -840,10 +874,9 @@ def ballastback_frames():
 # ---------------------------------------------------------------------------
 
 def knelljelly(ph=0.0, w=9.5, h=13.0, cy=15.0, lit=0.3, swing=0.0, spread=0.0, limp=0.0, tilt=0.0, eye="open",
-               ring=0.0, light=None, clap=True, tl=1.0):
+               ring=0.0, light=None, clap=True, tl=1.0, face=1.0, cx=20.0, fx=None):
     """w/h: bell size; spread: tentacles flung out stiff (charge); limp: hanging dead straight."""
-    p = Q(40, 40)
-    cx = 20.0
+    p = roomy(56, 56, 8, 8)
     rim_y = cy + h * 0.45
     U, V = p.xf(cx, rim_y, tilt)
     hh = np.clip(V / h, 0, 1)
@@ -855,8 +888,8 @@ def knelljelly(ph=0.0, w=9.5, h=13.0, cy=15.0, lit=0.3, swing=0.0, spread=0.0, l
     if ring > 0:
         for rr in (ring, ring * 0.72):
             m = p.ell(cx, cy + 2, rr, rr) & ~p.ell(cx, cy + 2, rr - 1.3, rr - 1.3)
-            seg = (np.arctan2(*(R.grid(40, 40)[1] - cy, R.grid(40, 40)[0] - cx)) * 6 / math.pi).astype(int) % 2 == 0
-            p.under(m & seg & p.rect(1, 1, 38, 38), L_M if rr == ring else L_C)
+            seg = (np.arctan2(*(p.grid()[1] - cy, p.grid()[0] - cx)) * 6 / math.pi).astype(int) % 2 == 0
+            p.under(m & seg & p.rect(-7, -7, 46, 46), L_M if rr == ring else L_C)
     # tentacles: five threads
     for i in range(5):
         k = (i - 2) / 2
@@ -902,38 +935,59 @@ def knelljelly(ph=0.0, w=9.5, h=13.0, cy=15.0, lit=0.3, swing=0.0, spread=0.0, l
     p.tone((p.ell(q[0], q[1], 2.5, 2.3)) & ~p.ell(q[0], q[1], 0.9, 0.8), SHELL_R, p.ball_t(q[0], q[1], 3, 3))
     # sleepy eyes on the front of the bell
     for dx in (1.5, 5.0):
-        e = inv(dx * w / 9.5, h * 0.52)
+        e = inv(dx * w / 9.5 + (face - 1) * w * 0.35, h * 0.52)
         if eye == "open":
             p.put(p.px(*e) | p.px(e[0], e[1] + 1), OUT)
         elif eye == "x":
             p.put(p.line((e[0] - 1, e[1]), (e[0] + 1, e[1])) | p.line((e[0], e[1] - 1), (e[0], e[1] + 1)), OUT)
+        elif eye == "wide":
+            p.put(p.rect(e[0] - 1, e[1] - 1, e[0], e[1] + 1), OUT)
+            p.put(p.px(e[0] - 1, e[1] - 1), L_C)
         else:
             p.put(p.line((e[0] - 1, e[1]), (e[0] + 1, e[1])), OUT)
+    if fx:
+        fx(p)
     return p.done(False, "knelljelly", light)
 
 
 def knelljelly_frames():
-    drift = []
-    for i in range(6):
-        s = 0.5 + 0.5 * K.cos(i / 6 * 6.283)            # 1 relaxed (wide), 0 squeezed (tall)
-        drift.append(knelljelly(i / 6, 8.4 + 2.2 * s, 14.2 - 2.2 * s, 14.6 + 1.2 * s, 0.3, swing=0.5 * K.sin(i * 1.047)))
-    charge = [knelljelly(0.1 * i, w, h, 16.5, l, spread=sp, eye="shut", swing=sw) for i, (w, h, l, sp, sw) in
-              enumerate(((10.5, 13, 0.5, 0.3, -0.3), (12, 14, 0.7, 0.6, -0.6), (13.2, 15, 0.88, 0.85, -0.9), (14.2, 16, 1.0, 1.0, -1.1)))]
-    toll = [knelljelly(0.3, 14.5, 9.5, 18, 1.0, swing=1.2, spread=1.0, eye="shut", ring=13),
-            knelljelly(0.5, 13.0, 11, 17, 0.8, swing=-0.8, spread=0.7, eye="shut", ring=18.4),
-            knelljelly(0.7, 11.0, 12.5, 16, 0.5, swing=0.5, spread=0.3, eye="shut")]
-    recover = [knelljelly(0.1, 8.0, 10.5, 16, 0.0, limp=1.0, tilt=14, eye="shut", swing=0.6),
-               knelljelly(0.3, 7.6, 10.0, 17.5, 0.0, limp=1.0, tilt=18, eye="shut", swing=0.7),
-               knelljelly(0.5, 8.2, 11.5, 16, 0.15, limp=0.5, tilt=8, eye="open", swing=0.2)]
-    hurt = [knelljelly(0.4, 11.0, 9.5, 16, 0.3, tilt=-18, eye="x", spread=0.4)]
-    death = [knelljelly(0.4, 11.5, 9.0, 16, 0.6, tilt=-20, eye="x", spread=0.6),
-             knelljelly(0.6, 9.0, 11.0, 18, 0.2, tilt=30, eye="x", limp=0.6),
-             ]
-    death += collapse(knelljelly(0.6, 9.5, 11.0, 20, 0.0, tilt=48, eye="x", limp=1.0, clap=False, tl=0.8),
-                      ((22, 32, 0, 0, 0), (13, 27, -3, -30, 0), (28, 29, 4, 30, 0), (18, 21, -2, -40, 0), (27, 20, 3, 34, 0)), False, 38,
-                      lights=((20, 11), (21, 8), (20, 5)))
-    return [("drift", drift, 6, True), ("charge", charge, 4, False), ("toll", toll, 12, False),
-            ("recover", recover, 3, False), ("hurt", hurt, 1, False), ("death", death, 8, False)]
+    """How it moves: a bell under water. It closes and is carried, it opens and hangs; the threads follow, the light in
+    it swings after everything else, and when that has struck, the whole of it has gone out of tune."""
+    def swim(u, lag=0.16, lit=0.3, swing=0.5, **kw):
+        s = 0.5 + 0.5 * K.cos(u * 2 * math.pi)            # 1 relaxed (wide), 0 squeezed (tall)
+        return knelljelly(u, 8.4 + 2.2 * s, 14.2 - 2.2 * s, 14.6 + 1.2 * s, lit, swing=swing * K.sin((u - lag) * 2 * math.pi), **kw)
+    drift = [swim(i / 8) for i in range(8)]
+    # After somebody it rows: shut with a jerk, and then a long while open.
+    stroke = []
+    for i, (w, h, cy, tl, sw) in enumerate(((10.9, 11.6, 16.4, 0.95, 0.5), (8.2, 14.6, 14.4, 1.05, 0.9), (6.9, 16.2, 13.0, 1.2, 1.1), (7.0, 16.0, 13.0, 1.22, 0.6), (7.8, 15.0, 13.8, 1.14, -0.2), (8.8, 13.8, 14.8, 1.06, -0.7), (9.8, 12.8, 15.6, 1.0, -0.5), (10.5, 12.0, 16.2, 0.96, 0.1))):
+        stroke.append(knelljelly(i / 8, w, h, cy, 0.34, swing=sw, tilt=(0, 4, 8, 7, 5, 3, 1, 0)[i], tl=tl))
+    # Half asleep it swings a little too far, touches, and wakes up at its own small note.
+    drift_look = [swim(0.0, eye="shut", swing=0.9), swim(0.12, eye="shut", tilt=-5, swing=0.9), swim(0.25, eye="shut", tilt=-9), swim(0.4, eye="shut", tilt=-4, swing=1.2),
+                  knelljelly(0.5, 9.2, 13.4, 15.0, 0.5, swing=1.1, tilt=6, eye="wide", ring=11), knelljelly(0.62, 9.8, 12.8, 15.2, 0.4, swing=-0.6, tilt=3, eye="wide"), swim(0.75, tilt=-2), swim(0.9)]
+    turn = [swim(0.1, face=-0.6, tilt=-6), swim(0.3, face=-0.1, tilt=-3, swing=0.9), swim(0.5, face=0.5, tilt=4, swing=0.9), swim(0.75, face=1.2, tilt=5)]
+    notice = [knelljelly(0.1, 11.2, 11.0, 16.6, 0.25, eye="shut"), knelljelly(0.25, 7.4, 16.4, 12.4, 0.6, eye="wide", spread=0.35, swing=0.6), knelljelly(0.4, 7.8, 15.8, 12.8, 0.55, eye="wide", spread=0.25, swing=-0.5), knelljelly(0.6, 9.6, 13.2, 15.0, 0.4, swing=0.3)]
+    # Wider and wider, its threads stand out stiff, the light climbs in it and the clapper goes back for the blow.
+    charge = [knelljelly(0.0, 9.6, 12.6, 16.0, 0.4, spread=0.12, eye="shut", swing=0.2)]
+    for i, (w, h, lit, sp, sw) in enumerate(((10.5, 13, 0.5, 0.3, -0.3), (11.3, 13.5, 0.6, 0.45, 0.4), (12, 14, 0.7, 0.6, -0.6), (12.7, 14.6, 0.8, 0.74, 0.7), (13.3, 15.2, 0.88, 0.88, -0.9), (14.2, 16, 0.96, 1.0, -1.1))):
+        charge.append(knelljelly(0.1 * (i + 1), w, h, 16.5, lit, spread=sp, eye="shut", swing=sw, tilt=(0, -2, 2, -3, 3, -4)[i]))
+    charge.append(knelljelly(0.7, 15.0, 17.0, 16.6, 1.0, spread=1.1, eye="wide", swing=-1.3, tilt=-7))
+    toll = [knelljelly(0.3, 15.6, 8.6, 18.4, 1.0, swing=1.4, spread=1.15, eye="shut", ring=12, tilt=5), knelljelly(0.4, 14.6, 9.4, 18.0, 1.0, swing=-0.4, spread=1.0, eye="shut", ring=17, tilt=-4),
+            knelljelly(0.5, 13.4, 10.6, 17.4, 0.8, swing=-1.0, spread=0.75, eye="shut", ring=21.4, tilt=3), knelljelly(0.6, 12.2, 11.6, 16.6, 0.6, swing=0.6, spread=0.45, eye="shut", tilt=-2), knelljelly(0.7, 10.4, 12.0, 16, 0.4, swing=0.4, spread=0.2, eye="shut", tilt=3)]
+    recover = [knelljelly(0.1, 8.8, 10.8, 16, 0.1, limp=0.8, tilt=10, eye="shut", swing=0.8), knelljelly(0.2, 7.8, 10.2, 17, 0.0, limp=1.0, tilt=18, eye="shut", swing=0.9), knelljelly(0.3, 7.6, 10.0, 17.5, 0.0, limp=1.0, tilt=14, eye="shut", swing=0.3),
+               knelljelly(0.4, 7.7, 10.1, 17.6, 0.0, limp=1.0, tilt=3, eye="shut", swing=-0.3), knelljelly(0.5, 7.6, 10.0, 17.5, 0.0, limp=1.0, tilt=-8, eye="shut", swing=-0.7), knelljelly(0.6, 7.7, 10.2, 17.3, 0.0, limp=1.0, tilt=-3, eye="shut", swing=-0.2),
+               knelljelly(0.7, 7.9, 10.8, 16.8, 0.08, limp=0.8, tilt=6, eye="shut", swing=0.4), knelljelly(0.8, 8.2, 11.5, 16, 0.15, limp=0.5, tilt=5, eye="open", swing=0.2), knelljelly(0.9, 9.0, 12.6, 15.4, 0.25, limp=0.2, eye="open")]
+    struck = [knelljelly(0.3, 9.6, 8.6, 17.5, 0.2, limp=0.6, tilt=-22, eye="x", swing=-1.2), knelljelly(0.5, 8.2, 9.8, 17.5, 0.1, limp=0.8, tilt=14, eye="x", swing=1.0)]
+    flinch = [knelljelly(0.4, 11.2, 9.6, 16, 0.3, tilt=-20, eye="x", spread=0.4, swing=1.1), knelljelly(0.55, 8.4, 13.6, 15, 0.3, tilt=12, eye="shut", spread=0.15, swing=-1.0), knelljelly(0.7, 9.8, 12.6, 15.2, 0.3, tilt=-5, swing=0.5)]
+
+    # The light lets go of it. What falls is only a bell: it strikes the floor once, rolls half round, and is silent.
+    def bell(tilt, lift, x=20.0, eye="x", tl=0.0, limp=1.0, **kw):
+        return knelljelly(0.6, 8.6, 12.0, 28.0 - 9.2 - lift - 12.0 * 0.45, 0.0, tilt=tilt, eye=eye, limp=limp, clap=False, tl=tl, cx=x, **kw)
+    death = [knelljelly(0.4, 11.5, 9.0, 16, 0.6, tilt=-22, eye="x", spread=0.6, swing=1.2), knelljelly(0.55, 8.0, 12.0, 15, 1.0, tilt=14, eye="x", spread=0.3, swing=-1.3), knelljelly(0.6, 8.6, 11.0, 16, 0.0, tilt=34, eye="x", limp=0.6, tl=0.8, clap=False, light=(20, 6)),
+             bell(66, 4.0, 17.0, tl=0.5, light=(20, 0)), bell(96, 0.0, 14.0, tl=0.2, light=(20, -5), fx=silt((8, 27.4, 1.8), (30, 27.4, 1.8))), bell(78, 2.0, 15.0), bell(98, 0.0, 15.6), bell(88, 0.0, 16.0, "shut"), bell(91, 0.0, 16.0, "shut")]
+    for p in death[3:]:
+        p.rgba[28 + 8:] = 0
+        p.rgba[28 + 8][p.rgba[27 + 8, :, 3] > 0] = OUT
+    return [("drift", drift), ("drift_look", drift_look), ("stroke", stroke), ("turn", turn), ("notice", notice), ("charge", charge), ("toll", toll), ("recover", recover), ("recover_hit", struck), ("flinch", flinch), ("death", death)]
 
 
 # ---------------------------------------------------------------------------
@@ -1159,8 +1213,8 @@ def _sweep_arc(p, c, rx, ry, a0, a1, w, col=FOAM):
 
 def ferryman(master=False, hip=(25, 45), lean=6, feet=((21, 0), (30, 0)), grip=(35, 44), ang=88, front=29, back=17,
              hold=(0, 7), nod=0.0, f=0, oar_behind=False, eye="open", smear=None, light=None, arm2=None,
-             lamp=True, splash=0, toss=None, loose=False, cape=0.0, tag=None):
-    p = Q(64, 64)
+             lamp=True, splash=0, toss=None, loose=False, cape=0.0, tag=None, extra=None):
+    p = roomy(76, 68, 7, 4)
     big = 1.0 if master else 0.0
     tl = 12.5 + big * 2.5
     hx0, hy0 = hip[0], hip[1] - big * 1.5
@@ -1191,7 +1245,7 @@ def ferryman(master=False, hip=(25, 45), lean=6, feet=((21, 0), (30, 0)), grip=(
         ft = (fx, FY - 1.4 - lift)
         kn = ik(h, (ft[0], ft[1] - 1), 8.6 + big, 8.6, -1)
         p.path([h, kn, (ft[0], ft[1] - 1)], 2.6, 2.1, TAR_R if i else ramp(*([TAR_R[2]] * 2), TAR_R[3], TAR_R[3], TAR_R[3]))
-        boot = p.taper((ft[0] - 0.6, ft[1]), (ft[0] + 2.8, ft[1] + 0.3), 1.9, 1.5) & p.rect(0, 0, 63, 62)
+        boot = p.taper((ft[0] - 0.6, ft[1]), (ft[0] + 2.8, ft[1] + 0.3), 1.9, 1.5) & p.rect(-7, 0, 68, 62)
         p.tone(boot, WINE_R, 0.55 if i else 0.3)
         p.put(p.line((ft[0] - 2, ft[1] - 3.2), (ft[0] + 1.6, ft[1] - 3.2)), SHELL_R[4 if i else 3])
     # coat
@@ -1237,7 +1291,7 @@ def ferryman(master=False, hip=(25, 45), lean=6, feet=((21, 0), (30, 0)), grip=(
         p.ball(ho[0], ho[1], 4.6, 4.8, BRASS_R)
         # beard: a white weed-tangled wedge down the chest
         beard = p.poly([hat(-1.5, -0.8), hat(5.4, -0.6), hat(5.6, -4.5), hat(3.4, -9.5), hat(1.0, -7.0), hat(-1.6, -5)])
-        p.tone(beard, SHELL_R, 0.92 - 0.035 * (R.grid(64, 64)[1] - ho[1]))
+        p.tone(beard, SHELL_R, 0.92 - 0.035 * (p.grid()[1] - ho[1]))
         p.put(beard & (np.abs(HU - 2.4) < 0.5) & (HV < -3), SHELL_R[3])
         # the hat: broad, cocked at both ends
         brim = p.poly([hat(-10.5, 5.6), hat(-5.5, 1.8), hat(5.5, 1.2), hat(11.0, 4.2), hat(7.5, 4.6), hat(4, 5.0), hat(-5, 5.2)])
@@ -1301,70 +1355,117 @@ def ferryman(master=False, hip=(25, 45), lean=6, feet=((21, 0), (30, 0)), grip=(
         for k in range(7):
             t = (k - 3) / 3
             x, y = 57 + t * (3 + splash * 1.2), 61 - (1 - t * t) * (3 + splash * 3)
-            if x < 62:
+            if x < 67:
                 p.put(p.ell(x, y, 1.3, 1.3), FOAM if k % 2 else SHELL_R[5])
-        p.put(p.line((49 - splash, 62), (62, 62)), FOAM)
+        p.put(p.line((49 - splash, 62), (66, 62)), FOAM)
+    if extra:
+        extra(p)
     return p.done(True, tag or ("ferrymaster" if master else "oarsman"), light)
 
 
+STAND = dict(hip=(25, 45), lean=6, feet=((21, 0), (30, 0)), grip=(35, 43), ang=88, front=28, back=18, hold=(0, 7), nod=0.0, cape=0.0)
+
+
+def drops(*at):
+    """Water that leaves him: (x, y, length)."""
+    def fx(p):
+        for x, y, n in at:
+            p.under(p.line((x, y), (x, y + n - 1)), FOAM if n > 1 else SHELL_R[5])
+    return fx
+
+
 def _ferry_rows(master):
+    """How they move. The Oarsman is full of water and has done this for a very long time: everything hangs, drips and
+    comes late, and the oar does the work by its own weight. The Ferrymaster has the same strokes and has never been
+    hurried in his life: upright, the coat after him, the lamp after the coat."""
     F = lambda **k: ferryman(master, **k)  # noqa: E731
     up = 2 if master else 0
-    idle = [F(hip=(25, 45 + b), grip=(35 + up, 43 + b - up), front=28, back=18 + up - b, ang=88, f=i)
-            for i, b in enumerate((0, 0.5, 1, 0.5))]
+    rest = dict(STAND, grip=(35 + up, 43 - up), back=18 + up)
+
+    def B(a, b=None, t=0.0, **more):
+        a, b = dict(rest, **a), dict(rest, **(b if b is not None else a))
+        out = {k: mix(a[k], b[k], t) for k in STAND}
+        out.update(more)
+        return F(**out)
+    breath = lambda i, n: 0.5 - 0.5 * K.cos(2 * math.pi * i / n)  # noqa: E731
+    idle = [B({}, hip=(25, 45 + breath(i, 6)), grip=(35 + up, 43 + breath(i, 6) - up), back=18 + up - breath(i, 6), nod=1.5 * breath(i - 1, 6), f=(0, 0, 1, 2, 2, 3)[i], cape=0.4 * breath(i - 1, 6)) for i in range(6)]
+    if master:
+        # He holds the lamp up before his face, turns it, finds the light still good and sets his oar down again.
+        LIFT = dict(grip=(36, 37), front=22, back=23, lean=2, nod=-4)
+        HOLD = dict(grip=(35, 33), front=17, back=27, lean=0, nod=6, hold=(0, -7))
+        look = [B({}, LIFT, 0.5, f=0), B(LIFT, f=1), B(LIFT, HOLD, 0.6, f=2), B(HOLD, f=3), B(HOLD, nod=10, lean=3, f=1), B(HOLD, nod=8, lean=2, f=2, eye="wide"), B(HOLD, LIFT, 0.5, f=3), B(LIFT, {}, 0.6, f=0), B({}, nod=3, hip=(25, 45.6), f=1)]
+    else:
+        # He bends over and a good deal of the sea runs out of him.
+        BEND = dict(hip=(24.4, 46), lean=26, nod=22, grip=(37, 44), ang=84)
+        look = [B({}, BEND, 0.3, f=0), B({}, BEND, 0.7, f=1, eye="shut"), B(BEND, f=2, eye="shut", extra=drops((44, 42, 1))), B(BEND, hip=(24.4, 47), nod=30, f=3, eye="shut", extra=drops((43, 42, 7), (45, 44, 4), (42, 51, 1))),
+                B(BEND, hip=(24.4, 47), nod=28, f=0, eye="shut", extra=drops((43, 44, 12), (45, 50, 6), (41, 58, 1), (47, 59, 1))), B(BEND, hip=(24.4, 46.6), nod=25, f=1, eye="shut", extra=drops((43, 52, 5), (45, 59, 2), (40, 60, 1), (48, 60, 1))),
+                B(BEND, {}, 0.3, f=2, eye="shut", extra=drops((43, 59, 2))), B(BEND, {}, 0.8, f=3), B({}, hip=(25, 45.6), nod=-3, f=0)]
     walk = []
-    for i in range(6):
-        ph = i / 6 * 2 * math.pi
+    for i in range(8):
+        ph = i / 8 * 2 * math.pi
         b = -0.8 * abs(K.sin(ph))
         ft = lambda q: (25.5 + 6.0 * K.cos(q), max(0.0, K.sin(q)) * 3.0)  # noqa: E731
         lift = 1.6 * max(0.0, K.sin(ph + 0.6))
-        walk.append(F(hip=(25, 45 + b), lean=11, feet=(ft(ph), ft(ph + math.pi)), grip=(35.5 + up + 1.6 * K.cos(ph), 43 - up + b),
-                      ang=86 - 7 * K.cos(ph), front=28, back=17 + up - lift, f=i, cape=1.2 + 0.8 * K.sin(ph)))
+        walk.append(F(hip=(25, 45 + b), lean=(9 if master else 13) + K.sin(ph * 2 - 0.6), nod=(0 if master else 4) + 2.0 * K.sin(ph * 2 - 1.2), feet=(ft(ph), ft(ph + math.pi)), grip=(35.5 + up + 1.6 * K.cos(ph), 43 - up + b),
+                      ang=86 - 7 * K.cos(ph), front=28, back=17 + up - lift, f=i, cape=1.2 + 0.9 * K.sin(ph - 0.5)))
+    ax = 33
+    turn = [mirrored(B({}, hip=(25.6, 45.4), lean=3, feet=((23, 0), (28, 0)), grip=(32 + up * 0.5, 43 - up), ang=89, nod=-4, cape=-1, f=0), ax), mirrored(B({}, hip=(26, 45), lean=0, feet=((25, 0), (27, 1)), grip=(28, 42 - up), ang=90, nod=0, cape=-2, f=1, eye="shut"), ax),
+            B({}, hip=(26, 45), lean=0, feet=((24, 1), (28, 0)), grip=(29, 42 - up), ang=90, nod=6, cape=3.4, f=2), B({}, lean=7, grip=(34 + up, 43 - up), nod=2, cape=2.0, f=3)]
+    notice = [B({}, hip=(25, 46), lean=10, nod=8, f=0, eye="shut"), B({}, hip=(24, 44.4), lean=-7, nod=-10, grip=(34 + up, 41 - up), ang=92, f=1, eye="wide", cape=1.5),
+              B({}, hip=(24.2, 44.6), lean=-5, nod=-6, grip=(34 + up, 41.4 - up), ang=91, f=2, eye="wide", cape=0.5), B({}, hip=(25, 45.4), lean=9, nod=3, f=3)]
     # sweep: crouch, the oar dragged back low behind -> a flat arc at shin height
-    sw_w = [F(hip=(26, 46), lean=14, feet=((19, 0), (33, 0)), grip=(27, 45), ang=150, front=25, back=11, hold=(0, 6), f=0),
-            F(hip=(26.5, 48), lean=24, feet=((18, 0), (35, 0)), grip=(26, 49), ang=176, front=23, back=14, hold=(0, 6), f=1),
-            F(hip=(26.5, 49.5), lean=32, feet=((17, 0), (36, 0)), grip=(26, 52), ang=190, front=23, back=15, hold=(0, 6), f=2, eye="wide")]
-    sw = [F(hip=(28, 48.5), lean=28, feet=((19, 0), (38, 0)), grip=(33, 51), ang=318, front=14, back=9, hold=(0, 5), f=0, eye="wide", cape=1,
-            smear=[((29, 55), 27, 5.5, 185, 318, 0.4)]),
-          F(hip=(29, 48), lean=26, feet=((19, 0), (39, 0)), grip=(36, 52), ang=350, front=25.5, back=12, hold=(0, 6), f=1, eye="wide", cape=2.5,
-            smear=[((30, 54), 31, 7, 200, 352, 0.42)]),
-          F(hip=(29, 47.5), lean=18, feet=((19, 0), (39, 0)), grip=(38, 48), ang=16, front=23, back=12, hold=(0, 6), f=2, cape=1.5,
-            smear=[((30, 53), 31, 8, 300, 368, 0.22)])]
+    S0 = dict(hip=(26, 46), lean=14, feet=((19, 0), (33, 0)), grip=(27, 45), ang=150, front=25, back=11, hold=(0, 6))
+    S1 = dict(hip=(26.5, 48), lean=24, feet=((18, 0), (35, 0)), grip=(26, 49), ang=176, front=23, back=14, hold=(0, 6))
+    S2 = dict(hip=(26.5, 49.5), lean=32, feet=((17, 0), (36, 0)), grip=(26, 52), ang=190, front=23, back=15, hold=(0, 6))
+    sw_w = [B({}, S0, 0.5, ang=116, grip=(31, 43), f=0), B(S0, f=1), B(S0, S1, 0.6, f=2), B(S1, S2, 0.5, f=3), B(S2, f=0, eye="wide"), B(S2, hip=(26, 50.4), lean=36, ang=197, grip=(25, 52.6), feet=((16, 0), (36, 0)), f=1, eye="wide", cape=-1.5)]
+    low = dict(eye="wide")
+    sw = [F(hip=(28, 48.5), lean=28, feet=((19, 0), (38, 0)), grip=(33, 51), ang=326, front=17, back=9, hold=(0, 5), f=0, cape=1, smear=[((29, 55), 28, 6, 185, 326, 0.55)], **low),
+          F(hip=(29.4, 48), lean=27, feet=((19, 0), (39.6, 0)), grip=(36.6, 52), ang=350, front=26.5, back=12, hold=(0, 6), f=1, cape=3, smear=[((30, 54), 33, 7.4, 196, 354, 0.5)], **low),
+          F(hip=(29.4, 47.6), lean=23, feet=((19, 0), (39.4, 0)), grip=(37.4, 50), ang=3, front=25, back=12, hold=(0, 6), f=2, cape=3, smear=[((30, 54), 32, 8, 262, 362, 0.34)], **low),
+          F(hip=(29, 47.5), lean=17, feet=((19, 0), (39, 0)), grip=(38, 47), ang=20, front=23, back=12, hold=(0, 6), f=3, cape=2, smear=[((30, 53), 31, 8, 310, 372, 0.2)]),
+          F(hip=(28.6, 47.2), lean=12, feet=((19, 0), (38.6, 0)), grip=(37.6, 45), ang=30, front=23, back=12, hold=(0, 6), f=0, cape=0.6)]
     # overhead: drawn up tall, the oar high behind the head -> a straight chop into the ground
-    ov_w = [F(hip=(25, 44), lean=0, grip=(33, 33 - up), ang=72, front=25 - up, back=11, hold=(0, 6), f=0),
-            F(hip=(24, 43), lean=-8, feet=((19, 0), (30, 0.5)), grip=(28, 21 - up), ang=108, front=16, back=10, hold=(0, -6), f=1),
-            F(hip=(23.5, 43), lean=-14, feet=((19, 0), (31, 2.5)), grip=(24, 18.5 - up), ang=146, front=19, back=11, hold=(0, -7), f=2,
-              eye="wide")]
-    ov = [F(hip=(27, 45), lean=14, feet=((19, 0), (37, 0)), grip=(40, 29), ang=42, front=22, back=10, hold=(0, -7), f=0, eye="wide", cape=2.5,
-            smear=[((30, 34), 29, 29, 128, 44, 0.2)]),
-          F(hip=(28, 49), lean=40, feet=((18, 0), (39, 0)), grip=(41, 51), ang=335, front=20.5, back=13, hold=(0, -7), f=1, eye="wide", cape=3.5,
-            smear=[((29, 45), 32, 32, 70, -18, 0.17)], splash=2),
-          F(hip=(28, 49.5), lean=42, feet=((18, 0), (39, 0)), grip=(41, 52), ang=338, front=20.5, back=13, hold=(0, -7), f=2, cape=1, splash=1)]
+    O0 = dict(hip=(25, 44), lean=0, grip=(33, 33 - up), ang=72, front=25 - up, back=11, hold=(0, 6))
+    O1 = dict(hip=(24, 43), lean=-8, feet=((19, 0), (30, 0.5)), grip=(28, 21 - up), ang=108, front=16, back=10, hold=(0, -6))
+    O2 = dict(hip=(23.5, 43), lean=-14, feet=((19, 0), (31, 2.5)), grip=(24, 18.5 - up), ang=146, front=19, back=11, hold=(0, -7))
+    ov_w = [B({}, hip=(25, 46), lean=10, nod=4, grip=(35 + up, 42), ang=86, f=0), B(O0, f=1), B(O1, hip=(24.4, 43.4), lean=-5, grip=(30, 25 - up), ang=92, hold=(0, -5), f=2), B(O1, f=3), B(O1, O2, 0.6, f=0), B(O2, f=1, eye="wide"),
+            B(O2, hip=(22.6, 43.4), lean=-19, grip=(21.6, 19 - up), ang=156, feet=((19, 0), (32, 4)), cape=-1.5, f=2, eye="wide")]
+    dripping = drops((52, 50, 2), (58, 46, 2), (63, 52, 2))
+    ov = [F(hip=(27, 45), lean=15, feet=((19, 0), (37, 0)), grip=(40, 30), ang=36, front=23, back=10, hold=(0, -7), f=0, eye="wide", cape=2.5, smear=[((30, 34), 30, 30, 136, 38, 0.28)]),
+          F(hip=(28, 49), lean=41, feet=((18, 0), (39, 0)), grip=(41, 51), ang=335, front=20.5, back=13, hold=(0, -7), f=1, eye="wide", cape=4, smear=[((29, 45), 33, 33, 78, -18, 0.24)], splash=3, extra=dripping),
+          F(hip=(28, 50), lean=44, feet=((18, 0), (39, 0)), grip=(41, 52.4), ang=337, front=20.5, back=13, hold=(0, -7), f=2, eye="wide", cape=3, smear=[((29, 45), 33, 33, 24, -18, 0.12)], splash=2, extra=dripping),
+          F(hip=(28, 49.5), lean=42, feet=((18, 0), (39, 0)), grip=(41, 51.4), ang=341, front=20.5, back=13, hold=(0, -7), f=3, cape=1, splash=1), F(hip=(28, 49.5), lean=40, feet=((18, 0), (39, 0)), grip=(41, 52), ang=338, front=20.5, back=13, hold=(0, -7), f=0, cape=0.4)]
+    HAUL = dict(hip=(26.6, 47.4), lean=18, feet=((20, 0), (35, 0)), grip=(36, 45), ang=40, front=24, back=14, hold=(0, 6))
+    settle = [B(HAUL, f=1, cape=1), B(HAUL, {}, 0.55, ang=70, f=2, cape=0.4), B({}, hip=(25, 45.8), lean=8, nod=3, f=3)]
     # recover: both hands stacked on the upright oar, bent over it
-    rec = [F(hip=(24, 47 + b), lean=30 + b * 2, nod=22, feet=((19, 0), (30, 0)), grip=(41, 41 + b), ang=82, front=25, back=20 - b, hold=(0, 3),
-             f=i, eye="shut") for i, b in enumerate((0, 1, 2))]
-    hurt = [F(hip=(23, 46), lean=-18, nod=-10, feet=((20, 0), (31, 1)), grip=(33, 38), ang=58, front=24, back=14, hold=(0, 6), f=1, eye="x")]
+    lean_on = lambda b, n=0.0, **k: F(**dict(dict(hip=(24, 47 + b), lean=30 + b * 2, nod=22 + n, feet=((19, 0), (30, 0)), grip=(41, 41 + b), ang=82, front=25, back=20 - b, hold=(0, 3), eye="shut"), **k))  # noqa: E731
+    wet = [drops((48, 44, 1)), drops((48, 49, 2)), drops((48, 57, 2)), None] if not master else [None] * 4
+    rec = [lean_on(2.6, 4, f=0), lean_on(1.0, 0, f=1), lean_on(0.0, -3, f=2, extra=wet[0]), lean_on(1.0, 0, f=3, extra=wet[1]), lean_on(2.0, 3, f=0, extra=wet[2]), lean_on(1.0, 0, f=1), lean_on(0.0, -3, f=2),
+           lean_on(0.6, -8, lean=24, f=3, eye="open"), B({}, hip=(25, 45.8), lean=12, nod=5, grip=(37, 42), ang=86, f=0)]
+    rec_hit = [lean_on(0.6, -26, hip=(22.6, 47), lean=14, grip=(39.6, 41), ang=86, f=1, eye="x", cape=-1.5), lean_on(2.0, -6, f=2, eye="x")]
+    flinch = [B({}, hip=(23, 46), lean=-18, nod=-10, feet=((20, 0), (31, 1)), grip=(33, 38), ang=58, front=24, back=14, hold=(0, 6), f=1, eye="x", cape=-1), B({}, hip=(23.8, 45.6), lean=-9, nod=-4, feet=((20, 0), (30, 0)), grip=(34, 41), ang=74, front=25, back=15, f=2, eye="x"),
+              B({}, hip=(25, 45.8), lean=10, nod=6, f=3)]
     flat = dict(grip=(34, 60), ang=2, front=26, back=16, loose=True, eye="x", lamp=False)
-    death = [F(hip=(22, 46), lean=-24, nod=-14, feet=((20, 0), (31, 2)), grip=(34, 36), ang=48, front=24, back=14, hold=(0, 6), f=0, eye="x"),
-             F(hip=(24, 53), lean=8, nod=26, feet=((14, 0), (31, 0)), grip=(35, 47), ang=80, front=27, back=14, hold=(0, 3), f=1, eye="x"),
-             ]
-    # the coat empties: hood, sleeves and oar come down in a heap
+    death = [F(hip=(22, 46), lean=-24, nod=-14, feet=((20, 0), (31, 2)), grip=(34, 36), ang=48, front=24, back=14, hold=(0, 6), f=0, eye="x", cape=-1.5), F(hip=(23, 48.6), lean=-6, nod=4, feet=((17, 0), (31, 0)), grip=(35.6, 42), ang=74, front=26, back=14, hold=(0, 5), f=1, eye="x"),
+             F(hip=(24, 53), lean=8, nod=26, feet=((14, 0), (31, 0)), grip=(35, 47), ang=80, front=27, back=14, hold=(0, 3), f=1, eye="x"), F(hip=(24.6, 54.6), lean=22, nod=34, feet=((13, 0), (30, 0)), grip=(37, 52), ang=58, front=27, back=10, hold=(0, 2), f=2, eye="x")]
+    # the coat empties: hood, sleeves and oar come down in a heap, and the water that was in it runs away over the boards
     sag = F(hip=(25, 57), lean=30, nod=24, feet=((13, 0), (30, 0)), f=2, **flat)
-    death += collapse(sag, ((44, 60, 0, 0, 0), (17, 60, -1, 0, 0), (23, 55, -2, 8, 1), (30, 48, 2, 30, 2), (37, 40, 5, 62, 1)),
-                      lights=((33, 27), (34, 17), (33, 7)), tag="ferry")
-    rows = [("idle", idle, 4, True), ("walk", walk, 8, True), ("sweep_windup", sw_w, 5, False), ("sweep", sw, 12, False),
-            ("over_windup", ov_w, 4, False), ("overhead", ov, 12, False), ("recover", rec, 3, False), ("hurt", hurt, 1, False),
-            ("death", death, 8, False)]
+    heap = collapse(sag, ((44, 60, 0, 0, 0), (17, 60, -1, 0, 0), (23, 55, -2, 8, 1), (30, 48, 2, 30, 2), (37, 40, 5, 62, 1)), lights=((33, 30), (34, 21), (33, 11), (34, 2), (33, -6)), tag="ferry", times=(0.3, 0.6, 0.86, 1.0, 1.0))
+    for k, (x0, x1) in enumerate(((16, 40), (8, 50), (0, 58), (-4, 62), (-5, 64))):
+        if not master:
+            heap[k].under(heap[k].rect(x0, 62, x1, 62), FOAM if k < 3 else SEA)
+    death += heap
+    rows = [("idle", idle), ("idle_look", look), ("walk", walk), ("turn", turn), ("notice", notice), ("sweep_windup", sw_w), ("sweep", sw), ("over_windup", ov_w), ("overhead", ov), ("settle", settle), ("recover", rec), ("recover_hit", rec_hit),
+            ("flinch", flinch), ("death", death)]
     if master:
-        st = dict(ang=90, front=28, back=19, lamp=False)
-        thw = [F(hip=(24.5, 45), lean=-2, grip=(37, 42), arm2=(37, 42), toss=((27, 33), 1), f=0, **st),
-               F(hip=(23.5, 45), lean=-12, feet=((18, 0), (30, 0)), grip=(37, 42), arm2=(37, 42), toss=((13, 27), 1), f=1, **st),
-               F(hip=(22.5, 46), lean=-22, nod=8, feet=((17, 0), (31, 2)), grip=(37, 42), arm2=(37, 42), toss=((8.5, 21), 2), f=2, eye="wide", **st)]
-        st = dict(ang=98, front=26, back=18, lamp=False, oar_behind=True)
-        th = [F(hip=(27, 46), lean=24, feet=((18, 1), (36, 0)), grip=(35, 43), arm2=(35, 43), toss=((45, 27), 0), f=0, eye="wide", cape=3,
-                smear=[((27, 34), 25, 22, 150, 22, 0.16, L_M)], **st),
-              F(hip=(27.5, 46.5), lean=28, feet=((18, 2), (36, 0)), grip=(35, 43), arm2=(35, 43), toss=((45, 38), 0), f=1, cape=2, **st)]
-        rows += [("throw_windup", thw, 5, False), ("throw", th, 8, False)]
+        st = dict(ang=90, front=28, back=19, lamp=False, grip=(37, 42), arm2=(37, 42))
+        thw = [F(hip=(25, 45.6), lean=3, toss=((32, 38), 1), f=0, **st), F(hip=(24.5, 45), lean=-2, toss=((27, 33), 1), f=1, **st), F(hip=(24, 45), lean=-7, feet=((19, 0), (30, 0)), toss=((19.5, 29), 1), f=2, cape=0.6, **st),
+               F(hip=(23.5, 45), lean=-12, feet=((18, 0), (30, 0)), toss=((13, 27), 1), f=3, cape=0.4, **st), F(hip=(22.5, 46), lean=-22, nod=8, feet=((17, 0), (31, 2)), toss=((8.5, 21), 2), f=2, eye="wide", **st),
+               F(hip=(21.8, 46.4), lean=-26, nod=10, feet=((17, 0), (32, 3.6)), toss=((6, 22), 2), f=1, eye="wide", cape=-2, **st)]
+        st = dict(ang=98, front=26, back=18, lamp=False, oar_behind=True, grip=(35, 43), arm2=(35, 43))
+        th = [F(hip=(27, 46), lean=22, feet=((18, 1), (36, 0)), toss=((44, 24), 0), f=0, eye="wide", cape=3.4, smear=[((27, 34), 26, 23, 158, 26, 0.22, L_M)], **st), F(hip=(27.6, 46.4), lean=29, feet=((18, 2.4), (36.6, 0)), toss=((47, 32), 0), f=1, eye="wide", cape=3, smear=[((27, 34), 26, 23, 70, 4, 0.14, L_M)], **st),
+              F(hip=(27.5, 46.5), lean=28, feet=((18, 2), (36, 0)), toss=((45, 38), 0), f=2, cape=2, **st), F(hip=(26.4, 46), lean=16, feet=((20, 0), (34, 0)), toss=((38, 40), 0), f=3, cape=0.8, **st)]
+        rows += [("throw_windup", thw), ("throw", th)]
     return rows
 
 
@@ -1426,8 +1527,11 @@ def _note(p, x, y, c=None):
 
 
 def brinechoir(ph=0.0, walk=False, bob=0.0, ops=(0.1, 0.1, 0.1, 0.1), sway=0.0, eye="open", sing=False,
-               light=None, sag=0.0, puff=0.0, notes=(), rays=0.0, spread=0.0, dull=False, lean=0.0):
-    p = Q(48, 48)
+               light=None, sag=0.0, puff=0.0, notes=(), rays=0.0, spread=0.0, dull=False, lean=0.0, eyes=None, songs=None, tilt=None):
+    p = roomy(64, 56, 8, 8)
+    eyes = eyes or (eye,) * 4                          # (big, left, right, small in front)
+    songs = songs or (sing,) * 4
+    tl = tilt or (0, 0, 0, 0)
     cx, cy = 23.0 + lean, 35.5 + bob
     # legs
     for near in (False, True):
@@ -1446,53 +1550,83 @@ def brinechoir(ph=0.0, walk=False, bob=0.0, ops=(0.1, 0.1, 0.1, 0.1), sway=0.0, 
             p.under(p.line(pol((cx, cy - 12), a, 15), pol((cx, cy - 12), a, 15 + rays * 5)), L_M if k % 2 else L_C)
     # clams, back to front
     S = sway
-    _clam(p, (cx - 0.5, cy - 8 + sag * 6), 92 + S * 5 - sag * 10, 7.8, ops[0], eye, sing, dull)
-    _clam(p, (cx - 9.0, cy - 3 + sag * 2), 128 + S * 5 + sag * 34 + spread * 8, 5.4, ops[1], eye, sing, dull, "flesh")
-    _clam(p, (cx + 9.0, cy - 4.5 + sag * 2), 54 + S * 5 - sag * 34 - spread * 8, 5.6, ops[2], eye, sing, dull, "brass")
+    _clam(p, (cx - 0.5, cy - 8 + sag * 6), 92 + S * 5 - sag * 10 + tl[0], 7.8, ops[0], eyes[0], songs[0], dull)
+    _clam(p, (cx - 9.0, cy - 3 + sag * 2), 128 + S * 5 + sag * 34 + spread * 8 + tl[1], 5.4, ops[1], eyes[1], songs[1], dull, "flesh")
+    _clam(p, (cx + 9.0, cy - 4.5 + sag * 2), 54 + S * 5 - sag * 34 - spread * 8 + tl[2], 5.6, ops[2], eyes[2], songs[2], dull, "brass")
     # stump: a barnacled rock hugged by a brass ring
     st = p.ell(cx, cy, 11.0, 5.6 - sag)
     p.tone(st, WINE_R, p.ball_t(cx, cy, 11, 6) + 0.12)
-    U = R.grid(48, 48)
+    U = p.grid()
     p.put(st & (np.abs(U[1] - cy - 1.6) < 1.0), BRASS_R[4])
     p.put(st & (np.abs(U[1] - cy - 1.0) < 0.5), BRASS_R[5])
     barnacle(p, cx - 6, cy - 1.5, 1.8, sing)
     barnacle(p, cx - 1.5, cy + 0.2, 1.5, sing)
     # the smallest one sits in front
-    _clam(p, (cx + 7.0, cy + 1.0 + sag), 14 + S * 4 - sag * 20 + (10 if puff else 0), 4.8 + (1.0 if puff else 0), ops[3], eye, sing, dull)
+    _clam(p, (cx + 7.0, cy + 1.0 + sag), 14 + S * 4 - sag * 20 + (10 if puff else 0) + tl[3], 4.8 + (1.0 if puff else 0), ops[3], eyes[3], songs[3], dull)
     for x, y, c in notes:
         _note(p, x, y, L_C if c else L_W)
     if puff > 0:
         for k in range(6):
             r = (2.6 - k * 0.2) * (0.6 + puff * 0.5)
             x, y = cx + 14 + puff * k * 1.5, cy - 5 + K.sin(k * 2.3) * (2 + puff * 2.4)
-            if x + r < 46.5:
+            if x + r < 54.5:
                 p.put(p.ell(x, y, r, r * 0.85), (SHELL_R[6], FOAM, SHELL_R[5])[k % 3])
     return p.done(True, "brinechoir", light)
 
 
 def brinechoir_frames():
+    """How it moves: four of them, and no two in the same bar. Only for the song are they together, and it takes them a
+    while to get there; whoever breaks in upon it has all four of them cross at once."""
     c = 0.12
-    idle = [brinechoir(bob=b, sway=s, ops=o) for b, s, o in
-            ((0, 0, (c, c, c, c)), (0.5, 0.4, (c, 0.3, c, c)), (1, 0, (c, c, c, 0.3)), (0.5, -0.4, (c, c, 0.3, c)))]
-    walk = [brinechoir(i / 6, True, bob=(0, -0.7, 0, 0, -0.7, 0)[i], sway=0.8 * K.sin(i * 1.047)) for i in range(6)]
-    nt = [((7, 14, 0), (39, 12, 1)), ((5, 10, 1), (40, 8, 0), (31, 8, 1)), ((9, 7, 0), (42, 15, 1)), ((6, 17, 1), (36, 6, 0))]
-    chant = [brinechoir(bob=(0, -0.5, -1, -0.5)[i], sway=(1.6, 0.6, -1.6, -0.6)[i], eye="shut", notes=nt[i],
-                        ops=((0.75, 0.3, 0.7, 0.3), (0.5, 0.7, 0.4, 0.7), (0.75, 0.3, 0.7, 0.3), (0.5, 0.7, 0.4, 0.7))[i]) for i in range(4)]
-    sing = [brinechoir(bob=-1.0, eye="shut", sing=True, ops=(1, 1, 1, 1), spread=1, rays=0.4),
-            brinechoir(bob=-1.5, eye="shut", sing=True, ops=(1.1, 1.1, 1.1, 1.1), spread=1.4, rays=1.0, notes=((4, 9, 0), (42, 9, 0))),
-            brinechoir(bob=-0.5, eye="shut", sing=True, ops=(0.8, 0.8, 0.8, 0.8), spread=0.8, rays=0.0, notes=((3, 5, 1), (43, 5, 1)))]
-    puff = [brinechoir(bob=1, lean=-2, ops=(c, c, c, 0.0), eye="open", sag=0.2), brinechoir(bob=0, lean=1, ops=(0.3, 0.3, 0.3, 1.0), puff=0.5, eye="shut"),
-            brinechoir(bob=0, lean=0, ops=(0.3, 0.3, 0.3, 0.8), puff=1.0, eye="shut")]
-    recover = [brinechoir(bob=1.5, sag=0.55, ops=(0.3, 0.3, 0.3, 0.3), eye="shut", dull=True), brinechoir(bob=1, sag=0.3, ops=(c, c, c, c), eye="shut")]
-    hurt = [brinechoir(bob=1, lean=-2, sag=0.25, ops=(0.6, 0.5, 0.6, 0.5), eye="x", sway=2.5)]
-    death = [brinechoir(bob=0, lean=-2, ops=(0.9, 0.8, 0.9, 0.8), eye="x", sway=3),
-             brinechoir(bob=3, sag=0.6, ops=(0.5, 0.4, 0.5, 0.4), eye="x"),
-             ]
-    death += collapse(brinechoir(bob=4, sag=0.7, ops=(0.4, 0.3, 0.4, 0.3), eye="x"),
-                      ((23, 42, 0, 0, 0), (22, 28, 1, 28, 7), (12, 33, -5, -70, 0), (35, 32, 5, 64, 0), (32, 41, 3, 25, 0)),
-                      lights=((23, 14), (24, 9), (23, 5)))
-    return [("idle", idle, 4, True), ("walk", walk, 9, True), ("chant", chant, 6, True), ("sing", sing, 8, False),
-            ("puff", puff, 7, False), ("recover", recover, 3, False), ("hurt", hurt, 1, False), ("death", death, 8, False)]
+    breath = lambda i, n: 0.5 - 0.5 * K.cos(2 * math.pi * i / n)  # noqa: E731
+    one = lambda k, o, base=c: tuple(o if n == k else base for n in range(4))  # noqa: E731
+    idle = [brinechoir(bob=breath(i, 8), sway=0.5 * K.sin(2 * math.pi * i / 8), ops=((c,) * 4, one(1, 0.22), one(1, 0.32), one(1, 0.2), one(3, 0.25), one(3, 0.32), one(2, 0.3), one(2, 0.2))[i]) for i in range(8)]
+    # The little one has a tune of its own and can't keep it in. They let it get as far as four notes.
+    up = ("open", "open", "open", "shut")
+    look = [brinechoir(ops=one(3, 0.3)), brinechoir(bob=0.3, ops=one(3, 0.7), eyes=up, songs=(0, 0, 0, 1), tilt=(0, 0, 0, 12), notes=((40, 30, 1),)), brinechoir(bob=0.6, ops=one(3, 0.5), eyes=up, tilt=(0, 0, 0, 8), notes=((43, 24, 1),)),
+            brinechoir(bob=0.3, ops=one(3, 0.8), eyes=up, songs=(0, 0, 0, 1), tilt=(0, 0, 4, 14), notes=((45, 17, 1), (40, 31, 0))), brinechoir(ops=one(3, 0.5), eyes=up, tilt=(-4, 0, 6, 8), notes=((43, 9, 1), (43, 25, 0))),
+            brinechoir(bob=0.4, ops=one(3, 0.9), eyes=up, songs=(0, 0, 0, 1), tilt=(-8, 0, 4, 16), sway=0.3, notes=((45, 3, 1), (45, 18, 0))), brinechoir(bob=1.4, ops=(0.5, c, c, c), eyes=("shut", "open", "open", "open"), tilt=(-16, 0, -4, -6), sway=0.5, notes=((43, 11, 0),)),
+            brinechoir(bob=0.9, ops=(c, c, c, 0.0), eyes=("open", "open", "open", "shut"), tilt=(-10, 0, 0, -10), notes=((45, 4, 0),)), brinechoir(bob=0.4, ops=(c, c, c, 0.0), eyes=("open", "open", "open", "shut"), tilt=(-3, 0, 0, -6)), brinechoir(ops=(c,) * 4)]
+    walk = [brinechoir(i / 8, True, bob=-0.8 * abs(K.sin(2 * math.pi * i / 8)), sway=0.9 * K.sin(2 * math.pi * (i / 8 - 0.12)), ops=one(i // 2, 0.22)) for i in range(8)]
+    turn = [mirrored(brinechoir(0.1, True, lean=-1.5, sway=1.2), 31), mirrored(brinechoir(0.35, True, bob=-0.5, lean=-3, sway=2.0, spread=-1.4, ops=(0.2,) * 4, eye="shut"), 31), brinechoir(0.6, True, bob=-0.5, lean=-3, sway=2.4, spread=-1.4, ops=(0.2,) * 4), brinechoir(0.85, True, lean=0.6, sway=-1.4)]
+    notice = [brinechoir(bob=1.5, ops=(0.0,) * 4, eye="shut", sag=0.15), brinechoir(bob=-2.0, ops=(0.5, c, c, c), spread=0.8, tilt=(0, 10, -4, 10)), brinechoir(bob=-1.4, ops=(c, 0.5, 0.5, c), spread=0.6), brinechoir(bob=0.4, ops=one(3, 0.5), lean=0.6)]
+    # One begins, another finds the note, and one by one they come in, until the whole stump is alight.
+    chant = []
+    order = (3, 1, 2, 0)
+    for i in range(13):
+        k = min(4, 1 + i // 2)
+        beat = i % 2
+        ops, songs, eyes = [c] * 4, [0] * 4, ["open"] * 4
+        for n, who in enumerate(order[:k]):
+            ops[who] = (0.45 + 0.035 * i) + (0.18 if (n + i) % 2 else 0.0)
+            songs[who] = 1 if i > 5 + n else 0
+            eyes[who] = "shut"
+        nt = []
+        for n in range(min(5, 1 + i // 2)):
+            a = (-70 + n * 72 + i * 23) % 360
+            nt.append((int(round(23 + 23 * K.cos(math.radians(a)))), int(round(13 + 12 * K.sin(math.radians(a)))), n % 2))
+        late = i == 12
+        chant.append(brinechoir(bob=-0.5 * beat - (1.0 if late else 0.07 * i), sway=(1.4 if beat else -1.4) * (1 - i / 16), ops=tuple(ops) if not late else (1.0, 0.95, 0.95, 0.95), eyes=tuple(eyes), songs=tuple(songs) if not late else (1,) * 4,
+                                spread=i / 14, rays=0.0 if i < 10 else 0.2 * (i - 9), notes=tuple(q for q in nt if q[1] < 22 or abs(q[0] - 23) > 19)))
+    sing = [brinechoir(bob=-2.4, eye="shut", sing=True, ops=(1.25,) * 4, spread=1.9, rays=1.5, notes=((1, 6, 0), (45, 6, 0), (23, -2, 1))), brinechoir(bob=-1.8, eye="shut", sing=True, ops=(1.15,) * 4, spread=1.6, rays=2.0, sway=0.5, notes=((-2, 2, 0), (47, 2, 0))),
+            brinechoir(bob=-1.2, eye="shut", sing=True, ops=(1.1, 1.05, 1.05, 1.0), spread=1.3, rays=1.2, sway=-0.5, notes=((-3, -2, 1), (48, -2, 1))), brinechoir(bob=-0.8, eye="shut", sing=True, ops=(0.9, 0.85, 0.85, 0.8), spread=1.0, rays=0.6), brinechoir(bob=0, eye="shut", ops=(0.6, 0.5, 0.6, 0.5), spread=0.6),
+            brinechoir(bob=0.8, eye="shut", ops=(0.3,) * 4, spread=0.2, sag=0.15)]
+    puff_windup = [brinechoir(bob=0.5, lean=-0.6, ops=(c, c, c, 0.2), tilt=(0, 0, 0, -6)), brinechoir(bob=1, lean=-1.6, ops=(c, c, c, 0.0), sag=0.15, tilt=(4, 4, 8, -12)), brinechoir(bob=1.4, lean=-2.6, ops=(0.3, c, c, 0.0), sag=0.22, tilt=(8, 8, 14, -16), eyes=("open", "open", "open", "shut")),
+                   brinechoir(bob=1.8, lean=-3.4, ops=(0.4, 0.3, 0.3, 0.0), sag=0.28, tilt=(12, 12, 20, -18), eyes=("open", "open", "open", "shut")), brinechoir(bob=2.0, lean=-4.2, ops=(0.5, 0.4, 0.4, 0.0), sag=0.3, tilt=(16, 14, 24, -20), eye="shut")]
+    puff = [brinechoir(bob=-0.5, lean=3.0, ops=(0.4, 0.4, 0.4, 1.25), puff=0.45, eye="shut", tilt=(-10, -6, -14, 6)), brinechoir(bob=0, lean=2.2, ops=(0.35, 0.3, 0.3, 1.1), puff=0.85, eye="shut", tilt=(-8, -4, -10, 4)), brinechoir(bob=0, lean=1.0, ops=(0.3, 0.3, 0.3, 0.9), puff=1.25, eye="shut", tilt=(-4, 0, -4, 0)),
+            brinechoir(bob=0.5, lean=0, ops=(c, c, c, 0.5), eyes=("open", "open", "open", "shut")), brinechoir(bob=0.8, lean=-0.4, ops=(c, c, c, 0.25), sag=0.1)]
+    gasp = lambda b, sg, o, e="shut", **k: brinechoir(bob=b, sag=sg, ops=o, eye=e, dull=sg > 0.35, **k)  # noqa: E731
+    recover = [gasp(1.8, 0.6, (0.4, 0.3, 0.4, 0.3)), gasp(1.2, 0.5, (0.3, 0.4, 0.3, 0.4)), gasp(1.6, 0.55, (0.4, 0.3, 0.4, 0.3)), gasp(1.1, 0.45, (0.3, 0.35, 0.3, 0.35)), gasp(1.0, 0.3, (c,) * 4), gasp(0.5, 0.1, (c,) * 4, "open")]
+    hurt = [brinechoir(bob=1, lean=-3.6, sag=0.3, ops=(0.8, 0.7, 0.8, 0.7), eye="x", sway=4.0, tilt=(6, 20, -6, 14)), brinechoir(bob=0.6, lean=-2, sag=0.2, ops=(0.5, 0.4, 0.5, 0.4), eye="x", sway=2.2), brinechoir(bob=0.4, lean=0.4, ops=(0.0,) * 4, eye="shut", sway=-1.2)]
+    hurt_back = [brinechoir(bob=1, lean=3.6, sag=0.3, ops=(0.8, 0.7, 0.8, 0.7), eye="x", sway=-4.0, tilt=(-6, 4, -20, -10)), brinechoir(bob=0.6, lean=2, sag=0.2, ops=(0.5, 0.4, 0.5, 0.4), eye="x", sway=-2.2), brinechoir(bob=0.4, lean=-0.4, ops=(0.0,) * 4, eye="shut", sway=1.2)]
+    # They stop one after the other, as at the end of a piece. The big one holds its note longest.
+    death = [brinechoir(bob=0, lean=-2.6, ops=(0.9, 0.8, 0.9, 0.8), eye="x", sway=3.4), brinechoir(bob=0.6, ops=(0.9, 0.7, 0.8, 0.0), eyes=("shut", "shut", "shut", "shut"), songs=(1, 1, 1, 0), sway=0.6, sag=0.15, notes=((8, 12, 1), (40, 9, 0))),
+             brinechoir(bob=1.2, ops=(0.9, 0.0, 0.6, 0.0), eye="shut", songs=(1, 0, 1, 0), sag=0.3, notes=((40, 4, 1),)), brinechoir(bob=1.8, ops=(0.8, 0.0, 0.0, 0.0), eye="shut", songs=(1, 0, 0, 0), sag=0.45, notes=((32, 8, 0),)),
+             brinechoir(bob=3, sag=0.6, ops=(0.0,) * 4, eye="shut", dull=True, light=(23, 14))]
+    death += collapse(brinechoir(bob=4, sag=0.7, ops=(0.0,) * 4, eye="shut", dull=True), ((23, 42, 0, 0, 0), (22, 28, 1, 28, 7), (12, 33, -5, -70, 0), (35, 32, 5, 64, 0), (32, 41, 3, 25, 0)),
+                      lights=((24, 8), (23, 1), (24, -6), (23, -12)), times=(0.4, 0.78, 1.0, 1.0))
+    return [("idle", idle), ("idle_look", look), ("walk", walk), ("turn", turn), ("notice", notice), ("chant", chant), ("sing", sing), ("puff_windup", puff_windup), ("puff", puff), ("recover", recover), ("hurt", hurt), ("hurt_back", hurt_back),
+            ("death", death)]
 
 
 # ---------------------------------------------------------------------------

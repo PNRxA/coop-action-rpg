@@ -225,6 +225,11 @@ fall back to the table above. Names must match the table.
   | `reelhook` | 56x48 | `idle` 6, `idle_look` 9 (tries the point of its hook), `walk` 8, `turn` 4, `notice` 4, `windup` 7 (round its head), `reel` 6 (thrown, then hand over hand), `snap_windup` 5, `bite` 4, `recover` 7, `hurt` 3, `hurt_back` 3, `death` 9 (the line runs out) |
   | `cairnwarden` | 64x56 | `idle` 6, `idle_look` 9 (sets its top stone right), `walk` 8, `brace` 5 (by how far it has turned), `turn` 4, `notice` 4, `windup` 7, `shove` 5, `recover` 7, `recover_hit` 2 (struck while it is open), `flinch` 3, `death` 10 (a cairn again) |
   | `hushpiper` | 56x48 | `idle` 6, `idle_look` 9 (one quiet note), `walk` 8, `turn` 4, `notice` 4, `play_windup` 8 (the notes gather), `play` 4 (and go out), `hush_windup` 5 (the pipe overhead), `hush` 5, `recover` 7, `hurt` 3, `hurt_back` 3, `death` 9 (a last breath through the pipe) |
+  | `ballastback` | 56x48 | `idle` 6, `idle_look` 9 (a foot out, sniffing), `walk` 8, `turn` 4, `notice` 4, `tuck` 8, `roll` 6 (2 to be off in, then it spins), `dizzy` 9 (3 to land on its back in, then it paddles), `dizzy_hit` 2, `shake` 5 (back on its feet), `flinch` 3, `death` 9 |
+  | `knelljelly` | 56x56 | `drift` 8, `drift_look` 8, `stroke` 8 (one per stroke it swims, by its clock), `turn` 4, `notice` 4, `charge` 8 (fills from the tentacles up), `toll` 5, `recover` 9, `recover_hit` 2, `flinch` 3, `death` 9 |
+  | `oarsman` | 76x68 | `idle` 6, `idle_look` 9 (water runs out of him), `walk` 8, `turn` 4, `notice` 4, `sweep_windup` 6, `sweep` 5, `over_windup` 7, `overhead` 5, `settle` 3, `recover` 9 (leans on the oar), `recover_hit` 2, `flinch` 3, `death` 9 (the coat empties) |
+  | `ferrymaster` | 76x68 | `idle` 6, `idle_look` 9 (lifts his lamp to look at it), `walk` 8, `turn` 4, `notice` 4, `sweep_windup` 6, `sweep` 5, `over_windup` 7, `overhead` 5, `settle` 3, `recover` 9, `recover_hit` 2, `flinch` 3, `death` 9, `throw_windup` 6, `throw` 4 |
+  | `brinechoir` | 64x56 | `idle` 8, `idle_look` 10 (the small one has a tune of its own), `walk` 8, `turn` 4, `notice` 4, `chant` 13 (one after the other comes in), `sing` 6, `puff_windup` 5, `puff` 5, `recover` 6, `hurt` 3, `hurt_back` 3, `death` 9 (they stop one after the other) |
 
 - `enemies/driplurk_glow.png` (added through `tools/artgen/redraw/driplurk.py`, `driplurk_glow` under
   the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png`.
@@ -255,16 +260,12 @@ fall back to the table above. Names must match the table.
   Galewell look: storm-blue, sandstone and rose bodies with bone and lamp-light accents in front of
   quiet teal air; dark middle tones, because lanterns bleach pale ones.
 - Act 5 (`tools/artgen/redraw/tide_foes.py` with the shared kit `artkit.py`; cells may be non-square;
-  the last frame of every windup row is meant to be held; deaths end in a settled heap): `wicklure` (64x48, post at x = 18;
-  its `disguise` copies `props/harbour_lamp.png` pixel for pixel in `LAMP_ROWS`:
-  rows below), `ballastback` (40x40: `idle`, `walk`,
-  `tuck`, `roll`, `dizzy`, `hurt`, `death`), `knelljelly` (40x40, centred: `drift`, `charge`, `toll`,
-  `recover`, `hurt`, `death`; fx `knelljelly_ring`), `inkcuttle` (48x48, centred: `swim`, `aim`,
-  `spit`, `jet`, `hurt`, `death`; fx `inkcuttle_bolt`, `inkcuttle_cloud`), `oarsman` and
-  `ferrymaster` (64x64, standing at x = 26: `idle`, `walk`, `sweep_windup`, `sweep`, `over_windup`,
-  `overhead`, `recover`, `hurt`, `death`; the Ferrymaster also `throw_windup`, `throw`; fx
-  `oarsman_wave`, `ferrymaster_lamp`), `brinechoir` (48x48: `idle`, `walk`, `chant`, `sing`, `puff`,
-  `recover`, `hurt`, `death`; fx `brinechoir_note`, `brinechoir_puff`), `falselight` (192x160 boss,
+  the last frame of every windup row is meant to be held; deaths end in a settled heap): `wicklure`
+  (its `disguise` copies `props/harbour_lamp.png` pixel for pixel in `LAMP_ROWS`), `ballastback`,
+  `knelljelly` (centred; fx `knelljelly_ring`), `inkcuttle` (centred; fx `inkcuttle_bolt`,
+  `inkcuttle_cloud`), `oarsman` and `ferrymaster` (the same strokes; fx `oarsman_wave`,
+  `ferrymaster_lamp`), `brinechoir` (fx `brinechoir_note`, `brinechoir_puff`): cells and rows in
+  the table "Life between the blows" above; `falselight` (192x160 boss,
   feet (96, 159), packed in 8 columns: per phase `idle`, `walk`, `pincer_windup` / `pincer`,
   `beam_windup` / `beam`, `hunch` / `lob`, `bellow` / `surge`, `hurt`, phase 3 also
   `scuttle_windup` / `scuttle`, `gather` / `cast`; plus `rest`, `roar`, 8-frame `death`; fx

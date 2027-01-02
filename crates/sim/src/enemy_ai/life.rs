@@ -24,13 +24,14 @@ use crate::math::V2;
 use crate::sheet::{SheetAnim, SheetDef};
 
 /// Rows of standing, walking or hovering about, and what each may look like now and then.
-const RESTS: [(&str, &str); 11] = [
+const RESTS: [(&str, &str); 12] = [
     ("idle", "idle_look"),
     ("walk", "walk_look"),
     ("hover", "hover_look"),
     ("fly", "fly_look"),
     ("glide", "glide_look"),
     ("drift", "drift_look"),
+    ("stroke", "stroke_look"),
     ("swim", "swim_look"),
     ("cling", "cling_look"),
     ("crawl", "crawl_look"),
@@ -39,7 +40,8 @@ const RESTS: [(&str, &str); 11] = [
 ];
 
 /// Rows in which it lies open to blows and no blow changes its state, and what it shows once for each.
-const OPEN: [(&str, &str); 3] = [
+const OPEN: [(&str, &str); 4] = [
+    ("dizzy", "dizzy_hit"),
     ("exposed", "exposed_hit"),
     ("stun", "stun_hit"),
     ("recover", "recover_hit"),

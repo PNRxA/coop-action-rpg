@@ -128,12 +128,12 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | hushpiper | 75 frames | **done** | galewell |
 | hushmote | 58 frames | **done** | galewell |
 | wicklure | 57 frames | **done** | slackwater |
-| ballastback | 27 frames | **done** | slackwater |
-| knelljelly, knelljelly_ring | 22 frames + 5 fx | **done** | slackwater |
+| ballastback | 73 frames | **done** | slackwater |
+| knelljelly, knelljelly_ring | 68 frames + 5 fx | **done** | slackwater |
 | inkcuttle, inkcuttle_bolt, inkcuttle_cloud | 69 frames + 6 fx | **done** | slackwater |
-| oarsman, oarsman_wave | 31 frames + 4 fx | **done** | slackwater |
-| brinechoir, brinechoir_note, brinechoir_puff | 28 frames + 8 fx | **done** | slackwater |
-| ferrymaster, ferrymaster_lamp | 36 frames + 4 fx | **done** | slackwater |
+| oarsman, oarsman_wave | 80 frames + 4 fx | **done** | slackwater |
+| brinechoir, brinechoir_note, brinechoir_puff | 84 frames + 8 fx | **done** | slackwater |
+| ferrymaster, ferrymaster_lamp | 90 frames + 4 fx | **done** | slackwater |
 | thudkin, thudkin_wave | 27 frames + 4 fx | **done** | plumbless |
 | glintwing, glintwing_bolt | 21 frames + 4 fx | **done** | plumbless |
 | lacuna, lacuna_ring | 35 frames + 4 fx | **done** | plumbless |

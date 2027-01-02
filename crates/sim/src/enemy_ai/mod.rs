@@ -2015,6 +2015,7 @@ impl EnemyBrain {
             Archetype::Pulser => match self.mode {
                 Mode::Attack => "toll",
                 Mode::Recover => "recover",
+                Mode::Chase => "stroke",
                 _ => "drift",
             },
             Archetype::Jetter => match (self.mode, self.n) {
