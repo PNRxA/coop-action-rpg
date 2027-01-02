@@ -165,24 +165,24 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | stairwright, stairwright_step | 45 frames + 7 fx | **done** | its own session |
 | upstairs, upstairs_plaster | 45 frames + 5 fx | **done** | its own session |
 | deadweight, deadweight_wave | 39 frames + 4 fx | **done** | its own session |
-| cutpurse | 20 frames | **done** | its own session |
-| mosswink | 24 frames | **done** | its own session |
-| crumbcaller | 20 frames | **done** | its own session |
-| glasshare | 20 frames | **done** | its own session |
-| stillshard | 24 frames | **done** | its own session |
-| tuningtoad | 20 frames | **done** | its own session |
-| cinderstoat | 20 frames | **done** | its own session |
-| coldcoal | 24 frames | **done** | its own session |
-| ratchethen | 20 frames | **done** | its own session |
-| windhopper | 20 frames | **done** | its own session |
-| prayerleaf | 24 frames | **done** | its own session |
-| loftling | 20 frames | **done** | its own session |
-| brassshrimp | 20 frames | **done** | its own session |
-| mockpearl | 24 frames | **done** | its own session |
-| shoalmother | 20 frames | **done** | its own session |
-| strayounce | 20 frames | **done** | its own session |
-| keyhole | 24 frames | **done** | its own session |
-| threadbare | 20 frames | **done** | its own session |
+| cutpurse | 71 frames | **done** | its own session |
+| mosswink | 66 frames | **done** | its own session |
+| crumbcaller | 60 frames | **done** | its own session |
+| glasshare | 72 frames | **done** | its own session |
+| stillshard | 66 frames | **done** | its own session |
+| tuningtoad | 59 frames | **done** | its own session |
+| cinderstoat | 72 frames | **done** | its own session |
+| coldcoal | 66 frames | **done** | its own session |
+| ratchethen | 60 frames | **done** | its own session |
+| windhopper | 72 frames | **done** | its own session |
+| prayerleaf | 66 frames | **done** | its own session |
+| loftling | 60 frames | **done** | its own session |
+| brassshrimp | 72 frames | **done** | its own session |
+| mockpearl | 66 frames | **done** | its own session |
+| shoalmother | 59 frames | **done** | its own session |
+| strayounce | 72 frames | **done** | its own session |
+| keyhole | 66 frames | **done** | its own session |
+| threadbare | 59 frames | **done** | its own session |
 | fathom_knot, fathom_stone, fathom_wreck, fathom_wave | 20 frames + 28 fx | **done** | its own session |
 | fathom_snag | 20 frames | **done** | its own session |
 | fathom_line | 20 frames | **done** | its own session |

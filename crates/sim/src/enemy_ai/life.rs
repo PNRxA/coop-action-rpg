@@ -24,8 +24,10 @@ use crate::math::V2;
 use crate::sheet::{SheetAnim, SheetDef};
 
 /// Rows of standing, walking or hovering about, and what each may look like now and then.
-const RESTS: [(&str, &str); 12] = [
+const RESTS: [(&str, &str); 14] = [
     ("idle", "idle_look"),
+    ("run", "run_look"),
+    ("hidden", "hidden_look"),
     ("walk", "walk_look"),
     ("hover", "hover_look"),
     ("fly", "fly_look"),
@@ -40,7 +42,8 @@ const RESTS: [(&str, &str); 12] = [
 ];
 
 /// Rows in which it lies open to blows and no blow changes its state, and what it shows once for each.
-const OPEN: [(&str, &str); 4] = [
+const OPEN: [(&str, &str); 5] = [
+    ("spent", "spent_hit"),
     ("dizzy", "dizzy_hit"),
     ("exposed", "exposed_hit"),
     ("stun", "stun_hit"),
@@ -219,6 +222,7 @@ impl Life {
         let met = was.alive && !was.hurt;
         let happened = [
             ("flinch", now.struck && !was.struck),
+            ("shut", met && self.row == "hidden" && was.mode != now.mode),
             (
                 "settle",
                 met && matches!(was.mode, Mode::Attack | Mode::Fall) && now.mode != was.mode,

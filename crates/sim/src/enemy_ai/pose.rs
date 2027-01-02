@@ -162,8 +162,6 @@ pub fn clip(b: &EnemyBrain) -> Clip {
             (Archetype::Brute | Archetype::Roller, _) => Clip::Into(2),
             (Archetype::Jetter, AttackId::Jet) => Clip::Into(1),
             (Archetype::Champion, _) => super::champion::clip(b),
-            // (Its call goes on from the pose its wind-up ended in.)
-            (Archetype::Rare, _) => Clip::Hold(2),
             (Archetype::Boss, n)
                 if !matches!(
                     b.def.ai.boss.style.as_str(),

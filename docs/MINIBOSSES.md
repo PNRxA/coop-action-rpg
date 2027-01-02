@@ -220,4 +220,4 @@ wins at 2 after a fall or two and loses again and again at 1. So the first sleep
 
 One sheet each (`tools/artgen/redraw/mini_<biome>.py`, `rare_<biome>.py`), facing right, feet on the anchor row; names, cells, rows and effect sheets are in `tools/artgen/layout.json`.
 Rows of a mini-boss: `rest` (as it is found), `idle`, `walk` (not those that hang, fly or are rooted), `a_windup a b_windup b c_windup c` (a wind-up row's last frame is held; the blow lands in the first two frames of the attack row), `tired` (open), some a row of their own (`bare`, `lean`), `hurt`, `death`.
-Rows of a rare foe: `hidden` (those that hide), `idle`, `move`, `act` (startled / opening / calling), `hurt`, `death`.
+Rows of a rare foe (44x40; the last frame of `act` is held until it happens): those that flee `idle`, `walk`, `run`, `turn`, `startle`, `hop`, `spent` (out of breath), `gone` (got away); those that hide `hidden`, `peek`, `idle` (open), `act` and `bite`, `spent`, `shut`; those that call `idle`, `walk`, `turn`, `notice`, `act`, `call`, `settle`; all of them `flinch`, `death` and a look round (`idle_look`, `hidden_look`).

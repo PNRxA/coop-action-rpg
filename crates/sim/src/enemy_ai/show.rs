@@ -46,7 +46,11 @@ pub fn attacks(def: &EnemyDef) -> Vec<AttackId> {
             .flat_map(|m| &m.moves)
             .map(|m| super::champion::attack_id(m.pattern))
             .collect(),
-        Archetype::Rare => vec![A::Call],
+        Archetype::Rare => match way(def) {
+            Some(RareWay::Flee) => Vec::new(),
+            Some(RareWay::Hide) => vec![A::Bite],
+            _ => vec![A::Call],
+        },
         // (Its hands and its head have blows of their own: `crate::giant`.)
         Archetype::Part => vec![],
         Archetype::Boss => {
@@ -189,7 +193,7 @@ impl Show {
         if walks(def) {
             v.push(Act::Walk);
         }
-        v.extend(shown(def, phase).into_iter().map(Act::Blow));
+        v.extend(attacks_in(def, phase).into_iter().map(Act::Blow));
         v.push(Act::Fall);
         v
     }
@@ -296,7 +300,8 @@ impl Show {
         b.n = AttackId::None;
         match self.act {
             Act::Rest if b.def.archetype != Archetype::Rare => b.phase = 0,
-            Act::Stand if b.def.archetype == Archetype::Rare => b.mode = Mode::Recover,
+            // (One that hides stands there when it peeks.)
+            Act::Stand if way(b.def) == Some(RareWay::Hide) => b.mode = Mode::Chase,
             Act::Stand if b.def.archetype == Archetype::Champion => b.mode = Mode::Chase,
             Act::Blow(n) => {
                 if let Some((k, _)) = own_move(b.def, n) {
@@ -407,15 +412,6 @@ impl Show {
 
 fn way(def: &EnemyDef) -> Option<RareWay> {
     def.ai.rare.as_ref().map(|r| r.way)
-}
-
-/// What the page shows of a rare foe's: only what it does itself.
-fn shown(def: &EnemyDef, phase: u8) -> Vec<AttackId> {
-    match way(def) {
-        Some(RareWay::Flee) => Vec::new(),
-        Some(RareWay::Hide) => vec![AttackId::Bite],
-        _ => attacks_in(def, phase),
-    }
 }
 
 /// Whether it has a way of getting about that looks like more than standing.

@@ -40,3 +40,20 @@ def under(s, mask, col):
     free = ~s.alpha
     s.put(R.dilate(mask) & ~mask & free, K.INK)
     s.put(mask & free, col)
+
+
+def roomy(painter, w, h, ox, oy):
+    """A canvas of a painter that knows `at`, whose poses are written from (ox, oy) on."""
+    p = painter(w, h)
+    p.at = (ox, oy)
+    return p
+
+
+def apart(fall_apart, src, seeds, floor, extra=None, **k):
+    """A kit's `fall_apart` for a drawing in a roomier cell: seeds, floor and what `extra` draws stay in the pose's pixels."""
+    ox, oy = src.at
+
+    def more(p, i):
+        p.at = (ox, oy)
+        extra(p, i)
+    return fall_apart(src, tuple((a + ox, b + oy, *c) for a, b, *c in seeds), floor=floor + oy, **({"extra": more} if extra else {}), **k)

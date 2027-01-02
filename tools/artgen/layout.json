@@ -11488,50 +11488,104 @@
    "kind": "rare foe (flee)",
    "sheet": "res://assets/enemies/cutpurse.png",
    "cell": [
-    32,
-    32
+    44,
+    40
    ],
-   "columns": 6,
+   "columns": 8,
    "anchor": [
-    16,
-    31
+    22,
+    39
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "move": {
-     "row": 1,
-     "frames": 6,
-     "fps": 12,
-     "loop": true
-    },
-    "act": {
-     "row": 2,
-     "frames": 3,
+     "col": 0,
+     "frames": 8,
      "fps": 6,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 1,
+     "col": 0,
+     "frames": 9,
+     "fps": 6.5,
      "loop": false
     },
-    "hurt": {
+    "walk": {
+     "row": 2,
+     "col": 1,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "run": {
      "row": 3,
+     "col": 1,
+     "frames": 8,
+     "fps": 16,
+     "loop": true
+    },
+    "turn": {
+     "row": 4,
+     "col": 1,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "startle": {
+     "row": 4,
+     "col": 5,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "hop": {
+     "row": 5,
+     "col": 1,
+     "frames": 4,
+     "fps": 9,
+     "loop": false
+    },
+    "spent": {
+     "row": 5,
+     "col": 5,
+     "frames": 8,
+     "fps": 6.7,
+     "loop": false
+    },
+    "spent_hit": {
+     "row": 6,
+     "col": 5,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "gone": {
+     "row": 6,
+     "col": 7,
+     "frames": 5,
+     "fps": 10,
+     "loop": false
+    },
+    "flinch": {
+     "row": 7,
+     "col": 4,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 4,
-     "frames": 5,
-     "fps": 8,
+     "row": 7,
+     "col": 7,
+     "frames": 8,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    8,
-    17,
+    14,
+    25,
     16,
     14
    ],
@@ -11544,56 +11598,98 @@
    "kind": "rare foe (hide)",
    "sheet": "res://assets/enemies/mosswink.png",
    "cell": [
-    32,
-    32
+    44,
+    40
    ],
    "columns": 6,
    "anchor": [
-    16,
-    31
+    22,
+    39
    ],
    "facing": "right",
    "animations": {
     "hidden": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 4.5,
      "loop": true
+    },
+    "hidden_look": {
+     "row": 1,
+     "col": 2,
+     "frames": 9,
+     "fps": 6,
+     "loop": false
+    },
+    "peek": {
+     "row": 2,
+     "col": 5,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
     },
     "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "move": {
-     "row": 2,
-     "frames": 6,
-     "fps": 12,
+     "row": 3,
+     "col": 3,
+     "frames": 8,
+     "fps": 6,
      "loop": true
     },
     "act": {
-     "row": 3,
-     "frames": 3,
-     "fps": 6,
+     "row": 4,
+     "col": 5,
+     "frames": 6,
+     "fps": 12,
+     "loop": false,
+     "last": 0.09
+    },
+    "bite": {
+     "row": 5,
+     "col": 5,
+     "frames": 4,
+     "fps": 20,
      "loop": false
     },
-    "hurt": {
-     "row": 4,
+    "spent": {
+     "row": 6,
+     "col": 3,
+     "frames": 10,
+     "fps": 6.7,
+     "loop": false
+    },
+    "spent_hit": {
+     "row": 8,
+     "col": 1,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "shut": {
+     "row": 8,
+     "col": 3,
+     "frames": 3,
+     "fps": 14,
+     "loop": false
+    },
+    "flinch": {
+     "row": 9,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 5,
-     "frames": 5,
+     "row": 9,
+     "col": 3,
+     "frames": 9,
      "fps": 8,
      "loop": false
     }
    },
    "hitbox": [
-    8,
-    17,
+    14,
+    25,
     16,
     14
    ],
@@ -11606,50 +11702,91 @@
    "kind": "rare foe (call)",
    "sheet": "res://assets/enemies/crumbcaller.png",
    "cell": [
-    32,
-    32
+    44,
+    40
    ],
    "columns": 6,
    "anchor": [
-    16,
-    31
+    22,
+    39
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "move": {
-     "row": 1,
-     "frames": 6,
-     "fps": 12,
-     "loop": true
-    },
-    "act": {
-     "row": 2,
-     "frames": 3,
+     "col": 0,
+     "frames": 8,
      "fps": 6,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 1,
+     "col": 2,
+     "frames": 10,
+     "fps": 6.5,
      "loop": false
     },
-    "hurt": {
+    "walk": {
      "row": 3,
-     "frames": 2,
-     "fps": 6,
+     "col": 0,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "turn": {
+     "row": 4,
+     "col": 2,
+     "frames": 4,
+     "fps": 15,
+     "loop": false
+    },
+    "notice": {
+     "row": 5,
+     "col": 0,
+     "frames": 4,
+     "fps": 11,
+     "loop": false
+    },
+    "act": {
+     "row": 5,
+     "col": 4,
+     "frames": 6,
+     "fps": 11,
+     "loop": false,
+     "last": 0.1
+    },
+    "call": {
+     "row": 6,
+     "col": 4,
+     "frames": 5,
+     "fps": 16,
+     "loop": false
+    },
+    "settle": {
+     "row": 7,
+     "col": 3,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 8,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 4,
-     "frames": 5,
-     "fps": 8,
+     "row": 8,
+     "col": 3,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    8,
-    11,
+    14,
+    19,
     16,
     20
    ],
@@ -11662,50 +11799,104 @@
    "kind": "rare foe (flee)",
    "sheet": "res://assets/enemies/glasshare.png",
    "cell": [
-    32,
-    32
+    44,
+    40
    ],
-   "columns": 6,
+   "columns": 8,
    "anchor": [
-    16,
-    31
+    22,
+    39
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "move": {
-     "row": 1,
-     "frames": 6,
-     "fps": 12,
-     "loop": true
-    },
-    "act": {
-     "row": 2,
-     "frames": 3,
+     "col": 0,
+     "frames": 8,
      "fps": 6,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 1,
+     "col": 0,
+     "frames": 9,
+     "fps": 6.5,
      "loop": false
     },
-    "hurt": {
+    "walk": {
+     "row": 2,
+     "col": 1,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "run": {
      "row": 3,
+     "col": 1,
+     "frames": 8,
+     "fps": 16,
+     "loop": true
+    },
+    "turn": {
+     "row": 4,
+     "col": 1,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "startle": {
+     "row": 4,
+     "col": 5,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "hop": {
+     "row": 5,
+     "col": 1,
+     "frames": 4,
+     "fps": 9,
+     "loop": false
+    },
+    "spent": {
+     "row": 5,
+     "col": 5,
+     "frames": 8,
+     "fps": 6.7,
+     "loop": false
+    },
+    "spent_hit": {
+     "row": 6,
+     "col": 5,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "gone": {
+     "row": 6,
+     "col": 7,
+     "frames": 5,
+     "fps": 10,
+     "loop": false
+    },
+    "flinch": {
+     "row": 7,
+     "col": 4,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 4,
-     "frames": 5,
-     "fps": 8,
+     "row": 7,
+     "col": 7,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    7,
-    15,
+    13,
+    23,
     18,
     16
    ],
@@ -11718,56 +11909,98 @@
    "kind": "rare foe (hide)",
    "sheet": "res://assets/enemies/stillshard.png",
    "cell": [
-    32,
-    32
+    44,
+    40
    ],
    "columns": 6,
    "anchor": [
-    16,
-    31
+    22,
+    39
    ],
    "facing": "right",
    "animations": {
     "hidden": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 4.5,
      "loop": true
+    },
+    "hidden_look": {
+     "row": 1,
+     "col": 2,
+     "frames": 9,
+     "fps": 6,
+     "loop": false
+    },
+    "peek": {
+     "row": 2,
+     "col": 5,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
     },
     "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "move": {
-     "row": 2,
-     "frames": 6,
-     "fps": 12,
+     "row": 3,
+     "col": 3,
+     "frames": 8,
+     "fps": 6,
      "loop": true
     },
     "act": {
-     "row": 3,
-     "frames": 3,
-     "fps": 6,
+     "row": 4,
+     "col": 5,
+     "frames": 6,
+     "fps": 12,
+     "loop": false,
+     "last": 0.09
+    },
+    "bite": {
+     "row": 5,
+     "col": 5,
+     "frames": 4,
+     "fps": 20,
      "loop": false
     },
-    "hurt": {
-     "row": 4,
+    "spent": {
+     "row": 6,
+     "col": 3,
+     "frames": 10,
+     "fps": 6.7,
+     "loop": false
+    },
+    "spent_hit": {
+     "row": 8,
+     "col": 1,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "shut": {
+     "row": 8,
+     "col": 3,
+     "frames": 3,
+     "fps": 14,
+     "loop": false
+    },
+    "flinch": {
+     "row": 9,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 5,
-     "frames": 5,
+     "row": 9,
+     "col": 3,
+     "frames": 9,
      "fps": 8,
      "loop": false
     }
    },
    "hitbox": [
-    8,
-    13,
+    14,
+    21,
     16,
     18
    ],
@@ -11780,50 +12013,91 @@
    "kind": "rare foe (call)",
    "sheet": "res://assets/enemies/tuningtoad.png",
    "cell": [
-    32,
-    32
+    44,
+    40
    ],
    "columns": 6,
    "anchor": [
-    16,
-    31
+    22,
+    39
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "move": {
-     "row": 1,
-     "frames": 6,
-     "fps": 12,
-     "loop": true
-    },
-    "act": {
-     "row": 2,
-     "frames": 3,
+     "col": 0,
+     "frames": 8,
      "fps": 6,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 1,
+     "col": 2,
+     "frames": 9,
+     "fps": 6.5,
      "loop": false
     },
-    "hurt": {
-     "row": 3,
-     "frames": 2,
-     "fps": 6,
+    "walk": {
+     "row": 2,
+     "col": 5,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "turn": {
+     "row": 4,
+     "col": 1,
+     "frames": 4,
+     "fps": 15,
+     "loop": false
+    },
+    "notice": {
+     "row": 4,
+     "col": 5,
+     "frames": 4,
+     "fps": 11,
+     "loop": false
+    },
+    "act": {
+     "row": 5,
+     "col": 3,
+     "frames": 6,
+     "fps": 11,
+     "loop": false,
+     "last": 0.1
+    },
+    "call": {
+     "row": 6,
+     "col": 3,
+     "frames": 5,
+     "fps": 16,
+     "loop": false
+    },
+    "settle": {
+     "row": 7,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 7,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 4,
-     "frames": 5,
-     "fps": 8,
+     "row": 8,
+     "col": 2,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    6,
-    15,
+    12,
+    23,
     20,
     16
    ],
@@ -11836,50 +12110,104 @@
    "kind": "rare foe (flee)",
    "sheet": "res://assets/enemies/cinderstoat.png",
    "cell": [
-    32,
-    32
+    44,
+    40
    ],
-   "columns": 6,
+   "columns": 8,
    "anchor": [
-    16,
-    31
+    22,
+    39
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "move": {
-     "row": 1,
-     "frames": 6,
-     "fps": 12,
-     "loop": true
-    },
-    "act": {
-     "row": 2,
-     "frames": 3,
+     "col": 0,
+     "frames": 8,
      "fps": 6,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 1,
+     "col": 0,
+     "frames": 9,
+     "fps": 6.5,
      "loop": false
     },
-    "hurt": {
+    "walk": {
+     "row": 2,
+     "col": 1,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "run": {
      "row": 3,
+     "col": 1,
+     "frames": 8,
+     "fps": 16,
+     "loop": true
+    },
+    "turn": {
+     "row": 4,
+     "col": 1,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "startle": {
+     "row": 4,
+     "col": 5,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "hop": {
+     "row": 5,
+     "col": 1,
+     "frames": 4,
+     "fps": 9,
+     "loop": false
+    },
+    "spent": {
+     "row": 5,
+     "col": 5,
+     "frames": 8,
+     "fps": 6.7,
+     "loop": false
+    },
+    "spent_hit": {
+     "row": 6,
+     "col": 5,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "gone": {
+     "row": 6,
+     "col": 7,
+     "frames": 5,
+     "fps": 10,
+     "loop": false
+    },
+    "flinch": {
+     "row": 7,
+     "col": 4,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 4,
-     "frames": 5,
-     "fps": 8,
+     "row": 7,
+     "col": 7,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    6,
-    19,
+    12,
+    27,
     20,
     12
    ],
@@ -11892,56 +12220,98 @@
    "kind": "rare foe (hide)",
    "sheet": "res://assets/enemies/coldcoal.png",
    "cell": [
-    32,
-    32
+    44,
+    40
    ],
    "columns": 6,
    "anchor": [
-    16,
-    31
+    22,
+    39
    ],
    "facing": "right",
    "animations": {
     "hidden": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 4.5,
      "loop": true
+    },
+    "hidden_look": {
+     "row": 1,
+     "col": 2,
+     "frames": 9,
+     "fps": 6,
+     "loop": false
+    },
+    "peek": {
+     "row": 2,
+     "col": 5,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
     },
     "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "move": {
-     "row": 2,
-     "frames": 6,
-     "fps": 12,
+     "row": 3,
+     "col": 3,
+     "frames": 8,
+     "fps": 6,
      "loop": true
     },
     "act": {
-     "row": 3,
-     "frames": 3,
-     "fps": 6,
+     "row": 4,
+     "col": 5,
+     "frames": 6,
+     "fps": 12,
+     "loop": false,
+     "last": 0.09
+    },
+    "bite": {
+     "row": 5,
+     "col": 5,
+     "frames": 4,
+     "fps": 20,
      "loop": false
     },
-    "hurt": {
-     "row": 4,
+    "spent": {
+     "row": 6,
+     "col": 3,
+     "frames": 10,
+     "fps": 6.7,
+     "loop": false
+    },
+    "spent_hit": {
+     "row": 8,
+     "col": 1,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "shut": {
+     "row": 8,
+     "col": 3,
+     "frames": 3,
+     "fps": 14,
+     "loop": false
+    },
+    "flinch": {
+     "row": 9,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 5,
-     "frames": 5,
+     "row": 9,
+     "col": 3,
+     "frames": 9,
      "fps": 8,
      "loop": false
     }
    },
    "hitbox": [
-    8,
-    17,
+    14,
+    25,
     16,
     14
    ],
@@ -11954,50 +12324,91 @@
    "kind": "rare foe (call)",
    "sheet": "res://assets/enemies/ratchethen.png",
    "cell": [
-    32,
-    32
+    44,
+    40
    ],
    "columns": 6,
    "anchor": [
-    16,
-    31
+    22,
+    39
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "move": {
-     "row": 1,
-     "frames": 6,
-     "fps": 12,
-     "loop": true
-    },
-    "act": {
-     "row": 2,
-     "frames": 3,
+     "col": 0,
+     "frames": 8,
      "fps": 6,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 1,
+     "col": 2,
+     "frames": 9,
+     "fps": 6.5,
      "loop": false
     },
-    "hurt": {
-     "row": 3,
-     "frames": 2,
-     "fps": 6,
+    "walk": {
+     "row": 2,
+     "col": 5,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "turn": {
+     "row": 4,
+     "col": 1,
+     "frames": 4,
+     "fps": 15,
+     "loop": false
+    },
+    "notice": {
+     "row": 4,
+     "col": 5,
+     "frames": 4,
+     "fps": 11,
+     "loop": false
+    },
+    "act": {
+     "row": 5,
+     "col": 3,
+     "frames": 6,
+     "fps": 11,
+     "loop": false,
+     "last": 0.1
+    },
+    "call": {
+     "row": 6,
+     "col": 3,
+     "frames": 5,
+     "fps": 16,
+     "loop": false
+    },
+    "settle": {
+     "row": 7,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 7,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 4,
-     "frames": 5,
-     "fps": 8,
+     "row": 8,
+     "col": 2,
+     "frames": 10,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    7,
     13,
+    21,
     18,
     18
    ],
@@ -12010,50 +12421,104 @@
    "kind": "rare foe (flee)",
    "sheet": "res://assets/enemies/windhopper.png",
    "cell": [
-    32,
-    32
+    44,
+    40
    ],
-   "columns": 6,
+   "columns": 8,
    "anchor": [
-    16,
-    31
+    22,
+    39
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "move": {
-     "row": 1,
-     "frames": 6,
-     "fps": 12,
-     "loop": true
-    },
-    "act": {
-     "row": 2,
-     "frames": 3,
+     "col": 0,
+     "frames": 8,
      "fps": 6,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 1,
+     "col": 0,
+     "frames": 9,
+     "fps": 6.5,
      "loop": false
     },
-    "hurt": {
+    "walk": {
+     "row": 2,
+     "col": 1,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "run": {
      "row": 3,
+     "col": 1,
+     "frames": 8,
+     "fps": 16,
+     "loop": true
+    },
+    "turn": {
+     "row": 4,
+     "col": 1,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "startle": {
+     "row": 4,
+     "col": 5,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "hop": {
+     "row": 5,
+     "col": 1,
+     "frames": 4,
+     "fps": 9,
+     "loop": false
+    },
+    "spent": {
+     "row": 5,
+     "col": 5,
+     "frames": 8,
+     "fps": 6.7,
+     "loop": false
+    },
+    "spent_hit": {
+     "row": 6,
+     "col": 5,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "gone": {
+     "row": 6,
+     "col": 7,
+     "frames": 5,
+     "fps": 10,
+     "loop": false
+    },
+    "flinch": {
+     "row": 7,
+     "col": 4,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 4,
-     "frames": 5,
-     "fps": 8,
+     "row": 7,
+     "col": 7,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    8,
-    13,
+    14,
+    21,
     16,
     18
    ],
@@ -12066,56 +12531,98 @@
    "kind": "rare foe (hide)",
    "sheet": "res://assets/enemies/prayerleaf.png",
    "cell": [
-    32,
-    32
+    44,
+    40
    ],
    "columns": 6,
    "anchor": [
-    16,
-    31
+    22,
+    39
    ],
    "facing": "right",
    "animations": {
     "hidden": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 4.5,
      "loop": true
+    },
+    "hidden_look": {
+     "row": 1,
+     "col": 2,
+     "frames": 9,
+     "fps": 6,
+     "loop": false
+    },
+    "peek": {
+     "row": 2,
+     "col": 5,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
     },
     "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "move": {
-     "row": 2,
-     "frames": 6,
-     "fps": 12,
+     "row": 3,
+     "col": 3,
+     "frames": 8,
+     "fps": 6,
      "loop": true
     },
     "act": {
-     "row": 3,
-     "frames": 3,
-     "fps": 6,
+     "row": 4,
+     "col": 5,
+     "frames": 6,
+     "fps": 12,
+     "loop": false,
+     "last": 0.09
+    },
+    "bite": {
+     "row": 5,
+     "col": 5,
+     "frames": 4,
+     "fps": 20,
      "loop": false
     },
-    "hurt": {
-     "row": 4,
+    "spent": {
+     "row": 6,
+     "col": 3,
+     "frames": 10,
+     "fps": 6.7,
+     "loop": false
+    },
+    "spent_hit": {
+     "row": 8,
+     "col": 1,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "shut": {
+     "row": 8,
+     "col": 3,
+     "frames": 3,
+     "fps": 14,
+     "loop": false
+    },
+    "flinch": {
+     "row": 9,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 5,
-     "frames": 5,
+     "row": 9,
+     "col": 3,
+     "frames": 9,
      "fps": 8,
      "loop": false
     }
    },
    "hitbox": [
-    9,
-    9,
+    15,
+    17,
     14,
     22
    ],
@@ -12128,50 +12635,91 @@
    "kind": "rare foe (call)",
    "sheet": "res://assets/enemies/loftling.png",
    "cell": [
-    32,
-    32
+    44,
+    40
    ],
    "columns": 6,
    "anchor": [
-    16,
-    31
+    22,
+    39
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "move": {
-     "row": 1,
-     "frames": 6,
-     "fps": 12,
-     "loop": true
-    },
-    "act": {
-     "row": 2,
-     "frames": 3,
+     "col": 0,
+     "frames": 8,
      "fps": 6,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 1,
+     "col": 2,
+     "frames": 9,
+     "fps": 6.5,
      "loop": false
     },
-    "hurt": {
-     "row": 3,
-     "frames": 2,
-     "fps": 6,
+    "walk": {
+     "row": 2,
+     "col": 5,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "turn": {
+     "row": 4,
+     "col": 1,
+     "frames": 4,
+     "fps": 15,
+     "loop": false
+    },
+    "notice": {
+     "row": 4,
+     "col": 5,
+     "frames": 4,
+     "fps": 11,
+     "loop": false
+    },
+    "act": {
+     "row": 5,
+     "col": 3,
+     "frames": 6,
+     "fps": 11,
+     "loop": false,
+     "last": 0.1
+    },
+    "call": {
+     "row": 6,
+     "col": 3,
+     "frames": 5,
+     "fps": 16,
+     "loop": false
+    },
+    "settle": {
+     "row": 7,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 7,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 4,
-     "frames": 5,
-     "fps": 8,
+     "row": 8,
+     "col": 2,
+     "frames": 10,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    8,
-    13,
+    14,
+    21,
     16,
     18
    ],
@@ -12184,50 +12732,104 @@
    "kind": "rare foe (flee)",
    "sheet": "res://assets/enemies/brassshrimp.png",
    "cell": [
-    32,
-    32
+    44,
+    40
    ],
-   "columns": 6,
+   "columns": 8,
    "anchor": [
-    16,
-    31
+    22,
+    39
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "move": {
-     "row": 1,
-     "frames": 6,
-     "fps": 12,
-     "loop": true
-    },
-    "act": {
-     "row": 2,
-     "frames": 3,
+     "col": 0,
+     "frames": 8,
      "fps": 6,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 1,
+     "col": 0,
+     "frames": 9,
+     "fps": 6.5,
      "loop": false
     },
-    "hurt": {
+    "walk": {
+     "row": 2,
+     "col": 1,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "run": {
      "row": 3,
+     "col": 1,
+     "frames": 8,
+     "fps": 16,
+     "loop": true
+    },
+    "turn": {
+     "row": 4,
+     "col": 1,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "startle": {
+     "row": 4,
+     "col": 5,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "hop": {
+     "row": 5,
+     "col": 1,
+     "frames": 4,
+     "fps": 9,
+     "loop": false
+    },
+    "spent": {
+     "row": 5,
+     "col": 5,
+     "frames": 8,
+     "fps": 6.7,
+     "loop": false
+    },
+    "spent_hit": {
+     "row": 6,
+     "col": 5,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "gone": {
+     "row": 6,
+     "col": 7,
+     "frames": 5,
+     "fps": 10,
+     "loop": false
+    },
+    "flinch": {
+     "row": 7,
+     "col": 4,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 4,
-     "frames": 5,
-     "fps": 8,
+     "row": 7,
+     "col": 7,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    7,
-    9,
+    13,
+    17,
     18,
     22
    ],
@@ -12240,56 +12842,98 @@
    "kind": "rare foe (hide)",
    "sheet": "res://assets/enemies/mockpearl.png",
    "cell": [
-    32,
-    32
+    44,
+    40
    ],
    "columns": 6,
    "anchor": [
-    16,
-    31
+    22,
+    39
    ],
    "facing": "right",
    "animations": {
     "hidden": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 4.5,
      "loop": true
+    },
+    "hidden_look": {
+     "row": 1,
+     "col": 2,
+     "frames": 9,
+     "fps": 6,
+     "loop": false
+    },
+    "peek": {
+     "row": 2,
+     "col": 5,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
     },
     "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "move": {
-     "row": 2,
-     "frames": 6,
-     "fps": 12,
+     "row": 3,
+     "col": 3,
+     "frames": 8,
+     "fps": 6,
      "loop": true
     },
     "act": {
-     "row": 3,
-     "frames": 3,
-     "fps": 6,
+     "row": 4,
+     "col": 5,
+     "frames": 6,
+     "fps": 12,
+     "loop": false,
+     "last": 0.09
+    },
+    "bite": {
+     "row": 5,
+     "col": 5,
+     "frames": 4,
+     "fps": 20,
      "loop": false
     },
-    "hurt": {
-     "row": 4,
+    "spent": {
+     "row": 6,
+     "col": 3,
+     "frames": 10,
+     "fps": 6.7,
+     "loop": false
+    },
+    "spent_hit": {
+     "row": 8,
+     "col": 1,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "shut": {
+     "row": 8,
+     "col": 3,
+     "frames": 3,
+     "fps": 14,
+     "loop": false
+    },
+    "flinch": {
+     "row": 9,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 5,
-     "frames": 5,
+     "row": 9,
+     "col": 3,
+     "frames": 9,
      "fps": 8,
      "loop": false
     }
    },
    "hitbox": [
-    6,
-    15,
+    12,
+    23,
     20,
     16
    ],
@@ -12302,50 +12946,91 @@
    "kind": "rare foe (call)",
    "sheet": "res://assets/enemies/shoalmother.png",
    "cell": [
-    32,
-    32
+    44,
+    40
    ],
    "columns": 6,
    "anchor": [
-    16,
-    31
+    22,
+    39
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "move": {
-     "row": 1,
-     "frames": 6,
-     "fps": 12,
-     "loop": true
-    },
-    "act": {
-     "row": 2,
-     "frames": 3,
+     "col": 0,
+     "frames": 8,
      "fps": 6,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 1,
+     "col": 2,
+     "frames": 9,
+     "fps": 6.5,
      "loop": false
     },
-    "hurt": {
-     "row": 3,
-     "frames": 2,
-     "fps": 6,
+    "walk": {
+     "row": 2,
+     "col": 5,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "turn": {
+     "row": 4,
+     "col": 1,
+     "frames": 4,
+     "fps": 15,
+     "loop": false
+    },
+    "notice": {
+     "row": 4,
+     "col": 5,
+     "frames": 4,
+     "fps": 11,
+     "loop": false
+    },
+    "act": {
+     "row": 5,
+     "col": 3,
+     "frames": 6,
+     "fps": 11,
+     "loop": false,
+     "last": 0.1
+    },
+    "call": {
+     "row": 6,
+     "col": 3,
+     "frames": 5,
+     "fps": 16,
+     "loop": false
+    },
+    "settle": {
+     "row": 7,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 7,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 4,
-     "frames": 5,
-     "fps": 8,
+     "row": 8,
+     "col": 2,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    5,
-    13,
+    11,
+    21,
     22,
     18
    ],
@@ -12358,50 +13043,104 @@
    "kind": "rare foe (flee)",
    "sheet": "res://assets/enemies/strayounce.png",
    "cell": [
-    32,
-    32
+    44,
+    40
    ],
-   "columns": 6,
+   "columns": 8,
    "anchor": [
-    16,
-    31
+    22,
+    39
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "move": {
-     "row": 1,
-     "frames": 6,
-     "fps": 12,
-     "loop": true
-    },
-    "act": {
-     "row": 2,
-     "frames": 3,
+     "col": 0,
+     "frames": 8,
      "fps": 6,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 1,
+     "col": 0,
+     "frames": 9,
+     "fps": 6.5,
      "loop": false
     },
-    "hurt": {
+    "walk": {
+     "row": 2,
+     "col": 1,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "run": {
      "row": 3,
+     "col": 1,
+     "frames": 8,
+     "fps": 16,
+     "loop": true
+    },
+    "turn": {
+     "row": 4,
+     "col": 1,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "startle": {
+     "row": 4,
+     "col": 5,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "hop": {
+     "row": 5,
+     "col": 1,
+     "frames": 4,
+     "fps": 9,
+     "loop": false
+    },
+    "spent": {
+     "row": 5,
+     "col": 5,
+     "frames": 8,
+     "fps": 6.7,
+     "loop": false
+    },
+    "spent_hit": {
+     "row": 6,
+     "col": 5,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "gone": {
+     "row": 6,
+     "col": 7,
+     "frames": 5,
+     "fps": 10,
+     "loop": false
+    },
+    "flinch": {
+     "row": 7,
+     "col": 4,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 4,
-     "frames": 5,
-     "fps": 8,
+     "row": 7,
+     "col": 7,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    9,
     15,
+    23,
     14,
     16
    ],
@@ -12414,56 +13153,98 @@
    "kind": "rare foe (hide)",
    "sheet": "res://assets/enemies/keyhole.png",
    "cell": [
-    32,
-    32
+    44,
+    40
    ],
    "columns": 6,
    "anchor": [
-    16,
-    31
+    22,
+    39
    ],
    "facing": "right",
    "animations": {
     "hidden": {
      "row": 0,
-     "frames": 4,
-     "fps": 3,
+     "col": 0,
+     "frames": 8,
+     "fps": 4.5,
      "loop": true
+    },
+    "hidden_look": {
+     "row": 1,
+     "col": 2,
+     "frames": 9,
+     "fps": 6,
+     "loop": false
+    },
+    "peek": {
+     "row": 2,
+     "col": 5,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
     },
     "idle": {
-     "row": 1,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "move": {
-     "row": 2,
-     "frames": 6,
-     "fps": 12,
+     "row": 3,
+     "col": 3,
+     "frames": 8,
+     "fps": 6,
      "loop": true
     },
     "act": {
-     "row": 3,
-     "frames": 3,
-     "fps": 6,
+     "row": 4,
+     "col": 5,
+     "frames": 6,
+     "fps": 12,
+     "loop": false,
+     "last": 0.09
+    },
+    "bite": {
+     "row": 5,
+     "col": 5,
+     "frames": 4,
+     "fps": 20,
      "loop": false
     },
-    "hurt": {
-     "row": 4,
+    "spent": {
+     "row": 6,
+     "col": 3,
+     "frames": 10,
+     "fps": 6.7,
+     "loop": false
+    },
+    "spent_hit": {
+     "row": 8,
+     "col": 1,
      "frames": 2,
-     "fps": 6,
+     "fps": 12,
+     "loop": false
+    },
+    "shut": {
+     "row": 8,
+     "col": 3,
+     "frames": 3,
+     "fps": 14,
+     "loop": false
+    },
+    "flinch": {
+     "row": 9,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 5,
-     "frames": 5,
+     "row": 9,
+     "col": 3,
+     "frames": 9,
      "fps": 8,
      "loop": false
     }
    },
    "hitbox": [
-    10,
-    9,
+    16,
+    17,
     12,
     22
    ],
@@ -12476,50 +13257,91 @@
    "kind": "rare foe (call)",
    "sheet": "res://assets/enemies/threadbare.png",
    "cell": [
-    32,
-    32
+    44,
+    40
    ],
    "columns": 6,
    "anchor": [
-    16,
-    31
+    22,
+    39
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
-     "loop": true
-    },
-    "move": {
-     "row": 1,
-     "frames": 6,
-     "fps": 12,
-     "loop": true
-    },
-    "act": {
-     "row": 2,
-     "frames": 3,
+     "col": 0,
+     "frames": 8,
      "fps": 6,
+     "loop": true
+    },
+    "idle_look": {
+     "row": 1,
+     "col": 2,
+     "frames": 9,
+     "fps": 6.5,
      "loop": false
     },
-    "hurt": {
-     "row": 3,
-     "frames": 2,
-     "fps": 6,
+    "walk": {
+     "row": 2,
+     "col": 5,
+     "frames": 8,
+     "fps": 10,
+     "loop": true
+    },
+    "turn": {
+     "row": 4,
+     "col": 1,
+     "frames": 4,
+     "fps": 15,
+     "loop": false
+    },
+    "notice": {
+     "row": 4,
+     "col": 5,
+     "frames": 4,
+     "fps": 11,
+     "loop": false
+    },
+    "act": {
+     "row": 5,
+     "col": 3,
+     "frames": 6,
+     "fps": 11,
+     "loop": false,
+     "last": 0.1
+    },
+    "call": {
+     "row": 6,
+     "col": 3,
+     "frames": 5,
+     "fps": 16,
+     "loop": false
+    },
+    "settle": {
+     "row": 7,
+     "col": 2,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 7,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 4,
-     "frames": 5,
-     "fps": 8,
+     "row": 8,
+     "col": 2,
+     "frames": 9,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    7,
-    7,
+    13,
+    15,
     18,
     24
    ],
