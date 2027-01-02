@@ -162,7 +162,7 @@ fn play(seed: u32, n: usize, mut party: Party, secs: f32) -> (Run, Road, f32) {
 
 #[test]
 fn hands_bring_her_there_alone_and_together() {
-    for n in [1, 2, 3, 4, 8, 12] {
+    for n in [1, 2, 3, 4, 8, 12, 16] {
         let mut times = Vec::new();
         for seed in [3, 77, 1234, 99_991, 5_000_011] {
             let p = Party { n, at: Vec::new() };
