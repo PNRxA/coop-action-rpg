@@ -653,10 +653,10 @@ fn challenges_default_and_round_trip() {
 #[test]
 fn deeds_default_and_are_credited_once() {
     use coop_client::logic::account::ACCOUNT_VERSION;
+    use coop_client::logic::character::SAVE_VERSION;
     use coop_client::logic::deeds::{self, DEEDS, herald};
     use coop_client::logic::world::WorldDef;
-    let plain = Character::new("Plain").save_version();
-    assert_eq!((plain, ACCOUNT_VERSION), (5, 1), "no version bump");
+    assert_eq!((SAVE_VERSION, ACCOUNT_VERSION), (5, 1), "no version bump");
     let levels = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
     let world = WorldDef::load_dir(&levels).unwrap();
     for c in COMMITS {
@@ -704,12 +704,11 @@ fn deeds_default_and_are_credited_once() {
     }
 }
 
-/// The Dead Mile (`Character::haul`): an old character loads without it and is written as before. Once it has been paid there its save is
-/// of a version the older games refuse, so they can't lose it; and what such a game threw out of the account comes back.
+/// The Dead Mile (`Character::haul`): an old character loads without it and is written as before. An older game drops the field and throws the
+/// title and the dye out of the account; the gifts come back all the same, none is given twice, and one more first journey is all it is good for.
 #[test]
-fn the_dead_mile_is_safe_from_older_games() {
-    use coop_client::logic::character::SAVE_VERSION;
-    use coop_client::logic::haul::{DYE, TITLE};
+fn what_the_dead_mile_gave_outlives_an_older_game() {
+    use coop_client::logic::haul::{DYE, Gift, TITLE};
     use coop_sim::haul::run::Outcome;
     let end = Outcome {
         won: true,
@@ -721,20 +720,36 @@ fn the_dead_mile_is_safe_from_older_games() {
     };
     for c in COMMITS {
         let mut ch = Character::from_json(&read(c, "character.json")).unwrap();
+        let mut a = Account::from_json(&read(c, "account.json")).unwrap();
+        a.sync_character(&mut ch);
         let out = ch.to_json();
         assert!(ch.haul.is_empty() && !out.contains("\"haul\""), "{c}");
-        assert_eq!(json(&out)["version"], 5, "{c}");
         for day in 1..=2 {
-            let road = format!("haul-{day}-14");
-            ch.haul.settle(&road, &end, 700.0, day).unwrap();
+            let pay = ch.haul.settle(&format!("haul-{day}-14"), &end, 700.0, day);
+            // (As the game hands it out.)
+            if let Some(key) = pay.unwrap().gift.and_then(Gift::furnishing) {
+                ch.lodging.claimed.insert(key.to_owned());
+            }
+            a.sync_character(&mut ch);
         }
-        let out = ch.to_json();
-        assert_eq!(json(&out)["version"], SAVE_VERSION, "{c}");
-        let mut back = Character::from_json(&out).unwrap();
-        assert_eq!(back, ch, "{c}");
-        let mut a = Account::from_json(&read(c, "account.json")).unwrap();
-        a.sync_character(&mut back);
         assert!(a.titles.contains(TITLE) && a.dyes.contains(DYE), "{c}");
+        // Through the older game.
+        let mut v = json(&ch.to_json());
+        assert_eq!(v["version"], json(&out)["version"], "{c}");
+        v["character"].as_object_mut().unwrap().remove("haul");
+        let mut old = Character::from_json(&v.to_string()).unwrap();
+        let mut v = json(&a.to_json());
+        for (list, gone) in [("titles", TITLE), ("dyes", DYE)] {
+            let list = v["account"][list].as_array_mut().unwrap();
+            list.retain(|x| x != gone);
+        }
+        let mut a = Account::from_json(&v.to_string()).unwrap();
+        a.sync_character(&mut old);
+        assert!(a.titles.contains(TITLE) && a.dyes.contains(DYE), "{c}");
+        let pay = old.haul.settle("haul-9-14", &end, 700.0, 2).unwrap();
+        assert!(pay.first_today && pay.gift == Some(Gift::Bell), "{c}");
+        let pay = old.haul.settle("haul-a-14", &end, 700.0, 2).unwrap();
+        assert!(!pay.first_today && pay.gift.is_none(), "{c}");
     }
 }
 

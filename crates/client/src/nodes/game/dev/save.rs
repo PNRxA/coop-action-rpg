@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use super::{Command, Out, say};
 use crate::logic::account::Account;
-use crate::logic::character::Character;
+use crate::logic::character::{Character, SAVE_VERSION};
 use crate::logic::dev::names::{Found, Named, find};
 use crate::logic::dev::registry::{opt, req};
 use crate::logic::dev::snapshot::{self as snap, Files, Meta, Slot};
@@ -290,7 +290,7 @@ impl Game {
             character: self.character.name.clone(),
             level: self.character.combat_level(),
             zone,
-            save_version: self.character.save_version(),
+            save_version: SAVE_VERSION,
             game: env!("CARGO_PKG_VERSION").into(),
         };
         snap::save(&self.dev_snapshots(), name, &files, &meta)

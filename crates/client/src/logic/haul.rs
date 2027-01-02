@@ -106,6 +106,30 @@ pub struct HaulSave {
     pub lamps: u32,
 }
 
+/// An older game drops `Character::haul`, and a title and a dye that it doesn't know. But every game keeps the account's `milestones` and what the
+/// lodging has been given: so the gifts are noted there, and come back from there. What can get lost is today's pay and the counts.
+pub fn keeps(a: &mut super::account::Account, c: &mut super::character::Character) {
+    for g in Gift::ALL {
+        let note = format!("haul/{}", g.id());
+        let known = match g.furnishing() {
+            Some(key) => c.lodging.claimed.contains(key),
+            None => a.milestones.contains(&note),
+        };
+        if known {
+            c.haul.had.insert(g);
+        }
+        if g != Gift::Bell && c.haul.had.contains(&g) {
+            a.milestones.insert(note);
+        }
+    }
+    if a.milestones.contains("haul/lamp") {
+        a.titles.insert(TITLE.to_owned());
+    }
+    if a.milestones.contains("haul/dye") {
+        a.dyes.insert(DYE.to_owned());
+    }
+}
+
 /// Field by field: one that can't be read, or a gift of a newer game, costs nothing else.
 impl<'de> Deserialize<'de> for HaulSave {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
