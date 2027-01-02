@@ -122,6 +122,8 @@ pub struct One {
     pub id: PlayerId,
     pub feet: V2,
     pub stands: bool,
+    /// By their own steps: nobody knocked about by a foe, or set down again at the cart, does something.
+    pub walks: bool,
 }
 
 /// What the zone knows in this step.
@@ -439,8 +441,15 @@ impl Run {
         self.busy.retain(|b| now.people.iter().any(|p| p.id == b.0));
         for p in now.people {
             match self.busy.iter_mut().find(|b| b.0 == p.id) {
-                Some(b) if (b.1.x - p.feet.x).abs() > 8.0 => (b.1, b.2) = (p.feet, 0.0),
-                Some(b) => b.2 += dt,
+                Some(b) if p.walks && (b.1.x - p.feet.x).abs() > 8.0 => {
+                    (b.1, b.2) = (p.feet, 0.0);
+                }
+                Some(b) => {
+                    b.2 += dt;
+                    if !p.walks {
+                        b.1 = p.feet;
+                    }
+                }
                 None => self.busy.push((p.id, p.feet, 0.0)),
             }
         }
@@ -695,7 +704,7 @@ impl Run {
             What::Hall if here => {
                 if !self.hall {
                     self.hall = true;
-                    let n = (foes(self.n) as f32 * HALL).ceil() as usize;
+                    let n = (foes(self.hands_on()) as f32 * HALL).ceil() as usize;
                     self.comes(n, now, road, did);
                     did.push(Did::Say);
                     self.hall_t = 0.0;
@@ -893,8 +902,9 @@ impl Run {
         if self.wave_t > 0.0 {
             return;
         }
-        self.wave_t = between_waves(self.n) * (0.85 + 0.3 * self.roll());
-        let n = foes(self.n).saturating_sub(now.foes.len());
+        self.wave_t = between_waves(self.hands_on()) * (0.85 + 0.3 * self.roll());
+        // (For those who take part: somebody who is away can't keep any of them off.)
+        let n = foes(self.hands_on()).saturating_sub(now.foes.len());
         self.comes(n, now, road, did);
     }
 

@@ -1,6 +1,6 @@
 //! The rules of a zone, played through without a game: players are plain states.
 
-mod stage;
+pub(super) mod stage;
 
 mod afterlight;
 mod every_level;

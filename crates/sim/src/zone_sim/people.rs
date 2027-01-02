@@ -37,6 +37,20 @@ impl Person {
         !self.down && self.st.is_some_and(|s| up(&s))
     }
 
+    /// On the move by their own steps.
+    pub fn walks(&self) -> bool {
+        use AnimState::{Dash, Jump, Run, WallSlide};
+        let moves = |a| matches!(a, Run | Jump | Dash | WallSlide);
+        self.stands() && self.st.is_some_and(|s| moves(s.anim))
+    }
+
+    /// Their weapon is swung.
+    pub fn strikes(&self) -> bool {
+        use AnimState::{AttackDown, AttackSide, AttackUp};
+        let swings = |a| matches!(a, AttackSide | AttackUp | AttackDown);
+        self.stands() && self.st.is_some_and(|s| swings(s.anim))
+    }
+
     fn flag(&self, bit: u8) -> bool {
         self.st.is_some_and(|s| s.flags & bit != 0)
     }

@@ -150,6 +150,7 @@ fn play_with(seed: u32, n: usize, mut party: Party, secs: f32, others: Others) -
                 id: who,
                 feet: h.0,
                 stands: true,
+                walks: true,
             };
             ones.push(one);
             if let Some((a, arg)) = act.filter(|_| i == 0 || others == Others::Work)
@@ -207,6 +208,7 @@ fn nobody_lifts_a_hand_and_it_is_lost_in_stages() {
         id: PlayerId(1),
         feet: V2::new(road.from, road.height(road.from)),
         stands: true,
+        walks: true,
     };
     let mut did = Vec::new();
     let now = Now {
@@ -251,6 +253,7 @@ fn whoever_leaves_or_falls_lets_go_of_everything() {
         id: PlayerId(7),
         feet,
         stands: true,
+        walks: true,
     };
     let mut did = Vec::new();
     run.act(one(cask), Act::Take, 0, &road, &mut did);
@@ -364,6 +367,7 @@ fn no_two_things_on_the_road_have_one_number() {
         id: PlayerId(n),
         feet: cask,
         stands: true,
+        walks: true,
     };
     let mut did = Vec::new();
     run.act(one(1), Act::Take, 0, &road, &mut did);
@@ -416,6 +420,7 @@ fn oil_brought_before_she_rolls_counts() {
         id: PlayerId(1),
         feet,
         stands: true,
+        walks: true,
     };
     let mut did = Vec::new();
     run.act(one(road.spots[0].at), Act::Take, 0, &road, &mut did);
@@ -475,6 +480,7 @@ fn what_one_has_turned_does_not_slip_while_the_others_are_away() {
                 id: PlayerId(n),
                 feet: V2::new(x(n), 0.0),
                 stands: true,
+                walks: true,
             });
             let now = Now {
                 people: &ones,
@@ -487,4 +493,37 @@ fn what_one_has_turned_does_not_slip_while_the_others_are_away() {
         }
         assert_eq!(run.s.lift < 99.0, slips, "away: {away}, {}", run.s.lift);
     }
+}
+
+/// Foes that throw somebody about who isn't at their keys don't make a hand of them, and the dark sends what the others can keep off.
+#[test]
+fn whoever_is_only_knocked_about_is_no_hand() {
+    // (Behind the start there is a gate nobody turns: she waits there.)
+    let gate = |s: &u32| Road::build(&id(*s)).pieces[1].kind == Kind::Gate;
+    let road = Road::build(&id((0..99).find(gate).unwrap()));
+    let mut run = Run::new(&road, 4);
+    run.jump(3, &road);
+    let mut most = 0;
+    for i in 0..3600 {
+        let x = run.s.x + if i % 60 < 30 { 30.0 } else { 0.0 };
+        let ones = [1, 2, 3, 4].map(|n| One {
+            id: PlayerId(n),
+            feet: V2::new(x, 0.0),
+            stands: true,
+            walks: n == 1,
+        });
+        let now = Now {
+            people: &ones,
+            foes: &[],
+        };
+        let mut did = Vec::new();
+        run.tick(DT, &now, &road, &mut did);
+        run.s.oil = 90.0;
+        for d in did.iter().filter(|_| i > 700) {
+            if let Did::Foes(all) = d {
+                most = most.max(all.len());
+            }
+        }
+    }
+    assert_eq!((run.s.hands, most), (1, foes(1)));
 }

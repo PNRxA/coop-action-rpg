@@ -352,10 +352,7 @@ impl ZoneSim {
             return;
         }
         match ev {
-            GameEvent::Hit(h) => {
-                self.hit_heard(from, h);
-                self.haul_hears(from, ev);
-            }
+            GameEvent::Hit(h) => self.hit_heard(from, h),
             GameEvent::Lure {
                 pos,
                 radius,
