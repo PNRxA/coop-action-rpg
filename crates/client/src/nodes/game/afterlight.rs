@@ -198,7 +198,7 @@ impl Game {
             }
         }
         if s.interact.of(Source::Afterlight).is_some() {
-            s.zone.prompt = Some("Up: the afterlight");
+            s.zone.prompt = Some("Up: look into the afterlight");
             if s.interact.pressed_on(Source::Afterlight, 0) {
                 self.afterlight_menu(s);
             }

@@ -422,7 +422,14 @@
      "tell": "The core burns and the ceiling answers.",
      "answer": "Look at the floor, not at it. Leave the marked spots."
     }
-   }
+   },
+   "forms": [
+    {
+     "key": "colossus_afterlit",
+     "name": "In the afterlight",
+     "text": "As its hall remembers it: whole, lit, and with the post of the last lamp it put up. Low swings you jump, high ones you leave."
+    }
+   ]
   },
   {
    "key": "anvilback",
