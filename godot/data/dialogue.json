@@ -6620,6 +6620,20 @@
        "goto": "place"
       },
       {
+       "say": "Do you know a Hob Tallow?",
+       "when": {
+        "all": [
+         {
+          "flag": "nan_met"
+         },
+         {
+          "flag": "mile_lit"
+         }
+        ]
+       },
+       "goto": "carts"
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -6735,6 +6749,10 @@
       }
      ],
      "end": true
+    },
+    {
+     "id": "carts",
+     "say": "One of my carters! I heard wheels, and I thought, no, that's the gutter. They're still going, then. I never gave them the name, you know. They asked."
     }
    ]
   },
@@ -7116,6 +7134,22 @@
        "goto": "how"
       },
       {
+       "say": "Who are you?",
+       "when": {
+        "not": {
+         "flag": "nan_met"
+        }
+       },
+       "goto": "name"
+      },
+      {
+       "say": "Tallow, like Nan?",
+       "when": {
+        "flag": "nan_met"
+       },
+       "goto": "name"
+      },
+      {
        "say": "Why were you late?",
        "when": {
         "met": "hob"
@@ -7169,6 +7203,23 @@
     {
      "id": "late",
      "say": "My knee was bad, and it was raining. That's all. You'd think after nineteen years there'd be more to it. I keep looking.",
+     "choices": [
+      {
+       "say": "Let's take her out.",
+       "do": [
+        {
+         "open": "haul"
+        }
+       ]
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    },
+    {
+     "id": "name",
+     "say": "Tallow's no family. Every carter on the Mile takes the name. After the first lamp.",
      "choices": [
       {
        "say": "Let's take her out.",

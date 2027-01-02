@@ -7,7 +7,7 @@ its names, rules and numbers; what was measured stands at the end.
 
 The lamp at **Mile's End** was due its oil on a Tuesday, nineteen years ago. **Hob Tallow**, carter (Cinderworks Gate, from region 3 on), is late. The
 road there is dead: no lamp on it has burned since, and the dark has moved in. So the oil goes as it always did: on **Patience**, a hand cart
-with a lamp as tall as a door. ("That's her name. She hasn't any.") Where her light falls one can stand. Elsewhere not for long.
+with a lamp as tall as a door. ("That's her name. She hasn't any.") Tallow is no family: every carter on the Mile takes the name, after Nan, the first lamp there was ([EAVES.md](EAVES.md)). Where her light falls one can stand. Elsewhere not for long.
 
 10 to 15 minutes, one player or any number, different every time. Nobody is given a part: things lie about that want doing, and whoever is next to one does it.
 
