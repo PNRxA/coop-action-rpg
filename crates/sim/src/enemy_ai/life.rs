@@ -250,7 +250,10 @@ impl Life {
         let next = happened.iter().find(|(r, yes)| *yes && has(r));
         if let Some((r, _)) = next {
             // (It faces about while it settles: the blow comes to rest first.)
-            let busy = matches!(self.extra, Some("settle" | "shake" | "rise" | "flinch"));
+            let busy = matches!(
+                self.extra,
+                Some("settle" | "shake" | "lift" | "rise" | "flinch")
+            );
             if !(busy && matches!(*r, "turn" | "notice")) {
                 self.extra = Some(r);
                 self.extra_t = 0.0;
@@ -328,6 +331,20 @@ mod tests {
         assert_eq!(row_for(has(&["swim"]), "aim"), "swim");
         assert_eq!(row_for(has(&["walk", "idle"]), "lunge"), "walk");
         assert_eq!(row_for(has(&[]), "aim"), "idle");
+    }
+
+    /// Under its sheet it gets up by `lift`: turning round waits for it, as it does for `rise`.
+    #[test]
+    fn it_gets_up_before_it_turns_round() {
+        let s = sheet("swathe");
+        let mut b = EnemyBrain::new(enemy_def(kind_id("swathe").unwrap()), V2::ZERO, 1);
+        let mut l = Life::new(1);
+        (b.mode, b.facing) = (Mode::Recover, 1);
+        l.show(&b, V2::ZERO, false, false, &s, DT);
+        b.mode = Mode::Chase;
+        assert_eq!(l.show(&b, V2::ZERO, false, false, &s, DT).row, "lift");
+        b.facing = -1;
+        assert_eq!(l.show(&b, V2::ZERO, false, false, &s, DT).row, "lift");
     }
 
     /// Whatever it was busy with, a warning, a blow and its end are shown in the very frame that says so.
