@@ -35,7 +35,7 @@ use crate::logic::skills::skills;
 use crate::logic::zone::{ObjKind, TILE};
 use crate::nodes::dialogue_box::{DialogueBox, NPCS_MANIFEST};
 use crate::nodes::quest_hud::{QuestHud, Tracked};
-use crate::nodes::sheet_sprite::SheetSprite;
+use crate::nodes::sheet_sprite::{PROPS_MANIFEST, SheetSprite};
 use crate::nodes::speech;
 use crate::nodes::zone_view::z;
 use crate::nodes::{audio, gv, theme};
@@ -43,6 +43,8 @@ use crate::nodes::{audio, gv, theme};
 /// How close (px, horizontally) the player must be to talk.
 const TALK_REACH: f32 = 22.0;
 const CHECK_EVERY: f32 = 0.25;
+/// Where the first light over hangs, seen from the foot of the shrine.
+const FIRST_LIGHT: V2 = V2::new(0.0, -68.0);
 const BARK_RANGE: f32 = 72.0;
 const BARK_SECS: f32 = 3.0;
 const BARK_COOLDOWN: f32 = 25.0;
@@ -164,6 +166,8 @@ pub(super) struct QuestSession {
     /// Interaction hint when next to an NPC.
     pub prompt: Option<String>,
     near: Option<usize>,
+    /// The first light over, at the shrine of Lanternrest (`places::first_light_over`).
+    arrival: Option<(SheetSprite, V2)>,
     check_t: f32,
     /// Objectives whose XP was paid this session (quest, step, objective).
     paid: HashSet<(String, usize, usize)>,
@@ -194,6 +198,7 @@ impl QuestSession {
             layer: layer.clone(),
             prompt: None,
             near: None,
+            arrival: None,
             check_t: 0.0,
             paid: HashSet::new(),
             talking: Default::default(),
@@ -345,6 +350,20 @@ impl QuestSession {
         }
         self.near = None;
         self.prompt = None;
+        self.arrival = None;
+    }
+
+    /// The glow of [`Self::arrival`].
+    pub(super) fn push_lights(&self, l: &mut crate::nodes::lighting::Lighting) {
+        use crate::nodes::lighting::{LightSize, Source};
+        if let Some((_, at)) = self
+            .arrival
+            .as_ref()
+            .filter(|(sp, _)| sp.sprite.is_visible())
+        {
+            let lime = Color::from_rgba(0.88, 1.0, 0.5, 1.0);
+            l.push(Source::new(gv(*at), lime, 0.8, LightSize::Medium).flicker(0.05));
+        }
     }
 }
 
@@ -628,6 +647,24 @@ impl Game {
                 bark_cd: 4.0,
             });
         }
+        // (Only the start zone's shrine; drawn in front of it.)
+        let shrine = zone
+            .objects
+            .iter()
+            .find(|o| matches!(o.kind, ObjKind::Shrine));
+        if zone.start
+            && let Some(o) = shrine
+            && let Some(mut sp) = SheetSprite::new(PROPS_MANIFEST, "drowned_light", "idle")
+        {
+            let at = o.feet() + FIRST_LIGHT;
+            sp.sprite.set_position(gv(at));
+            sp.sprite.set_z_index(z::PROPS + 1);
+            sp.sprite
+                .set_material(&crate::nodes::lighting::unshaded_material());
+            sp.sprite.set_visible(false);
+            root.add_child(&sp.sprite);
+            s.quests.arrival = Some((sp, at));
+        }
         self.quests_refresh(s);
     }
 
@@ -729,6 +766,15 @@ impl Game {
             }
         }
         s.quests.hud.set(tracked);
+        let over = crate::logic::quests::places::first_light_over(&self.character.quests);
+        if let Some((sp, _)) = &mut s.quests.arrival
+            && sp.sprite.is_visible() != over
+        {
+            sp.sprite.set_visible(over);
+            if over {
+                godot_print!("[quest] the first light over is at the shrine");
+            }
+        }
     }
 
     /// Evaluates a quest condition for this character now.
@@ -984,6 +1030,9 @@ impl Game {
             .filter_map(NpcView::mark_rect)
             .collect();
         let zone_w = s.zone.zone().width as f32 * TILE;
+        if let Some((sp, _)) = &mut s.quests.arrival {
+            sp.advance(dt);
+        }
         for n in s.quests.npcs.iter_mut() {
             if let Some(sp) = &mut n.sprite {
                 let want = if speaking.as_deref() == Some(n.id.as_str()) {
@@ -1571,8 +1620,11 @@ impl Game {
     }
 
     /// Quest zones on the world map: a gold diamond with the quest name in the legend.
-    pub(super) fn quests_map_marks(&self, s: &Session, root: &mut Gd<godot::classes::Control>) {
-        let marks = self.character.quests.zone_marks(quests());
+    pub(super) fn quests_map_marks(&mut self, s: &Session, root: &mut Gd<godot::classes::Control>) {
+        let world = &s.zone.world;
+        let marks = self.with_quests(s, |q, w| {
+            crate::logic::quests::places::zone_marks(quests(), q, w, world)
+        });
         crate::nodes::world_map::add_quest_marks(root, &s.zone.world, &marks);
     }
 }

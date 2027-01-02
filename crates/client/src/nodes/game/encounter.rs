@@ -1031,9 +1031,7 @@ impl Game {
         }
         // Extra loot rolls (bosses, heavy kinds): same tables, no extra bounty/compendium count.
         for i in 1..rolls {
-            let mut ctx = Self::kill_ctx(s, pos);
-            ctx.kind = Some(kind);
-            ctx.elite = elite;
+            let ctx = Self::kill_ctx(s, Some(kind), elite);
             let drops = roll_kill_in(&mut s.rng, level, self.character.combat_level(), &ctx);
             let at = pos + V2::new(((i % 5) as f32 - 2.0) * 6.0, -4.0);
             self.spawn_drops(s, at, drops, 0.15 + 0.08 * i as f32);

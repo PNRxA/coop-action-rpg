@@ -205,6 +205,9 @@ pub struct JobLayer {
 pub struct Job {
     pub key: u64,
     pub layers: Vec<JobLayer>,
+    /// The same layers' weapon moves (`logic/moves.rs`; empty: none). They are composed alike and
+    /// follow below the base sheet's rows.
+    pub moves: Vec<JobLayer>,
 }
 
 /// A finished [`Job`].
@@ -287,49 +290,61 @@ pub fn run_job(job: Job) -> Done {
             p
         }
     };
-    let mut size = None;
-    let mut loaded: Vec<(Pixels, Option<Pixels>, Option<Pixels>, &JobLayer)> = Vec::new();
-    for l in &job.layers {
-        let Some(sheet) = resolve(&l.sheet_path, &l.sheet, &mut decoded, &mut warnings) else {
-            continue;
-        };
-        if *size.get_or_insert((sheet.w, sheet.h)) != (sheet.w, sheet.h) {
-            warnings.push(format!(
-                "{}: size {}x{} differs from the other layers; skipped",
-                l.sheet_path, sheet.w, sheet.h
-            ));
-            continue;
+    let mut stack = |layers: &[JobLayer]| {
+        let mut size = None;
+        let mut loaded: Vec<(Pixels, Option<Pixels>, Option<Pixels>, &JobLayer)> = Vec::new();
+        for l in layers {
+            let Some(sheet) = resolve(&l.sheet_path, &l.sheet, &mut decoded, &mut warnings) else {
+                continue;
+            };
+            if *size.get_or_insert((sheet.w, sheet.h)) != (sheet.w, sheet.h) {
+                warnings.push(format!(
+                    "{}: size {}x{} differs from the other layers; skipped",
+                    l.sheet_path, sheet.w, sheet.h
+                ));
+                continue;
+            }
+            let mask = l
+                .mask
+                .as_ref()
+                .and_then(|m| resolve(&l.mask_path, m, &mut decoded, &mut warnings))
+                .filter(|m| (m.w, m.h) == (sheet.w, sheet.h));
+            let cut = l
+                .cut
+                .as_ref()
+                .and_then(|m| resolve(&l.cut_path, m, &mut decoded, &mut warnings))
+                .filter(|m| (m.w, m.h) == (sheet.w, sheet.h));
+            loaded.push((sheet, mask, cut, l));
         }
-        let mask = l
-            .mask
-            .as_ref()
-            .and_then(|m| resolve(&l.mask_path, m, &mut decoded, &mut warnings))
-            .filter(|m| (m.w, m.h) == (sheet.w, sheet.h));
-        let cut = l
-            .cut
-            .as_ref()
-            .and_then(|m| resolve(&l.cut_path, m, &mut decoded, &mut warnings))
-            .filter(|m| (m.w, m.h) == (sheet.w, sheet.h));
-        loaded.push((sheet, mask, cut, l));
-    }
-    let used = loaded
-        .iter()
-        .map(|(_, _, _, l)| l.sheet_path.clone())
-        .collect();
-    let out = size.map(|(w, h)| {
-        let layers: Vec<LayerIn<'_>> = loaded
+        let used: Vec<String> = loaded
             .iter()
-            .map(|(sheet, mask, cut, l)| LayerIn {
-                sheet: sheet.rgba.as_slice(),
-                mask: mask.as_ref().map(|m| m.rgba.as_slice()),
-                dyes: l.dyes,
-                pattern: l.pattern,
-                cut: cut.as_ref().map(|m| m.rgba.as_slice()),
-                hair: l.hair,
-            })
+            .map(|(_, _, _, l)| l.sheet_path.clone())
             .collect();
-        (compose(&layers, (w * h * 4) as usize), w, h)
-    });
+        let out = size.map(|(w, h)| {
+            let layers: Vec<LayerIn<'_>> = loaded
+                .iter()
+                .map(|(sheet, mask, cut, l)| LayerIn {
+                    sheet: sheet.rgba.as_slice(),
+                    mask: mask.as_ref().map(|m| m.rgba.as_slice()),
+                    dyes: l.dyes,
+                    pattern: l.pattern,
+                    cut: cut.as_ref().map(|m| m.rgba.as_slice()),
+                    hair: l.hair,
+                })
+                .collect();
+            (compose(&layers, (w * h * 4) as usize), w, h)
+        });
+        (out, used)
+    };
+    let (mut out, used) = stack(&job.layers);
+    if let (Some((base, w, h)), (Some((more, mw, mh)), _)) = (&mut out, stack(&job.moves))
+        && *w == mw
+    {
+        base.rgba.extend_from_slice(&more.rgba);
+        base.glow.extend_from_slice(&more.glow);
+        base.has_glow |= more.has_glow;
+        *h += mh;
+    }
     Done {
         key: job.key,
         out,
@@ -649,6 +664,7 @@ mod tests {
                     hair: false,
                 },
             ],
+            moves: vec![],
         };
         let d = run_job(job(&px, 1));
         let (c, w, h) = d.out.unwrap();
@@ -682,10 +698,17 @@ mod tests {
         let d = run_job(j);
         assert_eq!(d.used.len(), 1);
         assert_eq!(d.warnings.len(), 1);
+        // The moves lie below the base rows.
+        let mut j = job(&px, 5);
+        j.moves = job(&enc, 0).layers;
+        let (c, w, h) = run_job(j).out.unwrap();
+        assert_eq!((w, h), (8, 8));
+        assert_eq!(c.rgba, [&direct.rgba[..], &direct.rgba[..]].concat());
         // Nothing usable: no output.
         let d = run_job(Job {
             key: 4,
             layers: vec![],
+            moves: vec![],
         });
         assert!(d.out.is_none());
     }

@@ -75,6 +75,7 @@ mod mini_places;
 pub mod minis;
 pub mod monkey;
 pub mod movement;
+pub mod moves;
 pub mod music;
 pub mod named;
 pub mod nameplates;

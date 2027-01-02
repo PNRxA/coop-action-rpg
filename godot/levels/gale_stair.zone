@@ -9,7 +9,7 @@ exit 2 windbreak_gallery 1
 legend s enemy galeshrike
 legend R enemy reelhook
 legend g gust left 12 3 5 0 1.6
-legend u updraft 18
+legend u updraft 14
 legend a sign The wind rises from below. Watch the pennants:\nthey stream before a gust blows.
 legend b sign Updrafts carry you up. Hold Down to sink out of one.
 place 21 16 node galeglass_seam

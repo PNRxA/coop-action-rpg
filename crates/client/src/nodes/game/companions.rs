@@ -712,19 +712,7 @@ impl Game {
             // Where the people it names are, as this character's story has it.
             for g in &mut goals {
                 if let Some(n) = &g.npc {
-                    let appear = cat.npc(n).map(|d| &d.appear);
-                    g.homes = world
-                        .zones
-                        .values()
-                        .filter(|z| {
-                            z.objects.iter().any(
-                                |o| matches!(&o.kind, crate::logic::zone::ObjKind::Npc(id) if id == n),
-                            ) && appear
-                                .and_then(|a| a.get(&z.id))
-                                .is_none_or(|c| q.check(cat, c, w))
-                        })
-                        .map(|z| z.id.clone())
-                        .collect();
+                    g.homes = crate::logic::quests::places::npc_homes(cat, q, w, world, n);
                 }
             }
             Some((cat.quest(&id)?, goals))

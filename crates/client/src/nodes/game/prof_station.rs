@@ -12,7 +12,7 @@ use super::Game;
 use super::station::{Act, Entry, Icon, Key, Screen};
 use crate::logic::account::Account;
 use crate::logic::character::Character;
-use crate::logic::crafting::{self, Crafted, Discover, Recipe, recipes};
+use crate::logic::crafting::{self, Crafted, Recipe, recipes};
 use crate::logic::prof::craft as pcraft;
 use crate::logic::prof::data::{ConsumableKind, prof};
 use crate::logic::prof::minigame::{Focus, Hit, View};
@@ -165,7 +165,7 @@ impl Game {
         let mut out = Vec::new();
         let station = screen.station_id();
         // Kitchen / still tab 1: experiments.
-        if tab == 1 && screen != Screen::Camp {
+        if tab == 1 && crafting::has_experiments(station) {
             out.push(Entry::header("Try something new"));
             out.push(
                 Entry::new(Key::Experiment, "Experiment with what you carry", "")
@@ -173,7 +173,7 @@ impl Game {
             );
             out.push(Entry::header("Found by experimenting"));
             for (i, r) in crafting::recipes_at(station) {
-                if r.discover == Discover::Experiment && crafting::is_known(acct, r) {
+                if r.discover == crafting::Discover::Experiment && crafting::is_known(acct, r) {
                     out.push(self.prof_recipe_row(i, r));
                 }
             }
@@ -190,10 +190,7 @@ impl Game {
                 out.push(Entry::header(cat.to_owned()));
             }
             if !crafting::is_known(acct, r) {
-                let how = match r.discover {
-                    Discover::Note => "learn it from a recipe note",
-                    _ => "found by experimenting",
-                };
+                let how = crafting::how_to_learn(r, station);
                 out.push(
                     Entry::new(
                         Key::Recipe(i),

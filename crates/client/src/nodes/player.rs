@@ -14,6 +14,7 @@ use super::fx::{flash_material, inherit_material, set_flash};
 use super::{gv, layers, lv};
 use crate::logic::math::{Rect, V2};
 use crate::logic::movement::{AttackDir, Contacts, Controller, MoveInput, StepEvents};
+use crate::logic::moves::{Swing, Trail};
 use crate::logic::stats::CombatProfile;
 
 pub const HURTBOX: V2 = V2::new(10.0, 26.0);
@@ -159,6 +160,21 @@ impl PlayerAvatar {
 
     /// Shows a pose for a photo, whatever the character does (`None`: that again). Only drawn: what
     /// is sent and simulated knows nothing of it.
+    /// Which swing of the combo the last one is, for its picture.
+    pub fn swing_shown(&self) -> Swing {
+        let c = &self.controller;
+        Swing::new(c.combo_step(), c.params.combo_len, c.swing_heavy())
+    }
+
+    /// The effect of a swing waits for the blow in the picture (`AppearanceRig::take_trail`).
+    pub fn has_moves(&self) -> bool {
+        self.rig.as_ref().is_some_and(|r| r.bind().has_moves())
+    }
+
+    pub fn take_trail(&mut self) -> Option<Trail> {
+        self.rig.as_mut()?.bind_mut().take_trail()
+    }
+
     pub fn set_photo(&mut self, posed: Option<super::appearance_rig::Posed>) {
         if let Some(rig) = &mut self.rig {
             rig.bind_mut().set_photo(posed);
@@ -542,10 +558,17 @@ impl PlayerAvatar {
         let calm = super::prefs::no_fast_blinks();
         let visible = calm || !blink || (self.blink_t * 20.0) as i32 % 2 == 0;
         let ghost = if calm && blink { 0.55 } else { 1.0 };
-        let aim = self.aim;
+        let (aim, swing) = (self.aim, self.swing_shown());
         if let Some(rig) = &mut self.rig {
             let mut r = rig.bind_mut();
+            if out.events.attack.is_some() {
+                r.swing(swing);
+            }
             r.set_anim(anim);
+            r.set_air(!on_floor);
+            if !out.hits.is_empty() {
+                r.strike();
+            }
             r.set_aim(aim);
             r.set_facing(facing);
             r.outline = super::prefs::outline_me();

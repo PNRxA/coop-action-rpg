@@ -206,6 +206,20 @@ pub fn revive_candidate(
         .map(|(id, _)| id)
 }
 
+/// The downed teammate to speak of, and whether `me` is close enough to revive them: one within
+/// `radius`, else one a few steps further.
+pub fn revive_near(
+    me: V2,
+    downed: impl IntoIterator<Item = (PlayerId, V2)>,
+    radius: f32,
+) -> Option<(PlayerId, bool)> {
+    let all: Vec<(PlayerId, V2)> = downed.into_iter().collect();
+    let within = |r: f32| revive_candidate(me, all.iter().copied(), r);
+    within(radius)
+        .map(|id| (id, true))
+        .or_else(|| within(radius * 3.5).map(|id| (id, false)))
+}
+
 /// Whether any living enemy near the player should drive the combat music.
 pub fn threat_nearby(me: V2, enemies: impl IntoIterator<Item = V2>, radius: f32) -> bool {
     enemies
@@ -219,6 +233,24 @@ mod tests {
 
     fn t() -> CoopTuning {
         CoopTuning::default()
+    }
+
+    #[test]
+    fn a_step_too_far_to_revive_is_said() {
+        let me = V2::new(100.0, 50.0);
+        let at = |dx: f32| (PlayerId(7), V2::new(100.0 + dx, 50.0));
+        assert_eq!(revive_near(me, [at(20.0)], 30.0), Some((PlayerId(7), true)));
+        assert_eq!(
+            revive_near(me, [at(35.0)], 30.0),
+            Some((PlayerId(7), false))
+        );
+        assert_eq!(revive_near(me, [at(200.0)], 30.0), None);
+        // Whom one can revive comes before anybody else.
+        let other = (PlayerId(8), V2::new(60.0, 50.0));
+        assert_eq!(
+            revive_near(me, [other, at(25.0)], 30.0),
+            Some((PlayerId(7), true))
+        );
     }
 
     #[test]

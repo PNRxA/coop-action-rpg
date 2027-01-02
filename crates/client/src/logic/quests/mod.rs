@@ -5,12 +5,14 @@
 //! - [`state`]: the per-character save and the quest engine (events, state objectives,
 //!   steps, chains, the first-session bootstrap for new and returning characters)
 //! - [`dialogue`]: running a dialogue (lines, conditional text, choices, effects)
+//! - [`places`]: where a quest sends the player (world map, companions)
 //! - [`text`]: objective / reward text for the log and the tracker
 //!
 //! Formats and how to add an NPC or a quest: `docs/QUESTS.md`.
 
 pub mod data;
 pub mod dialogue;
+pub mod places;
 pub mod state;
 pub mod text;
 

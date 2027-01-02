@@ -170,11 +170,9 @@ impl Game {
         elite: bool,
     ) {
         Self::kill_quickens(s);
-        let mut ctx = Self::kill_ctx(s, pos);
-        if kind.is_some() {
-            ctx.kind = kind;
-        }
-        ctx.elite = elite;
+        // (Without a kind it is a reward, of an event or a trial: whoever happens to stand beside us
+        // was not beaten, drops nothing and gets no mark in the bestiary.)
+        let ctx = Self::kill_ctx(s, kind, elite);
         let level = self.character.combat_level();
         let mut drops = roll_kill_in(&mut s.rng, enemy_level, level, &ctx);
         // Gleaning (and other trees): extra materials, gear, gems.
