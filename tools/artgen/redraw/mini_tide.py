@@ -9,8 +9,9 @@ import numpy as np
 import artkit as K
 import raster as R
 
+from .foe_kit import between, enliven, keyed, told
 from . import tide_foes as T
-from .mini_tide_kit import (CANVAS, LEAD, MOURN, OAK, OUT, PAINT, SALT, WEED, chain, fade, fall, loc, quad, rope, rows,
+from .mini_tide_kit import (CANVAS, LEAD, MOURN, OAK, OUT, PAINT, SALT, WEED, chain, fade, loc, quad, rope, rows,
                             smear, splash)
 from .tide_foes import BRASS_R, FOAM, GOLD_R, L_C, L_D, L_M, L_W, SHELL_R, WINE_R, WOOD5_R, Q, dim, ik, pol
 
@@ -192,8 +193,24 @@ def _bubble(p, x, y, r):
         p.put(p.ell(x + r * 0.3, y - r * 0.35, max(0.8, r * 0.25), max(0.8, r * 0.22)), L_W)
 
 
+def _fish(p, x, y, d=1):
+    """What lived in the helmet: a small fish with a light of its own. d: which way it swims."""
+    m = p.ell(x, y, 3.2, 2.0) | p.poly([(x - d * 2, y), (x - d * 6, y - 2.6), (x - d * 5, y), (x - d * 6, y + 2.6)])
+    p.ring(m)
+    p.put(m, L_M)
+    p.put(p.ell(x + d * 0.6, y - 0.4, 2.2, 1.2), L_C)
+    p.put(p.ell(x + d * 1.6, y - 0.5, 0.8, 0.8), L_W)
+
+
+def _pool(p, x, w):
+    m = p.ell(x, 78.4, w, 1.2 + w * 0.05) & p.rect(1, 0, p.w - 2, 79)
+    p.under(m, T.SEA)
+    p.under(R.shift(m, 0, -1), BRASS_R[4])
+    p.put(m & R.shift(m, 0, 1) & p.rect(0, 79, p.w, 79), T.SEA)
+
+
 def diver_frames():
-    D = diver
+    D = keyed(diver)
     idle = [D(hip=(35, 62 + b), hel=(0, h), f=i, look=(l, 0)) for i, (b, h, l) in enumerate(((0, 0, 0), (0.6, 0, 0), (1.2, 0.8, 0.6), (0.6, 1, 0.6)))]
     gz = (0, 1, 2, 1)
     rest = [D(hip=(28, 72.6), lean=-6, feet=((49, 5, -72), (60, 5, -76)), sit=True, nod=30 + gz[i] * 0.5, hel=(1, 3 + gz[i] * 0.4), lit=0, grip=(40, 70), ang=68,
@@ -234,18 +251,32 @@ def diver_frames():
     hurt = [D(hip=(32, 63), lean=-16, nod=-24, hel=(-2, -3), feet=((26, 0, 0), (42, 3, -14)), grip=(52, 50), ang=62, front=28, back=20, h2=(50, 42), f=1, lit=0.7, hose=((20, 12), (5, 20), (6, 40), (8, 46))),
             D(hip=(33, 63), lean=-8, nod=-10, feet=((27, 0, 0), (42, 0, 0)), grip=(51, 54), ang=74, front=28, back=20, f=2, lit=0.9)]
     d0 = D(hip=(31, 63), lean=-20, nod=-26, hel=(-3, -5), feet=((26, 0, 0), (42, 4, -18)), grip=(54, 48), ang=50, front=26, back=20, h2=(48, 40), f=1, hot=1, hose=((18, 10), (4, 18), (5, 38), (9, 45)))
-    d1 = D(hip=(33, 68), lean=10, nod=16, hel=(4, 0), feet=((22, 0, 0), (44, 0, 0)), grip=(56, 60), ang=66, front=28, back=16, f=2, lit=0.7, sag=2)
-    d2 = D(hip=(33, 72), lean=22, nod=30, hel=(9, 3), feet=((20, 0, 0), (45, 0, 0)), grip=(58, 73), ang=20, front=20, back=20, f=2, lit=0.5, sag=3)
-    last = D(hip=(33, 72), lean=22, nod=34, feet=((20, 0, 0), (45, 0, 0)), grip=(56, 73), ang=8, front=19, back=20, f=2, sag=3, head=False)
-    seeds = ((20, 74, -3, 0, 0), (45, 75, 0, 0, 0), (32, 64, -2, 12, 0), (30, 56, -5, 26, 2), (56, 73, 2, 0, 0), (24, 48, -8, 40, 0))
-    death = [d0, d1, d2] + fall(last, seeds, "diver")
-    for q, (x, y, turn, li, w) in zip(death[3:], ((52, 58, 62, 0.8, None), (59, 65, 128, 0, (59, 38)), (64, 67.4, 176, 0, (62, 22)))):
-        _helmet(q, (x, y), turn, li)                        # the helmet rolls out of the heap and stays on its crown
+    # the window comes open and the sea runs out of it; then the one who wore the suit swims away
+    def runs(p, a, b, w, pool, fish=None, gas=()):
         if w:
-            T.soul(q, *w)
-        q.done(True, "diver.helmet")
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw),
-            ("c", c_), ("tired", tired), ("hurt", hurt), ("death", death)]
+            m = p.taper(a, ((a[0] + b[0]) / 2 + 2.4, a[1] + 4), w, w) | p.taper(((a[0] + b[0]) / 2 + 2.4, a[1] + 4), b, w, w * 1.5)
+            p.ring(m)
+            p.put(m, BRASS_R[4])
+            p.put(m & ~R.shift(m, 1, 0), FOAM)
+            splash(p, b[0], 77, 0.3, 5, 6)
+        _pool(p, b[0] - pool * 0.3, pool)
+        for x, y, q in gas:
+            _bubble(p, x, y, q)
+        if fish:
+            _fish(p, *fish)
+        return p
+    limp = dict(hose=((20, 30), (8, 40), (6, 60), (8, 72)), pole=False, f=2)
+    lies = dict(hip=(32, 74), lean=14, feet=((16, 0, 0), (47, 0, 0)), grip=(52, 75), h2=(56, 76), glove=(18, 74), sag=7, lit=0.0, door=1, pole=False, f=2, hose=((28, 46), (10, 50), (5, 66), (6, 76)))
+    death = told(D, d0, 0.5, D(hip=(33, 64), lean=2, nod=8, feet=((26, 0, 0), (43, 0, 0)), grip=(54, 56), ang=84, front=29, back=20, f=2, lit=1, look=(0, 1)), runs(D(**limp, hip=(33, 65), lean=3, nod=6, feet=((26, 0, 0), (43, 0, 0)), grip=(50, 64), h2=(53, 62), lit=1, door=0.6), (48, 44), (60, 76), 1.6, 10),
+                 runs(D(**limp, hip=(33, 67), lean=5, nod=8, feet=((24, 0, 0), (44, 0, 0)), grip=(48, 68), h2=(52, 68), lit=0.8, door=1, sag=2), (49, 48), (61, 76), 3.0, 18), runs(D(**limp, hip=(33, 70), lean=8, nod=10, feet=((21, 0, 0), (45, 0, 0)), grip=(48, 72), h2=(54, 73), lit=0.8, door=1, sag=4), (51, 54), (62, 76), 2.6, 24),
+                 runs(D(**lies, nod=10, hel=(-2, 1)), (52, 62), (62, 76), 1.4, 27, (60, 52, 1)), runs(D(**lies, nod=12, hel=(-2, 2)), None, (62, 76), 0, 29, (68, 42, 1), ((62, 48, 1.6),)), runs(D(**lies, nod=12, hel=(-2, 2)), None, (62, 76), 0, 30, (60, 30, -1), ((68, 36, 1.4), (63, 40, 1.0))),
+                 runs(D(**lies, nod=12, hel=(-2, 2)), None, (62, 76), 0, 30, (66, 16, 1), ((60, 24, 1.4),)), runs(D(**lies, nod=13, hel=(-1.6, 2)), None, (62, 76), 0, 30), runs(D(**lies, nod=13, hel=(-1.6, 2)), None, (62, 76), 0, 30))
+    return enliven(D, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw),
+            ("c", c_), ("tired", tired), ("hurt", hurt), ("death", death)], 36, dict(feet=((31, 0, 0), (40, 0, 0)), grip=(45, 57), look=(-1.0, 0.0), hel=(-1.0, 0.0)),
+                   (dict(nod=12.0, look=(1.0, 0.5), lit=0.6),
+                    dict(nod=14.0, look=(1.0, 0.5), lit=0.1),
+                    dict(nod=-8.0, look=(0.0, -0.5), lit=1.0, hel=(0.0, -1.0)),
+                    dict(nod=0.0, swell=0.6, lit=1.0)))
 
 
 def diver_silt_fx():
@@ -492,7 +523,7 @@ def _tear(p, x, y, r=1.7):
 
 
 def widow_frames():
-    W = widow
+    W = keyed(widow)
     rest = [W(at=(32, 78), wrap=1, nod=4, f=i, hot=0, tag="widow rest", crack=0) for i in range(4)]
     q = rest[2]                                           # the one sign of her: a tear gathers under the lace
     q.put(q.rect(36, 41, 36, 42), L_M)
@@ -526,13 +557,16 @@ def widow_frames():
     hurt = [W(lean=-14, nod=-20, near=(42, 40), far=(48, 44), na=(50, 30, 6), fa=(20, 30, 6), veil=(-4, 0), hot=1, shards=((52, 24, 40, 6), (56, 32, 10, 5))),
             W(lean=-6, nod=-6, near=(42, 48), far=(45, 50), na=(10, 20, 5), fa=(0, 20, 5), veil=(-2, 0), hot=0.4)]
     d0 = W(lean=-18, nod=-34, head=(-1, 1), near=(43, 34), far=(50, 42), na=(70, 34, 8), fa=(30, 30, 7), veil=(-4, 0), hot=1, crack=1, comb=0.8, shards=((54, 22, 40, 7), (16, 16, 120, 6), (58, 34, 10, 5)))
-    d1 = W(at=(30, 78), lean=14, nod=20, low=12, head=(2, 2), near=(43, 70), far=(48, 72), na=(-20, 20, 6), fa=(-10, 20, 6), hot=0.6, veil=(2, 0), shards=((52, 40, -40, 6), (12, 50, 200, 6)))
-    d2 = W(at=(30, 78), lean=20, nod=30, low=17, head=(3, 3), near=(44, 75), far=(50, 75), na=(-6, 20, 6), fa=(-4, 20, 6), hot=0.4, veil=(2, 0))
-    last = salted(d2)
-    seeds = ((16, 74, -3, 0, 0), (32, 72, 0, 0, 0), (26, 58, -6, -30, 0), (44, 54, 5, 64, 0), (50, 75, 3, 0, 0))
-    death = [d0, d1, d2] + fall(last, seeds, "widow", lights=((38, 46), (39, 28), (38, 12)))
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c_),
-            ("tired", tired), ("hurt", hurt), ("death", death)]
+    # she draws the veil round her and is salt; and the salt runs away from the top down
+    pillar = W(at=(32, 78), wrap=1, nod=6, hot=0)
+    death = told(W, d0, W(at=(32, 78), lean=-2, nod=-10, near=(40, 40), far=(44, 42), na=(80, 16, 5), fa=(70, 16, 5), hot=1, veil=(-2, 0)), W(at=(32, 78), wrap=0.5, nod=2, crack=1, hot=0.4), W(at=(32, 78), wrap=1, nod=5, crack=1), pillar, pillar,
+                 _runs_away(pillar, 24, 2), _runs_away(pillar, 38, 5), _runs_away(pillar, 52, 8), _runs_away(pillar, 64, 11), _runs_away(pillar, 74, 13, grains=False), _runs_away(pillar, 74, 12, grains=False))
+    return enliven(W, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c_),
+            ("tired", tired), ("hurt", hurt), ("death", death)], 32, dict(near=(36, 57), far=(30, 58), na=(-88, 10, 5), fa=(-92, 10, 5), head=(-1.0, 0.0), nod=0.0),
+                   (dict(near=(39, 42), na=(40, 12, 5), nod=14.0, head=(0.5, 1.0)),
+                    dict(near=(40, 36), na=(70, 16, 5), nod=18.0, head=(0.5, 1.4)),
+                    dict(near=(43, 40), na=(10, 20, 5), nod=6.0, veil=(1.5, 1.0)),
+                    dict(nod=-8.0, head=(0.0, -0.6), veil=(2.0, 0.6))), whole=(), wake=({}, dict(crack=1), dict(crack=2), dict(crack=3), dict(crack=3)))
 
 
 def salted(src):
@@ -542,6 +576,32 @@ def salted(src):
     for a, b in [(MOURN[i], SALT[(1, 2, 3, 3, 4, 5, 5)[i]]) for i in range(1, 7)] + [(L_D, SALT[2]), (L_M, SALT[3]), (L_C, SALT[3]), (L_W, SALT[4])]:
         p.rgba[np.all(p.rgba == np.array(a, np.uint8), axis=-1)] = b
     return p
+
+
+def _runs_away(src, y, h, grains=True):
+    """A pillar of salt that is gone down to row y and lies h high about its own foot."""
+    p = Q(src.w, src.h)
+    p.rgba = src.rgba.copy()
+    X, Y = R.grid(p.w, p.h)
+    top = y + 3.5 * K.nsin(X * 0.55 + y) + 0.16 * (X - 24)          # it goes from her left shoulder first
+    gone = (Y < top) | (y > 72)
+    p.rgba[gone] = 0
+    rim = (p.rgba[..., 3] > 0) & (Y < top + 1.2)
+    p.put(rim, OUT)
+    m = p.blob([(32 - h * 2.2, 80), (32 - h * 1.5, 78 - h * 0.35), (30 - h * 0.5, 79 - h * 0.9), (34, 78.6 - h), (36 + h * 0.5, 79 - h * 0.8), (34 + h * 1.5, 78 - h * 0.3), (34 + h * 2.1, 80)]) & p.rect(1, 0, 62, 79)
+    p.form(m, SALT, 0.08, radius=5)
+    if h > 8:                                            # what was whole stays whole: two points of her comb
+        for a, b in (((27, 76), (19, 66 + (h < 13))), ((41, 76), (46, 65 + (h < 13)))):
+            _shard(p, a, b, 2.4)
+        p.put(m & (Y > 76 - 0.2 * h) & (np.round(K.nsin(X * 1.7 + Y * 2.3), 6) > 0.8), SALT[3])
+    if grains:
+        for k in range(16):
+            gx = 32 + (R.hash01(k, y, 3) - 0.5) * (18 + h)
+            gy = y - 4 + R.hash01(k, y, 5) * (74 - y)
+            q = p.rect(int(gx), int(gy), int(gx) + k % 2, int(gy) + (k % 3 == 0))
+            p.under(R.dilate(q) & ~q, SALT[2])
+            p.put(q, SALT[6 if k % 2 else 5])
+    return p.done(True, "widow salt")
 
 
 def widow_statue_fx():
@@ -833,7 +893,7 @@ def _gates_in_mud(p, b=0.0, peep=False, weed=0.9, spread=0.0, eyes_=True):
 
 
 def sluicejaw_frames():
-    S = sluicejaw
+    S = keyed(sluicejaw)
     rest = []
     for i in range(4):
         p = Q(96, 64)
@@ -841,6 +901,14 @@ def sluicejaw_frames():
         rest.append(p.done(True, "sluicejaw rest"))
     idle = [S(at=(48, 44 + b), eyes=((43, 19 + e), (56, 17 + b * 1.2)), turn=t, claw=((73, 50 + b), 20 + 3 * b, 0.2 + 0.15 * b), breath=b)
             for b, e, t in ((0, 0, 0), (0.6, 0, 0), (1.2, 1, 6), (0.6, 1, 3))]
+    # a lamp looks out between the leaves and ducks again; then the whole gate gets up
+    wake = []
+    for b_, peep in ((-2.4, True), (0.6, False)):
+        p = Q(96, 64)
+        _gates_in_mud(p, b_, peep)
+        wake.append(p.done(True, "sluicejaw wake"))
+    down = S(at=(48, 53), eyes=((44, 39), (55, 38)), cog=(17, 56), claw=((74, 59), -14, 0.1), squat=4, droop=(-6, 6))
+    wake += [between(S, down, idle[0], t) for t in (0.3, 1.12, 0.95)]
     walk = [S(at=(48, 43.6 + (0, -1, 0, 0, -1, 0)[i]), tilt=(1.5, 0, -1.5, -1.5, 0, 1.5)[i], ph=i / 6, turn=i * 15,
               eyes=((44 + (0, 1, 1, 0, -1, -1)[i], 19), (57 + (1, 1, 0, -1, -1, 0)[i], 17)), claw=((73, 49 + (0, 1, 1, 0, -1, -1)[i]), 18, 0.25),
               cog=(16, 48 + (0, -1, -1, 0, 1, 1)[i])) for i in range(6)]
@@ -871,18 +939,26 @@ def sluicejaw_frames():
     hurt = [S(at=(44, 45), tilt=-9, op=26, droop=(-6, 6), claw=((72, 40), 40, 0.9), cog=(13, 52), eyes=((33, 24), (47, 15)), look=0, hot=1),
             S(at=(46, 44.5), tilt=-4, op=12, claw=((73, 46), 28, 0.5), cog=(15, 50), eyes=((39, 21), (52, 17)), look=0)]
     d0 = S(at=(44, 44), tilt=-13, op=48, droop=(-10, 14), claw=((71, 32), 60, 1.0), cog=(14, 54), eyes=((30, 27), (45, 13)), look=0, hot=1, glow=1)
-    d1 = S(at=(48, 49), tilt=5, op=78, droop=(-16, 12), claw=((74, 57), -10, 0.5), cog=(17, 55), eyes=((38, 29), (66, 30)), look=0, squat=3, glow=0.5)
-    d2 = S(at=(48, 53), tilt=2, op=70, droop=(-24, 26), claw=((74, 59), -14, 0.2), cog=(17, 56), eyes=((34, 40), (66, 42)), dead=True, squat=4, tag="sluicejaw d2")
-    seeds = ((14, 57, -1, 0, 0), (78, 58, 1, 0, 0), (32, 46, -5, -30, 0), (64, 46, 6, 34, 0), (48, 52, 0, 0, 0))
-    death = [d0, d1, d2] + fall(d2, seeds, "sluicejaw", steps=(0.3,))
-    for k, t in enumerate((0.4, 1.0)):                    # the leaves lie over what is left of it, the claw and the winch beside them
+    # both leaves thrown open: all the water it kept runs out, and its light with it; then the gates fall to over nothing
+    wide = dict(legs=None, cog=(17, 50), look=0)
+    death = told(S, d0, 0.5, S(at=(48, 42), op=110, claw=((76, 34), 66, 0.9), eyes=((40, 15), (57, 13)), glow=1, hot=1, water=0.4, wf=0, **wide), S(at=(48, 41), op=128, claw=((76, 36), 60, 1.0), eyes=((39, 14), (58, 12)), glow=1, hot=1, water=1.0, wf=1, **wide),
+                 S(at=(48, 43), op=126, claw=((76, 44), 30, 0.8), eyes=((40, 18), (57, 16)), glow=0.7, hot=0.4, water=0.9, wf=2, **wide), S(at=(48, 46), op=122, claw=((75, 52), 6, 0.5), eyes=((39, 25), (58, 24)), glow=0.3, water=0.5, wf=3, **wide),
+                 S(at=(48, 49), op=116, claw=((74, 57), -8, 0.3), eyes=((37, 34), (61, 35)), glow=0.0, water=0.15, wf=4, squat=3, **wide), S(at=(48, 51), op=112, claw=((74, 59), -14, 0.2), eyes=((35, 39), (64, 41)), dead=True, squat=4, **wide),
+                 S(at=(48, 52), op=60, claw=((74, 59), -14, 0.2), cog=(17, 56), eyes=((35, 43), (64, 45)), dead=True, squat=4))
+    for k, t in enumerate((0.0, 0.5, 1.0, 1.0)):          # the leaves lie over what is left of it, the claw and the winch beside them
         p = Q(96, 64)
         _winch(p, (13, 53 + t), -30 - 25 * t)
-        _gates_in_mud(p, 2, False, 0.5, t, False)
+        _gates_in_mud(p, 2 - 2 * (k == 0), False, 0.5, t, False)
         T.claw_shape(p, (72, 58), -8, 7.6, 0.7 - 0.4 * t)
-        death.append(p.done(True, "sluicejaw heap", ((48, 30), (48, 14))[k], dark=False))
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c_),
-            ("tired", tired), ("bare", bare), ("hurt", hurt), ("death", death)]
+        if k == 0:
+            splash(p, 48, 42, 0.5, 7, 16)
+        death.append(p.done(True, "sluicejaw heap"))
+    return enliven(S, [("rest", rest), ("wake", wake), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c_),
+            ("tired", tired), ("bare", bare), ("hurt", hurt), ("death", death)], 48, dict(claw=((60, 52), 44, 0.3), at=(48, 43), eyes=((45, 18), (53, 17))),
+                   (dict(eyes=((42, 14), (57, 12)), turn=20.0),
+                    dict(eyes=((47, 16), (63, 14)), turn=40.0, claw=((73, 47), 46, 0.9)),
+                    dict(eyes=((47, 16), (63, 14)), turn=60.0, claw=((73, 47), 46, 0.05)),
+                    dict(eyes=((43, 20), (56, 18)), at=(48, 45), turn=80.0)))
 
 
 def sluice_jet_fx():
@@ -1126,7 +1202,7 @@ def figurehead(at=(34, 78), tilt=0.0, lean=34.0, nod=-26.0, near=(62, 56), far=(
 
 
 def figurehead_frames():
-    F = figurehead
+    F = keyed(figurehead)
     rest = [F(at=(38, 78), tilt=-5, lean=-52 - q, nod=-34 + q, fold=True, anch=None, mood="shut", sprit=0.6, sway=0, tag="fig rest") for q in (0, 0.5, 1, 0.5)]
     idle = [F(lean=34 + b, nod=-26 - b, bust=b * 0.4, sway=s) for b, s in ((0, 0), (1, 0), (2, 1), (1, 1))]
     walk = [F(at=(34 + (0, 1, 2, 2, 1, 0)[i], 78), tilt=(0, 2, 4, 3, 1, 0)[i], lean=34 + (4, 8, 4, 0, -4, 0)[i], nod=-28,
@@ -1155,12 +1231,27 @@ def figurehead_frames():
     hurt = [F(tilt=-9, lean=8, nod=-24, near=(66, 40), far=(66, 60), anch=-40, hot=1, mood="wrath", sway=3, bits=((78, 30, 40, 3), (72, 22, -30, 2.4))),
             F(tilt=-4, lean=22, nod=-22, near=(64, 50), far=(67, 68), anch=-60, mood="wrath", sway=1)]
     d0 = F(at=(31, 78), tilt=-14, lean=-2, nod=-26, near=(66, 32), far=(64, 56), anch=-30, hot=1, mood="wrath", sprit=0.8, sway=3, bits=((80, 24, 40, 3), (70, 18, -30, 3), (18, 34, 60, 3)))
-    d1 = F(at=(34, 78), tilt=4, lean=58, nod=-20, near=(70, 64), far=(74, 75), anch=-24, mood="wrath", sway=0, bits=((86, 40, 50, 3), (10, 30, 20, 3)))
-    d2 = F(at=(35, 78), tilt=9, lean=84, nod=-8, near=(74, 74), far=(80, 75), anch=0, mood="shut", sway=-3, far_front=True, tag="fig d2")
-    seeds = ((14, 56, -4, -24, 0), (28, 66, -2, 0, 0), (40, 60, 3, 18, 0), (30, 46, -3, -36, 4), (58, 48, 6, 30, 2), (58, 66, 1, 0, 0), (74, 66, 2, 0, 0), (84, 74, 0, 0, 0))
-    death = [d0, d1, d2] + fall(d2, seeds, "figurehead", lights=((66, 50), (66, 34), (65, 18)))
-    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c_),
-            ("tired", tired), ("hurt", hurt), ("death", death)]
+    # she goes down as ships do, by the stern, and looks out ahead as long as there is anything of her
+    def sinks(p, foam):
+        m = p_alpha(p) & p.rect(0, 79, 95, 79)
+        p.put(m, OUT)
+        xs = np.nonzero(p_alpha(p)[77])[0]
+        for k in range(foam):                            # the last of the sea closing round the planks
+            x = (xs.min() - 3 + (xs.max() - xs.min() + 6) * k / max(1, foam - 1)) if len(xs) else 48
+            c = p.ell(min(91, max(4, x)), 78.0 - (k % 2), 3.6 - 0.8 * (k % 3), 2.0) & p.rect(1, 0, 94, 79)
+            p.put(R.dilate(c) & ~c & p.rect(1, 0, 94, 79), T.BRASS_R[4])
+            p.put(c, FOAM)
+        return p
+    ahead = dict(far=(64, 74), anch=None, open_hand=True, mood="calm", sway=2)
+    death = told(F, d0, 0.5, sinks(F(at=(32, 80), tilt=-10, lean=20, nod=-12, near=(76, 34), hot=0.4, **ahead), 5), sinks(F(at=(32, 81), tilt=-12, lean=20, nod=-10, near=(76, 33), hot=0.4, **ahead), 6), sinks(F(at=(31, 86), tilt=-18, lean=18, nod=-8, near=(74, 31), **ahead), 7),
+                 sinks(F(at=(31, 93), tilt=-24, lean=18, nod=-8, near=(72, 34), **ahead), 8), sinks(F(at=(32, 100), tilt=-28, lean=22, nod=-10, near=(72, 42), **ahead), 8), sinks(F(at=(34, 106), tilt=-30, lean=34, nod=-14, near=(74, 56), **{**ahead, "mood": "shut"}), 7),
+                 sinks(F(at=(35, 109), tilt=-30, lean=50, nod=-20, near=(78, 74), **{**ahead, "mood": "shut"}), 6), sinks(F(at=(35, 110), tilt=-30, lean=56, nod=-20, near=(79, 76), **{**ahead, "mood": "shut", "sway": 0}), 3), sinks(F(at=(35, 110), tilt=-30, lean=56, nod=-20, near=(79, 76), **{**ahead, "mood": "shut", "sway": 0}), 0))
+    return enliven(F, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c_),
+            ("tired", tired), ("hurt", hurt), ("death", death)], 44, dict(lean=18.0, nod=-14.0, near=(54, 56), far=(44, 62)),
+                   (dict(lean=40.0, nod=-34.0, sway=1.0),
+                    dict(lean=44.0, nod=-40.0, sway=2.0, far=(72, 66)),
+                    dict(lean=43.0, nod=-30.0, sway=-1.0, far=(73, 64)),
+                    dict(lean=30.0, nod=-12.0, sway=-1.0)), whole=())
 
 
 def figurehead_splinter_fx():

@@ -185,6 +185,7 @@ pub enum Mood {
 }
 
 thread_local! {
+    static GLOW_MAP: RefCell<Option<Gd<ShaderMaterial>>> = const { RefCell::new(None) };
     static UNSHADED: RefCell<Option<Gd<CanvasItemMaterial>>> = const { RefCell::new(None) };
     static ADDITIVE: RefCell<Option<Gd<CanvasItemMaterial>>> = const { RefCell::new(None) };
     static SOFT: RefCell<Option<Gd<ShaderMaterial>>> = const { RefCell::new(None) };
@@ -227,6 +228,16 @@ pub fn soften(node: &Gd<Node>) {
     }
 }
 
+/// Shared material of the foes' glow maps: as [`unshaded_material`], and only the piece of the file that belongs to
+/// the frame (`sheet_sprite::show_frame` says which).
+pub fn glow_map_material() -> Gd<ShaderMaterial> {
+    GLOW_MAP.with(|m| {
+        m.borrow_mut()
+            .get_or_insert_with(|| super::fx::shader_material("res://shaders/glow_map.gdshader"))
+            .clone()
+    })
+}
+
 /// Shared material for emissive things: ignores the ambient darkening and lights.
 pub fn unshaded_material() -> Gd<CanvasItemMaterial> {
     UNSHADED.with(|m| {
@@ -257,6 +268,7 @@ pub fn additive_material() -> Gd<CanvasItemMaterial> {
 /// Drops the shared materials (call at exit).
 pub fn release() {
     UNSHADED.with(|m| *m.borrow_mut() = None);
+    GLOW_MAP.with(|m| *m.borrow_mut() = None);
     ADDITIVE.with(|m| *m.borrow_mut() = None);
     SOFT.with(|m| *m.borrow_mut() = None);
     GIANT.with(|m| *m.borrow_mut() = None);

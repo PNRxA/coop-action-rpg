@@ -216,9 +216,85 @@ fall back to the table above. Names must match the table.
   | `driplurk` | 48x40 | `cling` 8, `cling_look` 8, `drop_windup` 5 (hanging), `drop` 3 (falling), `settle` 4 (also after a fall), `idle` 5, `walk` 8, `turn` 4, `notice` 4, `windup` 5, `pounce` 4, `climb` 6 (on its thread), `hurt` 3, `hurt_back` 3, `death` 8 |
   | `sparkmite` | 24x24 | `fly` 8, `fly_look` 8 (blows on its coal), `turn` 3, `notice` 4, `windup` 5, `dart` 4 (by where it goes, 1 to be off in, then a loop of 3), `dart_down` 4, `dart_up` 4, `recover` 5 (burnt out), `hurt` 3, `hurt_back` 3, `death` 8 |
   | `hushmote` | 24x24 | `fly` 8, `fly_look` 8 (goes out, all but), `turn` 3, `notice` 4, `windup` 5, `dart` 4 (as the Sparkmite), `dart_down` 4, `dart_up` 4, `recover` 5 (out of breath), `hurt` 3, `hurt_back` 3, `death` 7 |
+  | `wicklure` | 72x56 | `disguise` 8, `disguise_look` 9 (peeks both ways), `windup` 7 (creaks back, jaws open), `snap` 5, `recover` 7 (3 to lie down in, then it heaves), `fold` 5 (a lamp again), `hurt` 3, `hurt_back` 3, `death` 10 |
+  | `inkcuttle` | 64x56 | `swim` 8, `swim_look` 8 (a wave of colour, tidies its arms), `turn` 4, `notice` 4, `aim` 6, `spit` 7 (a shot every other frame), `recover` 6 (pale, out of breath), `jet_windup` 4, `jet` 4 (1 to be off in, then a loop of 3), `settle` 3 (after the jet), `hurt` 3, `hurt_back` 3, `death` 9 (only the bone is left) |
+  | `anvilback` | 64x56 | `idle` 6, `idle_look` 8 (looks round its door), `walk` 8, `walk_look` 8 (over it), `brace` 5 (by how far it has turned), `turn` 3, `notice` 4, `windup` 7 (door and all on its hind legs), `bash` 4, `recover` 8 (the door lies flat), `flinch` 3 (iron rings), `death` 9 |
+  | `slagworm` | 64x56 | `burrow` 8, `burrow_look` 8 (breathes out), `rumble` 7 (the mound opens), `erupt` 6, `exposed` 8 (2 to slap down in, then it heaves), `exposed_hit` 2 (struck while it lies there), `dive` 6, `death` 9 (goes cold from the floor up) |
+  | `cinderpot` | 48x40 | `idle` 6, `idle_look` 9 (the lid will not keep still), `walk` 8, `turn` 4, `notice` 4, `windup` 6, `attack` 8 (a shot every other frame), `recover` 6 (empty), `hurt` 3, `hurt_back` 3, `death` 9 |
+  | `galeshrike` | 64x56 | `glide` 12, `glide_look` 11 (peers down and cries), `turn` 4, `notice` 4, `windup` 6, `rake` 5 (1 to be off in, then it trembles), `recover` 12 (stalls, rows itself up), `hurt` 3, `hurt_back` 3, `death` 9 (the mask falls after it) |
+  | `reelhook` | 56x48 | `idle` 6, `idle_look` 9 (tries the point of its hook), `walk` 8, `turn` 4, `notice` 4, `windup` 7 (round its head), `reel` 6 (thrown, then hand over hand), `snap_windup` 5, `bite` 4, `recover` 7, `hurt` 3, `hurt_back` 3, `death` 9 (the line runs out) |
+  | `cairnwarden` | 64x56 | `idle` 6, `idle_look` 9 (sets its top stone right), `walk` 8, `brace` 5 (by how far it has turned), `turn` 4, `notice` 4, `windup` 7, `shove` 5, `recover` 7, `recover_hit` 2 (struck while it is open), `flinch` 3, `death` 10 (a cairn again) |
+  | `hushpiper` | 56x48 | `idle` 6, `idle_look` 9 (one quiet note), `walk` 8, `turn` 4, `notice` 4, `play_windup` 8 (the notes gather), `play` 4 (and go out), `hush_windup` 5 (the pipe overhead), `hush` 5, `recover` 7, `hurt` 3, `hurt_back` 3, `death` 9 (a last breath through the pipe) |
+  | `ballastback` | 56x48 | `idle` 6, `idle_look` 9 (a foot out, sniffing), `walk` 8, `turn` 4, `notice` 4, `tuck` 8, `roll` 6 (2 to be off in, then it spins), `dizzy` 9 (3 to land on its back in, then it paddles), `dizzy_hit` 2, `shake` 5 (back on its feet), `flinch` 3, `death` 9 |
+  | `knelljelly` | 56x56 | `drift` 8, `drift_look` 8, `stroke` 8 (one per stroke it swims, by its clock), `turn` 4, `notice` 4, `charge` 8 (fills from the tentacles up), `toll` 5, `recover` 9, `recover_hit` 2, `flinch` 3, `death` 9 |
+  | `oarsman` | 76x68 | `idle` 6, `idle_look` 9 (water runs out of him), `walk` 8, `turn` 4, `notice` 4, `sweep_windup` 6, `sweep` 5, `over_windup` 7, `overhead` 5, `settle` 3, `recover` 9 (leans on the oar), `recover_hit` 2, `flinch` 3, `death` 9 (the coat empties) |
+  | `ferrymaster` | 76x68 | `idle` 6, `idle_look` 9 (lifts his lamp to look at it), `walk` 8, `turn` 4, `notice` 4, `sweep_windup` 6, `sweep` 5, `over_windup` 7, `overhead` 5, `settle` 3, `recover` 9, `recover_hit` 2, `flinch` 3, `death` 9, `throw_windup` 6, `throw` 4 |
+  | `brinechoir` | 64x56 | `idle` 8, `idle_look` 10 (the small one has a tune of its own), `walk` 8, `turn` 4, `notice` 4, `chant` 13 (one after the other comes in), `sing` 6, `puff_windup` 5, `puff` 5, `recover` 6, `hurt` 3, `hurt_back` 3, `death` 9 (they stop one after the other) |
+  | `thudkin` | 56x48 | `idle` 6, `idle_look` 10 (tries whether it hangs true), `walk` 8, `turn` 4, `notice` 4, `windup` 6, `leap` 7 (the last frame is the dive), `recover` 11 (stuck by its point, kicks, and is out), `hurt` 3, `hurt_back` 3, `death` 9 (spins like a top) |
+  | `glintwing` | 60x56 | `glide` 8, `glide_look` 9 (draws itself out and looks), `turn` 4, `notice` 4, `windup` 9 (click by click), `shoot` 4, `recover` 10 (2 to sink in, then it pants), `hurt` 3, `hurt_back` 3, `death` 9 (falls out of itself, the feathers last) |
+  | `lacuna` | 64x56 | `idle` 8, `idle_look` 10 (looks at one of its lights), `walk` 8, `turn` 4 (folds shut and opens the other way), `notice` 4, `fade` 7, `appear` 6, `windup` 6, `reave` 4, `recover` 9, `hurt` 3, `hurt_back` 3, `death` 9 (the hole closes, the lights go up) |
+  | `assayer` | 84x76 | `idle` 8, `idle_look` 11 (weighs), `walk` 8, `turn` 4, `notice` 4, `fade` 7, `appear` 6, `windup` 6, `reave` 4, `throw_windup` 8 (the weight once round over its hat), `throw` 5 (the weight leaves on the 3rd), `recover` 9, `recover_hit` 2, `flinch` 3, `death` 10 (what it carried is left) |
+  | `lintelhob` | 64x60 | `idle` 6, `idle_look` 9 (heaves the stone higher), `walk` 8, `brace` 5 (by how far it has turned), `turn` 4, `notice` 4, `windup` 7, `stoop` 4, `recover` 11 (the stone slides off and is put back), `recover_hit` 2, `flinch` 3, `death` 9 (the stone stands behind it) |
+  | `lodehulk` | 84x76 | `idle` 8, `idle_look` 10 (a fist on its heart), `walk` 8, `turn` 4, `notice` 4, `windup` 9, `press` 5, `recover` 10 (until the heart glows again), `recover_hit` 2, `flinch` 3, `death` 9 (runs down and sets) |
+  | `splicer` | 56x52 | `idle` 6, `idle_look` 9 (threads its needle), `walk` 8, `turn` 4, `notice` 4, `windup` 8 (the loop grows), `splice` 5, `settle` 3 (a tug at the line), `recover` 10 (tangled in its own thread), `hurt` 3, `hurt_back` 3, `death` 9 (unwinds) |
+  | `cutpurse` | 44x40 | `idle` 8, `idle_look` 9 (bites on a coin), `walk` 8, `run` 8, `turn` 4, `startle` 4, `hop` 4, `spent` 8 (over its purse), `spent_hit` 2, `gone` 5 (dives into it), `flinch` 3, `death` 8 |
+  | `mosswink` | 44x40 | `hidden` 8, `hidden_look` 9 (a crack, both ways), `peek` 4, `idle` 8 (peeking), `act` 6, `bite` 4, `spent` 10 (something in its eye), `spent_hit` 2, `shut` 3, `flinch` 3, `death` 9 (a flower) |
+  | `crumbcaller` | 44x40 | `idle` 8, `idle_look` 10 (tries its crust), `walk` 8, `turn` 4, `notice` 4, `act` 6, `call` 5, `settle` 3, `flinch` 3, `death` 9 (the whistle has one note left) |
+  | `glasshare` | 44x40 | `idle` 8, `idle_look` 9 (flicks an ear and listens), `walk` 8, `run` 8, `turn` 4, `startle` 4, `hop` 4, `spent` 8, `spent_hit` 2, `gone` 5 (turns edge on), `flinch` 3, `death` 9 (a line, then all of it) |
+  | `stillshard` | 44x40 | `hidden` 8, `hidden_look` 9, `peek` 4, `idle` 8 (peeking), `act` 6 (pulls its spikes wide), `bite` 4, `spent` 10 (pinched its fingers), `spent_hit` 2, `shut` 3, `flinch` 3, `death` 9 (the spikes fall from it) |
+  | `tuningtoad` | 44x40 | `idle` 8, `idle_look` 9 (compares), `walk` 8, `turn` 4, `notice` 4, `act` 6, `call` 5, `settle` 3, `flinch` 3, `death` 9 (the fork goes on humming) |
+  | `cinderstoat` | 44x40 | `idle` 8, `idle_look` 9 (throws its cog up), `walk` 8, `run` 8, `turn` 4, `startle` 4, `hop` 4, `spent` 8 (flat out, every breath glowing), `spent_hit` 2, `gone` 5 (rolls up and burns away), `flinch` 3, `death` 9 (the embers go out from the tail on) |
+  | `coldcoal` | 44x40 | `hidden` 8 (it sighs), `hidden_look` 9, `peek` 4, `idle` 8 (peeking), `act` 6, `bite` 4, `spent` 10 (coughs), `spent_hit` 2, `shut` 3, `flinch` 3, `death` 9 (falls open) |
+  | `ratchethen` | 44x40 | `idle` 8, `idle_look` 9 (runs down and slips on), `walk` 8, `turn` 4, `notice` 4, `act` 6, `call` 5 (an egg with it), `settle` 3, `flinch` 3, `death` 10 (one more egg) |
+  | `windhopper` | 44x40 | `idle` 8, `idle_look` 9 (no wind, it fans some), `walk` 8, `run` 8, `turn` 4, `startle` 4, `hop` 4, `spent` 8 (under its sail), `spent_hit` 2, `gone` 5 (the wind takes it), `flinch` 3, `death` 9 (the sail comes down last) |
+  | `prayerleaf` | 44x40 | `hidden` 8, `hidden_look` 9, `peek` 4, `idle` 8 (peeking), `act` 6 (folds itself small), `bite` 4, `spent` 10 (can not get smooth), `spent_hit` 2, `shut` 3, `flinch` 3, `death` 9 (the wind turns a page) |
+  | `loftling` | 44x40 | `idle` 8, `idle_look` 9 (looks into its horn), `walk` 8, `turn` 4, `notice` 4, `act` 6, `call` 5, `settle` 3, `flinch` 3, `death` 10 (the horn outlives it) |
+  | `brassshrimp` | 44x40 | `idle` 8, `idle_look` 9 (opens its purse, looks, shuts it), `walk` 8, `run` 8, `turn` 4, `startle` 4, `hop` 4, `spent` 8, `spent_hit` 2, `gone` 5 (backwards, bubbles), `flinch` 3, `death` 9 |
+  | `mockpearl` | 44x40 | `hidden` 8, `hidden_look` 9 (the tip of a tongue goes along the crack), `peek` 4, `idle` 8 (peeking), `act` 6, `bite` 4, `spent` 10 (has bitten it), `spent_hit` 2, `shut` 3, `flinch` 3, `death` 9 (the pearl rolls away) |
+  | `shoalmother` | 44x40 | `idle` 8, `idle_look` 9 (counts), `walk` 8, `turn` 4, `notice` 4, `act` 6 (the bell laid right back), `call` 5, `settle` 3, `flinch` 3, `death` 9 (the bell, of its own accord) |
+  | `strayounce` | 44x40 | `idle` 8, `idle_look` 9 (makes itself heavy), `walk` 8, `run` 8, `turn` 4, `startle` 4, `hop` 4, `spent` 8 (weighs its ounce again), `spent_hit` 2, `gone` 5 (too light), `flinch` 3, `death` 9 (rings and rolls) |
+  | `keyhole` | 44x40 | `hidden` 8, `hidden_look` 9, `peek` 4, `idle` 8 (peeking), `act` 6, `bite` 4, `spent` 10 (holds on until the ringing stops), `spent_hit` 2, `shut` 3, `flinch` 3, `death` 9 (the hands let go) |
+  | `threadbare` | 44x40 | `idle` 8, `idle_look` 9 (pulls a thread, sews it up), `walk` 8, `turn` 4, `notice` 4, `act` 6 (winds it round its hand), `call` 5, `settle` 3, `flinch` 3, `death` 9 (comes undone from below) |
+  | `silverfish` | 48x32 | `idle` 8, `idle_look` 9 (reads what is in its mouth), `walk` 8, `run` 8, `turn` 4, `startle` 4, `hop` 4, `spent` 8 (flat as a ribbon), `spent_hit` 2, `gone` 5 (down a crack), `flinch` 3, `death` 10 (its page covers it up) |
+  | `buttonjar` | 40x40 | `hidden` 8, `hidden_look` 9 (counts), `peek` 4, `idle` 8, `act` 6, `bite` 4, `spent` 10 (one has gone down the wrong way), `spent_hit` 2, `shut` 3, `flinch` 3, `death` 10 (they all roll out) |
+  | `dinnergong` | 40x40 | `idle` 8, `idle_look` 9 (tries how it sounds), `walk` 8, `turn` 4, `notice` 4, `act` 6, `call` 5, `settle` 3, `flinch` 3, `death` 13 (spins itself flat; the beater falls on it) |
+  | `tollbar` | 80x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `tangle` | 96x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `clapper` | 64x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 11, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `siphon` | 80x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 10 |
+  | `eavesdrop` | 64x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 12 |
+  | `wickweaver` | 64x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 4, `flinch` 3, `death` 13 |
+  | `sevenfold` | 64x64 | `rest` 4, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 3, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `echoheron` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 13 |
+  | `clutchstone` | 80x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `bare` 8, `flinch` 3, `death` 12 |
+  | `snuffer` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `grist` | 80x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `slagwife` | 80x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `wheeze` | 80x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `strongbox` | 64x64 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `gantry` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `kiteabbot` | 80x64 | `rest` 4, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `weathercock` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 12 |
+  | `cantor` | 64x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 13 |
+  | `standard` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `heldbreath` | 96x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 4, `flinch` 3, `death` 11 |
+  | `saintnobody` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 14 |
+  | `saltwidow` | 64x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 12 |
+  | `sluicejaw` | 96x64 | `rest` 4, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `bare` 8, `flinch` 3, `death` 13 |
+  | `figurehead` | 96x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 11 |
+  | `divernought` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 12 |
+  | `stairwright` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 6, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 12 |
+  | `upstairs` | 64x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 3, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 12 |
+  | `linewalker` | 96x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `lean` 8, `flinch` 3, `death` 12 |
+  | `deadweight` | 80x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 13 |
+  | `tallboy` | 112x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `open` 8, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 13 |
+  | `bellpull` | 80x88 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `rung` 4, `flinch` 3, `death` 13 |
+  | `wingchair` | 120x80 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `walk` 8, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `shut` 8, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 12 |
+  | `housemartlet` | 104x88 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 12 |
+  | `halfpast` | 96x88 | `rest` 8, `wake` 5, `idle` 8, `idle_look` 9, `turn` 4, `a_windup` 7, `a` 5, `b_windup` 7, `b` 5, `c_windup` 7, `c` 4, `tired` 8, `tired_hit` 2, `rise` 3, `flinch` 3, `death` 13 |
 
 - `enemies/driplurk_glow.png` (added through `tools/artgen/redraw/driplurk.py`, `driplurk_glow` under
-  the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png`.
+  the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png` (and cut like all of them).
   Any kind gets such an overlay drawn on top automatically if a `<sprite>_glow` sheet exists.
 - Act 3 (`tools/artgen/redraw/anvilback.py`, `slagworm.py`, `cinderpot.py`, `sparkmite.py`,
   `kilnwraith.py`): `anvilback` (48x48: `idle`, `walk`, `windup` reared up, slab hauled high,
@@ -246,16 +322,12 @@ fall back to the table above. Names must match the table.
   Galewell look: storm-blue, sandstone and rose bodies with bone and lamp-light accents in front of
   quiet teal air; dark middle tones, because lanterns bleach pale ones.
 - Act 5 (`tools/artgen/redraw/tide_foes.py` with the shared kit `artkit.py`; cells may be non-square;
-  the last frame of every windup row is meant to be held; deaths end in a settled heap): `wicklure` (64x48, post at x = 18;
-  its `disguise` copies `props/harbour_lamp.png` pixel for pixel in `LAMP_ROWS`:
-  `disguise`, `windup`, `snap`, `recover`, `hurt`, `death`), `ballastback` (40x40: `idle`, `walk`,
-  `tuck`, `roll`, `dizzy`, `hurt`, `death`), `knelljelly` (40x40, centred: `drift`, `charge`, `toll`,
-  `recover`, `hurt`, `death`; fx `knelljelly_ring`), `inkcuttle` (48x48, centred: `swim`, `aim`,
-  `spit`, `jet`, `hurt`, `death`; fx `inkcuttle_bolt`, `inkcuttle_cloud`), `oarsman` and
-  `ferrymaster` (64x64, standing at x = 26: `idle`, `walk`, `sweep_windup`, `sweep`, `over_windup`,
-  `overhead`, `recover`, `hurt`, `death`; the Ferrymaster also `throw_windup`, `throw`; fx
-  `oarsman_wave`, `ferrymaster_lamp`), `brinechoir` (48x48: `idle`, `walk`, `chant`, `sing`, `puff`,
-  `recover`, `hurt`, `death`; fx `brinechoir_note`, `brinechoir_puff`), `falselight` (192x160 boss,
+  the last frame of every windup row is meant to be held; deaths end in a settled heap): `wicklure`
+  (its `disguise` copies `props/harbour_lamp.png` pixel for pixel in `LAMP_ROWS`), `ballastback`,
+  `knelljelly` (centred; fx `knelljelly_ring`), `inkcuttle` (centred; fx `inkcuttle_bolt`,
+  `inkcuttle_cloud`), `oarsman` and `ferrymaster` (the same strokes; fx `oarsman_wave`,
+  `ferrymaster_lamp`), `brinechoir` (fx `brinechoir_note`, `brinechoir_puff`): cells and rows in
+  the table "Life between the blows" above; `falselight` (192x160 boss,
   feet (96, 159), packed in 8 columns: per phase `idle`, `walk`, `pincer_windup` / `pincer`,
   `beam_windup` / `beam`, `hunch` / `lob`, `bellow` / `surge`, `hurt`, phase 3 also
   `scuttle_windup` / `scuttle`, `gather` / `cast`; plus `rest`, `roar`, 8-frame `death`; fx
@@ -266,14 +338,10 @@ fall back to the table above. Names must match the table.
   exactly the three `tide_foes.LIGHT` tones.
 - Act 6 (`tools/artgen/redraw/dusk_foes.py`, the boss in `dusk_foes_counterpoise.py`, what they share in
   `dusk_foes_kit.py` on the ramps of `dusk_kit.py`; names, sizes and rules in [PLUMBLESS.md](PLUMBLESS.md); the last
-  frame of every windup row is meant to be held): `thudkin` (40x40: `idle`, `walk`, `windup`, `leap`, `recover` stuck in the
-  floor, `hurt`, `death`; fx `thudkin_wave` (ground: `roll`)), `glintwing` (48x48, centred: `glide`, `windup`, `shoot`,
-  `recover`, `hurt`, `death`; fx `glintwing_bolt` (`fly`)), `lacuna` (48x48, standing at x = 18: `idle`, `walk`, `fade`,
-  `appear`, `windup`, `reave`, `recover`, `hurt`, `death`; fx `lacuna_ring` (`ring`, on the floor)), `assayer` (64x64,
-  standing at x = 29: as the Lacuna, and `throw_windup`, `throw`; fx `assayer_weight` (`fly`)), `lintelhob` (48x48: `idle`,
-  `walk`, `windup`, `stoop`, `recover` with the stone slid off, `hurt`, `death`), `lodehulk` (64x64: `idle`, `walk`, `windup`,
-  `press`, `recover`, `hurt`, `death`; fx `lodehulk_ring` (`press`, 128 px across, its rim is the reach)), `splicer`
-  (40x40, standing at x = 17: `idle`, `walk`, `windup`, `splice`, `recover`, `hurt`, `death`), `counterpoise` (192x160 boss,
+  frame of every windup row is meant to be held): `thudkin` (fx `thudkin_wave`
+  (ground: `roll`)), `glintwing` (centred; fx `glintwing_bolt` (`fly`)), `lacuna` (fx `lacuna_ring` (`ring`, on the floor)),
+  `assayer` (fx `assayer_weight` (`fly`)), `lintelhob`, `lodehulk` (fx `lodehulk_ring` (`press`, 128 px across, its rim is the
+  reach)), `splicer`: cells and rows in the table "Life between the blows" above; `counterpoise` (192x160 boss,
   feet (96, 159), packed in 8 columns: per phase `idle`, `walk`, `pan_windup` / `pan`, `swing_windup` / `swing`,
   `tip_windup` / `tip` (low pan on the facing side), `heave` / `lob`, `hurt`; phases 2 and 3 `gather` / `cast`; phase 3
   `whirl_windup` / `whirl`, folded to under half its height; plus `rest`, `roar`, 8-frame `death`; fx `counterpoise_weight`
@@ -297,6 +365,9 @@ fall back to the table above. Names must match the table.
   surrounded by them, frame-for-frame, listed
   under the kind's `fx`). The game draws it unshaded over the enemy, so eyes, cores and flames
   stay bright under the lighting model. Frames with nothing hot in them may be empty.
+  In the file each frame is cut to what is lit and the same picture is kept once (`tools/artgen/glow.py`; 233 MB of
+  them had become 34); which piece goes where stands in the entry's `cut`. The game draws a piece on the whole cell,
+  with the same corners as the body (`show_frame`, `glow_map.gdshader`), so it falls on the same pixels at any size.
 
 ## Lighting and atmosphere (`tools/artgen/redraw/lights.py`, `assets/lights/`)
 

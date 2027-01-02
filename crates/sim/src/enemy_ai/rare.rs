@@ -522,11 +522,17 @@ pub fn unaware(b: &EnemyBrain) -> bool {
 
 pub(super) fn sprite_anim(b: &EnemyBrain, moving: bool) -> &'static str {
     match (way(b), b.mode) {
-        (_, Mode::Attack | Mode::Windup | Mode::Intro) => "act",
+        (_, Mode::Windup) => "act",
+        (Some(RareWay::Hide), Mode::Attack) => "bite",
+        (_, Mode::Attack) => "call",
+        (_, Mode::Intro) => "startle",
+        (_, Mode::Fall) => "hop",
+        (_, Mode::Recover) => "spent",
+        (_, Mode::Burrow) => "gone",
         (Some(RareWay::Hide), Mode::Idle) => "hidden",
-        (Some(RareWay::Hide), Mode::Chase) if b.t > PEEK => "act",
-        (_, Mode::Fall) => "move",
-        _ if moving => "move",
+        (Some(RareWay::Hide), Mode::Chase) if b.t > PEEK => "peek",
+        (Some(RareWay::Flee), Mode::Chase) if moving => "run",
+        _ if moving => "walk",
         _ => "idle",
     }
 }

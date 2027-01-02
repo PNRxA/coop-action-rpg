@@ -1,9 +1,15 @@
-"""Reelhook (40x40): a squat line-thrower under overlapping sandstone plates, with a big rope drum on
+"""Reelhook (56x48): a squat line-thrower under overlapping sandstone plates, with a big rope drum on
 its back, a jaw like a trap and one long arm that throws a steel hook. Plus the hook in flight.
 
 A pose is a body centre and tilt, a head (point, angle, how far the jaws gape), the arm (elbow and
 hand), four foot targets and the drum (how much rope is on it, how far it has turned).
 Most of the body stays on the middle tones: lantern light close by lifts them all.
+
+How it moves: it is an angler. It has a great deal of patience and one very quick wrist; the body sits, the arm works, and
+the drum on its back rattles on a little after everything else has stopped.
+
+Poses are written in the pixels of a 40x40 cell with the floor under row 39; the sheet's has 8 px more on either side
+and above.
 """
 from __future__ import annotations
 
@@ -12,8 +18,10 @@ import math
 import artkit as K
 import raster as R
 from redraw import gale_kit as G
+from redraw.foe_kit import mirrored, mix, streaks
 
-CELL = 40
+WIDE, TALL = 56, 48
+OX, OY = 8, 8
 GROUND = 39         # first row below the feet; the outline lies on it
 Z, PIVOT = 0.86, (19.0, 39.0)
 H = K.ramp("221630", "3c2a40", "5a4050", "7c5c60", "a07c70", "c8a88c")     # dusky hide under the plates
@@ -26,10 +34,10 @@ class Canvas(K.Spr):
     stay in cell pixels (eyes keep their size)."""
 
     def __init__(self):
-        super().__init__(CELL)
+        super().__init__(WIDE, TALL)
 
     def at(self, x, y):
-        return PIVOT[0] + (x - PIVOT[0]) * Z, PIVOT[1] + (y - PIVOT[1]) * Z
+        return OX + PIVOT[0] + (x - PIVOT[0]) * Z, OY + PIVOT[1] + (y - PIVOT[1]) * Z
 
     def blob(self, pts, closed=True):
         return super().blob([self.at(*q) for q in pts], closed)
@@ -215,7 +223,7 @@ def arm(s, sh, elbow, hand):
 def beast(at=(17.6, 29.0), deg=0.0, hd=(6.0, -2.4), hdeg=0.0, gape=0.0, eye="open", elbow=(1.4, 5.8), hand=(6.4, 7.4),
           reel=(-4.0, -12.4), full=1.0, turn=0, rdeg=0.0, near=(11.0, 23.0), far=(16.0, 27.0), lifts=(0, 0, 0, 0),
           lift=0.0,
-          line=None, claw=None, bared=False):
+          line=None, claw=None, bared=False, fx=()):
     """hd, elbow, hand, reel: offsets from the body centre. line: rope points, claw: (point, angle)."""
     s = Canvas()
     p = At(*at, deg)
@@ -234,7 +242,40 @@ def beast(at=(17.6, 29.0), deg=0.0, hd=(6.0, -2.4), hdeg=0.0, gape=0.0, eye="ope
     if claw:
         hook(s, *claw)
     arm(s, p.one(1.0, 0.4), q(elbow), q(hand))
+    for f in fx:
+        f(s)
     return s
+
+
+def whirl(x, y, rx, ry, a0, a1, tone=4):
+    """The arc the hook has just been along."""
+    def fx(s):
+        pts = [(x + rx * K.cos(math.radians(a0 + (a1 - a0) * k / 8)), y + ry * K.sin(math.radians(a0 + (a1 - a0) * k / 8))) for k in range(9)]
+        s.put(s.line(*pts) & ~s.alpha, K.STEEL[tone])
+        s.put(s.line(*pts[3:]) & ~s.alpha, K.STEEL[max(2, tone - 1)])
+    return fx
+
+
+def puffs(*at):
+    """Grit off the floor."""
+    def fx(s):
+        for x, y, q in at:
+            m = s.blob([(x - q, y + q * 0.7), (x - q * 0.8, y - q * 0.3), (x, y - q), (x + q * 0.8, y - q * 0.4), (x + q, y + q * 0.7)]) & ~s.alpha
+            s.put(m, S[2])
+            s.put(m & ~R.shift(m, 0, 1), S[3])
+    return fx
+
+
+REST = dict(at=(17.6, 29.0), deg=0.0, hd=(6.0, -2.4), hdeg=0.0, gape=0.0, elbow=(1.4, 5.8), hand=(6.4, 7.4), reel=(-4.0, -12.4), full=1.0, rdeg=0.0,
+            near=(11.0, 23.0), far=(16.0, 27.0), lifts=(0, 0, 0, 0), lift=0.0)
+
+
+def between(a, b, t, **more):
+    """A pose `t` of the way from one to another; what `more` says holds as it is."""
+    a, b = dict(REST, **a), dict(REST, **b)
+    out = {k: mix(a[k], b[k], t) for k in REST}
+    out.update(more)
+    return beast(**out)
 
 
 def resting(dy=0.0, dh=0.0, swing=0.0, **kw):
@@ -254,14 +295,14 @@ def step(u, reach=4.2, lift=4.0):
     return -reach + 2 * reach * v, lift * K.sin(math.pi * v)
 
 
-def walk_frame(i):
-    u = i / 6
+def walk_frame(i, n=8):
+    u = i / n
     st = [step(u + o) for o in (0.0, 0.5, 0.5, 0.0)]
     home = (11.0, 23.0, 16.0, 27.0)
     x = [home[k] + st[k][0] for k in range(4)]
     bob = K.cos(4 * math.pi * (u - 0.1)) * 0.7
-    return resting(dy=bob, dh=K.cos(4 * math.pi * (u - 0.27)) * 0.6, swing=K.wave(i, 6, 0.2), near=x[:2], far=x[2:],
-                   lifts=[q[1] for q in st], reel=(-4.0 + K.wave(i, 6, 0.1, 0.6), -12.4 - bob * 0.4), rdeg=3 * bob)
+    return resting(dy=bob, dh=K.cos(4 * math.pi * (u - 0.27)) * 0.6, swing=K.wave(i, n, 0.2), near=x[:2], far=x[2:],
+                   lifts=[q[1] for q in st], reel=(-4.0 + K.wave(i, n, 0.1, 0.6), -12.4 - bob * 0.4), rdeg=3 * bob)
 
 
 def floor_hook(s, x, deg=-90):
@@ -272,47 +313,41 @@ def mound(s, top, x0=4, x1=36):
     """The hide sinking into itself."""
     m = s.blob([(x0, 40), (x0 + 1, 39 - top * 0.5), (x0 + 8, 39 - top), (22, 39 - top), (x1 - 5, 39 - top * 0.6),
                 (x1, 40)])
-    m &= s.rect(1, 0, 38, GROUND - 1)
+    m &= s.rect(1, 0, WIDE - 2, GROUND + OY - 1)
     G.add(s, m, K.INK)
     s.put(m, H[1])
     s.put(m & ~R.shift(m, 0, 3), H[2])
 
 
 def deaths():
-    a = beast(at=(16.6, 28.6), deg=-14, hd=(6.0, -4.4), hdeg=-24, gape=30, eye="x", elbow=(7.4, 2.0), hand=(13.4, 1.0),
-              reel=(-5.0, -15.6), rdeg=-14, near=(10.0, 23.6), lift=1.4, claw=((30.6, 31.0), -64))
-    # the legs give way, the drum tears off its saddle
-    b = beast(at=(18.4, 33.0), deg=6, hd=(6.0, -0.8), hdeg=12, gape=12, eye="x", elbow=(6.0, 4.0), hand=(13.4, 3.4),
-              reel=(-6.4, -19.4), rdeg=-44, lift=2.0, near=(10.0, 26.0), far=(15.0, 29.0), line=[(10, 18), (17, 17),
-                                                                                                 (20, 26)])
-    # it rolls down behind while plates and jaw drop
-    c = Canvas()
-    drum(c, (11.4, 25.4), 0.8, 0, -66)
-    mound(c, 11, 6)
-    plate(c, (14.0, 30.0), -30)
-    plate(c, (21.0, 26.4), 10, 1.0, 1.05)
-    head(c, (24.0, 33.6), 14, 4.0, "x")
-    plate(c, (17.0, 35.0), -8, 0.95, 0.9)
-    floor_hook(c, 30.0)
-    d = Canvas()
-    heap(d, 30.0, -96, 1.0)
-    e = Canvas()
-    heap(e, 31.0, -90, 0.0)
-    return [a, b, *(clip(s) for s in (c, d, e))]
-
-
-def heap(s, drum_y, deg, up):
-    drum(s, (9.8, drum_y), 0.7, 0, deg)
-    mound(s, 6 + up, 8)
-    plate(s, (20.4, 31.4 - up * 2), 8, 1.0, 1.0)
-    head(s, (23.4, 34.0 - up * 0.4), 12, 0.0, "x")
-    plate(s, (16.6, 35.0), -14, 0.95, 0.9)
-    rope(s, [(9, 38), (13, 36), (18, 38), (24, 37), (29, 38)])
+    """The line runs out. The drum spins itself empty while it goes down, and the bare spool rolls off and falls over."""
+    a = beast(at=(16.6, 28.6), deg=-14, hd=(6.0, -4.4), hdeg=-24, gape=30, eye="x", elbow=(7.4, 2.0), hand=(13.4, 1.0), reel=(-5.0, -15.6), rdeg=-14, near=(10.0, 23.6), lift=1.4,
+              claw=((30.6, 31.0), -64))
+    a2 = beast(at=(16.0, 29.0), deg=-20, hd=(5.6, -5.0), hdeg=-34, gape=44, eye="x", elbow=(4.0, -6.0), hand=(8.6, -13.0), reel=(-6.0, -15.6), rdeg=-20, near=(9.0, 23.0), lift=1.6, full=0.75, turn=1,
+               line=[(9, 9), (4, 0), (14, -4), (22, 2), (17, 8), (26, 10), (31, 4)], claw=((31, 4), -120))
+    b = beast(at=(18.0, 32.0), deg=0, hd=(6.0, -0.8), hdeg=8, gape=18, eye="x", elbow=(6.0, 3.0), hand=(13.4, 1.4), reel=(-6.4, -18.4), rdeg=-40, lift=2.0, near=(10.0, 26.0), far=(15.0, 29.0), full=0.45,
+              line=[(10, 15), (16, 4), (24, 8), (18, 14), (27, 18), (35, 12), (38, 22)])
+    b2 = beast(at=(18.6, 33.6), deg=8, hd=(6.0, -0.6), hdeg=14, gape=8, eye="x", elbow=(6.0, 4.0), hand=(13.4, 3.4), reel=(-9.4, -14.0), rdeg=-70, lift=2.0, near=(10.0, 26.0), far=(15.0, 29.0), full=0.2, turn=1,
+               line=[(8, 21), (14, 15), (21, 20), (27, 16), (33, 24), (36, 34)], fx=(puffs((36, 37, 2.2)),))
+    out = [a, a2, b, b2]
+    for k, (dx, dy, dg) in enumerate(((6.4, 31.0, -100), (1.4, 33.4, -190), (-1.6, 33.6, -230), (-2.4, 34.6, -268), (-2.4, 34.6, -270))):
+        c = Canvas()
+        drum(c, (dx, dy), 0.0, k, dg)
+        mound(c, (10, 8, 6.6, 6, 6)[k], 7)
+        plate(c, (20.4, (28.0, 30.4, 31.4, 31.4, 31.4)[k]), (2, 12, 8, 8, 8)[k], 1.0, 1.0)
+        head(c, (23.4, (33.0, 34.2, 34.0, 34.0, 34.0)[k]), (16, 10, 12, 12, 12)[k], (4.0, 2.0, 0, 0, 0)[k], "x")
+        plate(c, (16.6, 35.0), -14, 0.95, 0.9)
+        y = (4, 1.6, 0, 0, 0)[k]
+        rope(c, [(dx + 5, 38 - y), (13, 35 - y * 2), (18, 38 - y), (24, 36 - y * 1.6), (30, 38), (35, 37 - y), (38, 38)])
+        if k < 2:
+            puffs((dx - 4, 37.4, 2.4 - k), (34, 37.6, 1.6))(c)
+        out.append(clip(c))
+    return out
 
 
 def clip(s):
     """Nothing below the floor; its row carries the outline."""
-    s.put(s.alpha & s.rect(0, GROUND, CELL, GROUND), K.INK)
+    s.put(s.alpha & s.rect(0, GROUND + OY, WIDE, GROUND + OY), K.INK)
     return s
 
 
@@ -321,8 +356,8 @@ def tidy(s):
     glowing eye stay."""
     keep = {tuple(K.INK)} | {tuple(c) for c in E}
     src = s.rgba.copy()
-    for y in range(1, CELL - 1):
-        for x in range(1, CELL - 1):
+    for y in range(1, TALL - 1):
+        for x in range(1, WIDE - 1):
             c = tuple(src[y, x])
             if not c[3] or c in keep:
                 continue
@@ -335,47 +370,65 @@ def tidy(s):
 
 
 def frames():
-    idle = [resting(), resting(dy=0.4, dh=0.4), resting(dy=1.0, dh=0.6, swing=-0.6, turn=0, lift=0.3),
-            resting(dy=0.6, dh=0.0, swing=0.4)]
-    # hook: the arm swings down and back, up, and holds with the hook whirling overhead
-    windup = [beast(at=(18.0, 29.6), deg=4, hd=(6.0, -1.6), elbow=(-5.0, 2.0), hand=(-11.4, 0.0), turn=1,
-                    claw=((6.4, 30.4), 16)),
-              beast(at=(17.6, 29.4), deg=-4, hd=(6.0, -2.4), elbow=(-6.0, -6.0), hand=(-11.0, -12.0), full=0.7, turn=2,
-                    line=[(6.6, 15), (4.6, 12), (6, 9)], claw=((6.6, 9.0), -80)),
-              beast(at=(17.0, 29.4), deg=-10, hd=(6.4, -2.0), hdeg=-4, elbow=(-7.0, -8.0), hand=(-10.4, -16.6),
-                    eye="hot",
-                    reel=(-1.6, -12.4), full=0.2, turn=0, near=(10.0, 24.0), line=[(7, 11), (11, 7), (18, 8)],
-                    claw=((19.6, 8.6), -80))]
-    reel = [beast(at=(17.0, 29.6), deg=-4, hd=(5.4, 1.0), hdeg=6, elbow=(7.4, -6.6), hand=(15.0, -4.8),
-                  full=0.35, turn=0,
-                  near=(10.0, 24.4), line=[(14, 14), (22, 17), (32, 24.6), (38, 25)]),
-            beast(at=(15.8, 30.0), deg=-9, hd=(5.4, 1.0), hdeg=3, elbow=(5.4, -7.0), hand=(12.6, -5.2),
-                  full=0.65, turn=1,
-                  near=(10.0, 24.4), line=[(13, 14), (20, 17), (28, 24.8), (38, 25)])]
-    # bite: the head draws back into the shell and the trap opens
+    idle = [resting(), resting(dy=0.3, dh=0.2, swing=0.3), resting(dy=0.7, dh=0.5, swing=0.2), resting(dy=1.0, dh=0.6, swing=-0.4, lift=0.3), resting(dy=0.7, dh=0.3, swing=-0.5, lift=0.2),
+            resting(dy=0.3, dh=0.0, swing=0.0)]
+    # It takes the hook up to its eye, tries the point with its tongue out, and gives the drum a quarter turn.
+    UPTO = dict(at=(17.4, 29.4), deg=-3, hd=(5.0, -1.0), hdeg=-4, elbow=(6.6, 2.4), hand=(14.4, -1.6))
+    idle_look = [resting(dy=0.5, dh=0.4, swing=0.6), between({}, UPTO, 0.5, claw=((29.4, 31.0), -50)), between(UPTO, UPTO, 0, claw=((32.4, 24.6), -30)),
+                 between(UPTO, UPTO, 0, hand=(14.6, -3.4), hdeg=-8, gape=8, claw=((33.0, 23.0), -10), eye="tired"), between(UPTO, UPTO, 0, hand=(14.2, -3.0), hdeg=-4, gape=12, claw=((32.6, 23.4), -20)),
+                 between(UPTO, {}, 0.5, claw=((29.4, 31.0), -50)), resting(dy=0.4, dh=0.8, reel=(-4.0, -13.0), rdeg=-8, turn=1), resting(dy=0.8, dh=0.4, reel=(-4.0, -12.0), rdeg=6, turn=2),
+                 resting(dy=0.2, dh=0.0, rdeg=-2, turn=3, swing=-0.4)]
+    turn = [mirrored(resting(at=(18.0, 29.6), hd=(4.4, -1.2), hdeg=8, swing=-1.0, elbow=(0.4, 5.6), hand=(4.0, 7.0), near=(12.0, 22.0)), 28),
+            mirrored(beast(at=(18.4, 30.0), hd=(1.6, -1.0), hdeg=10, eye="tired", elbow=(-1.0, 5.0), hand=(1.4, 7.6), near=(14.0, 21.0), far=(17.0, 24.0), lifts=(2, 0, 0, 2), reel=(-1.6, -12.0)), 28),
+            beast(at=(18.4, 30.0), hd=(2.6, -1.4), hdeg=4, elbow=(0.0, 5.6), hand=(3.4, 7.8), near=(14.0, 21.0), far=(17.0, 24.0), lifts=(0, 2, 2, 0), reel=(-2.4, -12.0), rdeg=8, claw=((23.0, 36.0), -70)),
+            resting(at=(17.2, 29.2), dh=0.6, hd=(6.6, -2.0), hdeg=5, swing=1.4, rdeg=-9, reel=(-5.0, -12.2))]
+    notice = [resting(dy=1.2, dh=1.2, hdeg=8, eye="tired"), resting(at=(16.8, 28.6), deg=-8, hd=(5.8, -5.0), hdeg=-16, gape=10, reel=(-5.0, -14.0), rdeg=-10, lift=1.4, swing=1.2),
+              resting(at=(17.0, 28.8), deg=-6, hd=(6.0, -4.4), hdeg=-12, gape=6, reel=(-4.4, -12.4), rdeg=8, lift=0.8, swing=-0.8), resting(dy=0.5, dh=0.6, hdeg=3, rdeg=-4, swing=0.5)]
+    DROP = dict(at=(18.0, 29.6), deg=4, hd=(6.0, -1.6), elbow=(-5.0, 2.0), hand=(-11.4, 0.0))
+    OVER = dict(at=(17.6, 29.4), deg=-4, hd=(6.0, -2.4), elbow=(-6.0, -6.0), hand=(-11.0, -12.0), full=0.7)
+    HIGH = dict(at=(17.0, 29.4), deg=-10, hd=(6.4, -2.0), hdeg=-4, elbow=(-7.0, -8.0), hand=(-10.4, -16.6), reel=(-1.6, -12.4), full=0.3, near=(10.0, 24.0))
+    # Down and back, up, and round and round over its head, each round wider than the last.
+    windup = [between({}, DROP, 0.5, claw=((16.0, 36.0), -20)), between(DROP, DROP, 0, turn=1, claw=((6.4, 30.4), 16)),
+              between(OVER, OVER, 0, turn=2, line=[(6.6, 15), (4.6, 12), (6, 9)], claw=((6.6, 9.0), -80), fx=(whirl(12, 20, 15, 14, 130, 215),)),
+              between(HIGH, HIGH, 0, turn=0, line=[(7, 11), (11, 7), (18, 8)], claw=((19.6, 8.6), -80), fx=(whirl(10, 7, 12, 4.6, 180, 340),)),
+              between(HIGH, HIGH, 0, hand=(-10.0, -17.0), full=0.25, turn=1, line=[(7, 11), (3, 13), (-0.6, 11)], claw=((-1.4, 10.6), 80), eye="hot", fx=(whirl(10, 9, 14, 5, 0, 150),)),
+              between(HIGH, HIGH, 0, hand=(-10.4, -17.0), full=0.2, turn=2, line=[(7, 11), (13, 5), (23, 7)], claw=((24.6, 7.4), -84), eye="hot", fx=(whirl(10, 8, 17, 6, 190, 345, 5),)),
+              between(HIGH, HIGH, 0, at=(15.8, 30.0), deg=-15, hd=(6.6, -2.4), hdeg=-9, gape=8, hand=(-11.4, -15.4), elbow=(-8.4, -6.0), full=0.15, turn=1, line=[(4, 13), (1, 10), (-0.6, 5)], claw=((-1.0, 4.0), 140),
+                      near=(8.6, 24.0), eye="hot", fx=(whirl(9, 9, 15, 7, 0, 205, 5),))]
+    THROWN = dict(at=(20.0, 29.2), deg=7, hd=(5.6, 0.6), hdeg=6, elbow=(8.4, -4.0), hand=(17.4, -2.4), full=0.05, near=(9.0, 26.0))
+    R0 = dict(at=(17.0, 29.6), deg=-4, hd=(5.4, 1.0), hdeg=6, elbow=(7.4, -6.6), hand=(15.0, -4.8), full=0.35, near=(10.0, 24.4))
+    R1 = dict(at=(15.8, 30.0), deg=-9, hd=(5.4, 1.0), hdeg=3, elbow=(5.4, -7.0), hand=(12.6, -5.2), full=0.65, near=(10.0, 24.4))
+    # Out it goes with the whole body behind it; then hand over hand, and the drum runs.
+    reel = [between(THROWN, THROWN, 0, eye="hot", line=[(15, 15), (26, 21), (38, 24), (46, 25)], fx=(whirl(18, 24, 21, 20, 225, 320, 5), puffs((2, 37, 2.0)))),
+            between(THROWN, R0, 0.5, eye="hot", turn=1, line=[(14.5, 14), (24, 18), (35, 25), (46, 25)]), between(R0, R0, 0, turn=2, line=[(14, 14), (22, 17), (32, 24.6), (46, 25)]),
+            between(R1, R1, 0, full=0.55, turn=3, line=[(13, 14), (20, 17), (28, 24.8), (46, 25)], rdeg=4), between(R0, R0, 0, full=0.7, turn=1, hdeg=2, line=[(14, 14), (22, 17), (32, 24.6), (46, 25.4)], rdeg=-4),
+            between(R1, R1, 0, full=0.9, turn=2, hdeg=-2, gape=10, line=[(13, 14), (20, 17), (28, 24.8), (42, 26)], claw=((40.6, 24.6), -150), rdeg=6)]
     back = dict(elbow=(-4.6, 5.0), hand=(-9.0, 7.0))
-    snap = [beast(at=(16.6, 29.4), hd=(5.0, -2.0), hdeg=-4, gape=26, **back),
-            beast(at=(15.8, 30.0), deg=-4, hd=(5.0, -0.8), hdeg=-10, gape=62, near=(10.0, 22.4), **back),
-            beast(at=(15.4, 30.4), deg=-8, hd=(5.0, 0.2), hdeg=-20, gape=88, eye="hot", near=(10.0, 22.0), far=(14, 26),
-                  reel=(-4.8, -12.0), **back)]
-    lunge = dict(elbow=(-6.0, 2.0), hand=(-10.4, -1.6), far=(17.0, 30.0))
-    bite = [beast(at=(20.4, 29.6), deg=8, hd=(6.4, -1.0), hdeg=4, eye="hot", bared=True, near=(9.0, 27.0),
-                  reel=(-6.6, -11.6), **lunge),
-            beast(at=(19.8, 30.0), deg=5, hd=(6.2, -0.6), hdeg=7, bared=True, near=(10.0, 26.4), reel=(-4.6, -12.0),
-                  **lunge)]
-    recover = [beast(at=(18.4, 31.4), deg=6, hd=(6.0, 0.0), hdeg=14, gape=16, eye="tired", elbow=(3.0, 4.4),
-                     hand=(9.4, 5.4),
-                     reel=(-4.0, -12.6), claw=((29.6, 36.4), -90)),
-               beast(at=(18.0, 30.6), deg=4, hd=(6.0, -0.4), hdeg=9, gape=12, eye="tired", elbow=(2.4, 5.0),
-                     hand=(8.0, 6.0),
-                     claw=((28.0, 36.4), -84)),
-               resting(dy=0.6, dh=0.6, hdeg=4, eye="tired")]
-    hurt = beast(at=(16.4, 29.4), deg=-10, hd=(5.0, -3.4), hdeg=-18, gape=22, eye="x", elbow=(3.0, 6.0),
-                 hand=(9.0, 3.4),
-                 reel=(-5.4, -13.0), lift=1.0, rdeg=-8, near=(10.0, 23.6), claw=((28.0, 33.0), -50))
-    return {"idle": idle, "walk": [walk_frame(i) for i in range(6)], "windup": windup, "reel": reel,
-            "snap_windup": snap,
-            "bite": bite, "recover": recover, "hurt": [hurt], "death": deaths()}
+    B0 = dict(at=(16.6, 29.4), hd=(5.0, -2.0), hdeg=-4, gape=26, **back)
+    B1 = dict(at=(15.8, 30.0), deg=-4, hd=(5.0, -0.8), hdeg=-10, gape=62, near=(10.0, 22.4), **back)
+    B2 = dict(at=(15.4, 30.4), deg=-8, hd=(5.0, 0.2), hdeg=-20, gape=88, near=(10.0, 22.0), far=(14, 26), reel=(-4.8, -12.0), **back)
+    snap = [between({}, B0, 0.6, gape=8), beast(**B0), beast(**B1), beast(eye="hot", **B2),
+            between(B2, B2, 0, at=(14.2, 30.8), deg=-11, hd=(4.6, 0.6), hdeg=-24, gape=100, eye="hot", rdeg=-5)]
+    LUNGE = dict(elbow=(-6.0, 2.0), hand=(-10.4, -1.6), far=(17.0, 30.0))
+    rush = lambda s: streaks(s, *[(*s.at(x0, y), *s.at(x1, y), c) for x0, x1, y, c in ((-4, 5, 24, S[2]), (-6, 2, 29, H[2]), (-3, 6, 33, H[1]))])  # noqa: E731
+    bite = [beast(at=(20.6, 29.2), deg=9, hd=(7.4, -1.6), hdeg=-4, gape=54, eye="hot", near=(8.0, 27.0), reel=(-8.0, -11.4), rdeg=-6, fx=(rush,), **LUNGE),
+            beast(at=(21.4, 29.6), deg=9, hd=(7.0, -1.0), hdeg=5, eye="hot", bared=True, near=(8.6, 27.4), reel=(-7.0, -11.6), fx=(rush, puffs((35, 37.4, 2.0))), **LUNGE),
+            beast(at=(20.4, 29.6), deg=8, hd=(6.4, -1.0), hdeg=4, eye="hot", bared=True, near=(9.0, 27.0), reel=(-5.0, -12.0), rdeg=6, **LUNGE),
+            beast(at=(19.8, 30.0), deg=5, hd=(6.2, -0.6), hdeg=7, bared=True, near=(10.0, 26.4), reel=(-4.6, -12.0), **LUNGE)]
+    # Nothing on the hook. It hangs its head, drags the line in and sits up again.
+    SAG = dict(at=(18.4, 31.4), deg=6, hd=(6.0, 0.0), hdeg=14, gape=16, elbow=(3.0, 4.4), hand=(9.4, 5.4), reel=(-4.0, -12.6))
+    SAT = dict(at=(18.0, 30.6), deg=4, hd=(6.0, -0.4), hdeg=9, gape=12, elbow=(2.4, 5.0), hand=(8.0, 6.0))
+    recover = [between(SAG, SAG, 0, reel=(-4.0, -11.6), rdeg=6, hdeg=18, eye="tired", claw=((29.6, 36.4), -90)), between(SAG, SAG, 0, eye="tired", claw=((29.6, 36.4), -90)),
+               between(SAG, SAT, 0.5, gape=20, eye="tired", claw=((29.0, 36.4), -88)), between(SAG, SAG, 0.2, gape=10, eye="tired", claw=((29.0, 36.4), -88)),
+               between(SAT, SAT, 0, eye="tired", claw=((28.0, 36.4), -84)), between(SAT, {}, 0.5, gape=5, rdeg=-6, turn=1, claw=((27.0, 36.0), -74)), resting(dy=0.4, dh=0.6, hdeg=3, rdeg=5, turn=2)]
+    HIT = dict(at=(16.4, 29.4), deg=-10, hd=(5.0, -3.4), hdeg=-18, gape=22, elbow=(3.0, 6.0), hand=(9.0, 3.4), reel=(-5.4, -13.0), lift=1.0, rdeg=-8, near=(10.0, 23.6))
+    hurt = [between(HIT, HIT, 0, at=(15.0, 29.4), deg=-16, hdeg=-28, gape=30, hand=(11.0, 0.0), lift=1.6, rdeg=-16, reel=(-6.4, -13.0), eye="x", claw=((30.0, 27.0), -20)), between(HIT, HIT, 0, eye="x", claw=((28.0, 33.0), -50)),
+            between(HIT, {}, 0.7, eye="tired", gape=4, rdeg=6, claw=((26.6, 35.0), -66))]
+    BACK = dict(at=(19.6, 30.0), deg=10, hd=(6.4, -0.4), hdeg=18, gape=18, elbow=(-1.0, 6.0), hand=(3.0, 8.0), reel=(-1.6, -12.8), rdeg=14, near=(11.0, 26.0))
+    hurt_back = [between(BACK, BACK, 0, lift=1.2, lifts=(3, 0, 2, 0), eye="x", claw=((23.0, 34.0), -110)), between(BACK, {}, 0.4, eye="x", claw=((24.6, 35.4), -90)),
+                 between(BACK, {}, 0.85, eye="tired", gape=2, rdeg=-5, claw=((26.0, 35.0), -70))]
+    return {"idle": idle, "idle_look": idle_look, "walk": [walk_frame(i) for i in range(8)], "turn": turn, "notice": notice, "windup": windup, "reel": reel, "snap_windup": snap,
+            "bite": bite, "recover": recover, "hurt": hurt, "hurt_back": hurt_back, "death": deaths()}
 
 
 def flying():
