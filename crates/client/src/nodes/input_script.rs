@@ -135,8 +135,8 @@ impl INode for InputScript {
         while self.wait <= 0.0 && self.typing.is_empty() {
             let Some(step) = self.steps.get(self.next).cloned() else {
                 if self.follow.is_some() {
+                    // (Every frame: a script outside may steer by what `state` says.)
                     self.read_on();
-                    self.wait = f64::from(WAIT_FOR_EVERY);
                     return;
                 }
                 if self.next == self.steps.len() {

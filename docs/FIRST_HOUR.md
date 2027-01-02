@@ -226,7 +226,42 @@ motes and four rare foes; shot from afar, 34 kinds. Waiting until they are in vi
 their ways and the one they aim at sees a sign at the edge of the picture. Three foes stood where one falls into a zone (Hollow
 Drop, Prism Chimney, Sighing Stair) and struck before one had landed; they wait elsewhere, and a test holds it.
 
-Not done: walking the way to a boss in regions 2, 3, 5 and 6; a whole region with the gamepad (only parts of the Cinderworks); side quests to their end but one (Up the
+### The way to the boss on foot, regions 2, 3, 5 and 6
+
+Keys from a script outside that steers by what the script line `state` says is in view, the game frozen between two moves to look at
+the picture; damage on. Blade in 2, sling in 3, wisplamp in 5, maul in 6. The script fights badly. Where it could not win, the
+character was set down further on by the console, so **none of the four was walked in one go**:
+
+- **2**: Hollow Drop, the Glimmerdeep, Echoing Pools, Geode Hollow (both chests), Fen's quest to its end, the Colossus's gate; the Prism Chimney
+  downwards. Set down behind the shard pit for the hall's east half; started again at a higher level twice (22, then 30).
+- **3**: the Gate, the Slag Galleries (both chests), the foot of the Bellows Shaft; the Crucible Hall to its shut gate. Set down on ledges in the
+  Galleries and the shaft. The shaft from row 46 up was **not** climbed (cinderpots and sparkmites knock one off), the hall's gate not opened by
+  fighting, the Great Kiln's gate and the Ember Vault only looked at. No quest played.
+- **5**: the Weeping Steps, Lantern Quay, the Tidelocks with their lever, Wreckers' Row, on foot. In the Bell Deeps set down behind both room gates; then the
+  Falselight's gate. Not seen: the Pearl Cellar. No quest step finished.
+- **6**: the Loose Stair, Riggers' Rest, Upside Row by the low road (its upper street not), the Assay, the Slack Lines (set down once, after a
+  fall into the nets), the Long Plumb; set down behind its two room gates; the Counterpoise's gate. No quest step finished.
+- **Two players** (one server, the top third of the Weeping Steps): one ahead, the other fell, bled out, came back at the entrance, fetched the lost coins and
+  caught up. Nothing to mend.
+
+Found and fixed, worst first:
+
+1. The Glimmerdeep's ferry and lift, on the only way east, never stood near enough for the jump for half a second at a time (48 px up, a
+   full jump is 51). They share a period now, and a test measures every pair of platforms. Falling in near the far side left no way out there; it has a step.
+2. A shut gate said nothing about what opens it. Stand before it and it does.
+3. An elite stonehorn noticed whoever travels to the Geode Hollow, a shellgrub whoever gets up at the Hollow Drop's shrine. A test holds every rest place.
+4. Signs about vents and crumbling ledges stood behind them (Cinderworks Gate); a test holds these as well. The one at the lift-gate did not say where one climbs to its lever.
+5. The Loose Stair's first leap went head first into a hanging stone; the quay's west end had a hole one tile wide that caught every run; the tide was first
+   explained three pools late. (No test: looked at before and after for the stair, changed by the picture for the other two.)
+
+For the owner, not built:
+
+- **Bellows Shaft**: one knock can cost thirty rows, and the one shrine is at row 66. Recommended: a second catch ledge near row 34, or one sparkmite less.
+- **Room gates** ask for everybody, elites too: three or four foes at each of the two in the Bell Deeps and the first in the Long Plumb. Alone that is the hardest part of both zones. Recommended: keep it, but no elites within a gate's room.
+- **Slag Galleries**: to the lift-gate, back eighty tiles to the ledges, and west again above. Recommended: a ladder of ledges near the gate, or the sign at the entrance too.
+- **The nets under the Slack Lines** lead into the Assay, so a fall finds the secret before the way. Fine as a consolation, if it is meant.
+
+Not done: a whole region with the gamepad (only parts of the Cinderworks); side quests to their end but one (Up the
 Flue); crafting, and a gathering game won; a mini-boss fought by hand or by two; sound.
 
 ## Known, not fixed

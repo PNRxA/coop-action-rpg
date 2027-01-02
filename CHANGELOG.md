@@ -26,9 +26,14 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **The first light over** hangs at Lanternrest's shrine when you are asked to wave at it.
 - **Reviving a friend**: one step too far away, the game says so.
 - **The Bestiary counts only what fell**: a foe standing beside you when an event or a Trial paid out could be entered as beaten.
-- **Advice in time**: the signs about Cairnwardens and Hushpipers stand before the first of them now, not behind.
+- **Advice in time**: the signs about Cairnwardens and Hushpipers stand before the first of them now, not behind. So do the ones about vents and crumbling ledges at the Cinderworks Gate, and the sign at the Slag Galleries' lift-gate says where one climbs to its lever.
 - **The Sighing Stair's updraft** ends at the rock above it; it blew through and lifted you on the floor over it.
 - **No blow out of nowhere**: when a boss or a foe beyond the edge of the screen strikes or shoots at you, a sign at the edge shows from where.
+- **The ferry and the lift over the Glimmerdeep's shard pit meet** once every round now: before, the jump from one to the other worked only for a blink about once a minute. Whoever falls in near the far side can climb out there.
+- **A shut gate says what it waits for**: stand before it and read how many foes near it are left, or that a lever opens it.
+- **Lantern Quay**: the pier's west end has no hole any more that everybody ran into. And the first sign on the Weeping Steps says that the tide comes and goes: at low water one waits in a pool for it.
+- **The Loose Stair's first leap**: a stone hung over the ledge you leap to, and you hit your head on it. It is gone.
+- **Resting in peace**: a charging elite noticed you the moment you travelled to the Geode Hollow, and a shellgrub at the Hollow Drop's shrine. Both keep their distance.
 - **Landing in peace**: in the Hollow Drop, the Prism Chimney and the Sighing Stair nobody waits under the hole you come in by any more.
 - **The glintwing you beat on the way to Edda counts** when she asks for it, and the Breathing Hall asks for the one piper it has.
 - **Signs, steps and people that sent you the wrong way**: how to get down the hole in Lanternrest, where Mott waits after the story's third act, where Nell's wrench lies, which street Farthing is stuck over. A camp-fire no longer asks you to experiment where you can't.
