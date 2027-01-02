@@ -172,6 +172,34 @@ wrong:
 - **Old Tollbar** sleeps on a ledge of the first road, off the way. Nobody stumbles into him, but nothing said that he can wait, and a beginner at
   Combat 1 loses to him five or six times in a row. The first sleeping giant one comes near brings a tip ([MINIBOSSES.md](MINIBOSSES.md#measured)).
 
+## A second look, by hand
+
+Played live with real keys and a pad (`--input-follow`, [DEVELOPMENT.md](DEVELOPMENT.md)), looking at every step instead of at the code. Routes: a new
+character with the creator's choices changed, to the first road with a bow; the creator, a hammer and a fall with console help; a veteran's second character; two players in one
+world (trade, inspect, duel, one down, travel, photo mode, an event elsewhere); arrivals in the Glimmerdeep, the Hollow Drop and the Cinderworks; shop, bag, filters, lodging. Quest
+steps, signs and tips were read, and where they say a direction it was checked on the map. Worst first:
+
+1. Most pieces of armour were drawn as something else (a "Riveted Helm" as a green hood, the best breastplate as a ragged shirt). Names and pictures are matched now, and a test holds every gear name to its picture.
+2. Downed beside a friend, the seconds left stood under the box of a world event.
+3. A hat or shirt picked in the creator lies over all armour found later, without a word. Putting armour on says so now.
+4. Mott "by the west wall" stood beside Wick in the middle of town; the sign at the hole spoke of an "east wall" that reads as the far end of town; Nell's wrench was "halfway up" and is near the top.
+5. Tab keys did nothing in the dressing room, where a pad player makes their first character, nor in a shop with a row picked.
+6. A tip about a place ("Decorating") followed the player into the next zone and counted as read.
+7. "Something stands between you" when two who want to duel only stood near a drop.
+8. A filter kept from last time hid an epic helmet just found; an empty ability slot was silent; locked looks asked for "the matching gear" without naming it.
+9. Words: notes to the programmer in four relics, "(optional)" twice in 13 steps, eight prompts without a verb ("[W] Bo"), "1 coins", "Esc back" on the title, "C0" for a friend just arrived.
+
+Smoke stage `second-look` and the lints in `logic/text_lint.rs` hold most of these. Not judged: sound, feel, real graphics cards, a human's hands; regions 5 and 6 were only read, not walked.
+
+### And a second round
+
+Falls alone, combat with an arbalest, a censer and a maul, an instrument with somebody listening, every menu page with a pad, arrivals in regions 2 and 3; and what the game promises, held against what it does. Worst first:
+
+1. Coins lost at a death "where you fell" vanished with the zone, and most deaths lead to a rest point in another one. They wait now, with the character (stage `fallen-coins`).
+2. "Bring Jory Horn Chips 0/2" stood there with five of them in the bag; and the stash, which takes all materials with one press, was never named.
+3. "Drop" looked like a way to give a friend something. Only oneself sees it, and it is gone with the zone.
+4. The emote wheel offered number keys to a gamepad.
+
 ## Known, not fixed
 
 - A Shellgrub knocked into the Mossgate thorn pit stays alive down there: one has to go in after it.

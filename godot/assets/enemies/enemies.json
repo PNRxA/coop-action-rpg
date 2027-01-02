@@ -18308,5 +18308,186 @@
     "hp_tier": "low",
     "contact_damage": true,
     "behaviour": "a tangle out of Old Fathom's beard: scuttles, sinks down, hops"
+  },
+  "colossus_afterlit": {
+    "name": "Afterlit Colossus",
+    "kind": "boss",
+    "sheet": "res://assets/enemies/colossus_afterlit.png",
+    "cell": [
+      256,
+      160
+    ],
+    "columns": 8,
+    "anchor": [
+      128,
+      159
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "hurt": {
+        "row": 0,
+        "frames": 2,
+        "fps": 10,
+        "loop": false,
+        "col": 4
+      },
+      "reap_windup": {
+        "row": 1,
+        "frames": 3,
+        "fps": 8,
+        "loop": false
+      },
+      "plant_windup": {
+        "row": 1,
+        "frames": 3,
+        "fps": 8,
+        "loop": false,
+        "col": 3
+      },
+      "reap": {
+        "row": 2,
+        "frames": 8,
+        "fps": 12,
+        "loop": false
+      },
+      "plant": {
+        "row": 3,
+        "frames": 8,
+        "fps": 12,
+        "loop": false
+      },
+      "slam": {
+        "row": 4,
+        "frames": 6,
+        "fps": 10,
+        "loop": false
+      },
+      "volley": {
+        "row": 5,
+        "frames": 6,
+        "fps": 10,
+        "loop": false
+      },
+      "death": {
+        "row": 6,
+        "frames": 6,
+        "fps": 6,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      102,
+      85,
+      52,
+      75
+    ],
+    "hp_tier": "boss",
+    "contact_damage": true,
+    "behaviour": "the Colossus before it was a ruin; reap sweeps the lamp-post low, plant drives it into the floor (docs/REMATCHES.md)",
+    "fx": {
+      "afterlit_lamp": {
+        "sheet": "res://assets/enemies/afterlit_lamp.png",
+        "cell": [
+          48,
+          88
+        ],
+        "anchor": [
+          24,
+          87
+        ],
+        "columns": 8,
+        "animations": {
+          "warn": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          },
+          "flare": {
+            "row": 1,
+            "frames": 8,
+            "fps": 10,
+            "loop": false
+          }
+        }
+      },
+      "colossus_afterlit_glow": {
+        "sheet": "res://assets/enemies/colossus_afterlit_glow.png",
+        "cell": [
+          256,
+          160
+        ],
+        "anchor": [
+          128,
+          159
+        ],
+        "columns": 8,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "hurt": {
+            "row": 0,
+            "frames": 2,
+            "fps": 10,
+            "loop": false,
+            "col": 4
+          },
+          "reap_windup": {
+            "row": 1,
+            "frames": 3,
+            "fps": 8,
+            "loop": false
+          },
+          "plant_windup": {
+            "row": 1,
+            "frames": 3,
+            "fps": 8,
+            "loop": false,
+            "col": 3
+          },
+          "reap": {
+            "row": 2,
+            "frames": 8,
+            "fps": 12,
+            "loop": false
+          },
+          "plant": {
+            "row": 3,
+            "frames": 8,
+            "fps": 12,
+            "loop": false
+          },
+          "slam": {
+            "row": 4,
+            "frames": 6,
+            "fps": 10,
+            "loop": false
+          },
+          "volley": {
+            "row": 5,
+            "frames": 6,
+            "fps": 10,
+            "loop": false
+          },
+          "death": {
+            "row": 6,
+            "frames": 6,
+            "fps": 6,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
   }
 }

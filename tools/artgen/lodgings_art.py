@@ -263,6 +263,9 @@ FURNISHINGS = [
      "A slab of the landing that it leaned on for a moment. It fits nobody's thumb."),
     ("lost_door", "Lost Door", "Curios", 3, 6, "floor", 2, None, (255, 214, 130, 1), "giant:lost_door", 0,
      "Somebody's front door. It leads to a wall, and now and then somebody knocks."),
+    # The afterlit bosses (docs/REMATCHES.md).
+    ("road_lamp", "Road Lamp", "Trophies", 4, 7, "floor", 2, None, (255, 206, 120, 2), "deed:road_lamps/1", 0,
+     "The last lamp of a road nobody finds any more. It leans a little, as if somebody had only just let go."),
     # The Eaves (act 7).
     ("sheeted_chair", "Sheeted Chair", "Seating", 3, 4, "floor", 2, "seat", None,
      C("anvilwork", "forge", 50, [[1114, 1], [1038, 3], [1006, 1]], 200), 0,

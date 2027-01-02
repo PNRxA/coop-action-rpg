@@ -1127,8 +1127,13 @@ impl Pilot {
             }
             AttackId::Cover => None,
             // The low sweep: over it, or be behind.
-            AttackId::Swing | AttackId::Broom => {
-                let front = f32::from(f.facing) * dx < 0.0 && dx.abs() < 104.0;
+            AttackId::Swing | AttackId::Broom | AttackId::Reap => {
+                let reach = if f.attack == AttackId::Reap {
+                    156.0
+                } else {
+                    104.0
+                };
+                let front = f32::from(f.facing) * dx < 0.0 && dx.abs() < reach;
                 if !front {
                     return None;
                 }

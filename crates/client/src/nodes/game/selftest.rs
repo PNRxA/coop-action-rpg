@@ -53,6 +53,13 @@ impl SelfTest {
 }
 
 const HAT: u16 = 203;
+
+/// The picture of the hat.
+fn hat_look() -> u16 {
+    crate::logic::items::item_def(HAT)
+        .and_then(|d| d.visual)
+        .map_or(0, |(_, v)| v)
+}
 const BLADE: u16 = 102;
 /// Level-1 headgear for the online test.
 const HOOD: u16 = 201;
@@ -234,7 +241,7 @@ impl Game {
                     .and_then(|s| s.sent_appearance.get(Slot::Headgear));
                 Self::check(
                     t,
-                    ok && shown.map(|p| p.id) == Some(3) && sent == shown,
+                    ok && shown.map(|p| p.id) == Some(hat_look()) && sent == shown,
                     "equip hat (look updated + broadcast)",
                 );
                 let blade = self.character.bag.find(BLADE).unwrap_or(0);
@@ -333,7 +340,8 @@ impl Game {
                 );
                 // Show the owned hat look without wearing it (headgear row 4).
                 for _ in 0..12 {
-                    if self.character.wardrobe.get(&Slot::Headgear) == Some(&Look::Part(3)) {
+                    if self.character.wardrobe.get(&Slot::Headgear) == Some(&Look::Part(hat_look()))
+                    {
                         break;
                     }
                     self.act_cycle_look(4, 1);
@@ -343,7 +351,7 @@ impl Game {
                     self.character
                         .effective_appearance()
                         .get(Slot::Headgear)
-                        .is_some_and(|p| p.id == 3),
+                        .is_some_and(|p| p.id == hat_look()),
                     "wardrobe shows owned part",
                 );
                 let hair = self.character.appearance.get(Slot::Hair);

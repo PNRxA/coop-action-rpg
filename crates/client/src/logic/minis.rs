@@ -26,16 +26,17 @@ pub fn mini_kinds() -> impl Iterator<Item = &'static EnemyDef> {
 
 /// A move of `def` in words, for the captions (other foes: as it is called).
 pub fn move_words(def: &EnemyDef, attack: AttackId) -> &'static str {
-    if !def.is_mini() {
+    match attack {
+        AttackId::Reap => return "the lamp-post, low along the floor",
+        AttackId::Plant => return "lamps out of the floor",
+        _ if def.is_mini() => {}
         // (Those whose name in the code isn't what one sees.)
-        return match attack {
-            AttackId::Snuff => "drop",
-            AttackId::Broom => "sweep",
-            AttackId::Reach => "cap",
-            AttackId::TurnOut => "turn out",
-            AttackId::SpringClean => "spring clean",
-            _ => attack.name(),
-        };
+        AttackId::Snuff => return "drop",
+        AttackId::Broom => return "sweep",
+        AttackId::Reach => return "cap",
+        AttackId::TurnOut => return "turn out",
+        AttackId::SpringClean => return "spring clean",
+        _ => return attack.name(),
     }
     match attack {
         AttackId::Cleave => "a wide blow",

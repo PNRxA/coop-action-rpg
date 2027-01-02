@@ -6,6 +6,7 @@
 //! clock, no environment and no static that changes, and prints nothing: the same calls give the same
 //! zone. What players say is never trusted to make sense, and never makes it panic.
 
+pub mod afterlight;
 pub mod daylight;
 pub mod dev;
 mod dusk;
@@ -70,6 +71,8 @@ pub struct Hooks {
     pub event: Option<ScheduleCfg>,
     /// No rare foe turns up by itself (bots).
     pub no_rares: bool,
+    /// The afterlight burns from the beginning and never goes out.
+    pub afterlit: bool,
     /// The giant: it comes by the clock every so many seconds, is here so many seconds after it was called, and
     /// has so much of its hold.
     pub giant_every: Option<u64>,
@@ -103,6 +106,7 @@ impl Hooks {
                 "--giant-in" => h.giant_in = num().filter(|v| *v >= 0.0),
                 "--giant-hold" => h.giant_hold = num().filter(|v| *v > 0.0),
                 "--bot" => h.no_rares = true,
+                "--afterlit" => h.afterlit = true,
                 _ => {}
             }
         }
@@ -286,6 +290,7 @@ impl ZoneSim {
             From::Fresh => {}
             From::Memory { kept, empty_secs } => {
                 z.gates_from(&kept.props, false);
+                z.afterlight_out();
                 z.remember(kept, empty_secs);
             }
             From::Going { kept, scale, .. } => {
@@ -295,6 +300,7 @@ impl ZoneSim {
             }
         }
         z.giant_begins();
+        z.afterlight_new();
         z.arena_look();
         if !matches!(s.from, From::Going { .. }) {
             z.foes.values_mut().for_each(|f| f.turns = true);
@@ -400,6 +406,7 @@ impl ZoneSim {
         // (Foes stand on platforms where they were: so does whoever the engine moves.)
         self.terrain.tick(dt, clock.cycle);
         self.shots_tick(dt);
+        self.afterlight_tick();
         self.gates_tick();
         self.spots_tick();
         self.dusk_tick(dt);

@@ -143,7 +143,7 @@ pub(super) struct CoopSession {
     pub(super) trade: super::coop_trade::TradeUi,
     /// Friendly duels: ours, and those we watch (`game/duel.rs`).
     pub(super) duel: super::duel::DuelUi,
-    /// "Up: Ada" when the interaction arbiter picked a player.
+    /// "Up: trade or duel with Ada" when the interaction arbiter picked a player.
     pub(super) prompt: Option<String>,
     pub(super) wev: super::coop_event::EventSession,
     test: CoopTest,
@@ -761,14 +761,14 @@ impl Game {
         }
     }
 
-    /// The interaction arbiter picked another player: "Up: Ada", Up faces them.
+    /// The interaction arbiter picked another player: "Up: trade or duel with Ada", Up faces them.
     fn coop_player_interact(&mut self, s: &mut Session) {
         use crate::logic::interact::Source;
         let picked = s
             .interact
             .of(Source::Player)
             .and_then(|i| s.remotes.keys().nth(i).copied());
-        let prompt = picked.map(|id| format!("Up: {}", s.remote_name(id)));
+        let prompt = picked.map(|id| format!("Up: trade or duel with {}", s.remote_name(id)));
         if prompt.is_some() && prompt != s.coop.prompt {
             godot_print!("[coop] prompt: {}", prompt.as_deref().unwrap_or(""));
         }

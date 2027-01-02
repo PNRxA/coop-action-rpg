@@ -114,6 +114,7 @@ pub fn account_path(profile_dir: &Path) -> PathBuf {
 impl Account {
     pub fn sanitize(&mut self) {
         self.compendium.carry_minis();
+        self.regrant();
         self.ledger.sanitize();
         self.titles.insert(DEFAULT_TITLE.to_owned());
         self.dyes.retain(|d| cosmetics::dye(d).is_some());
@@ -129,6 +130,25 @@ impl Account {
         let cat = super::cosmetic_catalog::catalog();
         self.favourites.retain(|id| cat.item_by_id(id).is_some());
         super::companion::bond::sanitize(self);
+    }
+
+    /// The looks and titles of every milestone that was reached. (An older game keeps the note that one was
+    /// reached, but throws out dyes and titles it has never heard of.)
+    fn regrant(&mut self) {
+        for m in MILESTONES {
+            if !self.milestones.contains(m.id) {
+                continue;
+            }
+            match m.reward {
+                Reward::Dye(d) => {
+                    self.dyes.insert(d.to_owned());
+                }
+                Reward::Title(t) => {
+                    self.titles.insert(t.to_owned());
+                }
+                Reward::Coins(_) => {}
+            }
+        }
     }
 
     /// Shares account unlocks with a character and records what it owns in the compendium.
@@ -158,12 +178,30 @@ impl Account {
         for d in items {
             self.compendium.see_item(d);
         }
+        self.read_up(c);
         if c.econ
             .title
             .as_ref()
             .is_some_and(|t| !self.titles.contains(t))
         {
             c.econ.title = None;
+        }
+    }
+
+    /// What a character has been through that the bestiary has no note of: mini-bosses it met, bosses it beat
+    /// before there were any notes, Old Fathom.
+    fn read_up(&mut self, c: &Character) {
+        let book = &mut self.compendium;
+        for k in c.minis_met.iter().chain(&c.bosses_defeated) {
+            book.meet(k);
+        }
+        let fathom = super::bestiary::FATHOM;
+        if c.giant.met() {
+            book.meet(fathom);
+        }
+        let wins = c.giant.wins;
+        if wins > book.kills_of(fathom) {
+            book.others.insert(fathom.to_owned(), wins);
         }
     }
 

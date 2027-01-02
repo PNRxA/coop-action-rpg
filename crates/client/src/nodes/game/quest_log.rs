@@ -174,7 +174,7 @@ impl Game {
                 format!("Step {}/{}: {}", p.step + 1, d.steps.len(), step.text),
                 theme::COL_ACCENT,
             ));
-            for (text, done, opt) in step_lines(d, p) {
+            for (text, done, opt) in step_lines(d, p, &|i| self.in_bag_and_stash(i)) {
                 let text = fill_keys(&text, &crate::nodes::prefs::key_label);
                 let c = if done {
                     theme::good()

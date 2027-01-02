@@ -223,6 +223,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | housemartlet, housemartlet_loot, housemartlet_nest | 39 frames + 13 fx | **done** | its own session |
 | halfpast, halfpast_hand | 39 frames + 4 fx | **done** | its own session |
 | fathom_keeping | 21 frames | **done** | its own session |
+| colossus_afterlit, afterlit_lamp | 46 frames + 12 fx | **done** | its own session |
 
 ### Props
 
@@ -352,6 +353,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | landing_bell | 7 frames | **done** | foundation |
 | low_line | 2 frames | **done** | foundation |
 | lost_lantern | 8 frames | **done** | foundation |
+| afterlight | 14 frames | **done** | foundation |
 | stalls | 12 frames | **done** | foundation |
 
 ### NPC sprites
@@ -646,7 +648,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| furnishings | 99 drawings | **done** | effects |
+| furnishings | 100 drawings | **done** | effects |
 | walls | 6 drawings | **done** | effects |
 | floors | 6 drawings | **done** | effects |
 | trophies | 8 drawings | **done** | effects |

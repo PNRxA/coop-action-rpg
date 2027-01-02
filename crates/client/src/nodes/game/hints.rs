@@ -57,6 +57,8 @@ struct Card {
     done: bool,
     /// `prefs::epoch` its key names were written for.
     epoch: u32,
+    /// The zone it came up in.
+    zone: String,
     /// UI tour: up whatever else is on screen, until it is cleared.
     forced: bool,
 }
@@ -309,6 +311,18 @@ impl Game {
             if c.hint.id == "player_near" && s.remotes.is_empty() && !c.forced {
                 c.done = true;
             }
+            if c.zone.is_empty() {
+                c.zone.clone_from(&s.zone.zone_id);
+            }
+            if c.zone != s.zone.zone_id && hints::of_a_place(c.hint.id) && !c.forced {
+                godot_print!("[hint] left behind: {}", c.hint.id);
+                let (shown, total) = (c.shown, c.shown + c.left);
+                self.character.hints.cut_short(c.hint.id, shown, total);
+                self.hint.card = Some(c);
+                self.hints_clear();
+                self.hint.gap = CARD_GAP;
+                return;
+            }
             let deeds = self.hint_deeds(s, c.hint.id);
             if deeds > c.deeds && !c.done && !c.forced {
                 c.done = true;
@@ -439,6 +453,7 @@ impl Game {
             deeds,
             done: false,
             epoch: prefs::epoch(),
+            zone: String::new(),
             forced,
         });
     }

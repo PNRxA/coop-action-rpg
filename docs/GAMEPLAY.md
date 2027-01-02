@@ -99,7 +99,7 @@ conveyors, breakables and moving platforms.
 - **Kill XP** goes to the skills you used in that fight (weapon by damage dealt, Emberlore for
   ability damage, Barkhide if you were hurt, Kinship for assists); allies in the zone get a
   share in the skills they used recently.
-- **Death** drops 10% of carried coins where you fell (go back for them); you respawn at the
+- **Death** drops 10% of carried coins where you fell (go back for them: they wait, also over a restart; smoke stage `fallen-coins`); you respawn at the
   last checkpoint shrine.
 - **Looks never cost stats**: the wardrobe can show any part you own (or hide a slot) whatever
   you wear, and hair, face, skin and dyes can be changed any time. Other players see changes
@@ -118,7 +118,7 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   in the same world see the same stock (base item and item level adapt to each viewer's level);
   sell anything (a share of its value, by rarity and item level); buy back the last 6 things you
   sold at the price you got. **Cosmetics**: 28 merchant dyes and every gear look as an
-  appearance-only unlock, shared by all your characters (68 dyes in total; the rest come from
+  appearance-only unlock, shared by all your characters (86 dyes in total; the rest come from
   forge recipes, compendium milestones, quests and the glint shelf).
 - **Forge**: data-driven recipes (`crates/client/data/recipes.json`: brews, refined materials,
   gear made at your level, gem dyes); **upgrade** gear +1 to +10 (each +1 raises the item level;
@@ -143,8 +143,8 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   the first road out of town the notice says that instead. Whoever has been everywhere gets the
   plain draw; a bounty already taken stays as it was. Its other
   tabs are the [daily and weekly challenges](CHALLENGES.md) and the glint shelf.
-- **Compendium** (character menu -> Compendium): companions met, items found, gear looks and dyes, foes
-  defeated (those of the Eaves with a line about each), zones found, milestones with permanent rewards (dyes, titles, coins) and
+- **Compendium** (character menu -> Compendium): companions met, items found, gear looks and dyes, zones found, the
+  [bestiary](BESTIARY.md) with a page for every foe, milestones with permanent rewards (dyes, titles, coins) and
   **titles** (pick one on the character sheet; they show under your nameplate).
 - **Challenges** (character menu -> Challenges, or the Bounty Board): three small goals a day and three
   bigger ones a week, picked to suit the character, for coins, a material and glints, which buy looks:
@@ -179,13 +179,18 @@ So everything the calendar and the new foes pay is a bonus of 5 to 20 % on an ev
 takes what is earned: a full set of six pieces to +10 is four to five hours. The market asks 80 % of a thing's worth, between what Pell
 gives (20 % for gear, 60 % for goods) and what he asks, so a sale helps both sides at every level.
 
+## Afterlit bosses
+
+A boss that was beaten once can be fought as its hall remembers it, with other moves and a changed body, by opening the afterlight
+before its gate. Names, moves, rewards and rules: [REMATCHES.md](REMATCHES.md).
+
 ## Mini-bosses and rare foes
 
 Every story zone where one fights has a named mini-boss, asleep off the way: it never starts a fight, and whoever leaves is let go. Its first win brings each
 character a reward that comes from nowhere else (a relic, a piece of gear with a small effect of its own, or a title); after
 a rest it is back, for an elite's loot. The map marks the ones met, ticked once beaten. Now and then one of a zone's ordinary foes is a *rare* one that
 runs, hides or calls for help; the first of each kind gives the account a dye, something for companions to wear or a title.
-All of them are in the compendium under "Rare foes", with a hint until found. Names, moves and rules: [MINIBOSSES.md](MINIBOSSES.md).
+All of them have a page in the [bestiary](BESTIARY.md), with a hint until found. Names, moves and rules: [MINIBOSSES.md](MINIBOSSES.md).
 
 ## Named gear
 

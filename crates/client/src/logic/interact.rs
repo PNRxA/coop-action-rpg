@@ -40,6 +40,8 @@ pub enum Source {
     Trial,
     /// Something at the giant's landing (its lanterns, the winches, the bell), and the way down to it.
     Giant,
+    /// The afterlight before a boss's hall.
+    Afterlight,
     /// Something in a lodging (a seat, the trophy board, the mirror, a rack...).
     Lodging,
     /// Another player (trade).

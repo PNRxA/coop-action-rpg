@@ -530,6 +530,10 @@ mod tests {
         .unwrap();
         let kinds: serde_json::Value = serde_json::from_str(&text).unwrap();
         for k in kinds.as_object().unwrap().keys() {
+            // (An afterlit boss leaves what the one it remembers does.)
+            let k = crate::logic::enemy_ai::catalog()
+                .by_name(k)
+                .map_or(k.as_str(), |d| d.counts_as());
             assert!(
                 balance().loot.kinds.contains_key(k),
                 "no loot table for {k}"

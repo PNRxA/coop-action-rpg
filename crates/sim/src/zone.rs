@@ -1160,9 +1160,10 @@ impl ZoneDef {
                             | ObjKind::Lodge(_)
                             | ObjKind::Shaft { .. }
                             | ObjKind::Wakelamp { .. }
+                            | ObjKind::Prop(_)
                     ) {
                         return Err(err(
-                            "place: only `node`, `station`, `npc`, `mirror`, `market`, `friends_chest`, \
+                            "place: only `node`, `station`, `npc`, `mirror`, `market`, `friends_chest`, `prop`, \
                              `trials`, `shaft`, `wakelamp` and lodging objects"
                                 .into(),
                         ));
@@ -1336,6 +1337,7 @@ impl ZoneDef {
                 ObjKind::Lodge(o) => o.tag(),
                 ObjKind::Shaft { .. } => "shaft",
                 ObjKind::Wakelamp { .. } => "wakelamp",
+                ObjKind::Prop(_) => "prop",
                 _ => "station",
             };
             let n = counters.entry(tag).or_default();

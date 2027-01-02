@@ -12,6 +12,7 @@
 
 pub mod defs;
 
+pub mod afterlit;
 pub mod ambusher;
 pub mod beacon;
 mod bearer;
@@ -46,6 +47,7 @@ pub mod roller;
 pub mod rouse;
 mod rules;
 pub mod scales;
+pub mod show;
 pub mod shroud;
 mod skimmer;
 mod sniper;
@@ -266,15 +268,20 @@ pub enum AttackId {
     /// Keeper boss: the broom brought down on a marked spot, waves both ways.
     Beat = 79,
     /// Keeper boss: reaches out with its pole and caps a lamp.
-    Reach = 80,
+    Reach = 85,
     /// Keeper boss: the great sheet falls over the whole room; a burning lamp's light spares.
-    Cover = 81,
+    Cover = 86,
     /// Keeper boss: shakes mothballs out of a cloth, one player after another.
     Shake = 82,
     /// Keeper boss: turns out what sleeps in the wainscot.
     TurnOut = 83,
     /// Keeper boss: runs the whole room behind its broom and back, low enough to jump.
     SpringClean = 84,
+    // Afterlit bosses ([`afterlit`]).
+    /// The Colossus: its lamp-post swept low through everything in front.
+    Reap = 80,
+    /// The Colossus: the post driven into the floor; lamps of light stand up out of it.
+    Plant = 81,
 }
 
 impl AttackId {
@@ -359,17 +366,20 @@ impl AttackId {
             77 => AttackId::Shoulder,
             78 => AttackId::Broom,
             79 => AttackId::Beat,
-            80 => AttackId::Reach,
-            81 => AttackId::Cover,
+            85 => AttackId::Reach,
+            86 => AttackId::Cover,
             82 => AttackId::Shake,
             83 => AttackId::TurnOut,
             84 => AttackId::SpringClean,
+            80 => AttackId::Reap,
+            81 => AttackId::Plant,
             _ => AttackId::None,
         }
     }
 
     fn from_name(s: &str) -> Self {
-        match s {
+        // (`+`: it goes over into the next, [`afterlit`].)
+        match s.trim_end_matches('+') {
             "slam" => AttackId::Slam,
             "volley" => AttackId::Volley,
             "summon" => AttackId::Summon,
@@ -401,6 +411,8 @@ impl AttackId {
             "shake" => AttackId::Shake,
             "turnout" => AttackId::TurnOut,
             "clean" => AttackId::SpringClean,
+            "reap" => AttackId::Reap,
+            "plant" => AttackId::Plant,
             _ => AttackId::None,
         }
     }
@@ -493,6 +505,8 @@ impl AttackId {
             AttackId::Shake => "shake",
             AttackId::TurnOut => "turnout",
             AttackId::SpringClean => "clean",
+            AttackId::Reap => "reap",
+            AttackId::Plant => "plant",
         }
     }
 }
@@ -1215,7 +1229,7 @@ impl EnemyBrain {
             AttackId::Pincer => ap.boss.pincer_box,
             AttackId::Swing => scales::swing_box(self)?,
             AttackId::Broom => keeper::broom_box(self)?,
-            _ => return None,
+            _ => afterlit::strike_box(self)?,
         };
         Some((self.front_box(b, feet), dmg, self.def.knockback))
     }
@@ -1269,6 +1283,7 @@ impl EnemyBrain {
                             | AttackId::SpringClean
                     )
                     || sough::dropping(self)
+                    || afterlit::charging(self)
                 {
                     (d.attack, d.knockback)
                 } else {
@@ -1743,6 +1758,7 @@ impl EnemyBrain {
         } else if beacon::is(self)
             || scales::is(self)
             || keeper::is(self)
+            || self.def.remembers.is_some()
             || matches!(
                 self.def.archetype,
                 Archetype::Blinker | Archetype::Champion | Archetype::Rare
@@ -2012,6 +2028,9 @@ impl EnemyBrain {
         if self.mode == Mode::Windup {
             return pose::windup(self.def, self.n, self.phase).map_or("windup", |(row, _)| row);
         }
+        if let Some((m, _)) = afterlit::striking(self) {
+            return &m.name;
+        }
         match self.def.archetype {
             Archetype::Crawler => {
                 if moving || self.mode == Mode::Attack {
@@ -2261,6 +2280,8 @@ impl EnemyBrain {
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+mod tests_afterlit;
 #[cfg(test)]
 mod tests_range;
 

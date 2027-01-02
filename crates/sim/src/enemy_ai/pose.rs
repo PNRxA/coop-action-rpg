@@ -6,7 +6,7 @@
 //! Most sheets have a wind-up row of its own (played once, its last frame held). The others
 //! start their attack row with the anticipation: frames `0..=held` belong to the wind-up.
 
-use super::{Archetype, AttackId, EnemyBrain, EnemyDef, Mode};
+use super::{Archetype, AttackId, EnemyBrain, EnemyDef, Mode, afterlit};
 use crate::sheet::SheetAnim;
 
 /// How to play a row. Frames count from the row's first.
@@ -51,8 +51,11 @@ const NECK_FOLD: f32 = 0.33;
 
 /// Row and clip of a wind-up. `None`: this kind has no drawn anticipation for it (the
 /// Shellgrub: it squashes, see `nodes/enemy.rs`).
-pub fn windup(def: &EnemyDef, attack: AttackId, phase: u8) -> Option<(&'static str, Clip)> {
+pub fn windup(def: &'static EnemyDef, attack: AttackId, phase: u8) -> Option<(&'static str, Clip)> {
     use AttackId as A;
+    if let Some(row) = afterlit::windup_row(def, attack) {
+        return Some((row, Clip::Row));
+    }
     Some(match def.archetype {
         Archetype::Crawler | Archetype::Part => return None,
         // Wings up, eye lit.
@@ -148,7 +151,7 @@ pub fn pre_impact(b: &EnemyBrain) -> bool {
             b.t > ai.boss.pan_time - ai.boss.pan_impact
         }
         (Archetype::Boss, AttackId::Cover) => b.t > ai.boss.cover_time - ai.boss.cover_fall,
-        _ => false,
+        _ => afterlit::before_blow(b),
     }
 }
 
@@ -156,6 +159,9 @@ pub fn pre_impact(b: &EnemyBrain) -> bool {
 pub fn clip(b: &EnemyBrain) -> Clip {
     if !b.alive() || (b.stun_t > 0.0 && !b.def.is_boss()) {
         return Clip::Row;
+    }
+    if let Some(c) = afterlit::clip(b) {
+        return c;
     }
     match b.mode {
         Mode::Windup => windup(b.def, b.n, b.phase).map_or(Clip::Row, |(_, c)| c),
@@ -206,6 +212,7 @@ pub fn clip(b: &EnemyBrain) -> Clip {
 #[cfg(test)]
 mod tests {
     use super::super::boss::phase_for;
+    use super::super::show::attacks;
     use super::super::{catalog, enemy_def};
     use super::*;
     use crate::math::V2;
@@ -214,67 +221,6 @@ mod tests {
     fn sheets() -> SheetManifest {
         let json = include_str!("../../../../godot/assets/enemies/enemies.json");
         parse_manifest(json).unwrap().0
-    }
-
-    /// Every attack a kind telegraphs.
-    fn attacks(def: &EnemyDef) -> Vec<AttackId> {
-        use AttackId as A;
-        match def.archetype {
-            Archetype::Crawler => vec![A::Lunge],
-            Archetype::Flyer => vec![A::Dive],
-            Archetype::Turret => vec![A::Spit],
-            Archetype::Brute => vec![A::Charge],
-            Archetype::Dropper => vec![A::Drop, A::Pounce],
-            Archetype::Guard => vec![A::Bash],
-            Archetype::Burrower => vec![A::Erupt],
-            Archetype::Lobber => vec![A::Lob],
-            Archetype::Swarm => vec![A::Dart],
-            Archetype::Skimmer => vec![A::Rake],
-            Archetype::Grappler => vec![A::Hook, A::Bite],
-            Archetype::Warden => vec![A::Shove],
-            Archetype::Summoner => vec![A::Conjure, A::Hush],
-            Archetype::Ambusher => vec![A::Snap],
-            Archetype::Roller => vec![A::Roll],
-            Archetype::Pulser => vec![A::Toll],
-            Archetype::Jetter => vec![A::InkSpit, A::Jet],
-            Archetype::Duelist if def.ai.lamp != 0 => vec![A::Sweep, A::Overhead, A::Throw],
-            Archetype::Duelist => vec![A::Sweep, A::Overhead],
-            Archetype::Mender => vec![A::Chant, A::Puff],
-            Archetype::Leaper => vec![A::Bound],
-            Archetype::Sniper => vec![A::Glint],
-            Archetype::Blinker if def.ai.lamp != 0 => vec![A::Step, A::Reave, A::Throw],
-            Archetype::Blinker => vec![A::Step, A::Reave],
-            Archetype::Bearer => vec![A::Stoop],
-            Archetype::Crusher => vec![A::Press],
-            Archetype::Splicer => vec![A::Splice],
-            Archetype::Drifter => vec![A::Tumble],
-            Archetype::Douser => vec![A::Cap, A::Snuff],
-            Archetype::Shroud => vec![A::Billow],
-            Archetype::Rebounder => vec![A::Run],
-            Archetype::Bristler => vec![A::Jab, A::Pins],
-            Archetype::Chimer => vec![A::Strike, A::Shoulder],
-            Archetype::Champion => def
-                .ai
-                .mini
-                .iter()
-                .flat_map(|m| &m.moves)
-                .map(|m| super::super::champion::attack_id(m.pattern))
-                .collect(),
-            Archetype::Rare => vec![A::Call],
-            // (Its hands and its head have blows of their own: `crate::giant`.)
-            Archetype::Part => vec![],
-            Archetype::Boss => {
-                let mut v: Vec<A> = Vec::new();
-                for n in def.ai.boss.patterns.iter().flatten() {
-                    let a = A::from_name(n);
-                    assert_ne!(a, A::None, "{}: unknown attack {n}", def.key);
-                    if !v.contains(&a) {
-                        v.push(a);
-                    }
-                }
-                v
-            }
-        }
     }
 
     fn brain(def: &'static EnemyDef, mode: Mode, n: AttackId, phase: u8) -> EnemyBrain {
@@ -344,7 +290,7 @@ mod tests {
     fn every_windup_holds_a_drawn_pose() {
         let sheets = sheets();
         let kinds = &catalog().kinds;
-        assert_eq!(kinds.len(), 100);
+        assert_eq!(kinds.len(), 101);
         for k in kinds {
             let def = enemy_def(k.id);
             let sheet = &sheets[&def.sprite];
@@ -359,7 +305,8 @@ mod tests {
                     // (An attack only the later phases know has no row for the earlier ones.)
                     let known = def.ai.boss.patterns.get(usize::from(phase).wrapping_sub(1));
                     if matches!(def.ai.boss.style.as_str(), "beacon" | "scales" | "keeper")
-                        && !known.is_some_and(|p| p.iter().any(|a| a == n.name()))
+                        && !known
+                            .is_some_and(|p| p.iter().any(|a| a.trim_end_matches('+') == n.name()))
                     {
                         continue;
                     }

@@ -12,7 +12,19 @@ New things go under "Unreleased"; `scripts/release.py set X.Y.Z` turns that into
 - **Borrowed Light**, a fourth Lantern Trial: one stays with the lamp while its light bears the others across.
 - **Daybright**, a new tier of arms and armour, eight relics, two sets of looks, two companions, two furnishings, new things to gather, cook, brew and throw.
 - **Five more deeds**, and new last steps for those that count acts, bosses, places, mini-bosses and fish. What you had finished stays finished.
+- **Afterlit bosses**: once you have beaten the Lantern Colossus, a light without a lamp hangs before its gate. Open it, and behind the gate waits the Colossus from before it was a ruin: whole, a beacon on its head, and with the lamp-post it once lit the road with. New moves, a new rhythm, the same health. Alone or with friends, with your best times, and something for your lodging for the first win.
+- **The Bestiary**: a page for every foe, rare foe, mini-boss and boss, in the Compendium. Each stands on a small stage in the light of its own region and shows its moves, warnings as long as in the fight. The more often you beat it, the more the page tells: how its blows give themselves away and what to do about them, what it drops and how often, its habits. What you have beaten so far counts, for all your characters.
+- **A region's foes all beaten once** bring a title or a dye, one for each of the seven regions.
 - **A new kind of weapon always shows**: a look picked for your blade no longer covers the bow, staff or maul you take in hand next. It is back when you hold a blade again.
+- **Helmets, coats and trousers look like their names**: the Riveted Helm is a helm now and no green hood, the Bastion Plate a breastplate and no ragged shirt. Where no picture fitted, the name changed: Feathered Cap, Toadstool Cap, Duskwool Headband, Leafweave Wreath, Ironleaf Wrap, Roamer's Skirt, Banded Kilt, Swiftwind Scarf. What they do stays as it was, and so do looks you have unlocked.
+- **Armour you put on but can't see says why**: a look from the wardrobe lies over it. And a locked look names the gear it comes with.
+- **"You are down" is never covered**: the box of a world event makes room for the seconds you have left.
+- **Coins you lose when you fall wait for you**: they were gone as soon as you left the zone, and most falls take you to another one. Now they lie where you fell until you fetch them, also tomorrow, and you get back what you lost.
+- **"Bring me" tasks count what you carry**: the line says so when the things are in your bag already, or in your stash. Recipes name what lies in the stash, too.
+- **Dropping a thing** says what becomes of it: your friends can't see it, and it is gone once you leave. Trade to give something away.
+- **Tabs in the dressing room** turn with PgUp / PgDn and LB / RB like everywhere else, and in shops also with a thing picked.
+- **Signs, steps and people that sent you the wrong way**: how to get down the hole in Lanternrest, where Mott waits after the story's third act, where Nell's wrench lies.
+- Every prompt says what the key does, tips about a place stay in that place, an empty ability slot and a bag that shows only some of your things say so, and a duel that finds no room says what is in the way.
 
 ## 0.5.2
 

@@ -30,8 +30,8 @@ use crate::logic::enemy_ai::beacon::{self, Beam};
 use crate::logic::enemy_ai::cues;
 use crate::logic::enemy_ai::pose::{self, Clip};
 use crate::logic::enemy_ai::{
-    Archetype, AttackId, Elite, EnemyBrain, HitResult, Mode, blinker, champion, douser, enemy_def,
-    keeper, leaper, rare, scales, shroud, wraith,
+    Archetype, AttackId, Elite, EnemyBrain, HitResult, Mode, afterlit, blinker, champion, douser,
+    enemy_def, keeper, leaper, rare, scales, shroud, wraith,
 };
 use crate::logic::feel::HitStop;
 pub use crate::logic::foe::Blow;
@@ -83,6 +83,8 @@ const BOSS_DEATH_HOLD: f32 = 1.6;
 const BOSS_DEATH_FADE: f32 = 0.6;
 /// Ordinary foes: the last frame of the death row stays this long (s).
 const DEATH_HOLD: f32 = 0.15;
+/// How much of the floor the slam's warning covers at its own size (px).
+const WARN_WIDE: f32 = 76.0;
 
 /// A hanging boss's line: its strands, and where it leaves each frame (none: snapped).
 type HungLine = ([Gd<Line2D>; 3], Vec<Option<f32>>);
@@ -721,8 +723,9 @@ impl EnemyNode {
         }
     }
 
+    /// What it counts as (an afterlit boss: the one it remembers).
     pub fn kind_key(&self) -> &'static str {
-        self.brain.def.key.as_str()
+        self.brain.def.counts_as()
     }
 
     pub fn is_boss(&self) -> bool {
@@ -1647,17 +1650,24 @@ impl EnemyNode {
             }
         }
         let panned = scales::marked(&self.brain).or_else(|| keeper::marked(&self.brain));
+        let strip = afterlit::marked(&self.brain);
         if let Some(g) = &mut self.ground_warn {
             let n = self.brain.n;
             let slam = alive
                 && (self.brain.winding_up() || pose::pre_impact(&self.brain))
                 && matches!(n, AttackId::Slam | AttackId::Leap)
-                || panned.is_some();
+                || panned.is_some()
+                || strip.is_some();
             g.sprite.set_visible(slam);
             if slam {
                 g.advance(dt);
                 // The wraith's leap marks the spot it will dive onto, on the floor.
-                let at = if let Some(p) = panned {
+                let wide = strip.map_or(1.25, |(_, w)| w / WARN_WIDE);
+                g.sprite.set_scale(Vector2::new(wide, 1.1));
+                let at = if let Some((x, _)) = strip {
+                    let floor = afterlit::floor(&self.brain, feet_now);
+                    Vector2::new(x, floor - feet_now.y)
+                } else if let Some(p) = panned {
                     gv(p - feet_now)
                 } else if n == AttackId::Leap {
                     Vector2::new(

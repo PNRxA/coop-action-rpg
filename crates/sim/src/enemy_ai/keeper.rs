@@ -58,7 +58,7 @@ pub fn is(b: &EnemyBrain) -> bool {
     b.def.is_boss() && b.def.ai.boss.style == "keeper"
 }
 
-fn windup_for(b: &EnemyBrain, attack: AttackId) -> f32 {
+pub(super) fn windup_for(b: &EnemyBrain, attack: AttackId) -> f32 {
     let bp = &b.def.ai.boss;
     let w = match attack {
         AttackId::Broom => bp.swing_windup,

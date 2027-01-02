@@ -148,6 +148,10 @@ impl ZoneSim {
         if self.owns_prop(id) {
             return;
         }
+        if id == super::afterlight::PROP {
+            self.afterlight_heard(state);
+            return;
+        }
         let own = || self.zone.objects.iter().any(|o| o.id == id);
         let room = self.props.len() < MOST_PROPS || self.props.contains_key(id) || own();
         if id.len() > LONGEST_ID || !room {

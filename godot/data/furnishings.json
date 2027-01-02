@@ -2721,6 +2721,35 @@
   },
   {
    "id": 98,
+   "key": "road_lamp",
+   "name": "Road Lamp",
+   "cat": "Trophies",
+   "w": 4,
+   "h": 7,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": [
+    255,
+    206,
+    120,
+    2
+   ],
+   "source": {
+    "kind": "deed",
+    "deed": "road_lamps/1"
+   },
+   "price": 0,
+   "blurb": "The last lamp of a road nobody finds any more. It leans a little, as if somebody had only just let go.",
+   "atlas": [
+    242,
+    230,
+    32,
+    56
+   ]
+  },
+  {
+   "id": 99,
    "key": "sheeted_chair",
    "name": "Sheeted Chair",
    "cat": "Seating",
@@ -2754,14 +2783,14 @@
    "price": 0,
    "blurb": "There is a chair under it. Probably. You may sit on it either way.",
    "atlas": [
-    242,
+    275,
     230,
     24,
     32
    ]
   },
   {
-   "id": 99,
+   "id": 100,
    "key": "landing_light",
    "name": "Landing Light",
    "cat": "Trophies",
@@ -2783,7 +2812,7 @@
    "price": 0,
    "blurb": "Left on. There is a note about it in a very tidy hand.",
    "atlas": [
-    267,
+    300,
     230,
     24,
     40

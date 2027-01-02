@@ -313,6 +313,13 @@ fn life(z: &ZoneWelcome, id: u32) -> (i32, i32) {
     (e.hp, e.max_hp)
 }
 
+/// An ordinary foe of the zone. (A rare one that is shut, or an elite's shield, stops any blow, and who is
+/// one is drawn anew for every visit.)
+fn ordinary(z: &ZoneWelcome) -> u32 {
+    let plain = |e: &&EntityState| e.elite == 0 && !coop_sim::enemy_ai::enemy_def(e.kind).is_rare();
+    z.entities.iter().find(plain).unwrap().id.0
+}
+
 fn prop(id: &str, state: u8) -> ClientMsg {
     ClientMsg::Event(GameEvent::PropChanged {
         id: id.into(),
@@ -380,8 +387,10 @@ async fn the_world_outlives_its_players_and_a_cut_of_the_power() {
     let copy = Dir::new("cut-copy");
     let s = Server::start(Some(&dir.0)).await;
     let mut a = Client::join(&s, 1).await;
-    assert!(life(&a.enter("rootwound").await, 1).0 > 0);
-    a.send(fatal(1, 1)).await;
+    let z = a.enter("rootwound").await;
+    let foe = ordinary(&z);
+    assert!(life(&z, foe).0 > 0);
+    a.send(fatal(1, foe)).await;
     // (Zones are written about a second later, also while somebody is in them.)
     tokio::time::sleep(Duration::from_millis(2500)).await;
     a.send(put(5, 40, Place::Shared("chest".into()))).await;
@@ -405,7 +414,7 @@ async fn the_world_outlives_its_players_and_a_cut_of_the_power() {
         })
         .await;
     assert_eq!(held[0].goods.coins, 40, "answered means on the disk");
-    assert_eq!(life(&b.enter("rootwound").await, 1).0, 0);
+    assert_eq!(life(&b.enter("rootwound").await, foe).0, 0);
     s2.stop().await;
 
     // Everybody leaves; somebody comes back later.
@@ -414,7 +423,7 @@ async fn the_world_outlives_its_players_and_a_cut_of_the_power() {
     tokio::time::sleep(Duration::from_millis(2500)).await;
     let mut b = Client::join(&s, 2).await;
     let z = b.enter("rootwound").await;
-    assert_eq!(life(&z, 1).0, 0, "the dead stay dead");
+    assert_eq!(life(&z, foe).0, 0, "the dead stay dead");
     let page = b.page().await;
     let names: Vec<_> = page
         .players
@@ -923,14 +932,13 @@ async fn the_founder_makes_the_world_darker() {
     let mut b = Client::join(&s, 2).await;
     assert_eq!(a.welcome.dusk, 0);
     let (left, stays) = ("mossgate_walk", "rootwound");
-    let was = [
-        life(&a.enter(left).await, 1).1,
-        life(&a.enter(stays).await, 1).1,
-    ];
-    a.enter(left).await;
-    a.send(fatal(1, 1)).await;
-    a.enter(stays).await;
-    a.send(fatal(2, 1)).await;
+    let mut was = vec![];
+    for (seq, zone) in [(1, left), (2, stays)] {
+        let z = a.enter(zone).await;
+        let foe = ordinary(&z);
+        was.push((foe, life(&z, foe).1));
+        a.send(fatal(seq, foe)).await;
+    }
     let news = |m: ServerMsg| match m {
         ServerMsg::Dusk { step, .. } => Some(Ok(step)),
         ServerMsg::DuskRefused(why) => Some(Err(why)),
@@ -954,8 +962,8 @@ async fn the_founder_makes_the_world_darker() {
     assert_eq!(a.until(news).await, Ok(2));
     assert_eq!(b.until(news).await, Ok(2));
     // Every foe stands again, and is stronger: where nobody was, and where somebody is.
-    for (zone, was) in [left, stays].into_iter().zip(was) {
-        let (hp, max) = life(&b.enter(zone).await, 1);
+    for (zone, (foe, was)) in [left, stays].into_iter().zip(was) {
+        let (hp, max) = life(&b.enter(zone).await, foe);
         assert!(hp == max && max > was, "{zone}: {hp}/{max}, {was} before");
     }
     s.stop().await;

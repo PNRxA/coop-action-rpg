@@ -597,6 +597,9 @@ impl Game {
             || super::ui_tour::fake(|f| f.trial)
         {
             None
+        } else if s.combat.hud.status_bottom().is_some() && !super::ui_tour::fake(|f| f.event) {
+            // "DOWN - 13s until you bleed out" stands in that spot, and it can't wait.
+            None
         } else if super::ui_tour::fake(|f| f.event) {
             // (Laid out every tick, as a real one is.)
             Self::wev_layout_tracker(s);
