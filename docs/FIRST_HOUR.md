@@ -210,7 +210,7 @@ Worst first, and fixed:
 
 1. Wick says that quest places are on the map. People, bosses and foes were not.
 2. "Wave at the light in the shrine's glow", the end of act 5: there was no light, and no word on how to wave.
-3. What an event or a Trial pays could enter a foe standing near in the bestiary as beaten (seen in the code, not in play).
+3. What an event or a Trial pays could enter a foe standing near in the bestiary as beaten (stage `reward-no-kill`).
 4. Farthing "under Upside Row" is over its upper street; "down" into it is east; Nell's wrench "halfway up" is near the top.
 5. The camp-fire listed a recipe "found by experimenting" and has no such page.
 6. 35 px from a fallen friend (30 is the reach) holding the key did nothing, without a word.

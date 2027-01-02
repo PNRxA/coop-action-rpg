@@ -1,0 +1,16 @@
+# Smoke stage "reward-no-kill": a vigil pays while a foe stands beside us, unhurt.
+god
+tp rootwound
+wait 1
+freeze
+event vigil start
+wait 1
+spawn shellgrub 1 normal here 112 368
+wait 1
+event vigil advance
+event vigil advance
+event vigil advance
+event vigil advance
+event vigil advance
+wait 6
+quit
