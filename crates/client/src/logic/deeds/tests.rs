@@ -106,7 +106,7 @@ const PINNED: &[(u16, &str)] = &[
     (199, "it_waved"),
     (34, "all_eaves"),
     (35, "last_of_light"),
-    (61, "caretaker"),
+    (62, "caretaker"),
     (76, "hats_off"),
     (141, "minding_it"),
 ];

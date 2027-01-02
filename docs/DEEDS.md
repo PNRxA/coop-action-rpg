@@ -135,7 +135,7 @@ What is credited from an old save is never sent.
 | 34 | **Upstairs, Mind Your Head** `all_eaves` | Find all seven places of the Eaves. One of them has been boarded up, a little too neatly. | 7: Ticking Blue (dye) | from the save, also what was before |
 | 35 | **The Last of the Light** `last_of_light` | Jump off a ledge of dust in the Eaves in the last half-second before its light goes. | 1: 50 coins | in play, from version 0.3 |
 
-### Big ones (12)
+### Big ones (13)
 
 | No. | Deed | What to do | Steps and what they bring | Counted |
 | --- | --- | --- | --- | --- |

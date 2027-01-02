@@ -50,12 +50,13 @@ fn on_floor(x: f32) -> V2 {
 fn ids_names_and_shots_are_the_contracts() {
     let names = [
         "tumble", "cap", "snuff", "billow", "run", "pins", "jab", "strike", "shoulder", "broom",
-        "beat", "reach", "cover", "shake", "turnout", "clean",
+        "beat",
     ];
-    for (i, n) in names.iter().enumerate() {
-        let id = 69 + i as u8;
+    let more = ["shake", "turnout", "clean", "reach", "cover"];
+    // (80 and 81 are the afterlit Colossus's.)
+    for (id, n) in (69..).zip(names).chain((82..).zip(more)) {
         assert_eq!(AttackId::from_u8(id) as u8, id);
-        assert_eq!(AttackId::from_u8(id).name(), *n);
+        assert_eq!(AttackId::from_u8(id).name(), n);
     }
     for (i, key) in REGULAR.iter().enumerate() {
         let d = catalog().by_name(key).unwrap();

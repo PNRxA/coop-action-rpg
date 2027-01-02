@@ -258,8 +258,10 @@ pub const ARENAS: [(&str, &str); 6] = [
     ("caretaker", "last_shutter"),
 ];
 
-/// Where the boss of kind `key` is fought.
+/// Where the boss of kind `key` is fought (one that a hall remembers: in that hall).
 pub fn arena(key: &str) -> &'static str {
+    let def = super::enemy_ai::catalog().by_name(key);
+    let key = def.map_or(key, |d| d.counts_as());
     let at = ARENAS.iter().find(|(k, _)| *k == key);
     at.unwrap_or_else(|| panic!("{key} has no arena")).1
 }

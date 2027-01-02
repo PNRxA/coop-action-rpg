@@ -84,7 +84,7 @@ Feet anchor, size = hurtbox. All regular kinds: no `respawn`. Every wind-up at l
 | 38 | `pincushion` | Pincushion | `bristler` | 24x22 | **Punishes hammering away.** Two blows within a second and it swells (0.6 s), then all its pins fly (**Pins**, a fan of eight that comes down again: a step back is under the lowest, further out they rain down one by one). Hit once or twice, step back, come in while it is bare (2.5 s, extra damage). Left alone it waddles up and jabs (**Jab**). |
 | 39 | `quarterjack` | Quarterjack | `chimer` | 22x38 | **Keeps time.** A clock's iron bellman. All of them strike together on the shared clock, every 4 s: arms up for the last 0.9 s, then a hammer blow and a ring of sound along the floor (**Strike**). Between strokes they march and shove (**Shoulder**). Learn the beat and the whole hall is safe at once. |
 | 69 | `tallboy` | The Tallboy | mini | 40x56 | the Lumber Room's mini-boss, see below |
-| 110 | `caretaker` | The Caretaker | `boss`, style `keeper` | 48x92 | the act's boss |
+| 106 | `caretaker` | The Caretaker | `boss`, style `keeper` | 48x92 | the act's boss |
 
 (Ids of attacks and projectiles: [Numbers](#numbers).)
 
@@ -196,7 +196,7 @@ Sides: `spring_cleaning` (Nan, combat with swathes), `odd_buttons` (Whisk, Scrou
 
 | What | Ids |
 | --- | --- |
-| Attacks | 69 Tumble, 70 Cap, 71 Drop (`Snuff` in the code: a Drop there is already), 72 Billow, 73 Run, 74 Pins, 75 Jab, 76 Strike, 77 Shoulder; the Caretaker's 78 Sweep (`Broom`), 79 Beat, 80 Reach (its Cap), 81 Cover, 82 Shake, 83 TurnOut, 84 SpringClean |
+| Attacks | 69 Tumble, 70 Cap, 71 Drop (`Snuff` in the code: a Drop there is already), 72 Billow, 73 Run, 74 Pins, 75 Jab, 76 Strike, 77 Shoulder; the Caretaker's 78 Sweep (`Broom`), 79 Beat, 82 Shake, 83 TurnOut, 84 SpringClean, 85 Reach (its Cap), 86 Cover |
 | Projectiles | 72 `chime_ring` (ground), 73 `pin`, 74 `mothball` (lobbed), 75 `dust_roll` (ground), 76 `beat_wave` (ground); the mini-bosses' 77 `bellpull_dust`, 78 `wingchair_wave`, 79 `housemartlet_loot`, 80 `housemartlet_nest` (stands still, harmless, there to be struck), 81 `tallboy_sock`, 82 `tallboy_wave`, 83 `tallboy_heap`, 84 `halfpast_hand` |
 | Trophies (drops) | 991 Dust Skein, 992 Douser's Cone, 993 Linen Hem, 994 Castor Wheel, 995 Bent Pins, 996 Jack's Hammer, 997 Tallboy Handle, 998 Caretaker's Key |
 | Gathered (node tier 10, level 50) | 1006 Heartwood (`heartwood_beam`), 1020 Beeswort (`beeswort`), 1038 Bone Button (`button_tin`), fish 1043 Rafter Bream and 1044 Dustfin (`rain_bath`) |

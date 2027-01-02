@@ -319,6 +319,8 @@ impl Show {
             Act::Rest if b.def.archetype != Archetype::Rare => b.phase = 0,
             Act::Stand if b.def.archetype == Archetype::Rare => b.mode = Mode::Recover,
             Act::Stand if b.def.archetype == Archetype::Champion => b.mode = Mode::Chase,
+            // (Idle it is a piece of furniture.)
+            Act::Walk if b.def.archetype == Archetype::Shroud => b.mode = Mode::Chase,
             Act::Blow(n) => {
                 if let Some((k, _)) = own_move(b.def, n) {
                     b.k = k as u8;

@@ -287,7 +287,7 @@ pub const REWARDS: [(&str, Reward, &str); 36] = [
     (
         "wingchair",
         Gear(1617),
-        "In the Covered Rooms stands the good chair. Nobody was allowed to sit in it.",
+        "In the Covered Rooms stands one chair that nobody was ever allowed to sit in.",
     ),
     (
         "housemartlet",

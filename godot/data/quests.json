@@ -4555,7 +4555,7 @@
       },
       {
        "type": "kill",
-       "text": "Tip over a castor on its way back (optional)",
+       "text": "Tip over a castor on its way back",
        "kind": "castor",
        "optional": true
       },
@@ -4673,7 +4673,7 @@
       },
       {
        "type": "action",
-       "text": "Rest at the last shrine (optional)",
+       "text": "Rest at the last shrine",
        "action": "rest",
        "optional": true
       },
@@ -4873,7 +4873,7 @@
       },
       {
        "type": "catch",
-       "text": "...and land a dustfin for Whisk's list (optional)",
+       "text": "...and land a dustfin for Whisk's list",
        "item": 1044,
        "optional": true
       },
@@ -5007,14 +5007,14 @@
       },
       {
        "type": "kill",
-       "text": "...with an ally in the zone (optional)",
+       "text": "...with an ally in the zone",
        "kind": "quarterjack",
        "with_ally": true,
        "optional": true
       },
       {
        "type": "combo",
-       "text": "...and land Kindred Strikes together (optional)",
+       "text": "...and land Kindred Strikes together",
        "count": 3,
        "optional": true
       },

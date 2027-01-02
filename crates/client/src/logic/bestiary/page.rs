@@ -477,6 +477,10 @@ fn sources(def: &EnemyDef) -> Vec<String> {
             | Archetype::Bearer
             | Archetype::Blinker
             | Archetype::Splicer
+            | Archetype::Drifter
+            | Archetype::Douser
+            | Archetype::Shroud
+            | Archetype::Rebounder
             | Archetype::Champion
             | Archetype::Rare
             | Archetype::Boss
