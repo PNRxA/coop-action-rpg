@@ -29,7 +29,7 @@ Code: the fight `crates/sim/src/enemy_ai/afterlit.rs` and the boss's entry in `g
 | Afterlit Falselight | its tower whole in every phase, bands freshly painted, warm light, a vane, flags and a brass foghorn on the gallery | **Landfall**: the tower leans back over its tail, then comes over and down in front, lamp first; a wave to both sides, from phase 2 marked spots under everybody. It lies there for more than a second: the opening. **Foghorn**: claws over its ears, the horn swells; three blasts along the floor, long, short, long, in phase 3 one behind it, too | Harbour Horn |
 | Afterlit Counterpoise | gilt, whole in every phase, a sun in one pan and a moon in the other, an arch of seven stars over its eye (more of them lit in each phase), its line never cut | **Lend**: the pan with the sun is drawn in, then slides out along the floor on its chain and comes back: jump it twice. From phase 2 a wave runs on from where it stops. **Settle**: it looks up its line, is hauled up by it, hangs, and is let go; a wave to both sides, in phase 3 two | Day and Night |
 
-Each keeps the other moves, the size, level and loot of the one it remembers, and its health (the Counterpoise) or a little less (5 to 15 %: the moves are what is hard). What makes it harder: the new moves, and **chains**, one
+Each keeps the other moves, the size, level and loot of the one it remembers, and has less health (the Colossus 7 %, the Falselight 15 %, the Counterpoise 22 %, the Soughmother 33 %, the Kilnwraith 37 %: the moves are what is hard). It is a number of its own: when four of the ordinary ones got more, these stayed. What makes it harder: the new moves, and **chains**, one
 move going over into the next without the usual pause.
 
 ## Rewards (no farm)
@@ -63,15 +63,16 @@ The pilot of [GAMEPLAY.md](GAMEPLAY.md#bosses-measured) as the typical character
 
 | Boss (level) | Each piece an affix of its own (`GEAR=mixed`): runs won, tries won | Winning fight: median (all) | As they were tuned, the same affix on all four (`GEAR=alike`): runs won, tries won | Winning fight |
 | --- | --- | --- | --- | --- |
-| Afterlit Colossus (30) | **1 of 8, 1 of 23** | 4:24 | 7 of 8, 7 of 19 (4 x Attack) | 3:04-3:34 |
+| Afterlit Colossus (30) | 5 of 8, 5 of 16 | 3:56 (3:42-4:10) | 7 of 8, 7 of 19 (4 x Attack, 6500 health) | 3:04-3:34 |
 | Afterlit Kilnwraith (42) | 8 of 8, 8 of 9 | 2:47 (2:39-3:46) | 7 of 8, 7 of 14 (4 x Move Speed) | 3:16-3:36 |
 | Afterlit Soughmother (50) | 8 of 8, 8 of 8 | 2:39 (2:01-3:42) | 7 of 8, 7 of 13 (4 x Move Speed) | 3:06-4:26 |
 | Afterlit Falselight (58) | 8 of 8, 8 of 8 | 3:39 (3:00-4:18) | 7 of 8, 7 of 12 (4 x Move Speed) | 4:02-4:50 |
 | Afterlit Counterpoise (66) | 8 of 8, 8 of 8 | 3:58 (3:22-5:59) | 6 of 8, 6 of 11 (4 x Move Speed) | 5:04-5:45 |
 
-So they were tuned on a character that few people have: the Colossus is much harder than meant, the others easier, as their ordinary selves are.
+So they were tuned on a character that few people have. The Colossus was much harder than meant (with its old 6500 health 1 of 8 runs, 1 of 23 tries, 4:24) and has 5500 now, as much less than the
+ordinary one as before: nearer to the mark, still on the hard side of it. The others are easier than meant and are what they were; the Counterpoise was measured again with the same result.
 
-Parties (`GEAR=alike PARTIES=3,8 RUNS=2`, real time over a server), every one won at the first try; falls are of all players and both runs:
+Parties (`GEAR=alike PARTIES=3,8 RUNS=2`, real time over a server; the Colossus with its old 6500 health), every one won at the first try; falls are of all players and both runs:
 
 | Boss | Three players | Eight players |
 | --- | --- | --- |
