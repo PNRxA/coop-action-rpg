@@ -2220,7 +2220,7 @@ stage_afterlight() {
   gd --quit-after 12000 -- --solo --bot --fight --afterlit --zone=shardcrown_arena --hit-mul=30 --invulnerable --profile=lit >"$L" 2>&1
   for want in "(The Afterlit Colossus)\|(Afterlit Colossus)" "\[boss\] phase 2" "\[boss\] phase 3" "k=colossus_afterlit now reap: row reap_windup" \
       "k=colossus_afterlit now plant: row plant_windup" "\[boss\] victory over colossus e=[0-9]* first=" \
-      "\[afterlight\] colossus fell: n=1 time=[0-9:.]* players=1 first=true" "\[deed\] .*Mind the Lamps" "New furnishing for your lodging: Road Lamp"; do
+      "\[afterlight\] colossus fell: n=1 time=[0-9:.]* players=1 first=true" "\[deed\] done road_lamps/1" "New furnishing for your lodging: Road Lamp"; do
     grep -q -- "$want" "$L" || fail "the fight: missing '$want'"
   done
   [ "$(grep -c "New furnishing for your lodging: Road Lamp" "$L")" = 1 ] || fail "the trophy came twice"
