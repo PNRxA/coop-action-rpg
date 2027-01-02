@@ -302,6 +302,10 @@ impl Show {
                 b.n = n;
                 // (It has seen somebody, or it would do nothing of the kind.)
                 b.aggro = true;
+                // (Down at somebody a little way off.)
+                if b.def.archetype == Archetype::Flyer {
+                    b.aim = V2::new(0.75 * f32::from(b.facing), 0.66);
+                }
             }
             Act::Fall => {
                 b.mode = Mode::Chase;

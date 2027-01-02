@@ -11,7 +11,8 @@
 //! | --- | --- |
 //! | `turn` | once as it faces about; drawn facing the new way, so its first frames look back |
 //! | `notice` | once as it notices somebody |
-//! | `settle` | once after a blow that leads straight back to walking or hovering |
+//! | `settle` | once after a blow or a fall that leads straight back to walking or hovering |
+//! | `shake` | once as it comes to itself after having been stunned |
 //! | `<row>_look` | now and then instead of one round of a resting row (`idle_look`, `walk_look`, `hover_look`) |
 //! | `hurt_back` | instead of `hurt`, when the blow came from behind |
 //! | `flinch` | once as it is struck, for those that no blow interrupts |
@@ -198,15 +199,16 @@ impl Life {
             ("flinch", now.struck && !was.struck),
             (
                 "settle",
-                met && was.mode == Mode::Attack && now.mode != Mode::Attack,
+                met && matches!(was.mode, Mode::Attack | Mode::Fall) && now.mode != was.mode,
             ),
+            ("shake", met && was.mode == Mode::Stunned),
             ("turn", was.resting && was.facing != now.facing),
             ("notice", was.resting && now.aggro && !was.aggro),
         ];
         let next = happened.iter().find(|(r, yes)| *yes && has(r));
         if let Some((r, _)) = next {
             // (It faces about while it settles: the blow comes to rest first.)
-            let busy = matches!(self.extra, Some("settle" | "flinch"));
+            let busy = matches!(self.extra, Some("settle" | "shake" | "flinch"));
             if !(busy && matches!(*r, "turn" | "notice")) {
                 self.extra = Some(r);
                 self.extra_t = 0.0;
@@ -383,7 +385,10 @@ mod tests {
                     assert!(RESTS.iter().any(|(r, l)| *r == base && l == name), "{key}");
                     assert!(!a.looping, "{key}: {name} would never end");
                 }
-                if matches!(name.as_str(), "turn" | "notice" | "settle" | "flinch") {
+                if matches!(
+                    name.as_str(),
+                    "turn" | "notice" | "settle" | "shake" | "flinch"
+                ) {
                     assert!(!a.looping, "{key}: {name} would never end");
                 }
             }

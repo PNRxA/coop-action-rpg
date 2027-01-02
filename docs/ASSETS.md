@@ -210,6 +210,10 @@ fall back to the table above. Names must match the table.
   | Kind | Cell | Rows (frames) |
   | --- | --- | --- |
   | `shellgrub` | 48x40 | `idle` 6, `walk` 8, `idle_look` 10 (into its shell, out again), `walk_look` 8, `turn` 4, `notice` 4, `windup` 5 (coiled, stone cocked), `lunge` 4, `settle` 4, `hurt` 3, `hurt_back` 3, `death` 8 |
+  | `gloam_moth` | 40x40 | `hover` 8, `hover_look` 10 (wipes its eye), `turn` 4, `notice` 4, `windup` 6 (reared, eye on fire), `dive` 4 (by where it goes), `dive_steep` 4, `dive_flat` 4, `recover` 9 (dizzy), `hurt` 3, `hurt_back` 3, `death` 8 |
+  | `bloomspitter` | 48x40 | `idle` 8, `idle_look` 11 (a gnat), `turn` 4, `notice` 4, `windup` 6 (throat full), `attack` 9 (the mouth opens on frame 3), `flinch` 3, `death` 9 |
+  | `stonehorn` | 64x56 | `idle` 6, `idle_look` 8, `walk` 8, `walk_look` 8 (sniffs), `turn` 5, `notice` 4, `windup` 8 (rears, comes down, scrapes), `charge` 8 (2 to be off in, then a loop of 6), `recover` 6 (skids), `stun` 9 (3 into the wall, then a loop of 6), `shake` 5 (comes to itself), `flinch` 3, `death` 10 |
+  | `driplurk` | 48x40 | `cling` 8, `cling_look` 8, `drop_windup` 5 (hanging), `drop` 3 (falling), `settle` 4 (also after a fall), `idle` 5, `walk` 8, `turn` 4, `notice` 4, `windup` 5, `pounce` 4, `climb` 6 (on its thread), `hurt` 3, `hurt_back` 3, `death` 8 |
 
 - `enemies/driplurk_glow.png` (added through `tools/artgen/redraw/driplurk.py`, `driplurk_glow` under
   the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png`.

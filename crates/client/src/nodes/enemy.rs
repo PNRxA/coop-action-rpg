@@ -1368,11 +1368,8 @@ impl EnemyNode {
         let telegraph = alive && (self.telegraph_t > 0.0 || self.brain.winding_up());
         let attacking = alive && self.brain.mode == Mode::Attack && !self.stop.active();
         // Squash while winding up, stretch while attacking (not for the big ones).
-        let squashy = match def.archetype {
-            // (A sheet with a lunge of its own needs no help.)
-            Archetype::Crawler => self.sprite.as_ref().is_some_and(|s| !s.has_anim("lunge")),
-            a => a == Archetype::Dropper,
-        };
+        let squashy = def.archetype == Archetype::Crawler
+            && self.sprite.as_ref().is_some_and(|s| !s.has_anim("lunge"));
         let (sx, sy) = if !squashy {
             (1.0, 1.0)
         } else if telegraph {

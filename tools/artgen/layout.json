@@ -218,44 +218,105 @@
    "kind": "flyer (anchor = body centre)",
    "sheet": "res://assets/enemies/gloam_moth.png",
    "cell": [
-    32,
-    32
+    40,
+    40
    ],
-   "columns": 4,
+   "columns": 7,
    "anchor": [
-    18,
-    17
+    22,
+    21
    ],
    "facing": "right",
    "animations": {
     "hover": {
      "row": 0,
-     "frames": 4,
-     "fps": 10,
+     "col": 0,
+     "frames": 8,
+     "fps": 20,
      "loop": true
     },
-    "dive": {
+    "hover_look": {
      "row": 1,
+     "col": 1,
+     "frames": 10,
+     "fps": 10,
+     "loop": false
+    },
+    "turn": {
+     "row": 2,
+     "col": 4,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "notice": {
+     "row": 3,
+     "col": 1,
      "frames": 4,
      "fps": 12,
      "loop": false
     },
+    "windup": {
+     "row": 3,
+     "col": 5,
+     "frames": 6,
+     "fps": 13,
+     "loop": false,
+     "last": 0.09
+    },
+    "dive": {
+     "row": 4,
+     "col": 4,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "dive_steep": {
+     "row": 5,
+     "col": 1,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "dive_flat": {
+     "row": 5,
+     "col": 5,
+     "frames": 4,
+     "fps": 16,
+     "loop": false
+    },
+    "recover": {
+     "row": 6,
+     "col": 2,
+     "frames": 9,
+     "fps": 9,
+     "loop": false
+    },
     "hurt": {
-     "row": 2,
-     "frames": 1,
-     "fps": 1,
+     "row": 7,
+     "col": 4,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "hurt_back": {
+     "row": 8,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 3,
-     "frames": 4,
-     "fps": 10,
+     "row": 8,
+     "col": 3,
+     "frames": 8,
+     "fps": 11,
      "loop": false
     }
    },
    "hitbox": [
-    10,
-    8,
+    14,
+    12,
     16,
     16
    ],
@@ -266,37 +327,98 @@
     "gloam_moth_glow": {
      "sheet": "res://assets/enemies/gloam_moth_glow.png",
      "cell": [
-      32,
-      32
+      40,
+      40
      ],
      "anchor": [
-      18,
-      17
+      22,
+      21
      ],
-     "columns": 4,
+     "columns": 7,
      "animations": {
       "hover": {
        "row": 0,
-       "frames": 4,
-       "fps": 10,
+       "col": 0,
+       "frames": 8,
+       "fps": 20,
        "loop": true
       },
-      "dive": {
+      "hover_look": {
        "row": 1,
+       "col": 1,
+       "frames": 10,
+       "fps": 10,
+       "loop": false
+      },
+      "turn": {
+       "row": 2,
+       "col": 4,
+       "frames": 4,
+       "fps": 16,
+       "loop": false
+      },
+      "notice": {
+       "row": 3,
+       "col": 1,
        "frames": 4,
        "fps": 12,
        "loop": false
       },
+      "windup": {
+       "row": 3,
+       "col": 5,
+       "frames": 6,
+       "fps": 13,
+       "loop": false,
+       "last": 0.09
+      },
+      "dive": {
+       "row": 4,
+       "col": 4,
+       "frames": 4,
+       "fps": 16,
+       "loop": false
+      },
+      "dive_steep": {
+       "row": 5,
+       "col": 1,
+       "frames": 4,
+       "fps": 16,
+       "loop": false
+      },
+      "dive_flat": {
+       "row": 5,
+       "col": 5,
+       "frames": 4,
+       "fps": 16,
+       "loop": false
+      },
+      "recover": {
+       "row": 6,
+       "col": 2,
+       "frames": 9,
+       "fps": 9,
+       "loop": false
+      },
       "hurt": {
-       "row": 2,
-       "frames": 1,
-       "fps": 1,
+       "row": 7,
+       "col": 4,
+       "frames": 3,
+       "fps": 12,
+       "loop": false
+      },
+      "hurt_back": {
+       "row": 8,
+       "col": 0,
+       "frames": 3,
+       "fps": 12,
        "loop": false
       },
       "death": {
-       "row": 3,
-       "frames": 4,
-       "fps": 10,
+       "row": 8,
+       "col": 3,
+       "frames": 8,
+       "fps": 11,
        "loop": false
       }
      },
@@ -309,44 +431,77 @@
    "kind": "ranged turret (rooted)",
    "sheet": "res://assets/enemies/bloomspitter.png",
    "cell": [
-    32,
-    32
+    48,
+    40
    ],
    "columns": 6,
    "anchor": [
-    16,
-    31
+    24,
+    39
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
+     "col": 0,
+     "frames": 8,
      "fps": 6,
      "loop": true
     },
-    "attack": {
+    "idle_look": {
      "row": 1,
-     "frames": 6,
+     "col": 2,
+     "frames": 11,
+     "fps": 8,
+     "loop": false
+    },
+    "turn": {
+     "row": 3,
+     "col": 1,
+     "frames": 4,
+     "fps": 15,
+     "loop": false
+    },
+    "notice": {
+     "row": 3,
+     "col": 5,
+     "frames": 4,
      "fps": 12,
      "loop": false
     },
-    "hurt": {
-     "row": 2,
-     "frames": 1,
-     "fps": 1,
+    "windup": {
+     "row": 4,
+     "col": 3,
+     "frames": 6,
+     "fps": 11,
+     "loop": false,
+     "last": 0.09
+    },
+    "attack": {
+     "row": 5,
+     "col": 3,
+     "frames": 9,
+     "fps": 18,
+     "loop": false
+    },
+    "flinch": {
+     "row": 7,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 3,
-     "frames": 4,
-     "fps": 8,
+     "row": 7,
+     "col": 3,
+     "frames": 9,
+     "fps": 10,
      "loop": false
     }
    },
    "hitbox": [
-    9,
-    8,
+    17,
+    16,
     15,
     23
    ],
@@ -363,37 +518,70 @@
     "bloomspitter_glow": {
      "sheet": "res://assets/enemies/bloomspitter_glow.png",
      "cell": [
-      32,
-      32
+      48,
+      40
      ],
      "anchor": [
-      16,
-      31
+      24,
+      39
      ],
      "columns": 6,
      "animations": {
       "idle": {
        "row": 0,
-       "frames": 4,
+       "col": 0,
+       "frames": 8,
        "fps": 6,
        "loop": true
       },
-      "attack": {
+      "idle_look": {
        "row": 1,
-       "frames": 6,
+       "col": 2,
+       "frames": 11,
+       "fps": 8,
+       "loop": false
+      },
+      "turn": {
+       "row": 3,
+       "col": 1,
+       "frames": 4,
+       "fps": 15,
+       "loop": false
+      },
+      "notice": {
+       "row": 3,
+       "col": 5,
+       "frames": 4,
        "fps": 12,
        "loop": false
       },
-      "hurt": {
-       "row": 2,
-       "frames": 1,
-       "fps": 1,
+      "windup": {
+       "row": 4,
+       "col": 3,
+       "frames": 6,
+       "fps": 11,
+       "loop": false,
+       "last": 0.09
+      },
+      "attack": {
+       "row": 5,
+       "col": 3,
+       "frames": 9,
+       "fps": 18,
+       "loop": false
+      },
+      "flinch": {
+       "row": 7,
+       "col": 0,
+       "frames": 3,
+       "fps": 12,
        "loop": false
       },
       "death": {
-       "row": 3,
-       "frames": 4,
-       "fps": 8,
+       "row": 7,
+       "col": 3,
+       "frames": 9,
+       "fps": 10,
        "loop": false
       }
      },
@@ -432,62 +620,112 @@
    "kind": "charging brute",
    "sheet": "res://assets/enemies/stonehorn.png",
    "cell": [
-    48,
-    48
+    64,
+    56
    ],
-   "columns": 6,
+   "columns": 8,
    "anchor": [
-    24,
-    47
+    32,
+    55
    ],
    "facing": "right",
    "animations": {
     "idle": {
      "row": 0,
-     "frames": 4,
-     "fps": 5,
+     "col": 0,
+     "frames": 6,
+     "fps": 7,
      "loop": true
+    },
+    "idle_look": {
+     "row": 0,
+     "col": 6,
+     "frames": 8,
+     "fps": 11,
+     "loop": false
     },
     "walk": {
      "row": 1,
-     "frames": 6,
-     "fps": 8,
+     "col": 6,
+     "frames": 8,
+     "fps": 10.7,
      "loop": true
     },
-    "windup": {
+    "walk_look": {
      "row": 2,
-     "frames": 3,
-     "fps": 8,
+     "col": 6,
+     "frames": 8,
+     "fps": 10.7,
      "loop": false
     },
-    "charge": {
+    "turn": {
      "row": 3,
-     "frames": 4,
+     "col": 6,
+     "frames": 5,
      "fps": 14,
-     "loop": true
+     "loop": false
+    },
+    "notice": {
+     "row": 4,
+     "col": 3,
+     "frames": 4,
+     "fps": 11,
+     "loop": false
+    },
+    "windup": {
+     "row": 4,
+     "col": 7,
+     "frames": 8,
+     "fps": 12,
+     "loop": false,
+     "last": 0.09
+    },
+    "charge": {
+     "row": 5,
+     "col": 7,
+     "frames": 8,
+     "fps": 20,
+     "loop": false
+    },
+    "recover": {
+     "row": 6,
+     "col": 7,
+     "frames": 6,
+     "fps": 12,
+     "loop": false
     },
     "stun": {
-     "row": 4,
-     "frames": 4,
-     "fps": 8,
-     "loop": true
+     "row": 7,
+     "col": 5,
+     "frames": 9,
+     "fps": 10,
+     "loop": false
     },
-    "hurt": {
-     "row": 5,
-     "frames": 1,
-     "fps": 1,
+    "shake": {
+     "row": 8,
+     "col": 6,
+     "frames": 5,
+     "fps": 12,
+     "loop": false
+    },
+    "flinch": {
+     "row": 9,
+     "col": 3,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 6,
-     "frames": 5,
-     "fps": 8,
+     "row": 9,
+     "col": 6,
+     "frames": 10,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    8,
-    20,
+    16,
+    28,
     34,
     27
    ],
@@ -499,55 +737,105 @@
     "stonehorn_glow": {
      "sheet": "res://assets/enemies/stonehorn_glow.png",
      "cell": [
-      48,
-      48
+      64,
+      56
      ],
      "anchor": [
-      24,
-      47
+      32,
+      55
      ],
-     "columns": 6,
+     "columns": 8,
      "animations": {
       "idle": {
        "row": 0,
-       "frames": 4,
-       "fps": 5,
+       "col": 0,
+       "frames": 6,
+       "fps": 7,
        "loop": true
+      },
+      "idle_look": {
+       "row": 0,
+       "col": 6,
+       "frames": 8,
+       "fps": 11,
+       "loop": false
       },
       "walk": {
        "row": 1,
-       "frames": 6,
-       "fps": 8,
+       "col": 6,
+       "frames": 8,
+       "fps": 10.7,
        "loop": true
       },
-      "windup": {
+      "walk_look": {
        "row": 2,
-       "frames": 3,
-       "fps": 8,
+       "col": 6,
+       "frames": 8,
+       "fps": 10.7,
        "loop": false
       },
-      "charge": {
+      "turn": {
        "row": 3,
-       "frames": 4,
+       "col": 6,
+       "frames": 5,
        "fps": 14,
-       "loop": true
+       "loop": false
+      },
+      "notice": {
+       "row": 4,
+       "col": 3,
+       "frames": 4,
+       "fps": 11,
+       "loop": false
+      },
+      "windup": {
+       "row": 4,
+       "col": 7,
+       "frames": 8,
+       "fps": 12,
+       "loop": false,
+       "last": 0.09
+      },
+      "charge": {
+       "row": 5,
+       "col": 7,
+       "frames": 8,
+       "fps": 20,
+       "loop": false
+      },
+      "recover": {
+       "row": 6,
+       "col": 7,
+       "frames": 6,
+       "fps": 12,
+       "loop": false
       },
       "stun": {
-       "row": 4,
-       "frames": 4,
-       "fps": 8,
-       "loop": true
+       "row": 7,
+       "col": 5,
+       "frames": 9,
+       "fps": 10,
+       "loop": false
       },
-      "hurt": {
-       "row": 5,
-       "frames": 1,
-       "fps": 1,
+      "shake": {
+       "row": 8,
+       "col": 6,
+       "frames": 5,
+       "fps": 12,
+       "loop": false
+      },
+      "flinch": {
+       "row": 9,
+       "col": 3,
+       "frames": 3,
+       "fps": 12,
        "loop": false
       },
       "death": {
-       "row": 6,
-       "frames": 5,
-       "fps": 8,
+       "row": 9,
+       "col": 6,
+       "frames": 10,
+       "fps": 9,
        "loop": false
       }
      },
@@ -560,56 +848,127 @@
    "kind": "ceiling clinger / dropper",
    "sheet": "res://assets/enemies/driplurk.png",
    "cell": [
-    32,
-    32
+    48,
+    40
    ],
-   "columns": 4,
+   "columns": 6,
    "anchor": [
-    16,
-    16
+    24,
+    24
    ],
    "facing": "right",
    "animations": {
     "cling": {
      "row": 0,
-     "frames": 4,
-     "fps": 4,
+     "col": 0,
+     "frames": 8,
+     "fps": 6,
      "loop": true
     },
-    "crawl": {
+    "cling_look": {
      "row": 1,
-     "frames": 4,
-     "fps": 8,
-     "loop": true
-    },
-    "drop": {
-     "row": 2,
-     "frames": 2,
-     "fps": 8,
+     "col": 2,
+     "frames": 8,
+     "fps": 7,
      "loop": false
     },
-    "pounce": {
+    "drop_windup": {
+     "row": 2,
+     "col": 4,
+     "frames": 5,
+     "fps": 14,
+     "loop": false,
+     "last": 0.08
+    },
+    "drop": {
      "row": 3,
+     "col": 3,
      "frames": 3,
+     "fps": 14,
+     "loop": false
+    },
+    "settle": {
+     "row": 4,
+     "col": 0,
+     "frames": 4,
+     "fps": 13,
+     "loop": false
+    },
+    "idle": {
+     "row": 4,
+     "col": 4,
+     "frames": 5,
+     "fps": 6,
+     "loop": true
+    },
+    "walk": {
+     "row": 5,
+     "col": 3,
+     "frames": 8,
+     "fps": 12,
+     "loop": true
+    },
+    "turn": {
+     "row": 6,
+     "col": 5,
+     "frames": 4,
+     "fps": 15,
+     "loop": false
+    },
+    "notice": {
+     "row": 7,
+     "col": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "windup": {
+     "row": 8,
+     "col": 1,
+     "frames": 5,
+     "fps": 13,
+     "loop": false,
+     "last": 0.09
+    },
+    "pounce": {
+     "row": 9,
+     "col": 0,
+     "frames": 4,
      "fps": 10,
      "loop": false
     },
+    "climb": {
+     "row": 9,
+     "col": 4,
+     "frames": 6,
+     "fps": 9,
+     "loop": true
+    },
     "hurt": {
-     "row": 4,
-     "frames": 1,
-     "fps": 1,
+     "row": 10,
+     "col": 4,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "hurt_back": {
+     "row": 11,
+     "col": 1,
+     "frames": 3,
+     "fps": 12,
      "loop": false
     },
     "death": {
-     "row": 5,
-     "frames": 4,
-     "fps": 8,
+     "row": 11,
+     "col": 4,
+     "frames": 8,
+     "fps": 9,
      "loop": false
     }
    },
    "hitbox": [
-    8,
-    14,
+    16,
+    22,
     18,
     12
    ],
@@ -628,49 +987,120 @@
     "driplurk_glow": {
      "sheet": "res://assets/enemies/driplurk_glow.png",
      "cell": [
-      32,
-      32
+      48,
+      40
      ],
      "anchor": [
-      16,
-      16
+      24,
+      24
      ],
-     "columns": 4,
+     "columns": 6,
      "animations": {
       "cling": {
        "row": 0,
-       "frames": 4,
-       "fps": 4,
+       "col": 0,
+       "frames": 8,
+       "fps": 6,
        "loop": true
       },
-      "crawl": {
+      "cling_look": {
        "row": 1,
-       "frames": 4,
-       "fps": 8,
-       "loop": true
-      },
-      "drop": {
-       "row": 2,
-       "frames": 2,
-       "fps": 8,
+       "col": 2,
+       "frames": 8,
+       "fps": 7,
        "loop": false
       },
-      "pounce": {
+      "drop_windup": {
+       "row": 2,
+       "col": 4,
+       "frames": 5,
+       "fps": 14,
+       "loop": false,
+       "last": 0.08
+      },
+      "drop": {
        "row": 3,
+       "col": 3,
        "frames": 3,
+       "fps": 14,
+       "loop": false
+      },
+      "settle": {
+       "row": 4,
+       "col": 0,
+       "frames": 4,
+       "fps": 13,
+       "loop": false
+      },
+      "idle": {
+       "row": 4,
+       "col": 4,
+       "frames": 5,
+       "fps": 6,
+       "loop": true
+      },
+      "walk": {
+       "row": 5,
+       "col": 3,
+       "frames": 8,
+       "fps": 12,
+       "loop": true
+      },
+      "turn": {
+       "row": 6,
+       "col": 5,
+       "frames": 4,
+       "fps": 15,
+       "loop": false
+      },
+      "notice": {
+       "row": 7,
+       "col": 3,
+       "frames": 4,
+       "fps": 12,
+       "loop": false
+      },
+      "windup": {
+       "row": 8,
+       "col": 1,
+       "frames": 5,
+       "fps": 13,
+       "loop": false,
+       "last": 0.09
+      },
+      "pounce": {
+       "row": 9,
+       "col": 0,
+       "frames": 4,
        "fps": 10,
        "loop": false
       },
+      "climb": {
+       "row": 9,
+       "col": 4,
+       "frames": 6,
+       "fps": 9,
+       "loop": true
+      },
       "hurt": {
-       "row": 4,
-       "frames": 1,
-       "fps": 1,
+       "row": 10,
+       "col": 4,
+       "frames": 3,
+       "fps": 12,
+       "loop": false
+      },
+      "hurt_back": {
+       "row": 11,
+       "col": 1,
+       "frames": 3,
+       "fps": 12,
        "loop": false
       },
       "death": {
-       "row": 5,
-       "frames": 4,
-       "fps": 8,
+       "row": 11,
+       "col": 4,
+       "frames": 8,
+       "fps": 9,
        "loop": false
       }
      }

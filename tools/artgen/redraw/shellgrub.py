@@ -22,6 +22,7 @@ import numpy as np
 import artkit as K
 import raster as R
 from redraw.afterlit_kit import canvas
+from redraw.foe_kit import mirrored, streaks
 
 SPR = canvas(48, 40, 8, 8)
 OX, OY = SPR.at
@@ -150,14 +151,8 @@ def head(s, x, y, near=(0, 0), far=None, eye="open"):
     stalk(s, (x + 5, y - 8), (x + 6 + near[0], y - 12 + near[1]), True, eye)
 
 
-def streaks(s, *runs):
-    """What the eye keeps of something fast: (x0, x1, y, colour), no outline, tapered by hand."""
-    for x0, x1, y, col in runs:
-        m = s.rect(x0, y, x1, y)
-        s.put(m & ~s.alpha, col)
-
-
-def grub(xr=2, xf=25, arch=1.0, sh=(2, 23, 0.0), hd=(20, 29), near=(0, 0), far=(0, 0), eye="open", fat=6, grow=0, tucked=False):
+def grub(xr=2, xf=25, arch=1.0, sh=(2, 23, 0.0), hd=(20, 29), near=(0, 0), far=(0, 0), eye="open", fat=6, grow=0,
+         tucked=False):
     """tucked: the head is under the shell, which hides what it covers."""
     s = SPR()
     body(s, xr, xf, arch, fat)
@@ -168,13 +163,6 @@ def grub(xr=2, xf=25, arch=1.0, sh=(2, 23, 0.0), hd=(20, 29), near=(0, 0), far=(
         shell(s, *sh, grow=grow)
         head(s, *hd, near=near, far=far, eye=eye)
     return s
-
-
-def mirrored(s):
-    """The other way round, about the feet."""
-    o = SPR()
-    o.rgba[:, 1:] = s.rgba[:, :0:-1]
-    return o
 
 
 def shut(y=29, x=5, tilt=0.0, grow=0, peek=None):
@@ -271,8 +259,8 @@ def frames():
             grub(3, 25, 0.6, (3, 23, -1.4), (20, 29), (1, -1), (1, -2)),
             grub(near=(0, 1), far=(0, 1), sh=(2, 24, 0.0))]
     # It goes round under its stone, and the stone is dragged after.
-    turn = [mirrored(grub(5, 22, 1.0, (4, 23, 0.0), (16, 29), (-3, 1), (-2, 1))),
-            mirrored(grub(6, 21, 0.0, (6, 24, 0.0), (11, 29), (-3, 1), (-3, 2), tucked=True)),
+    turn = [mirrored(grub(5, 22, 1.0, (4, 23, 0.0), (16, 29), (-3, 1), (-2, 1)), 24),
+            mirrored(grub(6, 21, 0.0, (6, 24, 0.0), (11, 29), (-3, 1), (-3, 2), tucked=True), 24),
             grub(6, 22, 0.0, (5, 24, 2.0), (14, 29), (0, 0), (2, 0)),
             grub(4, 25, 1.0, (4, 23, -2.0), (21, 29), (1, 1), (1, 1))]
     # Eyes up, a small jump of the stone, then it leans at what it saw.
@@ -291,9 +279,9 @@ def frames():
              grub(1, 34, 0.0, (4, 22, -3.0), (29, 29), (-3, 1), None, "hot", 5),
              grub(4, 32, 0.0, (11, 23, 2.0), (27, 29), (-1, 1), (-2, 3), "angry", 5),
              grub(7, 28, 1.0, (11, 23, 6.0), (23, 29), (3, 4), (4, 5), "shut")]
-    streaks(lunge[0], (-6, -4, 16, S[3]), (-7, -4, 20, S[2]), (-5, -2, 24, F[2]), (17, 24, 17, E[3]))
-    streaks(lunge[1], (-6, 1, 15, M[2]), (-4, 2, 19, S[2]), (-6, -1, 25, F[2]), (22, 26, 18, E[3]))
-    streaks(lunge[2], (-1, 8, 15, M[2]), (2, 9, 20, S[2]), (-2, 2, 27, F[2]))
+    streaks(lunge[0], (-6, 16, -4, 16, S[3]), (-7, 20, -4, 20, S[2]), (-5, 24, -2, 24, F[2]), (17, 17, 24, 17, E[3]))
+    streaks(lunge[1], (-6, 15, 1, 15, M[2]), (-4, 19, 2, 19, S[2]), (-6, 25, -1, 25, F[2]), (22, 18, 26, 18, E[3]))
+    streaks(lunge[2], (-1, 15, 8, 15, M[2]), (2, 20, 9, 20, S[2]), (-2, 27, 2, 27, F[2]))
     # It slides to a stop under a stone that rocks; the eyes swing until there is nothing left to swing.
     settle = [grub(6, 26, 1.0, (8, 22, 4.0), (21, 29), (2, 4), (3, 5), "shut"),
               grub(4, 25, 1.4, (3, 22, -3.0), (20, 29), (-3, 0), (-3, 1)),

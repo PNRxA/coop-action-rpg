@@ -1911,7 +1911,8 @@ impl EnemyBrain {
                 }
             }
             Archetype::Flyer => match self.mode {
-                Mode::Attack => "dive",
+                Mode::Attack => flyer::dive_row(self.aim),
+                Mode::Recover => "recover",
                 _ => "hover",
             },
             Archetype::Turret => match self.mode {
@@ -1920,16 +1921,19 @@ impl EnemyBrain {
             },
             Archetype::Brute => match self.mode {
                 Mode::Attack => "charge",
+                Mode::Recover => "recover",
                 Mode::Stunned => "stun",
                 _ if moving => "walk",
                 _ => "idle",
             },
             Archetype::Dropper => match self.mode {
                 Mode::Idle if self.has_ceiling => "cling",
-                Mode::Climb if self.k == 1 => "cling",
-                // Walking back below its spot: on the floor (the `crawl` row hangs).
+                // On its thread.
+                Mode::Climb if self.k == 1 => "climb",
                 Mode::Fall => "drop",
-                _ => "pounce",
+                Mode::Attack => "pounce",
+                _ if moving => "walk",
+                _ => "idle",
             },
             Archetype::Boss if self.def.ai.boss.style == "wraith" => {
                 wraith::sprite_anim(self, moving)

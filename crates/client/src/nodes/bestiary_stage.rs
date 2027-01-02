@@ -470,10 +470,7 @@ impl BestiaryStage {
             g.sprite.set_offset(offset);
         }
         let telling = show.winding();
-        let squashes = match def.archetype {
-            Archetype::Crawler => !s.has_anim("lunge"),
-            a => a == Archetype::Dropper,
-        };
+        let squashes = def.archetype == Archetype::Crawler && !s.has_anim("lunge");
         let tell = match telling {
             Some(u) => Some(Tell::Windup(u)),
             None if show.open() => Some(Tell::Vulnerable),
