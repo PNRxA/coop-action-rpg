@@ -298,7 +298,7 @@ tables to the rule.
   Kinship: Quickening Chime) and from **Lorestones** (elites, bosses, chests, Pell's Wares, the
   forge).
 - **Weapon classes** each have their own swing feel (reach, speed, knockback, combo length 1-4
-  with a stronger finisher) and a **class special** on the charged heavy swing: Riposte Flurry
+  with a stronger finisher), attack animations of their own ([ASSETS.md](ASSETS.md#weapon-moves)) and a **class special** on the charged heavy swing: Riposte Flurry
   (short blade), Crescent Wave (long blade), Earthsplitter shockwaves (hammer), Lunge (spear),
   Venomed Edge (dagger), Cleaving Whirl (axe), Ember Burst (staff), Reaping Arc lifesteal
   (scythe).

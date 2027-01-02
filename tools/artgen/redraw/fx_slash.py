@@ -251,13 +251,13 @@ def dagger(w, f, heavy):
                           (X(q) - 3.5, m + d * 2)]), col)
 
     if f == 0:
-        s.put(needle(0, 0.9, 5), TEAL[3])
-        s.put(needle(0.2, 0.9, 2.8), STEELY[5])
+        s.put(needle(0, 0.9, 3.8), TEAL[3])
+        s.put(needle(0.2, 0.9, 1.9), STEELY[5])
     elif f == 1:
         burst(0.94, 9, TEAL[3])
-        s.put(needle(0, 1, 6), TEAL[3])
-        s.put(needle(0.15, 1, 4), PALE)
-        s.put(needle(0.35, 1, 2.3), STEELY[5])
+        s.put(needle(0, 1, 4.4), TEAL[3])
+        s.put(needle(0.15, 1, 2.8), PALE)
+        s.put(needle(0.35, 1, 1.5), STEELY[5])
     elif f == 2:
         burst(0.97, 11, TEAL[2])
         s.put(needle(0.35, 0.98, 2.6), a(TEAL[2], SMEAR))

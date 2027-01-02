@@ -39,8 +39,8 @@ use crate::logic::skills::data::class_key;
 const WEAPON_HAND: Vector2 = Vector2::new(5.0, -26.0);
 
 const MANIFEST_PATH: &str = "res://assets/characters/anim.json";
-/// Decoded layer sheets kept in memory (each ~1.2 MB).
-const SHEET_CACHE: usize = 48;
+/// Decoded layer sheets kept in memory (a base sheet 1.8 MB, its part of a weapon's moves 0.2 MB).
+const SHEET_CACHE: usize = 80;
 /// Composed looks kept alive for reuse.
 const LOOK_CACHE: usize = 64;
 /// Of those, looks no character wears any more (kept for someone changing back, or the next

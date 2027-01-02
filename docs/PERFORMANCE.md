@@ -233,6 +233,25 @@ reused, and friends who don't whirl a sling cost nothing. The doll sheets grew b
 main thread 1.3 -> 1.2 ms at the median (p95 3.9 -> 6.3), and each distinct look on screen
 0.6 MB more video memory plus its copy.
 
+### Weapon moves
+
+Every melee class has 18-23 attack cells of its own ([ASSETS.md](ASSETS.md#weapon-moves)). Had they gone into the base
+sheets, every look would carry eight classes' (more than twice the texture). They are in one pack per class instead, of
+which a look reads and composes only its own: 4 rows more on a sheet of 33. The same release build with and without the
+`moves` of `anim.json`, two runs each, 30 dressed players in the hub:
+
+| | without | with |
+|---|---|---|
+| one look's sheet (as much again if it glows) | 1.82 MB | 2.05 MB |
+| texture memory, whole scene | 170 MB | 174 MB |
+| longest composition (the local player's first look) | 17 ms | 20-25 ms |
+| tick avg (headless) | 0.44 ms | 0.48 ms |
+| RSS (headless) | 364 MB | 333 MB (noise) |
+| start to first frame | 350 ms | 370-500 ms |
+| files | 13.9 MB of sheets | + 8.7 MB of packs |
+
+The packs' PNGs have palettes (a third of the size of RGBA).
+
 ### With everything on
 
 After the market, challenges, instruments, access options, magic and mini-bosses (release build, headless, one run each on a quiet 4-core machine;
