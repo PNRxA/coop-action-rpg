@@ -4,11 +4,13 @@ Work on act 7 ([EAVES.md](EAVES.md)) goes on, one session, in the order below. D
 
 1. **Merged with main (0.5.2)**: done. All client unit tests pass but what is named under *Open*.
 2. **Foes placed, room gates, the story from end to end**: placed in all zones; the Clock Case's two halls are shut by room gates.
-3. **The Caretaker**: 317 frames instead of 164, every move with its in-betweens (cloth, twigs and keys come later than the body), looked at in the game. Alone won 3 of 3, in one or two tries, 4:46 to 4:50; parties below.
-4. **Smoke, balance, docs**: stages `daylight-walk`, `boss6`, `boss6-coop`, `quest-eaves`, a zone in `contrast`; perf scenes `combat-eaves`, `boss6`. To do: run them, budgets, `contrast_weather.sh`, remove `tools/eaves_wip`.
-5. **The Trial** *Borrowed Light*: built on the Twinlock's locks; the pilot clears it alone in 3:52. To do: a party, smoke `trials-solo` with it.
+3. **The Caretaker**: 317 frames instead of 164, every move with its in-betweens (cloth, twigs and keys come later than the body), looked at in the game in all phases. Measured
+   ([GAMEPLAY.md](GAMEPLAY.md#the-caretaker)): alone 5:08 to 5:15 in one to three tries; 3:12 with three and 2:39 with eight, a little less health than now.
+4. **Smoke, balance, docs**: `daylight-walk`, `boss6`, `boss6-coop`, `quest-eaves`, `quest-ff`, `trials-solo`, the six `kind-*` and 15 other stages pass; `contrast_check.py` passes for the region in all its weathers;
+   perf scenes `combat-eaves`, `boss6`. To do: the whole of `scripts/smoke.sh`.
+5. **The Trial** *Borrowed Light*: built on the Twinlock's locks; the pilot clears it alone in 3:52, `trials-solo` has it. A party hasn't been measured.
 
-Last: previews under `previews-tmp/`, a review of the whole diff.
+Last: a review of the whole diff by somebody with fresh eyes.
 
 ## Open
 

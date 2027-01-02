@@ -212,7 +212,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | falselight, falselight_barnacle, falselight_flare, falselight_wave, falselight_beam_flash | 144 frames + 19 fx | **done** | slackwater |
 | counterpoise, counterpoise_weight, counterpoise_plumb, counterpoise_wave | 151 frames + 16 fx | **done** | plumbless |
 | swathe | 32 frames | **done** | eaves |
-| caretaker, caretaker_mothball, caretaker_dust, caretaker_wave, caretaker_cap, caretaker_cone, caretaker_sheet | 174 frames + 52 fx | **done** | eaves |
+| caretaker, caretaker_mothball, caretaker_dust, caretaker_wave, caretaker_cap, caretaker_cone, caretaker_sheet | 317 frames + 52 fx | **done** | eaves |
 | tangle, tangle_root | 39 frames + 7 fx | **done** | its own session |
 | heldbreath, heldbreath_gust | 45 frames + 4 fx | **done** | its own session |
 | sluicejaw, sluicejaw_jet | 49 frames + 4 fx | **done** | its own session |

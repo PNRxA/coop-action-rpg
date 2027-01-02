@@ -707,7 +707,7 @@ time over a relay, 10 minutes each, one run.
 | HP 3000 | 3 of 3, in 1, 1 and 2 tries, 4:46-4:50 | 2:43 | |
 | HP 3000, each more player 14 hits to a stagger instead of 4 | as before | 3:06 | 2:11 |
 | HP 3000, 26 hits | as before | 3:12 | 2:39 |
-| **HP 3200, 26 hits** | not run again | | |
+| **HP 3200, 26 hits** | 2 of 3 in 15 minutes, in 1 and 2 tries, 5:08 and 5:15; the third had 1 % left in its third | not run again | not run again |
 
 No party lost anybody. The more there are the shorter it gets, as with every boss: each more player adds six tenths of its health
 (`hp_per_player`) and the whole of their blows.
