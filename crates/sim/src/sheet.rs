@@ -22,6 +22,9 @@ pub struct SheetAnim {
     pub fps: f32,
     #[serde(rename = "loop", default)]
     pub looping: bool,
+    /// A wind-up's last frame belongs to the last so many seconds of it (0: it is simply the one that is held).
+    #[serde(default)]
+    pub last: f32,
 }
 
 fn default_fps() -> f32 {

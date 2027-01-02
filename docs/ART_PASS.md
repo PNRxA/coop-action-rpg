@@ -113,7 +113,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| shellgrub | 15 frames | **done** | foundation |
+| shellgrub | 67 frames | **done** | foundation |
 | gloam_moth | 13 frames | **done** | foundation |
 | bloomspitter, bloomspitter_glob | 15 frames + 8 fx | **done** | foundation |
 | stonehorn | 27 frames | **done** | foundation |

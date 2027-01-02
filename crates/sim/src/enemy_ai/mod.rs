@@ -32,6 +32,7 @@ mod guard;
 mod jetter;
 pub mod keep;
 pub mod leaper;
+pub mod life;
 mod lobber;
 pub mod mender;
 pub mod pose;
@@ -1901,7 +1902,9 @@ impl EnemyBrain {
         }
         match self.def.archetype {
             Archetype::Crawler => {
-                if moving || self.mode == Mode::Attack {
+                if self.mode == Mode::Attack {
+                    "lunge"
+                } else if moving {
                     "walk"
                 } else {
                     "idle"

@@ -195,10 +195,22 @@ fall back to the table above. Names must match the table.
   `assets/enemies/enemies.json` and the sheet pixel that sits on the hurtbox's bottom-centre
   (`sprite_feet`; droppers also `sprite_feet_hanging` for the upside-down ceiling rows), so a
   sprite always lines up with its hitbox whatever the sheet's anchor. Animation names per
-  archetype: crawler `idle`/`walk`/`hurt`/`death`; flyer `hover`/`dive`; turret `idle`/`attack`;
+  archetype: crawler `idle`/`walk`/`windup`/`lunge`/`hurt`/`death`; flyer `hover`/`dive`; turret `idle`/`attack`;
   brute `idle`/`walk`/`windup`/`charge`/`stun`; dropper `cling`/`crawl`/`drop`/`pounce`; boss
   `idle`/`slam`/`volley`/`hurt`/`death`. Effect sheets nested under an entry's `fx` (globs, orbs,
   the slam telegraph/shockwave) are addressable by their own key.
+- **Life between the blows** (`crates/sim/src/enemy_ai/life.rs`): rows any foe's sheet may have besides those, shown from
+  the replicated state on every screen and never in the way of a wind-up, a blow, an opening or a death: `turn` (drawn
+  facing the new way: its first frames look back), `notice`, `settle` (after a blow that leads straight back to walking),
+  `<row>_look` (now and then instead of one round of `idle`, `walk`, `hover`..., not in the calm picture), `hurt_back`
+  (struck from behind), `flinch` (struck, for those no blow interrupts). A wind-up row with `"last": 0.09` keeps its last
+  frame for its last 0.09 s, however long the wind-up is. Sheets redrawn for it are packed (`col`), and keep body, feet
+  and box; where a cell grew, `anchor` and `sprite_feet` moved with it:
+
+  | Kind | Cell | Rows (frames) |
+  | --- | --- | --- |
+  | `shellgrub` | 48x40 | `idle` 6, `walk` 8, `idle_look` 10 (into its shell, out again), `walk_look` 8, `turn` 4, `notice` 4, `windup` 5 (coiled, stone cocked), `lunge` 4, `settle` 4, `hurt` 3, `hurt_back` 3, `death` 8 |
+
 - `enemies/driplurk_glow.png` (added through `tools/artgen/redraw/driplurk.py`, `driplurk_glow` under
   the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png`.
   Any kind gets such an overlay drawn on top automatically if a `<sprite>_glow` sheet exists.

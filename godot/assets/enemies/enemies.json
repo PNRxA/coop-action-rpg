@@ -4,44 +4,105 @@
     "kind": "ground crawler",
     "sheet": "res://assets/enemies/shellgrub.png",
     "cell": [
-      32,
-      32
+      48,
+      40
     ],
-    "columns": 6,
+    "columns": 7,
     "anchor": [
-      16,
-      31
+      24,
+      39
     ],
     "facing": "right",
     "animations": {
       "idle": {
         "row": 0,
-        "frames": 4,
-        "fps": 5,
+        "col": 0,
+        "frames": 6,
+        "fps": 6,
         "loop": true
       },
       "walk": {
-        "row": 1,
-        "frames": 6,
-        "fps": 8,
+        "row": 0,
+        "col": 6,
+        "frames": 8,
+        "fps": 10.5,
         "loop": true
       },
-      "hurt": {
+      "idle_look": {
         "row": 2,
-        "frames": 1,
-        "fps": 1,
+        "col": 0,
+        "frames": 10,
+        "fps": 7,
+        "loop": false
+      },
+      "walk_look": {
+        "row": 3,
+        "col": 3,
+        "frames": 8,
+        "fps": 10.5,
+        "loop": false
+      },
+      "turn": {
+        "row": 4,
+        "col": 4,
+        "frames": 4,
+        "fps": 16,
+        "loop": false
+      },
+      "notice": {
+        "row": 5,
+        "col": 1,
+        "frames": 4,
+        "fps": 13,
+        "loop": false
+      },
+      "windup": {
+        "row": 5,
+        "col": 5,
+        "frames": 5,
+        "fps": 15,
+        "loop": false,
+        "last": 0.09
+      },
+      "lunge": {
+        "row": 6,
+        "col": 3,
+        "frames": 4,
+        "fps": 20,
+        "loop": false
+      },
+      "settle": {
+        "row": 7,
+        "col": 0,
+        "frames": 4,
+        "fps": 13,
+        "loop": false
+      },
+      "hurt": {
+        "row": 7,
+        "col": 4,
+        "frames": 3,
+        "fps": 12,
+        "loop": false
+      },
+      "hurt_back": {
+        "row": 8,
+        "col": 0,
+        "frames": 3,
+        "fps": 12,
         "loop": false
       },
       "death": {
-        "row": 3,
-        "frames": 4,
-        "fps": 8,
+        "row": 8,
+        "col": 3,
+        "frames": 8,
+        "fps": 12,
         "loop": false
       }
     },
     "hitbox": [
-      6,
-      13,
+      14,
+      21,
       21,
       18
     ],
@@ -52,37 +113,98 @@
       "shellgrub_glow": {
         "sheet": "res://assets/enemies/shellgrub_glow.png",
         "cell": [
-          32,
-          32
+          48,
+          40
         ],
         "anchor": [
-          16,
-          31
+          24,
+          39
         ],
-        "columns": 6,
+        "columns": 7,
         "animations": {
           "idle": {
             "row": 0,
-            "frames": 4,
-            "fps": 5,
+            "col": 0,
+            "frames": 6,
+            "fps": 6,
             "loop": true
           },
           "walk": {
-            "row": 1,
-            "frames": 6,
-            "fps": 8,
+            "row": 0,
+            "col": 6,
+            "frames": 8,
+            "fps": 10.5,
             "loop": true
           },
-          "hurt": {
+          "idle_look": {
             "row": 2,
-            "frames": 1,
-            "fps": 1,
+            "col": 0,
+            "frames": 10,
+            "fps": 7,
+            "loop": false
+          },
+          "walk_look": {
+            "row": 3,
+            "col": 3,
+            "frames": 8,
+            "fps": 10.5,
+            "loop": false
+          },
+          "turn": {
+            "row": 4,
+            "col": 4,
+            "frames": 4,
+            "fps": 16,
+            "loop": false
+          },
+          "notice": {
+            "row": 5,
+            "col": 1,
+            "frames": 4,
+            "fps": 13,
+            "loop": false
+          },
+          "windup": {
+            "row": 5,
+            "col": 5,
+            "frames": 5,
+            "fps": 15,
+            "loop": false,
+            "last": 0.09
+          },
+          "lunge": {
+            "row": 6,
+            "col": 3,
+            "frames": 4,
+            "fps": 20,
+            "loop": false
+          },
+          "settle": {
+            "row": 7,
+            "col": 0,
+            "frames": 4,
+            "fps": 13,
+            "loop": false
+          },
+          "hurt": {
+            "row": 7,
+            "col": 4,
+            "frames": 3,
+            "fps": 12,
+            "loop": false
+          },
+          "hurt_back": {
+            "row": 8,
+            "col": 0,
+            "frames": 3,
+            "fps": 12,
             "loop": false
           },
           "death": {
-            "row": 3,
-            "frames": 4,
-            "fps": 8,
+            "row": 8,
+            "col": 3,
+            "frames": 8,
+            "fps": 12,
             "loop": false
           }
         },

@@ -28,7 +28,8 @@ use super::{gv, layers, lv, rect_points};
 use crate::logic::access::Outline;
 use crate::logic::enemy_ai::beacon::{self, Beam};
 use crate::logic::enemy_ai::cues;
-use crate::logic::enemy_ai::pose::{self, Clip};
+use crate::logic::enemy_ai::life::Life;
+use crate::logic::enemy_ai::pose;
 use crate::logic::enemy_ai::{
     Archetype, AttackId, Elite, EnemyBrain, HitResult, Mode, afterlit, blinker, champion,
     enemy_def, leaper, rare, scales, wraith,
@@ -140,8 +141,10 @@ pub struct EnemyNode {
     elite_word: Option<Gd<godot::classes::Label>>,
     /// The rim shows a wind-up (it stays on through the strike's frames before the hit).
     rim_held: bool,
-    /// Last wind-up logged (`[pose]`, one line per row and clip).
-    logged_pose: Option<(&'static str, Clip)>,
+    /// What it shows between the rows of its state: turning, settling, looking round.
+    life: Life,
+    /// Last wind-up logged (`[pose]`, one line per row).
+    logged_pose: Option<&'static str>,
     told: Option<Told>,
     /// Statuses on it as told: which, how long yet, how strong.
     shown_status: u16,
@@ -312,21 +315,6 @@ impl BeamFx {
     }
 }
 
-/// The sheet row to draw for `want`: itself, else the same pose of phase 1 (`beam_3` ->
-/// `beam`), else whatever this sheet has for standing around.
-fn anim_or_fallback(has: impl Fn(&str) -> bool, want: &'static str) -> &'static str {
-    let base = want
-        .strip_suffix("_2")
-        .or_else(|| want.strip_suffix("_3"))
-        .unwrap_or(want);
-    [
-        want, base, "idle", "hover", "cling", "drift", "swim", "disguise",
-    ]
-    .into_iter()
-    .find(|a| has(a))
-    .unwrap_or("idle")
-}
-
 pub fn elite_tint(e: Elite) -> Color {
     match e {
         Elite::None => Color::WHITE,
@@ -413,6 +401,7 @@ impl EnemyNode {
         aura.set_position(Vector2::new(0.0, -size.y / 2.0));
         aura.set_visible(false);
         visual.add_child(&aura);
+        self.life = Life::new(id.0);
         self.sprite = SheetSprite::new(ENEMIES_MANIFEST, &def.sprite, "idle");
         if let Some(s) = &mut self.sprite {
             s.sprite
@@ -1324,19 +1313,11 @@ impl EnemyNode {
             a.set_visible(alive && self.shown_elite.is_elite());
         }
         if let Some(s) = &mut self.sprite {
-            let want = if hurt_snap {
-                "hurt"
-            } else {
-                self.brain.sprite_anim(vel)
-            };
-            let anim = anim_or_fallback(|a| s.has_anim(a), want);
-            let clip = if anim == want && !hurt_snap {
-                pose::clip(&self.brain)
-            } else {
-                Clip::Row
-            };
-            s.play_clip(anim, clip);
-            s.advance(dt);
+            let calm = super::prefs::calm();
+            let shown = self
+                .life
+                .show(&self.brain, vel, hurt_snap, calm, &s.def, dt);
+            s.show(shown.row, shown.frame);
             let feet = if hanging {
                 def.sprite_feet_hanging.unwrap_or(def.sprite_feet)
             } else {
@@ -1350,8 +1331,7 @@ impl EnemyNode {
                 Color::WHITE
             });
             if let Some(g) = &mut self.glow {
-                g.play_clip(anim, clip);
-                g.advance(dt);
+                g.show(shown.row, shown.frame);
                 g.sprite.set_offset(Vector2::new(-feet[0], -feet[1]));
                 // Hiding on the ceiling: a slow pulse; otherwise a steady rim.
                 let a = if hanging {
@@ -1367,17 +1347,19 @@ impl EnemyNode {
             }
             if !self.brain.winding_up() {
                 self.logged_pose = None;
-            } else if self.logged_pose != Some((want, clip)) {
-                self.logged_pose = Some((want, clip));
+            } else if self.logged_pose != Some(shown.row) {
+                self.logged_pose = Some(shown.row);
                 godot_print!(
-                    "[pose] e={} k={} {} {}: row {anim} {clip:?}",
+                    "[pose] e={} k={} {} {}: row {} {:?}",
                     self.id.0,
                     def.key,
                     match self.told {
                         Some(Told::Late) => "late",
                         _ => "now",
                     },
-                    self.brain.n.name()
+                    self.brain.n.name(),
+                    shown.row,
+                    pose::clip(&self.brain)
                 );
             }
         }
@@ -1386,7 +1368,11 @@ impl EnemyNode {
         let telegraph = alive && (self.telegraph_t > 0.0 || self.brain.winding_up());
         let attacking = alive && self.brain.mode == Mode::Attack && !self.stop.active();
         // Squash while winding up, stretch while attacking (not for the big ones).
-        let squashy = matches!(def.archetype, Archetype::Crawler | Archetype::Dropper);
+        let squashy = match def.archetype {
+            // (A sheet with a lunge of its own needs no help.)
+            Archetype::Crawler => self.sprite.as_ref().is_some_and(|s| !s.has_anim("lunge")),
+            a => a == Archetype::Dropper,
+        };
         let (sx, sy) = if !squashy {
             (1.0, 1.0)
         } else if telegraph {
@@ -1711,21 +1697,4 @@ fn line_tops(s: &SheetSprite) -> Vec<Option<f32>> {
             (n > 0).then(|| (sum as f32 / n as f32 + 0.5) - d.anchor[0])
         })
         .collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::anim_or_fallback;
-
-    #[test]
-    fn a_missing_sheet_row_falls_back_to_something_close() {
-        let has = |rows: &'static [&'static str]| move |a: &str| rows.contains(&a);
-        assert_eq!(
-            anim_or_fallback(has(&["beam_3", "beam"]), "beam_3"),
-            "beam_3"
-        );
-        assert_eq!(anim_or_fallback(has(&["beam", "idle"]), "beam_3"), "beam");
-        assert_eq!(anim_or_fallback(has(&["swim"]), "aim"), "swim");
-        assert_eq!(anim_or_fallback(has(&[]), "aim"), "idle");
-    }
 }

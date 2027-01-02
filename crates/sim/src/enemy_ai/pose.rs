@@ -49,15 +49,15 @@ impl Clip {
 /// An ambusher starts folding back up (its last `recover` frame) this long before it is done.
 const NECK_FOLD: f32 = 0.33;
 
-/// Row and clip of a wind-up. `None`: this kind has no drawn anticipation for it (the
-/// Shellgrub: it squashes, see `nodes/enemy.rs`).
+/// Row and clip of a wind-up. `None`: this kind has none.
 pub fn windup(def: &'static EnemyDef, attack: AttackId, phase: u8) -> Option<(&'static str, Clip)> {
     use AttackId as A;
     if let Some(row) = afterlit::windup_row(def, attack) {
         return Some((row, Clip::Row));
     }
     Some(match def.archetype {
-        Archetype::Crawler | Archetype::Part => return None,
+        Archetype::Part => return None,
+        Archetype::Crawler => ("windup", Clip::Row),
         // Wings up, eye lit.
         Archetype::Flyer => ("dive", Clip::Hold(0)),
         // The bloom swells shut.
@@ -190,6 +190,7 @@ pub fn clip(b: &EnemyBrain) -> Clip {
 #[cfg(test)]
 mod tests {
     use super::super::boss::phase_for;
+    use super::super::life;
     use super::super::show::attacks;
     use super::super::{catalog, enemy_def};
     use super::*;
@@ -275,16 +276,7 @@ mod tests {
                     for vel in [V2::ZERO, V2::new(60.0, 0.0)] {
                         let w = brain(def, Mode::Windup, n, phase);
                         let row = w.sprite_anim(vel);
-                        let Some((named, c)) = windup(def, n, phase) else {
-                            // No drawn wind-up: only right while the sheet really has none.
-                            assert_eq!(def.archetype, Archetype::Crawler, "{who}");
-                            assert_eq!(row, "windup", "{who}");
-                            assert!(
-                                !sheet.animations.contains_key("attack"),
-                                "{who}: attack row unused"
-                            );
-                            continue;
-                        };
+                        let (named, c) = windup(def, n, phase).expect(&who);
                         assert_eq!(row, named, "{who}");
                         assert_eq!(clip(&w), c, "{who}");
                         assert!(!RESTING.contains(&row), "{who}: rests in `{row}`");
@@ -296,7 +288,8 @@ mod tests {
                         assert!(a.looping || held == c.frame(a, 60.0), "{who}");
 
                         let s = brain(def, Mode::Attack, n, phase);
-                        let strike = s.sprite_anim(vel);
+                        let strike =
+                            life::row_for(|r| sheet.animations.contains_key(r), s.sprite_anim(vel));
                         let sa = sheet
                             .animations
                             .get(strike)
@@ -411,6 +404,7 @@ mod tests {
             frames: 3,
             fps: 10.0,
             looping: false,
+            last: 0.0,
         };
         for c in [
             Clip::Row,

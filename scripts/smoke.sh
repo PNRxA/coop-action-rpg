@@ -1759,9 +1759,8 @@ stage_gate() {
 }
 
 # No wind-up may rest: every one shows its drawn anticipation row ([pose] lines, nodes/enemy.rs).
-# (The Shellgrub has none in its sheet: it squashes.)
 poses_held() { # log
-  ! grep "\[pose\]" "$1" | grep -v "k=shellgrub" | grep -qE ": row (idle|walk|run|hover|glide|fly|cling|crawl|drift|swim|disguise)(_[23])? "
+  ! grep "\[pose\]" "$1" | grep -qE ": row (idle|walk|run|hover|glide|fly|cling|crawl|drift|swim|disguise)(_[23])? "
 }
 
 kind_stage() {
