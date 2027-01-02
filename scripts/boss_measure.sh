@@ -11,13 +11,18 @@
 #   MIX=melee,bow PARTIES=2 scripts/boss_measure.sh      # a blade and an archer
 #   scripts/boss_report.py --table "$OUT/runs.tsv"       # the table of docs/GAMEPLAY.md
 #
+# A solo run with the same seed plays out the same, blow for blow, however busy the machine is. Say with every table which
+# gear it was measured in.
+#
 # Env: GODOT, OUT (log dir, default a temp dir), JOBS (parallel runs, default 2), SECS (game
 # seconds per run, default 900), RUNS / SEED0 (seeds SEED0..SEED0+RUNS-1), SKILL (competent |
-# good | novice), GEAR=mixed (each piece of the typical gear with an affix of its own, by seed: do take it, without it the level alone decides whether all four are Attack), GEAR=forged (a full set of the level's best forged tier; GEAR=best: Epic and +10, WEAR too), MIX (the players' weapons in turn: melee or any
+# good | novice), GEAR (default mixed: typical gear, each piece with an affix of its own, by seed;
+# GEAR=alike: all four with the same one, which the arena's level decides: 4 x Attack at the Colossus, 4 x Move Speed at the
+# other five. Only to compare with tables measured so), GEAR=forged (a full set of the level's best forged tier; GEAR=best: Epic and +10, WEAR too), MIX (the players' weapons in turn: melee or any
 # --weapon value; default all melee; one OUT per mix), WEAR=1703,1715 (named gear on top of it, made at the arena's level), DUSK=1-3 (a darker world; the character is of level 60 at least), LIT=1 (the afterlit ones, docs/REMATCHES.md), DEBUG=1 (pilot decisions in the log), SERVER (relay binary),
 # SETTINGS=<settings.json> (the first player's settings, e.g. the assist options). Solo runs use
-# --fixed-fps 60 (as fast as the CPU allows); parties run in real time against their own relay
-# server, so give those a machine that is not busy.
+# --fixed-fps 60 (as fast as the CPU allows: one job a core); parties run in real time against their own relay
+# server, a tenth of a core for each player: leave a third of the machine idle.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 1
@@ -27,6 +32,7 @@ PARTIES="${PARTIES:-1}"
 RUNS="${RUNS:-5}"
 SEED0="${SEED0:-1}"
 SECS="${SECS:-900}"
+GEAR="${GEAR:-mixed}"
 SKILL="${SKILL:-competent}"
 JOBS="${JOBS:-2}"
 OUT="${OUT:-$(mktemp -d "${TMPDIR:-/tmp}/bosses.XXXXXX")}"
@@ -35,6 +41,7 @@ SERVER="${SERVER:-}"
 for c in target/debug/coop-server target/release/coop-server; do
   [ -z "$SERVER" ] && [ -x "$c" ] && SERVER="$ROOT/$c"
 done
+case "$GEAR" in mixed | alike | forged | best) ;; *) echo "unknown gear $GEAR" >&2; exit 2 ;; esac
 PORT_BASE="${PORT_BASE:-$((30000 + RANDOM % 20000))}"
 APP="$(sed -n 's/^config\/name="\(.*\)"/\1/p' godot/project.godot)"
 "$GODOT" --headless --path godot --import >/dev/null 2>&1 || true
@@ -61,7 +68,7 @@ one() {
   local D="$OUT/$B-$N-s$SEED"
   rm -rf "$D"; mkdir -p "$D"
   local P=(--pilot="$SKILL" --pilot-level="$LV" --pilot-sweep="$SECS")
-  [ -n "${GEAR:-}" ] && P+=(--pilot-gear="$GEAR")
+  [ "$GEAR" = alike ] || P+=(--pilot-gear="$GEAR")
   [ -n "${WEAR:-}" ] && P+=(--wear="$WEAR:$LV")
   [ -n "${DUSK:-}" ] && P+=(--dusk="$DUSK")
   [ -n "${LIT:-}" ] && P+=(--afterlit)
@@ -78,7 +85,7 @@ one() {
     [ "${MS[0]}" = melee ] || P+=(--weapon="${MS[0]}")
     XDG_DATA_HOME="$D/xdg/data" XDG_CONFIG_HOME="$D/xdg/config" XDG_CACHE_HOME="$D/xdg/cache" \
       timeout $((SECS * 2 + 300)) "$GODOT" --headless --fixed-fps 60 --path godot -- \
-      --solo --zone="$ZONE" "${P[@]}" --pilot-seed="$SEED" --profile=m >"$D/c0.log" 2>&1
+      --solo --zone="$ZONE" "${P[@]}" --pilot-seed="$SEED" --seed="$SEED" --profile=m >"$D/c0.log" 2>&1
   else
     "$SERVER" --bind 127.0.0.1 --port "$PORT" --no-store --sim-flags="${LIT:+--afterlit}" >"$D/server.log" 2>&1 &
     local SPID=$!
@@ -86,6 +93,10 @@ one() {
     local pids=() i
     for i in $(seq 0 $((N - 1))); do
       M=()
+      # (Without a frame cap a headless client takes a whole core, with it a tenth of one.)
+      local U="$D/x$i/data/godot/app_userdata/$APP"
+      mkdir -p "$U"
+      [ -e "$U/settings_m$i.json" ] || echo '{"video":{"frame_cap":60}}' >"$U/settings_m$i.json"
       [ "${MS[$((i % ${#MS[@]}))]}" = melee ] || M=(--weapon="${MS[$((i % ${#MS[@]}))]}")
       XDG_DATA_HOME="$D/x$i/data" XDG_CONFIG_HOME="$D/x$i/config" XDG_CACHE_HOME="$D/x$i/cache" \
         timeout $((SECS + 180)) "$GODOT" --headless --path godot -- \
@@ -116,4 +127,4 @@ for N in "${NS[@]}"; do
   done
 done
 wait
-echo "runs: $OUT/runs.tsv"
+echo "runs: $OUT/runs.tsv (gear: $GEAR, pilot: $SKILL)"
