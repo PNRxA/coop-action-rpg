@@ -86,7 +86,8 @@ pub fn find(z: &ZoneDef, a: V2, b: V2) -> Result<DuelRing, &'static str> {
     }
     let mid = (((a.x + b.x) / 2.0) / TILE).floor() as i32;
     let xa = (a.x / TILE).floor() as i32;
-    // From one's feet to a side, one step up or down at a time.
+    // From one's feet to a side, one step up or down at a time: where the ring ends, and how far one
+    // can walk.
     let walk = |dir: i32, end: i32| {
         let (mut x, mut y) = (xa, ya);
         let next = |x: i32, y: i32| [y, y - 1, y + 1].into_iter().find(|y| stand(x + dir, *y));
@@ -102,18 +103,22 @@ pub fn find(z: &ZoneDef, a: V2, b: V2) -> Result<DuelRing, &'static str> {
             } else if (1..=2).any(|k| z.cell(far + dir, fy - k) == Cell::Solid) {
                 break;
             } else {
-                return x - dir * (BRINK - room);
+                return (x - dir * (BRINK - room), x);
             }
         }
-        x
+        (x, x)
     };
-    let (lo, hi) = (
+    let ((lo, from), (hi, to)) = (
         walk(-1, (mid - HALF).min(xa)),
         walk(1, (mid + HALF).max(xa)),
     );
     let xb = (b.x / TILE).floor() as i32;
     if !(lo..=hi).contains(&xb) {
-        return Err("Something stands between you");
+        return Err(if (from..=to).contains(&xb) {
+            "Too close to a drop or a way out: step away from it, both of you"
+        } else {
+            "Something stands between you"
+        });
     }
     if hi - lo + 1 < NARROWEST {
         return Err("Not enough open floor for a ring here");
@@ -193,6 +198,9 @@ mod tests {
         let r = find(&z, at(19, 5), at(21, 5)).unwrap();
         assert_eq!((r.x0, r.x1), (11.0 * TILE, 29.0 * TILE), "up to the wall");
         assert!(find(&z, at(2, 5), at(3, 5)).is_err());
+        // Side by side with nothing between them, one of them at the edge: that is what it says.
+        let why = find(&z, at(12, 5), at(9, 5)).unwrap_err();
+        assert!(why.contains("drop"), "{why}");
     }
 
     #[test]

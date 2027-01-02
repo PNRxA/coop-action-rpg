@@ -566,9 +566,15 @@ fn item_name(d: DefId) -> &'static str {
 /// The price in the details box; one the player can't pay says so.
 pub(super) fn price_line(price: u32, coins: u32, each: &str) -> (String, Color) {
     if coins >= price {
-        return (format!("Price {price} coins{each}"), theme::text());
+        return (
+            format!("Price {}{each}", crate::logic::econ::coins(price)),
+            theme::text(),
+        );
     }
-    let text = format!("Price {price} coins{each} (you have {coins})");
+    let text = format!(
+        "Price {}{each} (you have {coins})",
+        crate::logic::econ::coins(price)
+    );
     (text, theme::bad())
 }
 
@@ -1046,10 +1052,9 @@ impl Game {
             }
         } else if i.is_action_just_pressed("inventory") {
             self.close_station();
-        } else if !has_sel
-            && (i.is_action_just_pressed("ui_tab_prev") || i.is_action_just_pressed("ui_tab_next"))
+        } else if i.is_action_just_pressed("ui_tab_prev") || i.is_action_just_pressed("ui_tab_next")
         {
-            // Shoulder buttons / Page Up-Down cycle the tabs.
+            // Shoulder buttons / Page Up-Down cycle the tabs, also from a picked item (as in the bag).
             let n = st.screen.tabs().len();
             let tab = if i.is_action_just_pressed("ui_tab_next") {
                 (st.tab + 1) % n
@@ -1548,7 +1553,12 @@ impl Game {
                 });
                 self.rpg.econ.sale_xp = xp;
                 shop::sell_ex(&mut self.character, *i, xp)
-                    .map(|p| ("shop_sell", format!("Sold {name} for {p} coins")))
+                    .map(|p| {
+                        (
+                            "shop_sell",
+                            format!("Sold {name} for {}", crate::logic::econ::coins(p)),
+                        )
+                    })
                     .map_err(|x| e(&x))
             }
             (Act::BuyBack, Key::Buyback(i)) => shop::buy_back(&mut self.character, *i)
@@ -1690,11 +1700,17 @@ impl Game {
             }
             (Act::DepositCoins(n), Key::CoinsIn) => {
                 let moved = self.with_account(|c, a| a.deposit_coins(c, n))?;
-                Ok(("stash_deposit", format!("Stored {moved} coins")))
+                Ok((
+                    "stash_deposit",
+                    format!("Stored {}", crate::logic::econ::coins(moved)),
+                ))
             }
             (Act::WithdrawCoins(n), Key::CoinsOut) => {
                 let moved = self.with_account(|c, a| a.withdraw_coins(c, n))?;
-                Ok(("stash_withdraw", format!("Took {moved} coins")))
+                Ok((
+                    "stash_withdraw",
+                    format!("Took {}", crate::logic::econ::coins(moved)),
+                ))
             }
             (Act::Accept, Key::Offer(i)) => {
                 let o = self
@@ -2413,8 +2429,8 @@ impl Game {
                     out = self.item_lines(it);
                     match (st.screen, st.tab) {
                         (Screen::Shop, _) => out.push(norm(format!(
-                            "Sells for {} coins",
-                            shop::sell_price_for(c, it)
+                            "Sells for {}",
+                            crate::logic::econ::coins(shop::sell_price_for(c, it))
                         ))),
                         (Screen::Forge, 1) => out.extend(self.upgrade_lines(it)),
                         (Screen::Forge, 2) => out.extend(self.reroll_lines(it)),
@@ -2441,7 +2457,10 @@ impl Game {
             Key::Buyback(i) => {
                 if let Some(s) = c.econ.buyback.get(*i) {
                     out = self.item_lines(&s.item);
-                    out.push(norm(format!("Buy back for {} coins", s.price)));
+                    out.push(norm(format!(
+                        "Buy back for {}",
+                        crate::logic::econ::coins(s.price)
+                    )));
                 }
             }
             Key::Dye(id) => {
@@ -2590,8 +2609,14 @@ impl Game {
                 }
             }
             Key::CoinsIn | Key::CoinsOut => {
-                out.push(norm(format!("Carrying {} coins", c.coins)));
-                out.push(norm(format!("In the vault {} coins", acct.stash_coins)));
+                out.push(norm(format!(
+                    "Carrying {}",
+                    crate::logic::econ::coins(c.coins)
+                )));
+                out.push(norm(format!(
+                    "In the vault {}",
+                    crate::logic::econ::coins(acct.stash_coins)
+                )));
                 out.push(dim("Vault coins are safe from death drops and".into()));
                 out.push(dim("shared by all your characters.".into()));
             }
@@ -2838,7 +2863,10 @@ impl Game {
         let (coins, xp) = balance().bounty_reward(self.character.combat_level());
         vec![
             ("Reward:".to_owned(), theme::text()),
-            (format!("  {coins} coins"), theme::COL_COIN),
+            (
+                format!("  {}", crate::logic::econ::coins(coins)),
+                theme::COL_COIN,
+            ),
             (format!("  {xp} skill XP"), theme::COL_XP),
             (format!("  {} x{}", item_name(mat.0), mat.1), theme::text()),
         ]
@@ -3133,7 +3161,7 @@ impl Game {
         let purse = match challenges::page(screen, tab) {
             _ if screen == Screen::Deeds => self.deeds_purse(),
             Some(_) => self.challenges_purse(),
-            None => format!("{} coins", self.character.coins),
+            None => crate::logic::econ::coins(self.character.coins),
         };
         if challenges::page(screen, tab).is_some()
             && let Some(t) = theme::icon_by_key("glint")

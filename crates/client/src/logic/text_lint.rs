@@ -42,6 +42,9 @@ mod tests {
         for d in crate::logic::items::ITEM_DB {
             out.push((format!("item {}", d.id), d.name.to_owned()));
         }
+        for r in &crate::logic::kit::kit().relics {
+            out.push((format!("relic {}", r.id), r.blurb.clone()));
+        }
         for s in &crate::logic::skills::skills().skills {
             out.push((format!("skill {}", s.id), s.name.clone()));
             out.push((format!("skill {} blurb", s.id), s.blurb.clone()));
@@ -57,6 +60,77 @@ mod tests {
             out.push((format!("recipe {}", r.id), r.name()));
         }
         out
+    }
+
+    /// "[W] Bo", "[W] the room ledger": a prompt says what the key does, not only what is there.
+    #[test]
+    fn prompts_say_what_the_key_does() {
+        fn walk(dir: &std::path::Path, out: &mut Vec<String>) {
+            for e in std::fs::read_dir(dir).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(&p, out);
+                } else if p.extension().is_some_and(|x| x == "rs") {
+                    out.push(std::fs::read_to_string(p).unwrap());
+                }
+            }
+        }
+        let mut code = Vec::new();
+        let nodes = concat!(env!("CARGO_MANIFEST_DIR"), "/src/nodes");
+        walk(std::path::Path::new(nodes), &mut code);
+        let mut seen = 0;
+        for text in code.iter().flat_map(|c| c.split("\"Up: ").skip(1)) {
+            let text = text.split('"').next().unwrap();
+            // (`{} the {}`: the verb of the profession comes first.)
+            let first = text.split(' ').next().unwrap();
+            let verb = first.starts_with(|c: char| c.is_ascii_lowercase()) || text != first;
+            let thing = ["the", "a", "an", "your", "waypoint"].contains(&first);
+            let name = first.starts_with(|c: char| c.is_ascii_uppercase());
+            assert!(verb && !thing && !name, "[W] {text}");
+            seen += 1;
+        }
+        assert!(seen > 30, "{seen}");
+    }
+
+    /// "(recharges in value seconds)" stood above the line that says how many.
+    #[test]
+    fn no_notes_to_the_programmer() {
+        for (what, t) in strings()
+            .into_iter()
+            .filter(|(w, _)| w.starts_with("relic"))
+        {
+            let note = ["(value)", "in value", "(tenths", "(%"];
+            assert!(!note.iter().any(|n| t.contains(n)), "{what}: {t:?}");
+        }
+    }
+
+    /// The tracker says "(optional)" itself, and it was there twice.
+    #[test]
+    fn optional_steps_say_so_once() {
+        for (what, t) in strings() {
+            assert!(!t.contains("(optional)"), "{what}: {t:?}");
+        }
+    }
+
+    /// Mott was said to wait by the west wall of Lanternrest and stood beside Wick.
+    #[test]
+    fn nobody_waits_by_a_wall_they_are_far_from() {
+        let text = include_str!("../../../../godot/levels/hub.zone");
+        let hub = crate::logic::zone::ZoneDef::parse(text).unwrap();
+        for (what, t) in strings() {
+            if !t.contains("west wall") {
+                continue;
+            }
+            for (id, n) in quests().npcs.iter().filter(|(_, n)| t.contains(&n.name)) {
+                let at = (hub.objects.iter())
+                    .find(|o| matches!(&o.kind, crate::logic::zone::ObjKind::Npc(x) if x == id));
+                assert!(
+                    at.is_none_or(|o| o.cell.0 < 12),
+                    "{what}: {} isn't there",
+                    n.name
+                );
+            }
+        }
     }
 
     #[test]

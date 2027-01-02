@@ -447,7 +447,8 @@ impl Game {
         let Some(mut w) = ui.win.take() else { return };
         let first = w.bag_shown.is_none();
         let settling = t.phase == Phase::Settling;
-        w.purse.set_text(&format!("{} coins", self.character.coins));
+        w.purse
+            .set_text(&crate::logic::econ::coins(self.character.coins));
         let bag: Vec<(usize, Item)> = self
             .character
             .bag
@@ -597,13 +598,19 @@ impl Game {
         };
         if let Some(it) = item {
             let mut out = self.item_lines(it);
-            let worth = format!("Sells for {} coins", shop::sell_price_for(c, it));
+            let worth = format!(
+                "Sells for {}",
+                crate::logic::econ::coins(shop::sell_price_for(c, it))
+            );
             out.insert(1.min(out.len()), (worth, theme::COL_COIN));
             return out;
         }
         if f == Focus::Coins {
             return vec![
-                (format!("You carry {} coins", c.coins), theme::text()),
+                (
+                    format!("You carry {}", crate::logic::econ::coins(c.coins)),
+                    theme::text(),
+                ),
                 (format!("You give {coins}"), theme::COL_COIN),
                 (
                     format!(
@@ -630,7 +637,10 @@ impl Game {
                 out.push((format!("  {}", it.label()), theme::rarity_color(it.rarity)));
             }
             if coins > 0 {
-                out.push((format!("  {coins} coins"), theme::COL_COIN));
+                out.push((
+                    format!("  {}", crate::logic::econ::coins(coins)),
+                    theme::COL_COIN,
+                ));
             } else if items.is_empty() {
                 out.push(("  nothing".to_owned(), theme::dim()));
             }

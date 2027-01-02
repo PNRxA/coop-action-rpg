@@ -3,6 +3,9 @@
 //! movement) under `xvfb-run`. Enabled with `--input-script=<file>`; screenshots go to
 //! `--input-shots=<dir>` (default: next to the script). Runs while the tree is paused.
 //!
+//! With `--input-follow` the game goes on after the last step and plays whole lines added to the file
+//! (`echo 'key D 1' >> steps`), so one can look at a shot before deciding what to press next.
+//!
 //! Every step is logged as `[input] ...`; the end is logged as `[input] script done`.
 
 use godot::classes::{
@@ -33,6 +36,8 @@ pub struct InputScript {
     typing: Vec<char>,
     /// Where the scripted mouse is (view coordinates).
     mouse_at: Vector2,
+    /// The script to read on in, with how much of it was read (`--input-follow`).
+    follow: Option<(String, usize)>,
 }
 
 #[derive(Clone)]
@@ -96,6 +101,9 @@ pub fn install(parent: &mut Gd<Node>) {
         b.steps = steps;
         b.shots_dir = shots;
         b.wait = 0.5;
+        b.follow = (Os::singleton().get_cmdline_user_args().as_slice().iter())
+            .any(|a| *a == "--input-follow")
+            .then(|| (path.clone(), text.len()));
     }
     node.set_name("InputScript");
     node.set_process_mode(godot::classes::node::ProcessMode::ALWAYS);
@@ -126,6 +134,11 @@ impl INode for InputScript {
         self.wait -= delta;
         while self.wait <= 0.0 && self.typing.is_empty() {
             let Some(step) = self.steps.get(self.next).cloned() else {
+                if self.follow.is_some() {
+                    self.read_on();
+                    self.wait = f64::from(WAIT_FOR_EVERY);
+                    return;
+                }
                 if self.next == self.steps.len() {
                     godot_print!("[input] script done");
                     self.next += 1;
@@ -139,6 +152,23 @@ impl INode for InputScript {
 }
 
 impl InputScript {
+    /// Takes the whole lines added to the script since it was last read.
+    fn read_on(&mut self) {
+        let Some((path, read)) = &mut self.follow else {
+            return;
+        };
+        let text = std::fs::read_to_string(&*path).unwrap_or_default();
+        let new = text.get(*read..).unwrap_or_default();
+        let Some(end) = new.rfind('\n') else {
+            return;
+        };
+        *read += end + 1;
+        match parse(&new[..end]) {
+            Ok(steps) => self.steps.extend(steps),
+            Err(e) => godot_print!("[input] {e}"),
+        }
+    }
+
     fn run(&mut self, step: Step) {
         match step {
             Step::Wait(s) => {
@@ -235,6 +265,7 @@ impl InputScript {
                     None => godot_print!("[input] focus: none"),
                 }
             }
+            Step::Words => self.words(),
             Step::State(name) => {
                 let line = self
                     .base()
@@ -426,6 +457,28 @@ impl InputScript {
             }
         }
         None
+    }
+
+    /// Logs what can be read on screen, each text with its place.
+    fn words(&self) {
+        let mut found: Vec<(i32, i32, String)> = Vec::new();
+        let mut stack: Vec<Gd<Node>> = vec![self.base().get_tree().get_root().upcast()];
+        while let Some(n) = stack.pop() {
+            stack.extend(n.get_children().iter_shared());
+            let Ok(c) = n.try_cast::<Control>() else {
+                continue;
+            };
+            let text = c.get("text").try_to::<GString>().unwrap_or_default();
+            let text = text.to_string().trim().replace('\n', " / ");
+            if c.is_visible_in_tree() && !text.is_empty() && c.get_modulate().a > 0.05 {
+                let at = c.get_global_rect().position;
+                found.push((at.y as i32, at.x as i32, super::notices::masked(&text)));
+            }
+        }
+        found.sort();
+        for (y, x, text) in found {
+            godot_print!("[words] {x},{y} {text}");
+        }
     }
 
     fn log_window(&self, what: &str) {

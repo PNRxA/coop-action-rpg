@@ -8,6 +8,7 @@ use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::character::Character;
+use crate::logic::econ;
 use crate::logic::items::{Item, PotionEffect};
 use crate::logic::loot::{Drop, roll_chest, roll_kill_in};
 use crate::logic::math::V2;
@@ -331,7 +332,7 @@ impl Game {
             let pos = s.player.bind().feet();
             self.spawn_drops(s, pos, vec![Drop::Coins(lost)], DROPPED_DELAY);
             s.rpg.hud.push(
-                &format!("Dropped {lost} coins where you fell"),
+                &format!("Dropped {} where you fell", econ::coins(lost)),
                 theme::bad(),
             );
         }
@@ -348,7 +349,9 @@ impl Game {
                 let per = crate::logic::skills::skills().xp.coins_per_xp.max(1.0);
                 s.own_trainer().gleaned(*n as f32 / per);
                 crate::nodes::audio::play(crate::logic::audio::ev::COIN);
-                s.rpg.hud.push(&format!("+{n} coins"), theme::COL_COIN);
+                s.rpg
+                    .hud
+                    .push(&format!("+{}", econ::coins(*n)), theme::COL_COIN);
                 godot_print!("[loot] +{n} coins, now {}", self.character.coins);
                 true
             }

@@ -1312,7 +1312,10 @@ impl Game {
             }
             Effect::Coins(c) => {
                 self.character.earn(*c);
-                s.rpg.hud.push(&format!("+{c} coins"), theme::COL_COIN);
+                s.rpg.hud.push(
+                    &format!("+{}", crate::logic::econ::coins(*c)),
+                    theme::COL_COIN,
+                );
                 audio::play(crate::logic::audio::ev::COIN);
             }
             Effect::Pay(c) => {

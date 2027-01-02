@@ -424,6 +424,15 @@ pub struct View {
 }
 
 impl View {
+    /// What to say when a list opens with a filter kept from last time: `shown` of `all` are seen.
+    pub fn hides(&self, shown: usize, all: usize) -> Option<String> {
+        let n = all.checked_sub(shown).filter(|n| *n > 0)?;
+        Some(format!(
+            "Shows only {}: {n} more in your bag",
+            self.show.name()
+        ))
+    }
+
     /// The button of `by`: that order, or the one there is turned round.
     pub fn press(&mut self, by: SortBy) {
         self.back = self.sort == by && !self.back;
@@ -503,6 +512,22 @@ mod tests {
     use super::*;
     use crate::logic::items::{HEARTY_DRAUGHT, RED_TONIC};
     use crate::logic::loot::Rng;
+
+    /// A filter kept from yesterday hid the helmet found today.
+    #[test]
+    fn a_kept_filter_says_what_it_hides() {
+        let view = View {
+            show: Show::Weapons,
+            ..View::default()
+        };
+        let said = view.hides(1, 4).unwrap();
+        assert!(
+            said.contains("Weapons") && said.contains("3 more"),
+            "{said}"
+        );
+        assert_eq!(view.hides(4, 4), None);
+        assert_eq!(View::default().hides(0, 0), None);
+    }
     use std::collections::BTreeMap;
 
     const VIEWS: usize = SortBy::ALL.len() * 2 * Show::ALL.len();

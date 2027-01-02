@@ -152,6 +152,18 @@ pub struct CosItem {
     pub slot: Option<Slot>,
 }
 
+impl CosItem {
+    /// How to get it, for the line beside a lock. A gear look names the gear.
+    pub fn how(&self) -> String {
+        let gear = (self.slot.filter(|_| self.source.kind == SourceKind::Gear))
+            .and_then(|slot| super::character::item_for_look(slot, self.variant));
+        match gear {
+            Some(name) => format!("Comes with this gear: {name}. Or buy the look from Pell"),
+            None => self.hint.clone(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct CosSet {
     pub id: String,
@@ -730,6 +742,8 @@ mod tests {
             let slot = it.slot.unwrap();
             assert_eq!(it.id, format!("{}_{:02}", slot.as_str(), it.variant));
             assert!(!it.name.is_empty() && !it.hint.is_empty(), "{}", it.id);
+            // "Own the matching gear" left one guessing which.
+            assert!(!it.how().contains("matching gear"), "{}", it.id);
             if let Some(s) = &it.set {
                 assert!(c.set(s).is_some(), "{} names a missing set", it.id);
             }
