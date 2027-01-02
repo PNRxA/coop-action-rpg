@@ -195,6 +195,57 @@ fn a_chart_leads_to_a_place_its_words_and_picture_agree_on() {
     });
 }
 
+/// What stands on a faded chart fits one place of its picture, not two.
+#[test]
+fn the_words_of_a_faded_chart_lead_to_one_place() {
+    let twice = std::sync::Mutex::new(Vec::new());
+    many(|z, c| {
+        if c.grade == Grade::Faded && !clue::one_place(z, c) {
+            twice.lock().unwrap().push((c.zone.clone(), c.spot()));
+        }
+    });
+    let twice = twice.into_inner().unwrap();
+    assert!(twice.is_empty(), "{} of them: {twice:?}", twice.len());
+}
+
+/// A chart that leads nowhere (another version's, or nobody's at all) can be looked at all the same.
+#[test]
+fn whatever_passes_for_a_chart_can_be_drawn() {
+    let w = world();
+    let zones: Vec<&ZoneDef> = w.zones.values().collect();
+    par_map(&zones, |z| {
+        let image = |_: &str| None;
+        let props = Default::default();
+        let art = Art {
+            props: &props,
+            tiles: None,
+            image: &image,
+        };
+        for (i, grade) in Grade::ALL.iter().cycle().take(20).enumerate() {
+            for (x, y) in [
+                (0, 0),
+                (z.width - 1, z.height - 1),
+                (4095, 4095),
+                (4095, 0),
+                (0, 4095),
+                (z.width / 2, 3),
+            ] {
+                let c = Chart {
+                    x,
+                    y,
+                    zone: z.id.clone(),
+                    grade: *grade,
+                    seed: i as u32 * 77,
+                    ..chart(*grade, &z.id, 1, 1)
+                };
+                sketch::draw(z, c.frame(z), &c.look(z), &art);
+                clue::lines(z, &c, "");
+                c.guards(z);
+            }
+        }
+    });
+}
+
 /// Held against the real movement controller, every place of every zone.
 #[test]
 fn every_place_can_be_reached_with_starting_movement() {
@@ -487,6 +538,20 @@ fn nobody_is_paid_twice_for_a_chart() {
         assert!(b.pay(n));
     }
     assert!(b.paid.len() <= 200 && b.was_paid(999) && b.shares == 901);
+}
+
+/// Whoever has put the first one in the stash can ask Tamsin for another, and another.
+#[test]
+fn tamsins_first_chart_pays_once_however_often_she_gives_it() {
+    let mut book = ChartBook::default();
+    let given: Vec<Chart> = (1..=5)
+        .map(|id| Chart {
+            id,
+            ..chart(Grade::Plain, "mossgate_walk", 1, 1)
+        })
+        .map(|c| book.from_tamsin(c))
+        .collect();
+    assert_eq!(given.iter().filter(|c| book.pay(c.id)).count(), 1);
 }
 
 #[test]

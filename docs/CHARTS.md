@@ -14,7 +14,8 @@ words, `loot` and `gifts` what lies there, `mod` the chart itself and the save),
   all by Halfpace, who mapped the Underways before her on very short legs: **one pace is one flagstone** (a tile).
 - **Scraps** turn up from then on: foes (0.8 %, elites 6 %, bosses 15 %), chests (30 %), and heaps of rubbish (Scrounging, 5 %).
   Any four make a chart: *Use* them in the bag, or piece them together on the **Charts** page (character menu, bottom row).
-- **In hand**: a chart you unfold hangs under the player frame, in place of the quest tracker, until you fold it up. Up, where
+- **In hand**: a chart you unfold hangs under the player frame, in place of the quest tracker, until you fold it up (at its own size
+  whatever the UI scale; where there is no room for a long riddle, with large text or a larger UI scale, its words are on the Charts page alone). Up, where
   nothing else answers it, puts a spade into the ground where you stand. Wrong place: *only packed earth*; within five
   paces: *it sounds hollow here*. Within a pace and a half of the place it is the strike check of the professions.
 - Then it lies open, or something was buried with it.
@@ -102,7 +103,7 @@ Charts have no messages of their own; they use what is there:
 | What | Message |
 | --- | --- |
 | A chart shown to a friend | `Trade { to, Offer { rev: 65535, items: [the chart], coins: 0 } }`, never while a trade is open between the two |
-| A dig, its guards, the cache | `HazardTriggered { id: "chart:dug:..." }`, `"chart:guarded:..."`, `"chart:open:..."` |
+| A dig, its guards, the cache | `HazardTriggered { id: "chart:dug:..." }`, `"chart:guarded:..."`, `"chart:open:..."`, `"chart:gone:..."` |
 | A chart in the bag, a trade, the market, the chest | the item's JSON, with the picture in a field `chart` |
 
 A game that knows nothing of charts passes over all three. When a zone says nothing about a dig, the one who dug says after a second and a half
@@ -122,18 +123,37 @@ with every item it doesn't know.
 The gifts (`gifts::GIFTS`), each once, for the one who found it or helped: the **Halfpace** set (Halfpace's Hat, Measured Coat, Bundle of
 Charts), the furnishings *Nearly a Chart*, *Halfpace's Stool* and *Somebody's Box*, and the tune *Half a Pace*. No gear, no stats.
 
-Why it is no farm: a place takes about as long to find as a bounty takes to do and pays about the same; a chart's worth of scraps
-is some five hundred kills; nothing sells for more than it is made of; and there are over two hundred places, so nobody knows them all
-by heart. (`a_place_pays_no_more_than_a_bounty_and_a_little`, `scraps_are_no_farm`.)
+Why it is no farm: a chart's worth of scraps is some 330 ordinary kills (one in twelve an elite), nothing sells for more than it is
+made of, and there are over two hundred places, so nobody knows them all by heart. (`a_place_pays_no_more_than_a_bounty_and_a_little`,
+which is about the coins alone, `scraps_are_no_farm`.)
+
+### Measured
+
+- **Scraps**: the pilot had three in an hour and a half of fighting in six zones (304 kills); by the odds it is 2.2 an hour at 180
+  kills, so a chart in a little under two hours. A heap of rubbish comes back after 65 to 100 s and has one in twenty times: standing
+  by one gives as many as fighting does.
+- **Time**: from a zone's entrance to a place it is 10 to 190 tiles of way, 45 on average: seconds, not minutes. Guards took the
+  pilot 6 to 14 s (two or three of them, four fights) and 16 and 54 s (four of them, two fights). A dig takes three. All the rest is recognising the place.
+- **Pay** (coins, and what the materials sell for; whole hunts, by 300 rolls each):
+
+| Level | Plain | Faded | Crooked | Torn | Riddled | A bounty's coins | A minute of foes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 10 | 73 + 133 | 98 + 156 | 142 + 229 | 173 + 240 | 248 + 272 | 184 | 115 |
+| 24 | 129 + 195 | 176 + 237 | 258 + 356 | 299 + 378 | 438 + 444 | 380 | 224 |
+| 40 | 200 + 530 | 280 + 546 | 403 + 939 | 495 + 889 | 725 + 1153 | 604 | 359 |
+| 50 | 316 + 584 | 431 + 612 | 672 + 1083 | 750 + 1001 | 1176 + 1242 | 1144 | 450 |
+
+  The materials are worth more than the coins. A chart pays what one and a half (plain) to five and a half (riddled) minutes of foes do, and one comes every two hours: a little
+  extra, never the quickest way to coins.
 
 ## Save
 
-`Character::charts` (`ChartBook`, defaulted, left out while empty): hunts done, shares, paid numbers, gifts, notes, where the last one led. A
+`Character::charts` (`ChartBook`, defaulted, left out while empty): hunts done, shares, paid numbers, gifts, notes, where the last one led, Tamsin's first chart (whoever has lost it gets the same one again). A
 chart is an item (`1802`) with a field `chart`; scraps are `1801`. Given without a picture (Tamsin, the developer tools), a chart gets a plain one
 at once.
 
 ## Tests
 
-Unit tests: `logic/charts/tests.rs`, `digs.rs`, `zone_sim/dig.rs`. Flags: `--chart-give=plain|faded|crooked|torn|riddled[:zone[:x:y]]`
+Unit tests: `logic/charts/tests.rs`, `digs.rs`, `zone_sim/dig.rs`. Flags: `--chart-give=plain|faded|crooked|torn|riddled[:zone[:x:y[:places]]]`
 or `--chart-give=scraps`; `--chart-bot` goes where the chart in hand leads, digs and takes its share. Smoke stages `charts`,
-`charts-quest`, `charts-input` (keys, then gamepad), `charts-coop`, `charts-left` (restarts, loot left lying, the same chart again). Everything logs `[chart] ...`.
+`charts-quest`, `charts-input` (keys, then gamepad), `charts-coop`, `charts-late` (a friend comes when the hunt has gone on), `charts-left` (restarts, loot left lying, the same chart again). Everything logs `[chart] ...`.

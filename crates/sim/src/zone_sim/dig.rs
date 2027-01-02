@@ -62,6 +62,8 @@ impl ZoneSim {
             return;
         };
         if self.digs.now.iter().any(|d| d.id == id) {
+            // (Two who dug at once, or one who fell and has come back.)
+            self.dig_say(Said::Guarded { id });
             return;
         }
         if self.digs.open.contains(&id) {
@@ -177,6 +179,7 @@ impl ZoneSim {
                 continue;
             }
             self.log(format!("[chart] the guards of {:x} have gone", d.id));
+            self.dig_say(Said::Gone { id: d.id });
             for id in d.guards {
                 if let Some(f) = self.foes.get_mut(&id).filter(|f| f.alive()) {
                     f.despawn();
@@ -216,7 +219,7 @@ mod tests {
     #[test]
     fn a_dig_lies_open_once_its_guards_are_down() {
         let mut z = fresh("mossgate_walk", 0, 1_000, None);
-        party(&mut z, 1);
+        party(&mut z, 2);
         stands(&mut z, 1, cell_feet(AT.0, AT.1));
         z.hears(PlayerId(1), &dug(5, AT, 2));
         let out = plays(&mut z, 0.5);
@@ -227,11 +230,11 @@ mod tests {
             assert!(!f.brain.def.is_boss());
             assert!((f.feet().x - cell_feet(AT.0, 0).x).abs() < 320.0);
         }
-        // Said again, nothing more comes up.
-        z.hears(PlayerId(1), &dug(5, AT, 2));
-        assert!(said(&plays(&mut z, 0.5)).is_empty());
+        // A friend who was digging too, or the same one come back: no more guards, but word of those there are
+        // (whoever hears nothing takes the cache to lie open).
+        z.hears(PlayerId(2), &dug(5, AT, 2));
+        assert_eq!(said(&plays(&mut z, 0.5)), [Said::Guarded { id: 5 }]);
         assert_eq!(up(&z).len(), 2);
-        z.hears(PlayerId(1), &dug(5, AT, 2));
         for id in up(&z) {
             z.strike_plain(PlayerId(1), id, 1_000_000, V2::new(0.0, -10.0));
         }
@@ -268,7 +271,7 @@ mod tests {
         plays(&mut z, 1.0);
         z.digs.now[0].t = PATIENCE;
         let out = plays(&mut z, 0.5);
-        assert!(said(&out).iter().all(|s| !matches!(s, Said::Open { .. })));
+        assert_eq!(said(&out), [Said::Gone { id: 9 }]);
         assert!(z.digs.now.is_empty() && up(&z).is_empty());
     }
 
