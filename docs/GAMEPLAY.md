@@ -569,7 +569,17 @@ it is them the longer fights cost the most.
 
 **Fast and in real time.** Solo runs play some 25 times as fast as the clock (`--fixed-fps`), and what goes by the wall clock (platforms, gusts, tides, turning hollows, quarterjacks) all but stands
 still in them. None of these five arenas has such a thing: the Caretaker's wakelamps burn by game time, the Counterpoise's hollow follows the boss, the Soughmother's updraft never changes.
-Parties were measured in real time.
+Parties were measured in real time. Alone, the same four seeds both ways (`REALTIME=1`; seeds 1 to 4 happen to be hard ones at the Colossus), runs won, tries, median of the winning fights:
+
+| | Fast, seeds 1-4 | In real time, seeds 1-4 |
+|---|---|---|
+| Lantern Colossus | 2, 20, 4:55 | 2, 22, 4:36 |
+| Kilnwraith | 3, 10, 4:48 | 2, 17, 5:10 |
+| Soughmother | 4, 11, 4:18 | 3, 12, 3:32 |
+| Counterpoise | 3, 7, 4:26 | 4, 6, 5:53 |
+| Caretaker | 4, 4, 5:06 | 4, 4, 4:56 |
+
+No boss is clearly harder in real time; four seeds can't tell more (the Kilnwraith's 17 tries against 10 may be chance).
 
 **How sure.** (Worked out with the old health.) Sixteen runs each: nine times in ten the median of the winning fight would come out within 16 s of this at the Colossus, within 40 s
 at the next four, within 75 s at the Caretaker, whose length hangs on the gear the most (1:51 with Attack 83, 3:12 to 6:25 with Attack 48). With six runs it would be up to a
