@@ -2747,6 +2747,35 @@
     32,
     56
    ]
+  },
+  {
+   "id": 99,
+   "key": "glass_float",
+   "name": "Glass Float",
+   "cat": "Trophies",
+   "w": 3,
+   "h": 4,
+   "mount": "small",
+   "cost": 2,
+   "func": null,
+   "light": [
+    255,
+    190,
+    110,
+    1
+   ],
+   "source": {
+    "kind": "deed",
+    "deed": "shut_that_door/1"
+   },
+   "price": 0,
+   "blurb": "Blown in one breath by something that had only the one. There is still a little of it inside.",
+   "atlas": [
+    275,
+    230,
+    24,
+    32
+   ]
   }
  ]
 }

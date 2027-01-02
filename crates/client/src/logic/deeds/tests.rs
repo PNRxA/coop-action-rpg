@@ -50,6 +50,8 @@ const PINNED: &[(u16, &str)] = &[
     (59, "arms_wide"),
     (60, "its_pockets"),
     (61, "road_lamps"),
+    (62, "shut_that_door"),
+    (63, "for_whom"),
     (70, "return_to_sender"),
     (71, "not_there"),
     (72, "bounce"),

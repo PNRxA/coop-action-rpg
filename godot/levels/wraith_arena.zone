@@ -12,6 +12,8 @@ legend g gate boss
 legend G gate clear
 legend f prop furnace
 legend h prop chain_hoist
+// What the hall remembers (docs/REMATCHES.md).
+place 10 25 prop afterlight
 legend a sign Heat beyond the gate. A shape that never stands still.
 grid
 ##############################################################

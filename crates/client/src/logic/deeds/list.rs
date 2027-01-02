@@ -356,6 +356,24 @@ pub const DEEDS: &[Deed] = &[
         Save(m::road_lamps),
         &[big(1, &[Furnishing("road_lamp")])],
     ),
+    d(
+        62,
+        "shut_that_door",
+        Bosses,
+        "Shut That Door",
+        "Defeat the Afterlit Kilnwraith. There is a draught.",
+        Save(m::shut_that_door),
+        &[big(1, &[Furnishing("glass_float")])],
+    ),
+    d(
+        63,
+        "for_whom",
+        Bosses,
+        "For Whom",
+        "Defeat the Afterlit Soughmother, and let somebody else get the door.",
+        Save(m::for_whom),
+        &[big(1, &[Furnishing("quiet_bell")])],
+    ),
     // -- Fighting --------------------------------------------------------------------------------
     d(
         70,

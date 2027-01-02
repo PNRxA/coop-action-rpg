@@ -199,6 +199,14 @@ pub fn road_lamps(v: &View) -> u32 {
     u32::from(v.c.afterlit.beaten("colossus"))
 }
 
+pub fn shut_that_door(v: &View) -> u32 {
+    u32::from(v.c.afterlit.beaten("kilnwraith"))
+}
+
+pub fn for_whom(v: &View) -> u32 {
+    u32::from(v.c.afterlit.beaten("soughmother"))
+}
+
 /// What Old Fathom gave back.
 pub fn pockets(v: &View) -> u32 {
     n(v.c.giant.had.len())

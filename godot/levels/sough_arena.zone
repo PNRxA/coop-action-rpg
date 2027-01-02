@@ -15,6 +15,8 @@ legend G gate clear
 legend u updraft 20
 legend s enemy galeshrike summon
 legend m enemy hushmote summon
+// What the hall remembers (docs/REMATCHES.md).
+place 52 29 prop afterlight
 legend a sign The Soughing Throat. The lamps' light ran down to here.
 grid
 ################################################################

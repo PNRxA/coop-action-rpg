@@ -909,6 +909,40 @@
       "strikable": false,
       "ground": true,
       "pierce": true
+    },
+    {
+      "id": 91,
+      "key": "afterlit_bubble",
+      "sprite": "afterlit_bubble",
+      "size": [18, 18],
+      "gravity": 0.0,
+      "damage": 6,
+      "life": 7.0,
+      "strikable": true,
+      "round": true
+    },
+    {
+      "id": 92,
+      "key": "afterlit_door",
+      "sprite": "afterlit_door",
+      "size": [16, 26],
+      "gravity": 0.0,
+      "damage": 6,
+      "life": 1.85,
+      "strikable": false,
+      "ground": true,
+      "pierce": true
+    },
+    {
+      "id": 93,
+      "key": "afterlit_plume",
+      "sprite": "afterlit_plume",
+      "size": [11, 11],
+      "gravity": 0.0,
+      "damage": 6,
+      "life": 4.0,
+      "strikable": true,
+      "round": true
     }
   ],
   "kinds": [
@@ -6268,6 +6302,273 @@
                   "both": true,
                   "delay": 0.7,
                   "step": 0.06,
+                  "phase": 2
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 111,
+      "key": "kilnwraith_afterlit",
+      "remembers": "kilnwraith",
+      "name": "Afterlit Kilnwraith",
+      "sprite": "kilnwraith_afterlit",
+      "sprite_feet": [88, 175],
+      "warn_at": [20, -112],
+      "sounds": {
+        "attacks": {
+          "blow": "kilnwraith_fan",
+          "shut": "kilnwraith_dive"
+        }
+      },
+      "ai": {
+        "cooldown": 0.85,
+        "boss": {
+          "patterns": [
+            ["blow", "dash", "shut", "leap"],
+            ["shut+", "leap", "blow", "dash", "perch"],
+            ["blow+", "dash", "shut+", "leap", "perch", "shut", "fan+", "dash"]
+          ],
+          "own": [
+            {
+              "name": "blow",
+              "windup": 0.95,
+              "time": 1.25,
+              "recover": 0.6,
+              "warn": [44, 40],
+              "beats": [0.0, 0.08, 0.2, 0.36, 0.56, 0.64, 0.82, 1.08],
+              "hits": [],
+              "fires": [
+                {
+                  "at": 0.08,
+                  "proj": "afterlit_bubble",
+                  "xs": [58],
+                  "up": 19,
+                  "vel": [100.0, 0.0]
+                },
+                {
+                  "at": 0.64,
+                  "proj": "afterlit_bubble",
+                  "xs": [58],
+                  "up": 58,
+                  "vel": [135.0, 0.0]
+                },
+                {
+                  "at": 0.9,
+                  "proj": "afterlit_bubble",
+                  "xs": [46],
+                  "up": 19,
+                  "vel": [150.0, 0.0],
+                  "phase": 3
+                }
+              ]
+            },
+            {
+              "name": "shut",
+              "windup": 0.95,
+              "time": 1.5,
+              "recover": 0.5,
+              "warn": [8, 54],
+              "beats": [0.0, 0.06, 0.16, 0.3, 0.5, 0.8, 1.12, 1.34],
+              "hits": [
+                {
+                  "from": 0.06,
+                  "to": 0.16,
+                  "rect": [8, -46, 54, 46]
+                }
+              ],
+              "fires": [
+                {
+                  "at": 0.08,
+                  "on": "home",
+                  "proj": "afterlit_door",
+                  "xs": [302],
+                  "both": true,
+                  "vel": [-165.0, 0.0],
+                  "delay": 0.5
+                },
+                {
+                  "at": 0.9,
+                  "on": "home",
+                  "proj": "afterlit_door",
+                  "xs": [302],
+                  "both": true,
+                  "vel": [-165.0, 0.0],
+                  "delay": 0.5,
+                  "phase": 2
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "hp": 3150
+    },
+    {
+      "id": 112,
+      "key": "soughmother_afterlit",
+      "remembers": "soughmother",
+      "name": "The Afterlit Soughmother",
+      "sprite": "soughmother_afterlit",
+      "sprite_feet": [108, 146],
+      "warn_at": [40, -96],
+      "sounds": {
+        "attacks": {
+          "knell": "sough_squall",
+          "furl": "sough_lances"
+        }
+      },
+      "ai": {
+        "cooldown": 0.75,
+        "boss": {
+          "patterns": [
+            ["knell", "lances", "furl", "swoop", "inhale"],
+            ["furl+", "swoop", "knell", "lances", "summon", "inhale", "squall"],
+            ["knell+", "furl", "lances", "inhale", "shards", "knell", "swoop", "furl+", "squall", "summon"]
+          ],
+          "own": [
+            {
+              "name": "knell",
+              "windup": 1.0,
+              "time": 1.55,
+              "recover": 0.55,
+              "reach": 240.0,
+              "instead": "furl",
+              "warn": [54, 48],
+              "beats": [0.0, 0.1, 0.22, 0.42, 0.62, 0.76, 1.12, 1.34],
+              "sink": [0.0, 0.1, 22.0],
+              "hits": [
+                {
+                  "from": 0.1,
+                  "to": 0.22,
+                  "rect": [58, -34, 42, 56]
+                },
+                {
+                  "from": 0.62,
+                  "to": 0.7,
+                  "rect": [60, -14, 38, 36]
+                }
+              ],
+              "fires": [
+                {
+                  "at": 0.1,
+                  "proj": "squall_wave",
+                  "xs": [78],
+                  "vel": [150.0, 0.0]
+                },
+                {
+                  "at": 0.1,
+                  "proj": "squall_wave",
+                  "xs": [78],
+                  "vel": [-150.0, 0.0]
+                },
+                {
+                  "at": 0.62,
+                  "proj": "squall_wave",
+                  "xs": [78],
+                  "vel": [150.0, 0.0],
+                  "phase": 3
+                },
+                {
+                  "at": 0.62,
+                  "proj": "squall_wave",
+                  "xs": [78],
+                  "vel": [-150.0, 0.0],
+                  "phase": 3
+                }
+              ]
+            },
+            {
+              "name": "furl",
+              "windup": 1.05,
+              "time": 1.5,
+              "recover": 0.5,
+              "warn": [-46, 92],
+              "beats": [0.0, 0.08, 0.2, 0.42, 0.5, 0.8, 1.1, 1.3],
+              "hits": [
+                {
+                  "from": 0.08,
+                  "to": 0.2,
+                  "rect": [-62, -66, 124, 76]
+                }
+              ],
+              "fires": [
+                {
+                  "at": 0.08,
+                  "on": "here",
+                  "proj": "afterlit_plume",
+                  "xs": [22.5],
+                  "up": 39.0,
+                  "both": true,
+                  "vel": [102.2, -59.0]
+                },
+                {
+                  "at": 0.08,
+                  "on": "here",
+                  "proj": "afterlit_plume",
+                  "xs": [25.7],
+                  "up": 22.4,
+                  "both": true,
+                  "vel": [116.9, 16.4]
+                },
+                {
+                  "at": 0.08,
+                  "on": "here",
+                  "proj": "afterlit_plume",
+                  "xs": [22.0],
+                  "up": 12.2,
+                  "both": true,
+                  "vel": [100.1, 62.5]
+                },
+                {
+                  "at": 0.08,
+                  "on": "here",
+                  "proj": "afterlit_plume",
+                  "xs": [14.5],
+                  "up": 4.4,
+                  "both": true,
+                  "vel": [66.0, 97.8]
+                },
+                {
+                  "at": 0.08,
+                  "on": "here",
+                  "proj": "afterlit_plume",
+                  "xs": [4.5],
+                  "up": 0.4,
+                  "both": true,
+                  "vel": [20.5, 116.2]
+                },
+                {
+                  "at": 0.5,
+                  "on": "here",
+                  "proj": "afterlit_plume",
+                  "xs": [24.4],
+                  "up": 17.1,
+                  "both": true,
+                  "vel": [110.9, 40.4],
+                  "phase": 2
+                },
+                {
+                  "at": 0.5,
+                  "on": "here",
+                  "proj": "afterlit_plume",
+                  "xs": [18.7],
+                  "up": 7.9,
+                  "both": true,
+                  "vel": [84.9, 82.0],
+                  "phase": 2
+                },
+                {
+                  "at": 0.5,
+                  "on": "here",
+                  "proj": "afterlit_plume",
+                  "xs": [9.7],
+                  "up": 1.9,
+                  "both": true,
+                  "vel": [44.2, 109.4],
                   "phase": 2
                 }
               ]

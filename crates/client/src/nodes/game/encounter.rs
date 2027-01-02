@@ -703,9 +703,12 @@ impl Game {
                     audio::play_at(sound, at);
                 }
                 // Lit barnacles burst.
-                if let Some(d) =
-                    def.filter(|d| matches!(d.key.as_str(), "barnacle" | "counterweight"))
-                {
+                if let Some(d) = def.filter(|d| {
+                    matches!(
+                        d.key.as_str(),
+                        "barnacle" | "counterweight" | "afterlit_bubble"
+                    )
+                }) {
                     s.combat
                         .fx
                         .bind_mut()

@@ -31,7 +31,7 @@
 use super::super::math::{V2, approach};
 use super::boss::{pattern_attack, per_phase, phase_speed, start_fight};
 use super::defs::projectile_id;
-use super::{AttackId, BrainEvent, Cue, Drive, EnemyBrain, Mode, Sense};
+use super::{AttackId, BrainEvent, Cue, Drive, EnemyBrain, Mode, Sense, afterlit};
 
 /// Shortest telegraph the phase speed-ups may produce.
 const MIN_WINDUP: f32 = 0.45;
@@ -141,6 +141,9 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         b.lonely_t = 0.0;
     }
     let hover = V2::new(clamp_x(b, s.pos.x), glide_y(b));
+    if let Some(d) = afterlit::tick(b, s) {
+        return d;
+    }
 
     match b.mode {
         Mode::Intro | Mode::PhaseShift => {
@@ -171,7 +174,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
                 b.cd = if chains(b) {
                     0.0
                 } else {
-                    def.ai.cooldown / sp * per
+                    afterlit::pause(b, def.ai.cooldown / sp * per)
                 };
             }
             glide(s, hover, 0.5, 160.0)
@@ -183,6 +186,9 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
             };
             b.face_toward(t.x, s.pos.x);
             if b.cd <= 0.0 {
+                if afterlit::choose(b, t, s.pos, sp) {
+                    return glide(s, hover, 0.5, 120.0);
+                }
                 let attack = match pattern_attack(bp, b.phase, b.r) {
                     AttackId::None => AttackId::Swoop,
                     a => a,

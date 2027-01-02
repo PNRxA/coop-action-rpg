@@ -482,7 +482,12 @@ type Moment = (EnemyBrain, V2, Vec<Projectile>);
 
 /// `b` at what its pattern has at `turn` and right after it, someone standing at `x` all the while.
 fn two_moves(mut b: EnemyBrain, phase: u8, turn: usize, x: f32) -> Vec<Moment> {
-    let mut w = World::at(V2::ZERO);
+    let up = if b.def.ai.boss.style == "sough" {
+        b.def.ai.boss.hover
+    } else {
+        0.0
+    };
+    let mut w = World::at(V2::new(0.0, -up));
     let half = b.def.ai.boss.arena_half;
     w.span = (-half, half);
     (b.phase, b.r) = (phase, turn as u8);
@@ -505,11 +510,16 @@ fn two_moves(mut b: EnemyBrain, phase: u8, turn: usize, x: f32) -> Vec<Moment> {
 /// strikes, gets through it unhurt from `x`.
 fn a_way_through(turn: &[Moment], x: f32) -> Result<(), usize> {
     const THINK: usize = 10;
+    // (A body that throws itself at one in an old move, like the Kilnwraith's dash, has always been for a dash of
+    // one's own: only its shots count.)
+    let old = |b: &EnemyBrain| {
+        b.mode == Mode::Attack && !b.def.ai.boss.own.iter().any(|m| m.name == b.n.name())
+    };
     let hurt = |i: usize, h: &Hero| {
         let (b, pos, shots) = &turn[i];
         let me = player(h.feet);
         shots.iter().any(|p| p.live() && p.touches(&me))
-            || (b.contact_damage().is_some() && b.contact_rect(*pos).intersects(&me))
+            || (!old(b) && b.contact_damage().is_some() && b.contact_rect(*pos).intersects(&me))
             || b.strike(*pos).is_some_and(|s| s.0.intersects(&me))
     };
     let half = turn[0].0.def.ai.boss.arena_half;

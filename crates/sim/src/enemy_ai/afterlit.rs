@@ -39,6 +39,10 @@ pub enum From {
     /// Its feet, the way it faces.
     #[default]
     Body,
+    /// The middle of its hall.
+    Home,
+    /// Where it is, in the air too.
+    Here,
     /// The spot it locked on when it began.
     Aim,
     /// Each player where they stand now.
@@ -103,6 +107,8 @@ pub struct OwnMove {
     pub fires: Vec<Fire>,
     /// (from, to, px/s the way it faces, px/s down): how it moves. It goes nowhere else.
     pub go: Vec<[f32; 4]>,
+    /// (from, to, px over the floor): one that flies is at that height by then.
+    pub sink: Option<[f32; 3]>,
     /// The strip of floor marked while it winds up (x, width from the feet, facing right).
     pub warn: Option<[f32; 2]>,
     /// Nobody nearer than this: it does `instead`.
@@ -217,7 +223,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Option<Drive> {
     let still = || {
         let v = approach(s.vel.x, 0.0, 900.0 * s.dt);
         if flies(def) {
-            Drive::fly(V2::new(v, approach(s.vel.y, 0.0, 600.0 * s.dt)))
+            Drive::fly(V2::new(v, approach(s.vel.y, 0.0, 4000.0 * s.dt)))
         } else {
             Drive::ground(v)
         }
@@ -238,7 +244,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Option<Drive> {
             let now = since(b, m);
             fire(b, m, s, before, now);
             let go = m.go.iter().find(|g| (g[0]..g[1]).contains(&now));
-            let d = match go {
+            let mut d = match go {
                 Some([_, _, vx, vy]) => {
                     let vx = vx * f32::from(b.facing);
                     if flies(b.def) {
@@ -249,6 +255,9 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Option<Drive> {
                 }
                 None => still(),
             };
+            if let Some([_, to, up]) = m.sink.filter(|k| (k[0]..k[1]).contains(&now)) {
+                d.vy = Some((b.home.y - up - s.pos.y) / (to - now).max(s.dt));
+            }
             if b.t <= 0.0 {
                 b.mode = Mode::Recover;
                 b.t = m.recover;
@@ -275,6 +284,8 @@ fn fire(b: &mut EnemyBrain, m: &'static OwnMove, s: &Sense, before: f32, now: f3
         let kind = projectile_id(&f.proj);
         let from: Vec<(V2, f32)> = match f.on {
             From::Body => vec![(V2::new(s.pos.x, floor), face)],
+            From::Here => vec![(s.pos, face)],
+            From::Home => vec![(V2::new(b.home.x, floor), 1.0)],
             From::Aim => vec![(V2::new(b.aim.x, floor), 1.0)],
             From::Players if s.targets.is_empty() => vec![(V2::new(b.aim.x, floor), 1.0)],
             From::Players => s
