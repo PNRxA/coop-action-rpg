@@ -50,6 +50,13 @@ pub(super) enum DTab {
 }
 
 impl DTab {
+    /// The tab beside this one; round at the ends.
+    fn turned(self, next: bool) -> DTab {
+        let n = Self::ALL.len();
+        let at = Self::ALL.iter().position(|t| *t == self).unwrap_or(0);
+        Self::ALL[(at + if next { 1 } else { n - 1 }) % n]
+    }
+
     const ALL: [DTab; 11] = [
         DTab::Hair,
         DTab::Face,
@@ -447,6 +454,12 @@ impl Game {
             if i.is_action_just_pressed("ui_cancel") {
                 let keep = !d.fresh;
                 self.close_dressing(keep);
+            } else if i.is_action_just_pressed("ui_tab_prev")
+                || i.is_action_just_pressed("ui_tab_next")
+            {
+                let tab = d.tab.turned(i.is_action_just_pressed("ui_tab_next"));
+                crate::nodes::audio::play(crate::logic::audio::ev::UI_MOVE);
+                self.dressing_set_tab(tab, 0);
             }
         }
     }
@@ -671,12 +684,15 @@ impl Game {
 
         // Footer: message + done / cancel.
         let mut foot = hbox(4);
-        let mut msg = small(if !d.message.is_empty() {
-            &d.message
+        let tabs = crate::nodes::prefs::tab_keys();
+        let mut msg = small(&if !d.message.is_empty() {
+            d.message.clone()
         } else if d.fresh {
-            "Keep this look, or change what you like. The hub's mirror changes it later."
+            format!(
+                "Keep this look, or change what you like. {tabs}: tabs. The hub's mirror changes it later."
+            )
         } else {
-            "Looks are free and never change stats. Esc / B: done."
+            format!("Looks are free and never change stats. {tabs}: tabs. Esc / B: done.")
         });
         msg.set_h_size_flags(SizeFlags::EXPAND_FILL);
         msg.set_clip_text(true);

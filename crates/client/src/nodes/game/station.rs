@@ -1046,10 +1046,9 @@ impl Game {
             }
         } else if i.is_action_just_pressed("inventory") {
             self.close_station();
-        } else if !has_sel
-            && (i.is_action_just_pressed("ui_tab_prev") || i.is_action_just_pressed("ui_tab_next"))
+        } else if i.is_action_just_pressed("ui_tab_prev") || i.is_action_just_pressed("ui_tab_next")
         {
-            // Shoulder buttons / Page Up-Down cycle the tabs.
+            // Shoulder buttons / Page Up-Down cycle the tabs, also from a picked item (as in the bag).
             let n = st.screen.tabs().len();
             let tab = if i.is_action_just_pressed("ui_tab_next") {
                 (st.tab + 1) % n
