@@ -209,7 +209,7 @@ Sides: `spring_cleaning` (Nan, combat with swathes), `odd_buttons` (Whisk, Scrou
 | Relics (item = 700 + num) | 60 Wake Taper (more damage while standing in a light; how long a lamp burns is the zone's, the same for all), 61 Dust Cloth (foes' statuses wear off in half the time), 62 Pin Cushion (thorns), 63 Bellman's Beat (more damage on the quarterjacks' beat), 64 Landing Light (aura of Defence, better revives), 65 Night-Light (boss: shells, mending, damage in a light); mini-bosses' 66 and up, their gear 1617 and up |
 | Companions | 24 `tuffet` Tuffet (a footstool that follows; Whisk's `odd_buttons`), 25 `nightlight` Glim (a night-light on two feet; boss) |
 | Looks | set `housekeeper`: headgear 58, top 57, bottom 36, cape 41, hip 21; set `caretaker` (boss): headgear 59, top 58, cape 42, face_acc 21 (`redraw/doll_eaves.py`; Daybright's armour shows the housekeeper's: 58, 57, 36, 41) |
-| Story dye | `first_morning` First Morning, rgb 226 208 238, from `still_in_use`: hyacinth with the morning on it (a dye is one colour, and plain butter would be Tallowlight again) |
+| Story dye | `first_morning` First Morning, rgb 255 206 150, from `still_in_use`: the warm light of the stripe, not the butter of Tallowlight |
 | Icons | materials `mat_dust_skein mat_dousers_cone mat_linen_hem mat_castor_wheel mat_bent_pins mat_jacks_hammer mat_tallboy_handle mat_caretakers_key ore_heartwood herb_beeswort mat_bone_button fish_rafter_bream fish_dustfin bar_heartwood`; `meal_bream_paper meal_dustfin_toast feast_long_breakfast tonic_beeswax bomb_pin`; `gear_daybright_{shortblade,longblade,maul,pike,dagger,hatchet,staff,scythe,bow,arbalest,sling,wisplamp,spindle,censer,hood,coat,leggings,cloak}` (all by name: the bows and focuses too need an `icon`, there is no `weapon_95`); `relic_{wake_taper,dust_cloth,pin_cushion,bellmans_beat,landing_light,night_light,frayed_tassel,borrowed_teaspoon}`; `gear_mini_{wingchair,tallboy,halfpast}` |
 | Furnishings | 98 `sheeted_chair`, 99 `landing_light`; the boss's trophy 6, compendium trophy 36 |
 | Titles | `nightlight` Nightlight (story), `kept_in_use` Still In Use (`the_lumber_room`), `back_up_again` (deed) |
@@ -220,3 +220,37 @@ Sides: `spring_cleaning` (Nan, combat with swathes), `odd_buttons` (Whisk, Scrou
 | Music | `exploration_eaves`, `boss_caretaker` |
 
 Skills and Combat stop at 50 as before. Zones run to 74, drops to item level 76; Daybright is worn at Combat 50 and made at item level 66.
+
+## Limits of tests that moved with it
+
+- Forged gear above level 66: hits to live x2.65 instead of 2.6; a tier more than twenty levels outgrown: kills x1.1 instead of 1.2.
+- The deeds' coins 9,000 instead of 8,200 (seven acts instead of six); the main chain up to 50 instead of 40 (it is 44).
+- A tonic may cost a quarter of a kill above level 66 instead of 0.3: its price stops at the skill cap, what foes carry doesn't.
+
+## Looked at on foot
+
+Real keys, steered by what the log and pictures said, damage on, in a window at the real clock. The character was the finished one of
+`tests/fixtures/characters/v0.4.1-finished.json` (everything Epic and +10; for the last four zones its skills were at 20): right for ways and signs, too
+strong to judge a fight. Most sections were entered by `goto`, the Clock Case and the Covered Rooms in two parts each.
+
+| | Seen |
+| --- | --- |
+| The far door | Open for whoever has beaten the Counterpoise before, as every door behind a boss: one runs past it in 7 s. In a party each sees it as their own story has it |
+| The Long Rope | Sign, light and tip come at the right moment for each of the three kinds. A fall: 4 s and the wait for the light (at the shaft), 5 to 10 s (at the lamps) |
+| The Landing | 7 s from the door to Nan. No fights, nothing to miss |
+| The Covered Rooms | About 2.5 minutes. The first lamp burns 13 s, which is enough at a run. A fall costs a few seconds |
+| The Rafter Walk | The walking light: 12 s over, up to 19 s of waiting for it. Each lamp span takes 2 of its 8 s. A fall into the net 12 s, to the very bottom 18 s and its foes |
+| The Lumber Room | Up by the light in 50 s with two falls, out at the top without trouble. The Tallboy wasn't fought |
+| The Clock Case | 1.5 minutes of climbing, 1.5 of fighting. The light that goes to and fro is the hardest piece of the region: a slip there costs 14 tiles and the wait for it |
+| Half-Past | Five blows on the turn, 42 s: it stands. (Before, hardly one in two minutes counted: [`testing::TODAY`](../crates/sim/src/testing.rs)) |
+| The Caretaker | Red teeth on the floor everywhere but in a light, arrows over the cold lamps, the sheet arches over whoever is in one. Numbers: [GAMEPLAY.md](GAMEPLAY.md#the-caretaker) |
+| Borrowed Light | Two games, each its part, all four locks in 1:47 with the foes taken away; the first lock also with them |
+
+What came of it is a rule each in [LEVELS.md](LEVELS.md), "Designing with daylight": nobody lives at an edge that timed light leads to, and no castor on the shore it ends at.
+
+**Over a bad connection** (`scripts/feel.sh dust --net="150 30 3"`; 80, 150 and 250 ms each way with jitter and loss, four clients, a minute each): nobody fell
+through a ledge they saw, in 24 falls that came as the light went. What bears a player and what they see is one number on their own screen. Two
+screens turn a lamp's light on and off as far apart as the way is long (0.12, 0.20, 0.31 s at the 95th percentile), so a friend may be
+shown on a ledge that is gone here, for up to about half a second (80 ms) to a second (250 ms).
+
+Nobody has listened to the music and the sounds; they are measured.
