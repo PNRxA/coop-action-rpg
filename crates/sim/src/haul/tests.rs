@@ -338,3 +338,34 @@ fn a_fall_does_not_light_her_again() {
     run.fell(PlayerId(1), V2::new(run.s.x, 0.0), &mut did);
     assert_eq!(Lamp::of(run.s.oil), Lamp::Low);
 }
+
+/// A can that has been lying by the road since the start is still that one after hundreds of others.
+#[test]
+fn no_two_things_on_the_road_have_one_number() {
+    let road = Road::build(&id(4));
+    let mut run = Run::new(&road, 4);
+    let cask = road.spots[0].at;
+    let one = |n| One {
+        id: PlayerId(n),
+        feet: cask,
+        stands: true,
+    };
+    let mut did = Vec::new();
+    run.act(one(1), Act::Take, 0, &road, &mut did);
+    for i in 0..600 {
+        // (Somebody comes, takes one and pours it, so to speak.)
+        run.tick(
+            40.0,
+            &Now {
+                people: &[one(1), one(2)],
+                foes: &[],
+            },
+            &road,
+            &mut did,
+        );
+        run.act(one(2), Act::Take, 0, &road, &mut did);
+        let all: BTreeSet<u8> = run.s.loads.iter().map(|l| l.id).collect();
+        assert_eq!(all.len(), run.s.loads.len(), "after {i}");
+        run.s.loads.retain(|l| l.by != Some(PlayerId(2)));
+    }
+}

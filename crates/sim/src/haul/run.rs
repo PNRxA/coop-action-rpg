@@ -372,8 +372,12 @@ impl Run {
                     self.s.loads.remove(old);
                 }
                 self.spots[i] = refills(self.n);
-                let id = self.next_load;
-                self.next_load = self.next_load.wrapping_add(1);
+                // (What has been lying somewhere for long keeps its number.)
+                let mut id = self.next_load;
+                while self.s.loads.iter().any(|l| l.id == id) {
+                    id = id.wrapping_add(1);
+                }
+                self.next_load = id.wrapping_add(1);
                 self.s.loads.push(HaulLoad {
                     id,
                     kind: spot.load as u8,
