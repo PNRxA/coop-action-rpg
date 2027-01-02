@@ -306,7 +306,7 @@ And a last round, with a gamepad, with two players, and at the stations. Fixed o
    They stay behind a step now; a test holds that no foe on foot has a level way to somebody or a station.
 2. The list of a station slid down half a page each time something was made, until the row one was on had left the screen.
 3. Hats, companions, furnishings and feasts "unlock a dye", said their recipes.
-4. The gate behind a boss said "1 left" of it; it has a name now. The fourteen givers never mentioned a quest again; spoken to soon after, they do.
+4. The gate behind a boss said "1 left" of it; it has a name now. The givers of the fourteen side quests never mentioned one again; spoken to soon after, they do.
 
 - **Gamepad, region 4** (Combat 50): Corra and *Cut Lines* from her word to her thanks, the waypoint menu to town and back, a tonic from Pell, a meal at the camp-fire, the bag, the
   Banner Bridges from end to end (23 HP lost) and the Breathing Hall to the boss's door. The reelhooks fell with the pilot's help, that is with keys: the script
