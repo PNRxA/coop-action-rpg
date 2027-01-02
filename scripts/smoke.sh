@@ -110,7 +110,7 @@ rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, afte
 second-look|90|core|small things that left a player guessing, with real keys: an empty ability slot says so, PgUp / PgDn turn the tabs of the dressing room and of a shop with a row picked, gear under a look of the wardrobe says why it is not seen, a filter kept from last time what it hides, and the word of a fall is not under the box of a world event
 reward-no-kill|60|core|an event pays while a foe stands unhurt beside the player: nothing is entered as beaten, in the feed or in the account
 fallen-coins|90|core|what a death costs: coins fall, are still there after the way back from the rest point in another zone and after a restart of the game, and come back in full, once
-loot-along|180|core|loot left lying goes into the bag when one leaves the area, once and with one line: a boss's spoils by travel, then after a restart; with a death, whose coins stay where they fell; when the game is closed; when the server was lost in between; nobody gets a friend's
+loot-along|180|core|loot left lying goes into the bag when one leaves the area, once and with one line: a boss's spoils by travel, then after a restart; with a death, whose coins stay where they fell; when the game is closed; when the server was lost in between; nobody gets a friend's; a friend who stays hears of a rare find once
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
 photo|300|core|photo mode alone with the keyboard: refused over the map; from the pause menu and by its key every row, the camera, two photos of the exact size and crisp; foes and clock stand still, and everything is as before afterwards
 photo-pad|300||photo mode with only a gamepad, then with only the mouse: rows, sticks, zoom, the page away and back, a photo each, one press leaves
@@ -6046,8 +6046,20 @@ stage_loot-along() {
     gd --quit-after 1200 -- --solo --zone=hub --profile=loot-quit --console="$([ "$n" = 1 ] && echo "wait 1; coins 100; drop_coins 30 300; wait 0.5; quit" || echo "wait 2; quit")" >"$D/quit$n.log" 2>&1
     goods_in_bag loot-quit | grep -q "^130 " || fail "start $n: $(goods_in_bag loot-quit)"
   done
-  # Two in one zone with coins on the floor each; the server goes, then both leave.
+  # Of two at a boss one leaves before the spoils are picked up: the friend hears of each rare find, once.
   start_server --allow-dev
+  gd --quit-after 60000 -- --connect="$URL" --world=told --name=Stays --profile=loot-stays --zone=shardcrown_arena \
+    --console="waitfor welcome 60; god; waitfor friend 60; wait 300" >"$D/stays.log" 2>&1 &
+  B=$!
+  wait_log "$D/stays.log" "zone welcome: zone=shardcrown_arena" || fail "nobody at the boss"
+  gd --quit-after 60000 -- --connect="$URL" --world=told --name=Goes --profile=loot-goes --zone=shardcrown_arena \
+    --console="waitfor welcome 60; waitfor friend 60; wait 1; god; kill all; waitfor noboss 30; wait 0.1; tp hub; wait 3; quit" >"$D/goes.log" 2>&1
+  n=$(grep -cE "^\[loot\] friends hear of|^\[named\] found|^\[loot\] picked up .*\((Rare|Epic|Legendary)\)" "$D/goes.log")
+  grep -q "^\[loot\] friends hear of" "$D/goes.log" || fail "no rare find came along: $(brought "$D/goes.log")"
+  for _ in $(seq 25); do [ "$(grep -c "^\[game\] Goes found " "$D/stays.log")" -ge "$n" ] && break; sleep 0.2; done
+  [ "$(grep -c "^\[game\] Goes found " "$D/stays.log")" = "$n" ] || fail "the friend heard of $(grep -c "^\[game\] Goes found " "$D/stays.log") finds, not $n"
+  stop_client "$B"
+  # Two in one zone with coins on the floor each; the server goes, then both leave.
   for n in "A 30" "B 50"; do
     set -- $n
     gd --quit-after 60000 -- --connect="$URL" --world=along --name="Loot$1" --profile="loot-$1" --zone=hub --go="$D/go" \
@@ -6064,7 +6076,7 @@ stage_loot-along() {
     [ "$(brought "$D/$1.log" | wc -l)" = 1 ] || fail "$1: $(brought "$D/$1.log")"
     goods_in_bag "loot-$1" | grep -q "^$2 " || fail "$1 has $(goods_in_bag "loot-$1") coins, things, fallen; not $2"
   done
-  for n in start boss again death quit1 quit2 A B; do no_errors "$D/$n.log" || fail "errors in $n"; done
+  for n in start boss again death quit1 quit2 goes stays A B; do no_errors "$D/$n.log" || fail "errors in $n"; done
 }
 stage_second-look() {
   local L="$D/second.log"
