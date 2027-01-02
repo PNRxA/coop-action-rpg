@@ -9,6 +9,7 @@ pub use coop_sim::{
 
 pub mod access;
 pub mod account;
+pub mod afterlight;
 pub mod aim;
 pub mod answer;
 pub mod assist;

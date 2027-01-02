@@ -22,7 +22,7 @@
 use super::super::math::{V2, approach};
 use super::super::projectile::lob_velocity;
 use super::defs::{BossParams, projectile_def, projectile_id};
-use super::{AttackId, BrainEvent, Cue, Drive, EnemyBrain, Mode, Sense, rouse};
+use super::{AttackId, BrainEvent, Cue, Drive, EnemyBrain, Mode, Sense, afterlit, rouse};
 
 pub(super) fn phase_speed(b: &EnemyBrain) -> f32 {
     let bp = &b.def.ai.boss;
@@ -172,6 +172,9 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     } else {
         b.lonely_t = 0.0;
     }
+    if let Some(d) = afterlit::tick(b, s) {
+        return d;
+    }
 
     match b.mode {
         Mode::Intro | Mode::PhaseShift => {
@@ -207,7 +210,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
                 b.mode = Mode::Idle;
                 let per = (1.0 - bp.cooldown_per_player * b.players.saturating_sub(1) as f32)
                     .clamp(0.6, 1.0);
-                b.cd = def.ai.cooldown / sp * per;
+                b.cd = afterlit::pause(b, def.ai.cooldown / sp * per);
             }
             stop
         }
@@ -218,6 +221,9 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
             };
             b.face_toward(t.x, s.pos.x);
             if b.cd <= 0.0 {
+                if afterlit::choose(b, t, s.pos, sp) {
+                    return stop;
+                }
                 let mut attack = pattern_attack(bp, b.phase, b.r);
                 b.r = b.r.wrapping_add(1);
                 if attack == AttackId::Summon && per_phase(&bp.summon_count, b.phase) == 0 {

@@ -154,6 +154,9 @@ pub struct Character {
     /// saves load with none).
     #[serde(skip_serializing_if = "crate::logic::giant::GiantSave::is_empty")]
     pub giant: crate::logic::giant::GiantSave,
+    /// The afterlit bosses it has beaten (docs/REMATCHES.md).
+    #[serde(skip_serializing_if = "crate::logic::afterlight::AfterlitSave::is_empty")]
+    pub afterlit: crate::logic::afterlight::AfterlitSave,
     /// How dark this character's own world is, the one played alone (docs/DUSK.md).
     #[serde(skip_serializing_if = "usual")]
     pub dusk: u8,
@@ -226,6 +229,7 @@ impl Character {
             toll_held: 0,
             named: crate::logic::named::source::NamedSave::default(),
             giant: crate::logic::giant::GiantSave::default(),
+            afterlit: Default::default(),
             dusk: 0,
             deed: None,
             ledger: crate::logic::ledger::CharLog::default(),

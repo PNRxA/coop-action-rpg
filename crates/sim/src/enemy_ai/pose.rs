@@ -6,7 +6,7 @@
 //! Most sheets have a wind-up row of its own (played once, its last frame held). The others
 //! start their attack row with the anticipation: frames `0..=held` belong to the wind-up.
 
-use super::{Archetype, AttackId, EnemyBrain, EnemyDef, Mode};
+use super::{Archetype, AttackId, EnemyBrain, EnemyDef, Mode, afterlit};
 use crate::sheet::SheetAnim;
 
 /// How to play a row. Frames count from the row's first.
@@ -51,8 +51,11 @@ const NECK_FOLD: f32 = 0.33;
 
 /// Row and clip of a wind-up. `None`: this kind has no drawn anticipation for it (the
 /// Shellgrub: it squashes, see `nodes/enemy.rs`).
-pub fn windup(def: &EnemyDef, attack: AttackId, phase: u8) -> Option<(&'static str, Clip)> {
+pub fn windup(def: &'static EnemyDef, attack: AttackId, phase: u8) -> Option<(&'static str, Clip)> {
     use AttackId as A;
+    if let Some(row) = afterlit::windup_row(def, attack) {
+        return Some((row, Clip::Row));
+    }
     Some(match def.archetype {
         Archetype::Crawler | Archetype::Part => return None,
         // Wings up, eye lit.
@@ -129,7 +132,7 @@ pub fn pre_impact(b: &EnemyBrain) -> bool {
         (Archetype::Boss, AttackId::Perch) => b.cd > 0.0,
         (Archetype::Boss, AttackId::Swing) => b.t > ai.boss.swing_time - ai.boss.swing_from,
         (Archetype::Boss, AttackId::Pan) => b.t > ai.boss.pan_time - ai.boss.pan_impact,
-        _ => false,
+        _ => afterlit::before_blow(b),
     }
 }
 
@@ -137,6 +140,9 @@ pub fn pre_impact(b: &EnemyBrain) -> bool {
 pub fn clip(b: &EnemyBrain) -> Clip {
     if !b.alive() || (b.stun_t > 0.0 && !b.def.is_boss()) {
         return Clip::Row;
+    }
+    if let Some(c) = afterlit::clip(b) {
+        return c;
     }
     match b.mode {
         Mode::Windup => windup(b.def, b.n, b.phase).map_or(Clip::Row, |(_, c)| c),
@@ -298,7 +304,7 @@ mod tests {
     fn every_windup_holds_a_drawn_pose() {
         let sheets = sheets();
         let kinds = &catalog().kinds;
-        assert_eq!(kinds.len(), 85);
+        assert_eq!(kinds.len(), 86);
         for k in kinds {
             let def = enemy_def(k.id);
             let sheet = &sheets[&def.sprite];
@@ -313,7 +319,8 @@ mod tests {
                     // (An attack only the later phases know has no row for the earlier ones.)
                     let known = def.ai.boss.patterns.get(usize::from(phase).wrapping_sub(1));
                     if matches!(def.ai.boss.style.as_str(), "beacon" | "scales")
-                        && !known.is_some_and(|p| p.iter().any(|a| a == n.name()))
+                        && !known
+                            .is_some_and(|p| p.iter().any(|a| a.trim_end_matches('+') == n.name()))
                     {
                         continue;
                     }

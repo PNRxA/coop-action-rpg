@@ -173,6 +173,11 @@ So everything the calendar and the new foes pay is a bonus of 5 to 20 % on an ev
 takes what is earned: a full set of six pieces to +10 is four to five hours. The market asks 80 % of a thing's worth, between what Pell
 gives (20 % for gear, 60 % for goods) and what he asks, so a sale helps both sides at every level.
 
+## Afterlit bosses
+
+A boss that was beaten once can be fought as its hall remembers it, with other moves and a changed body, by opening the afterlight
+before its gate. Names, moves, rewards and rules: [REMATCHES.md](REMATCHES.md).
+
 ## Mini-bosses and rare foes
 
 Every story zone where one fights has a named mini-boss, asleep off the way: it never starts a fight, and whoever leaves is let go. Its first win brings each

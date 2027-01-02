@@ -200,6 +200,8 @@ kind-splicer|120||solo bot fights splicers
 kind-assayer|120||solo bot fights the Assayer (the elite lacuna)
 boss5|360||the Counterpoise solo: intro, three phases, the arena tips and levels, summons, victory, gate
 boss5-coop|420||the Counterpoise co-op: a late joiner, whoever came first quits mid-fight, phases agree
+afterlight|240|core|one who has beaten the Lantern Colossus opens the afterlight with real keys, fights the afterlit one and wins: time, deed and trophy once
+afterlight-coop|300||one of two opens the afterlight, both see the other boss, a third comes late into the fight; everybody has the win, whoever had never beaten it too; one who joins later finds it closed
 mini-solo|180|core|a mini-boss solo: asleep until struck, its bar, the first win's reward; after a rest it is back and the second win is worth an elite's loot only
 mini-coop|300||a mini-boss with three clients: a late joiner sees its bar and state, whoever came first leaves mid-fight, the others finish it and are both rewarded
 rare-coop|240||a rare foe with three clients: everyone has the same one in the same place, late joiners too and whoever has left; caught, both are paid; a rest makes an ordinary foe of it again
@@ -2203,6 +2205,59 @@ stage_boss2-coop() { boss_coop wraith_arena 68 kilnwraith boss2; }
 stage_boss3-coop() { boss_coop sough_arena 70 soughmother boss3; }
 stage_boss4-coop() { boss_coop false_harbour 94 falselight boss4; }
 stage_boss5-coop() { boss_coop great_balance 100 counterpoise boss5; }
+
+# The afterlight before the Lantern Colossus's hall (docs/REMATCHES.md), opened with real keys.
+stage_afterlight() {
+  local LIT_KEYS=(--zone=shardcrown_arena --input-script="$ROOT/scripts/input/afterlight.txt")
+  local L="$D/solo.log" P="$D/pad.log"
+  gd --quit-after 2400 -- --solo "${LIT_KEYS[@]}" --profile=lit --speech-log \
+    --console="quest shardcrown done; god; kit 30; goto 728 367" >"$L" 2>&1
+  grep -q "\[input\] end\|\[input\] lit" "$L" || fail "the keys did not get there"
+  [ "$(grep -c "\[afterlight\] lit" "$L")" = 2 ] && [ "$(grep -c "e=3 is colossus now" "$L")" = 1 ] || fail "it did not open, close and open"
+  grep -q "\[ui-check\] afterlight: 0 issue" "$L" || fail "the menu's layout"
+  no_errors "$L" || fail "errors before the fight"
+  # The fight itself by the bot, to its end and beyond.
+  L="$D/fight.log"
+  gd --quit-after 12000 -- --solo --bot --fight --afterlit --zone=shardcrown_arena --hit-mul=30 --invulnerable --profile=lit >"$L" 2>&1
+  for want in "(The Afterlit Colossus)\|(Afterlit Colossus)" "\[boss\] phase 2" "\[boss\] phase 3" "k=colossus_afterlit now reap: row reap_windup" \
+      "k=colossus_afterlit now plant: row plant_windup" "\[boss\] victory over colossus e=[0-9]* first=" \
+      "\[afterlight\] colossus fell: n=1 time=[0-9:.]* players=1 first=true" "\[deed\] done road_lamps/1" "New furnishing for your lodging: Road Lamp"; do
+    grep -q -- "$want" "$L" || fail "the fight: missing '$want'"
+  done
+  [ "$(grep -c "New furnishing for your lodging: Road Lamp" "$L")" = 1 ] || fail "the trophy came twice"
+  poses_held "$L" || fail "it rests while winding up"
+  no_errors "$L" || fail "errors in the fight"
+}
+
+stage_afterlight-coop() {
+  local LIT_KEYS=(--zone=shardcrown_arena --input-script="$ROOT/scripts/input/afterlight.txt")
+  start_server --allow-dev
+  local C=(--connect="$URL" --world=lit) A B L l
+  gd --quit-after 40000 -- "${C[@]}" --name=Alpha "${LIT_KEYS[@]}" --profile=lit-a --console="quest shardcrown done; god; goto 728 367" >"$D/a.log" 2>&1 &
+  A=$!
+  wait_log "$D/a.log" "zone welcome: zone=shardcrown_arena" 300 || fail "Alpha did not get in"
+  # (Who has never beaten it and may only close it.)
+  gd --quit-after 40000 -- "${C[@]}" --name=Bravo --zone=shardcrown_arena --profile=lit-b --console="god" >"$D/b.log" 2>&1 &
+  B=$!
+  wait_log "$D/a.log" "\[input\] lit" 300 || fail "Alpha's keys did not get there"
+  wait_log "$D/b.log" "e=3 is a colossus_afterlit (seen)" 100 || fail "Bravo sees the other boss"
+  gd --quit-after 40000 -- "${C[@]}" --name=Charlie --zone=shardcrown_arena --bot --fight --hit-mul=160 --invulnerable --profile=lit-c >"$D/c.log" 2>&1 &
+  L=$!
+  for l in a b c; do
+    wait_log "$D/$l.log" "\[afterlight\] colossus fell: n=1" 1200 || fail "$l has no win"
+    grep -q "\[boss\] victory over colossus" "$D/$l.log" || fail "$l: no victory"
+    wait_log "$D/$l.log" "\[afterlight\] out" 50 || fail "$l: it still burns"
+  done
+  grep -q "k=colossus_afterlit late " "$D/b.log" || fail "no wind-up pose on Bravo's screen"
+  grep -q "fell: n=1 time=[0-9:.]* players=3" "$D/a.log" || fail "Alpha's time: $(grep "fell: n=" "$D/a.log")"
+  # Somebody who comes now finds the boss as it is, or what is left of it.
+  stop_client "$L"
+  gd --quit-after 3000 -- "${C[@]}" --name=Delta --zone=shardcrown_arena --profile=lit-d >"$D/d.log" 2>&1
+  ! grep -q "\[afterlight\] lit" "$D/d.log" || fail "Delta finds it open"
+  as_the_zone_says "$D/a.log" "$D/b.log" "$D/c.log" || fail "a player saw another fight than the zone's"
+  stop_client "$A"; stop_client "$B"
+  for l in a b c d; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
 
 stage_boss3() {
   # (At --hit-mul=90 she fell in some 35 blows, now and then before her first summon in every fight.)

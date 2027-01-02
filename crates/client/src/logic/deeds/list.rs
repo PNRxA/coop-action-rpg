@@ -347,6 +347,15 @@ pub const DEEDS: &[Deed] = &[
         Save(m::pockets),
         &[s(10, &[Title("finders_keeper")])],
     ),
+    d(
+        61,
+        "road_lamps",
+        Bosses,
+        "Mind the Lamps",
+        "Defeat the Afterlit Colossus. The afterlight before its gate opens for who has beaten it once.",
+        Save(m::road_lamps),
+        &[big(1, &[Furnishing("road_lamp")])],
+    ),
     // -- Fighting --------------------------------------------------------------------------------
     d(
         70,

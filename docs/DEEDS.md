@@ -1,6 +1,6 @@
 # Deeds
 
-The game's achievements: 84 of them in ten groups. Each is something worth doing or a nudge towards something
+The game's achievements: 85 of them in ten groups. Each is something worth doing or a nudge towards something
 players miss. A deed is a small lantern on a string: dark until it is done, lit bit by bit when it has
 steps, behind a shutter while it is a secret.
 
@@ -37,7 +37,7 @@ anyone stronger.
 | Name | badges Two Notes and Strung Lanterns, title style Shuttered, 21 titles |
 | Stance | Off Duty: leaning on nothing (the row of the *lean* emote) |
 | Dyes | Cistern Green, Facet Violet, Soot Plum, Pennant Rose, Salt Crust, Lilac Slate, Paprika, Moonless Blue |
-| Furnishing | Five Lantern Pegs, for the room of every character |
+| Furnishing | Five Lantern Pegs, for the room of every character; a trophy for each [afterlit boss](REMATCHES.md) |
 
 All coins together come to about 8200, over the whole game: a third of what the foes of a single hour leave at
 level 50 ([GAMEPLAY.md](GAMEPLAY.md#coins-in-and-out)). A test holds them under 8200, a single step under 400.
@@ -130,7 +130,7 @@ What is credited from an old save is never sent.
 | 32 | **Every Beacon** `every_beacon` | Light the waypoints, so that you can come back the short way. | 4: 40 coins; 9: 120 coins | from the save, also what was before |
 | 33 | **Behind the Wallpaper** `wallpaper` | Find the hidden passages. Some rock is only painted on. | 1: 20 coins; 6: 80 coins; 12: Wall-Walker (title), friends hear | from the save, also what was before |
 
-### Big ones (11)
+### Big ones (12)
 
 | No. | Deed | What to do | Steps and what they bring | Counted |
 | --- | --- | --- | --- | --- |
@@ -145,6 +145,7 @@ What is credited from an old save is never sent.
 | 58 | **Second Helping** `second_helping` | Defeat each of the five great bosses twice. The first time might have been luck. | 5: Twice for Luck (title) | from the save, also what was before |
 | 59 | **Arms Wide** `arms_wide` | See Old Fathom off, so that it lets go. | 1: 150 coins, friends hear | from the save, also what was before |
 | 60 | **All of Its Pockets** `its_pockets` | Get everything back that Old Fathom kept for you. | 10: Finder's Keeper (title) | from the save, also what was before |
+| 61 | **Mind the Lamps** `road_lamps` | Defeat the Afterlit Colossus. The afterlight before its gate opens for who has beaten it once. | 1: Road Lamp (furnishing), friends hear | from the save, also what was before |
 
 ### Fighting (6)
 

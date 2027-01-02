@@ -133,7 +133,8 @@ impl ZoneSim {
         } else if self.foes.get(&s.id)?.brain.def.id != s.kind {
             let def = catalog().kind(s.kind)?;
             let ordinary = self.ordinary(s.id).is_some_and(|k| k == s.kind);
-            if !(ordinary || def.is_rare() || may_stray(def)) || !self.recast(s.id, s.kind) {
+            let may = ordinary || def.is_rare() || may_stray(def) || self.afterlit_of(s.id, s.kind);
+            if !may || !self.recast(s.id, s.kind) {
                 return None;
             }
         }

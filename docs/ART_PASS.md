@@ -63,8 +63,8 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | Tilesets | 6 | 6 |
 | Parallax | 18 | 18 |
 | Enemies | 74 | 74 |
-| Bosses | 11 | 11 |
-| Props | 99 | 99 |
+| Bosses | 12 | 12 |
+| Props | 100 | 100 |
 | NPC sprites | 14 | 14 |
 | Portraits | 15 | 15 |
 | UI kit | 11 | 11 |
@@ -186,7 +186,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | fathom_knot, fathom_stone, fathom_wreck, fathom_wave | 20 frames + 28 fx | **done** | its own session |
 | fathom_snag | 20 frames | **done** | its own session |
 | fathom_line | 20 frames | **done** | its own session |
-| ravel | 23 frames | **done** | its own session |
+| ravel | 20 frames | **done** | its own session |
 
 ### Bosses
 
@@ -203,6 +203,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | figurehead, figurehead_splinter, figurehead_anchor | 45 frames + 6 fx | **done** | its own session |
 | linewalker, linewalker_bob | 49 frames + 3 fx | **done** | its own session |
 | fathom_keeping | 21 frames | **done** | its own session |
+| colossus_afterlit, afterlit_lamp | 46 frames + 12 fx | **done** | its own session |
 
 ### Props
 
@@ -306,6 +307,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | landing_bell | 7 frames | **done** | foundation |
 | low_line | 2 frames | **done** | foundation |
 | lost_lantern | 8 frames | **done** | foundation |
+| afterlight | 14 frames | **done** | foundation |
 | stalls | 6 frames | **done** | foundation |
 
 ### NPC sprites
@@ -594,7 +596,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| furnishings | 97 drawings | **done** | effects |
+| furnishings | 98 drawings | **done** | effects |
 | walls | 6 drawings | **done** | effects |
 | floors | 6 drawings | **done** | effects |
 | trophies | 8 drawings | **done** | effects |

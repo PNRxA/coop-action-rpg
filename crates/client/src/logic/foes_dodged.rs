@@ -476,3 +476,127 @@ fn even_heavy_a_jump_clears_a_stairwrights_step() {
     let step = projectile_def(projectile_id("stairwright_step")).unwrap();
     assert!(jump > step.size[1] + 2.0, "{jump}");
 }
+
+/// What hurts in one frame of a boss's turn.
+type Moment = (EnemyBrain, V2, Vec<Projectile>);
+
+/// `b` at what its pattern has at `turn` and right after it, someone standing at `x` all the while.
+fn two_moves(mut b: EnemyBrain, phase: u8, turn: usize, x: f32) -> Vec<Moment> {
+    let mut w = World::at(V2::ZERO);
+    let half = b.def.ai.boss.arena_half;
+    w.span = (-half, half);
+    (b.phase, b.r) = (phase, turn as u8);
+    b.facing = if x < 0.0 { -1 } else { 1 };
+    let (mut out, mut done, mut was) = (Vec::new(), 0, b.mode);
+    while done < 2 || !w.shots.is_empty() {
+        if b.mode == Mode::Idle && done == 2 {
+            b.cd = 9.0;
+        }
+        w.step(&mut b, &[V2::new(x, 0.0)]);
+        out.push((b.clone(), w.pos, w.shots.clone()));
+        done += u32::from(was == Mode::Recover && b.mode == Mode::Idle);
+        was = b.mode;
+        assert!(out.len() < 3000, "{}: never ends", b.def.key);
+    }
+    out
+}
+
+/// Whether somebody who makes up their mind six times a second, first `LATE` into it, and neither dashes nor
+/// strikes, gets through it unhurt from `x`.
+fn a_way_through(turn: &[Moment], x: f32) -> Result<(), usize> {
+    const THINK: usize = 10;
+    let hurt = |i: usize, h: &Hero| {
+        let (b, pos, shots) = &turn[i];
+        let me = player(h.feet);
+        shots.iter().any(|p| p.live() && p.touches(&me))
+            || (b.contact_damage().is_some() && b.contact_rect(*pos).intersects(&me))
+            || b.strike(*pos).is_some_and(|s| s.0.intersects(&me))
+    };
+    let half = turn[0].0.def.ai.boss.arena_half;
+    let mut w = World::at(V2::ZERO);
+    w.span = (-half, half);
+    let mut here = vec![Hero::at(x)];
+    let late = (LATE / DT) as usize;
+    let mut i = 0;
+    while i < turn.len() {
+        let (mut next, mut seen) = (Vec::new(), std::collections::BTreeSet::new());
+        let ways: &[(f32, bool)] = if i < late {
+            &[(0.0, false)]
+        } else {
+            &[
+                (0.0, false),
+                (1.0, false),
+                (-1.0, false),
+                (0.0, true),
+                (1.0, true),
+                (-1.0, true),
+            ]
+        };
+        for h in &here {
+            for (run, up) in ways {
+                let mut h = Hero {
+                    c: h.c.clone(),
+                    ..*h
+                };
+                let through = (i..(i + THINK).min(turn.len())).all(|i| {
+                    (w.pos, w.on_floor) = (turn[i].1, true);
+                    h.step(&turn[i].0, &w, *run, *up);
+                    !hurt(i, &h)
+                });
+                let at = |v: f32, k: f32| (v / k).round() as i32;
+                let key = (
+                    at(h.feet.x, 4.0),
+                    at(h.feet.y, 4.0),
+                    at(h.vel.y, 40.0),
+                    h.jumped,
+                );
+                if through && seen.insert(key) {
+                    next.push(h);
+                }
+            }
+        }
+        if next.is_empty() {
+            return Err(i);
+        }
+        here = next;
+        i += THINK;
+    }
+    Ok(())
+}
+
+/// Every own move of an afterlit boss, whatever comes right after it, from near and far, on both sides.
+#[test]
+fn afterlit_moves_leave_a_way_out() {
+    let all = || catalog().kinds.iter().filter(|k| k.remembers.is_some());
+    for def in all() {
+        for (p, pattern) in def.ai.boss.patterns.iter().enumerate() {
+            for (turn, name) in pattern.iter().enumerate() {
+                let own = name.trim_end_matches('+');
+                if !def.ai.boss.own.iter().any(|m| m.name == own) {
+                    continue;
+                }
+                let mut hit = 0;
+                for x in [40.0, -56.0, 72.0, -100.0, 140.0, -180.0] {
+                    let b = EnemyBrain::new(def, V2::ZERO, 1);
+                    let t = two_moves(b, p as u8 + 1, turn, x);
+                    let who = format!("{} p{} {name} from {x}", def.key, p + 1);
+                    if let Err(i) = a_way_through(&t, x) {
+                        let (b, ..) = &t[i.min(t.len() - 1)];
+                        panic!(
+                            "{who}: caught {:.2} s into it, in its {:?}",
+                            i as f32 * DT,
+                            b.n
+                        );
+                    }
+                    // Who stays where they are is hit from somewhere.
+                    let me = player(V2::new(x, 0.0));
+                    hit += u32::from(t.iter().any(|(b, pos, shots)| {
+                        shots.iter().any(|p| p.live() && p.touches(&me))
+                            || b.strike(*pos).is_some_and(|s| s.0.intersects(&me))
+                    }));
+                }
+                assert!(hit >= 2, "{} {name}: no need to move", def.key);
+            }
+        }
+    }
+}

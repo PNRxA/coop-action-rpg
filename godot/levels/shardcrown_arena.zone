@@ -16,6 +16,8 @@ legend g gate boss
 legend G gate clear
 // NPCs (quests; who is there depends on the character's story, see docs/QUESTS.md).
 place 54 22 npc mott
+// What the hall remembers (docs/REMATCHES.md).
+place 45 22 prop afterlight
 grid
 ########################################################
 ########################################################

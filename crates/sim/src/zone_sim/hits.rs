@@ -214,7 +214,7 @@ impl ZoneSim {
         if applied {
             f.hold.add(b.hold);
         }
-        let (kind, key, xp) = (f.brain.def.id, f.brain.def.key.as_str(), f.brain.def.xp);
+        let (kind, key, xp) = (f.brain.def.id, f.brain.def.counts_as(), f.brain.def.xp);
         let kill_no = if killed { self.hits.kill_no(id) } else { 0 };
         // (Harm nobody knows the maker of shows in the next snapshot.)
         if let Some(by) = b.by.filter(|_| applied || b.seq > 0) {

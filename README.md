@@ -14,6 +14,7 @@ any time, with no lobby and no player cap.
 - Fifteen NPCs with dialogue, a 37-quest story in six acts, side quests, a quest log and a skippable tutorial.
 - Forty zones across six biomes, five bosses, 31 [mini-bosses](docs/MINIBOSSES.md) and rare foes, waypoints, secrets, gusts, updrafts, tides and places where weight comes loose.
 - The Sounding: a weekly-seeded endgame dive through remixed rooms with voted modifiers, solo or with friends.
+- Afterlit bosses: once beaten, a boss can be fought again as its hall remembers it, with new moves ([docs/REMATCHES.md](docs/REMATCHES.md)).
 - Lantern Trials: short co-op challenge rooms (carry a lantern, paired plates, tethered foes) with ranks, a weekly featured trial and a seal shop ([docs/TRIALS.md](docs/TRIALS.md)).
 - Old Fathom: a giant for a group of friends, up to thirty, by the clock or whenever you call it ([docs/OLD_FATHOM.md](docs/OLD_FATHOM.md)).
 - Drop-in co-op through a small server that keeps your world while nobody is online: shared combat, revives, trading, friendly duels, a player market and a shared chest, emotes and chat.
@@ -82,6 +83,7 @@ deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at th
 - [GAMEPLAY.md](docs/GAMEPLAY.md): RPG layer, economy, abilities, enemies, bosses and the world.
 - [SKILLS.md](docs/SKILLS.md): the skill system, trees, XP sources and how to add a skill.
 - [QUESTS.md](docs/QUESTS.md): NPCs, dialogue and quests: story, data formats, co-op rules.
+- [REMATCHES.md](docs/REMATCHES.md): afterlit bosses: the choice, their moves, rewards, how to add one.
 - [COOP.md](docs/COOP.md): party HUD, pings, travel to player, trading, world events, co-op synergies, scaling.
 - [NAMED_GEAR.md](docs/NAMED_GEAR.md): named gear and sets: effects, sources, odds.
 - [DUSK.md](docs/DUSK.md): darker worlds: the steps, who sets them, what they change.

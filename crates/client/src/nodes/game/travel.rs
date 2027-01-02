@@ -136,6 +136,8 @@ pub(super) enum MenuOpt {
     TrialResults,
     /// Old Fathom (`game/giant.rs`): down the Low Line, call it, the bell, up again.
     Giant(super::giant::Pick),
+    /// The afterlight before a boss's hall (`game/afterlight.rs`).
+    Afterlight(super::afterlight::Pick),
     /// Lodgings (`game/lodging.rs`): the door, the ledger and their pickers.
     Lodge(super::lodging::LodgeAct),
 }
@@ -891,6 +893,8 @@ impl Game {
         self.trials_build_visuals(s, &mut root);
         // Old Fathom: its parts, its picture, what of it one can stand on (`game/giant.rs`).
         self.giant_build(s, &mut root);
+        // What a boss's hall remembers (`game/afterlight.rs`).
+        self.afterlight_build(s, &mut root);
         // Lodgings: the room's furnishings, styles and trophy board (`game/lodging.rs`).
         self.lodging_build_visuals(s, &mut root);
         load_marks.push(("enemies", load_t0.elapsed()));
@@ -1161,7 +1165,7 @@ impl Game {
         if s.zone.told.len() < inbound::MAX_ENTRIES || s.zone.told.contains_key(id) {
             s.zone.told.insert(id.to_owned(), state);
         }
-        if self.sounding_prop(s, id, state) {
+        if self.sounding_prop(s, id, state) || self.afterlight_told(s, id, state) {
             return;
         }
         if s.zone.props.as_ref().is_some_and(|p| p.is_boss_gate(id)) {
@@ -1570,6 +1574,7 @@ impl Game {
             MenuOpt::TrialBuy(key) => self.trials_buy(s, &key),
             MenuOpt::TrialResults => self.trials_results_again(s),
             MenuOpt::Giant(pick) => self.giant_menu_pick(s, pick),
+            MenuOpt::Afterlight(pick) => self.afterlight_menu_pick(s, pick),
             MenuOpt::Lodge(act) => self.lodging_menu_pick(s, act),
         }
     }
@@ -2607,6 +2612,7 @@ impl Game {
         let (trial_lights, gloam) = Self::trials_lights(s);
         let lodge_lights = Self::lodging_lights(s);
         let giant_lights = Self::giant_lights(s);
+        let afterlight = self.afterlight_lights(s);
         let lodge_mood = s.lodging.mood();
         let beacon = Self::wev_light(s);
         let zoom = s.combat.camera.get_zoom().x;
@@ -2632,6 +2638,7 @@ impl Game {
         }
         for t in (trial_lights.into_iter().chain(lodge_lights))
             .chain(giant_lights)
+            .chain(afterlight)
             .chain(beacon)
         {
             l.push(t);

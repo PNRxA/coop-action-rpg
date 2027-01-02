@@ -12,6 +12,7 @@
 
 pub mod defs;
 
+pub mod afterlit;
 pub mod ambusher;
 pub mod beacon;
 mod bearer;
@@ -236,6 +237,11 @@ pub enum AttackId {
     Own = 67,
     /// Rare foes: calling others.
     Call = 68,
+    // Afterlit bosses ([`afterlit`]).
+    /// The Colossus: its lamp-post swept low through everything in front.
+    Reap = 80,
+    /// The Colossus: the post driven into the floor; lamps of light stand up out of it.
+    Plant = 81,
 }
 
 impl AttackId {
@@ -309,12 +315,15 @@ impl AttackId {
             66 => AttackId::Plunge,
             67 => AttackId::Own,
             68 => AttackId::Call,
+            80 => AttackId::Reap,
+            81 => AttackId::Plant,
             _ => AttackId::None,
         }
     }
 
     fn from_name(s: &str) -> Self {
-        match s {
+        // (`+`: it goes over into the next, [`afterlit`].)
+        match s.trim_end_matches('+') {
             "slam" => AttackId::Slam,
             "volley" => AttackId::Volley,
             "summon" => AttackId::Summon,
@@ -339,6 +348,8 @@ impl AttackId {
             "weights" => AttackId::Weights,
             "plumbfall" => AttackId::Plumbfall,
             "whirl" => AttackId::Whirl,
+            "reap" => AttackId::Reap,
+            "plant" => AttackId::Plant,
             _ => AttackId::None,
         }
     }
@@ -415,6 +426,8 @@ impl AttackId {
             AttackId::Plunge => "plunge",
             AttackId::Own => "own",
             AttackId::Call => "call",
+            AttackId::Reap => "reap",
+            AttackId::Plant => "plant",
         }
     }
 }
@@ -1090,7 +1103,7 @@ impl EnemyBrain {
             AttackId::Overhead => ap.strike_over,
             AttackId::Pincer => ap.boss.pincer_box,
             AttackId::Swing => scales::swing_box(self)?,
-            _ => return None,
+            _ => afterlit::strike_box(self)?,
         };
         Some((self.front_box(b, feet), dmg, self.def.knockback))
     }
@@ -1139,6 +1152,7 @@ impl EnemyBrain {
                             | AttackId::Whirl
                     )
                     || sough::dropping(self)
+                    || afterlit::charging(self)
                 {
                     (d.attack, d.knockback)
                 } else {
@@ -1578,6 +1592,7 @@ impl EnemyBrain {
             self.respawn_t = (self.respawn_t - dt).max(0.0);
         } else if beacon::is(self)
             || scales::is(self)
+            || self.def.remembers.is_some()
             || matches!(
                 self.def.archetype,
                 Archetype::Blinker | Archetype::Champion | Archetype::Rare
@@ -1840,6 +1855,9 @@ impl EnemyBrain {
         if self.mode == Mode::Windup {
             return pose::windup(self.def, self.n, self.phase).map_or("windup", |(row, _)| row);
         }
+        if let Some((m, _)) = afterlit::striking(self) {
+            return &m.name;
+        }
         match self.def.archetype {
             Archetype::Crawler => {
                 if moving || self.mode == Mode::Attack {
@@ -2042,6 +2060,8 @@ impl EnemyBrain {
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+mod tests_afterlit;
 #[cfg(test)]
 mod tests_range;
 

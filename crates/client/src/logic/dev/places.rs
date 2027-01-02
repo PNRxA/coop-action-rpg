@@ -228,7 +228,7 @@ mod tests {
         for d in crate::logic::enemy_ai::catalog()
             .kinds
             .iter()
-            .filter(|d| d.is_boss())
+            .filter(|d| d.is_boss() && d.remembers.is_none())
         {
             let (z, home) = arena(&w, d.id).unwrap_or_else(|| panic!("{} has no arena", d.key));
             let gate = z
