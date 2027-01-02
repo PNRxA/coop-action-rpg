@@ -13,7 +13,7 @@ import numpy as np
 import artkit as K
 import raster as R
 
-from .foe_kit import enliven, keyed
+from .foe_kit import between, enliven, keyed, told
 from .mini_crystal_kit import (BEAT, BLUE, BRASS, C, DARK, E_C, E_D, E_M, E_W, FAR, FROST, G_C, G_D, G_M, G_W, GREY, INK, QUARTZ, R_C, R_M, ROSE, dim, fade, glow_overlay, ik,
                                local, pol, rows, WAX)
 
@@ -83,27 +83,34 @@ def sevenfold(x=28.0, hip=(0.0, -24.0), lean=3.0, th=15.0, feet=((-7.0, 0.0), (6
     return p.done(True, tag)
 
 
-# how the seven blades fall: (foot, direction of the point, length, half-width, ramp) -> (foot, direction)
-_FALL = (((38, 40), -40, 23, 3.0, FAR, (53, 60), 168), ((29, 44), -70, 23, 3.3, FAR, (33, 60), 10), ((24, 44), 216, 19, 3.0, BLUE, (21, 61), 172),
-         ((28, 45), 78, 20, 5.6, BLUE, (24, 59), 20), ((30, 26), 120, 17, 2.4, BLUE, (45, 61), 62), ((26, 44), -108, 23, 3.5, FROST, (17, 61), 118),
-         ((37, 36), -56, 25, 3.0, FROST, (31, 60), 4))
+# the seven blades once more, from the left: (direction in the fan, length, half-width, ramp, where it ends up standing, its lean, its turn to fall)
+_SEVEN = ((184, 21, 3.0, FAR, 8, -7, 5), (154, 23, 3.4, BLUE, 16, 4, 2), (122, 25, 3.2, FROST, 23, -3, 4), (90, 27, 3.6, FROST, 31, 2, 0), (58, 25, 3.2, FROST, 39, -4, 3), (26, 23, 3.4, BLUE, 47, 5, 1), (-4, 21, 3.0, FAR, 55, 9, 6))
 
 
-def _broken(k, face):
-    """Frame k of the seven blades coming off their pin; `face`: where the face is (x, y, turn)."""
-    t = (0.22, 0.55, 0.86, 1.0)[k]
+def _unfolded(t, down, face, crack=False):
+    """The fan it was: seven blades on one pin. t: how far they are spread; down: how many pictures ago the first of them fell."""
     p = C(64, 64)
-    for (ax, ay), a0, ln, w, r, (bx, by), a1 in _FALL:
-        g = t ** 1.6
-        o = (ax + (bx - ax) * t, ay + (by - ay) * g - 7 * K.sin(math.pi * t))
-        a = a0 + ((a1 - a0 + 180) % 360 - 180) * t
-        p.shard(pol(o, a + 180, 2), pol(o, a, ln - 3 * t), (w * 0.4, w, w * 0.8, w * 0.5, 0.2), r, cut=(0.4, 0.12))
-    pin = (28 + 2 * t, 40 + 20.5 * t ** 1.6)
-    p.ball(pin[0], pin[1], 2.2, 2.2, ROSE)
-    _face(p, *face, 0, "x")
-    if k == 0:
-        p.chips(30, 40, 7, 20, 22, FROST, 3)
-    return p
+    pin = (31, 41)
+    for a, ln, w, r, x, lean, turn in sorted(_SEVEN, key=lambda b: -abs(b[0] - 90)):
+        u = (down - turn * 0.5) * 0.5
+        g = min(1.0, max(0.0, u))
+        ws = tuple(v * (1 - 0.22 * g) for v in (w * 0.4, w, w * 0.8, w * 0.5, 0.2))
+        a = 90 + (a - 90) * t
+        o, e = pol(pin, a, 3), pol(pin, a, ln + 2)
+        if g > 0:                                                # point down into the floor, and there it stands
+            f = pol((x, 61.5), 90 + lean * 1.5, ln * (0.72 if turn % 2 else 1.04))
+            o, e = ((o[0] + (f[0] - o[0]) * g, o[1] + (f[1] - o[1]) * g * g), (e[0] + (x - e[0]) * g, e[1] + (61.5 - e[1]) * g * g))
+            if 0 < g < 1:
+                o = ((o[0] + e[0]) / 2, min(o[1], e[1] - ln * 0.7))
+        p.shard(o, e, ws, r, cut=(0.4, 0.12))
+    if crack:
+        p.crackle((31, 40), (29, 31), (32, 24), (31, 16))
+        p.crackle((31, 40), (22, 35), (15, 33))
+        p.crackle((31, 40), (41, 34), (48, 33))
+    g = min(1.0, max(0.0, (down - 3.0) * 0.5))
+    p.ball(pin[0] + 3 * g, pin[1] + 19.5 * g * g, 2.2, 2.2, ROSE)
+    _face(p, *face)
+    return p.done(True, "sevenfold.death")
 
 
 def splinter(x=28.0, w=1.0, h=46.0, glint=0.0, peep=False, open_=0.0, tag="sevenfold.splinter"):
@@ -131,6 +138,9 @@ def sevenfold_frames():
     rest = [splinter(peep="shut"), splinter(peep="shut"), splinter(peep="shut", h=46.8), splinter(peep="shut", h=46.8)]
     idle = [B(hip=(0, -24 + s4[f] * 0.5), near=((10, -4 + s4[f] * 0.4), -80 - s4[f] * 2, 25), far=((13, -7 + s4[f] * 0.3), -68 + s4[f] * 2, 23),
               crest=(140 + s4[f] * 2, 18), tail=(226 + s4[f] * 2, 19), head=(2.5, -4 + (0, 0, 0.6, 0.6)[f], 0)) for f in range(4)]
+    # the splinter creaks, thinks better of it, opens, and there it stands
+    low = B(hip=(0, -19), lean=1, feet=((-4, 0), (4, 0)), near=((6, 1), 98, 21), far=((6, 0), 80, 21), crest=(98, 15), tail=(264, 17), head=(1, -2, 8), eye="shut")
+    wake = [splinter(peep=True, h=47, open_=0.16), splinter(peep="shut", h=46), splinter(peep=True, h=47, open_=0.7), between(B, low, idle[0], 0.35), between(B, low, idle[0], 1.1)]
     walk = []
     for f in range(6):
         a = 2 * math.pi * f / 6
@@ -160,15 +170,10 @@ def sevenfold_frames():
             B(x=27, hip=(-1, -23), lean=-3, feet=((-6, 0), (7, 0)), near=((9, -3), -18, 21), far=((10, -6), -34, 20), crest=(120, 16), head=(0, -4, -12), eye="x")]
     d0 = B(x=27, hip=(-1, -23), lean=-8, feet=((-5, 0), (11, -5)), near=((6, -7), 62, 20), far=((9, -8), 24, 19), crest=(96, 15), tail=(236, 18), head=(-2, -4, -30), hot=1.0,
            extra=lambda p: p.crackle((21, 26), (25, 31), (23, 36), (28, 42)))
-    d1 = B(x=26, hip=(0, -17), lean=4, th=15, feet=((-11, 0), (10, 0)), bows=(3, -4), near=((9, 2), -56, 24), far=((12, -2), -36, 22), crest=(160, 16), tail=(212, 18), head=(3, -1, 16), eye="x",
-           extra=lambda p: p.crackle((27, 32), (31, 36), (28, 41), (32, 46)))
-    death = [d0, d1]
-    for k, (fc, mt) in enumerate((((36, 24, 40), (36, 14)), ((40, 37, 90), (37, 9)), ((41, 52, 140), None), ((41, 54, 150), None))):
-        q = _broken(k, fc).done(True, "sevenfold.death")
-        if mt:
-            q.mote(*mt)
-        death.append(q)
-    return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", at), ("b_windup", bw), ("b", bt), ("c_windup", cw), ("c", ct),
+    # the fan opens as far as it goes; then the blades drop off the pin one by one and stay standing where they strike
+    death = told(B, d0, _unfolded(0.3, 0, (31, 20, -14, 1.0, "open")), _unfolded(0.8, 0, (31, 18, -6, 1.0, "open")), _unfolded(1.0, 0, (31, 17, 0, 1.0, "open")), _unfolded(1.0, 0, (31, 17, 0, 0.3, "open"), True),
+                 *(_unfolded(1.0, d, (31 + d * 0.5, y, a, 0, "x")) for d, y, a in ((1, 18, 4), (2, 23, 10), (3, 33, 24), (4, 46, 50), (5, 54, 78), (6, 55, 70))))
+    return enliven(B, [("rest", rest), ("wake", wake), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", at), ("b_windup", bw), ("b", bt), ("c_windup", cw), ("c", ct),
             ("tired", tired), ("hurt", hurt), ("death", death)], 28, dict(lean=0.0, head=(0.0, -4.0, 0.0), near=((6, -3), -88, 22), far=((-5, -4), -92, 22), tail=(250, 16), crest=(100, 16), feet=((-4.0, 0.0), (4.0, 1.5))),
                    (dict(near=((9, -9), -10, 25), far=((12, -9), -104, 23), head=(3.5, -3.0, 12.0)),
                     dict(near=((8, -10), 24, 25), far=((12, -9), -112, 23), head=(3.5, -3.0, 14.0)),
@@ -320,9 +325,15 @@ def echoheron_frames():
     hurt = [B(body=(-2, -36), tilt=-16, neck=((2, -8), (-6, -14), (-12, -14)), head=-32, eye="x", feet=((-4, 0), (9, -5)), wing=(160, 14, 24), fwing=(30, 14, 20), crest=30),
             B(body=(-1, -36), tilt=-8, neck=((5, -8), (-7, -15), (-4, -21)), head=-10, eye="x", feet=((-4, 0), (6, 0)), wing=(184, 8, 24), crest=14)]
     d0 = B(body=(-2, -37), tilt=-18, neck=((1, -7), (-7, -12), (-14, -11)), head=-44, hot=1.0, feet=((-3, 0), (10, -10)), wing=(150, 18, 26), fwing=(40, 14, 22), ring=0.5, crest=30)
-    d1 = B(x=33, body=(0, -22), tilt=14, neck=((8, -5), (14, -2), (16, 5)), head=40, eye="x", feet=((-13, 0), (12, 0)), wing=(214, 14, 26), fwing=(-30, -12, 20), crest=20,
-           extra=lambda p: p.crackle((28, 50), (32, 54), (30, 58), (35, 62)))
-    death = [d0, d1, *[_heron_broken(k) for k in range(4)]]
+    # it strikes its own fork into the floor, and the note breaks it
+    def struck(r, *cracks):
+        def ex(p):
+            for c in cracks:
+                p.crackle(*c)
+            _ringing(p, r)
+        return B(x=33, body=(-3, -32), tilt=8, neck=((8, -7), (18, -10), (25, -3)), head=83, hot=1.0, eye="open" if r < 20 else "x", feet=((-10, 0), (5, 0)), wing=(200, 14, 26), fwing=(150, 10, 18), ring=1.0, crest=24, extra=ex)
+    c1, c2, c3 = ((56, 49), (50, 43), (45, 46), (40, 41)), ((40, 41), (34, 47), (30, 44), (25, 50)), ((34, 47), (36, 54), (33, 62))
+    death = told(B, d0, 0.48, struck(8), struck(18, c1), struck(30, c1, c2), struck(44, c1, c2, c3), *(_heron_broken(k) for k in range(4)), _heron_broken(3, 12), _heron_broken(3, 24), _heron_broken(3))
     return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", at), ("b_windup", bw), ("b", bt), ("c_windup", cw), ("c", ct),
             ("tired", tired), ("hurt", hurt), ("death", death)], 34, dict(neck=((3, -8), (-3, -17), (0, -29)), head=70, tilt=-6.0, feet=((-2.0, 0.0), (2.0, 2.0)), wing=(232, -9, 20)),
                    (dict(neck=((7, -7), (0, -14), (-7, -8)), head=150, tilt=4.0, crest=10),
@@ -336,8 +347,15 @@ def _toss(a, b, t, up):
     return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t ** 1.6 - up * K.sin(math.pi * t))
 
 
-def _heron_broken(k):
-    """The bird in pieces: legs, three lumps of body, neck, feathers; last the fork comes down and stands in the heap."""
+def _ringing(p, r):
+    """Its last note, going out from the fork in the floor."""
+    if r:
+        for k, a in enumerate((G_W, G_C, G_M)):
+            p.sound(59, 74, r - 5 * k, 20, 160, a if r < 40 else (G_C, G_M, G_D)[k])
+
+
+def _heron_broken(k, echo=0.0):
+    """The bird in pieces about the fork that broke it: legs, three lumps of body, neck, feathers; echo: what the fork still gives."""
     t = (0.25, 0.58, 0.86, 1.0)[k]
     p = C(80, 80)
     turn = lambda a, b: a + (b - a) * t   # noqa: E731
@@ -361,8 +379,8 @@ def _heron_broken(k):
         p.put(m & (V < -s * 0.4), BLUE[2])
     o = _toss((52, 56), (60, 76), t, 8)
     p.path([pol(o, turn(120, 172), 13), pol(o, turn(130, 160), 7), o], 2.4, 1.8, BLUE)
-    c = _toss((52, 48), (40, 50), t, 16)
-    _fork(p, c[0], c[1], turn(30, 96), ln=22, ring=(0.7, 0.5, 0.3, 0)[k])
+    _fork(p, 59, 54, 84 + (0, 2, 3, 4)[k], ln=23, ring=(1.0, 0.7, 0.4, 0)[k])
+    _ringing(p, echo)
     if k == 0:
         p.chips(34, 58, 8, 28, 26, BLUE, 5)
     return p.done(True, f"echoheron.death.{k}")
@@ -533,12 +551,17 @@ def clutchstone_frames():
           B(x=38, cy=-17, tilt=8, arms=((19, 0), (24, 0)), legs=((-17, 0), (-9, 0)), head=(21, 6, 10), hot=0.4, extra=slam(2)),
           B(x=39, cy=-18, tilt=4, arms=((17, 0), (23, 0)), legs=((-16, 0), (-8, 0)), head=(20, 5, 8), hot=0.3)]
     tired = [B(cy=-15 + s4[f] * 0.5, tilt=5, open_=0.2, glow=0.6, heart=0.5, arms=((24, 0), (31, 0)), turn=(-14, -10), legs=((-22, 0), (-14, 0)), head=(20, 8 + s4[f] * 0.4, 16), eye="shut") for f in range(4)]
-    flat = dict(arms=((14, 0), (24, 0)), legs=((-16, 0), (-8, 0)))
     bare = [B(cy=-20, open_=0.62, heart=1.1, hot=1.0 if f in (1, 2) else 0.8, glow=1.0, f=s4[f], limbs=False, extra=_bare_limbs(s4[f])) for f in range(4)]
     hurt = [B(x=37, cy=-22, tilt=-12, arms=((14, -5), (22, -3)), head=(19, -1, -14), eye="x", open_=0.04, glow=0.4), B(x=38, cy=-21, tilt=-6, arms=((13, 0), (21, 0)), head=(20, 0, -8), eye="x")]
     d0 = B(x=37, cy=-22, tilt=-14, open_=0.16, heart=0.6, hot=1.0, glow=1.0, arms=((15, -8), (23, -5)), head=(19, -1, -18), eye="x")
-    d1 = B(cy=-16, open_=0.45, heart=0.85, hot=1.0, glow=1.0, head=(19, 7, 14), eye="x", **flat)
-    death = [d0, d1, *[_geode_broken(k) for k in range(4)]]
+    # it draws in its limbs and shuts: a plain stone. Then the stone opens, and there is what it held on to
+    stone = dict(x=40, cy=-15, limbs=False, spikes=0.0)
+
+    def seam(n):
+        q = local((40, 48))
+        return lambda p: [p.put(p.line(*q(a, b)) | R.shift(p.line(*q(a, b)), 1, 0), E_C if n > 3 else E_M) for a, b in list(zip(_SEAM, _SEAM[1:]))[::-1][:n]]
+    death = told(B, d0, 0.5, B(**{**stone, "cy": -18}, tilt=6, shut=True), B(**stone, tilt=-3, shut=True), B(**stone, shut=True), B(**stone, shut=True, extra=seam(3)), B(**stone, shut=True, extra=seam(6)),
+                 B(**stone, open_=0.28, heart=0.85, hot=1.0, glow=1.0), *(_geode_broken(k) for k in range(4)))
     return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", at), ("b_windup", bw), ("b", bt), ("c_windup", cw), ("c", ct),
             ("tired", tired), ("bare", bare), ("hurt", hurt), ("death", death)], 40, dict(head=(4.0, 3.0, 0.0), arms=((10.0, 0.0), (17.0, 0.0)), legs=((-11.0, 0.0), (-4.0, 0.0)), cy=-22.0),
                    (dict(head=(22, 7, 14), tilt=5.0, cy=-20.0),
@@ -809,8 +832,20 @@ def snuffer_frames():
                hot=0.0) for f in range(4)]
     hurt = [B(feet=((-5, 0), (8, -4)), chest=(-5, -43), bend=((-13, -56), (-10, -67)), cone=(-4, -70, 48), near=(11, -42), far=(-14, -40), trim=(20, 22), eye="x", sway=3, gape=4), B(chest=(-3, -43), bend=((-8, -58), (-2, -70)), cone=(5, -68, 66), near=(12, -34), far=(-12, -34), trim=(-24, 24), eye="x", sway=1.5)]
     d0 = B(feet=((-4, 0), (9, -6)), chest=(-6, -43), bend=((-15, -55), (-15, -65)), cone=(-10, -71, 30), near=(10, -46), far=(-15, -42), trim=(44, 20), hot=1.0, sway=4, gape=4.5)
-    d1 = B(x=34, feet=((-9, 0), (10, 0)), hip=(-1, -7), chest=(3, -30), bend=((5, -40), (12, -46)), cone=(18, -46, 96), hem=12, near=(14, -10), far=(-8, -12), trim=(-6, 24), eye="x")
-    death = [d0, d1, *[_snuffed(k) for k in range(4)]]
+    # there was a light under it all the time: it looks at it, and puts its own cone on it
+    def flame(r):
+        def ex(p):
+            x, y = 42, 36
+            p.ring(p.ell(x, y, r, r * 1.25), E_D)
+            p.put(p.ell(x, y, r, r * 1.25) | p.poly([(x - r * 0.8, y), (x + 0.6, y - r * 2.6), (x + r * 0.8, y)]), E_M)
+            p.put(p.ell(x, y + 0.5, r * 0.6, r * 0.8), E_W)
+        return ex
+    own = dict(x=36, feet=((-6, 0), (7, 0)), hip=(-1, -11), chest=(-1, -33), stub=(5, -36), trim=None, eye="open", hot=1.0, elbows=(1, -1))
+    death = told(B, d0, B(**own, bend=((-9, -42), (-2, -43)), cone=(13, -66, 62), near=(17, -52), far=(3, -56), extra=flame(2.2)), B(**own, bend=((-9, -42), (-2, -43)), cone=(7, -73, 88), near=(14, -58), far=(-5, -57), extra=flame(3.4)),
+                 B(**own, bend=((-9, -42), (-2, -43)), cone=(7, -73.6, 90), near=(14, -58), far=(-5, -57), extra=flame(3.0)), B(**{**own, "hot": 0.0}, bend=((-9, -42), (-2, -43)), cone=(6, -57, 92), near=(15, -42), far=(-6, -41)),
+                 B(**{**own, "chest": (-1, -30), "hip": (-1, -9), "stub": (4, -30), "hot": 0.0, "eye": "shut"}, bend=((-8, -38), (-2, -38)), cone=(5, -49, 90), near=(15, -28), far=(-10, -27)),
+                 B(x=36, feet=((-10, 0), (11, 0)), hip=(0, -6), chest=(1, -21), stub=(4, -20), eye="shut", bend=((-5, -27), (-1, -27)), cone=(4, -39, 90), hem=13, near=(15, -12), far=(-13, -11), trim=None, sway=1),
+                 *(_snuffed(k) for k in (2, 3, 4, 5)))
     return enliven(B, [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", at), ("b_windup", bw), ("b", bt), ("c_windup", cw), ("c", ct),
             ("tired", tired), ("hurt", hurt), ("death", death)], 36, dict(bend=((-1, -60), (1, -72)), cone=(2, -71, 94), near=(7, -28), far=(-7, -29)),
                    (dict(near=(14, -36), trim=(-18, 27), cone=(13, -65, 74)),
@@ -821,6 +856,7 @@ def snuffer_frames():
 
 def _snuffed(k):
     """The coat breaks into slabs of wax, the poles fall, and its own cone comes down on the last ember."""
+    wisp, k = max(0, k - 3), min(k, 3)
     t = (0.22, 0.58, 0.9, 1.0)[k]
     p = C(80, 80)
     turn = lambda a, b: a + (b - a) * t   # noqa: E731
@@ -840,7 +876,7 @@ def _snuffed(k):
     kn = ((50, 28), (44, 32), (40, 47), (38, 50))[k]
     _cone(p, *kn, (74, 60, 88, 95)[k], 0, "none", 1.0)
     if k == 3:
-        _wisp(p, 40, 44, 1, 3)
+        _wisp(p, 40, (44, 37, 30)[wisp], 1 + wisp, 3 - wisp)
     return p.done(True, f"snuffer.death.{k}")
 
 

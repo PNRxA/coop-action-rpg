@@ -76,6 +76,9 @@ pub use coop_sim::zone_sim::SpawnInfo;
 const BOSS_DEATH_HOLD: f32 = 1.6;
 /// The heap then takes this long to fade.
 const BOSS_DEATH_FADE: f32 = 0.6;
+/// A mini-boss: what is left of it lies there this long after its death row, while the spoils come (s);
+/// then it fades as a boss's does.
+const MINI_DEATH_HOLD: f32 = 1.4;
 /// Ordinary foes: the last frame of the death row stays this long (s).
 const DEATH_HOLD: f32 = 0.15;
 /// How much of the floor the slam's warning covers at its own size (px).
@@ -1297,6 +1300,9 @@ impl EnemyNode {
                 let row = a.frames as f32 / a.fps.max(1.0);
                 if def.is_boss() {
                     let hold = row.max(BOSS_DEATH_HOLD);
+                    (hold, hold + BOSS_DEATH_FADE)
+                } else if def.is_mini() {
+                    let hold = row + MINI_DEATH_HOLD;
                     (hold, hold + BOSS_DEATH_FADE)
                 } else {
                     (f32::MAX, row + DEATH_HOLD)

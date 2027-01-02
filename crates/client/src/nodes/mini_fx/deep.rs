@@ -283,11 +283,13 @@ fn line_up(b: &EnemyBrain, feet: V2) -> Vector2 {
     Vector2::new(0.0, -RING) + up * FAR_UP
 }
 
+/// Pictures of its death that still hang on the ring.
+const HANGS: usize = 6;
+
 impl Extra for Hung {
-    fn update(&mut self, f: &Frame, _body: Option<&mut SheetSprite>) {
-        let ends =
-            f.b.alive()
-                .then(|| [Vector2::new(0.0, -RING), line_up(f.b, f.feet)]);
+    fn update(&mut self, f: &Frame, body: Option<&mut SheetSprite>) {
+        let hangs = f.b.alive() || body.is_some_and(|b| b.anim() == "death" && b.drawn().0 < HANGS);
+        let ends = hangs.then(|| [Vector2::new(0.0, -RING), line_up(f.b, f.feet)]);
         self.0.bind_mut().set_ends(ends);
     }
 }

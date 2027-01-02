@@ -219,5 +219,39 @@ wins at 2 after a fall or two and loses again and again at 1. So the first sleep
 ## Sheets
 
 One sheet each (`tools/artgen/redraw/mini_<biome>.py`, `rare_<biome>.py`), facing right, feet on the anchor row; names, cells, rows and effect sheets are in `tools/artgen/layout.json`.
-Rows of a mini-boss: `rest` (as it is found), `wake` (1.1 s; not those whose `rest` is another drawing), `idle`, `idle_look`, `turn`, `walk` (not those that hang, fly or are rooted), `a_windup a b_windup b c_windup c` (a wind-up is in its full pose after about 60 % of its time and holds it; the last frame is its last 0.1 s; the blow lands at the start of the attack row), `tired` (open), `tired_hit`, `rise` (had its breath back), some a row of their own (`bare`, `lean`), `flinch`, `death`. The key poses are in each kind's `*_frames`; `foe_kit.enliven` draws what lies between them with the kind's own painter. A `c` the game counts the frames of (`champion/own*.rs`) keeps them one for one (`whole`).
+Rows of a mini-boss: `rest` (as it is found), `wake` (1.1 s), `idle`, `idle_look`, `turn`, `walk` (not those that hang, fly or are rooted), `a_windup a b_windup b c_windup c` (a wind-up is in its full pose after about 60 % of its time and holds it; the last frame is its last 0.1 s; the blow lands at the start of the attack row), `tired` (open), `tired_hit`, `rise` (had its breath back), some a row of their own (`bare`, `lean`), `flinch`, `death`. The key poses are in each kind's `*_frames`; `foe_kit.enliven` draws what lies between them with the kind's own painter. A `c` the game counts the frames of (`champion/own*.rs`) keeps them one for one (`whole`).
+The `death` of each is a small story of its own, 10 to 14 pictures at 9 a second (`foe_kit.told`: key pictures, a number between two of them is one that far on the way), held where it counts and ending in something that lies still:
+
+| who | its end |
+|---|---|
+| `tollbar` | stands to attention; its bar falls shut for the last time, and it sits down behind it |
+| `tangle` | all its flowers open once more; it dries up round itself, and one last flower opens on the knot |
+| `clapper` | strikes the floor and tolls once, then rolls over on its side |
+| `siphon` | all it ever drank goes back up the pipe; the skin lies down in it |
+| `eavesdrop` | listens: nothing. Lays its ears over its face; one of them comes up once more |
+| `wickweaver` | its thread parts, the legs draw in; the candle gutters, flares and is smoke |
+| `sevenfold` | opens like the fan it was; the blades drop off the pin one by one and stay standing |
+| `echoheron` | strikes its own fork into the floor, and the note breaks it; a last echo after |
+| `clutchstone` | shuts itself up, a plain stone; then the stone opens, and there is its heart |
+| `snuffer` | looks at the light it had under its cone all the time, and puts it out |
+| `grist` | one last whistle with all the steam there is; the needle sinks, he sits down |
+| `slagwife` | sets to cold slag from the hem up; only the arm with the ladle breaks off |
+| `wheeze` | one long breath out to the very end, and a little one after it |
+| `strongbox` | gives everything back, looks, is empty, and shuts |
+| `gantry` | its chain lets go: the cab drops, and the whole chain comes down after it |
+| `kiteabbot` | the string is let go: it flies as it likes, then comes down like a leaf |
+| `weathercock` | the wind drops: turns slower and slower, stands, and folds up over its foot |
+| `cantor` | its chimes drop one by one, each with its note; it sings the last one |
+| `standard` | plants the standard, lets itself down the pole, and the cloth covers it |
+| `heldbreath` | off round the room with all the air it held, and down |
+| `saintnobody` | there never was anyone: the robe drops, the ring hangs on over nothing, then falls |
+| `divernought` | the window opens and the sea runs out of the suit; the small fish that wore it swims off |
+| `saltwidow` | draws her veil about her and is salt, and the salt runs away from the top down |
+| `sluicejaw` | both leaves open, all its water and its light run out, the gates fall to over nothing |
+| `figurehead` | goes down by the stern, looking out ahead as long as there is anything of her |
+| `stairwright` | its last flight is itself; the level on top says it is true |
+| `upstairs` | a stretch, a yawn, it nods off; and then there is nobody in the shirt |
+| `linewalker` | over to one side, over to the other, and still on one toe; then a weight comes off |
+| `deadweight` | hangs dead plumb for once; the ring gives, and it goes into the floor and on down |
+
 Rows of a rare foe (44x40; the last frame of `act` is held until it happens): those that flee `idle`, `walk`, `run`, `turn`, `startle`, `hop`, `spent` (out of breath), `gone` (got away); those that hide `hidden`, `peek`, `idle` (open), `act` and `bite`, `spent`, `shut`; those that call `idle`, `walk`, `turn`, `notice`, `act`, `call`, `settle`; all of them `flinch`, `death` and a look round (`idle_look`, `hidden_look`).

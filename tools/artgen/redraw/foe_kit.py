@@ -63,7 +63,7 @@ def apart(fall_apart, src, seeds, floor, extra=None, **k):
 # --- mini-bosses: what lies between their poses ---------------------------------------------------
 PLACES = ("x", "y", "deg", "sdeg", "needle", "fwd", "back", "swing", "dx")     # whole numbers that are places or angles; the others count something
 
-BITS = ("coins", "splashes", "puff", "gas", "bits", "shards", "spray", "drops", "sparks", "wax")      # what flies about: there, or there
+BITS = ("coins", "splashes", "puff", "gas", "bits", "shards", "spray", "drops", "sparks", "wax", "left")      # what flies about: there, or there
 
 
 def keyed(fn):
@@ -123,6 +123,18 @@ def _blow(draw, frames):
     return out
 
 
+def told(draw, *steps):
+    """A death from its pictures: a number between two of them is the picture that far on the way from one to the next."""
+    out = []
+    for i, s in enumerate(steps):
+        if _number(s):
+            a = next(x for x in reversed(steps[:i]) if not _number(x))
+            b = next(x for x in steps[i + 1:] if not _number(x))
+            s = between(draw, a, b, s)
+        out.append(s)
+    return out
+
+
 def enliven(draw, rows, ax, front, look, whole=("c",), past=1.14, wake=({},) * 5):
     """A mini-boss's rows from its key poses: what lies between them, and what it does besides fighting.
 
@@ -135,7 +147,7 @@ def enliven(draw, rows, ax, front, look, whole=("c",), past=1.14, wake=({},) * 5
     add = lambda p, k: draw(**{**p.pose, **k})  # noqa: E731
     out = []
     for n, frames in r.items():
-        if n in ("hurt", "death") or n in whole or not drawn(n):
+        if n in ("hurt", "death", "wake") or n in whole or not drawn(n):
             pass
         elif n in ("rest", "idle", "tired", "bare", "lean"):
             frames = _round(draw, frames, 8)
@@ -146,8 +158,6 @@ def enliven(draw, rows, ax, front, look, whole=("c",), past=1.14, wake=({},) * 5
             frames = [between(draw, stand, a, 0.55), a, between(draw, a, b, 0.55), b, between(draw, b, c, 0.5), c, between(draw, b, c, past)]
         else:
             frames = _blow(draw, frames)
-        if n == "death" and hasattr(frames[0], "pose") and hasattr(frames[1], "pose"):
-            frames = [frames[0], between(draw, frames[0], frames[1], 0.55), *frames[1:]]
         if n != "hurt":
             out.append((n, frames))
         if n == "rest" and drawn(n):                     # it stirs, thinks better of it, and is up, and a little more than up

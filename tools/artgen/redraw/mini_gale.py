@@ -13,9 +13,9 @@ import math
 import artkit as K
 import raster as R
 
-from .foe_kit import enliven, keyed
+from .foe_kit import between, enliven, keyed, mirrored, told
 from .mini_gale_kit import (A_C, A_M, A_W, BONE, BRASS, INK, IRON, OCHRE, PAPER, ROSE, SAND, SKIN, STORM, VOID, VOID2,
-                            WIND, WIND_D, WOOD, G, bez, broken, by_name, chain, fade, glow_overlay, ik, local, pol)
+                            WIND, WIND_D, WOOD, G, bez, by_name, chain, fade, glow_overlay, ik, local, pol)
 
 
 # --- The Kite-Abbot (80x64, anchor (40, 40), box 28x30, flies) -----------------------------------
@@ -131,7 +131,7 @@ def abbot(o=(40, 21), deg=0.0, arms=(8.0, 6.0), hang=(96, 88), l=(25, 25), depth
     return p.done(True, tag)
 
 
-def _abbot_folded(f):
+def _abbot_folded(f, up=0.0, deg=0.0):
     """At rest: spars shut like an umbrella, face hung low, hooked on its peg by a loop."""
     p = G(80, 64)
     s = (0, 0, 1, 1)[f]
@@ -152,7 +152,7 @@ def _abbot_folded(f):
     p.cloth(m, OCHRE, folds=[q((-3, 8), (-4, 26)), q((3.4, 16), (3.8, 27))])
     p.flat(p.ell(40.4, 11, 5, 3), ROSE, 3)
     p.put(p.ell(40.4, 11, 3.6, 1.8), VOID)
-    _abbot_face(p, (41, 21.4 + (0, 1, 1, 0)[f]), 0)
+    _abbot_face(p, (41, 21.4 + (0, 1, 1, 0)[f] + up), deg)
     return p.done(True, "kiteabbot.rest")
 
 
@@ -213,12 +213,16 @@ def abbot_frames():
                look="torn", bound=True, tail=[78 + w4(f, 0.2 * i, 8) for i in range(4)], wide=0.92, first="near") for f in range(4)]
     hurt = [B(o=(37, 23), deg=-20, arms=(-24, -16), hang=(80, 70), l=(24, 20), look="x", hem=(3, 0), tail=(50, 40, 60, 80), face=(-1, -6), fdeg=-14, flap=2),
             B(o=(38, 21), deg=-10, arms=(-12, -10), hang=(90, 80), look="x", hem=(2, 0), tail=(70, 60, 80, 90), face=(0, -5), fdeg=-8)]
+    # the face comes up, goes down again; then the spars spring open like an umbrella's
+    shut_ = B(o=(40, 15), arms=(68, 66), hang=(98, 86), l=(21, 21), depth=8, wide=0.7, look="calm", face=(1.6, 2), tail=(92, 88, 96, 90))
+    wake = [_abbot_folded(0, -2.6, -5), _abbot_folded(0, 0.6), between(B, shut_, idle[0], 0.25), between(B, shut_, idle[0], 1.14), between(B, shut_, idle[0], 0.95)]
+    # its string is let go: for once it flies as it likes; then, with nobody at the other end, it comes down like a leaf
     last = B(o=(40, 20), deg=12, arms=(40, -36), hang=(78, 60), look="x", hem=(-1, 1), tail=(100, 130, 100, 80), face=(3, -4), fdeg=20, l=(22, 24))
-    seeds = ((20, 28, -4, 60, 0), (62, 14, 2, 50, 0), (40, 52, -6, 80, 0), (33, 34, -3, -14, 0), (49, 34, 6, 20, 0), (36, 22, 0, 10, 5), (45, 14, 8, 30, 4))
-    death = [B(o=(36, 24), deg=-28, arms=(-34, -10), hang=(70, 60), l=(23, 21), look="x", hem=(4, 1), hot=0, tail=(40, 30, 50, 70), face=(-2, -7), fdeg=-20), last]
-    heap = broken(last, seeds, 40, tag="kiteabbot.death", steps=(0.34, 0.7))
-    death += heap + [_abbot_heap(0), _abbot_heap(1)]
-    return dict(enliven(B, {"rest": [_abbot_folded(f) for f in range(4)], "idle": idle, "a_windup": aw, "a": dive, "b_windup": bw, "b": bs, "c_windup": cw, "c": cs,
+    leaf = lambda o, deg, tail, **k: B(**{**dict(o=o, deg=deg, arms=(6, 4), hang=(100, 82), look="calm", tail=tail), **k})   # noqa: E731
+    death = told(B, B(o=(36, 24), deg=-28, arms=(-34, -10), hang=(70, 60), l=(23, 21), look="x", hem=(4, 1), hot=0, tail=(40, 30, 50, 70), face=(-2, -7), fdeg=-20), 0.55, last,
+                 leaf((41, 19), 4, (70, 50, 70, 90), hem=(1, 1)), leaf((43, 16), -5, (100, 130, 150, 130), arms=(-4, -6), hem=(-1, 2)), leaf((43, 15), -3, (90, 120, 150, 160), arms=(-6, -8), hem=(-1, 2)),
+                 leaf((31, 19), -24, (20, 0, -10, 0), hem=(4, 3), fdeg=-10, step=3.8), leaf((48, 21), 24, (160, 180, 190, 180), hem=(-4, 3), fdeg=12, step=3.8), leaf((35, 23), -15, (20, 4, -6, 4), hem=(3, 5), fdeg=-6, step=3.4, look="torn"), _abbot_heap(0), _abbot_heap(1))
+    return dict(enliven(B, {"rest": [_abbot_folded(f) for f in range(4)], "wake": wake, "idle": idle, "a_windup": aw, "a": dive, "b_windup": bw, "b": bs, "c_windup": cw, "c": cs,
             "tired": tired, "hurt": hurt, "death": death}, 40, dict(wide=0.62, arms=(2.0, 2.0), hang=(92, 90)),
                    (dict(deg=-9.0, arms=(18.0, -4.0), face=(3.0, -5.0)),
                     dict(deg=-12.0, arms=(24.0, -8.0), hem=(-2.0, 0.0)),
@@ -443,12 +447,28 @@ def cock_frames():
                pen=[120 + 8 * i + w4(f, 0.2 * i, 6) for i in range(4)], pl=3.0, foot=(38, 78)) for f in range(4)]
     hurt = [B(hip=(32, 50), head=(38, 25), neck=(8, -6), deg=-18, hdeg=-26, tail=(172, 27), eye="x", beak=9, tilt=-16, knee=-3, wing=34, pen=(150, 130, 150, 130)),
             B(hip=(33, 49), head=(43, 23), neck=(6, -6), deg=-10, hdeg=-14, tail=(182, 26), eye="x", beak=5, tilt=-9, knee=-2, wing=16, pen=(160, 150, 160, 150))]
+    # the wind drops: it turns, and turns slower, and stands; then the plates come off its tail and it folds up over its foot
     d1 = B(hip=(31, 52), head=(36, 28), neck=(9, -6), deg=-24, hdeg=-34, tail=(166, 28), eye="x", beak=10, tilt=-24, knee=-6, wing=44, hot=1, pen=(140, 120, 130, 120))
-    d2 = B(hip=(36, 58), head=(54, 42), neck=(9, -3), deg=26, hdeg=44, tail=(196, 24), tl=24, eye="x", tilt=34, knee=-10, wing=-20, pen=(230, 250, 240, 250), pl=4)
-    seeds = ((38, 76, 0, 0, 0), (15, 46, -8, -70, 0), (24, 36, -10, -110, 2), (32, 58, -3, 30, 1), (44, 60, 6, 50, 0), (52, 48, 12, 60, 1), (58, 38, 13, 100, 3), (20, 60, -9, 30, 0))
-    d = broken(d2, seeds, 78, tag="weathercock.death", steps=(0.35, 0.72, 0.95, 1.0))
+    edge = dict(bars=8.0, head=(40, 20), tail=(222, 16), neck=(0, -7), hdeg=2, eye="shut")
+    stand = dict(hip=(36, 50), head=(51, 24), hdeg=8, eye="shut", tail=(192, 24))
+    limp = (96, 88, 92, 90)
+
+    def shed(*lie):
+        """Tail plates on the floor, and one on its way: (root, direction)."""
+        def ex(p, z):
+            if z == 0:
+                for at, d in lie:
+                    _plume(p, at, d, 22, 3.4, 8, bias=-0.1)
+        return ex
+    first, lower, upper = ((17, 62), 160), ((4, 76), 2), ((8, 73), -8)
+    bent = dict(hip=(33, 62), head=(54, 62), neck=(12, -5), deg=24, hdeg=50, eye="shut", knee=-9, tilt=20, wing=-34, pen=(110, 96, 92, 90), pl=3.4)
+    death = [d1, B(hip=(39, 56), head=(55, 38), hdeg=10, tail=(178, 12), bars=30, extra=whirl(0), pen=(186, 180, 186, 180), pl=4.4, **{**sp, "eye": "x"}), mirrored(B(**{**edge, "head": (41, 20)}, hip=(36, 48), foot=(39, 78), pen=(170, 180, 190, 180), extra=whirl(1)), 39),
+                  mirrored(B(hip=(37, 54), head=(53, 33), tail=(184, 14), bars=28, pen=(180, 170, 160, 150), pl=4.4, **{**sp, "hot": 0.3, "eye": "x"}), 38), B(**edge, pen=(140, 120, 130, 120)),
+                  B(**stand, pen=(120, 100, 110, 96), tilt=6), B(**stand, pen=limp), B(**{**stand, "hip": (35, 54), "head": (52, 34), "hdeg": 24}, plumes=4, pen=limp, tilt=10, knee=-4, wing=-16, extra=shed(first)),
+                  B(**bent, tail=(188, 20), plumes=3, extra=shed(lower, ((14, 50), 120))), B(**{**bent, "hip": (33, 66), "head": (55, 69)}, tail=(176, 14), plumes=2, tl=22, extra=shed(lower, ((5, 66), 30))),
+                  B(**{**bent, "hip": (33, 67), "head": (55, 70), "hdeg": 58}, tail=(172, 13), plumes=2, tl=22, extra=shed(lower, upper)), B(**{**bent, "hip": (33, 67), "head": (55, 71), "hdeg": 60}, tail=(172, 13), plumes=2, tl=22, extra=shed(lower, upper))]
     return dict(enliven(B, {"rest": rest, "idle": idle, "walk": walk, "a_windup": aw, "a": a, "b_windup": bw, "b": b, "c_windup": cw, "c": c, "tired": tired, "hurt": hurt,
-            "death": [d1, d2, *d]}, 38, dict(bars=8.0, head=(40, 19), tail=(222, 16), neck=(0, -7)),
+            "death": death}, 38, dict(bars=8.0, head=(40, 19), tail=(222, 16), neck=(0, -7)),
                    (dict(head=(55, 32), hdeg=36.0, deg=8.0, beak=0.3),
                     dict(head=(56, 35), hdeg=44.0, deg=10.0),
                     dict(head=(50, 13), hdeg=-30.0, deg=-6.0, beak=0.9, wing=14.0),
@@ -497,9 +517,9 @@ def _chime(p, top, deg, l, bone, far, lit=0.0):
 
 
 def cantor(o=(32, 31), deg=0.0, arms=(4.0, 4.0), swing=None, head=(1.5, -13), hdeg=0.0, mouth=2.6, hot=0.0, braid=(100, 96, 92, 90, 92, 90), hem=(0.0, 13.0), floor=78.0,
-           lit=0.0, eye="shut", sag=0.0, extra=None, lens=1.0, yoke=1.0, tag="cantor"):
+           lit=0.0, eye="shut", sag=0.0, extra=None, lens=1.0, yoke=1.0, left=tuple(range(9)), tag="cantor"):
     """o: the throat, between the shoulders; arms: droop of the back and front half of the yoke; swing: one
-    direction per chime (90 = hangs); hem: (sideways, half width) of the robe."""
+    direction per chime (90 = hangs); left: the chimes that still hang; hem: (sideways, half width) of the robe."""
     p = G(64, 80)
     swing = swing or [90.0] * 9
     q = local(o, deg)
@@ -524,7 +544,7 @@ def cantor(o=(32, 31), deg=0.0, arms=(4.0, 4.0), swing=None, head=(1.5, -13), hd
         a = math.radians(arms[0 if u < 0 else 1])
         r = abs(u) * yoke
         tops.append(q((s * r * K.cos(a), 1.6 + r * K.sin(a)))[0])
-    for i in range(4):
+    for i in [n for n in left if n < 4]:
         _chime(p, tops[i], swing[i], CHIMES[i][1] * lens, CHIMES[i][2], True, lit)
     # robe: a fluted column that spreads over the floor
     x, y = o
@@ -563,7 +583,7 @@ def cantor(o=(32, 31), deg=0.0, arms=(4.0, 4.0), swing=None, head=(1.5, -13), hd
         p.ball(e[0], e[1], 2.4, 2.4, BRASS, bound=p.rect(1, 1, 62, 78))
     m = p.blob(q((-10, 3), (-7.5, -3.0), (0, -4.4), (7.5, -3.0), (10.4, 3.4), (4, 5.2), (0, 3.6), (-4, 5.2)))
     p.cloth(m, ROSE, -0.02, radius=3)
-    for i in range(4, 9):
+    for i in [n for n in left if n > 3]:
         _chime(p, tops[i], swing[i], CHIMES[i][1] * lens, CHIMES[i][2], False, lit)
     # head: worn sandstone, eyes shut, all mouth
     m = p.blob(h((-6.8, -3), (-4, -8.6), (2, -9.6), (6.6, -6), (7.6, -0.5), (6.4, 6.0), (2.4, 9.4), (-2.6, 8.0), (-6.4, 3.4)))
@@ -659,10 +679,30 @@ def cantor_frames():
     hurt = [B(o=(29, 32), deg=-14, head=(-1, -12.5), hdeg=-18, eye="x", mouth=3.6, swing=[70, 66, 62, 60, 50, 46, 40, 34, 30], arms=(-6, -12), yoke=0.88, lens=0.9, hem=(4, 13), braid=(60, 70, 80, 90, 96, 100)),
             B(o=(30, 32), deg=-8, head=(0, -13), hdeg=-10, eye="x", mouth=3.0, swing=[112, 108, 104, 100, 104, 108, 110, 114, 118], arms=(2, -4), hem=(2, 13), braid=(80, 80, 86, 90, 92, 96))]
     d1 = B(o=(27, 33), deg=-20, head=(-2, -12), hdeg=-24, eye="x", mouth=4.4, hot=1.0, swing=[60, 58, 54, 50, 30, 26, 20, 14, 8], arms=(-12, -20), hem=(6, 13), braid=(40, 60, 80, 90, 96, 100), lens=0.8, yoke=0.86)
-    d2 = B(o=(34, 47), deg=18, head=(5, -11), hdeg=26, eye="x", mouth=2.6, swing=[128, 124, 116, 108, 80, 74, 66, 58, 50], arms=(30, 26), hem=(-3, 17), braid=(170, 150, 130, 110, 100, 100), lens=0.7, yoke=0.86)
-    seeds = ((14, 66, -6, -60, 0), (22, 56, -5, 70, 0), (32, 72, 0, 0, 0), (32, 56, -2, 24, 3), (48, 64, 5, 50, 0), (56, 60, 3, -40, 0), (42, 36, 7, 70, 6), (30, 44, -6, -40, 7))
+    # its chimes drop one by one, each with its note; it sings the last one, and that drops too
+    lay = (((3, 76.4), 2), ((60, 75.6), 184), ((6, 73.4), -7), ((58, 72.4), 173), ((20, 77), 4), ((44, 77), 178), ((2, 69.6), 16), ((61, 68), 158))
+
+    def spill(n, *air):
+        """n chimes on the floor; air: (place, direction, which, its note) of those on their way."""
+        def ex(p, z):
+            if z == 1:
+                for k, (at, d) in enumerate(lay[:n]):
+                    _chime(p, at, d, (15, 17, 19, 14, 12, 15, 13, 12)[k], k % 3 == 1, k % 2 == 0)
+                for at, d, i, ring in air:
+                    _chime(p, at, d, CHIMES[i][1] * 0.8, CHIMES[i][2], i < 4, 0.5)
+                    if ring:
+                        for q in (7, 11):
+                            p.arc((at[0], 75), q, q, 20, 160, 1.6, A_C if q == 7 else A_M, tail=0.6)
+        return ex
+    hush = dict(o=(32, 32), deg=0, mouth=1, arms=(8, 8), hdeg=6)
+    death = told(B, d1, 0.55, B(**hush, swing=[98, 86, 96, 84, 94, 88, 97, 84, 95]), B(**hush, left=(0, 1, 2, 3, 4, 5, 7), swing=[92, 88, 93, 88, 92, 90, 90, 87, 92], extra=spill(0, ((57, 48), 100, 8, False), ((48, 66), 84, 6, True))),
+                 B(**hush, left=(1, 2, 4, 5), swing=[92, 90, 91, 90, 91, 90, 90, 90, 90], extra=spill(2, ((9, 42), 82, 0, False), ((26, 64), 96, 3, True), ((52, 56), 92, 7, False))), B(**{**hush, "o": (32, 34)}, left=(2, 4), extra=spill(5, ((16, 60), 84, 1, True), ((45, 52), 98, 5, False))),
+                 B(**{**hush, "o": (32, 35), "deg": 4}, left=(4,), extra=spill(7, ((20, 54), 80, 2, False))), B(**{**hush, "o": (32, 34), "mouth": 4.4, "hdeg": -18}, hot=1.0, lit=1.0, left=(4,), swing=[86] * 9, extra=spill(8)),
+                 B(**{**hush, "o": (32, 34), "mouth": 4.8, "hdeg": -20}, hot=1.0, lit=1.0, left=(4,), swing=[94] * 9, extra=spill(8)), B(**{**hush, "o": (32, 36), "mouth": 2.4, "hdeg": 0}, left=(), extra=spill(8, ((40, 62), 84, 4, False))),
+                 B(o=(33, 48), deg=10, head=(4, -11), hdeg=24, mouth=1, arms=(22, 18), yoke=0.86, hem=(0, 17), left=(), braid=(150, 120, 100, 100, 120, 150), extra=spill(8)), B(o=(33, 56), deg=14, head=(6, -10), hdeg=36, mouth=1, arms=(22, 12), yoke=0.84, hem=(0, 21), left=(), braid=(160, 130, 120, 150, 176, 180), extra=spill(8)),
+                 B(o=(33, 57), deg=14, head=(6, -9.6), hdeg=40, mouth=1, arms=(22, 12), yoke=0.84, hem=(0, 21), left=(), braid=(160, 130, 120, 150, 176, 180), extra=spill(8)))
     return dict(enliven(B, {"rest": rest, "idle": idle, "walk": walk, "a_windup": aw, "a": a, "b_windup": bw, "b": b, "c_windup": cw, "c": c, "tired": tired, "hurt": hurt,
-            "death": [d1, d2, *broken(d2, seeds, 78, tag="cantor.death", steps=(0.4, 0.75, 0.96, 1.0))]}, 32, dict(head=(0.0, -13), yoke=0.62, hem=(0.0, 11.0)),
+            "death": death}, 32, dict(head=(0.0, -13), yoke=0.62, hem=(0.0, 11.0)),
                    (dict(arms=(12.0, -4.0), deg=4.0, head=(3.0, -12), hdeg=10.0),
                     dict(arms=(-5.0, 14.0), deg=-4.0, head=(0.0, -13), hdeg=-8.0),
                     dict(mouth=5.0, lit=0.4, hdeg=-6.0, head=(1.5, -14)),
@@ -950,14 +990,42 @@ def bearer_frames():
     hurt = [B(hip=(32, 59), chest=(28, 45), head=(24, 36), hdeg=-26, pole=((48, 7), (56, 78)), ban=dict(top=(48.4, 10), lean=10, ph=0.3, bar=-8, l=28), look="crack", feet=((26, 78), (43, 77)), swing=40, free={0: (12, 34)}),
             B(hip=(33, 58), chest=(31, 44), head=(30, 34), hdeg=-14, pole=((52, 6), (56, 78)), ban=dict(top=(52.2, 9), lean=5, ph=0.5, bar=-4), look="crack", swing=60)]
     d1 = B(hip=(30, 60), chest=(26, 47), head=(20, 39), hdeg=-34, pole=((42, 10), (56, 78)), ban=dict(top=(42.6, 13), lean=12, ph=0.3, bar=-14, l=28), look="crack", hot=1.0, feet=((26, 78), (43, 74)), swing=30, free={0: (8, 34), 2: (10, 60)}, front=True)
-    d2 = B(hip=(30, 68), chest=(36, 58), head=(43, 54), hdeg=44, pole=((64, 26), (40, 78)), grips=(0.4, 0.5, 0.7, 0.8), ban=dict(top=(62.6, 29), lean=-4, ph=0.6, bar=24, w=10, l=26), look="crack", feet=((18, 78), (44, 78)), skirt=(0, 7), free={2: (18, 76)}, swing=90)
-    seeds = ((20, 74, -6, 20, 0), (30, 68, -3, -30, 0), (36, 57, 0, 40, 2), (44, 54, 4, 70, 4), (62, 40, 4, 24, 0), (54, 62, 4, 40, 0), (70, 46, 0, 30, 1))
+    # it plants the standard once more and lets itself down along the pole; then the cloth comes down and covers it
+    post = dict(pole=((54, 6), (54, 78)), look="crack")
+    hung = lambda y, **k: dict(top=(54, y), l=28, **k)   # noqa: E731
+    death = told(B, d1, 0.5, B(**post, hip=(34, 58), chest=(36, 43), head=(40, 33), hot=0.6, ban=hung(10, lean=-2, ph=0.2), grips=(0.42, 0.5, 0.66, 0.76)), B(**post, hip=(34, 58), chest=(36, 43.6), head=(40, 34), hdeg=12, ban=hung(10, lean=0, ph=0.5), grips=(0.42, 0.5, 0.66, 0.76)),
+                 B(**post, hip=(34, 65), chest=(37, 51), head=(42, 43), hdeg=24, ban=hung(10, lean=1, ph=0.8), grips=(0.5, 0.56, 0.74, 0.82), feet=((20, 78), (44, 78)), skirt=(0, 4)),
+                 B(**post, hip=(32, 69), chest=(38, 57), head=(44, 51), hdeg=40, ban=hung(10, lean=0, ph=0.0), grips=(0.58, 0.64, 0.8, 0.86), feet=((16, 78), (40, 78)), skirt=(0, 7)), B(**post, hip=(31, 69), chest=(38, 60), head=(45, 55), hdeg=56, ban=hung(10, lean=0, ph=0.1, bar=8), grips=(0.66, 0.72, 0.86, 0.9), feet=((15, 78), (39, 78)), skirt=(0, 7)),
+                 B(**post, hip=(31, 70), chest=(38, 62), head=(45, 58), hdeg=64, ban=dict(top=(52, 26), l=27, lean=-8, ph=0.4, bar=-10, blow=7, w=14, flare=0.3), grips=(0.72, 0.78, 0.9, 0.93), feet=((15, 78), (39, 78)), skirt=(0, 7)), _shroud(0), _shroud(1), _shroud(2))
     return dict(enliven(B, {"rest": rest, "idle": idle, "walk": walk, "a_windup": aw, "a": a, "b_windup": bw, "b": b, "c_windup": cw, "c": c, "tired": tired, "hurt": hurt,
-            "death": [d1, d2, *broken(d2, seeds, 78, tag="standard.death", steps=(0.4, 0.75, 0.96, 1.0))]}, 36, dict(chest=(34, 43), head=(35, 33), feet=((31, 78), (37, 78)), pole=((44, 6), (44, 78)), ban=dict(top=(44, 9), lean=-2, ph=0.2)),
+            "death": death}, 36, dict(chest=(34, 43), head=(35, 33), feet=((31, 78), (37, 78)), pole=((44, 6), (44, 78)), ban=dict(top=(44, 9), lean=-2, ph=0.2)),
                    (dict(head=(37, 35), hdeg=18.0, chest=(36, 44)),
                     dict(head=(40, 31), hdeg=-16.0),
                     dict(pole=((61, 8), (56, 78)), chest=(37, 43), head=(41, 33)),
                     dict(pole=((53, 6), (56, 78)), chest=(34, 43), head=(37, 32), hdeg=-4.0)), whole=()))
+
+
+def _shroud(k):
+    """The pole still standing, and under its own banner the one who carried it."""
+    p = G(80, 80)
+    y = (7, 1, 0)[k]
+    _wrapped(p, (46, 68), (53, 70), 6, 6, 1, False, tag=0)
+    _pole(p, (54, 6), (54, 78))
+    m = p.blob(((7 - y * 0.4, 79), (11, 73 - y), (19, 70 - y), (27, 66 - y), (36, 61.6 - y * 1.3), (43, 59 - y * 1.6), (50, 61.6 - y), (55, 68 - y), (61, 74 - y * 0.6), (66 + y * 0.4, 79))) & p.rect(0, 0, 79, 78)
+    p.cloth(m, ROSE, 0.02, folds=[((30, 66), (22, 77)), ((41, 62), (37, 77)), ((48, 63), (51, 77))], radius=6)
+    hem = m & ~R.shift(R.shift(R.shift(m, 0, -3), 0, 0), 0, 0) & p.rect(0, 74, 79, 78) | m & p.rect(0, 76, 79, 77)
+    p.put(hem, OCHRE[4])
+    p.put(hem & p.rect(0, 76, 79, 76), OCHRE[5])
+    for a0, a1 in ((20, 120), (150, 340)):                        # the open ring of its sign, over the shoulders
+        pts = [(33 + 5.4 * K.cos(math.radians(a)), 70 - y + 3.4 * K.sin(math.radians(a))) for a in range(a0, a1 + 1, 20)]
+        for u, v in zip(pts, pts[1:]):
+            p.put(p.taper(u, v, 0.8, 0.8) & R.erode(m), OCHRE[5])
+    p.ball(54, 10, 2.2, 2.2, BRASS)                               # what the bar hung from
+    b0, b1 = ((38, 50 - y), (66, 58 - y)) if k == 0 else ((45, 76.6), (72, 77))
+    p.flat(p.cap(b0, b1, 1.0), WOOD, 5)
+    for e in (b0, b1):
+        p.ball(e[0], min(e[1], 76.6), 1.9, 1.9, BRASS)
+    return p.done(True, "standard.shroud")
 
 
 def standard_banner():
@@ -1264,10 +1332,22 @@ def bag_frames():
             for d in (170, 194):
                 p.under(p.taper(pol(o, d, 6), pol(o, d, 26), 2.4, 0.8), WIND)
     d1 = B(c=(44, 54), deg=-18, r=(23, 19), eye="x", hot=1.0, cheek=1.4, arms=((-25, -10), (24, -12)), knotdeg=30, feet=((38, 78), (56, 75)), extra=leak)
-    d2 = B(c=(50, 60), deg=14, r=(22, 14.4), eye="x", cheek=0.2, wrinkle=2, sag=0.6, arms=((-22, 4), (22, 2)), loose=True, knot=(-8, 1.0), knotdeg=-36, mouth=(6, 4), cork=-1, feet=((36, 78), (62, 78)))
-    fly = B(c=(46, 48), deg=-24, r=(21, 15), eye="x", hot=0.5, cheek=0.3, mouth=(6, 5), cork=-1, arms=((-24, -10), (24, -10)), loose=True, wrinkle=1, knot=(-6, 1.1), knotdeg=30, feet=((36, 64), (56, 70)), extra=bang(1))
+    # untied for good: off round the room with all the air it held, smaller at every turn, and down
+    def jet(d, n):
+        def ex(p, q, z):
+            if z == 0:
+                o = q((-10, -12))[0]
+                for k in range(n):
+                    e = pol(o, d + (k - (n - 1) / 2) * 16, 24 - 3 * (k % 2))
+                    p.under(p.taper(pol(o, d + (k - (n - 1) / 2) * 16, 6), e, 2.2, 0.8) & p.rect(1, 1, 94, 77), WIND if k % 2 else WIND_D)
+        return ex
+    fly = lambda c, r, deg, d, n=3, **k: B(c=c, r=r, deg=deg, eye="x", cheek=0.4, mouth=(5, 4), cork=-1, loose=True, wrinkle=1 if r[0] > 18 else 2, knot=(-5, 1.0), knotdeg=-20,   # noqa: E731
+                                            arms=((-r[0] - 3, -6), (r[0] + 3, -8)), feet=((c[0] - 8, c[1] + r[1] + 6), (c[0] + 8, c[1] + r[1] + 4)), extra=jet(d, n), **k)
+    death = told(B, d1, fly((40, 40), (23, 18), 24, 200, 5, hot=0.5), fly((66, 30), (21, 15), -30, 120, 4, hot=0.3), fly((58, 22), (20, 14), 160, 20, 4), fly((26, 30), (19, 13), 200, -30), fly((30, 54), (18, 12), 70, 240), fly((62, 50), (18, 11), -20, 150, 2),
+                 B(c=(50, 64), deg=10, r=(20, 10.6), eye="x", cheek=0.1, wrinkle=2, sag=0.8, arms=((-22, 2), (22, 2)), loose=True, knot=(-10, 1.0), knotdeg=-44, mouth=(6, 4), cork=-1, feet=((34, 78), (64, 78))),
+                 _empty_skin(0, 1.0, "x"), _empty_skin(2, 0.4, "x"), _empty_skin(0, 0, "x", 1.0))
     return dict(enliven(B, {"rest": rest, "idle": idle, "walk": walk, "a_windup": aw, "a": a, "b_windup": bw, "b": b, "c_windup": cw, "c": c, "tired": tired, "hurt": hurt,
-            "death": [d1, fly, d2, _empty_skin(0, 1.0, "x", torn=0.4), _empty_skin(0, 0, "x", 1.0, torn=1.0), _empty_skin(0, 0, "x", 1.0, torn=1.2)]}, 48, dict(r=(19.6, 20.6), arms=((-16, 6), (16, 6)), feet=((44, 78), (52, 78))),
+            "death": death}, 48, dict(r=(19.6, 20.6), arms=((-16, 6), (16, 6)), feet=((44, 78), (52, 78))),
                    (dict(cheek=1.9, r=(23.0, 21.4), c=(48, 53.5)),
                     dict(cheek=2.0, r=(23.4, 21.8), c=(48, 53), look=(2, 0), cork=1.2),
                     dict(cheek=2.0, r=(23.4, 21.8), c=(48, 53), look=(-2, 0), cork=1.6),
@@ -1422,10 +1502,10 @@ def saint(sh=(40, 32), hem=(40, 17), floor=78.0, lean=0.0, halo=(1.0, -18, 10.5)
     return p.done(True, tag)
 
 
-def _saint_heap(k):
-    """Cloth on the floor, the collar still standing up, the ring come to rest against it."""
+def _saint_heap(k, ring=None):
+    """Cloth on the floor, the collar still standing up, the ring come to rest against it (ring: or where else it is)."""
     p = G(80, 80)
-    _halo(p, (57 + (0, 1)[k], 69), 9.0, 0, 0, 1.0)
+    _halo(p, *(ring or ((57 + (0, 1)[k], 69), 9.0, 0, 0, 1.0)))
     m = p.blob(((9, 79), (13, 73.6), (22, 71), (30, 66 + k), (41, 64.6 + k), (50, 67 + k), (57, 72), (66, 74), (70, 79), (40, 80))) & p.rect(0, 0, 79, 78)
     p.cloth(m, PAPER, 0.0, folds=[((25, 71), (20, 77)), ((36, 68), (34, 77)), ((52, 71), (56, 77))], radius=6)
     b = p.poly(((8, 79), (13, 73), (17, 71.6), (20, 79))) & m
@@ -1496,11 +1576,14 @@ def saint_frames():
     hurt = [B(sh=(35, 33), lean=-16, hem=(42, 16), near=(60, 20), far=(24, 21), lit=0.0, halo=(-6, -18, 10), hdeg=-30, hflat=0.7, gap=5),
             B(sh=(37, 32), lean=-9, hem=(41, 16), near=(90, 20), far=(46, 20), lit=0.0, halo=(-2, -17, 10.5), hdeg=-14, hflat=0.86, gap=4)]
     d1 = B(sh=(34, 34), lean=-20, hem=(43, 16), near=(40, 21), far=(10, 22), lit=1.0, halo=(-7, -16, 10), hdeg=-40, hflat=0.6, gap=7, glow=1.0, clasp=False)
-    d2 = B(sh=(40, 50), lean=14, hem=(38, 19), near=(140, 18), far=(40, 18), lit=0.0, halo=(12, -18, 9.6), hdeg=30, hflat=0.8, gap=9, folds=1, slump=1, clasp=False)
-    seeds = ((22, 66, -7, -30, 0), (38, 70, 0, 0, 0), (54, 66, 7, 26, 0), (40, 48, 0, 14, 5), (57, 32, 8, 90, 0))
-    b2 = broken(d2, seeds, 78, tag="saintnobody.death", steps=(0.45, 0.85))
+    # there never was anyone: the robe drops where it stands, and the ring hangs on over nothing for a while before it falls
+    up = dict(sh=(40, 32), hem=(40, 17), near=(64, 20), far=(112, 19), lit=1.0, clasp=True)
+    drop = lambda y, **k: B(**{**dict(sh=(40, y), hem=(40, 18 + (y - 32) * 0.12), near=(104, 18), far=(76, 17), halo=(0, 14 - y, 10.5), lit=1.0, gap=5, folds=1, slump=(y - 32) * 0.08), **k})   # noqa: E731
+    death = told(B, d1, 0.55, B(**up, halo=(0, -18, 10.5), glow=0.6, gap=4), B(**up, halo=(0, -18, 10.5), gap=2), drop(43), drop(56, near=(120, 15), far=(60, 15), sag=(2, 2)),
+                 _saint_heap(0, ((40, 14), 10.5, 1.0, 0, 1.0)), _saint_heap(1, ((40, 14), 10.5, 1.0, 0, 1.0)), _saint_heap(1, ((40, 14), 10.5, 0.4, 0, 1.0)), _saint_heap(1, ((45, 32), 10.0, 0.0, 20, 0.8)), _saint_heap(1, ((62, 66), 10.0, 0, 70, 0.7)),
+                 _saint_heap(1, ((66, 58), 9.6, 0, 60, 0.9)), _saint_heap(0), _saint_heap(1))
     return dict(enliven(B, {"rest": rest, "idle": idle, "walk": walk, "a_windup": aw, "a": a, "b_windup": bw, "b": b, "c_windup": cw, "c": c, "tired": tired, "hurt": hurt,
-            "death": [d1, d2, *b2, _saint_heap(0), _saint_heap(1)]}, 40, dict(near=(95, 19), far=(85, 18), hem=(40, 14), gap=1.5),
+            "death": death}, 40, dict(near=(95, 19), far=(85, 18), hem=(40, 14), gap=1.5),
                    (dict(near=(64, 20), far=(34, 19), halo=(4.0, -16, 10.5), hdeg=12.0),
                     dict(near=(50, 21), far=(18, 19), halo=(5.0, -15, 10.5), hdeg=18.0, gap=5.0, glow=0.3),
                     dict(near=(140, 20), far=(96, 19), halo=(-3.0, -17, 10.5), hdeg=-14.0),
